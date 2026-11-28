@@ -230,6 +230,31 @@ nonisolated struct OfflineCountryStore: Sendable {
         return (try? OfflineCountryDigest.sha256(of: url)) == file.sha256
     }
 
+    /// What the files at `urls` take, added up as they are on the disk now:
+    /// nothing for one that is not there, and `nil` if one is there and its
+    /// size cannot be read, because an amount with a guess in it is not an
+    /// amount. Never on the main actor.
+    ///
+    /// The index says what each file *should* be, and it keeps an area
+    /// whose file has gone or was cut short so that the area can be
+    /// repaired. So what the index adds up to is what the areas are, not
+    /// what they take.
+    @concurrent
+    static func byteCount(ofFilesAt urls: [URL]) async -> Int64? {
+        assertOffMainThread("Measuring the downloaded countries must stay off the main thread")
+        var total: Int64 = 0
+        for url in Set(urls) {
+            do {
+                total += Int64(try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+                continue
+            } catch {
+                return nil
+            }
+        }
+        return total
+    }
+
     // MARK: - Files
 
     private func read<Value: Decodable>(_ type: Value.Type, from url: URL) -> Value? {

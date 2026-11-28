@@ -20,21 +20,18 @@
 import SwiftUI
 
 struct StorageBreakdownSection: View {
-    /// For what the downloaded countries take, which their own index knows.
-    /// From the environment, as ``OfflineCountriesSettingsRow`` reads it, so
-    /// the page takes no input for it; a preview, which has no model, counts
-    /// none.
-    @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
-
     /// `nil` until measured, and again while a delete is under way.
     let usage: TileCache.DiskUsage?
     /// `nil` until measured.
     let photoBytes: Int64?
+    /// What the downloaded countries take on the disk; `nil` until measured,
+    /// and where it cannot be.
+    let countryBytes: Int64?
 
     var body: some View {
         Section {
             summary(of: breakdown)
-            OfflineCountriesSettingsRow(marker: StorageBreakdown.Part.offlineMaps.color)
+            OfflineCountriesStorageRow(marker: StorageBreakdown.Part.offlineMaps.color, bytes: countryBytes)
             row(.hikeMaps, bytes: usage?.claimed)
             row(.photos, bytes: photoBytes)
             row(.mapCache, bytes: usage?.unclaimed)
@@ -57,9 +54,9 @@ struct StorageBreakdownSection: View {
     /// Every amount, once every amount is known. A total of three figures
     /// and a guess would be a number the rows under it do not add up to.
     private var breakdown: StorageBreakdown? {
-        guard let usage, let photoBytes else { return nil }
+        guard let usage, let photoBytes, let countryBytes else { return nil }
         return StorageBreakdown(
-            offlineMaps: appModel?.offlineCountries.installedByteCount ?? 0,
+            offlineMaps: countryBytes,
             hikeMaps: usage.claimed,
             photos: photoBytes,
             mapCache: usage.unclaimed

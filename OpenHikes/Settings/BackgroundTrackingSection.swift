@@ -42,6 +42,11 @@ struct BackgroundTrackingSection: View {
 
     var body: some View {
         #if os(iOS)
+        let warnings = BackgroundTrackingWarnings(
+            isEnabled: backgroundTrackingEnabled,
+            hasAlwaysAccess: locationManager.hasAlwaysAccess,
+            refreshStatus: UIApplication.shared.backgroundRefreshStatus
+        )
         Section {
             Toggle("Background Trail Tracking", isOn: binding)
             // Two warnings, in the order the hiker can act on them. Location
@@ -56,20 +61,19 @@ struct BackgroundTrackingSection: View {
             // however many times they flick the switch. What all of those have
             // in common is a switch that is on and a feature that is off, and
             // the only honest way to show that is a line that stays.
-            if needsAlwaysAccess {
+            if warnings.needsAlwaysAccess {
                 warning("OpenHikes doesn’t have Always location access, so this can’t run.")
                     .accessibilityIdentifier("background-tracking-needs-always")
             }
-            if needsBackgroundRefresh {
-                warning("Background App Refresh is off, so this may not update while OpenHikes is closed.")
-            }
-            // Under whichever was said, because both are put right on the
-            // same page of the Settings app. The warning used to end by
-            // sending the hiker there, with nothing to press.
-            if needsAlwaysAccess || needsBackgroundRefresh {
+            // Under the warning it puts right, and under that one alone —
+            // see ``BackgroundTrackingWarnings/offersAppSettings``. The
+            // warning used to end by sending the hiker to Settings, with
+            // nothing to press.
+            if warnings.offersAppSettings {
                 OpenSettingsLink.link
                     .accessibilityIdentifier("background-tracking-open-settings")
             }
+            refreshWarning(warnings.refresh)
         } footer: {
             Text(
                 """
@@ -85,12 +89,30 @@ struct BackgroundTrackingSection: View {
         #endif
     }
 
-    private var needsAlwaysAccess: Bool {
-        backgroundTrackingEnabled && !locationManager.hasAlwaysAccess
-    }
-
-    private var needsBackgroundRefresh: Bool {
-        backgroundTrackingEnabled && UIApplication.shared.backgroundRefreshStatus != .available
+    /// What is said about Background App Refresh, by why it is not there.
+    ///
+    /// Turned off, the sentence ends with where it is turned on, in words:
+    /// that is under General in the Settings app, for the whole device and
+    /// for each app, and no link the app can offer opens it. Restricted, it
+    /// says only that, because the hiker cannot change it.
+    @ViewBuilder
+    private func refreshWarning(_ refresh: BackgroundTrackingWarnings.Refresh?) -> some View {
+        switch refresh {
+        case .off:
+            warning("""
+            Background App Refresh is off, so this may not update while OpenHikes is closed. \
+            Turn it on in the Settings app, under General.
+            """)
+            .accessibilityIdentifier("background-tracking-refresh-off")
+        case .restricted:
+            warning("""
+            Background App Refresh isn’t allowed on this device, so this may not update while \
+            OpenHikes is closed.
+            """)
+            .accessibilityIdentifier("background-tracking-refresh-restricted")
+        case nil:
+            EmptyView()
+        }
     }
 
     /// A key, so the warnings written above reach the String Catalog; a

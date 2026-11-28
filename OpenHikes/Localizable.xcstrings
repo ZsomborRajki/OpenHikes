@@ -15996,66 +15996,130 @@
         }
       }
     },
-    "Background App Refresh is off, so this may not update while OpenHikes is closed." : {
+    "Background App Refresh is off, so this may not update while OpenHikes is closed. Turn it on in the Settings app, under General." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Hintergrundaktualisierung ist deaktiviert, daher wird dies möglicherweise nicht aktualisiert, solange OpenHikes geschlossen ist."
+            "value" : "Die Hintergrundaktualisierung ist deaktiviert, daher wird dies möglicherweise nicht aktualisiert, solange OpenHikes geschlossen ist. Aktiviere sie in der App „Einstellungen“ unter „Allgemein“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La actualización en segundo plano está desactivada, así que puede que esto no se actualice mientras la app esté cerrada."
+            "value" : "La actualización en segundo plano está desactivada, así que puede que esto no se actualice mientras la app esté cerrada. Actívala en la app Ajustes, en General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’actualisation en arrière-plan est désactivée : le suivi risque de ne pas se mettre à jour lorsque OpenHikes est fermé."
+            "value" : "L’actualisation en arrière-plan est désactivée : le suivi risque de ne pas se mettre à jour lorsque OpenHikes est fermé. Activez-la dans l’app Réglages, sous « Général »."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Osvježavanje u pozadini” je isključeno, pa se ovo možda neće ažurirati dok je OpenHikes zatvoren."
+            "value" : "“Osvježavanje u pozadini” je isključeno, pa se ovo možda neće ažurirati dok je OpenHikes zatvoren. Uključite ga u aplikaciji Postavke, pod “Općenito”."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Aggiorna app in background» è disattivato, quindi questo dato potrebbe non aggiornarsi mentre OpenHikes è chiusa."
+            "value" : "«Aggiorna app in background» è disattivato, quindi questo dato potrebbe non aggiornarsi mentre OpenHikes è chiusa. Attivalo nell’app Impostazioni, in Generali."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘Ververs op achtergrond’ staat uit, dus dit wordt mogelijk niet bijgewerkt zolang OpenHikes gesloten is."
+            "value" : "‘Ververs op achtergrond’ staat uit, dus dit wordt mogelijk niet bijgewerkt zolang OpenHikes gesloten is. Zet het aan in de Instellingen-app, onder ‘Algemeen’."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odświeżanie w tle jest wyłączone, więc te dane mogą się nie aktualizować, gdy aplikacja OpenHikes jest zamknięta."
+            "value" : "Odświeżanie w tle jest wyłączone, więc te dane mogą się nie aktualizować, gdy aplikacja OpenHikes jest zamknięta. Włącz je w aplikacji Ustawienia, w sekcji Ogólne."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reîmprospătarea în fundal este dezactivată, așa că aceste informații pot să nu se actualizeze cât timp aplicația OpenHikes este închisă."
+            "value" : "Reîmprospătarea în fundal este dezactivată, așa că aceste informații pot să nu se actualizeze cât timp aplicația OpenHikes este închisă. Activați-o în aplicația Configurări, la General."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Обновление контента» выключено, поэтому эти данные могут не обновляться, пока приложение OpenHikes закрыто."
+            "value" : "«Обновление контента» выключено, поэтому эти данные могут не обновляться, пока приложение OpenHikes закрыто. Включите его в приложении «Настройки», в разделе «Основные»."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Фонове оновлювання» вимкнено, тому ці дані можуть не оновлюватися, поки програма OpenHikes закрита."
+            "value" : "«Фонове оновлювання» вимкнено, тому ці дані можуть не оновлюватися, поки програма OpenHikes закрита. Увімкніть його в Параметрах, у розділі «Загальні»."
+          }
+        }
+      }
+    },
+    "Background App Refresh isn’t allowed on this device, so this may not update while OpenHikes is closed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Hintergrundaktualisierung ist auf diesem Gerät nicht erlaubt, daher wird dies möglicherweise nicht aktualisiert, solange OpenHikes geschlossen ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La actualización en segundo plano no está permitida en este dispositivo, así que puede que esto no se actualice mientras la app esté cerrada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’actualisation en arrière-plan n’est pas autorisée sur cet appareil : le suivi risque de ne pas se mettre à jour lorsque OpenHikes est fermé."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Osvježavanje u pozadini” nije dopušteno na ovom uređaju, pa se ovo možda neće ažurirati dok je OpenHikes zatvoren."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Aggiorna app in background» non è consentito su questo dispositivo, quindi questo dato potrebbe non aggiornarsi mentre OpenHikes è chiusa."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘Ververs op achtergrond’ is niet toegestaan op dit apparaat, dus dit wordt mogelijk niet bijgewerkt zolang OpenHikes gesloten is."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odświeżanie w tle nie jest dozwolone na tym urządzeniu, więc te dane mogą się nie aktualizować, gdy aplikacja OpenHikes jest zamknięta."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reîmprospătarea în fundal nu este permisă pe acest dispozitiv, așa că aceste informații pot să nu se actualizeze cât timp aplicația OpenHikes este închisă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Обновление контента» не разрешено на этом устройстве, поэтому эти данные могут не обновляться, пока приложение OpenHikes закрыто."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Фонове оновлювання» не дозволено на цьому пристрої, тому ці дані можуть не оновлюватися, поки програма OpenHikes закрита."
           }
         }
       }
