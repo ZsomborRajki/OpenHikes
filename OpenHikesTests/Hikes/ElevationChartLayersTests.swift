@@ -77,6 +77,7 @@ struct ElevationChartLayersTests {
         let plot = ElevationChartPlot(
             profile: RouteProfile(route: Fixture.ridgeRoute),
             tint: .green,
+            shades: [],
             domain: 0...1000,
             tracker: TrackerState(),
             onScrub: { _ in /* no-op */ },
@@ -95,11 +96,13 @@ struct ElevationChartLayersTests {
             _ profile: RouteProfile,
             domain: ClosedRange<Double>,
             tint: Color = .green,
+            shades: [ElevationChartShade] = [],
             tracker: TrackerState = TrackerState()
         ) -> ElevationChartPlot {
             ElevationChartPlot(
                 profile: profile,
                 tint: tint,
+                shades: shades,
                 domain: domain,
                 tracker: tracker,
                 onScrub: { _ in /* no-op */ },
@@ -122,6 +125,10 @@ struct ElevationChartLayersTests {
         #expect(base != plot(profile, domain: domain, tint: .red))
         #expect(base != plot(profile, domain: 0...1200))
         #expect(base != plot(RouteProfile(route: Array(Fixture.ridgeRoute.dropLast())), domain: domain))
+        #expect(
+            base != plot(profile, domain: domain, shades: [ElevationChartShade(meters: 0...100, shade: .hard)]),
+            "the map's colours are part of what the plot draws"
+        )
     }
 
     /// What lets the marks be skipped while the chart only moves on screen —
@@ -220,9 +227,9 @@ struct ElevationChartLayersTests {
     /// body. A scrub step moves the tracker, and so does every fix while
     /// following.
     ///
-    /// Read through ``ElevationChartView/graph(plotWidth:)``, which is the
-    /// body less its one `@State`: the body read by hand would read that
-    /// state from a view nobody installed.
+    /// Read through the body itself, which holds no state of its own to
+    /// install: the readout over the plot is handed the tracker there, and
+    /// reads it in a body of its own.
     @Test("the view around the plot does not read the tracker")
     func outerBodyDoesNotReadTheTracker() async {
         let tracker = TrackerState()
@@ -231,7 +238,7 @@ struct ElevationChartLayersTests {
             tint: .green,
             tracker: tracker
         ) { _ in /* no-op */ }
-        let bodyCounter = ObservationCounter { _ = chart.graph(plotWidth: 320) }
+        let bodyCounter = ObservationCounter { _ = chart.body }
         let readCounter = ObservationCounter { _ = tracker.trackerDistance }
 
         tracker.trackerDistance = 500

@@ -57,6 +57,9 @@ final class RouteShading {
     nonisolated struct Stretch: Sendable {
         let shade: RouteShade
         let coordinates: [CLLocationCoordinate2D]
+        /// The stretch as distances along the line, which is where the
+        /// elevation graph draws it — see ``ElevationChartShade``.
+        let meters: ClosedRange<Double>
     }
 
     /// Bumped on every change to what the map should draw. The coordinator
@@ -187,7 +190,7 @@ final class RouteShading {
         start(for: hike.id) {
             let route = await line.route
             return await HikeTrailAnalysis.difficultyRuns(route: route, provider: provider).compactMap { run in
-                run.category.shade.map { Stretch(shade: $0, coordinates: run.coordinates) }
+                run.category.shade.map { Stretch(shade: $0, coordinates: run.coordinates, meters: run.meters) }
             }
         }
     }
@@ -197,7 +200,7 @@ final class RouteShading {
         start(for: hike.id) {
             let route = await line.route
             return await RouteSteepness.measuredRuns(route: route).map { run in
-                Stretch(shade: run.shade, coordinates: run.coordinates)
+                Stretch(shade: run.shade, coordinates: run.coordinates, meters: run.meters)
             }
         }
     }

@@ -12,12 +12,13 @@
 //
 //  That wrapper is the second split and it matters as much as the first.
 //  ``TrailSurfaceSection`` draws a breakdown and knows nothing about where it
-//  came from; ``HikeSurfaceSection`` is the one line that reads one off a
-//  `Hike`. That keeps the write that fills it in — see ``HikeTrailAnalysis`` —
-//  invalidating the wrapper rather than the whole detail screen, and it is
-//  what lets the community preview draw the identical section from a breakdown
-//  it measured for a stranger's route, with no `Hike` anywhere in sight. The
-//  same shape ``HikeElevationChart`` has around ``ElevationChartView``.
+//  came from; ``HikeTrailSection`` is what reads one off a `Hike`, with the
+//  difficulty beside it. That keeps the write that fills it in — see
+//  ``HikeTrailAnalysis`` — invalidating the wrapper rather than the whole
+//  detail screen, and it is what lets the community preview draw the identical
+//  section from a breakdown it measured for a stranger's route, with no `Hike`
+//  anywhere in sight. The same shape ``HikeElevationChart`` has around
+//  ``ElevationChartView``.
 //
 
 import Foundation
@@ -43,27 +44,16 @@ nonisolated extension TrailSurface: TrailCategoryPresentation {
 /// The section itself, for anything holding a measured breakdown.
 struct TrailSurfaceSection: View {
     let breakdown: TrailSurfaceBreakdown
+    /// See ``TrailBreakdownSection/titleFont``.
+    var titleFont: Font = .headline
 
     var body: some View {
         TrailBreakdownSection(
             breakdown: breakdown,
             title: String(localized: "Surface"),
             source: String(localized: "Surfaces from OpenStreetMap"),
-            identifier: "surface-bar"
+            identifier: "surface-bar",
+            titleFont: titleFont
         )
-    }
-}
-
-/// Absent until OpenStreetMap has actually answered for this hike's route.
-///
-/// Reads the breakdown here rather than in the detail screen's body, so the
-/// write that fills it in redraws this and nothing above it.
-struct HikeSurfaceSection: View {
-    let hike: Hike
-
-    var body: some View {
-        if let breakdown = hike.surfaceBreakdown {
-            TrailSurfaceSection(breakdown: breakdown)
-        }
     }
 }

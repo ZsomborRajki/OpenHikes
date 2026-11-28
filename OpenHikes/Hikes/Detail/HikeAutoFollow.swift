@@ -42,11 +42,18 @@ final class TrackerState {
     /// Ignored by Observation, because nothing draws it: it is read at the
     /// tap, and a fix that moves it must wake nobody.
     @ObservationIgnored private(set) var liveMatch: PhotoTrailAnchor.LiveMatch?
+    /// Whether the hiker is on the trail: a live match stands. A property of
+    /// its own, written when the answer changes and not when the match
+    /// moves, so that what is drawn for being on the trail at all — the card
+    /// under the graph, see ``HikeProgressCard`` — is not drawn again by
+    /// every fix along it.
+    private(set) var isOnTrail = false
 
     /// Moves the live position to a match: its distance for the graph, its
     /// point for whatever is pinned at the tap.
     func showLiveMatch(at distance: Double, on coordinate: CLLocationCoordinate2D) {
         liveMatch = (distance, coordinate)
+        if !isOnTrail { isOnTrail = true }
         // Compared first, so that a fix matched where the last one was moves
         // nothing. Observation would drop that write by itself, because a
         // `Double?` is `Equatable` — `RenderIsolationTests+Observation.swift`
@@ -58,6 +65,7 @@ final class TrackerState {
     /// Takes the live position away, its point with it.
     func clearLiveMatch() {
         liveMatch = nil
+        if isOnTrail { isOnTrail = false }
         if liveTrackerDistance != nil { liveTrackerDistance = nil }
     }
 }

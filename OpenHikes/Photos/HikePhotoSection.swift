@@ -3,8 +3,8 @@
 //  OpenHikes
 //
 //  The photo section of a hike's detail screen, above the surface breakdown
-//  and below the numbers: a row of small squares when there are photos, and
-//  the offer to go and find some whether there are or not.
+//  and below the numbers: a row of squares when there are photos, and the
+//  offer to go and find some whether there are or not.
 //
 //  The section is unconditional. It used to render nothing at all on a hike
 //  nobody had photographed, and then nothing but a button — each gated on a
@@ -70,16 +70,11 @@ struct HikePhotoSection: View {
         // pass.
         let photos = hike.orderedPhotos
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Photos")
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+            heading
 
             if !photos.isEmpty {
                 gallery(photos)
             }
-
-            discoverButton
 
             // Once the line has landed: until then there is no telling
             // whether it can be matched, and a caption saying it could not
@@ -104,6 +99,35 @@ struct HikePhotoSection: View {
         }
     }
 
+    /// The heading, with the section's one action on its trailing edge, where
+    /// a Maps card puts a section's own.
+    ///
+    /// The button stood on a line of its own between the strip and the
+    /// caption, and each section that had one did the same, so the card read
+    /// as headings, content and buttons in turn. Under the heading where the
+    /// two do not fit one line: a larger text size, or a language whose words
+    /// for the offer are longer.
+    private var heading: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                title
+                Spacer(minLength: 0)
+                discoverButton
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                title
+                discoverButton
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var title: some View {
+        Text("Photos")
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     /// The offer to go and find photographs of this walk, on every hike and in
     /// every state.
     ///
@@ -123,7 +147,12 @@ struct HikePhotoSection: View {
             // tap, not in this body, so the section still reads none of it.
             discovery.start()
         }
-        .sectionActionButtonStyle()
+        // Plain words in the accent colour, as a heading's own action is on a
+        // Maps card. Glass is for the card's main actions — see
+        // ``SwiftUICore/View/sectionActionButtonStyle()``, which this was.
+        .font(.subheadline)
+        .buttonStyle(.borderless)
+        .minimumTapTarget()
         // Deliberately not prefixed `hike-photo-`: every tile in the gallery
         // answers to that prefix, so a query counting tiles by it would count
         // a button that is not a photo as one.

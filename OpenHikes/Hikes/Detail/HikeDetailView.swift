@@ -46,6 +46,10 @@ struct HikeDetailView: View {
     /// OSM walking graph behind the surface and difficulty sections. `nil`
     /// disables both — see ``HikeTrailAnalysis``.
     var trailGraphProvider: (any TrailGraphProviding)?
+    /// What the map colours the selected hike's line by, which the graph is
+    /// then drawn in. Handed on to the graph, and never read from this body
+    /// — see ``ElevationChartShade``.
+    var routeShading: RouteShading?
     /// The walk under way, fed each on-route match from the follow loop
     /// below. Passed to the progress row and the controls as a reference the
     /// way `tracker` is, and never read from this body — see
@@ -170,17 +174,20 @@ struct HikeDetailView: View {
     private static let compactFadeDuration: TimeInterval = 0.2
     /// Where *Rename* scrolls to, so the field it opens is on screen.
     private static let headerAnchor = "hike-detail-header"
+    /// The clear space between two sections of the card.
+    private static let sectionSpacing: CGFloat = 24
 
     /// Built once per line in `.task`, never in `init`. Scrubbing then resolves
     /// points in O(log n).
     @State private var profile: RouteProfile?
-    /// Stat tiles, computed once per line with the route profile off the main
-    /// actor so navigation does not pay the route-sized work, and sorted into
-    /// the strip's and the list's as they land.
-    @State private var stats = StatHalves([])
-    /// The segments the line's pauses cut it into, built with ``stats``.
+    /// The hike's figures, computed once per line with the route profile off
+    /// the main actor so navigation does not pay the route-sized work, each
+    /// under its own name so every section takes its own — see
+    /// ``HikeDetailFigures``.
+    @State private var figures: HikeDetailFigures?
+    /// The segments the line's pauses cut it into, built with ``figures``.
     @State private var segments: [RouteSegment] = []
-    /// The line ``profile`` and ``stats`` were built from, so a restart
+    /// The line ``profile`` and ``figures`` were built from, so a restart
     /// of the preparation task can tell a new line from the same one again,
     /// and so the follow loop can hand the line on with each fix.
     @State private var preparedLine: PreparedLine?
@@ -325,30 +332,40 @@ struct HikeDetailView: View {
     }
 
     /// Everything derived from the file, laid out as an Apple Maps place card
-    /// under the elevation chart: the walk's card, the title, a row of
-    /// actions, the headline figures, then the sections, the map settings and
-    /// a closing list of actions.
+    /// under the elevation chart.
+    ///
+    /// **What a sheet at half height shows is the top of this**: the graph,
+    /// the figures that say how big the hike is, and its name and day. So
+    /// the three stand first and in that order, the graph on top because a
+    /// finger on it moves the pin on the map above the sheet. Then what is
+    /// done with the hike, what it looks like and passes, what the ground is
+    /// like, the rest of its figures, how it sits on the map and what it is,
+    /// and last the things done *to* it.
     private var details: some View {
         ScrollViewReader { scroller in
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: Self.sectionSpacing) {
                     // First, where a hiker who has just pressed Stop lands:
                     // it is there only while the line asks for a look.
                     HikeRouteCheckNotice(hike: hike)
-                    elevationSection
-                    progressSection
+                    // No spacing of this stack's own: the card under the
+                    // graph brings its own while it is up, and leaves no gap
+                    // while it is not — see ``HikeProgressCard``.
+                    VStack(alignment: .leading, spacing: 0) {
+                        elevationSection
+                        progressSection(topSpacing: Self.sectionSpacing)
+                    }
+                    headlineStats
                     header
                         .id(Self.headerAnchor)
                     actionRow
-                    headlineStats
                     photoSection
                     placeSection
-                    surfaceSection
-                    difficultySection
-                    if hasMetadata { aboutSection }
+                    HikeTrailSection(hike: hike)
+                    StatGrid(stats: figures?.grid ?? [])
                     HikeSegmentList(segments: segments)
-                    statList
                     mapSection
+                    aboutSection
                     closingActions(scroller)
                     HikeDeleteRow(hike: hike, onDelete: onDelete, onWithdraw: onWithdraw)
                 }
@@ -373,7 +390,7 @@ struct HikeDetailView: View {
     private var history: some View {
         VStack(spacing: 0) {
             WhileWalking(hikeID: hike.id, session: walkSession) {
-                progressSection.padding([.horizontal, .bottom])
+                progressSection().padding([.horizontal, .bottom])
             }
             HikeWalkHistory(hike: hike, onOpen: onOpenWalk)
         }
@@ -469,34 +486,29 @@ private extension HikeDetailView {
     }
 
     /// How this hike sits on the map: the way to the screen that restyles
-    /// its line. What of the map is saved for it, and the way to delete that,
-    /// follow the card.
+    /// its line, what of the map is saved for it, and the way to delete that
+    /// — see ``HikeMapCard``.
     ///
     /// The card held an *Auto-Save Tiles* switch for every hike while
     /// browsing was the only way the default map could be kept. It is one
-    /// switch on Settings' storage page now (``AutoSaveTilesSection``), and
-    /// ``OfflineStorageStatus`` says here what it is doing for this hike.
+    /// switch on Settings' storage page now (``AutoSaveTilesSection``), and the
+    /// card says here what it is doing for this hike.
     private var mapSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PlaceCardList(title: String(localized: "On the Map")) {
-                RouteStyleRow(hike: hike)
-            }
-            OfflineStorageStatus(
-                hike: hike,
-                autoSave: autoSave,
-                downloader: downloader,
-                settings: settings,
-                storedBytes: storedBytes,
-                map: offlineMapKind,
-                scheduleStoredBytesRefresh: scheduleStoredBytesRefresh,
-                deleteStoredTiles: deleteStoredTiles
-            )
-        }
+        HikeMapCard(
+            hike: hike,
+            autoSave: autoSave,
+            downloader: downloader,
+            settings: settings,
+            storedBytes: storedBytes,
+            map: offlineMapKind,
+            scheduleStoredBytesRefresh: scheduleStoredBytesRefresh,
+            deleteStoredTiles: deleteStoredTiles
+        )
     }
 
     /// What the selected map offers this hike for use with no signal, which
-    /// is what the note under the card is about.
-    private var offlineMapKind: OfflineStorageStatus.MapKind {
+    /// is what the note in the card is about.
+    private var offlineMapKind: HikeMapCard.MapKind {
         if !mapRendersTiles { return .system(name: activeProvider.name) }
         if activeProvider.supportsBulkDownload || OfflineCountries.areDrawn(on: activeProvider) {
             return .downloadable
@@ -508,9 +520,12 @@ private extension HikeDetailView {
     /// rather than with it on the trail. Each row is its own control for the
     /// reason each was a glyph of its own before — they share nothing but the
     /// list.
+    ///
+    /// Sharing the hike with its photographs is not one of them any more: it
+    /// is the second choice under *Share*, beside the file it is the other
+    /// form of — see ``HikeActionRow``.
     private func closingActions(_ scroller: ScrollViewProxy) -> some View {
         PlaceCardList {
-            archiveButton
             communityShareButton
             // Every line is edited where it lies, whichever way it arrived:
             // a trail drawn in the maker keeps nothing to reopen there — see
@@ -540,7 +555,10 @@ private extension HikeDetailView {
 
     // MARK: Header
 
-    /// The place-card title row: the hike's mark, its name and its day.
+    /// The place-card title row: the hike's mark, its name, and its day —
+    /// with the hours it ran between, once the line has been read and has a
+    /// clock (``HikeDetailFigures/walkedText``). They were the *Start* and
+    /// *End* rows that closed the statistics.
     ///
     /// The title is a view of its own, and must stay one: this is built inside
     /// the card's `ScrollViewReader`, and the rename field's binding made here
@@ -552,7 +570,7 @@ private extension HikeDetailView {
         } title: {
             HikeTitleEditor(hike: hike, interaction: interaction)
         } subtitle: {
-            Text(hike.date.formatted(date: .abbreviated, time: .omitted))
+            Text(figures?.walkedText ?? hike.date.formatted(date: .abbreviated, time: .omitted))
         }
     }
 
@@ -574,25 +592,14 @@ private extension HikeDetailView {
     // MARK: Stats
 
     /// The figures that answer "how big is it", in the strip under the
-    /// action row — ``StatSummary``'s top half, drawn apart from its list
-    /// because the place card puts its sections between the two, the way the
-    /// recording screen does.
+    /// graph — the same three, in the same order, as the recording screen's.
+    /// The rest are each drawn beside what they describe: see
+    /// ``HikeDetailFigures``.
     @ViewBuilder private var headlineStats: some View {
-        if !stats.headline.isEmpty {
+        if let headline = figures?.headline, !headline.isEmpty {
             StatStrip {
-                ForEach(stats.headline) { stat in
+                ForEach(headline) { stat in
                     StatFigure(stat)
-                }
-            }
-        }
-    }
-
-    /// Every other figure, as ``StatSummary``'s list.
-    @ViewBuilder private var statList: some View {
-        if !stats.details.isEmpty {
-            StatList {
-                ForEach(stats.details) { stat in
-                    StatRow(stat)
                 }
             }
         }
@@ -616,26 +623,14 @@ private extension HikeDetailView {
 
     // MARK: Trail data
 
-    /// Reads the breakdown straight off the hike, so the write that fills it
-    /// in redraws the section rather than this view. Renders nothing until
-    /// there is one — see ``loadTrailBreakdowns()``.
-    private var surfaceSection: some View {
-        HikeSurfaceSection(hike: hike)
-    }
-
-    /// Mirrors ``surfaceSection``.
-    private var difficultySection: some View {
-        HikeDifficultySection(hike: hike)
-    }
-
     /// Asks OpenStreetMap what this route runs on, and how hard it is, the
     /// first time the hike is opened.
     ///
-    /// It runs here rather than inside the two sections because they are
-    /// hidden until they have something to show, and a view that isn't in the
+    /// It runs here rather than inside ``HikeTrailSection`` because that is
+    /// hidden until it has something to show, and a view that isn't in the
     /// hierarchy can't run the task that would put it there. Doing it once for
-    /// both is also the cheaper arrangement: they read different tags off the
-    /// same ways, so they share one fetch and one decode.
+    /// both breakdowns is also the cheaper arrangement: they read different
+    /// tags off the same ways, so they share one fetch and one decode.
     ///
     /// Failure is deliberately invisible. Nobody asked for this, so an
     /// Overpass outage, a flight-mode gap or a valley nobody has mapped leaves
@@ -669,14 +664,10 @@ private extension HikeDetailView {
 
     // MARK: Metadata
 
-    private var hasMetadata: Bool {
-        hike.trackDescription != nil
-            || hike.author != nil
-            || hike.importedAuthorName != nil
-            || hike.keywords != nil
-    }
-
-    /// GPX metadata, plus the one credit that does not come from a file.
+    /// GPX metadata, the one credit that does not come from a file, and how
+    /// the line was made: how many points it has, and how much of it the app
+    /// worked out rather than saw. Those two closed the statistics, among
+    /// figures a hiker walks by, and are facts about the file.
     ///
     /// ``Hike/importedAuthorName`` is a name a person typed into this app in
     /// order to be credited by it, and until this row existed it was collected
@@ -696,14 +687,28 @@ private extension HikeDetailView {
     /// is costs nothing and cannot mislead later.
     ///
     /// Headed *About*, as the same card is on a Maps place, and filed in the
-    /// same grouped box as the statistics below it.
-    private var aboutSection: some View {
-        PlaceCardList(title: String(localized: "About")) {
-            if let description = hike.trackDescription { aboutRow("Description", description) }
-            if let author = hike.author { aboutRow("Author", author) }
-            if let sharedBy = hike.importedAuthorName { aboutRow("Shared by", sharedBy) }
-            if let keywords = hike.keywords { aboutRow("Keywords", keywords) }
+    /// same grouped box as the statistics above it. Absent until there is a
+    /// row for it, which the line's own point count is as soon as it is read.
+    @ViewBuilder private var aboutSection: some View {
+        let made = figures?.about ?? []
+        if hasMetadata || !made.isEmpty {
+            PlaceCardList(title: String(localized: "About")) {
+                if let description = hike.trackDescription { aboutRow("Description", description) }
+                if let author = hike.author { aboutRow("Author", author) }
+                if let sharedBy = hike.importedAuthorName { aboutRow("Shared by", sharedBy) }
+                if let keywords = hike.keywords { aboutRow("Keywords", keywords) }
+                ForEach(made) { stat in
+                    StatRow(stat)
+                }
+            }
         }
+    }
+
+    private var hasMetadata: Bool {
+        hike.trackDescription != nil
+            || hike.author != nil
+            || hike.importedAuthorName != nil
+            || hike.keywords != nil
     }
 
     private func aboutRow(_ label: LocalizedStringKey, _ value: String) -> some View {
@@ -721,6 +726,7 @@ private extension HikeDetailView {
                 hike: hike,
                 profile: profile,
                 tracker: tracker,
+                shading: routeShading,
                 onScrub: { distance in
                     tracker.trackerDistance = distance
                     highlight.move(to: profile.coordinate(atDistance: distance))
@@ -744,25 +750,22 @@ private extension HikeDetailView {
 
     /// How far along the trail the tracked position is, and the walk under way,
     /// in one card — the card Maps' navigation draws its time and distance
-    /// in. Like the chart, this
-    /// is handed `tracker` as a reference and never reads it here, so the
-    /// per-fix auto-follow update redraws the bar and nothing above it.
-    @ViewBuilder private var progressSection: some View {
+    /// in — while the hiker is on the trail or hiking it: see
+    /// ``HikeProgressCard``.
+    /// Like the chart, it is handed `tracker` and the session as references
+    /// this body never reads, so the per-fix auto-follow update redraws the
+    /// bar and nothing above it.
+    @ViewBuilder
+    private func progressSection(topSpacing: CGFloat = 0) -> some View {
         if let profile, profile.totalDistanceMeters > 0 {
-            VStack(alignment: .leading, spacing: 12) {
-                HikeTrailProgress(
-                    hike: hike,
-                    profile: profile,
-                    tracker: tracker,
-                    walk: walkSession
-                )
-                // Reads the session the way the bar reads `tracker`: as a
-                // reference this body never dereferences.
-                WalkControls(hike: hike, session: walkSession, onOpenWalk: onOpenWalk)
-            }
-            .padding(.vertical, StatCardMetrics.listPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .placeCardGroup()
+            HikeProgressCard(
+                hike: hike,
+                profile: profile,
+                tracker: tracker,
+                session: walkSession,
+                topSpacing: topSpacing,
+                onOpenWalk: onOpenWalk
+            )
         }
     }
 
@@ -801,7 +804,7 @@ private extension HikeDetailView {
         line.land(prepared.line, from: read)
         profile = built
         preparedLine = along
-        stats = StatHalves(prepared.stats)
+        figures = prepared.figures
         segments = prepared.segments
         // Place the tracker at the start of the track, on both graph and map.
         tracker.trackerDistance = 0

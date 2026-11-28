@@ -76,6 +76,9 @@ struct TrailBreakdownSection<Category: TrailCategoryPresentation>: View {
     /// What the automation looks the bar up by. Passed in rather than derived
     /// from ``title``, which is a display string and free to change.
     let identifier: String
+    /// A section's heading, or the smaller one of a breakdown that shares a
+    /// card with another under one heading — see ``HikeTrailSection``.
+    var titleFont: Font = .headline
 
     private static var percentStyle: FloatingPointFormatStyle<Double>.Percent {
         .percent.precision(.fractionLength(0))
@@ -84,7 +87,7 @@ struct TrailBreakdownSection<Category: TrailCategoryPresentation>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.headline)
+                .font(titleFont)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             TrailBreakdownBar(

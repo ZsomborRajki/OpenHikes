@@ -112,7 +112,7 @@ final class TrailDraftShading {
         let measured = Self.withoutDegradedLegs(samples.interpolating(route), legs: draft.legs)
         start {
             .steepness(await RouteSteepness.measuredRuns(route: measured).map { run in
-                RouteShading.Stretch(shade: run.shade, coordinates: run.coordinates)
+                RouteShading.Stretch(shade: run.shade, coordinates: run.coordinates, meters: run.meters)
             })
         }
     }
@@ -153,7 +153,9 @@ final class TrailDraftShading {
         start {
             let runs = await HikeTrailAnalysis.difficultyRuns(route: route, provider: provider, downloading: false)
             return .difficulty(runs.compactMap { run in
-                run.category.shade.map { RouteShading.Stretch(shade: $0, coordinates: run.coordinates) }
+                run.category.shade.map { shade in
+                    RouteShading.Stretch(shade: shade, coordinates: run.coordinates, meters: run.meters)
+                }
             })
         }
     }

@@ -11,7 +11,11 @@ import OpenHikesData
 
 nonisolated struct HikeDetailPreparedContent: Sendable {
     let profile: RouteProfile
+    /// Every figure, as a list — what a screen that lists them all draws.
     let stats: [Stat]
+    /// The same figures by name, for the hike's own screen, which draws each
+    /// where it belongs — see ``HikeDetailFigures``.
+    let figures: HikeDetailFigures
     /// The segments the line's pauses cut it into, or none for a hike in one
     /// piece — see ``RouteSegments``.
     let segments: [RouteSegment]
@@ -66,12 +70,11 @@ nonisolated enum HikeDetailPreparation {
         }
         let walkRevision = TrailWalkRecord.routeRevision(of: line.route)
         guard !Task.isCancelled else { throw CancellationError() }
+        let figures = makeFigures(distanceMeters: line.distanceMeters, statistics: statistics.finish())
         return HikeDetailPreparedContent(
             profile: profile,
-            stats: makeStats(
-                distanceMeters: line.distanceMeters,
-                statistics: statistics.finish()
-            ),
+            stats: figures.all,
+            figures: figures,
             segments: segments.finish(distanceMeters: line.distanceMeters),
             line: line,
             walkRevision: walkRevision
@@ -96,74 +99,75 @@ nonisolated enum HikeDetailPreparation {
         try await prepare(SelectedLine.Line(route: route, distanceMeters: distanceMeters))
     }
 
-    private static func makeStats(
+    private static func makeFigures(
         distanceMeters: Double,
         statistics: HikeRouteStatistics
-    ) -> [Stat] {
-        // The first three are the place card's strip — the same three, in the
-        // same order, as the recording screen's — and the rest its list.
-        let items: [Stat?] = [
-            Stat(
+    ) -> HikeDetailFigures {
+        HikeDetailFigures(
+            // The first three are the place card's strip — the same three, in
+            // the same order, as the recording screen's.
+            distance: Stat(
                 "Distance",
                 Measurement(value: distanceMeters, unit: UnitLength.meters)
                     .formatted(.measurement(width: .abbreviated, usage: .road)),
                 headline: true
             ),
-            statistics.duration.map { duration in
+            time: statistics.duration.map { duration in
                 Stat("Duration", HikeFormat.duration(duration), headline: true)
             } ?? estimatedTime(distanceMeters: distanceMeters, statistics: statistics),
-            statistics.elevationGain.map { gain in
+            gain: statistics.elevationGain.map { gain in
                 Stat("Elevation Gain", HikeFormat.elevation(gain), headline: true)
             },
-            statistics.elevationLoss.map { loss in
+            loss: statistics.elevationLoss.map { loss in
                 Stat("Elevation Loss", HikeFormat.elevation(loss))
             },
-            statistics.maxElevation.map { elevation in
+            highest: statistics.maxElevation.map { elevation in
                 Stat("Max Elevation", HikeFormat.elevation(elevation))
             },
-            statistics.minElevation.map { elevation in
+            lowest: statistics.minElevation.map { elevation in
                 Stat("Min Elevation", HikeFormat.elevation(elevation))
             },
             // Two clocks over one distance, named for the clock rather than
             // left as a bare "Avg Speed" that has always been the elapsed one
-            // without saying so. Spelled out on both rows: relabelling only
-            // the new one would leave the older row still answering a question
-            // it was never measuring.
-            statistics.averageSpeed.map { speed in
+            // without saying so. Spelled out on both: relabelling only the
+            // new one would leave the older still answering a question it
+            // was never measuring.
+            overallSpeed: statistics.averageSpeed.map { speed in
                 Stat("Overall Avg Speed", HikeFormat.speed(speed), spokenAs: "Overall Average Speed")
             },
-            statistics.movingAverageSpeed.map { speed in
+            movingSpeed: statistics.movingAverageSpeed.map { speed in
                 Stat("Moving Avg Speed", HikeFormat.speed(speed), spokenAs: "Moving Average Speed")
             },
-            statistics.maxSpeed.map { speed in
+            maxSpeed: statistics.maxSpeed.map { speed in
                 Stat("Max Speed", HikeFormat.speed(speed))
             },
-            Stat(
-                "Track Points",
-                statistics.pointCount.formatted()
-            ),
-            statistics.inferredDistance.map { inferred in
-                // Named for what it is rather than hidden in the distance:
-                // the total already includes it, so the honest thing is to say
-                // how much of that total the app worked out rather than saw.
-                //
-                // A distance, and formatted like the *Distance* row above it
-                // rather than by the elevation formatter — which is what it
-                // used to go through, so a reader looking at "3.1 mi" was told
-                // that 412 m of it was inferred.
-                Stat(
-                    "Inferred Path",
-                    inferred.formatted(.measurement(width: .abbreviated, usage: .road))
-                )
+            trackPoints: Stat("Track Points", statistics.pointCount.formatted()),
+            // Named for what it is rather than hidden in the distance: the
+            // total already includes it, so the honest thing is to say how
+            // much of that total the app worked out rather than saw.
+            //
+            // A distance, and formatted like *Distance* rather than by the
+            // elevation formatter — which is what it used to go through, so a
+            // reader looking at "3.1 mi" was told that 412 m of it was
+            // inferred.
+            inferredPath: statistics.inferredDistance.map { inferred in
+                Stat("Inferred Path", inferred.formatted(.measurement(width: .abbreviated, usage: .road)))
             },
-            statistics.startDate.map { date in
+            start: statistics.startDate.map { date in
                 Stat("Start", formatted(date))
             },
-            statistics.endDate.map { date in
+            end: statistics.endDate.map { date in
                 Stat("End", formatted(date))
             },
-        ]
-        return items.compactMap(\.self)
+            walked: walked(from: statistics.startDate, to: statistics.endDate)
+        )
+    }
+
+    /// The line's first and last clocked moments as one stretch of time, or
+    /// `nil` unless it has both, in order.
+    private static func walked(from start: Date?, to end: Date?) -> ClosedRange<Date>? {
+        guard let start, let end, end >= start else { return nil }
+        return start...end
     }
 
     /// How long a route with no clock takes to walk, in the slot a clock's

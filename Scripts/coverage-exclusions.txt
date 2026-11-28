@@ -446,3 +446,6 @@ OpenHikes/Settings/HealthAndPhotosSettings.swift
 OpenHikes/Settings/StorageSettings.swift
 OpenHikes/Settings/StorageBreakdownSection.swift
 OpenHikes/Settings/SettingsProRow.swift
+OpenHikes/Hikes/Detail/ElevationChartReadout.swift
+OpenHikes/Hikes/Detail/HikeActionRow+Archive.swift
+OpenHikes/Hikes/Trail/HikeTrailSection.swift

@@ -94,6 +94,23 @@ struct RouteSteepnessTests {
         #expect(runs.map(\.coordinates.count).reduce(0, +) == route.count + 1)
     }
 
+    /// The elevation graph draws each stretch where it is along the route,
+    /// which is its x-axis — see `ElevationChartShade`.
+    @Test("each stretch says how far along the route it runs, from the start to the route's length")
+    func stretchesSayHowFarAlongTheyAre() throws {
+        let route = Self.route([(400, 0), (400, 35)])
+
+        let runs = RouteSteepness.runs(route: route)
+
+        let first = try #require(runs.first)
+        let last = try #require(runs.last)
+        #expect(runs.count == 2)
+        #expect(first.meters.lowerBound == 0)
+        #expect(first.meters.upperBound == last.meters.lowerBound, "they meet at the point they share")
+        #expect(first.meters.upperBound.isApproximatelyEqual(to: 400, absoluteTolerance: 15))
+        #expect(last.meters.upperBound.isApproximatelyEqual(to: route.lengthMeters, absoluteTolerance: 0.001))
+    }
+
     @Test("a descent is as steep as the same climb")
     func descentCountsAsSteep() {
         let runs = RouteSteepness.runs(route: Self.route([(400, -45)]))

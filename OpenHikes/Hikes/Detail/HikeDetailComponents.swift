@@ -266,11 +266,18 @@ struct HikeHeaderSymbol: View {
 
 /// Keeps route-tint changes inside the chart wrapper while tracker updates
 /// continue to invalidate only what reads them inside `ElevationChartView`:
-/// the marks it draws over its plot, and the value it speaks.
+/// its readout, the marks it draws over its plot, and the value it speaks.
+///
+/// The map's colours for the line are read here too, for the same reason:
+/// they are measured after the screen opens, and the answer landing redraws
+/// the graph and nothing above it — see ``ElevationChartShade``.
 struct HikeElevationChart: View {
     let hike: Hike
     let profile: RouteProfile
     let tracker: TrackerState
+    /// What the map colours the selected hike's line by, or `nil` where
+    /// there is no map.
+    var shading: RouteShading?
     let onScrub: (Double) -> Void
     let onScrubbingChanged: (Bool) -> Void
 
@@ -278,6 +285,7 @@ struct HikeElevationChart: View {
         ElevationChartView(
             profile: profile,
             tint: hike.tintOpaque,
+            shades: shading?.chartShades(for: hike.id) ?? [],
             tracker: tracker,
             onScrub: onScrub,
             onScrubbingChanged: onScrubbingChanged
@@ -301,6 +309,76 @@ struct HikeTrailProgress: View {
             hikeID: hike.id,
             walk: walk
         )
+    }
+}
+
+/// The card under the graph while there is something to follow: how far
+/// along the trail the hiker is, and the walk under way.
+///
+/// **Not drawn for a trail nobody is on.** The card stood under every hike's
+/// graph, and with no fix on the line and no walk it could only say where
+/// the graph's tracker had been left, which the readout over the graph says
+/// already. *Follow* is on for a hike until it is turned off, so the switch
+/// alone says nothing about that: the card is up while a fix is matched onto
+/// this trail or it is being hiked, and while another is, for the line that
+/// says which.
+///
+/// ``WalkControls`` is in the hierarchy either way, exactly where it was: it
+/// draws nothing without a walk, and it is what opens the summary of one
+/// that reached the trail's end by itself.
+///
+/// A view of its own, so that what decides whether the card is up is read
+/// here and not by the screen, and none of it moves with a fix: whether the
+/// tracker has a match at all (``TrackerState/isOnTrail``), and which hike
+/// the session is walking, its coarse state, as ``WalkControls`` reads it.
+struct HikeProgressCard: View {
+    let hike: Hike
+    let profile: RouteProfile
+    let tracker: TrackerState
+    let session: TrailWalkSession
+    /// Clear space over the card while it is up. The screen stacks it under
+    /// the graph with no spacing of the stack's own, so a card that is not
+    /// up leaves no gap behind.
+    var topSpacing: CGFloat = 0
+    let onOpenWalk: (HikeWalk) -> Void
+
+    /// What of the card is drawn, for a hike the hiker is or is not on,
+    /// while the session walks this hike, another, or none.
+    nonisolated struct Parts: Equatable, Sendable {
+        /// How far along this trail the hiker is: while a fix is matched
+        /// onto it, and while it is hiked, matched just now or not.
+        let progress: Bool
+        /// The card itself, which is also up for the line that says another
+        /// trail is the one being hiked.
+        let card: Bool
+
+        init(isOnTrail: Bool, hikeID: UUID, walkedHikeID: UUID?) {
+            progress = isOnTrail || walkedHikeID == hikeID
+            card = progress || walkedHikeID != nil
+        }
+    }
+
+    var body: some View {
+        let parts = Parts(isOnTrail: tracker.isOnTrail, hikeID: hike.id, walkedHikeID: session.walkedHikeID)
+        let isUp = parts.card
+        VStack(alignment: .leading, spacing: 12) {
+            if parts.progress {
+                HikeTrailProgress(hike: hike, profile: profile, tracker: tracker, walk: session)
+            }
+            // Reads the session the way the bar reads `tracker`: as a
+            // reference this body hands on.
+            WalkControls(hike: hike, session: session, onOpenWalk: onOpenWalk)
+        }
+        .padding(.vertical, isUp ? StatCardMetrics.listPadding : 0)
+        .padding(.horizontal, isUp ? StatCardMetrics.listPadding : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isUp {
+                RoundedRectangle(cornerRadius: StatCardMetrics.listCornerRadius)
+                    .fill(.quaternary)
+            }
+        }
+        .padding(.top, isUp ? topSpacing : 0)
     }
 }
 
@@ -452,18 +530,25 @@ struct OfflineDownloadStatus: View {
     var body: some View {
         if let note {
             Text(note)
-                .font(.caption2)
+                .font(.footnote)
                 .foregroundStyle(downloader.isFailed ? .red : .secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 10)
         }
     }
 }
 
-/// Owns auto-save manifest observations so each drain updates only the note
-/// and storage row. The parent is notified only when a debounced byte
+/// How this hike sits on the map, as one card: the way to the screen that
+/// restyles its line, what of the map is kept for it with no signal, and the
+/// way to delete that.
+///
+/// The last two stood under the card, as a centred caption and a line with a
+/// small button, belonging to nothing. They are rows of it now.
+///
+/// Owns the auto-save manifest's observations, so each drain updates this
+/// card and nothing above it. The parent is told only when a debounced byte
 /// measurement should be scheduled.
-struct OfflineStorageStatus: View {
+struct HikeMapCard: View {
     /// What the selected map offers a hike for use with no signal.
     enum MapKind: Equatable {
         /// One of MapKit's own, which fetches no tile to keep. The name is
@@ -495,13 +580,14 @@ struct OfflineStorageStatus: View {
         // asking them one at a time was five fetches a pass.
         let local = hike.localState
         let autoSavedCount = local?.autoSavedTileKeys.count ?? 0
-        VStack(spacing: 12) {
+        PlaceCardList(title: String(localized: "On the Map")) {
+            RouteStyleRow(hike: hike)
+            if !(local?.offlineDownloads.isEmpty ?? true) || autoSavedCount > 0 {
+                storedTilesRow
+            }
             OfflineDownloadStatus(
                 downloader: downloader,
                 idleNote: autoSaveNote(autoSavedCount: autoSavedCount)
-            )
-            storedTilesRow(
-                hasStoredTiles: !(local?.offlineDownloads.isEmpty ?? true) || autoSavedCount > 0
             )
         }
         .onChange(of: autoSavedCount) { _, _ in
@@ -538,44 +624,39 @@ struct OfflineStorageStatus: View {
         """)
     }
 
-    @ViewBuilder
-    private func storedTilesRow(hasStoredTiles: Bool) -> some View {
-        if hasStoredTiles {
-            HStack {
-                Label(
-                    storedBytes.map { bytes in
-                        String(localized: "Offline tiles · \(Self.byteText(bytes))")
-                    } ?? String(localized: "Offline tiles"),
-                    systemImage: "internaldrive"
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Offline tiles")
-                .accessibilityValue(storedBytes.map(Self.byteText) ?? String(localized: "Measuring"))
-                // A caption is 14 points tall, which is too small a region to
-                // land on — including for VoiceOver's own direct-touch
-                // exploration, which is what the hit-region audit measures.
-                .minimumTapTarget()
-
-                Spacer()
-
-                Button(
-                    role: .destructive,
-                    action: deleteStoredTiles
-                ) {
-                    Label("Delete", systemImage: "trash")
-                        .labelStyle(.iconOnly)
-                        .font(.caption.weight(.medium))
+    /// What is kept, how much room it takes, and the button that deletes it.
+    private var storedTilesRow: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Label(String(localized: "Offline tiles"), systemImage: "internaldrive")
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let storedBytes {
+                    Text(Self.byteText(storedBytes))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
-                .glassButtonStyle()
-                .controlSize(.small)
-                .minimumTapTarget()
-                // "Delete" alone doesn't say what goes.
-                .accessibilityLabel("Delete this hike’s offline tiles")
-                .accessibilityIdentifier("delete-offline-tiles-button")
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Offline tiles")
+            .accessibilityValue(storedBytes.map(Self.byteText) ?? String(localized: "Measuring"))
+
+            Button(
+                role: .destructive,
+                action: deleteStoredTiles
+            ) {
+                Label("Delete", systemImage: "trash")
+                    .labelStyle(.iconOnly)
+                    .font(.caption.weight(.medium))
+            }
+            .glassButtonStyle()
+            .controlSize(.small)
+            .minimumTapTarget()
+            // "Delete" alone doesn't say what goes.
+            .accessibilityLabel("Delete this hike’s offline tiles")
+            .accessibilityIdentifier("delete-offline-tiles-button")
         }
+        .frame(minHeight: StatCardMetrics.rowMinimumHeight)
     }
 
     private static func byteText(_ bytes: Int64) -> String {

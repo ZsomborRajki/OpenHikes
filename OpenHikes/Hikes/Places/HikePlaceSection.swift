@@ -20,7 +20,9 @@
 //  for a trail that never went through the maker's *Search this area* — a
 //  recorded walk, an imported file, a hike saved from somebody else — and
 //  pushes a screen of its own, with the places on the map. See
-//  ``HikePlacesAroundView``.
+//  ``HikePlacesAroundView``. It is the row that closes the card, in the accent
+//  colour, as the row that adds to a list is on a Maps card; it was a button
+//  of its own under the card.
 //
 //  The switch beside the heading takes every saved hike's places off the map
 //  and deletes none of them — see ``TrailPlacePinController/showsPins``. The
@@ -82,41 +84,59 @@ struct HikePlaceSection: View {
                         TrailPlacePinSwitch(controller: mapPins)
                     }
                 }
-                if !rows.isEmpty {
-                    let photoCounts = Self.photoCounts(hike.photos)
-                    VStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            Button { onOpen(row.id) } label: {
-                                HStack(spacing: 8) {
-                                    TrailPlaceRowView(row: row, photoCount: photoCounts[row.id] ?? 0)
-                                    Image(systemName: "chevron.forward")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(.tertiary)
-                                        .accessibilityHidden(true)
-                                }
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            if row.id != rows.last?.id { Divider() }
-                        }
-                    }
-                    // In the grouped card the statistics sit in, so a place
-                    // card files its rows one way throughout.
-                    .placeCardGroup()
-                    .accessibilityIdentifier("hike-places")
-                }
-                if canSearch, let onFindPlaces {
-                    // A closure onto the sheet's path, as every place screen
-                    // is pushed, rather than a `NavigationLink(value:)`: a
-                    // screen pushed over one a value link had pushed made
-                    // SwiftUI appear the hike's screen underneath again, whose
-                    // claims then took the map's pins and camera pill back.
-                    Button("Places Around Trail", systemImage: "magnifyingglass", action: onFindPlaces)
-                        .sectionActionButtonStyle()
-                        .accessibilityIdentifier("hike-place-search")
-                }
+                card(rows)
             }
         }
+    }
+
+    /// The places, and the row that goes looking for more, as one card.
+    private func card(_ rows: [TrailPlaceRow]) -> some View {
+        VStack(spacing: 0) {
+            if !rows.isEmpty {
+                let photoCounts = Self.photoCounts(hike.photos)
+                VStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        Button { onOpen(row.id) } label: {
+                            HStack(spacing: 8) {
+                                TrailPlaceRowView(row: row, photoCount: photoCounts[row.id] ?? 0)
+                                Image(systemName: "chevron.forward")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
+                            .frame(minHeight: StatCardMetrics.rowMinimumHeight)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        if row.id != rows.last?.id { Divider() }
+                    }
+                }
+                // On the places alone, and not on the card: an
+                // identifier on a container is pushed onto everything
+                // in it, and would take the search row's own.
+                .accessibilityIdentifier("hike-places")
+            }
+            if canSearch, let onFindPlaces {
+                if !rows.isEmpty { Divider() }
+                // A closure onto the sheet's path, as every place
+                // screen is pushed, rather than a
+                // `NavigationLink(value:)`: a screen pushed over one a
+                // value link had pushed made SwiftUI appear the hike's
+                // screen underneath again, whose claims then took the
+                // map's pins and camera pill back.
+                Button(action: onFindPlaces) {
+                    PlaceCardActionLabel(
+                        title: String(localized: "Places Around Trail"),
+                        systemImage: "magnifyingglass"
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("hike-place-search")
+            }
+        }
+        // In the grouped card the statistics sit in, so a place card
+        // files its rows one way throughout.
+        .placeCardGroup()
     }
 
     /// How many photographs each place has, counted once for every row.
