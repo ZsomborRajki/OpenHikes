@@ -243,6 +243,54 @@ struct StatList<Content: View>: View {
     }
 }
 
+/// A handful of figures under a heading, two to a row in one card: the hike
+/// detail's *Statistics*, which was a ``StatList`` of everything the strip
+/// left out until most of that found a place beside what it describes — see
+/// ``HikeDetailFigures``.
+///
+/// Figures, as the strip's are, and not rows: a caption over its number
+/// reads at a glance where a row has to be read across, and at two to a row
+/// the caption has room for a name as long as *Overall Avg Speed*, which a
+/// strip of four would have had to shrink. One to a row at an accessibility
+/// text size, for the reason ``StatStrip`` becomes a column.
+struct StatGrid: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private static let rowSpacing: CGFloat = 14
+
+    /// Worded with `String(localized:)`, as every ``PlaceCardList`` title is.
+    var title = String(localized: "Statistics")
+    let stats: [Stat]
+
+    var body: some View {
+        if !stats.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Grid(
+                    alignment: .topLeading,
+                    horizontalSpacing: StatCardMetrics.stripSpacing,
+                    verticalSpacing: Self.rowSpacing
+                ) {
+                    ForEach(stats.chunks(ofCount: columns), id: \.first?.id) { row in
+                        GridRow {
+                            ForEach(row) { stat in
+                                StatFigure(stat)
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, StatCardMetrics.listPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .placeCardGroup()
+            }
+        }
+    }
+
+    private var columns: Int { dynamicTypeSize.isAccessibilitySize ? 1 : 2 }
+}
+
 /// One row of a ``StatList``: the label leading, the value trailing.
 ///
 /// At an accessibility text size the value goes under the label instead,

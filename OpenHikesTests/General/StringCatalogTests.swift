@@ -67,7 +67,7 @@ struct StringCatalogTests {
         #expect(CommunityPublishedPhotos.incompleteDownload(missing: 1).hasPrefix("One of this submission’s photos"))
         #expect(CommunityPublishedPhotos.incompleteDownload(missing: 2).hasPrefix("2 of this submission’s photos"))
         // The hike detail's offline notes, which `OfflineDownloadStatus` and
-        // `OfflineStorageStatus` word privately, so these are read by key too.
+        // `HikeMapCard` word privately, so these are read by key too.
         #expect(String(localized: "Saving \(1) tiles…") == "Saving 1 tile…")
         #expect(String(localized: "Saving \(2) tiles…") == "Saving 2 tiles…")
         #expect(

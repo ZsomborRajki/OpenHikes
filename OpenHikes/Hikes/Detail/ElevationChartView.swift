@@ -10,6 +10,14 @@
 //  — so `Observation` invalidates those two (and only those two) whenever they
 //  change, without needing an equality check.
 //
+//  ## The readout stands over the graph
+//
+//  The height under the tracker, and how far along the trail it is, are read
+//  on a line of their own over the plot (``ElevationChartReadout``), with the
+//  lowest and the highest the trail reaches beside them. They were a callout
+//  floating over the tracker's point, which covered the stretch of profile a
+//  finger was on, and whose surface was the one opaque thing on the graph.
+//
 //  ## Nothing on a scrub's path runs this body
 //
 //  A drag event reaches three things: the selection, the tracker it moves, and
@@ -27,7 +35,7 @@
 //
 //  ``ElevationChartPlot`` draws what stays put — the area, the line, the pause
 //  rules and the axes — and ``ElevationChartMarks`` draws what moves over it —
-//  the scrub rule, the tracker's point and its callout, the live position — in
+//  the scrub rule, the tracker's point, the live position — in
 //  charts of its own laid over the plot through `chartOverlay`, and takes the
 //  finger as well. A scrub step or a fix re-evaluates the marks and leaves the
 //  plot, and Swift Charts' work on it, alone.
@@ -55,31 +63,28 @@ import SwiftUI
 struct ElevationChartView: View, Equatable {
     let profile: RouteProfile
     let tint: Color
+    /// The stretches the map draws in a colour of its own, which the profile
+    /// is then drawn in too — see ``ElevationChartShade``. None draws it in
+    /// `tint`.
+    var shades: [ElevationChartShade] = []
     /// Tracker/live-follow positions — see ``TrackerState``.
     let tracker: TrackerState
+    /// Whether the readout names the lowest and the highest the trail
+    /// reaches. Off where the screen lists them beside the graph already.
+    var showsExtremes = true
     var onScrub: (Double) -> Void
     /// Reports drag start/end so the parent can pause auto-follow's own
     /// updates to `tracker.trackerDistance` while a finger is on the chart.
     var onScrubbingChanged: (Bool) -> Void = { _ in /* no-op default */ }
 
-    /// Measured plot width, used to keep vertical exaggeration consistent
-    /// regardless of screen size. `0` until the first layout pass reports it.
-    @State private var plotWidth: CGFloat = 0
-
-    private static let chartHeight: CGFloat = 200
-    /// How many times steeper the chart renders a slope than it truly is —
-    /// the standard cartographic "vertical exaggeration" used on elevation
-    /// profiles, so trails read as hilly without a small bump looking like a
-    /// cliff. See `elevationDomain` for how it's applied.
-    private static let verticalExaggeration: Double = 3
-    /// Ceiling on the exaggerated span, as a multiple of the route's own
-    /// elevation range. Without this, a long, nearly flat route (e.g. a 13km
-    /// trail with 140m of relief) computes a span thousands of meters wide —
-    /// mathematically "flat" is right, but centering that on the real data
-    /// pushes the axis down into implausible (even negative) elevations.
-    private static let maxSpanMultiplier: Double = 4
-    /// Padding fraction applied to elevation domain so data never hugs the axis edges.
-    private static let domainPaddingFraction: Double = 0.15
+    private static let chartHeight: CGFloat = 160
+    private static let readoutSpacing: CGFloat = 6
+    /// The least the y-axis spans, however little the trail rises — see
+    /// ``elevationDomain(_:)``.
+    static let minimumSpanMeters: Double = 100
+    /// How much of the span is left clear above the highest point and below
+    /// the lowest, so the line never runs along the plot's edge.
+    static let domainPaddingFraction: Double = 0.1
     /// How many swipes an adjustable-action user needs to cross the whole
     /// trail. Enough to land on the features of a long route, few enough that
     /// reaching the far end is not a chore.
@@ -91,7 +96,7 @@ struct ElevationChartView: View, Equatable {
     // parent reconstructing the view with a genuinely different `tint`/`profile`.
     //
     // The plotted samples are compared in full, not merely counted: everything
-    // this body draws — the marks, both scales, the scrub callout — is derived
+    // this body draws — the marks, both scales, the readout — is derived
     // from `profile.samples` and nothing else, so they are exactly the input
     // that decides whether the picture changed. Comparing lengths instead let
     // two different trails of the same size pass as equal and froze the graph
@@ -104,34 +109,31 @@ struct ElevationChartView: View, Equatable {
     // break in the middle.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.tint == rhs.tint
+            && lhs.shades == rhs.shades
+            && lhs.showsExtremes == rhs.showsExtremes
             && lhs.profile.samples == rhs.profile.samples
             && lhs.profile.pauseDistances == rhs.profile.pauseDistances
     }
 
     var body: some View {
-        graph(plotWidth: plotWidth)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.width
-            } action: { plotWidth = $0 }
+        // Neither a scrub step nor a published fix reaches this body: the
+        // readout, the marks, the spoken value and the progress row are what
+        // follow the tracker, and each reads it for itself. This runs when
+        // the graph itself changes — its profile, its tint, its colours.
+        VStack(alignment: .leading, spacing: Self.readoutSpacing) {
+            ElevationChartReadout(profile: profile, tracker: tracker, showsExtremes: showsExtremes)
+            graph
+        }
     }
 
-    /// Everything the body draws, at the measured `plotWidth`, which is the
-    /// one thing it reads from its own state.
-    ///
-    /// Part of the body, and not a boundary — see *Render isolation, in
-    /// practice* in `AGENTS.md`. Internal so `ElevationChartLayersTests` can
-    /// count what the body depends on through it: read by hand, outside an
-    /// installed view, the body itself would read a `@State` nobody had
-    /// installed.
-    func graph(plotWidth: CGFloat) -> some View {
-        // Neither a scrub step nor a published fix reaches this body: the
-        // marks, the spoken value and the progress row are what follow the
-        // tracker. This runs when the graph itself changes — its profile, its
-        // tint, its measured width.
+    /// The plot and what moves over it. Part of the body, and not a boundary
+    /// — see *Render isolation, in practice* in `AGENTS.md`.
+    private var graph: some View {
         ElevationChartPlot(
             profile: profile,
             tint: tint,
-            domain: elevationDomain(profile, plotWidth: plotWidth),
+            shades: shades,
+            domain: Self.elevationDomain(profile),
             tracker: tracker,
             onScrub: onScrub,
             onScrubbingChanged: onScrubbingChanged
@@ -180,40 +182,26 @@ struct ElevationChartView: View, Equatable {
         return clamped == current ? nil : clamped
     }
 
-    /// A y-range that keeps the rendered slope proportional to the real one
-    /// (times `verticalExaggeration`), instead of always stretching to fill
-    /// the chart — otherwise a 20m rise over 5km and a 200m rise over 500m
-    /// would render as the identically dramatic spike.
+    /// A y-range that hugs the trail: the heights it reaches and a margin
+    /// either side, so the profile fills the plot whatever the trail's
+    /// length.
     ///
-    /// Picks the tightest y-span that both (a) fits the real elevation range
-    /// and (b) keeps meters-per-point on Y at `1/verticalExaggeration` of
-    /// meters-per-point on X, given the measured plot width — capped at
-    /// `maxSpanMultiplier` × the real range so a long, flat route doesn't
-    /// balloon into an implausible axis. Whichever span is larger wins, so
-    /// real elevation data is never clipped — a genuinely steep trail just
-    /// ends up using its natural (wider) span, which is exactly what makes
-    /// it read as steep.
-    private func elevationDomain(_ profile: RouteProfile, plotWidth: CGFloat) -> ClosedRange<Double> {
+    /// The scale used to be worked out from the plot's width, to draw every
+    /// slope three times as steep as it is. A long trail's rise is small
+    /// beside its length, so at a fixed exaggeration its profile lay along
+    /// the bottom third of the plot under an axis that began at sea level,
+    /// and the stretch a hiker was looking for was a few points tall.
+    ///
+    /// A level trail is the one that must not fill the plot: thirty metres of
+    /// rise drawn to the full height is a mountain range, most of it the
+    /// noise in the heights. So the span is never less than
+    /// ``minimumSpanMeters``, centred on the trail, and a rise smaller than
+    /// that is drawn as the small thing it is.
+    static func elevationDomain(_ profile: RouteProfile) -> ClosedRange<Double> {
         guard let range = profile.elevationRange else { return 0...1 }
-        let low = range.lowerBound, high = range.upperBound
-        let dataSpan = high - low
-        guard dataSpan > 0 else { return (low - 10)...(high + 10) }
-
-        // Before the first layout pass reports a real width, fall back to a
-        // plain data-fitted range rather than guessing.
-        guard plotWidth > 0 else {
-            let padding = dataSpan * Self.domainPaddingFraction
-            return (low - padding)...(high + padding)
-        }
-
-        let totalDistance = max(profile.samples.last?.distanceMeters ?? 1, 1)
-        let metersPerPointX = totalDistance / Double(plotWidth)
-        let metersPerPointY = metersPerPointX / Self.verticalExaggeration
-        let exaggeratedSpan = min(Double(Self.chartHeight) * metersPerPointY, dataSpan * Self.maxSpanMultiplier)
-
-        let span = max(exaggeratedSpan, dataSpan)
-        let padding = span * Self.domainPaddingFraction
-        let mid = (low + high) / 2
+        let span = max(range.upperBound - range.lowerBound, minimumSpanMeters)
+        let padding = span * domainPaddingFraction
+        let mid = (range.lowerBound + range.upperBound) / 2
         return (mid - span / 2 - padding)...(mid + span / 2 + padding)
     }
 }
@@ -239,7 +227,7 @@ private struct ElevationChartSpokenPosition: ViewModifier {
         )
     }
 
-    /// What the tracker is standing on, as the callout says it visually:
+    /// What the tracker is standing on, as the readout says it visually:
     /// elevation first, then how far along the trail it is. Spelled out in
     /// wide units — "535 meters", not "535 m" — because this is spoken.
     private static func description(
@@ -280,8 +268,10 @@ private struct ElevationChartSpokenPosition: ViewModifier {
 struct ElevationChartPlot: View, Equatable {
     let profile: RouteProfile
     let tint: Color
-    /// The y-scale, which ``ElevationChartView`` derives from the measured
-    /// width — see `elevationDomain` there.
+    /// The stretches drawn in the map line's colours — see
+    /// ``ElevationChartShade``.
+    let shades: [ElevationChartShade]
+    /// The y-scale — see ``ElevationChartView/elevationDomain(_:)``.
     let domain: ClosedRange<Double>
     /// Passed through to ``ElevationChartMarks``, and never read here.
     let tracker: TrackerState
@@ -300,6 +290,24 @@ struct ElevationChartPlot: View, Equatable {
     /// baseline is legible over map tiles and a fade to nothing is not.
     private static let areaGradientTopOpacity: Double = 0.45
     private static let areaGradientBottomOpacity: Double = 0.14
+    /// The fill under a profile drawn in the map's colours: each stretch's
+    /// own colour, faint, so the line over it is what is read.
+    private static let shadedAreaOpacity: Double = 0.3
+    private static let lineWidth: CGFloat = 2
+    /// What tells the line's series from its casing's. Swift Charts keys a
+    /// series by it and nobody reads it, so it is not a caption and is in no
+    /// catalog.
+    private static let layer = Text(verbatim: "layer")
+    /// A line in the map's colours is drawn a little heavier, over a casing:
+    /// the scale ends in burgundy and black, which a dark sheet swallows, and
+    /// begins in a yellow a light one does. The map's own line has a border
+    /// for the same reason.
+    private static let shadedLineWidth: CGFloat = 2.5
+    private static let casingWidth: CGFloat = 4.5
+    private static let casingOpacity: Double = 0.3
+    /// How many labelled lines the y-axis asks for: the plot is short, and
+    /// the readout over it says the heights that matter.
+    private static let elevationTickCount = 3
     /// Opacity for the pause rules. Fainter than the scrub line: the scrub
     /// line answers a finger and should follow it plainly, while these are
     /// part of the trail's own story and must not compete with the profile
@@ -315,7 +323,7 @@ struct ElevationChartPlot: View, Equatable {
         0...(profile.samples.last?.distanceMeters ?? 1)
     }
 
-    // Everything this body draws comes from these four, compared as
+    // Everything this body draws comes from these five, compared as
     // ``ElevationChartView/==(_:_:)`` compares them — the samples in full, and
     // the pauses beside them. What moves on the graph is left out: the tracker
     // reaches ``ElevationChartMarks`` through Observation, and the selection
@@ -324,6 +332,7 @@ struct ElevationChartPlot: View, Equatable {
     // the last pass that ran was handed, which call the same parent.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.tint == rhs.tint
+            && lhs.shades == rhs.shades
             && lhs.domain == rhs.domain
             && lhs.profile.samples == rhs.profile.samples
             && lhs.profile.pauseDistances == rhs.profile.pauseDistances
@@ -339,11 +348,10 @@ struct ElevationChartPlot: View, Equatable {
         // What stays from #382 is the half that does not need a card: the area
         // fill ends at a baseline rather than fading to nothing — see
         // ``areaGradientBottomOpacity`` — which is legible over map tiles
-        // whatever is behind it. The scrub callout keeps its own surface, as it
-        // always had one: a `Chart` annotation gives Liquid Glass no backdrop
-        // worth sampling, and that is a different problem from this one.
+        // whatever is behind it.
+        let bands = ElevationChartShade.bands(of: shades, over: Self.distanceDomain(of: profile).upperBound)
         Chart {
-            routeMarks()
+            routeMarks(bands: bands)
             pauseMarks()
         }
         .chartXScale(domain: Self.distanceDomain(of: profile))
@@ -365,7 +373,7 @@ struct ElevationChartPlot: View, Equatable {
         // figure. A label in the wrong unit beside an x axis in the right one
         // is the worse of the two.
         .chartYAxis {
-            AxisMarks { value in
+            AxisMarks(values: .automatic(desiredCount: Self.elevationTickCount)) { value in
                 AxisGridLine()
                 AxisValueLabel {
                     if let meters = value.as(Double.self) {
@@ -418,8 +426,15 @@ struct ElevationChartPlot: View, Equatable {
     /// before it draws, so "every area, then every line" and "each sample's
     /// area then its line" are the same picture — and it is the one the line
     /// has to be on top of.
+    ///
+    /// **In the map's colours** the line is one series under one gradient,
+    /// and not a series a stretch: the gradient runs the width of the line,
+    /// which is the width of the route, so a stretch's share of the route is
+    /// its share of the gradient (``ElevationChartShade/bands(of:over:)``).
+    /// The casing under it is a third series, laid out only while there are
+    /// colours to draw.
     @ChartContentBuilder
-    private func routeMarks() -> some ChartContent {
+    private func routeMarks(bands: [ElevationChartShade.Band]) -> some ChartContent {
         ForEach(profile.samples) { sample in
             AreaMark(
                 x: .value("Distance", sample.distanceMeters),
@@ -428,22 +443,70 @@ struct ElevationChartPlot: View, Equatable {
             )
         }
         .interpolationMethod(.catmullRom)
-        .foregroundStyle(
+        .foregroundStyle(areaStyle(bands: bands))
+        if !bands.isEmpty {
+            ForEach(profile.samples) { sample in
+                LineMark(
+                    x: .value("Distance", sample.distanceMeters),
+                    y: .value("Elevation", sample.elevation),
+                    series: .value(Self.layer, "casing")
+                )
+            }
+            .interpolationMethod(.catmullRom)
+            .foregroundStyle(.primary.opacity(Self.casingOpacity))
+            .lineStyle(StrokeStyle(lineWidth: Self.casingWidth, lineCap: .round, lineJoin: .round))
+        }
+        ForEach(profile.samples) { sample in
+            LineMark(
+                x: .value("Distance", sample.distanceMeters),
+                y: .value("Elevation", sample.elevation),
+                series: .value(Self.layer, "line")
+            )
+        }
+        .interpolationMethod(.catmullRom)
+        .foregroundStyle(bands.isEmpty ? AnyShapeStyle(tint) : AnyShapeStyle(Self.gradient(across: bands, tint: tint)))
+        .lineStyle(
+            StrokeStyle(
+                lineWidth: bands.isEmpty ? Self.lineWidth : Self.shadedLineWidth,
+                lineCap: .round,
+                lineJoin: .round
+            )
+        )
+    }
+
+    /// The fill under the line: the hike's colour fading down to a baseline,
+    /// or each stretch's own.
+    private func areaStyle(bands: [ElevationChartShade.Band]) -> AnyShapeStyle {
+        guard bands.isEmpty else {
+            return AnyShapeStyle(Self.gradient(across: bands, tint: tint, opacity: Self.shadedAreaOpacity))
+        }
+        return AnyShapeStyle(
             LinearGradient(
                 colors: [tint.opacity(Self.areaGradientTopOpacity), tint.opacity(Self.areaGradientBottomOpacity)],
                 startPoint: .top,
                 endPoint: .bottom
             )
         )
-        ForEach(profile.samples) { sample in
-            LineMark(
-                x: .value("Distance", sample.distanceMeters),
-                y: .value("Elevation", sample.elevation)
-            )
-        }
-        .interpolationMethod(.catmullRom)
-        .foregroundStyle(tint)
-        .lineStyle(StrokeStyle(lineWidth: 2))
+    }
+
+    /// `bands` left to right, each one colour from its first edge to its
+    /// last, so two that meet change colour on a line and do not blend.
+    private static func gradient(
+        across bands: [ElevationChartShade.Band],
+        tint: Color,
+        opacity: Double = 1
+    ) -> LinearGradient {
+        LinearGradient(
+            stops: bands.flatMap { band in
+                let color = (band.shade?.color ?? tint).opacity(opacity)
+                return [
+                    Gradient.Stop(color: color, location: band.fractions.lowerBound),
+                    Gradient.Stop(color: color, location: band.fractions.upperBound),
+                ]
+            },
+            startPoint: .leading,
+            endPoint: .trailing
+        )
     }
 
     /// Where the hiker stopped recording, as a rule through the profile.
@@ -540,19 +603,18 @@ private struct ElevationScrubRelay: View {
 
 // MARK: - What moves
 
-/// What moves on the graph — the scrub rule, the tracker's point and its
-/// callout, the live position — and the finger that moves it, as two charts
-/// laid over ``ElevationChartPlot``. The one layer of the graph that reads the
+/// What moves on the graph — the scrub rule, the tracker's point, the live
+/// position — and the finger that moves it, as two charts laid over
+/// ``ElevationChartPlot``. The one layer of the graph that reads the
 /// tracker (``ElevationChartSpokenPosition`` reads it too, for what it speaks)
 /// and the one that owns the selection, which ``ElevationScrubRelay`` hands
 /// on: re-evaluated on every scrub step and every fix, and cheap, because
 /// neither of its charts has a series to lay out.
 ///
 /// **The drawn chart** covers the plot's whole frame, axes included, and its
-/// scales are padded onto the plot area beneath it. That keeps the callout
-/// clamping against the edges it always did: `.fit(to: .chart)` means this
-/// chart's bounds, which are the plot's. The y-scale's padding starts at the
-/// bottom edge, where its values start. The scrub rule spans the y-domain
+/// scales are padded onto the plot area beneath it, so a point at either end
+/// of the trail is drawn whole and not cut at the plot area's edge. The
+/// y-scale's padding starts at the bottom edge, where its values start. The scrub rule spans the y-domain
 /// explicitly, because a rule with no span runs the height of its own chart's
 /// plot area, and this chart's would run on through the x-axis labels. It
 /// takes no touches. Rendered beside the single chart it replaced, at the
@@ -596,8 +658,6 @@ struct ElevationChartMarks: View, Equatable {
     /// Symbol sizes for the "my location" live-dot: outer white halo and inner blue fill.
     private static let liveHaloSymbolSize: CGFloat = 170
     private static let liveFillSymbolSize: CGFloat = 110
-    /// Opacity for the callout shadow.
-    private static let shadowOpacity: Double = 0.15
     /// How finely a plot area's frame is kept: to a 1024th of a point. A power
     /// of two, so scaling by it and back is exact, and the rounding in between
     /// is the only change made.
@@ -676,8 +736,8 @@ struct ElevationChartMarks: View, Equatable {
         }
     }
 
-    /// The scrub rule, the tracker's point and its callout, and the live
-    /// position, scaled onto the plot area beneath.
+    /// The scrub rule, the tracker's point and the live position, scaled onto
+    /// the plot area beneath.
     private func drawnChart(
         tracker trackerSample: ElevationSample?,
         live liveSample: ElevationSample?,
@@ -750,13 +810,6 @@ struct ElevationChartMarks: View, Equatable {
             )
             .foregroundStyle(tint)
             .symbolSize(90)
-            .annotation(
-                position: .top,
-                spacing: 4,
-                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
-            ) {
-                calloutLabel(sample)
-            }
         }
     }
 
@@ -779,32 +832,6 @@ struct ElevationChartMarks: View, Equatable {
             .foregroundStyle(.blue)
             .symbolSize(Self.liveFillSymbolSize)
         }
-    }
-
-    private func calloutLabel(_ sample: ElevationSample) -> some View {
-        VStack(spacing: 1) {
-            Text(HikeFormat.elevation(Measurement(value: sample.elevation, unit: .meters)))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.primary)
-            Text(Measurement(value: sample.distanceMeters, unit: UnitLength.meters)
-                .formatted(.measurement(width: .abbreviated, usage: .road)))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        // Opaque (not a material) so it never picks up the graph colours behind
-        // it, and deliberately not `glassSurface` either: a Chart annotation
-        // gives Liquid Glass no backdrop worth sampling, so over the near-white
-        // plot area the surface and its text both wash out to the point of
-        // being unreadable. Verified on device.
-        //
-        // The same surface the plot area itself now carries, one layer up, so
-        // the callout reads as a card lifted off the graph rather than as a
-        // second colour — see ``Color/contentSurface``, where the argument this
-        // comment used to make on its own now lives.
-        .background(.contentSurface, in: RoundedRectangle(cornerRadius: 8))
-        .shadow(color: .black.opacity(Self.shadowOpacity), radius: 3, y: 1)
     }
 }
 

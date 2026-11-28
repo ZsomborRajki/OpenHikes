@@ -44,6 +44,9 @@ nonisolated enum RouteSteepness {
         /// point of its last, through the route's own points. Never fewer
         /// than two.
         let coordinates: [CLLocationCoordinate2D]
+        /// The same stretch as distances along the route, which is where the
+        /// elevation graph draws it — see ``ElevationChartShade``.
+        let meters: ClosedRange<Double>
     }
 
     /// The grade, in percent, at which each step of the scale after the
@@ -92,7 +95,7 @@ nonisolated enum RouteSteepness {
     /// never join, whatever their shades, and a lone fix has no slope.
     static func runs(route: [RouteCoordinate]) -> [Run] {
         let heights = smoothedHeights(of: route)
-        var builder = Builder(route: route, heights: heights)
+        var builder = Builder(route: route, heights: heights, along: distancesAlong(route))
         for piece in route.trailRuns.pieces {
             var windowStart: Int?
             var windowLength = 0.0
@@ -121,6 +124,20 @@ nonisolated enum RouteSteepness {
             }
         }
         return builder.runs
+    }
+
+    /// How far along the route each of its points is, by the rule the route's
+    /// length and the elevation graph's axis are measured by
+    /// (``RouteCoordinate/legMeters(from:)``), which gives a paused leg none.
+    static func distancesAlong(_ route: [RouteCoordinate]) -> [Double] {
+        var along: [Double] = []
+        along.reserveCapacity(route.count)
+        var traveled = 0.0
+        for index in route.indices {
+            if index > 0 { traveled += route[index].legMeters(from: route[index - 1]) }
+            along.append(traveled)
+        }
+        return along
     }
 
     /// Each point's height averaged over the route within
@@ -201,17 +218,24 @@ nonisolated enum RouteSteepness {
     private struct Builder {
         let route: [RouteCoordinate]
         let heights: [Double?]
+        /// ``RouteSteepness/distancesAlong(_:)`` of `route`.
+        let along: [Double]
         private var pieces: [Piece] = []
 
-        init(route: [RouteCoordinate], heights: [Double?]) {
+        init(route: [RouteCoordinate], heights: [Double?], along: [Double]) {
             self.route = route
             self.heights = heights
+            self.along = along
         }
 
         /// The pieces with every short one given to its neighbour, as runs.
         var runs: [Run] {
             RouteSteepness.absorbingShort(pieces).map { piece in
-                Run(shade: piece.shade, coordinates: route[piece.start...piece.end].map(\.clCoordinate))
+                Run(
+                    shade: piece.shade,
+                    coordinates: route[piece.start...piece.end].map(\.clCoordinate),
+                    meters: along[piece.start]...along[piece.end]
+                )
             }
         }
 

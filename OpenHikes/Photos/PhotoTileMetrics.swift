@@ -10,7 +10,8 @@
 //  The first three agreed about the corner radius and the gap by hand, and
 //  about the tile size in a comment — ``CommunitySharePhotoStrip`` said it was
 //  drawing "the same 76-point tile the hike's own gallery draws", which was
-//  true and was not checkable.
+//  true and was not checkable. (The tile has since grown; the strips grew
+//  together, which is the point of this file.)
 //
 //  It matters most between the two strips, and for the reason that comment
 //  gave: they are the same row of the same photographs, one of them with
@@ -28,8 +29,11 @@ import CoreGraphics
 
 /// The figures the photo strips and the discovery grid share.
 enum PhotoTileMetrics {
-    /// One thumbnail in a horizontal strip.
-    static let stripTileSize: CGFloat = 76
+    /// One thumbnail in a horizontal strip. Three and a half to the width of
+    /// a phone, so a strip shows that it scrolls; it was four and a half
+    /// until the hike's card was relaid, at a size where a photograph was a
+    /// swatch of its colours.
+    static let stripTileSize: CGFloat = 96
     /// One cell in the discovery sheet's grid, which is larger on purpose —
     /// see this file's header.
     static let gridCellSize: CGFloat = 104

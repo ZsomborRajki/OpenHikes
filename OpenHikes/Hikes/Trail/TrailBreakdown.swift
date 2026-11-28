@@ -361,6 +361,11 @@ nonisolated struct TrailCategoryRun<Category: TrailCategory>: Sendable {
     /// From where the stretch's first sample starts to where its last one
     /// ends, through the route's own points in between. Never fewer than two.
     let coordinates: [CLLocationCoordinate2D]
+    /// The same stretch as distances along the route, which is where the
+    /// elevation graph draws it — see ``ElevationChartShade``. Counted from
+    /// the samples, so a paused leg, which has none, is no distance here
+    /// either, as on the graph's own axis (``RouteBoundary``).
+    let meters: ClosedRange<Double>
 }
 
 /// One sub-step of a route segment and the category it landed in. Where it
@@ -406,13 +411,19 @@ nonisolated struct TrailCategoryRunBuilder<Category: TrailCategory> {
     private var category: Category?
     private var coordinates: [CLLocationCoordinate2D] = []
     private var pendingEnd: CLLocationCoordinate2D?
+    /// How much route the samples so far have covered, and how much they had
+    /// when the current run began.
+    private var traveled = 0.0
+    private var runStart = 0.0
 
     mutating func add(_ sample: TrailCategorySample<Category>) {
         if sample.category != category || sample.resumesAfterPause {
             close()
             category = sample.category
             coordinates = [sample.start]
+            runStart = traveled
         }
+        traveled += sample.meters
         if sample.endsSegment {
             coordinates.append(sample.to)
             pendingEnd = nil
@@ -430,7 +441,7 @@ nonisolated struct TrailCategoryRunBuilder<Category: TrailCategory> {
         guard let category else { return }
         if let pendingEnd { coordinates.append(pendingEnd) }
         if coordinates.count > 1 {
-            runs.append(TrailCategoryRun(category: category, coordinates: coordinates))
+            runs.append(TrailCategoryRun(category: category, coordinates: coordinates, meters: runStart...traveled))
         }
         self.category = nil
         coordinates = []

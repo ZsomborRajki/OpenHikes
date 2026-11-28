@@ -43,6 +43,7 @@ extension HikeDetailView: Equatable {
             && lhs.backgroundTracker === rhs.backgroundTracker
             && lhs.selectedLine === rhs.selectedLine
             && lhs.lineStoreWatch === rhs.lineStoreWatch
+            && lhs.routeShading === rhs.routeShading
             && lhs.walkSession === rhs.walkSession
             && lhs.photoCapture === rhs.photoCapture
             && lhs.photoPins === rhs.photoPins

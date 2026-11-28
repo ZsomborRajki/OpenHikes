@@ -13,6 +13,9 @@
 //  Starting a walk is not here. That is the navigation bar's
 //  ``WalkToggleButton``, which is on screen at every detent.
 //
+//  *Share* is a menu on a hike that has photographs, and the one file a tap
+//  sends on a hike that has none — see ``shareTile``.
+//
 //  The line is the screen's, read off the main actor (``ShownLine``): this
 //  row is drawn again by every save to the store, and reading `hike.route`
 //  here decoded the whole line on the main actor each time (#1252).
@@ -73,6 +76,39 @@ struct HikeActionRow<OfflineTile: View>: View {
         .disabled(!hasRoute)
     }
 
+    /// *Share*: the route as a `.gpx` file, and, for a hike with photographs,
+    /// the choice between that and the route with its photographs.
+    ///
+    /// A hike with none shares at a tap, as it always did. One with some asks
+    /// which, each choice named for what it sends: the two are different
+    /// files for different destinations, and a button that picked for the
+    /// hiker would take one of them away — see `HikeActionRow+Archive.swift`,
+    /// where the second was a row at the foot of the card, a screen away from
+    /// the button it is the other form of.
+    @ViewBuilder private var shareTile: some View {
+        let route = line.current?.route ?? []
+        if hike.hasPhotos {
+            Menu {
+                gpxLink(route) {
+                    Label("Share Hike", systemImage: "square.and.arrow.up")
+                }
+                archiveLink(route)
+            } label: {
+                tile(icon: "square.and.arrow.up", title: "Share")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Share hike")
+            .accessibilityIdentifier("hike-share-menu")
+            .disabled(!hasRoute)
+        } else {
+            gpxLink(route) {
+                tile(icon: "square.and.arrow.up", title: "Share")
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasRoute)
+        }
+    }
+
     /// Hands the route to the share sheet as a `.gpx` file — the export half
     /// of the import this app already does.
     ///
@@ -84,9 +120,11 @@ struct HikeActionRow<OfflineTile: View>: View {
     ///
     /// The preview carries an icon so the sheet's header reads as the document
     /// being sent rather than as a bare line of text.
-    private var shareTile: some View {
-        let route = line.current?.route ?? []
-        return ShareLink(
+    private func gpxLink(
+        _ route: [RouteCoordinate],
+        @ViewBuilder label: () -> some View
+    ) -> some View {
+        ShareLink(
             item: HikeGPXFile(track: GPXExport.Track(
                 hike: hike,
                 route: route,
@@ -95,13 +133,11 @@ struct HikeActionRow<OfflineTile: View>: View {
             preview: SharePreview(
                 hike.displayTitle,
                 icon: Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-            )
-        ) {
-            tile(icon: "square.and.arrow.up", title: "Share")
-        }
-        .buttonStyle(.plain)
+            ),
+            label: label
+        )
+        // Named here for both of its forms: the tile says only *Share*.
         .accessibilityLabel("Share hike")
-        .disabled(!hasRoute)
     }
 
     private var followBinding: Binding<Bool> {

@@ -83,6 +83,31 @@ struct TrailCategoryRunTests {
         #expect(offJunction <= TrailBreakdownAnalyzer.samplingStepMeters)
     }
 
+    /// The elevation graph draws each run where it is along the route, which
+    /// is its x-axis — see `ElevationChartShade`.
+    @Test("each run says how far along the route it runs, the next starting where the last ended")
+    func runsSayHowFarAlongTheyAre() async throws {
+        let walked = Self.route((0...4).map { Self.south + Double($0) * 0.0005 })
+
+        let runs = try await TrailBreakdownAnalyzer.runs(
+            of: TrailDifficulty.self,
+            route: walked,
+            graph: Self.splitGraph()
+        )
+
+        let first = try #require(runs.first)
+        let last = try #require(runs.last)
+        #expect(runs.count == 2)
+        #expect(first.meters.lowerBound == 0)
+        #expect(first.meters.upperBound == last.meters.lowerBound)
+        #expect(last.meters.upperBound.isApproximatelyEqual(to: walked.lengthMeters, absoluteTolerance: 0.5))
+        for run in runs {
+            let drawn = RouteGeometry.lengthMeters(of: run.coordinates)
+            let counted = run.meters.upperBound - run.meters.lowerBound
+            #expect(counted.isApproximatelyEqual(to: drawn, absoluteTolerance: 0.5))
+        }
+    }
+
     /// The map and the Difficulty bar are read with one legend, so a stretch
     /// drawn red has to be the red share of the bar — both come out of one
     /// walk, and this is what would notice if they ever stopped doing so.

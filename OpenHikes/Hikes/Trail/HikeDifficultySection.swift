@@ -4,11 +4,11 @@
 //
 //  The SAC-scale difficulty breakdown: how demanding each stretch of trail is.
 //
-//  Split exactly as ``HikeSurfaceSection`` is, and for its reasons — the
+//  Split exactly as ``TrailSurfaceSection`` is, and for its reasons — the
 //  drawing is ``TrailBreakdownSection``'s, shared with surface; what is here is
-//  the colours, the wording, and the wrapper that reads a breakdown off a
-//  ``Hike`` so the write filling it in redraws the section rather than the
-//  detail screen.
+//  the colours and the wording. What reads a breakdown off a ``Hike``, so the
+//  write filling it in redraws the section rather than the detail screen, is
+//  ``HikeTrailSection``, which draws the two in one card.
 //
 
 import Foundation
@@ -42,24 +42,16 @@ nonisolated extension TrailDifficulty: TrailCategoryPresentation {
 /// ``TrailSurfaceSection``, which it mirrors.
 struct TrailDifficultySection: View {
     let breakdown: TrailDifficultyBreakdown
+    /// See ``TrailBreakdownSection/titleFont``.
+    var titleFont: Font = .headline
 
     var body: some View {
         TrailBreakdownSection(
             breakdown: breakdown,
             title: String(localized: "Difficulty"),
             source: String(localized: "Difficulty grades from OpenStreetMap (SAC scale)"),
-            identifier: "difficulty-bar"
+            identifier: "difficulty-bar",
+            titleFont: titleFont
         )
-    }
-}
-
-/// Absent until OpenStreetMap has actually answered for this hike's route.
-struct HikeDifficultySection: View {
-    let hike: Hike
-
-    var body: some View {
-        if let breakdown = hike.difficultyBreakdown {
-            TrailDifficultySection(breakdown: breakdown)
-        }
     }
 }

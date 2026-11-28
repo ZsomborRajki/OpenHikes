@@ -732,6 +732,8 @@ private extension CommunityHikeView {
                     // ``CommunityListing/tint``.
                     tint: listing.tint,
                     tracker: session.tracker,
+                    // The statistics under this graph list both already.
+                    showsExtremes: false,
                     onScrub: { distance in
                         session.tracker.trackerDistance = distance
                         publishChartPosition(distance, along: profile)

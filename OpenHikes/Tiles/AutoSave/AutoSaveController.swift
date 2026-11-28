@@ -248,7 +248,7 @@ final class AutoSaveController {
     /// Whether tiles browsed now are being kept for `hike`: the switch is on,
     /// the map fetches tiles, and `hike` is the one the map has selected,
     /// with a line long enough to save along. What the hike's screen says so
-    /// by — see ``OfflineStorageStatus``.
+    /// by — see ``HikeMapCard``.
     func isSaving(for hike: Hike) -> Bool {
         activeHike?.id == hike.id
     }

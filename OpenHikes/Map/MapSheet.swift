@@ -499,6 +499,7 @@ struct MapSheet: View {
                 selectedLine: appModel.selectedLine,
                 lineStoreWatch: appModel.selectedLineStoreWatch,
                 trailGraphProvider: appModel.trailGraphProvider,
+                routeShading: appModel.routeShading,
                 walkSession: appModel.walkSession,
                 photoCapture: photoCapture,
                 photoPins: photoPins,
