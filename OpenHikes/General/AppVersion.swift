@@ -7,7 +7,7 @@
 //  Two things need it and for a while only one of them had it. The tile and
 //  Overpass User-Agent has announced the marketing version since it stopped
 //  being a literal — a literal being a second place the version lives and the
-//  one nobody remembers to bump. The other is a person: `AboutSection` asks
+//  one nobody remembers to bump. The other is a person: `AboutSettings` asks
 //  hikers to report an issue on GitHub, and until this existed nothing in the
 //  app told them which build they were reporting about.
 //

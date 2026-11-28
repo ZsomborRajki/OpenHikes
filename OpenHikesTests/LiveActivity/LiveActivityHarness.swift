@@ -50,7 +50,7 @@ enum LiveActivityHarness {
         let presenter: StubHikeActivityPresenter
         let now: Clock
         /// The controller's own suite, exposed so a test can flip the hiker's
-        /// switch the way `SettingsView`'s `@AppStorage` does — which is the
+        /// switch the way `LockScreenSettings`' `@AppStorage` does — which is the
         /// only trigger that reaches a controller with no walk to publish.
         let defaults: UserDefaults
         /// The controller's own notification centre, so a test can drive the

@@ -263,20 +263,23 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
     @MainActor
     func testStorageRowsReadAsLabelAndValue() {
         let app = launchApp()
-        openSettings(in: app)
+        openSettingsPage(.storage, in: app)
 
-        let saved = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", "Saved for offline"))
-            .firstMatch
-        XCTAssertTrue(
-            scrollIntoView(saved, in: app),
-            "the offline storage section should be reachable in Settings"
-        )
-        XCTAssertFalse(
-            (saved.value as? String ?? "").isEmpty,
-            "a byte count — or the fact it is still being measured — belongs "
-                + "in the row's value, not in an ellipsis"
-        )
+        // The total over the bar, and one of the four amounts under it.
+        for label in ["On This Device", "Maps Saved with Hikes"] {
+            let row = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", label))
+                .firstMatch
+            XCTAssertTrue(
+                scrollIntoView(row, in: app),
+                "\(label) should be reachable on Settings' storage page"
+            )
+            XCTAssertFalse(
+                (row.value as? String ?? "").isEmpty,
+                "a byte count — or the fact it is still being measured — belongs "
+                    + "in the row's value, not in an ellipsis"
+            )
+        }
     }
 
     /// The map's own glass controls, which MapKit hosts and this app builds by

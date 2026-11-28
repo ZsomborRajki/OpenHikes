@@ -8,13 +8,13 @@
 //  browsing was the only way the default map could be kept: OpenStreetMap's
 //  tile policy forbids a bulk download. That map is the app's own now and
 //  downloads by country, so this is one switch for the device, off until the
-//  hiker turns it on, above the storage it spends. The footer says what it
-//  does and sends a hiker on the OpenHikes map to *Offline Maps*, the row
-//  under it.
+//  hiker turns it on, on ``StorageSettings``, under the storage it spends.
+//  The footer says what it does and sends a hiker on the OpenHikes map to
+//  *Offline Maps*, the first row of the amounts over it.
 //
-//  Its own file, and a view rather than another computed property on
-//  ``SettingsView``, so the `@AppStorage` behind it is this section's input
-//  and not one more of the whole form's.
+//  Its own file, and a view rather than another computed property on that
+//  page, so the `@AppStorage` behind it is this section's input and not one
+//  more of the whole page's, which re-measures nothing for a switch.
 //
 
 import SwiftUI

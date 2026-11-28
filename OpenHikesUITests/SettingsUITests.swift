@@ -126,8 +126,9 @@ nonisolated final class SettingsUITests: XCTestCase {
         XCTAssertTrue(note.exists, "the routes are drawn from squares, not tiles, so there is nothing to save")
     }
 
-    /// *Auto-Save Tiles* is one switch in Settings, off until the hiker turns
-    /// it on, and a map with no download of its own is where a hiker who has
+    /// *Auto-Save Tiles* is one switch on Settings' storage page, off until
+    /// the hiker turns it on, and a map with no download of its own is where a
+    /// hiker who has
     /// not found it has no map offline. So the hike says where it is, and
     /// says instead that it is saving once the switch is on, with the hike
     /// still selected under the sheet: nothing announces the selection again
@@ -153,14 +154,13 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
 
         popScreen(in: app)
-        element("settings-button", in: app).tap()
-        XCTAssertTrue(element("settings-screen", in: app).waitForExistence(timeout: UITestTimeout.navigation))
+        openSettingsPage(.storage, in: app)
         let autoSave = toggle("auto-save-tiles-toggle", in: app)
         XCTAssertTrue(scrollIntoView(autoSave, in: app))
         XCTAssertFalse(toggleIsOn(autoSave), "auto-save is off until the hiker turns it on")
         flip(autoSave)
         XCTAssertTrue(waitUntilToggle(autoSave, is: true))
-        app.buttons["settings-close"].tap()
+        closeSettings(fromPage: true, in: app)
 
         openHikeDetail(in: app)
         scrollIntoView(element("route-style-row", in: app), in: app)
@@ -190,11 +190,7 @@ nonisolated final class SettingsUITests: XCTestCase {
     func testSettingsTogglesHoldTheirValue() {
         let app = launchApp()
 
-        element("settings-button", in: app).tap()
-        XCTAssertTrue(
-            element("settings-screen", in: app)
-                .waitForExistence(timeout: UITestTimeout.navigation)
-        )
+        openSettingsPage(.healthAndPhotos, in: app)
 
         let photos = toggle("save-photos-to-library-toggle", in: app)
         XCTAssertTrue(
@@ -208,12 +204,8 @@ nonisolated final class SettingsUITests: XCTestCase {
             "tapping a toggle should flip it"
         )
 
-        app.buttons["settings-close"].tap()
-        element("settings-button", in: app).tap()
-        XCTAssertTrue(
-            element("settings-screen", in: app)
-                .waitForExistence(timeout: UITestTimeout.navigation)
-        )
+        closeSettings(fromPage: true, in: app)
+        openSettingsPage(.healthAndPhotos, in: app)
 
         XCTAssertTrue(scrollIntoView(photos, in: app))
         XCTAssertEqual(
@@ -242,11 +234,7 @@ nonisolated final class SettingsUITests: XCTestCase {
         for arguments in [[], ["--ui-test-entitled"]] {
             let app = launchApp(arguments: arguments)
 
-            element("settings-button", in: app).tap()
-            XCTAssertTrue(
-                element("settings-screen", in: app)
-                    .waitForExistence(timeout: UITestTimeout.navigation)
-            )
+            openSettingsPage(.about, in: app)
 
             XCTAssertTrue(
                 scrollIntoView(element("privacy-policy-link", in: app), in: app),
@@ -280,54 +268,100 @@ nonisolated final class SettingsUITests: XCTestCase {
     ///
     /// This build has the keys, so the disabled state cannot be reproduced
     /// here. What is asserted instead is the guarantee that makes it not
-    /// matter: an entry point in the section that reads no entitlement, no
-    /// product and no key. Tapped, rather than merely present — a row that
-    /// opens nothing is the same dead end in a different place.
+    /// matter: an entry point on Settings' menu that reads no product and no
+    /// key. Tapped, rather than merely present — a row that opens nothing is
+    /// the same dead end in a different place.
     @MainActor
     func testProIsReachableWithoutMapModes() {
         let app = launchApp()
 
-        element("settings-button", in: app).tap()
-        XCTAssertTrue(
-            element("settings-screen", in: app)
-                .waitForExistence(timeout: UITestTimeout.navigation)
-        )
+        openSettings(in: app)
 
-        let pro = element("about-pro-link", in: app)
+        let pro = element("settings-pro-row", in: app)
         XCTAssertTrue(
             scrollIntoView(pro, in: app),
-            "Settings should offer OpenHikes Pro in the About section"
+            "Settings should offer OpenHikes Pro on its menu"
         )
         pro.tap()
 
         XCTAssertTrue(
             element("map-paywall", in: app)
                 .waitForExistence(timeout: UITestTimeout.navigation),
-            "the About row should open the paywall, where Restore Purchases lives"
+            "the row should open the paywall, where Restore Purchases lives"
         )
     }
 
-    /// The row is for buying, so a subscriber does not get it — they have
-    /// *OpenHikes Pro* under Subscription, and `MapPaywallView` dismisses
-    /// itself the moment the store answers, so opening it would flash a sheet
-    /// shut in their face.
+    /// The paywall is for buying, so a subscriber's row does not open it:
+    /// `MapPaywallView` dismisses itself the moment the store answers, so
+    /// opening it would flash a sheet shut in their face. The same row, in
+    /// the same place, says *Subscribed* and opens the App Store's sheet.
     @MainActor
-    func testProRowIsAbsentForASubscriber() {
+    func testASubscribersProRowManagesTheSubscription() {
         let app = launchApp(arguments: ["--ui-test-entitled"])
 
-        element("settings-button", in: app).tap()
+        openSettings(in: app)
+        let manage = element("manage-subscription-row", in: app)
         XCTAssertTrue(
-            element("settings-screen", in: app)
-                .waitForExistence(timeout: UITestTimeout.navigation)
+            manage.waitForExistence(timeout: UITestTimeout.navigation),
+            "a subscriber's row is the way to the App Store's subscription sheet"
         )
-        // Scrolled to the bottom first: absence asserted against a row that
-        // was never drawn has to be told apart from one that is merely off
-        // screen, and `terms-link` is the row it would sit beside.
-        XCTAssertTrue(scrollIntoView(element("terms-link", in: app), in: app))
+        expectLabel(manage, contains: "Subscribed", "the row says the subscription is held")
         XCTAssertFalse(
-            element("about-pro-link", in: app).exists,
-            "a subscriber has Manage Subscription instead"
+            element("settings-pro-row", in: app).exists,
+            "a subscriber has Manage Subscription in the paywall row's place"
         )
+    }
+
+    /// The menu is the whole of Settings' first screen: every page a launch
+    /// lists is a row that can be tapped without scrolling. It was eleven
+    /// sections about three screens long, and what it promises now is that
+    /// nothing has to be looked for.
+    @MainActor
+    func testTheMenuFitsOneScreen() {
+        let app = launchApp()
+        openSettings(in: app)
+
+        let rows = SettingsPage.alwaysListed.map(\.rawValue) + ["settings-offline-maps", "settings-pro-row"]
+        for identifier in rows {
+            let row = element(identifier, in: app)
+            XCTAssertTrue(row.waitForExistence(timeout: UITestTimeout.navigation), "\(identifier) is on the menu")
+            XCTAssertTrue(row.isHittable, "\(identifier) is on screen without scrolling")
+        }
+        XCTAssertFalse(
+            element(SettingsPage.blocked.rawValue, in: app).exists,
+            "nobody is blocked, so the menu has no row for it"
+        )
+    }
+
+    /// Every row opens the page it names and comes back to the menu, with
+    /// one of the page's own controls on it: a row that pushed the wrong
+    /// page would still carry a bar with a title.
+    @MainActor
+    func testEveryPageOpensFromTheMenu() throws {
+        let app = launchApp()
+        openSettings(in: app)
+
+        let controls: [SettingsPage: String] = [
+            .iCloud: "cloud-sync-toggle",
+            .hiking: "auto-pause-toggle",
+            .lockScreen: "live-activities-toggle",
+            .healthAndPhotos: "saves-hikes-to-health-toggle",
+            .storage: "storage-total",
+            .about: "app-version-row",
+        ]
+        for page in SettingsPage.alwaysListed {
+            pushSettingsPage(page, in: app)
+            let control = try XCTUnwrap(controls[page], "\(page.title) has no control named here")
+            XCTAssertTrue(
+                element(control, in: app).waitForExistence(timeout: UITestTimeout.navigation),
+                "\(page.title) should hold \(control)"
+            )
+            popScreen(in: app)
+            XCTAssertTrue(
+                app.navigationBars["Settings"].waitForExistence(timeout: UITestTimeout.navigation),
+                "back from \(page.title) is the menu"
+            )
+        }
     }
 
     /// The switch itself rather than the row it sits in.

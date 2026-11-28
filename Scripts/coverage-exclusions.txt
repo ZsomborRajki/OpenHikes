@@ -293,6 +293,17 @@
 # `LibraryTotalsView`, the screen itself, was never listed and is not now:
 # it reads the library and opens a record's hike.
 #
+# Six arrived when Settings became a menu with a page for each group of
+# switches, and three were renamed (`AboutSettings`, `BlockedHikersSettings`,
+# `CloudSyncSettings`, each a section before). The six are what `SettingsView`
+# held in its one body while it was listed whole: the pages of switches
+# (`HikingSettings`, `LockScreenSettings`, `HealthAndPhotosSettings`), the
+# storage page and the top of it (`StorageSettings`,
+# `StorageBreakdownSection`) and the subscription's row (`SettingsProRow`),
+# all body code. What they decide stays measured: what the storage page may
+# measure and delete is `OfflineStorageActions`' (`OfflineStorageAccountingTests`),
+# and how its bar is divided is `StorageBreakdown`'s (`StorageBreakdownTests`).
+#
 # The UI suites still exist and still run locally:
 #
 #   Scripts/run-ui-tests.sh --all
@@ -370,10 +381,10 @@ OpenHikes/Photos/PhotoGalleryChrome.swift
 OpenHikes/Photos/PhotoLicenseCredit.swift
 OpenHikes/Photos/PhotoStepButton.swift
 OpenHikes/Purchases/MapPaywallView.swift
-OpenHikes/Settings/AboutSection.swift
+OpenHikes/Settings/AboutSettings.swift
 OpenHikes/Settings/BackgroundTrackingSection.swift
-OpenHikes/Settings/BlockedHikersSection.swift
-OpenHikes/Settings/CloudSyncSection.swift
+OpenHikes/Settings/BlockedHikersSettings.swift
+OpenHikes/Settings/CloudSyncSettings.swift
 OpenHikes/Settings/SettingsView.swift
 OpenHikes/Tiles/Offline/OfflineStorageAlerts.swift
 OpenHikes/Tiles/TileAttributionView.swift
@@ -429,3 +440,9 @@ OpenHikes/Hikes/Library/Totals/TotalsDistanceCard.swift
 OpenHikes/Hikes/Library/Totals/TotalsTiles.swift
 OpenHikes/Hikes/Library/Totals/TotalsRowCards.swift
 OpenHikes/Hikes/Library/Totals/TotalsHighlightCard.swift
+OpenHikes/Settings/HikingSettings.swift
+OpenHikes/Settings/LockScreenSettings.swift
+OpenHikes/Settings/HealthAndPhotosSettings.swift
+OpenHikes/Settings/StorageSettings.swift
+OpenHikes/Settings/StorageBreakdownSection.swift
+OpenHikes/Settings/SettingsProRow.swift

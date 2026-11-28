@@ -160,4 +160,83 @@ extension XCTestCase {
         )
     }
 
+    /// Pushes one of the pages Settings' menu lists, by its row's identifier,
+    /// and waits for the bar over it.
+    ///
+    /// The bar rather than the row going away: a pushed screen's contents are
+    /// in the hierarchy before the push has settled, and a tap aimed at a
+    /// switch that is still sliding in lands on the menu underneath it.
+    @MainActor
+    func pushSettingsPage(
+        _ page: SettingsPage,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let row = element(page.rawValue, in: app)
+        XCTAssertTrue(
+            row.waitForExistence(timeout: UITestTimeout.navigation),
+            "Settings should list \(page.title)",
+            file: file,
+            line: line
+        )
+        row.tap()
+        XCTAssertTrue(
+            app.navigationBars[page.title].waitForExistence(timeout: UITestTimeout.navigation),
+            "\(page.title) should open from Settings",
+            file: file,
+            line: line
+        )
+    }
+
+    /// Opens Settings from the map and pushes one of its pages.
+    @MainActor
+    func openSettingsPage(
+        _ page: SettingsPage,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        openSettings(in: app)
+        pushSettingsPage(page, in: app, file: file, line: line)
+    }
+
+    /// Back from a page to the menu, and out of Settings.
+    @MainActor
+    func closeSettings(fromPage: Bool, in app: XCUIApplication) {
+        if fromPage {
+            popScreen(in: app)
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: UITestTimeout.navigation))
+        }
+        app.buttons["settings-close"].tap()
+    }
+
+}
+
+/// The pages Settings' menu pushes, each by the identifier of its row and the
+/// title the bar over it carries. The blocks' page is here too, though its
+/// row is drawn only once somebody is blocked.
+nonisolated enum SettingsPage: String, CaseIterable {
+    case about = "settings-about"
+    case blocked = "settings-blocked"
+    case healthAndPhotos = "settings-health-photos"
+    case hiking = "settings-hiking"
+    case iCloud = "settings-icloud"
+    case lockScreen = "settings-lock-screen"
+    case storage = "settings-storage"
+
+    var title: String {
+        switch self {
+        case .about: "About"
+        case .blocked: "Blocked"
+        case .healthAndPhotos: "Health & Photos"
+        case .hiking: "Hiking"
+        case .iCloud: "iCloud"
+        case .lockScreen: "Lock Screen & Widget"
+        case .storage: "Storage"
+        }
+    }
+
+    /// The pages every launch lists.
+    static let alwaysListed: [Self] = allCases.filter { $0 != .blocked }
 }

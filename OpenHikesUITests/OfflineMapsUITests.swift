@@ -243,14 +243,14 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
         keepScreenshot("17 Extra Detail on again: \(add.label)", of: app)
     }
 
-    /// The same list in Settings, beside the storage it costs, where it has
-    /// no map to show a country on.
+    /// The same list in Settings, on the menu beside the storage it costs,
+    /// where it has no map to show a country on.
     @MainActor
     func testSettingsListsTheSameCountries() {
         let app = launchApp(arguments: OfflineMapsFixture.seededArguments)
         openSettings(in: app)
         let row = element("settings-offline-maps", in: app)
-        XCTAssertTrue(scrollUntilVisible(row, in: app), "Settings' storage section holds Offline Maps")
+        XCTAssertTrue(scrollUntilVisible(row, in: app), "Settings' menu holds Offline Maps")
         keepScreenshot("18 Settings, with Offline Maps beside the storage it takes", of: app)
         row.tap()
 

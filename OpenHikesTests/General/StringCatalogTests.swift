@@ -177,10 +177,12 @@ struct StringCatalogTests {
     /// sync leaves behind.
     @Test("the settings, sync and offline-map words are in the app's catalog", arguments: [
         "Maps with a lock need OpenHikes Pro.",
-        "Map cache",
+        "Map Cache",
+        "Maps Saved with Hikes",
+        "Lock Screen & Widget",
         "Subscribed",
         "Requires OpenHikes Pro. Opens the subscription screen.",
-        "OpenHikes doesn’t have Always location access, so this can’t run. Turn it on in Settings.",
+        "OpenHikes doesn’t have Always location access, so this can’t run.",
         "Sync Off",
         "Last synced %@.",
         "Apple Satellite",

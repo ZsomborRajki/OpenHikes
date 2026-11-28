@@ -16124,70 +16124,6 @@
         }
       }
     },
-    "Background Tracking" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tracking im Hintergrund"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguimiento en segundo plano"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suivi en arrière-plan"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Praćenje u pozadini"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monitoraggio in background"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volgen op de achtergrond"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Śledzenie w tle"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Urmărire în fundal"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Фоновое отслеживание"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Фонове відстеження"
-          }
-        }
-      }
-    },
     "Background Trail Tracking" : {
       "localizations" : {
         "de" : {
@@ -25218,70 +25154,6 @@
         }
       }
     },
-    "Display" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anzeige"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visualización"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Affichage"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prikaz"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visualizzazione"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weergave"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ekran"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afișaj"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отображение"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дисплей"
-          }
-        }
-      }
-    },
     "Display name" : {
       "localizations" : {
         "de" : {
@@ -32162,66 +32034,66 @@
         }
       }
     },
-    "Health" : {
+    "Health & Photos" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Health"
+            "value" : "Health & Fotos"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salud"
+            "value" : "Salud y Fotos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Santé"
+            "value" : "Santé et Photos"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zdravlje"
+            "value" : "Zdravlje i Foto"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salute"
+            "value" : "Salute e Foto"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gezondheid"
+            "value" : "Gezondheid en Foto’s"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zdrowie"
+            "value" : "Zdrowie i Zdjęcia"
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sănătate"
+            "value" : "Sănătate și Poze"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Здоровье"
+            "value" : "Здоровье и Фото"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Здоровʼя"
+            "value" : "Здоровʼя і Фотографії"
           }
         }
       }
@@ -39171,6 +39043,70 @@
         }
       }
     },
+    "Lock Screen & Widget" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperrbildschirm & Widget"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla bloqueada y widget"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écran verrouillé et widget"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaključani zaslon i widget"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schermata di blocco e widget"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toegangsscherm en widget"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekran blokady i widżet"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ecran de blocare și widget"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экран блокировки и виджет"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замкнений екран і віджет"
+          }
+        }
+      }
+    },
     "Longest" : {
       "localizations" : {
         "de" : {
@@ -40067,7 +40003,7 @@
         }
       }
     },
-    "Map cache" : {
+    "Map Cache" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40511,6 +40447,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карти з позначкою «Потрібен ключ API» недоступні в цій збірці."
+          }
+        }
+      }
+    },
+    "Maps Saved with Hikes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karten der Wanderungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapas de las excursiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartes des randonnées"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karte tura"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mappe delle escursioni"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaarten van wandelingen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapy wędrówek"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hărțile drumețiilor"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карты походов"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карти походів"
           }
         }
       }
@@ -48772,70 +48772,6 @@
         }
       }
     },
-    "Offline Storage" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offlinespeicher"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Almacenamiento sin conexión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stockage hors ligne"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Izvanmrežna pohrana"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archiviazione offline"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline opslag"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pamięć offline"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stocare offline"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Офлайн-хранилище"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Офлайн-сховище"
-          }
-        }
-      }
-    },
     "Offline tiles" : {
       "localizations" : {
         "de" : {
@@ -49344,6 +49280,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На стежці"
+          }
+        }
+      }
+    },
+    "On This Device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En este dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur cet appareil"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na ovom uređaju"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su questo dispositivo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op dit apparaat"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na tym urządzeniu"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pe acest dispozitiv"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этом устройстве"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На цьому пристрої"
           }
         }
       }
@@ -50782,66 +50782,66 @@
         }
       }
     },
-    "OpenHikes doesn’t have Always location access, so this can’t run. Turn it on in Settings." : {
+    "OpenHikes doesn’t have Always location access, so this can’t run." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes hat keinen Standortzugriff „Immer“, daher kann dies nicht laufen. Aktiviere ihn in den Einstellungen."
+            "value" : "OpenHikes hat keinen Standortzugriff „Immer“, daher kann dies nicht laufen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes no tiene acceso «Siempre» a la ubicación, así que esto no puede funcionar. Actívalo en Ajustes."
+            "value" : "OpenHikes no tiene acceso «Siempre» a la ubicación, así que esto no puede funcionar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes n’a pas l’accès « Toujours » à votre position, cette fonction ne peut donc pas s’exécuter. Activez-le dans Réglages."
+            "value" : "OpenHikes n’a pas l’accès « Toujours » à votre position, cette fonction ne peut donc pas s’exécuter."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes nema pristup lokaciji “Uvijek”, pa se ovo ne može izvoditi. Uključite ga u Postavkama."
+            "value" : "OpenHikes nema pristup lokaciji “Uvijek”, pa se ovo ne može izvoditi."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes non ha l’accesso «Sempre» alla posizione, quindi questa funzione non può essere eseguita. Attivalo in Impostazioni."
+            "value" : "OpenHikes non ha l’accesso «Sempre» alla posizione, quindi questa funzione non può essere eseguita."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes heeft geen locatietoegang ‘Altijd’, dus dit kan niet werken. Zet het aan in Instellingen."
+            "value" : "OpenHikes heeft geen locatietoegang ‘Altijd’, dus dit kan niet werken."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes nie ma dostępu do położenia „Zawsze”, więc ta funkcja nie może działać. Włącz go w Ustawieniach."
+            "value" : "OpenHikes nie ma dostępu do położenia „Zawsze”, więc ta funkcja nie może działać."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes nu are acces la localizare „Întotdeauna”, deci această funcție nu poate rula. Activați accesul în Configurări."
+            "value" : "OpenHikes nu are acces la localizare „Întotdeauna”, deci această funcție nu poate rula."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "У приложения OpenHikes нет доступа к геопозиции «Всегда», поэтому эта функция не может работать. Включите его в Настройках."
+            "value" : "У приложения OpenHikes нет доступа к геопозиции «Всегда», поэтому эта функция не может работать."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes не має доступу до геопозиції «Завжди», тому ця функція не може працювати. Увімкніть його в Параметрах."
+            "value" : "OpenHikes не має доступу до геопозиції «Завжди», тому ця функція не може працювати."
           }
         }
       }
@@ -61656,70 +61656,6 @@
         }
       }
     },
-    "Reminders" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erinnerungen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recordatorios"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rappels"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Podsjetnici"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Promemoria"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Herinneringen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przypomnienia"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mementouri"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Напоминания"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нагадування"
-          }
-        }
-      }
-    },
     "Removal requests are read and acted on within 24 hours." : {
       "localizations" : {
         "de" : {
@@ -65765,70 +65701,6 @@
         }
       }
     },
-    "Saved for offline" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline gespeichert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mapas sin conexión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cartes hors ligne"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spremljeno za izvanmrežno"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mappe offline"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline bewaard"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zapisane offline"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Salvat pentru offline"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Офлайн-карты"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Офлайн-карти"
-          }
-        }
-      }
-    },
     "Saved for offline use." : {
       "localizations" : {
         "de" : {
@@ -66151,70 +66023,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Місце для збережених карт від %1$@ вичерпано. Ліцензія цього постачальника дозволяє зберігати на цьому пристрої до %2$@ тайлів для всіх його стилів карти — видаліть іншу збережену карту, щоб звільнити місце."
-          }
-        }
-      }
-    },
-    "Saved maps keep your hikes usable without a signal. The map cache holds recently viewed maps, up to %@. Clearing it doesn’t touch saved maps." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gespeicherte Karten halten deine Wanderungen ohne Empfang nutzbar. Der Kartencache enthält kürzlich angesehene Karten, bis zu %@. Ihn zu leeren betrifft keine gespeicherten Karten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los mapas guardados te permiten usar tus excursiones sin cobertura. La caché de mapas contiene los mapas vistos recientemente, hasta %@. Borrarla no afecta a los mapas guardados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les cartes enregistrées permettent d’utiliser vos randonnées sans réseau. Le cache des cartes contient les cartes consultées récemment, jusqu’à %@. Le vider n’affecte pas les cartes enregistrées."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spremljene karte omogućuju korištenje tura bez signala. Predmemorija karte čuva nedavno pregledane karte, do %@. Njezinim čišćenjem spremljene karte ostaju netaknute."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le mappe salvate ti permettono di usare le escursioni senza segnale. La cache delle mappe contiene le mappe viste di recente, fino a %@. Svuotarla non tocca le mappe salvate."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Met bewaarde kaarten blijven je wandelingen bruikbaar zonder bereik. De kaartcache bevat recent bekeken kaarten, tot %@. Als je hem wist, blijven bewaarde kaarten staan."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zapisane mapy pozwalają korzystać z wędrówek bez zasięgu. Pamięć podręczna map przechowuje ostatnio oglądane mapy, do %@. Jej wyczyszczenie nie narusza zapisanych map."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cu hărțile salvate, puteți folosi drumețiile și fără semnal. Cache-ul hărților păstrează hărțile vizualizate recent, până la %@. Ștergerea lui nu afectează hărțile salvate."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сохраненные карты позволяют пользоваться походами без сигнала. В кэше карт хранятся недавно просмотренные карты, до %@. Его очистка не затрагивает сохраненные карты."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Завдяки збереженим картам походами можна користуватися без сигналу. У кеші карт зберігаються нещодавно переглянуті карти, до %@. Очищення кешу не зачіпає збережених карт."
           }
         }
       }
@@ -68535,73 +68343,73 @@
         }
       }
     },
-    "settings.recording" : {
+    "settings.hiking" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aufzeichnung"
+            "value" : "Wandern"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Recording"
+            "value" : "Hiking"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grabación"
+            "value" : "Senderismo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistrement"
+            "value" : "Randonnée"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snimanje"
+            "value" : "Planinarenje"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registrazione"
+            "value" : "Escursionismo"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opname"
+            "value" : "Wandelen"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nagrywanie"
+            "value" : "Wędrówka"
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Înregistrare"
+            "value" : "Drumeție"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запись"
+            "value" : "В походе"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Запис"
+            "value" : "У поході"
           }
         }
       }
@@ -69767,70 +69575,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Укриття"
-          }
-        }
-      }
-    },
-    "Show on Lock Screen" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf dem Sperrbildschirm anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar en la pantalla bloqueada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher sur l’écran verrouillé"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prikaži na zaključanom zaslonu"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostra nella schermata di blocco"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toon op toegangsscherm"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pokazuj na ekranie blokady"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afișare pe ecranul de blocare"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывать на экране блокировки"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показувати на замкненому екрані"
           }
         }
       }
@@ -73679,6 +73423,70 @@
         }
       }
     },
+    "Storage" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almacenamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stockage"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pohrana"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiviazione"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opslag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pamięć"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stocare"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранилище"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сховище"
+          }
+        }
+      }
+    },
     "Straight across the gap · %@" : {
       "localizations" : {
         "de" : {
@@ -74123,70 +73931,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Підписка активна"
-          }
-        }
-      }
-    },
-    "Subscription" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abo"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suscripción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonnement"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pretplata"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abbonamento"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonnement"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subskrypcja"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abonament"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Подписка"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Підписка"
           }
         }
       }
@@ -77667,6 +77411,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карта в тому вигляді, у якому її малює openstreetmap.org, — для порівняння з новою. Увімкніть «Автозбереження тайлів» у параметрах, щоб зберігати тайли, які ви переглядаєте, для використання офлайн."
+          }
+        }
+      }
+    },
+    "The map cache holds recently viewed maps, up to %@. Clearing it doesn’t touch saved maps." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Kartencache enthält kürzlich angesehene Karten, bis zu %@. Ihn zu leeren betrifft keine gespeicherten Karten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La caché de mapas contiene los mapas vistos recientemente, hasta %@. Borrarla no afecta a los mapas guardados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le cache des cartes contient les cartes consultées récemment, jusqu’à %@. Le vider n’affecte pas les cartes enregistrées."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predmemorija karte čuva nedavno pregledane karte, do %@. Njezinim čišćenjem spremljene karte ostaju netaknute."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cache delle mappe contiene le mappe viste di recente, fino a %@. Svuotarla non tocca le mappe salvate."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kaartcache bevat recent bekeken kaarten, tot %@. Als je hem wist, blijven bewaarde kaarten staan."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pamięć podręczna map przechowuje ostatnio oglądane mapy, do %@. Jej wyczyszczenie nie narusza zapisanych map."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache-ul hărților păstrează hărțile vizualizate recent, până la %@. Ștergerea lui nu afectează hărțile salvate."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В кэше карт хранятся недавно просмотренные карты, до %@. Его очистка не затрагивает сохраненные карты."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У кеші карт зберігаються нещодавно переглянуті карти, до %@. Очищення кешу не зачіпає збережених карт."
           }
         }
       }
@@ -92211,6 +92019,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося прочитати ваші походи."
+          }
+        }
+      }
+    },
+    "Your hikes lose their offline maps, and the map cache is cleared too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Wanderungen verlieren ihre Offlinekarten, und auch der Kartencache wird geleert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus excursiones perderán sus mapas sin conexión, y también se borrará la caché de mapas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos randonnées perdront leurs cartes hors ligne, et le cache des cartes sera également vidé."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaše ture gube izvanmrežne karte, a briše se i predmemorija karte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le tue escursioni perdono le mappe offline, e anche la cache delle mappe viene svuotata."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je wandelingen verliezen hun offline kaarten, en de kaartcache wordt ook gewist."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Twoje wędrówki stracą mapy offline, a pamięć podręczna map też zostanie wyczyszczona."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drumețiile își vor pierde hărțile offline, iar cache-ul hărților va fi și el șters."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваши походы лишатся офлайн-карт, и кэш карт тоже будет очищен."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваші походи втратять офлайн-карти, а кеш карт також буде очищено."
           }
         }
       }

@@ -26,7 +26,7 @@ extension StorageAccountingTests {
         selected.autoSavedTileKeys = [key(16, 30, 30)]
         controller.hikeSelectionChanged(to: selected)
 
-        // `SettingsView.deleteAllTiles`, minus the SwiftUI.
+        // `StorageSettings.deleteAllTiles`, minus the SwiftUI.
         controller.beginStorageAction()
         selected.offlineDownloads.removeAll()
         selected.autoSavedTileKeys.removeAll()

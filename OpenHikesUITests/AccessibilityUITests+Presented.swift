@@ -43,10 +43,11 @@ extension AccessibilityUITests {
     ///
     /// **Only the unentitled state, and that is not an omission being made
     /// quietly.** The issue this closes asks for both, and the other one is
-    /// not a screen: the row is absent for a subscriber — they have
-    /// *OpenHikes Pro* under Subscription — and `MapPaywallView` dismisses
-    /// itself the moment the store answers, which is what
-    /// `SettingsUITests.testProRowIsAbsentForASubscriber` and the comment on
+    /// not a screen: a subscriber's row opens the App Store's sheet instead,
+    /// and `MapPaywallView` dismisses itself the moment the store answers,
+    /// which is what
+    /// `SettingsUITests.testASubscribersProRowManagesTheSubscription` and the
+    /// comment on
     /// `testPrivacyPolicyIsReachableWithoutThePaywall` already pin. There is
     /// nothing on screen for an audit to walk. The *disabled-row* state that
     /// issue also names is a build without API keys, which this one is not —
@@ -61,10 +62,10 @@ extension AccessibilityUITests {
             element("settings-screen", in: app)
                 .waitForExistence(timeout: UITestTimeout.navigation)
         )
-        let pro = element("about-pro-link", in: app)
+        let pro = element("settings-pro-row", in: app)
         XCTAssertTrue(
             scrollIntoView(pro, in: app),
-            "Settings should offer OpenHikes Pro in the About section"
+            "Settings should offer OpenHikes Pro on its menu"
         )
         pro.tap()
 
