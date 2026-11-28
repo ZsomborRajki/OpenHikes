@@ -7,21 +7,28 @@
 //  menu, where a Mac finds it too, and again on the storage page, as the
 //  first of the amounts there, where somebody freeing space looks.
 //
-//  Reads the countries from the app's model in the environment rather than
-//  being handed them, so neither screen takes a new input; a preview, which
-//  has no model, draws nothing.
+//  **What they take is measured, never read off the index.** The index says
+//  what each file should be, and it keeps an area whose basemap has gone or
+//  was cut short so that the area can be repaired. Added up, it would put a
+//  whole archive that is not on the device into what the app is said to
+//  take. See ``OfflineCountries/storedByteCount()``.
+//
+//  Both rows read the countries from the app's model in the environment
+//  rather than being handed them, so neither screen takes a new input; a
+//  preview, which has no model, draws nothing.
 //
 
 import CoreLocation
 import SwiftUI
 
+/// *Offline Maps* on the settings menu, with what the countries take.
 struct OfflineCountriesSettingsRow: View {
     @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
 
-    /// The color of the row's segment on the storage page's bar, where the
-    /// row wears a dot as the amounts beside it do. `nil` on the menu, where
-    /// it wears its symbol.
-    var marker: Color?
+    /// `nil` until measured, and where a file's size cannot be read. The row
+    /// then shows no amount: a menu is no place for a placeholder, and the
+    /// storage page is where the amounts are accounted for.
+    @State private var storedBytes: Int64?
 
     var body: some View {
         if let appModel {
@@ -29,25 +36,80 @@ struct OfflineCountriesSettingsRow: View {
             NavigationLink {
                 SettingsOfflineCountries(countries: countries, locationManager: appModel.locationManager)
             } label: {
-                HStack {
-                    Label {
-                        Text("Offline Maps")
-                    } icon: {
-                        if let marker {
-                            StorageMarker(color: marker)
-                        } else {
-                            Image(systemName: MapModesOfflineMapsRow.symbolName)
-                        }
-                    }
-                    Spacer()
-                    Text(OfflineCountryRow.bytes(countries.installedByteCount))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                OfflineMapsRowLabel(bytes: storedBytes, placeholder: nil) {
+                    Image(systemName: MapModesOfflineMapsRow.symbolName)
                 }
-                .accessibilityElement(children: .combine)
             }
-            .accessibilityIdentifier(marker == nil ? "settings-offline-maps" : "storage-offline-maps")
+            .accessibilityIdentifier("settings-offline-maps")
+            // Again whenever what is downloaded changes, and each time the
+            // menu comes back from the list, where a file can have been
+            // brought or repaired with the index left as it was.
+            .task(id: countries.installedByteCount) {
+                storedBytes = await countries.storedByteCount()
+            }
         }
+    }
+}
+
+/// *Offline Maps* on the storage page: the first of the four amounts, with
+/// the dot of its segment and the figure the page measured for its total, so
+/// that the row and the total cannot disagree.
+struct OfflineCountriesStorageRow: View {
+    @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
+
+    /// The color of the row's segment on the bar.
+    let marker: Color
+    /// `nil` until measured, and where it cannot be.
+    let bytes: Int64?
+
+    var body: some View {
+        if let appModel {
+            NavigationLink {
+                SettingsOfflineCountries(
+                    countries: appModel.offlineCountries,
+                    locationManager: appModel.locationManager
+                )
+            } label: {
+                OfflineMapsRowLabel(bytes: bytes, placeholder: "…") {
+                    StorageMarker(color: marker)
+                }
+            }
+            .accessibilityIdentifier("storage-offline-maps")
+        }
+    }
+}
+
+/// The name and the amount, as one element that reads as both.
+private struct OfflineMapsRowLabel<Icon: View>: View {
+    let bytes: Int64?
+    /// What stands for an amount not known yet, or `nil` to show none.
+    let placeholder: String?
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        HStack {
+            Label {
+                Text("Offline Maps")
+            } icon: {
+                icon
+            }
+            Spacer()
+            if let amount = bytes.map(OfflineCountryRow.bytes) ?? placeholder {
+                Text(amount)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Offline Maps")
+        .accessibilityValue(spokenAmount)
+    }
+
+    /// "…" is a placeholder a screen reader has no way to interpret, so the
+    /// row that shows it says what it stands for.
+    private var spokenAmount: String {
+        if let bytes { return OfflineCountryRow.bytes(bytes) }
+        return placeholder == nil ? "" : String(localized: "Measuring")
     }
 }
 

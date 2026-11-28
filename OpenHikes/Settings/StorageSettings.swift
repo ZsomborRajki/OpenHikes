@@ -24,6 +24,11 @@ import SwiftUI
 
 struct StorageSettings: View {
     @Environment(\.modelContext) private var modelContext
+    /// For the downloaded countries, which the model owns. From the
+    /// environment, as ``OfflineCountriesSettingsRow`` reads it, so the menu
+    /// hands this page nothing for it; a preview, which has no model, has
+    /// none.
+    @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
 
     /// Needed to fold in tiles auto-saved since the last drain before anything
     /// here reads the manifests — this page both measures and deletes by
@@ -37,13 +42,17 @@ struct StorageSettings: View {
     /// measured. Separate from ``usage`` because it is measured from SwiftData
     /// rather than by enumerating a tile directory.
     @State private var photoBytes: Int64?
+    /// What the downloaded countries take on the disk, measured; `nil` until
+    /// then, and where a file's size cannot be read. Never the index's own
+    /// figure — see ``OfflineCountries/storedByteCount()``.
+    @State private var countryBytes: Int64?
     @State private var showDeleteAll = false
 
     static var title: String { String(localized: "Storage") }
 
     var body: some View {
         Form {
-            StorageBreakdownSection(usage: usage, photoBytes: photoBytes)
+            StorageBreakdownSection(usage: usage, photoBytes: photoBytes, countryBytes: countryBytes)
             AutoSaveTilesSection(autoSave: autoSave)
             clearCacheSection
             deleteSection
@@ -54,6 +63,10 @@ struct StorageSettings: View {
         #endif
         .task { await refreshUsage() }
         .task { await refreshPhotoBytes() }
+        // Again whenever what is downloaded changes, and each time the page
+        // comes back from the list, where a file can have been brought or
+        // repaired with the index left as it was.
+        .task(id: appModel?.offlineCountries.installedByteCount) { await refreshCountryBytes() }
     }
 
     private var clearCacheSection: some View {
@@ -159,6 +172,16 @@ private extension StorageSettings {
     @concurrent
     static func photoByteCount(of files: [HikePhotoStore.PhotoFiles]) async -> Int64 {
         HikePhotoStore.shared.byteCount(of: files)
+    }
+
+    /// Nothing where there is no model to ask, which is a preview: a total
+    /// that waited on it would never be drawn.
+    func refreshCountryBytes() async {
+        guard let countries = appModel?.offlineCountries else {
+            countryBytes = 0
+            return
+        }
+        countryBytes = await countries.storedByteCount()
     }
 
     /// Both storage actions below report by re-measuring, never by assuming.

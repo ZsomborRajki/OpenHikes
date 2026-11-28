@@ -31,9 +31,22 @@ extension OfflineCountries {
         return sortedByName(Array(byID.values))
     }
 
-    /// The bytes every downloaded area takes.
+    /// The bytes every downloaded area is, as the index has them: what each
+    /// of its files should be. What the areas take on the disk is
+    /// ``storedByteCount()``.
     var installedByteCount: Int64 {
         installed.values.reduce(0) { $0 + $1.byteCount }
+    }
+
+    /// The bytes the downloaded areas take on the disk now, measured, or
+    /// `nil` where a file is there and its size cannot be read.
+    ///
+    /// Settings shows this and never ``installedByteCount``. The index keeps
+    /// an area whose basemap has gone or was cut short, so that it is
+    /// offered again (``unopenable``), and adding the index up would count a
+    /// whole archive that is not on the device into what the app takes.
+    func storedByteCount() async -> Int64? {
+        await OfflineCountryStore.byteCount(ofFilesAt: installedFileURLs)
     }
 
     /// Whether the area `id` is on the device: the index names it, whether

@@ -252,6 +252,12 @@ final class OfflineCountries {
         return listed.files.filter { !$0.role.isOptional && !held.contains($0.fileName) }
     }
 
+    /// Where the file of every downloaded area is kept, whether or not it is
+    /// there: what ``storedByteCount()`` measures.
+    var installedFileURLs: [URL] {
+        installed.values.flatMap(\.files).map { store.fileURL(for: $0) }
+    }
+
     // MARK: - The list
 
     /// Reads the server's list. A caller that asks while a read is out waits
