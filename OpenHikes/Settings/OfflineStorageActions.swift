@@ -2,8 +2,8 @@
 //  OfflineStorageActions.swift
 //  OpenHikes
 //
-//  What the Settings "Offline Storage" section is allowed to measure and
-//  delete, and what authorises it.
+//  What Settings' storage page (``StorageSettings``) is allowed to measure
+//  and delete, and what authorises it.
 //
 //  This is the launch sweeps' rule on the other path that spends a tile claim
 //  set — see ``OpenHikesModel/trimTileCache(_:limit:fetchingHikes:)`` — and it
@@ -25,7 +25,7 @@
 import Foundation
 import OpenHikesData
 
-/// The three storage jobs behind the section's two byte rows and its two
+/// The three storage jobs behind the page's two tile amounts and its two
 /// buttons.
 ///
 /// Each takes its cache and its fetch, and each answers in two phases: the
@@ -43,13 +43,13 @@ import OpenHikesData
 /// refusal that was not honoured would be whether a `.utility` task happened
 /// to outrun an `#expect`.
 enum OfflineStorageActions {
-    /// The bytes behind "Saved for offline" and "Map cache", split by the
-    /// claim set, or `nil` if the claims could not be established.
+    /// The bytes behind "Maps Saved with Hikes" and "Map Cache", split by
+    /// the claim set, or `nil` if the claims could not be established.
     ///
     /// Refusing to measure is not merely honest here, it is the brake: `nil`
     /// is what the rows already show before the first measurement — "…", with
     /// both buttons disabled — so a claim set that cannot be built leaves the
-    /// section unable to delete anything, rather than reporting every durable
+    /// page unable to delete anything, rather than reporting every durable
     /// tile on the device as reclaimable cache.
     ///
     /// The inner task takes no explicit priority so the first measurement

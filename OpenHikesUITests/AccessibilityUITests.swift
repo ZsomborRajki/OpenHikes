@@ -65,6 +65,27 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
+    /// The pages behind Settings' menu, one audit each.
+    ///
+    /// The switches, their footers, the storage amounts and the links were
+    /// all on the one screen the audit above swept. They are a push away from
+    /// it now, and an audit only sees what is on screen.
+    @MainActor
+    func testSettingsPagesPassAccessibilityAudit() throws {
+        let app = launchApp()
+        openSettings(in: app)
+
+        for page in SettingsPage.alwaysListed {
+            pushSettingsPage(page, in: app)
+            try audit(app)
+            popScreen(in: app)
+            XCTAssertTrue(
+                app.navigationBars["Settings"].waitForExistence(timeout: UITestTimeout.navigation),
+                "back from \(page.title) is the menu"
+            )
+        }
+    }
+
     /// *Map Modes*: the cards, the selected map's summary and the credits
     /// along its foot, which the Settings audit swept while they were there.
     @MainActor
@@ -172,12 +193,12 @@ nonisolated final class AccessibilityUITests: XCTestCase {
 
     /// Settings *with* a blocked author in it.
     ///
-    /// ``BlockedHikersSection`` is absent rather than empty for anybody who has
-    /// never blocked anyone, which is right for the screen and meant
-    /// `testSettingsPassesAccessibilityAudit` walked a Settings that never
-    /// contained it. Its rows — a name, a date and an Unblock control each —
-    /// had never been audited. Blocking one author first is the whole
-    /// difference.
+    /// ``BlockedHikersRow`` is absent rather than empty for anybody who has
+    /// never blocked anyone, which is right for the menu and means
+    /// `testSettingsPagesPassAccessibilityAudit` walks a Settings that never
+    /// lists its page. The page's rows — a name, a date and an Unblock
+    /// control each — are audited here, and the menu with its row on it.
+    /// Blocking one author first is the whole difference.
     @MainActor
     func testBlockedHikersSectionPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)
@@ -206,10 +227,17 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         )
 
         openSettings(in: app)
+        XCTAssertTrue(
+            element(SettingsPage.blocked.rawValue, in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "a device with a blocked author should list Blocked on Settings' menu"
+        )
+        try audit(app)
+
+        pushSettingsPage(.blocked, in: app)
         let unblockAll = element("unblock-everyone", in: app)
         XCTAssertTrue(
             scrollUntilVisible(unblockAll, in: app),
-            "a device with a blocked author should show the Blocked section"
+            "the page should offer the way back for everybody on it"
         )
 
         try audit(app)

@@ -91,7 +91,7 @@ struct AutoSaveHoldTests {
         controller.reannounceSelection(hike)
         #expect(!controller.isSaving(for: hike), "a change of map is no selection")
 
-        // `SettingsView.deleteAllTiles`, minus the SwiftUI.
+        // `StorageSettings.deleteAllTiles`, minus the SwiftUI.
         controller.beginStorageAction()
         controller.endStorageAction()
         #expect(!controller.isSaving(for: hike), "nor is a storage action")

@@ -2,14 +2,15 @@
 //  BackgroundTrackingSection.swift
 //  OpenHikes
 //
-//  The settings section for background trail tracking: the switch, what it
-//  says when the system will not let it run, and the way back to Settings.
+//  The settings section for background trail tracking, on
+//  ``LockScreenSettings``: the switch, what it says when the system will not
+//  let it run, and the way back to Settings.
 //
-//  Its own file rather than another computed property on ``SettingsView`` for
-//  the reason ``CloudSyncSection`` is one — it is a section with live state,
-//  and now with two of them: the hiker's preference, which is stored, and the
-//  grant CoreLocation will give it, which is not. What it exists to show is
-//  the two disagreeing.
+//  Its own file rather than another computed property on that page for the
+//  reason ``CloudSyncSettings`` is one — it is a section with live state, and
+//  with two of them: the hiker's preference, which is stored, and the grant
+//  CoreLocation will give it, which is not. What it exists to show is the two
+//  disagreeing.
 //
 //  **The footer and `NSLocationAlwaysAndWhenInUseUsageDescription` say the
 //  same thing on purpose**, and both name both surfaces. That string is what
@@ -55,15 +56,20 @@ struct BackgroundTrackingSection: View {
             // however many times they flick the switch. What all of those have
             // in common is a switch that is on and a feature that is off, and
             // the only honest way to show that is a line that stays.
-            if backgroundTrackingEnabled, !locationManager.hasAlwaysAccess {
-                warning("OpenHikes doesn’t have Always location access, so this can’t run. Turn it on in Settings.")
+            if needsAlwaysAccess {
+                warning("OpenHikes doesn’t have Always location access, so this can’t run.")
                     .accessibilityIdentifier("background-tracking-needs-always")
             }
-            if backgroundTrackingEnabled, UIApplication.shared.backgroundRefreshStatus != .available {
+            if needsBackgroundRefresh {
                 warning("Background App Refresh is off, so this may not update while OpenHikes is closed.")
             }
-        } header: {
-            Text("Background Tracking")
+            // Under whichever was said, because both are put right on the
+            // same page of the Settings app. The warning used to end by
+            // sending the hiker there, with nothing to press.
+            if needsAlwaysAccess || needsBackgroundRefresh {
+                OpenSettingsLink.link
+                    .accessibilityIdentifier("background-tracking-open-settings")
+            }
         } footer: {
             Text(
                 """
@@ -79,12 +85,28 @@ struct BackgroundTrackingSection: View {
         #endif
     }
 
+    private var needsAlwaysAccess: Bool {
+        backgroundTrackingEnabled && !locationManager.hasAlwaysAccess
+    }
+
+    private var needsBackgroundRefresh: Bool {
+        backgroundTrackingEnabled && UIApplication.shared.backgroundRefreshStatus != .available
+    }
+
     /// A key, so the warnings written above reach the String Catalog; a
     /// `String` was drawn by `Label`'s verbatim overload (#1028).
+    ///
+    /// The words are the row's own color and only the sign is orange. They
+    /// were an orange caption, which on a white row is about as hard to read
+    /// as text gets, for the one line here that reports something broken.
     private func warning(_ text: LocalizedStringKey) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle")
-            .font(.caption)
-            .foregroundStyle(.orange)
+        Label {
+            Text(text)
+                .font(.subheadline)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+        }
     }
 
     /// The switch, and what it does when the answer is no.

@@ -5,7 +5,8 @@
 //  What the background-tracking switch is allowed to claim.
 //
 //  Its own file rather than a nested type on ``BackgroundTrailTracker``
-//  because its reader is ``SettingsView`` — the tracker only ever returns it —
+//  because its reader is ``BackgroundTrackingSection`` — the tracker only ever
+//  returns it —
 //  and because that file is at its length limit. See
 //  `BackgroundTrailTracker.swift` for the feature itself.
 //

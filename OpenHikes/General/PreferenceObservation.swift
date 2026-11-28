@@ -15,7 +15,7 @@ import UIKit
 /// one, and for the same reason: each is governed by a pair of switches that
 /// report themselves by different means and neither by asking.
 ///
-/// The app's own half is a `UserDefaults` key that `SettingsView` writes
+/// The app's own half is a `UserDefaults` key that a settings page writes
 /// through `@AppStorage`, so the defaults notification — scoped to the
 /// controller's own suite, never the process-wide one — is what sees it. The
 /// system's half is not a default at all and changing it means leaving for

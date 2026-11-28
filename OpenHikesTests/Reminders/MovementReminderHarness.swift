@@ -208,7 +208,7 @@ enum MovementReminderHarness {
         let controller: MovementReminderController
         let notifier: StubMovementReminderNotifier
         /// The controller's own defaults suite, so a test can flip the
-        /// hiker's switch the way `SettingsView`'s `@AppStorage` does.
+        /// hiker's switch the way `HikingSettings`' `@AppStorage` does.
         let defaults: UserDefaults
         /// The name of that suite, for a second `UserDefaults` over it: a
         /// write through one is a switch the controller's observer, scoped to

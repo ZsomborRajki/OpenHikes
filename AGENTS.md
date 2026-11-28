@@ -260,7 +260,7 @@ either: the second run waits silently on the first run's build lock.
   hold this.
 - **What a Mac lacks is asked about at run time**, as on an iPad: GPS, Health,
   the watch, the Live Activity, motion and the barometer. Settings shows a Mac
-  only what a Mac uses (`SettingsView.fieldSections`).
+  only what a Mac uses (`SettingsView.fieldRows`).
 - **No gate runs on a Mac**, only macOS 27 has been checked, and whether the
   App Store offers the app there is App Store Connect's switch, not the
   build's. *Running the Mac build outside Xcode* in `OPERATIONS.md` says how.

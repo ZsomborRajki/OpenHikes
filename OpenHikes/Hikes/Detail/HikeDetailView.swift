@@ -474,7 +474,7 @@ private extension HikeDetailView {
     ///
     /// The card held an *Auto-Save Tiles* switch for every hike while
     /// browsing was the only way the default map could be kept. It is one
-    /// switch in Settings now (``AutoSaveTilesSection``), and
+    /// switch on Settings' storage page now (``AutoSaveTilesSection``), and
     /// ``OfflineStorageStatus`` says here what it is doing for this hike.
     private var mapSection: some View {
         VStack(alignment: .leading, spacing: 12) {

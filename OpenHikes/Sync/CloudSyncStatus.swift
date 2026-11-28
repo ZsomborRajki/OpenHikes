@@ -100,7 +100,7 @@ final class CloudSyncStatus {
     /// ``finished(stampingSync:)`` had no way to tell a clean pass from one
     /// that failed a moment earlier, so every failure raised during an export
     /// was erased by the event immediately after it: "Sync Problem", its
-    /// detail line and ``CloudSyncSection``'s warning icon were unreachable,
+    /// detail line and ``CloudSyncSettings``' warning icon were unreachable,
     /// and ``lastSyncedAt`` was stamped for passes that had just failed.
     ///
     /// Transient problems are held here too, for the same reason and with the

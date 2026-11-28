@@ -183,8 +183,8 @@ final class OpenHikesModel {
     /// Settings section read.
     ///
     /// Owned here rather than by either, for the same reason ``community`` is:
-    /// ``CommunityBrowser`` filters through it and ``SettingsView`` undoes
-    /// entries in it, and neither of those screens owns the other. Built off
+    /// ``CommunityBrowser`` filters through it and ``BlockedHikersSettings``
+    /// undoes entries in it, and neither of those screens owns the other. Built off
     /// ``defaults`` so a UI-testing launch blocks into its own scratch domain
     /// rather than the hiker's.
     let communityBlocks: CommunityBlockList
