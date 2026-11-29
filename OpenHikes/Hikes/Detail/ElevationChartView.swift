@@ -182,6 +182,14 @@ struct ElevationChartView: View, Equatable {
         return clamped == current ? nil : clamped
     }
 
+    /// Whether there is a profile to draw: two heights at least. One height
+    /// is a point, and a track that carries just one is shown its placeholder
+    /// — and, on the hike's own screen, the height it does have among its
+    /// statistics (``HikeDetailFigures/grid``).
+    nonisolated static func draws(_ profile: RouteProfile) -> Bool {
+        profile.samples.count > 1
+    }
+
     /// A y-range that hugs the trail: the heights it reaches and a margin
     /// either side, so the profile fills the plot whatever the trail's
     /// length.
@@ -428,11 +436,19 @@ struct ElevationChartPlot: View, Equatable {
     /// has to be on top of.
     ///
     /// **In the map's colours** the line is one series under one gradient,
-    /// and not a series a stretch: the gradient runs the width of the line,
-    /// which is the width of the route, so a stretch's share of the route is
-    /// its share of the gradient (``ElevationChartShade/bands(of:over:)``).
-    /// The casing under it is a third series, laid out only while there are
+    /// and not a series a stretch: a stretch's share of the x-axis is its
+    /// share of the gradient (``ElevationChartShade/bands(of:over:)``). The
+    /// casing under it is a third series, laid out only while there are
     /// colours to draw.
+    ///
+    /// The gradient is laid across the plot area, and has to be told so
+    /// (`alignsMarkStylesWithPlotArea`): left alone, Swift Charts lays a
+    /// mark's style across the mark's own bounds, which are the axis's only
+    /// while the profile starts where the axis does. A track whose first
+    /// points carry no height starts part-way along, and its colours were
+    /// each drawn too far along (`ElevationChartShadeRenderingTests`). The
+    /// hike's own fill is left on the mark's bounds, where it fades from the
+    /// profile's highest point down and not from the top of the plot.
     @ChartContentBuilder
     private func routeMarks(bands: [ElevationChartShade.Band]) -> some ChartContent {
         ForEach(profile.samples) { sample in
@@ -444,6 +460,7 @@ struct ElevationChartPlot: View, Equatable {
         }
         .interpolationMethod(.catmullRom)
         .foregroundStyle(areaStyle(bands: bands))
+        .alignsMarkStylesWithPlotArea(!bands.isEmpty)
         if !bands.isEmpty {
             ForEach(profile.samples) { sample in
                 LineMark(
@@ -465,6 +482,7 @@ struct ElevationChartPlot: View, Equatable {
         }
         .interpolationMethod(.catmullRom)
         .foregroundStyle(bands.isEmpty ? AnyShapeStyle(tint) : AnyShapeStyle(Self.gradient(across: bands, tint: tint)))
+        .alignsMarkStylesWithPlotArea(!bands.isEmpty)
         .lineStyle(
             StrokeStyle(
                 lineWidth: bands.isEmpty ? Self.lineWidth : Self.shadedLineWidth,

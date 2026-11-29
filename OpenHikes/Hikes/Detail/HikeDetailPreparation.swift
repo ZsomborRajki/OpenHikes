@@ -70,7 +70,11 @@ nonisolated enum HikeDetailPreparation {
         }
         let walkRevision = TrailWalkRecord.routeRevision(of: line.route)
         guard !Task.isCancelled else { throw CancellationError() }
-        let figures = makeFigures(distanceMeters: line.distanceMeters, statistics: statistics.finish())
+        let figures = makeFigures(
+            distanceMeters: line.distanceMeters,
+            statistics: statistics.finish(),
+            hasGraph: ElevationChartView.draws(profile)
+        )
         return HikeDetailPreparedContent(
             profile: profile,
             stats: figures.all,
@@ -101,7 +105,8 @@ nonisolated enum HikeDetailPreparation {
 
     private static func makeFigures(
         distanceMeters: Double,
-        statistics: HikeRouteStatistics
+        statistics: HikeRouteStatistics,
+        hasGraph: Bool
     ) -> HikeDetailFigures {
         HikeDetailFigures(
             // The first three are the place card's strip — the same three, in
@@ -159,15 +164,21 @@ nonisolated enum HikeDetailPreparation {
             end: statistics.endDate.map { date in
                 Stat("End", formatted(date))
             },
-            walked: walked(from: statistics.startDate, to: statistics.endDate)
+            walked: walked(from: statistics.startDate, to: statistics.endDate),
+            hasGraph: hasGraph
         )
     }
 
     /// The line's first and last clocked moments as one stretch of time, or
-    /// `nil` unless it has both, in order.
+    /// `nil` for a line with no clock.
+    ///
+    /// In the clock's order, whichever end of the line it started at: an
+    /// imported track can run its clock against its points, and it was walked
+    /// between the same two moments. Dropped for being out of order, they
+    /// were read nowhere, where the *Start* and *End* rows had said both.
     private static func walked(from start: Date?, to end: Date?) -> ClosedRange<Date>? {
-        guard let start, let end, end >= start else { return nil }
-        return start...end
+        guard let start, let end else { return nil }
+        return min(start, end)...max(start, end)
     }
 
     /// How long a route with no clock takes to walk, in the slot a clock's
