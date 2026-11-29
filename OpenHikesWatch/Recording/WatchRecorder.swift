@@ -85,7 +85,8 @@ final class WatchRecorder: NSObject {
     enum Phase: Equatable {
         case idle
         /// Asking for location and Health permission, which can take as long
-        /// as the hiker takes to answer.
+        /// as the hiker takes to answer. Nothing is timed yet: a recording's
+        /// clock starts once this is over — see ``WatchRecordingClock``.
         case preparing
         case recording
         case paused
@@ -235,6 +236,8 @@ final class WatchRecorder: NSObject {
     /// Set before the phase that is about it, so ``queueHold`` never names
     /// another session while the recorder waits on anything.
     @ObservationIgnored private var sessionID = UUID()
+    /// Set with ``window`` when the recording begins, which is once the
+    /// prompts are answered — see ``WatchRecordingClock``.
     @ObservationIgnored private var startedAt = Date.now
     /// Refuses fixes taken before this recording, or its current leg, began —
     /// see ``RecordingFixWindow``.
@@ -285,14 +288,17 @@ final class WatchRecorder: NSObject {
         phase = .preparing
         self.trailHikeID = trailHikeID
         trailTitle = title
-        startedAt = .now
-        window = RecordingFixWindow(opensAt: startedAt)
         accumulator = WatchWalkAccumulator()
         resetAutoPause()
         stats.reset()
 
-        guard await requestPermissions() else { return }
-        guard startWorkoutSession() else { return }
+        // Read once the prompts are answered, which the first time is
+        // minutes after the tap: the walk, the window and the workout all
+        // start then, and none of them counts the wait (#1715).
+        guard let clock = await WatchRecordingClock.starting(after: requestPermissions) else { return }
+        startedAt = clock.startedAt
+        window = clock.window
+        guard startWorkoutSession(at: clock.startedAt) else { return }
         beginJournal()
         locations.startUpdatingLocation()
         phase = .recording
@@ -461,7 +467,10 @@ final class WatchRecorder: NSObject {
 
     // MARK: The workout session
 
-    private func startWorkoutSession() -> Bool {
+    /// Starts a session whose activity begins at `startDate`: a new
+    /// recording's own start, so heart rate is collected from the moment the
+    /// walk is timed from, or now for one carried on.
+    private func startWorkoutSession(at startDate: Date = .now) -> Bool {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .hiking
         configuration.locationType = .outdoor
@@ -471,7 +480,6 @@ final class WatchRecorder: NSObject {
                 configuration: configuration
             )
             attach(started)
-            let startDate = Date.now
             started.startActivity(with: startDate)
             started.associatedWorkoutBuilder().beginCollection(withStart: startDate) { _, error in
                 if let error {
@@ -887,8 +895,15 @@ extension WatchRecorder {
 
     /// Puts an interrupted recording back on the recorder and the feed.
     private func resume(_ recovered: WatchRecoveredRecording, paused: Bool) {
+        let now = Date.now
+        // The start the recording already had, however long a Continue's
+        // prompts took, and a window opened at the break rather than at that
+        // start: whatever the feed still holds from before the outage is
+        // ground nobody observed. A recovery that stays paused reopens it
+        // again at ``resume()``.
+        let clock = WatchRecordingClock(continuing: recovered.header, at: now)
         sessionID = recovered.sessionID
-        startedAt = recovered.header.startedAt
+        startedAt = clock.startedAt
         trailHikeID = recovered.header.trailHikeID
         trailTitle = recovered.header.title
         accumulator = recovered.accumulator
@@ -902,11 +917,7 @@ extension WatchRecorder {
         // closing one across ground nobody observed. Written down too, so a
         // second interruption replays the same break.
         accumulator.pause()
-        let now = Date.now
-        // Opened at the break rather than at the header's start: whatever the
-        // feed still holds from before the outage is ground nobody observed.
-        // A recovery that stays paused reopens it again at ``resume()``.
-        window = RecordingFixWindow(opensAt: now)
+        window = clock.window
         journaling { journal in
             // As the app's, so that a second relaunch takes it up too. It
             // takes nothing back: no fix is kept after `now`.
