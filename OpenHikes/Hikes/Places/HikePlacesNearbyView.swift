@@ -52,10 +52,11 @@ struct HikePlacesNearbyView: View {
 
     var body: some View {
         let candidates = session.search.candidates(showing: filter.shown, held: hike.places)
-        let entries = PlacesNearbyEntry.sorted(
+        // Measured and sorted only when a place or the origin has changed
+        // since the last pass — see ``HikePlacesNearbySession``.
+        let entries = session.entries(
             held: hike.orderedPlaces(preparedBy: placePins?.placeRows),
-            candidates: candidates,
-            from: session.origin
+            candidates: candidates
         )
         PlacesAroundScreen(
             hike: hike,
@@ -87,6 +88,12 @@ struct HikePlacesNearbyView: View {
         .accessibilityIdentifier("places-nearby-screen")
     }
 
+    /// Every row built whenever the list is: a plain `VStack` rather than a
+    /// lazy one, because the side panel stands as tall as what the screen's
+    /// scroll view scrolls — see ``SidePanelFit`` — and a lazy stack's
+    /// height is an estimate until its rows have been built. The list is
+    /// built when what it shows changes, and not on the sheet's own passes —
+    /// see `HikePlacesNearbyView+Equatable.swift`.
     @ViewBuilder
     private func list(_ entries: [PlacesNearbyEntry], rows: PlacesAroundRows) -> some View {
         if !entries.isEmpty {
