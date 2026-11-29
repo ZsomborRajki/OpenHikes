@@ -25,13 +25,13 @@
 //  - **Newest first, a few at a time**, each batch published as it lands, so
 //    the hikes at the top of the list are the first on the map.
 //  - **Again only when the row may have been saved**: by the main context,
-//    which `ModelContext.didSave` names, or by an import, such as an edit
-//    mirrored in from the hiker's other device, which the store's history
-//    names. The wakes and the history are the ones the Hilliest list keeps
-//    its figures true by (`StoreSaves`). Never by observing `route`, which
-//    every save of any hike notifies while the hikes list's `@Query` is up
-//    (#1228, #1253). Like the Hilliest list, it filters on the row: a rename
-//    or a tint costs that one hike a read.
+//    which `ModelContext.didSave` names (`RowsSavedHere`), or by an import,
+//    such as an edit mirrored in from the hiker's other device, which the
+//    store's history names. The wakes and the history are the ones the
+//    Hilliest list keeps its figures true by (`StoreSaves`). Never by
+//    observing `route`, which every save of any hike notifies while the hikes
+//    list's `@Query` is up (#1228, #1253). Like the Hilliest list, it filters
+//    on the row: a rename or a tint costs that one hike a read.
 //
 //  Who is in the library is asked off the main actor too, of the columns that
 //  are not the line, each time the hikes' store is saved.
@@ -188,7 +188,7 @@ final class LibraryLines {
         checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer
     ) async {
         let saves = StoreSaves(in: container, checking: checking)
-        let savedHere = RowsSavedHere(by: container.mainContext, waking: saves)
+        let savedHere = RowsSavedHere(by: container.mainContext, of: [Hike.self], waking: saves)
         var isFirstPass = true
         // The hikes whose last read failed, and whether the last listing
         // did: see the file header.
@@ -327,59 +327,5 @@ nonisolated extension LibraryLines {
             logger.error("Could not read a library line: \(error.localizedDescription, privacy: .public)")
             return .failed
         }
-    }
-}
-
-// MARK: - Noticing a save here
-
-/// The hikes the main context saved since the task last asked, which a look
-/// at the store's history leaves out until it holds a token (see
-/// `StoreSaves.swift`). Each such save wakes the task, as a save by any other
-/// context does. Made when the task starts and gone when it ends, observer
-/// and all.
-@MainActor
-private final class RowsSavedHere {
-    private let saves: StoreSaves
-    private var rows: Set<PersistentIdentifier> = []
-    /// Removed by the `isolated deinit` below, on the main actor.
-    private var observer: (any NSObjectProtocol)?
-
-    init(by mainContext: ModelContext, waking saves: StoreSaves) {
-        self.saves = saves
-        observer = NotificationCenter.default.addObserver(
-            forName: ModelContext.didSave,
-            object: mainContext,
-            queue: nil
-        ) { [weak self] note in
-            let hikes = Self.hikeRows(savedIn: note)
-            guard !hikes.isEmpty else { return }
-            let owner = self
-            onMainActor { owner?.didSave(hikes) }
-        }
-    }
-
-    isolated deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-    }
-
-    /// Hands over the rows saved since the last call.
-    func take() -> Set<PersistentIdentifier> {
-        defer { rows = [] }
-        return rows
-    }
-
-    private func didSave(_ saved: Set<PersistentIdentifier>) {
-        rows.formUnion(saved)
-        saves.wake()
-    }
-
-    /// The hikes a save inserted, updated or deleted. Read on the thread that
-    /// posted it, and reduced to values before anything hops.
-    nonisolated private static func hikeRows(savedIn note: Notification) -> Set<PersistentIdentifier> {
-        let keys: [ModelContext.NotificationKey] = [.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers]
-        let hike = Schema.entityName(for: Hike.self)
-        return Set(keys.flatMap { key in
-            (note.userInfo?[key.rawValue] as? [PersistentIdentifier] ?? []).filter { $0.entityName == hike }
-        })
     }
 }

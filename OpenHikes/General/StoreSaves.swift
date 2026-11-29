@@ -8,8 +8,10 @@
 //  (`HikeListMetrics+Observation.swift`, #1253) and the library's lines on the
 //  map (`LibraryLines.swift`). Each reads every line once, then only the lines
 //  whose rows may have been saved since, and this is the part of that they
-//  share. Find Photos' sheet takes the wakes alone: it has one hike to look at,
-//  for as long as a sheet is up (`PhotoDiscoveryController.swift`).
+//  share. *Totals* asks the same of its hikes and walks, and sums the whole
+//  library again when one was saved (`ShownTotals.swift`, #1704). Find Photos'
+//  sheet takes the wakes alone: it has one hike to look at, for as long as a
+//  sheet is up (`PhotoDiscoveryController.swift`).
 //
 //  ## Waking
 //
@@ -27,10 +29,11 @@
 //  ``StoreSaves/savedRows(among:)`` reads the store's history since the last
 //  look, through `StoreHistoryCheck`, which says why a look with no token
 //  reads only CloudKit's imports and why it names rows rather than columns.
-//  The main context's own saves are each caller's to name, because the two
-//  name different things: the list watches line revisions, which only a line
-//  written here moves, and the library watches the main context's saves,
-//  which name a new colour too.
+//  The main context's own saves are each caller's to name, because the
+//  callers name different things: the list watches line revisions, which
+//  only a line written here moves, and the library's lines and *Totals* watch
+//  the main context's saves (`RowsSavedHere`), which name a new colour or a
+//  new walk too.
 //
 //  A look that cannot read history names no row. Naming every row would read
 //  every line again, the pass both tasks exist to avoid, and a failure that
