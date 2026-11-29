@@ -111,12 +111,12 @@ struct LibraryTotalsSweepTests {
         let read = try await LibraryTotalsSweep.read(from: container)
 
         let totals = try await LibraryTotalsSweep.totals(from: container, asOf: date, calendar: .current)
-        let outings = try await LibraryTotalsSweep.outings(from: container)
+        let outings = try await LibraryTotalsSweep.outings(from: container, asOf: date)
 
         #expect(totals == LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: date, calendar: .current))
         #expect(totals.allTime.outings == 1)
         #expect(outings.hikes == read.hikes)
-        #expect(outings.outings == LibraryTotals.outings(hikes: read.hikes, walks: read.walks))
+        #expect(outings.outings == LibraryTotals.outings(hikes: read.hikes, walks: read.walks, asOf: date))
     }
 
     @Test("a failed fetch fails the totals rather than counting half a library")
@@ -128,7 +128,7 @@ struct LibraryTotalsSweepTests {
             try await LibraryTotalsSweep.totals(from: container, asOf: .now, calendar: .current, using: reads)
         }
         await #expect(throws: ReadFailure.self) {
-            try await LibraryTotalsSweep.outings(from: container, using: reads)
+            try await LibraryTotalsSweep.outings(from: container, asOf: .now, using: reads)
         }
     }
 

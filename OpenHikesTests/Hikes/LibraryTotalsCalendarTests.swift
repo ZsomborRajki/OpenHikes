@@ -64,7 +64,8 @@ struct LibraryTotalsCalendarTests {
                 Self.hike(on: Self.date(2025, 12, 31, in: gregorian), meters: 700),
             ],
             walks: [],
-            asOf: Self.date(2026, 6, 1, in: gregorian),
+            // The year's last day, by which all of it has been walked.
+            asOf: Self.date(2026, 12, 31, in: gregorian),
             calendar: gregorian
         )
         #expect(Self.numbers(totals.monthsThisYear) == Array(1...12))
@@ -256,7 +257,9 @@ struct LibraryTotalsCalendarTests {
             Self.hike(on: end.addingTimeInterval(-1), meters: 300),
             Self.hike(on: end, meters: 9000),
         ]
-        let totals = LibraryTotals(hikes: hikes, walks: [], asOf: now, calendar: newYork)
+        // The year's last moment in New York, by which all of it has been
+        // walked, the hike at that moment included.
+        let totals = LibraryTotals(hikes: hikes, walks: [], asOf: end.addingTimeInterval(-1), calendar: newYork)
         let beforeZoneChange = LibraryTotals(hikes: hikes, walks: [], asOf: now, calendar: utc)
         let nextYear = LibraryTotals(hikes: hikes, walks: [], asOf: end, calendar: newYork)
         #expect(totals.thisYear.distanceMeters == 1000)

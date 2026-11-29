@@ -84,6 +84,20 @@
 //  one is left out, and ``WalkSummaryView`` will not draw or climb such a
 //  walk's stretches for the same reason.
 //
+//  ## Walked by now
+//
+//  Every figure is summed as of a moment — the screen opening, Siri being
+//  asked — and an outing that begins after it is in none of them (#1703).
+//  A timed GPX can carry stamps that lie ahead, from a clock set wrong or a
+//  plan exported with the times it expects, and it has not been walked
+//  yet. Counted, it was in this year so far, which is held against last
+//  year by this day, and put the year ahead on a walk nobody had made. So
+//  this year is cut at the moment as last year is cut a year before it, an
+//  outing at the moment counting on both sides, and all time, the months
+//  and the records are cut there too. Siri's answers read the same outings
+//  (``outings(hikes:walks:asOf:)``). Only what is counted is cut: a walk is
+//  still weighed against every counted clock, whenever it is dated.
+//
 //  ## The months are the hiker's calendar's
 //
 //  The year is the one the hiker's own calendar is in — the screen is
@@ -282,6 +296,8 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     let previousYear: Int
     /// The calendar and zone that defined the intervals also name them.
     let calendar: Calendar
+    /// This year so far: from its first day to the moment the figures are
+    /// summed at, and nothing dated after it — see the file header.
     let thisYear: Figures
     let lastYear: Figures
     /// Last year as far as it had got by this day: what this year so far is
@@ -319,7 +335,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
         asOf date: Date,
         calendar: Calendar = .current
     ) {
-        let outings = Self.outings(hikes: hikes, walks: walks)
+        let outings = Self.outings(hikes: hikes, walks: walks, asOf: date)
         // A year number repeats across Japanese eras and Chinese cycles.
         // Start from the actual date, and step back from its year's start,
         // so year 1 compares with the preceding era/cycle's final year.
@@ -417,7 +433,21 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     /// and a path a little off the line drawn for it.
     static let sameGroundMarginMeters = 200.0
 
-    /// Every outing in the library, by the rules the file header gives.
+    /// The outings walked by `date`: every one ``outings(hikes:walks:)``
+    /// counts that had begun by then, one beginning at `date` itself
+    /// included, as last year by now includes its own moment. What every
+    /// figure and every one of Siri's answers is read from — see the file
+    /// header.
+    static func outings(
+        hikes: [LibraryHikeFacts],
+        walks: [LibraryWalkFacts],
+        asOf date: Date
+    ) -> [LibraryOuting] {
+        outings(hikes: hikes, walks: walks).filter { $0.date <= date }
+    }
+
+    /// Every outing in the library, by the rules the file header gives,
+    /// whenever it is dated.
     static func outings(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
         let counted = hikes.filter { $0.hasClock && !$0.isFromCommunity }
         let clocks = RecordedClocks(counted.compactMap { hike in
@@ -600,18 +630,19 @@ nonisolated enum LibraryTotalsSweep {
         return LibraryTotals(hikes: library.hikes, walks: library.walks, asOf: date, calendar: calendar)
     }
 
-    /// Every outing ``LibraryTotals/outings(hikes:walks:)`` counts, with the
-    /// hikes they were counted from, read and counted off the main actor for
-    /// the same reason as ``totals(from:asOf:calendar:using:)``: Siri's
-    /// questions about what has been walked.
+    /// Every outing walked by `date` (``LibraryTotals/outings(hikes:walks:asOf:)``),
+    /// with the hikes they were counted from, read and counted off the main
+    /// actor for the same reason as ``totals(from:asOf:calendar:using:)``:
+    /// Siri's questions about what has been walked.
     @concurrent
     static func outings(
         from container: ModelContainer,
+        asOf date: Date,
         using reads: Reads = .store
     ) async throws -> (hikes: [LibraryHikeFacts], outings: [LibraryOuting]) {
         let library = try await read(from: container, using: reads)
         assertOffMainThread("Counting the library weighs every walk against the clocks over its hours")
-        return (library.hikes, LibraryTotals.outings(hikes: library.hikes, walks: library.walks))
+        return (library.hikes, LibraryTotals.outings(hikes: library.hikes, walks: library.walks, asOf: date))
     }
 
     /// `walks` as values, each climbed, and placed, along the line its trail

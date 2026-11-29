@@ -124,6 +124,34 @@ final class HikeIntentQueryTests {
         #expect(last.distance.value == 5000)
     }
 
+    /// A timed file can carry stamps that lie ahead (#1703): it has not been
+    /// walked yet, whatever it sorts after.
+    @Test("the last hike is the latest begun by now, not one stamped for later today or another day")
+    func aHikeDatedAheadIsNotTheLastHike() async throws {
+        let walked = daysAgo(1)
+        try insertHike(title: "Kalvarienberg", distanceMeters: 4000, clock: (walked, walked.addingTimeInterval(3600)))
+        try insertHike(title: "Begun now", distanceMeters: 2500, clock: (now, now.addingTimeInterval(1800)))
+        let tonight = now.addingTimeInterval(6 * 3600)
+        try insertHike(title: "This evening", distanceMeters: 9000, clock: (tonight, tonight.addingTimeInterval(3600)))
+        let ahead = daysAgo(-2)
+        try insertHike(title: "Imported, ahead", distanceMeters: 20_000, clock: (ahead, ahead.addingTimeInterval(3600)))
+
+        let last = try await coordinator().lastOuting()
+
+        #expect(last.title == "Begun now")
+        #expect(last.distance.value == 2500)
+    }
+
+    @Test("a library walked only after now says nothing has been walked yet")
+    func aLibraryAheadIsNotWalkedYet() async throws {
+        let ahead = daysAgo(-2)
+        try insertHike(title: "Imported, ahead", distanceMeters: 20_000, clock: (ahead, ahead.addingTimeInterval(3600)))
+
+        await #expect(throws: HikeIntentFailure.nothingWalkedYet) {
+            try await coordinator().lastOuting()
+        }
+    }
+
     @Test("a trail saved from the community is not the last hike, clock or not")
     func aCommunityTrailIsNotTheLastHike() async throws {
         let walked = daysAgo(1)
