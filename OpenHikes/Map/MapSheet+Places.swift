@@ -86,6 +86,10 @@ extension MapSheet {
                 presentation.path.append(.newPlace(hike, spot))
             }
         )
+        // A pass of the sheet runs this builder again, and the closures
+        // above make every copy a new view — see
+        // `HikePlacesNearbyView+Equatable.swift`.
+        .equatable()
     }
 
     /// One of a hike's places.
