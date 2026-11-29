@@ -42,7 +42,6 @@ struct OfflineCountriesRecoveringOffersTests {
     private struct HeldLaunch {
         let countries: OfflineCountries
         let downloader: StubCountryDownloader
-        let store: OfflineCountryStore
         let launch: Task<Void, Never>
 
         /// Lets the session answer, and the launch finish.
@@ -75,7 +74,7 @@ struct OfflineCountriesRecoveringOffersTests {
             !downloader.waitingForListing.isEmpty
         }
         await countries.refreshList()
-        return HeldLaunch(countries: countries, downloader: downloader, store: store, launch: launch)
+        return HeldLaunch(countries: countries, downloader: downloader, launch: launch)
     }
 
     /// Writes `country` as on the device with the files in `files`.

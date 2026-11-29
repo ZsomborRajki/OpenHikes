@@ -22,7 +22,6 @@
 //
 
 import Foundation
-import OpenHikesData
 import SwiftUI
 
 nonisolated extension TrailSurface: TrailCategoryPresentation {

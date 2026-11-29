@@ -19,6 +19,8 @@
 //  - (d) Nothing may suggest that Copernicus or Airbus endorses the app,
 //    which a credit worded as theirs does not.
 //
+//  `ElevationCreditTermsTests` holds the terms to both sentences.
+//
 //  Neither sentence is localized, as no data credit in the app is (see
 //  ``TileAttribution``): it is the licensor's wording, not ours to translate.
 //  The terms translate ``liability``, which the licence allows.
