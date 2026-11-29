@@ -217,9 +217,11 @@ final class CloudSyncCoordinator {
             // `Event` is a class whose `error` is an existential, and keeping
             // it out of `apply(_:)` is what lets that reducer take a
             // `Sendable` value a test can construct. Everything the row can
-            // say about a pass is in the five cases of ``CloudSyncOutcome``.
-            guard let outcome = CloudSyncOutcome(notification: notification) else { return }
-            MainActor.assumeIsolated { self?.apply(outcome) }
+            // say about a pass is in the five cases of ``CloudSyncOutcome``,
+            // and the event's identifier is what matches its end to its
+            // beginning when two overlap.
+            guard let event = CloudSyncEvent(notification: notification) else { return }
+            MainActor.assumeIsolated { self?.apply(event) }
         }
     }
 
@@ -227,14 +229,14 @@ final class CloudSyncCoordinator {
     /// the one place the transient/succeeded distinction is made. Tests drive
     /// it directly because `NSPersistentCloudKitContainer.Event` cannot be
     /// constructed to post a notification with.
-    func apply(_ outcome: CloudSyncOutcome) {
-        switch outcome {
+    func apply(_ event: CloudSyncEvent) {
+        switch event.outcome {
         case .began:
-            status.began()
+            status.began(event.id)
         case .setUpFinished:
-            status.finished(stampingSync: false)
+            status.finished(event.id, stampingSync: false)
         case .succeeded:
-            status.finished()
+            status.finished(event.id)
         case .transientFailure(let reason):
             Self.logger.error(
                 "Transient iCloud mirroring error: \(reason, privacy: .public)"
@@ -243,10 +245,10 @@ final class CloudSyncCoordinator {
             // these itself, so a device in a tunnel is not a device with a
             // sync problem — but nothing was transferred either, so the pass
             // must not go idle and stamp a fresh "last synced" time.
-            status.retrying()
+            status.retrying(event.id)
         case .failed(let reason):
             Self.logger.error("iCloud mirroring failed: \(reason, privacy: .public)")
-            status.failed(reason)
+            status.failed(event.id, reason: reason)
         }
     }
 

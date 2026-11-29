@@ -94,26 +94,40 @@ final class CloudSyncStatus {
     /// a person finds that out.
     var pendingRelaunch = false
 
-    /// What the pass currently running has raised, if anything.
+    /// The mirroring events that have begun and not yet ended, by the
+    /// identifier each begins and ends under (``CloudSyncEvent``).
     ///
-    /// A pass is one mirroring event's start/end bracket. Without this,
-    /// ``finished(stampingSync:)`` had no way to tell a clean pass from one
-    /// that failed a moment earlier, so every failure raised during an export
-    /// was erased by the event immediately after it: "Sync Problem", its
-    /// detail line and ``CloudSyncSettings``' warning icon were unreachable,
-    /// and ``lastSyncedAt`` was stamped for passes that had just failed.
+    /// A pass is one event's start/end bracket, and nothing promises one ends
+    /// before the next begins. With one flag for "under way", the first of
+    /// two to end settled the row while the other was still running.
     ///
-    /// Transient problems are held here too, for the same reason and with the
-    /// same consequence: a pass the network cut short has not synced, so it
-    /// must not stamp a time either.
-    private var passProblem: PassProblem?
+    /// An event that began and never ended would hold the row on "Syncing…"
+    /// until the account changed or the app was next opened, since only
+    /// ``paused()`` and ``disabled()`` forget one. That mirroring posts an end
+    /// for every event it begins is assumed, not watched (``CloudSyncEvent``).
+    private var eventsInFlight: Set<UUID> = []
 
-    /// The two kinds of thing a pass can raise, ranked. A permanent failure
-    /// outranks a transient one within the same pass: the user can act on the
-    /// first and there is nothing to act on in the second.
-    private enum PassProblem {
+    /// The worst thing the round under way has raised, or the last round,
+    /// once it is over.
+    ///
+    /// A round is the events that overlap: it opens when one begins with none
+    /// in flight, and closes when the last of them ends, which is when the row
+    /// settles on what this holds. So the order they end in changes nothing,
+    /// and a clean end cannot erase what another event in its round raised a
+    /// moment earlier. Without that, every failure raised during an export
+    /// was erased by the event after it: "Sync Problem", its detail line and
+    /// ``CloudSyncSettings``' warning icon were unreachable.
+    ///
+    /// Transient problems are held here too, so that a round the network cut
+    /// short waits for iCloud rather than saying it synced.
+    private var roundProblem: RoundProblem?
+
+    /// The two kinds of thing a round can raise, ranked. A permanent failure
+    /// outranks a transient one within the same round: the user can act on
+    /// the first and there is nothing to act on in the second.
+    private enum RoundProblem {
         case transient
-        case permanent
+        case permanent(String)
     }
 
     /// The headline the settings row shows.
@@ -187,39 +201,61 @@ final class CloudSyncStatus {
         }
     }
 
-    /// Starts a pass. Clearing the flag here rather than in
-    /// ``finished(stampingSync:)`` is what lets a failure outlive the pass
-    /// that raised it while still being cleared by the next attempt.
-    func began() {
-        passProblem = nil
+    /// Starts a pass. The first of a round clears what the last round
+    /// raised, rather than its end doing so, which is what lets a failure
+    /// outlive the round that raised it while still being cleared by the next
+    /// attempt.
+    func began(_ event: UUID) {
+        if eventsInFlight.isEmpty { roundProblem = nil }
+        eventsInFlight.insert(event)
         activity = .working
     }
 
-    /// Ends a pass. One that raised something goes on saying so, and does not
-    /// claim a sync time it did not earn.
+    /// Ends a pass that raised nothing.
     ///
     /// - Parameter stampingSync: whether the pass was an import or an export,
     ///   which stamps the time whether or not it carried any hikes: the time
     ///   says when this device and iCloud last agreed, not when something
-    ///   last moved. A setup is neither, so it settles the row and leaves the
-    ///   time where the last import or export put it.
-    func finished(stampingSync: Bool = true) {
-        guard passProblem == nil else { return }
-        activity = .idle
+    ///   last moved. A setup is neither, so it leaves the time where the last
+    ///   import or export put it. The time is this pass's own, so it is
+    ///   stamped whatever else its round raised; the row shows it once
+    ///   nothing in the round is left to say otherwise.
+    func finished(_ event: UUID, stampingSync: Bool = true) {
         if stampingSync { lastSyncedAt = .now }
+        end(event, raising: nil)
     }
 
-    func failed(_ reason: String) {
-        passProblem = .permanent
-        activity = .failed(reason)
+    /// Ends a pass on a failure waiting will not fix. It claims no sync time.
+    func failed(_ event: UUID, reason: String) {
+        end(event, raising: .permanent(reason))
     }
 
-    /// Records a transient failure: the pass is over, nothing was transferred,
-    /// and mirroring will try again without being asked.
-    func retrying() {
-        guard passProblem != .permanent else { return }
-        passProblem = .transient
-        activity = .retrying
+    /// Ends a pass on a transient failure: nothing was transferred, and
+    /// mirroring will try again without being asked.
+    func retrying(_ event: UUID) {
+        end(event, raising: .transient)
+    }
+
+    /// Ends `event`, and settles the row if it was the last of its round.
+    ///
+    /// An end with no beginning on record, from an event already under way
+    /// when the observer was attached or one ``paused()`` forgot, joins the
+    /// round in flight, or is a round of its own when there is none.
+    private func end(_ event: UUID, raising problem: RoundProblem?) {
+        if eventsInFlight.remove(event) == nil, eventsInFlight.isEmpty {
+            roundProblem = nil
+        }
+        switch problem {
+        case .permanent: roundProblem = problem
+        case .transient: if roundProblem == nil { roundProblem = .transient }
+        case nil: break
+        }
+        guard eventsInFlight.isEmpty else { return }
+        switch roundProblem {
+        case nil: activity = .idle
+        case .transient: activity = .retrying
+        case .permanent(let reason): activity = .failed(reason)
+        }
     }
 
     /// There is a usable account, mirroring is set up, and no event has
@@ -242,13 +278,20 @@ final class CloudSyncStatus {
     ///
     /// See ``CloudSyncActivity/disabled`` for why that is not ``paused()``.
     func disabled() {
-        passProblem = nil
+        forgetRound()
         activity = .disabled
     }
 
     /// Sync is off because this device has no account it can use.
     func paused() {
-        passProblem = nil
+        forgetRound()
         activity = .paused
+    }
+
+    /// Sync is off, so the round in flight is over whether or not its ends
+    /// come. One that still comes is an end with no beginning on record.
+    private func forgetRound() {
+        eventsInFlight.removeAll()
+        roundProblem = nil
     }
 }

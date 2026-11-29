@@ -157,7 +157,7 @@ struct CloudSyncOutcomeTests {
     @Test("a notification with no event in it produces no outcome")
     func notificationWithoutEventIsIgnored() {
         let notification = Notification(name: .init("test"), object: nil, userInfo: [:])
-        #expect(CloudSyncOutcome(notification: notification) == nil)
+        #expect(CloudSyncEvent(notification: notification) == nil)
     }
 
     // MARK: The kind of event
