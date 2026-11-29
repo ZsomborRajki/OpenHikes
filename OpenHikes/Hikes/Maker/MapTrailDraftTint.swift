@@ -44,11 +44,26 @@ extension MapView.Coordinator {
     /// over the map, came out grey and stayed grey: a layer holds a `CGColor`,
     /// and nothing un-dims it when the sheet goes.
     static func trailDraftTint(on mapView: MKMapView) -> UIColor {
+        accentAsset.resolvedColor(with: trailDraftTraits(of: mapView))
+    }
+
+    /// What is written on that accent: the number inside a pin.
+    ///
+    /// The page's own colour, as the route list's dots take theirs — white on
+    /// the deep green of a light map, black on the bright green of a dark
+    /// one. White on both was 1.5 to 1 against the bright green, which left
+    /// the numbers unreadable on Apple's map in dark mode, pin 1 among them.
+    static func trailDraftInk(on mapView: MKMapView) -> UIColor {
+        UIColor.systemBackground.resolvedColor(with: trailDraftTraits(of: mapView))
+    }
+
+    /// The appearance the map is showing, or about to: its override where it
+    /// has one, read before the traits for the reason above.
+    private static func trailDraftTraits(of mapView: MKMapView) -> UITraitCollection {
         let override = mapView.overrideUserInterfaceStyle
-        let traits = override == .unspecified
+        return override == .unspecified
             ? mapView.traitCollection
             : mapView.traitCollection.modifyingTraits { $0.userInterfaceStyle = override }
-        return accentAsset.resolvedColor(with: traits)
     }
 
     /// The accent colour from the asset, unresolved, for a view that resolves
@@ -77,7 +92,15 @@ extension MapView.Coordinator {
             renderer.setNeedsDisplay()
         }
         for pin in trailDraftAnnotations {
-            mapView.view(for: pin)?.layer.backgroundColor = tint.cgColor
+            guard let view = mapView.view(for: pin) else { continue }
+            view.layer.backgroundColor = tint.cgColor
+            // Its number and its ring are resolved colours too.
+            furnishTrailDraftPin(view, for: pin, on: mapView)
+        }
+        if let line = trailDraftPreview.line,
+           let renderer = mapView.renderer(for: line) as? MKPolylineRenderer {
+            renderer.strokeColor = tint
+            renderer.setNeedsDisplay()
         }
     }
 

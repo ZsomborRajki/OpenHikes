@@ -4,7 +4,9 @@
 //
 //  The order a stop's description is looked for in: a place beside it, then
 //  Apple's address, then the path under it — and its height, whatever it is
-//  called.
+//  called. And what is kept of the answers: a second look at the path once
+//  its graph has come, and what a spot said, for a stop that moves back to
+//  it.
 //
 //  ``TrailStopNamerTests`` next door holds the queue. This holds the chain
 //  the queue runs, against a stub of the app's own map data and a geocoder
@@ -15,56 +17,12 @@
 import CoreLocation
 import MapKit
 @testable import OpenHikes
-import Synchronization
+import OpenHikesData
 import Testing
 
 @MainActor
 @Suite("Trail stop namer chain")
 struct TrailStopNamerChainTests {
-    /// The app's own data about a spot, as a suite says it is.
-    ///
-    /// Behind a lock rather than an actor, so a settle condition, which is
-    /// synchronous, can read how often the path was asked about.
-    nonisolated private final class Ground: TrailStopGroundReading, Sendable {
-        private struct Answers {
-            var place: String?
-            var trail: String?
-            var height: Double?
-            var trailAsks = 0
-        }
-
-        private let answers: Mutex<Answers>
-
-        init(place: String? = nil, trail: String? = nil, height: Double? = nil) {
-            answers = Mutex(Answers(place: place, trail: trail, height: height))
-        }
-
-        @concurrent
-        func placeName(near _: CLLocationCoordinate2D) async -> String? {
-            answers.withLock(\.place)
-        }
-
-        @concurrent
-        func trailName(at _: CLLocationCoordinate2D) async -> String? {
-            answers.withLock { answers in
-                answers.trailAsks += 1
-                return answers.trail
-            }
-        }
-
-        @concurrent
-        func height(at _: CLLocationCoordinate2D) async -> Double? {
-            answers.withLock(\.height)
-        }
-
-        var trailAsks: Int { answers.withLock(\.trailAsks) }
-
-        /// The graph under the spot arriving, as it does when a leg lands.
-        func setTrail(_ name: String?) {
-            answers.withLock { $0.trail = name }
-        }
-    }
-
     /// A geocoder with nothing to say, which remembers being asked.
     private final class SilentGeocoder: TrailStopNaming {
         private(set) var asked = 0
@@ -83,10 +41,30 @@ struct TrailStopNamerChainTests {
         var heights: [Double] = []
     }
 
-    private static let spot = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86)
+    private enum Ridge {
+        static let longitude: Double = 12.86
+        static let south: Double = 47.6300
+        static let north: Double = 47.6340
+        static let far: Double = 47.6400
+    }
+
+    private static func coordinate(_ latitude: Double) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: Ridge.longitude)
+    }
+
+    private static let spot = coordinate(Ridge.south)
+
+    /// The leg between two spots on the ridge, as the one that has just
+    /// landed.
+    private static func leg(_ from: Double, _ to: Double) -> TrailLegEnds {
+        TrailLegEnds(
+            start: RouteCoordinate(latitude: from, longitude: Ridge.longitude),
+            end: RouteCoordinate(latitude: to, longitude: Ridge.longitude)
+        )
+    }
 
     private static func namer(
-        _ ground: Ground,
+        _ ground: StubTrailStopGround,
         _ geocoder: SilentGeocoder? = nil
     ) -> (namer: TrailStopNamer, described: Described) {
         let namer = TrailStopNamer(source: geocoder, ground: ground)
@@ -96,13 +74,16 @@ struct TrailStopNamerChainTests {
         return (namer, described)
     }
 
+    // MARK: - The order
+
     /// A neighbour names a spot on a hillside better than an address a
     /// kilometre down the valley — and a geocoder that is never asked is a
     /// request that was never made.
     @Test("a place beside the stop names it, and Apple is not asked")
     func aPlaceComesFirst() async {
         let geocoder = SilentGeocoder()
-        let (namer, described) = Self.namer(Ground(place: "Kührointhütte", trail: "Rinnkendlsteig"), geocoder)
+        let ground = StubTrailStopGround(place: "Kührointhütte", trail: .named("Rinnkendlsteig"))
+        let (namer, described) = Self.namer(ground, geocoder)
 
         namer.nameUnnamed(in: [TrailWaypoint(coordinate: Self.spot)])
 
@@ -114,7 +95,7 @@ struct TrailStopNamerChainTests {
     @Test("with no place beside it, Apple is asked before the path names it")
     func thePathComesLast() async {
         let geocoder = SilentGeocoder()
-        let (namer, described) = Self.namer(Ground(trail: "Rinnkendlsteig"), geocoder)
+        let (namer, described) = Self.namer(StubTrailStopGround(trail: .named("Rinnkendlsteig")), geocoder)
 
         namer.nameUnnamed(in: [TrailWaypoint(coordinate: Self.spot)])
 
@@ -123,9 +104,11 @@ struct TrailStopNamerChainTests {
         #expect(geocoder.asked == 1)
     }
 
+    // MARK: - The height
+
     @Test("a stop nothing can name is still told its height")
     func theHeightIsAlwaysAsked() async {
-        let (namer, described) = Self.namer(Ground(height: 1420))
+        let (namer, described) = Self.namer(StubTrailStopGround(height: 1420))
 
         namer.nameUnnamed(in: [TrailWaypoint(coordinate: Self.spot)])
 
@@ -139,7 +122,7 @@ struct TrailStopNamerChainTests {
     @Test("a stop that has a name is asked only how high it stands")
     func aNamedStopIsOnlyMeasured() async {
         let geocoder = SilentGeocoder()
-        let ground = Ground(place: "Kührointhütte", height: 1420)
+        let ground = StubTrailStopGround(place: "Kührointhütte", height: 1420)
         let (namer, described) = Self.namer(ground, geocoder)
 
         namer.nameUnnamed(in: [TrailWaypoint(coordinate: Self.spot, name: "Kühroint")])
@@ -151,7 +134,7 @@ struct TrailStopNamerChainTests {
 
     @Test("a stop whose height is known is not asked about again")
     func aMeasuredStopIsSettled() async {
-        let ground = Ground(height: 1420)
+        let ground = StubTrailStopGround(height: 1420)
         let (namer, described) = Self.namer(ground)
         let stop = TrailWaypoint(coordinate: Self.spot, name: "Kühroint", heightMeters: 1420)
 
@@ -159,27 +142,111 @@ struct TrailStopNamerChainTests {
 
         await settleDelegateHop()
         #expect(described.heights.isEmpty)
+        #expect(ground.heightAsks == 0)
     }
 
+    /// A stop that moves loses its height, because the height was of where it
+    /// stood. Moved back — the same search result picked again — it stands on
+    /// a spot that has already been asked about and will not be asked again,
+    /// so what the spot answered has to be kept and handed over. Without that
+    /// the row stayed without a height until the maker was closed and opened.
+    @Test("a stop moved back to a spot is told again what that spot answered, without asking")
+    func aSpotsAnswerIsKept() async {
+        let ground = StubTrailStopGround()
+        ground.setHeight(1420, atLatitude: Ridge.south)
+        ground.setHeight(604, atLatitude: Ridge.north)
+        let (namer, described) = Self.namer(ground)
+        let id = UUID()
+        func stop(_ latitude: Double) -> TrailWaypoint {
+            TrailWaypoint(coordinate: Self.coordinate(latitude), id: id, name: "Picked")
+        }
+        namer.nameUnnamed(in: [stop(Ridge.south)])
+        await settleDelegateHop(until: "the first spot's height") { described.heights == [1420] }
+        namer.nameUnnamed(in: [stop(Ridge.north)])
+        await settleDelegateHop(until: "the second spot's height") { described.heights == [1420, 604] }
+
+        namer.nameUnnamed(in: [stop(Ridge.south)])
+
+        #expect(described.heights == [1420, 604, 1420], "handed over in the same turn, with nothing to wait for")
+        await settleDelegateHop()
+        #expect(ground.heightAsks == 2, "the spot was asked about once")
+    }
+
+    // MARK: - The second look at the path
+
     /// The start goes down before the leg that fetches the graph under it, so
-    /// the first look finds no path. The leg landing is the second look, and
-    /// there is no third.
-    @Test("a stop nothing named is asked about its path once more when a leg lands")
-    func thePathIsAskedAboutOnceMore() async {
-        let ground = Ground()
+    /// the first look finds no graph. A leg landing at the stop is the second
+    /// look.
+    @Test("a stop whose graph had not come is asked about its path when a leg lands at it")
+    func thePathIsAskedAboutAgain() async {
+        let ground = StubTrailStopGround(trail: .unread)
         let (namer, described) = Self.namer(ground)
         let stops = [TrailWaypoint(coordinate: Self.spot)]
         namer.nameUnnamed(in: stops)
-        await settleDelegateHop(until: "the first look to find nothing") { ground.trailAsks == 1 }
+        await settleDelegateHop(until: "the first look to find no graph") { ground.trailAsks == 1 }
 
-        ground.setTrail("Rinnkendlsteig")
-        namer.lookAgainForTrails(in: stops)
+        ground.setTrail(.named("Rinnkendlsteig"))
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
 
         await settleDelegateHop(until: "the path to name the stop") { !described.names.isEmpty }
         #expect(described.names == ["Rinnkendlsteig"])
 
-        namer.lookAgainForTrails(in: stops)
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
         await settleDelegateHop()
-        #expect(ground.trailAsks == 2, "and never a third time")
+        #expect(ground.trailAsks == 2, "a graph that has answered is not asked again")
+    }
+
+    /// A route that crosses graph regions: a leg lands in one while the graph
+    /// under a stop further along has still not come. That miss is not the
+    /// stop's answer, and spending its one second look on it left the stop
+    /// unnamed for good.
+    @Test("a second look that still finds no graph keeps the stop waiting for the next")
+    func aMissKeepsTheAsk() async {
+        let ground = StubTrailStopGround(trail: .unread)
+        let (namer, described) = Self.namer(ground)
+        let stops = [TrailWaypoint(coordinate: Self.spot)]
+        namer.nameUnnamed(in: stops)
+        await settleDelegateHop(until: "the first look to find no graph") { ground.trailAsks == 1 }
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
+        await settleDelegateHop(until: "the second look to find none either") { ground.trailAsks == 2 }
+        #expect(described.names.isEmpty)
+
+        ground.setTrail(.named("Rinnkendlsteig"))
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
+
+        await settleDelegateHop(until: "the path to name the stop") { !described.names.isEmpty }
+        #expect(described.names == ["Rinnkendlsteig"])
+    }
+
+    @Test("a leg that lands elsewhere asks nothing of a stop it does not end at")
+    func aLegElsewhereAsksNothing() async {
+        let ground = StubTrailStopGround(trail: .unread)
+        let (namer, _) = Self.namer(ground)
+        let stops = [TrailWaypoint(coordinate: Self.spot)]
+        namer.nameUnnamed(in: stops)
+        await settleDelegateHop(until: "the first look to find no graph") { ground.trailAsks == 1 }
+
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.north, Ridge.far))
+
+        await settleDelegateHop()
+        #expect(ground.trailAsks == 1)
+    }
+
+    /// *No named way runs here* is the graph's answer, and final: asking it
+    /// again on every leg would be a read to be told the same thing.
+    @Test("a graph that was read and named nothing is not asked again")
+    func aReadGraphIsFinal() async {
+        let ground = StubTrailStopGround(trail: .unnamed)
+        let (namer, described) = Self.namer(ground)
+        let stops = [TrailWaypoint(coordinate: Self.spot)]
+        namer.nameUnnamed(in: stops)
+        await settleDelegateHop(until: "the first look to read the graph") { ground.trailAsks == 1 }
+
+        ground.setTrail(.named("Rinnkendlsteig"))
+        namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
+
+        await settleDelegateHop()
+        #expect(ground.trailAsks == 1)
+        #expect(described.names.isEmpty)
     }
 }

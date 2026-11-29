@@ -84,6 +84,87 @@ extension MapCoordinatorTests {
     /// the map, and UIKit dims every tint behind a presented sheet. A pin
     /// resolved then kept the grey for good — its layer holds a `CGColor`,
     /// which nothing un-dims when the sheet goes.
+    /// The figures of WCAG 2's contrast ratio, and the ratio it asks of text.
+    private enum Contrast {
+        static let channels = 3
+        static let linearBelow = 0.03928
+        static let linearDivisor = 12.92
+        static let offset = 0.055
+        static let scale = 1.055
+        static let gamma = 2.4
+        static let red = 0.2126
+        static let green = 0.7152
+        static let blue = 0.0722
+        static let weights = [red, green, blue]
+        static let flare = 0.05
+        static let forText = 4.5
+    }
+
+    /// WCAG's contrast between two colours, from their sRGB components.
+    private static func contrast(_ first: CGColor, _ second: CGColor) -> Double {
+        func luminance(_ color: CGColor) -> Double {
+            let parts = (color.components ?? []).map(Double.init)
+            // A grey comes as white and alpha, a colour as red, green, blue
+            // and alpha.
+            let rgb = parts.count > Contrast.channels
+                ? Array(parts.prefix(Contrast.channels))
+                : Array(repeating: parts.first ?? 0, count: Contrast.channels)
+            let linear = rgb.map { part in
+                part <= Contrast.linearBelow
+                    ? part / Contrast.linearDivisor
+                    : pow((part + Contrast.offset) / Contrast.scale, Contrast.gamma)
+            }
+            return zip(linear, Contrast.weights).reduce(0) { $0 + $1.0 * $1.1 }
+        }
+        let lighter = max(luminance(first), luminance(second))
+        let darker = min(luminance(first), luminance(second))
+        return (lighter + Contrast.flare) / (darker + Contrast.flare)
+    }
+
+    /// Every pin carries a number now, the start's included, so a number that
+    /// cannot be read is a pin that cannot be told from the next. White on
+    /// the dark map's bright green was 1.5 to 1.
+    @Test(
+        "a pin's number stands off the pin, whichever accent the map is showing",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func pinNumbersStandOffThePin(style: UIUserInterfaceStyle) async throws {
+        let coordinator = MapView.Coordinator()
+        let (map, _, pin) = try await draft(on: style, coordinator)
+        defer { detach(map) }
+        let label = try #require(pin.viewWithTag(MapView.Coordinator.trailDraftPinNumberTag) as? UILabel)
+        let ink = try #require(label.textColor?.cgColor)
+        let fill = try #require(pin.layer.backgroundColor)
+
+        #expect(label.text == "1")
+        #expect(Self.contrast(ink, fill) >= Contrast.forText, "text needs four and a half to one")
+    }
+
+    /// A pin's number and ring are resolved colours, as its fill is, so a
+    /// pin already drawn is furnished again when the map's appearance moves
+    /// — see ``MapView/Coordinator/refreshTrailDraftTint(on:)``. The view
+    /// here is one this suite asked the delegate for, which MapKit does not
+    /// hand back, so it is furnished by hand as that refresh furnishes
+    /// MapKit's own.
+    @Test("a pin drawn again after the map's appearance changes takes the new number colour")
+    func pinNumbersFollowTheMap() async throws {
+        let coordinator = MapView.Coordinator()
+        let (map, _, pin) = try await draft(on: .light, coordinator)
+        defer { detach(map) }
+        let annotation = try #require(coordinator.trailDraftAnnotations.first)
+        let label = try #require(pin.viewWithTag(MapView.Coordinator.trailDraftPinNumberTag) as? UILabel)
+        let onLight = label.textColor?.cgColor.components
+
+        map.overrideUserInterfaceStyle = .dark
+        coordinator.furnishTrailDraftPin(pin, for: annotation, on: map)
+        pin.layer.backgroundColor = MapView.Coordinator.trailDraftTint(on: map).cgColor
+
+        let ink = try #require(label.textColor?.cgColor)
+        let fill = try #require(pin.layer.backgroundColor)
+        #expect(ink.components != onLight)
+        #expect(Self.contrast(ink, fill) >= Contrast.forText)
+    }
+
     @Test("a pin made while a sheet dims the map is still the accent colour")
     func draftTintIgnoresADimmedMap() async throws {
         let coordinator = MapView.Coordinator()

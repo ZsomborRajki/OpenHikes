@@ -292,12 +292,23 @@ nonisolated struct TrailStopQuestion: Hashable, Sendable {
 /// The first and third are ``TrailStopGroundReading``'s, and so is the
 /// height.
 ///
-/// ## The path is asked about once more
+/// ## The path is asked about again, once its graph has come
 ///
 /// The trail graph is read only where the device already has it, and a stop
 /// usually goes down *before* the leg that fetches its region — the start
-/// always does. So a stop nothing named is asked about its path one more
-/// time when a leg lands — ``lookAgainForTrails(in:)`` — and never a third.
+/// always does. So a stop nothing named, whose graph was not there to read,
+/// is asked about its path again when a leg that ends at it lands —
+/// ``lookAgainForTrails(in:at:)``. The ask is kept until the graph answers:
+/// a leg can land in one region while a stop further along is still waiting
+/// for its own, and a miss there is not the stop's answer.
+///
+/// ## What was learnt about a spot is kept
+///
+/// A stop that moves loses its name and its height, because they describe
+/// where it stood. Moved back — the same search result picked again — it is
+/// the spot already asked about, and asking is refused. So what each spot
+/// answered is kept beside the record of having asked, and handed over again
+/// to a stop that stands there without it.
 @MainActor
 final class TrailStopNamer {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
@@ -328,9 +339,27 @@ final class TrailStopNamer {
     /// before it gets there does not queue the same point twice.
     private var waiting: Set<TrailStopQuestion> = []
 
-    /// The points nothing named, which the path may still name once the
-    /// graph under them has arrived. Each leaves when it is asked again.
+    /// The points nothing named whose graph was not there to read, which the
+    /// path may still name once it arrives. Each leaves when the graph has
+    /// answered, with a name or without.
     private var unnamed: Set<TrailStopQuestion> = []
+
+    /// Those of them asked about again and not yet answered, so two legs
+    /// landing at one stop queue one question.
+    private var lookingAgain: Set<TrailStopQuestion> = []
+
+    /// Those of *them* a leg landed at while the question was out. The graph
+    /// that leg brought may have come after the question read none, so one
+    /// that comes back empty-handed is put again rather than dropped.
+    private var landedMeanwhile: Set<TrailStopQuestion> = []
+
+    /// What each spot answered — see *What was learnt about a spot is kept*.
+    private var known: [TrailStopQuestion: Known] = [:]
+
+    private struct Known {
+        var name: String?
+        var heightMeters: Double?
+    }
 
     /// Where questions go, or `nil` when no reader is running.
     private var questions: AsyncStream<Ask>.Continuation?
@@ -372,6 +401,7 @@ final class TrailStopNamer {
     /// a drawing spends nearly all of its life in.
     func nameUnnamed(in waypoints: [TrailWaypoint]) {
         guard canAsk else { return }
+        remind(waypoints)
         let wanted = waypoints
             .filter { $0.name.isEmpty || (ground != nil && $0.heightMeters == nil) }
             .map { (question: TrailStopQuestion($0), wantsName: $0.name.isEmpty) }
@@ -384,19 +414,34 @@ final class TrailStopNamer {
         }
     }
 
-    /// Asks once more what path each still-unnamed point is on. What a leg
-    /// landing does — see *The path is asked about once more*, above.
-    func lookAgainForTrails(in waypoints: [TrailWaypoint]) {
+    /// Asks again what path the unnamed stops at either end of a leg are on.
+    /// What that leg landing does: its graph is the one that has just come.
+    /// See *The path is asked about again*, above.
+    func lookAgainForTrails(in waypoints: [TrailWaypoint], at ends: TrailLegEnds) {
         guard ground != nil, !unnamed.isEmpty else { return }
         let again = waypoints
-            .filter(\.name.isEmpty)
+            .filter { $0.name.isEmpty && ($0.routeCoordinate == ends.start || $0.routeCoordinate == ends.end) }
             .map(TrailStopQuestion.init)
             .filter(unnamed.contains)
         guard !again.isEmpty else { return }
         let stream = questions ?? startReading()
         for question in again {
-            unnamed.remove(question)
+            guard lookingAgain.insert(question).inserted else {
+                landedMeanwhile.insert(question)
+                continue
+            }
             stream.yield(.trail(question))
+        }
+    }
+
+    /// Hands a stop what its spot already answered, where it stands there
+    /// without it — a stop moved away and back.
+    private func remind(_ waypoints: [TrailWaypoint]) {
+        for waypoint in waypoints {
+            let question = TrailStopQuestion(waypoint)
+            guard let answer = known[question] else { continue }
+            if waypoint.name.isEmpty, let name = answer.name { apply?(question, name) }
+            if waypoint.heightMeters == nil, let height = answer.heightMeters { measure?(question, height) }
         }
     }
 
@@ -415,6 +460,9 @@ final class TrailStopNamer {
         waiting = []
         settled = []
         unnamed = []
+        lookingAgain = []
+        landedMeanwhile = []
+        known = [:]
     }
 
     /// A fresh stream and the one task that reads it.
@@ -443,34 +491,60 @@ final class TrailStopNamer {
         waiting.remove(question)
         settled.insert(question)
         if wantsName {
-            let name = await name(for: question)
+            let found = await name(for: question)
             guard !Task.isCancelled else { return }
-            if let name {
+            if let name = found.name {
+                known[question, default: Known()].name = name
                 apply?(question, name)
             } else {
                 Self.logger.info("No name found for a drawn point")
-                unnamed.insert(question)
+                // Worth another look only where the graph was not there to
+                // read: one that was read has given its answer.
+                if found.pathIsUnread { unnamed.insert(question) }
             }
         }
         guard let height = await ground?.height(at: question.clCoordinate), !Task.isCancelled else { return }
+        known[question, default: Known()].heightMeters = height
         measure?(question, height)
     }
 
     /// The first of the three places that has a name for the spot — see the
-    /// type's header.
-    private func name(for question: TrailStopQuestion) async -> String? {
+    /// type's header — and, where none has, whether the last of them could
+    /// be asked at all.
+    private func name(for question: TrailStopQuestion) async -> (name: String?, pathIsUnread: Bool) {
         let spot = question.clCoordinate
-        if let place = Self.bounded(await ground?.placeName(near: spot)) { return place }
+        if let place = Self.bounded(await ground?.placeName(near: spot)) { return (place, false) }
         if let source, let address = TrailStopName.here(await source.mapItem(at: spot), at: spot) {
-            return address
+            return (address, false)
         }
-        return Self.bounded(await ground?.trailName(at: spot))
+        switch await ground?.trail(at: spot) {
+        case .named(let path): return (Self.bounded(path), false)
+        case .unread: return (nil, true)
+        case .unnamed, nil: return (nil, false)
+        }
     }
 
+    /// The second look at a stop's path. A graph that is still not there
+    /// leaves the stop waiting for the next leg to land at it.
     private func nameByTrail(_ question: TrailStopQuestion) async {
-        guard let name = Self.bounded(await ground?.trailName(at: question.clCoordinate)),
-              !Task.isCancelled else { return }
-        apply?(question, name)
+        let answer = await ground?.trail(at: question.clCoordinate)
+        guard !Task.isCancelled else { return }
+        lookingAgain.remove(question)
+        let landed = landedMeanwhile.remove(question) != nil
+        switch answer {
+        case .unread:
+            // Still waiting, unless a leg landed at the stop while this was
+            // out: its graph is asked about once more, now.
+            guard landed, lookingAgain.insert(question).inserted else { return }
+            questions?.yield(.trail(question))
+        case .unnamed, nil:
+            unnamed.remove(question)
+        case .named(let path):
+            unnamed.remove(question)
+            guard let name = Self.bounded(path) else { return }
+            known[question, default: Known()].name = name
+            apply?(question, name)
+        }
     }
 
     /// Bounded where it enters, like every name that did not come from a

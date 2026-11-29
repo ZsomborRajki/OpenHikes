@@ -52,7 +52,8 @@ struct TrailPlaceCard: Equatable {
     var photo: CommonsPhoto?
     /// Where *Add Stop* would put this spot, by the pins' numbers, or `nil`
     /// for a stop's own card and for a spot going into an open field. See
-    /// ``TrailDraft/placementHint(for:)``.
+    /// ``TrailDraft/placementHint(for:)``. Said under the button's name on a
+    /// card where *Close Loop* leads.
     var placementHint: String?
     /// Whether *Close Loop* is offered: first, on a spot beside the start of
     /// a route that has not come back, and beside *Remove Stop* on the
@@ -159,16 +160,23 @@ struct TrailPlaceCard: Equatable {
             offersClosingLoop = true
             previewLine = Self.line(draft.returnPreviewCoordinates)
         case let .addStop(_, ends, reach):
-            if draft.closesLoop(at: coordinate) {
-                offersClosingLoop = true
-                previewLine = Self.line(draft.returnPreviewCoordinates)
-                return
-            }
             // A leg that has gone since the pin went down is no leg.
             let leg = ends.flatMap { ends in draft.legs.firstIndex { $0.ends == ends } }
             let placement = draft.placement(ofStopAt: coordinate, preferringLeg: leg, onLineWithin: reach)
-            placementHint = draft.placementHint(for: placement)
-            previewLine = Self.line(draft.previewCoordinates(for: placement, ofStopAt: coordinate))
+            let hint = draft.placementHint(for: placement)
+            guard draft.closesLoop(at: coordinate) else {
+                placementHint = hint
+                previewLine = Self.line(draft.previewCoordinates(for: placement, ofStopAt: coordinate))
+                return
+            }
+            // *Close Loop* leads here, so the dashed line is its way back.
+            // *Add Stop* stands beside it and still puts a stop somewhere
+            // else, which the card says by the button's name: under two
+            // buttons a bare "New end of the route" would be read as the
+            // first one's.
+            offersClosingLoop = true
+            placementHint = hint.map { String(localized: "Add Stop: \($0)") }
+            previewLine = Self.line(draft.returnPreviewCoordinates)
         }
     }
 

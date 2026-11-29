@@ -33,6 +33,21 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
+/// What the trail graph says is under a spot.
+///
+/// Three answers rather than a name or none, because *no named way runs
+/// here* and *the graph for this ground has not arrived* are different news:
+/// the first is final, and the second is worth asking again once a leg has
+/// brought the graph — see ``TrailStopNamer``.
+nonisolated enum TrailStopTrail: Equatable, Sendable {
+    /// The path the spot is on, or the hiking route that path belongs to.
+    case named(String)
+    /// The graph was read, and no named way runs here.
+    case unnamed
+    /// The graph for this ground is not on the device, so nothing is known.
+    case unread
+}
+
 /// What the app's own data says about a spot.
 nonisolated protocol TrailStopGroundReading: Sendable {
     /// The named place standing nearest the spot, within
@@ -40,10 +55,10 @@ nonisolated protocol TrailStopGroundReading: Sendable {
     @concurrent
     func placeName(near coordinate: CLLocationCoordinate2D) async -> String?
 
-    /// The path or the hiking route the spot is on, or `nil` for one that is
-    /// on none this device has the graph for.
+    /// The path or the hiking route the spot is on, and whether the graph
+    /// that would say was there to read.
     @concurrent
-    func trailName(at coordinate: CLLocationCoordinate2D) async -> String?
+    func trail(at coordinate: CLLocationCoordinate2D) async -> TrailStopTrail
 
     /// How high the spot stands, in metres, or `nil` where no height is
     /// known.
@@ -83,11 +98,13 @@ nonisolated struct TrailStopGround: TrailStopGroundReading {
         return Self.nearestName(among: found, to: coordinate)
     }
 
+    /// A launch with no graph at all answers *unnamed*, not *unread*: there
+    /// is nothing that could arrive later to ask again about.
     @concurrent
-    func trailName(at coordinate: CLLocationCoordinate2D) async -> String? {
-        guard let graph,
-              let region = try? await graph.cachedGraph(covering: [coordinate]) else { return nil }
-        return Self.trailName(at: coordinate, in: region)
+    func trail(at coordinate: CLLocationCoordinate2D) async -> TrailStopTrail {
+        guard let graph else { return .unnamed }
+        guard let region = try? await graph.cachedGraph(covering: [coordinate]) else { return .unread }
+        return Self.trailName(at: coordinate, in: region).map(TrailStopTrail.named) ?? .unnamed
     }
 
     @concurrent

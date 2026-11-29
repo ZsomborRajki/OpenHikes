@@ -829,8 +829,9 @@ extension TrailDraftController {
         // deliberately not part of the stored draft.
         draft.apply(route, to: ends)
         // The graph under this leg's ends is on the device now, so a stop
-        // nothing could name may be on a path that can.
-        namer.lookAgainForTrails(in: draft.waypoints)
+        // at either of them that nothing could name may be on a path that
+        // can.
+        namer.lookAgainForTrails(in: draft.waypoints, at: ends)
     }
 }
 
