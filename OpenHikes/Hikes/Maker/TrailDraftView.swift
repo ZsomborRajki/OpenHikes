@@ -123,6 +123,9 @@ struct TrailDraftView: View {
             Group {
                 TrailTravelModePicker(maker: maker)
                 routeSection
+                // The gestures the map answers to, once — see
+                // ``TrailDraftTips``.
+                TrailDraftTips(draft: draft)
 
                 // Withheld when this launch has no provider for the chosen
                 // mode. A switch that cannot change the line is worse than no
@@ -295,6 +298,13 @@ struct TrailDraftView: View {
             .trailStopsReorderable(rows.map(\.id)) { moveRows($0, before: $1) }
             .listRowInsets(TrailStopRowView.rowInsets)
             .listRowSeparator(.hidden)
+            // The way back to the start, offered or taken. Its own view, and
+            // no row of the `ForEach` above: it is a fact about the route,
+            // which nothing reorders — see ``TrailReturnRow``.
+            TrailReturnRow(draft: draft) { returns in
+                maker.setReturnsToStart(returns)
+                HapticMoment.targetHit.play()
+            }
             if draft.canBeSaved {
                 TrailAddStopRow { searchForStop(.newStop) }
             }
@@ -330,7 +340,12 @@ struct TrailDraftView: View {
             draft: draft,
             position: position,
             onStep: id.map { id in { adjustWaypoint(id, direction: $0) } },
-            onSearch: { searchForStop(target(for: slot, at: position)) }
+            onSearch: { searchForStop(target(for: slot, at: position)) },
+            // Read by the row, in its own body — see
+            // ``TrailStopRowView/selectedStop``.
+            selectedStop: { [maker] in
+                if case .stop(let id) = maker.selection { id } else { nil }
+            }
         )
         .swipeActions(edge: .trailing) {
             if let id {

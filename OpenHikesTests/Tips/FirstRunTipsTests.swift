@@ -25,6 +25,8 @@ struct FirstRunTipsTests {
         #expect(AddPlaceTip().id == "recording-add-place")
         #expect(PlacesNearbyTip().id == "recording-places-nearby")
         #expect(OfflineMapsTip().id == "map-modes-offline-maps")
+        #expect(MakerMapStopsTip().id == "maker-map-stops")
+        #expect(MakerRouteChoiceTip().id == "maker-route-choice")
     }
 
     @Test("no two tips share an id, or one closing would close the other")
@@ -37,6 +39,8 @@ struct FirstRunTipsTests {
             AddPlaceTip().id,
             PlacesNearbyTip().id,
             OfflineMapsTip().id,
+            MakerMapStopsTip().id,
+            MakerRouteChoiceTip().id,
         ]
         #expect(Set(ids).count == ids.count)
     }

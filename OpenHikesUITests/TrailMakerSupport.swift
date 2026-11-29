@@ -72,7 +72,8 @@ extension XCTestCase {
 
     /// Puts a stop down at each offset, through the place sheet a press on
     /// the map opens. The first two fill the start and the destination; every
-    /// later one goes into the leg nearest to it, as *Add Stop* does.
+    /// later one becomes the new end, as *Add Stop* does for a press that is
+    /// not on the drawn line.
     ///
     /// **Two gestures per point**, and that is the canvas rather than the
     /// helper: a press drops a pin and asks, and the sheet's *Add Stop* is what

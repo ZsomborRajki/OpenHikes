@@ -70,7 +70,7 @@ extension MapCoordinatorTests {
         )
         #expect(map.overlays.count(where: { $0 is MKPolyline }) == 3, "and nothing is left behind")
         // The old destination is a stop now, in place.
-        #expect(after[2].role == .stop(number: 2))
+        #expect(after[2].role == .stop(number: 3))
         #expect(after[3].role == .end)
         #endif
     }
@@ -159,11 +159,11 @@ extension MapCoordinatorTests {
         let card = try #require(TrailPlaceCard(.droppedPin, in: maker.draft, droppedPin: maker.droppedPin))
         #expect(card.title == "Watzmann")
         #expect(card.isDroppedPin)
-        guard case let .addStop(name, leg) = card.primary else {
+        guard case let .addStop(name, leg, reach) = card.primary else {
             Issue.record("a dropped pin's card offers Add Stop")
             return
         }
-        maker.addStop(at: card.coordinate, named: name, preferringLeg: leg)
+        maker.addStop(at: card.coordinate, named: name, preferringLeg: leg, onLineWithin: reach)
         #expect(maker.draft.waypoints.map(\.name) == ["Watzmann"])
         #endif
     }

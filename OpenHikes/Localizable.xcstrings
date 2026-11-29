@@ -12130,6 +12130,70 @@
         }
       }
     },
+    "Add Stops on the Map" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopps auf der Karte hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir paradas en el mapa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des étapes sur la carte"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj zaustavljanja na karti"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi tappe sulla mappa"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg stops toe op de kaart"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj przystanki na mapie"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adăugați opriri pe hartă"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить остановки на карте"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додати зупинки на карті"
+          }
+        }
+      }
+    },
     "Add to My Hikes" : {
       "localizations" : {
         "de" : {
@@ -15868,6 +15932,70 @@
         }
       }
     },
+    "Back to Start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zum Start"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a la salida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour au départ"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natrag na početak"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ritorno alla partenza"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terug naar het begin"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powrót na start"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înapoi la plecare"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад к старту"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад до старту"
+          }
+        }
+      }
+    },
     "Back to the %@" : {
       "localizations" : {
         "de" : {
@@ -16504,6 +16632,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Звідки й куди"
+          }
+        }
+      }
+    },
+    "Between %lld and %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischen %1$lld und %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Between %1$lld and %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre %1$lld y %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre %1$lld et %2$lld"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Između %1$lld i %2$lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tra %1$lld e %2$lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tussen %1$lld en %2$lld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Między %1$lld a %2$lld"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Între %1$lld și %2$lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Между %1$lld и %2$lld"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Між %1$lld і %2$lld"
           }
         }
       }
@@ -28105,6 +28303,70 @@
         }
       }
     },
+    "Ends the route where it starts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet die Route dort, wo sie beginnt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina la ruta donde empieza"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termine l’itinéraire là où il commence"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Završava rutu ondje gdje počinje"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina il percorso dove inizia"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laat de route eindigen waar die begint"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kończy trasę tam, gdzie się zaczyna"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Încheie ruta acolo unde începe"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заканчивает маршрут там, где он начинается"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завершує маршрут там, де він починається"
+          }
+        }
+      }
+    },
     "ENE" : {
       "localizations" : {
         "de" : {
@@ -37186,6 +37448,70 @@
         }
       }
     },
+    "Last stop before the way back" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter Stopp vor dem Rückweg"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última parada antes de la vuelta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière étape avant le retour"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posljednje zaustavljanje prije povratka"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultima tappa prima del ritorno"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laatste stop voor de terugweg"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ostatni przystanek przed drogą powrotną"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultima oprire înainte de întoarcere"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя остановка перед обратным путем"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остання зупинка перед зворотним шляхом"
+          }
+        }
+      }
+    },
     "Last synced %@." : {
       "localizations" : {
         "de" : {
@@ -43391,6 +43717,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Бракує місця"
+          }
+        }
+      }
+    },
+    "New end of the route" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Ende der Route"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo final de la ruta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle fin de l’itinéraire"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novi kraj rute"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova fine del percorso"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw einde van de route"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy koniec trasy"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noul capăt al rutei"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый конец маршрута"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новий кінець маршруту"
           }
         }
       }
@@ -58053,6 +58443,70 @@
         }
       }
     },
+    "Point at %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punkt auf %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point à %@"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Točka na %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto a %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punt op %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punkt na wysokości %@"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punct la %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Точка на высоте %@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Точка на висоті %@"
+          }
+        }
+      }
+    },
     "Point to point" : {
       "localizations" : {
         "de" : {
@@ -58373,66 +58827,66 @@
         }
       }
     },
-    "Press and hold the map to add a stop, or tap a gray route to take it instead. Press and hold a stop to drag it somewhere else." : {
+    "Press and hold the map to drop a pin, then tap Add Stop. Press and hold a stop to move it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Halte die Karte gedrückt, um einen Stopp hinzuzufügen, oder tippe auf eine graue Route, um sie stattdessen zu nehmen. Halte einen Stopp gedrückt und ziehe ihn, um ihn zu verschieben."
+            "value" : "Halte die Karte gedrückt, um eine Stecknadel zu setzen, und tippe dann auf „Stopp hinzufügen“. Halte einen Stopp gedrückt, um ihn zu verschieben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsado el mapa para añadir una parada, o toca una ruta gris para elegirla. Mantén pulsada una parada para arrastrarla a otro sitio."
+            "value" : "Mantén pulsado el mapa para colocar una chincheta y toca «Añadir parada». Mantén pulsada una parada para moverla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez le doigt sur la carte pour ajouter une étape, ou touchez un itinéraire gris pour le prendre à la place. Maintenez le doigt sur une étape pour la déplacer ailleurs."
+            "value" : "Maintenez le doigt sur la carte pour placer une épingle, puis touchez « Ajouter une étape ». Maintenez le doigt sur une étape pour la déplacer."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dodirnite i držite kartu kako biste dodali zaustavljanje ili dodirnite sivu rutu kako biste je umjesto toga odabrali. Dodirnite i držite zaustavljanje kako biste ga povukli negdje drugdje."
+            "value" : "Dodirnite i držite kartu kako biste spustili iglu, a zatim dodirnite “Dodaj zaustavljanje”. Dodirnite i držite zaustavljanje kako biste ga pomaknuli."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tieni premuto sulla mappa per aggiungere una tappa, oppure tocca un percorso grigio per sceglierlo. Tieni premuta una tappa per trascinarla altrove."
+            "value" : "Tieni premuto sulla mappa per inserire un segnaposto, poi tocca «Aggiungi tappa». Tieni premuta una tappa per spostarla."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Houd je vinger op de kaart om een stop toe te voegen, of tik op een grijze route om die in plaats daarvan te nemen. Houd je vinger op een stop om hem ergens anders heen te slepen."
+            "value" : "Houd je vinger op de kaart om een speld te plaatsen en tik dan op ‘Voeg stop toe’. Houd je vinger op een stop om hem te verplaatsen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dotknij i przytrzymaj mapę, aby dodać przystanek, albo stuknij szarą trasę, aby wybrać ją zamiast obecnej. Dotknij i przytrzymaj przystanek, aby przeciągnąć go w inne miejsce."
+            "value" : "Dotknij i przytrzymaj mapę, aby dodać pinezkę, a potem stuknij „Dodaj przystanek”. Dotknij i przytrzymaj przystanek, aby go przesunąć."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mențineți apăsat pe hartă pentru a adăuga o oprire sau apăsați pe o rută gri pentru a o alege în schimb. Mențineți apăsat pe o oprire pentru a o trage în altă parte."
+            "value" : "Mențineți apăsat pe hartă pentru a plasa un reper, apoi apăsați „Adăugați o oprire”. Mențineți apăsat pe o oprire pentru a o muta."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нажмите и удерживайте карту, чтобы добавить остановку, или коснитесь серого маршрута, чтобы выбрать его. Нажмите и удерживайте остановку, чтобы перетащить ее в другое место."
+            "value" : "Нажмите и удерживайте карту, чтобы поставить метку, затем коснитесь «Добавить остановку». Нажмите и удерживайте остановку, чтобы переместить ее."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Торкніть і втримуйте карту, щоб додати зупинку, або торкніть сірий маршрут, щоб вибрати його. Торкніть і втримуйте зупинку, щоб перетягнути її в інше місце."
+            "value" : "Торкніть і втримуйте карту, щоб поставити маркер, а потім торкніть «Додати зупинку». Торкніть і втримуйте зупинку, щоб перемістити її."
           }
         }
       }
@@ -74895,6 +75349,70 @@
         }
       }
     },
+    "Take Another Way" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderen Weg nehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomar otro camino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prendre un autre chemin"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odaberi drugi put"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli un altro percorso"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neem een andere weg"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz inną drogę"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alegeți altă cale"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать другой путь"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вибрати інший шлях"
+          }
+        }
+      }
+    },
     "Take Down" : {
       "localizations" : {
         "de" : {
@@ -75537,6 +76055,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Торкніть %1$@ на карті, щоб записати похід, або %2$@, щоб намалювати стежку."
+          }
+        }
+      }
+    },
+    "Tap a gray route on the map to follow it instead." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf der Karte auf eine graue Route, um sie stattdessen zu nehmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una ruta gris en el mapa para elegirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez un itinéraire gris sur la carte pour le prendre à la place."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodirnite sivu rutu na karti kako biste je umjesto toga odabrali."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocca un percorso grigio sulla mappa per sceglierlo."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik op een grijze route op de kaart om die in plaats daarvan te nemen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stuknij szarą trasę na mapie, aby wybrać ją zamiast obecnej."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apăsați pe o rută gri de pe hartă pentru a o alege în schimb."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коснитесь серого маршрута на карте, чтобы выбрать его."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Торкніть сірий маршрут на карті, щоб вибрати його."
           }
         }
       }

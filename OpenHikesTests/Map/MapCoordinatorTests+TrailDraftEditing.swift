@@ -100,7 +100,7 @@ extension MapCoordinatorTests {
     }
 
     /// And a press anywhere else remembers no leg, so *Add Stop* fills an open
-    /// field or finds the nearest leg itself.
+    /// field or puts the stop on the end of the route.
     @Test("a press away from every leg carries no leg")
     func pressAwayFromALegCarriesNoLeg() throws {
         #if os(iOS)

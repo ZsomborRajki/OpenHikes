@@ -109,10 +109,11 @@ struct TrailStopSlotTests {
 
     // MARK: Add Stop
 
-    /// The user's rule: from the map, a stop never becomes a new destination —
-    /// it goes into the leg it is nearest to.
-    @Test("a stop added beside a drawn route goes into the nearest leg")
-    func aStopGoesIntoTheNearestLeg() {
+    /// The owner's rule since the loop that would not close: a spot that is
+    /// not on the drawn line becomes the new end of it. See
+    /// `TrailStopPlacement.swift`, and `TrailStopPlacementTests` for the rest.
+    @Test("a stop added off the drawn line becomes the new end")
+    func aStopOffTheLineExtendsTheRoute() {
         let draft = TrailDraft()
         draft.addStop(Self.coordinate(Line.south))
         draft.addStop(Self.coordinate(Line.north))
@@ -120,21 +121,22 @@ struct TrailStopSlotTests {
         draft.addStop(Self.coordinate(Line.middle, Line.aside), named: "Spring")
 
         #expect(draft.waypoints.count == 3)
-        #expect(draft.waypoints[1].name == "Spring", "between the two ends, not after them")
+        #expect(draft.waypoints.last?.name == "Spring", "after the two ends, not between them")
     }
 
-    /// Even past the far end: the nearest leg is the last one, and the stop is
-    /// a detour on the way rather than a new far end.
-    @Test("a stop beyond the destination is still a stop, not a new destination")
-    func aStopPastTheEndIsStillAStop() {
+    /// The case the old rule got wrong: past the far end the nearest leg is
+    /// the last one, and the stop went in before the destination it was
+    /// meant to follow.
+    @Test("a stop beyond the destination is the new destination")
+    func aStopPastTheEndIsTheNewEnd() {
         let draft = TrailDraft()
         draft.addStop(Self.coordinate(Line.south))
         draft.addStop(Self.coordinate(Line.middle))
 
         draft.addStop(Self.coordinate(Line.north), named: "Beyond")
 
-        #expect(draft.waypoints.last?.latitude == Line.middle, "the destination is unchanged")
-        #expect(draft.waypoints[1].name == "Beyond")
+        #expect(draft.waypoints.last?.name == "Beyond")
+        #expect(draft.waypoints[1].latitude == Line.middle, "the old destination is a stop on the way")
     }
 
     @Test("the leg a thumb landed on wins over the nearest one")

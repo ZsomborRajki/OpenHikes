@@ -304,6 +304,10 @@ extension MapView {
         /// The pin a tap on open ground dropped while the place sheet is up on
         /// it, or `nil`. See `MapTrailDraftSelection.swift`.
         var trailDraftDroppedPin: TrailDraftDroppedPin?
+        /// The stop whose card is up, drawn larger, and the dashed line of
+        /// what the card's button would add — see
+        /// `MapTrailDraftPreview.swift`.
+        var trailDraftPreview = TrailDraftPreviewLayer()
         /// The trail's places, as the map has drawn them.
         var trailDraftPlaceAnnotations: [TrailPlaceAnnotation] = []
         /// The places of the hike whose screen is pushed, as the map has drawn

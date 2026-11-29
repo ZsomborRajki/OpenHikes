@@ -142,7 +142,7 @@ extension TrailDraftRoutingTests {
         }
         let beforeRestoring = await router.askedCount()
 
-        maker.addStop(at: Self.place(Trail.second))
+        maker.addStop(at: Self.place(Trail.second), preferringLeg: Self.ends(Trail.first, Trail.third))
 
         await settleDelegateHop()
         #expect(await router.askedCount() == beforeRestoring)

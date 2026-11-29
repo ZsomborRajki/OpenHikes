@@ -2,18 +2,19 @@
 //  AppTips.swift
 //  OpenHikes
 //
-//  The first-run tips: the two queues they wait in, how a launch loads them,
-//  and what retires each one.
+//  The first-run tips: the three queues they wait in, how a launch loads
+//  them, and what retires each one.
 //
-//  Seven tips: six in two queues, and one on its own. The main screen's four
-//  point at what a first launch has nothing else pointing at — the two
+//  Nine tips: eight in three queues, and one on its own. The main screen's
+//  four point at what a first launch has nothing else pointing at — the two
 //  buttons on the map, and the *Community* tab with its *Search this area*
-//  pill — and the recording screen's two at the places feature: *Add Place* on
-//  the camera pill, and *Places Nearby* at the head of the sheet it opens.
-//  Each queue is one ordered `TipGroup`, so a screen
-//  never shows two tips at once, and a later tip waits until the one before
-//  it has been closed or used. The seventh, ``OfflineMapsTip``, is the only
-//  tip *Map Modes* shows, so it needs no queue.
+//  pill — the recording screen's two at the places feature: *Add Place* on
+//  the camera pill, and *Places Nearby* at the head of the sheet it opens —
+//  and the trail maker's two at the gestures its map answers to. Each queue
+//  is one ordered `TipGroup`, so a screen never shows two tips at once, and
+//  a later tip waits until the one before it has been closed or used. The
+//  ninth, ``OfflineMapsTip``, is the only tip *Map Modes* shows, so it needs
+//  no queue.
 //
 //  Everybody sees each tip once, with one exception. The two about making a
 //  hike are for a new hiker. TipKit cannot tell a first install from an
@@ -61,6 +62,8 @@ final class AppTips {
     let main: TipGroup
     /// The recording screen's: *Add Place*, then *Places Nearby* beside it.
     let recording: TipGroup
+    /// The trail maker's two, in its route list — see ``TrailDraftTips``.
+    let maker: TipGroup
     /// Who the two tips about making a hike are for, which the map's cards
     /// wait on — see ``libraryDidLoad(holdsAHike:)`` and
     /// ``pillUsed(retiring:)``.
@@ -77,6 +80,10 @@ final class AppTips {
         recording = TipGroup(.ordered) {
             AddPlaceTip()
             PlacesNearbyTip()
+        }
+        maker = TipGroup(.ordered) {
+            MakerMapStopsTip()
+            MakerRouteChoiceTip()
         }
         creationAudience = CreationTipsAudience(isNewHiker: Self.isNewHiker.wrappedValue)
     }

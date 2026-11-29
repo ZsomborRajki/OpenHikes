@@ -34,6 +34,6 @@ struct TrailStopSearchTargetTests {
 
     @Test("A stop in the middle of the line does not land on an end")
     func middleStopDoesNot() {
-        #expect(!TrailStopSearchTarget.existing(id: UUID(), role: .stop(number: 1)).landsOnAnEnd)
+        #expect(!TrailStopSearchTarget.existing(id: UUID(), role: .stop(number: 2)).landsOnAnEnd)
     }
 }

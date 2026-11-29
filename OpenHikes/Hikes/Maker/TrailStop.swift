@@ -45,24 +45,41 @@ nonisolated struct TrailWaypoint: Identifiable, Hashable, Sendable {
     /// missing value: ``TrailStopRole/title`` is what a nameless stop reads as.
     var name: String = ""
 
+    /// How high this spot stands, or `nil` until the elevation squares have
+    /// said, and for a launch that cannot ask them.
+    ///
+    /// A description, like a name that was looked up: it is what tells two
+    /// rows apart where neither has a name, and a point that moves loses it.
+    /// Not written down with the drawing. A restored draft asks again, of
+    /// squares the device has usually kept — see ``TrailStopNamer``.
+    var heightMeters: Double?
+
     init(
         latitude: Double,
         longitude: Double,
         id: UUID = UUID(),
-        name: String = ""
+        name: String = "",
+        heightMeters: Double? = nil
     ) {
         self.id = id
         self.latitude = latitude
         self.longitude = longitude
         self.name = name
+        self.heightMeters = heightMeters
     }
 
-    init(coordinate: CLLocationCoordinate2D, id: UUID = UUID(), name: String = "") {
+    init(
+        coordinate: CLLocationCoordinate2D,
+        id: UUID = UUID(),
+        name: String = "",
+        heightMeters: Double? = nil
+    ) {
         self.init(
             latitude: coordinate.latitude,
             longitude: coordinate.longitude,
             id: id,
-            name: name
+            name: name,
+            heightMeters: heightMeters
         )
     }
 
@@ -95,13 +112,19 @@ nonisolated struct TrailWaypoint: Identifiable, Hashable, Sendable {
 nonisolated enum TrailStopRole: Hashable, Sendable {
     case end
     case start
-    /// The *n*th stop along the way, counted from one, as a hiker reads it.
+    /// A stop along the way, by **its pin's number**: its place in the route
+    /// counted from one, the start included. So the row reading "Stop 3" is
+    /// the row beside pin 3, and adding a point at the end renumbers nothing.
     case stop(number: Int)
 
-    static func of(waypointAt index: Int, in count: Int) -> Self {
+    /// - Parameter returnsToStart: whether the route goes back to where it
+    ///   began — see ``TrailDraft/returnsToStart``. The last point of a loop
+    ///   is a stop like the ones before it, because the route does not end
+    ///   there.
+    static func of(waypointAt index: Int, in count: Int, returnsToStart: Bool = false) -> Self {
         if index == 0 { return .start }
-        if index == count - 1 { return .end }
-        return .stop(number: index)
+        if index == count - 1, !returnsToStart { return .end }
+        return .stop(number: index + 1)
     }
 
     /// What a row reads when nothing has named the point — the fallback
@@ -112,20 +135,6 @@ nonisolated enum TrailStopRole: Hashable, Sendable {
         case .stop(let number): String(localized: "Stop \(number)")
         case .end: String(localized: "Destination")
         }
-    }
-
-    /// What a stop says under its heading: its row's second line, its pin's
-    /// subtitle and its card's, so the three never disagree.
-    ///
-    /// The role when a name has taken the heading, because the role is the
-    /// one word that ties a row to its numbered pin — two rows both reading
-    /// "4810 Gmunden" over pins 1 and 2 say nothing about which is which. Then
-    /// how far along the route the stop sits, which changes from one stop to
-    /// the next however alike their names are. No distance where it is
-    /// nothing — at the start, or at a lone point — so an unnamed one of those
-    /// has no line at all: its heading already says everything there is.
-    func detail(isNamed: Bool, along meters: Double) -> String? {
-        TrailPlaceCard.subtitle(kind: isNamed ? title : nil, distance: meters > 0 ? meters : nil)
     }
 
     /// The glyph on the route's own line. Filled at the two ends and hollow in
@@ -225,11 +234,16 @@ nonisolated struct TrailWaypointDrag: Equatable, Sendable {
     let index: Int
     var latitude: Double
     var longitude: Double
+    /// The leg that comes back to this point, when it is the start of a loop:
+    /// the last leg of the line, which arrives at the first point. `nil` for
+    /// every other point and for a route that does not return.
+    let returningLegIndex: Int?
 
-    init(index: Int, coordinate: CLLocationCoordinate2D) {
+    init(index: Int, coordinate: CLLocationCoordinate2D, returningLegIndex: Int? = nil) {
         self.index = index
         latitude = coordinate.latitude
         longitude = coordinate.longitude
+        self.returningLegIndex = returningLegIndex
     }
 
     var clCoordinate: CLLocationCoordinate2D {
@@ -238,6 +252,7 @@ nonisolated struct TrailWaypointDrag: Equatable, Sendable {
 
     /// The legs this point is an end of: the one arriving at it and the one
     /// leaving it, in leg indices. Both, either or neither will be in range —
-    /// the first point has nothing arriving and the last has nothing leaving.
-    var adjacentLegIndices: [Int] { [index - 1, index] }
+    /// the first point has nothing arriving and the last has nothing leaving,
+    /// except in a loop, whose last leg arrives at its first point.
+    var adjacentLegIndices: [Int] { [index - 1, index] + (returningLegIndex.map { [$0] } ?? []) }
 }

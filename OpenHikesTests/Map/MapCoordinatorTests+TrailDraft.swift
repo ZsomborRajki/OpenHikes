@@ -389,11 +389,12 @@ extension MapCoordinatorTests {
             coordinator.mapView(
                 map,
                 viewFor: TrailDraftWaypointAnnotation(
-                    coordinate: map.convert(point, toCoordinateFrom: map),
-                    waypointID: id,
-                    role: .start,
-                    name: "",
-                    distanceAlongLineMeters: 0
+                    TrailDraftPinFacts(
+                        waypoint: TrailWaypoint(coordinate: map.convert(point, toCoordinateFrom: map), id: id),
+                        role: .start,
+                        number: 1,
+                        distanceAlongLineMeters: 0
+                    )
                 )
             )
         )
@@ -548,11 +549,12 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
         let unnamed = TrailDraftWaypointAnnotation(
-            coordinate: Self.ridgeCoordinate(Ridge.south),
-            waypointID: UUID(),
-            role: .stop(number: 2),
-            name: "",
-            distanceAlongLineMeters: 1250
+            TrailDraftPinFacts(
+                waypoint: TrailWaypoint(coordinate: Self.ridgeCoordinate(Ridge.south)),
+                role: .stop(number: 2),
+                number: 2,
+                distanceAlongLineMeters: 1250
+            )
         )
 
         let view = coordinator.mapView(map, viewFor: unnamed)
@@ -565,16 +567,17 @@ extension MapCoordinatorTests {
         #expect(unnamed.subtitle?.isEmpty == false)
 
         let named = TrailDraftWaypointAnnotation(
-            coordinate: Self.ridgeCoordinate(Ridge.south),
-            waypointID: UUID(),
-            role: .stop(number: 2),
-            name: "Lurdy Ház",
-            distanceAlongLineMeters: 1250
+            TrailDraftPinFacts(
+                waypoint: TrailWaypoint(coordinate: Self.ridgeCoordinate(Ridge.south), name: "Lurdy Ház"),
+                role: .stop(number: 2),
+                number: 2,
+                distanceAlongLineMeters: 1250
+            )
         )
 
         // The name leads, and the role moves to the line underneath rather
-        // than being dropped — a named pin still has to say where in the route
-        // it sits.
+        // than being dropped: VoiceOver does not read the digit inside a pin,
+        // so a named pin still has to say where in the route it sits.
         #expect(named.title == "Lurdy Ház")
         #expect(named.subtitle?.contains("Stop 2") == true)
         #endif

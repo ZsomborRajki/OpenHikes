@@ -99,6 +99,11 @@ public final class TrailDraftRecord {
     /// resumes as one.
     public var startIsOpen = false
 
+    /// See ``TrailDraft/returnsToStart``: a loop resumes closed. An inline
+    /// default, so a row written before loops existed resumes open, as it
+    /// was drawn.
+    public var returnsToStart = false
+
     /// The ways the hiker picked over the router's own for legs of this
     /// drawing — see ``TrailLegChoice``. Without it a restored draft routes
     /// between the same stops again and silently goes back to the router's
@@ -117,8 +122,10 @@ public final class TrailDraftRecord {
         updatedAt: Date,
         travelMode: TrailTravelMode = .hiking,
         startIsOpen: Bool = false,
-        chosenLegs: [TrailLegChoice] = []
+        chosenLegs: [TrailLegChoice] = [],
+        returnsToStart: Bool = false
     ) {
+        self.returnsToStart = returnsToStart
         self.chosenLegs = chosenLegs
         self.waypoints = waypoints
         self.waypointNames = waypointNames

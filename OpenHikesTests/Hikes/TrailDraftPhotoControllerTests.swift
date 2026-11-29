@@ -185,7 +185,7 @@ struct TrailDraftPhotoControllerTests {
         #expect(card.photo?.fileURL == url)
         #expect(card.latitude == Self.camera.latitude)
         #expect(card.longitude == Self.camera.longitude)
-        #expect(card.primary == .addStop(name: "", preferredLeg: nil))
+        #expect(card.primary == .addStop(name: "", preferredLeg: nil, onLineWithin: TrailDraft.onLineMeters))
         #expect(card.removablePlace == nil)
         #expect(!card.isDroppedPin)
     }
