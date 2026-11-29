@@ -177,7 +177,7 @@ extension HikeDeletionTests {
             writer.deleted == [hikeID]
         }
         writer.finish()
-        await export.value
+        _ = await export.value
 
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
         #expect(
@@ -210,7 +210,7 @@ extension HikeDeletionTests {
         await writer.untilWriting()
         let markedOnDisk = HikeLocalState.existing(for: hikeID, in: ModelContext(container))?.wroteToHealth
         writer.finish()
-        await export.value
+        _ = await export.value
 
         #expect(markedOnDisk == true)
         #expect(HikeLocalState.existing(for: hikeID, in: context)?.wroteToHealth == true)

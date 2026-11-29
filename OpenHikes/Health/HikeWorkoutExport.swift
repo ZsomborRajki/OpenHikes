@@ -36,7 +36,9 @@ enum HikeWorkoutExport {
     ///
     /// Logs rather than throws, because every caller has already saved the
     /// hike and there is nothing to report: a hike Health would not take is
-    /// still a hike.
+    /// still a hike. What it answers is only for an edit's replacement,
+    /// which owes the workout until Health has it — see
+    /// ``RouteEditWorkout``.
     ///
     /// **Marked first** (``HikeLocalState/wroteToHealth``). A write can leave
     /// something in Health on every way out of it: a workout a locked phone
@@ -56,11 +58,14 @@ enum HikeWorkoutExport {
     /// Health as the deletion commits, which can be before this write's
     /// objects exist, so a hike found gone once Health answers has its write
     /// taken back here as well.
-    static func write(
+    ///
+    /// - Returns: Whether Health took the write: `false` for a hike that was
+    ///   gone or could not be marked, and for a write that failed.
+    @discardableResult static func write(
         _ request: HikeWorkoutRequest,
         with writer: any HikeWorkoutWriting,
         filingInto container: ModelContainer
-    ) async {
+    ) async -> Bool {
         let context = container.mainContext
         let hikeID = request.hikeID
         let countHikes = {
@@ -68,7 +73,7 @@ enum HikeWorkoutExport {
             descriptor.fetchLimit = 1
             return try context.fetchCount(descriptor)
         }
-        if hikeIsGone(counting: countHikes) { return }
+        if hikeIsGone(counting: countHikes) { return false }
         do {
             HikeLocalState.forHike(hikeID, in: context).wroteToHealth = true
             try context.save()
@@ -79,11 +84,13 @@ enum HikeWorkoutExport {
                 its hike could not be marked: \(error.localizedDescription, privacy: .public)
                 """
             )
-            return
+            return false
         }
+        var wrote = true
         do {
             try await writer.write(request)
         } catch {
+            wrote = false
             logger.error(
                 """
                 Health export failed for \(hikeID, privacy: .private): \
@@ -94,6 +101,7 @@ enum HikeWorkoutExport {
         if hikeIsGone(counting: countHikes) {
             await withdraw(hikeID, from: writer)
         }
+        return wrote
     }
 
     /// Whether the store *answered* that the hike is no longer there.

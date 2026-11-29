@@ -94,6 +94,28 @@ public final class HikeLocalState {
     /// files are; that ordering is argued in `HikeDeletion.swift`.
     public var wroteToHealth: Bool = false
 
+    /// The line of the workout an edit owes this device's Health, or empty
+    /// when it owes none — see `RouteEditWorkout`.
+    ///
+    /// An edit takes the hike's workout out before it writes the new one, so
+    /// a write that fails, or that this process never comes back to finish,
+    /// leaves Health with neither. The line the edit was writing is filed
+    /// here before the old workout goes, and taken off once Health has the
+    /// new one, so the write can be made again. Kept rather than worked out
+    /// again from the hike, because the workout's line is not always the
+    /// hike's: an edit that took the line's clock away writes the workout
+    /// from the line before it (`EditedLine.workoutRoute`).
+    ///
+    /// Device-local for the reason ``wroteToHealth`` is, and gone with this
+    /// row when the hike is deleted, which is what keeps a retry from
+    /// writing a deleted hike back.
+    @Attribute(.externalStorage) public var owedWorkoutRoute: [RouteCoordinate] = []
+
+    /// The distance that workout carries, and the mark that one is owed:
+    /// `nil` when none is. A scalar to fetch by, so finding what is owed
+    /// does not read a line.
+    public var owedWorkoutDistanceMeters: Double?
+
     /// The watch recording this hike was imported from, or `nil` for a hike
     /// that came from anywhere else.
     ///
