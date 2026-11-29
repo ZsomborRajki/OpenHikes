@@ -55,6 +55,7 @@ struct LibraryTotalsTests {
         on date: Date,
         covered: Double,
         climb: Double = 0,
+        highest: Double? = nil,
         lasting: TimeInterval = 1800,
         recordingsOwn: Bool = false,
         trailChanged: Bool = false
@@ -67,6 +68,7 @@ struct LibraryTotalsTests {
             walkedMeters: covered,
             activeSeconds: lasting,
             climbMeters: climb,
+            highestMeters: highest,
             isRecordingsOwn: recordingsOwn,
             trailHasChanged: trailChanged
         )
@@ -272,7 +274,7 @@ struct LibraryTotalsTests {
         let trail = UUID()
         let totals = Self.totals(
             [Self.redrawnTrail(trail)],
-            [Self.walk(of: trail, on: Self.date(2026, 5), covered: 8000, trailChanged: true)]
+            [Self.walk(of: trail, on: Self.date(2026, 5), covered: 8000, highest: 1600, trailChanged: true)]
         )
 
         #expect(totals.allTime.outings == 1)
@@ -294,7 +296,7 @@ struct LibraryTotalsTests {
             [Self.redrawnTrail(trail)],
             [
                 Self.walk(of: trail, on: Self.date(2026, 5), covered: 8000, trailChanged: true),
-                Self.walk(of: trail, on: Self.date(2026, 6), covered: 4000, climb: 500),
+                Self.walk(of: trail, on: Self.date(2026, 6), covered: 4000, climb: 500, highest: 1300),
             ]
         )
 
@@ -304,7 +306,7 @@ struct LibraryTotalsTests {
         #expect(totals.allTime.outingsWithoutClimb == 1)
         #expect(totals.longest?.distanceMeters == 8000)
         #expect(totals.highest?.distanceMeters == 4000)
-        #expect(totals.highest?.highestMeters == 1600)
+        #expect(totals.highest?.highestMeters == 1300, "the highest its own stretches reached, not the trail's")
         #expect(totals.steepest?.distanceMeters == 4000)
     }
 
