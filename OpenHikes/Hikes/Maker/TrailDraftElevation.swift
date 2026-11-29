@@ -21,13 +21,32 @@
 //  a different trail with a different climb. Asking per change would read the
 //  squares again per tap, and draw a figure that is gone before it is read.
 //
-//  So the question waits for the drawing to settle — ``settleSeconds`` of
+//  So the question waits for the drawing to settle — ``quietPeriod`` of
 //  nothing happening — and every change before that cancels the one before it.
 //  A hiker putting five points down in a row asks one question, not five, and
 //  a leg landing two seconds after the last tap is folded into the same one.
 //  That is a debounce rather than a barrier, which is the distinction the
 //  repository instructions draw: what is being waited on here *is* a duration,
 //  because "the hiker has stopped drawing" has no other observable form.
+//
+//  ## One reader, for as long as the maker lives
+//
+//  Each change is a revision, sent down one stream that keeps only the
+//  newest, and one task reads that stream through Swift Async Algorithms'
+//  `debounce`, on the clock it was handed — the shape ``HikeDetailView``
+//  gives its storage refreshes. Not a task per change that sleeps until the
+//  next change cancels it: a run of taps and landing legs would start and
+//  throw away a timer apiece, where the debounce keeps one wait and moves its
+//  deadline.
+//
+//  Two things stay out of the debounce, because neither is about *when* to
+//  ask. Forgetting happens in the change itself: the figure goes, and the
+//  question out about the old line is cancelled, the instant the line moves
+//  rather than once it settles. And a revision the quiet period lets through
+//  is asked about only while it is still the newest. Forgetting moves the
+//  revision on, so a drawing saved or discarded while its last change was
+//  waiting settles into nothing, rather than into a question about the
+//  drawing that comes after it.
 //
 //  ## What is measured is thrown away the moment the line moves
 //
@@ -65,6 +84,7 @@
 //  is in hand: see ``TrailDraftSave``, which does not wait for Overpass either.
 //
 
+import AsyncAlgorithms
 import Foundation
 import Observation
 import OpenHikesData
@@ -83,14 +103,15 @@ import OpenHikesData
 @Observable
 final class TrailDraftElevation {
     /// How long the drawing has to stand still before it is worth asking
-    /// about, in seconds.
+    /// about.
     ///
-    /// Two, and it is a bargain between requests and a figure. A hiker putting
-    /// points down does it about once a second, so anything shorter asks a
-    /// question per tap; anything much longer and the figure arrives
-    /// after they have stopped looking for it. Picked by argument — the thing
-    /// that would settle it is a hiker with a phone, not a paragraph.
-    static let settleSeconds: TimeInterval = 2
+    /// Two seconds, and it is a bargain between requests and a figure. A
+    /// hiker putting points down does it about once a second, so anything
+    /// shorter asks a question per tap; anything much longer and the figure
+    /// arrives after they have stopped looking for it. Picked by argument —
+    /// the thing that would settle it is a hiker with a phone, not a
+    /// paragraph.
+    static let quietPeriod: Duration = .seconds(2)
 
     /// What the line climbs and drops, or `nil` for a line nothing has
     /// measured yet.
@@ -141,13 +162,31 @@ final class TrailDraftElevation {
 
     @ObservationIgnored private let draft: TrailDraft
     @ObservationIgnored private let source: (any CuratedElevationSourcing)?
-    @ObservationIgnored private let pause: @Sendable (TimeInterval) async throws -> Void
+    /// Where each change to the line is sent, as its revision.
+    ///
+    /// Keeps only the newest: the reader asks about the line as it stands,
+    /// so a change it has not read yet is worth nothing once another has
+    /// been sent.
+    @ObservationIgnored private let changes: AsyncStream<Int>.Continuation
+    /// The one task reading ``changes`` through the quiet period, from the
+    /// maker's first change to its last. `nil` for a launch that cannot ask
+    /// — see ``isAvailable`` — and readable so a suite can see that.
+    @ObservationIgnored private(set) var reader: Task<Void, Never>?
+    /// Which line the figures are about: one more for every change and every
+    /// time they are forgotten. A change the quiet period lets through is
+    /// asked about only while its revision is still this one.
+    @ObservationIgnored private(set) var revision = 0
+    /// The last revision the quiet period let through, asked about or not.
+    ///
+    /// **Test seam.** A settled change that asks nothing leaves nothing else
+    /// behind, so this is the effect a suite waits on before saying so.
+    @ObservationIgnored private(set) var settledRevision: Int?
     /// The question in flight, if any, from the settle to the answer.
     ///
     /// Readable so a suite can wait for it to finish. A cancelled question
     /// finishes without changing anything here, so there is no effect to wait
     /// on instead.
-    @ObservationIgnored private(set) var task: Task<Void, Never>?
+    @ObservationIgnored private(set) var measurement: Task<Void, Never>?
     @ObservationIgnored private var deliver: ((RouteHeightSamples) -> Void)?
 
     /// - Parameters:
@@ -157,25 +196,33 @@ final class TrailDraftElevation {
     ///     that is about to be cancelled is the cost this type exists to
     ///     avoid.
     ///   - source: `nil` for a launch that must not ask — see ``isAvailable``.
-    ///   - pause: See *Deliberate test seams* in the repository instructions.
-    ///     A debounce is only observable against a clock somebody else is
-    ///     holding, and a suite that waited two real seconds per assertion
-    ///     would be the slowest thing in the bundle.
+    ///   - clock: what the quiet period is measured on. See *Deliberate test
+    ///     seams* in the repository instructions: a debounce is only
+    ///     observable against a clock somebody else is holding, and a suite
+    ///     that waited two real seconds per assertion would be the slowest
+    ///     thing in the bundle.
     init(
         draft: TrailDraft,
         source: (any CuratedElevationSourcing)? = nil,
-        pause: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
-            try await Task.sleep(for: .seconds(seconds))
-        }
+        clock: some Clock<Duration> = ContinuousClock()
     ) {
         self.draft = draft
         self.source = source
-        self.pause = pause
+        let (revisions, continuation) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .bufferingNewest(1))
+        changes = continuation
+        guard source != nil else { return }
+        reader = Task { [weak self] in
+            for await settled in revisions.debounce(for: Self.quietPeriod, clock: clock) {
+                self?.settle(settled)
+            }
+        }
     }
 
     /// Non-isolated so releasing the last reference never requires proving
     /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
+    /// Finishing the stream ends the reader, which would otherwise wait for a
+    /// change that can no longer come.
+    nonisolated deinit { changes.finish() }
 
     /// Where the heights go once they land, besides ``samples``. Set once, by
     /// the controller, which hands them to ``TrailDraftShading``.
@@ -192,66 +239,76 @@ final class TrailDraftElevation {
     /// again to be told the same number.
     func drawingDidChange() {
         guard isAvailable else { return }
-        // Before the reschedule, so the figure goes the instant the line does
-        // rather than when the next answer disagrees with it.
+        // Before the debounce rather than after it, so the figure goes the
+        // instant the line does rather than when the next answer disagrees
+        // with it.
         forget()
-        task = Task { [weak self] in
-            guard let self else { return }
-            try? await pause(Self.settleSeconds)
-            guard !Task.isCancelled else { return }
-            await measure()
-        }
+        changes.yield(revision)
     }
 
     /// Forgets everything and stops asking. What closing the maker does, and
     /// what a saved or discarded drawing does.
+    ///
+    /// A change still waiting out the quiet period comes through it to find
+    /// the revision moved on, so it asks nothing about the next drawing.
     func clear() {
         forget()
-        task = nil
     }
 
-    /// One question, asked about the line as it now stands.
-    private func measure() async {
-        guard let source else { return }
+    /// The drawing has stood still for the quiet period since change
+    /// `settled`: one question, asked about the line as it now stands.
+    private func settle(_ settled: Int) {
+        settledRevision = settled
+        // A revision that is no longer the newest. Either the drawing was
+        // saved or discarded while this change was waiting, or the debounce,
+        // which reads the stream on a task of its own, let this change
+        // through before it had read the one that replaced it — and that one
+        // is waited out in turn, and is the one asked about.
+        guard settled == revision, let source else { return }
         // Not while a leg is still waiting for its path. Its straight
         // placeholder is not the line that will be saved, the answer would be
         // thrown away when the leg lands. A leg that lands asks again — see
         // ``TrailDraftController`` — so the last one to land is what gets
-        // measured. Overpass often takes longer than the settle between two
-        // legs, so without this a long route asked a question per gap.
+        // measured. Overpass often takes longer than the quiet period between
+        // two legs, so without this a long route asked a question per gap.
         guard !draft.isRouting else { return }
         let route = draft.routeCoordinates
         // One point is a place rather than a trail, and has no climb —
         // ``TrailDraftSave`` refuses to save it for the same reason.
         guard route.count > 1 else { return }
         isMeasuring = true
-        let measured = await source.samples(of: route)
-        // After the await rather than before: the drawing may have moved while
-        // the answer was in flight, and this task is the thing
-        // ``drawingDidChange()`` cancels when it does.
-        //
-        // And it guards the spinner as well as the figure, so no `defer`. A
-        // cancelled question need not return before its successor is asked,
-        // so by the time this one does the flag may be the next question's —
-        // and ``forget()`` already cleared it for this one. A task nobody has
-        // cancelled is the newest, because every replacement cancels the one
-        // before it.
-        guard !Task.isCancelled else { return }
-        isMeasuring = false
-        guard let measured else { return }
-        samples = measured
-        summary = measured.summary
-        deliver?(measured)
+        measurement = Task { [weak self] in
+            let measured = await source.samples(of: route)
+            // After the await rather than before: the drawing may have moved
+            // while the answer was in flight, and this task is the thing
+            // ``forget()`` cancels when it does.
+            //
+            // And it guards the spinner as well as the figure, so no `defer`.
+            // A cancelled question need not return before its successor is
+            // asked, so by the time this one does the flag may be the next
+            // question's — and ``forget()`` already cleared it for this one.
+            // A task nobody has cancelled is the newest, because every
+            // change cancels the one before it.
+            guard let self, !Task.isCancelled else { return }
+            isMeasuring = false
+            guard let measured else { return }
+            samples = measured
+            summary = measured.summary
+            deliver?(measured)
+        }
     }
 
-    /// Drops the answer and cancels whatever was going to replace it.
+    /// Drops the answer, cancels the question out about it, and moves the
+    /// revision on past any change still waiting out the quiet period.
     ///
     /// ``isMeasuring`` goes with it rather than waiting for the cancelled
     /// request to notice: what it says is *a number is coming for the line you
     /// are looking at*, and the moment that line changes it is no longer true
     /// of the question that is out.
     private func forget() {
-        task?.cancel()
+        measurement?.cancel()
+        measurement = nil
+        revision &+= 1
         isMeasuring = false
         samples = nil
         summary = nil

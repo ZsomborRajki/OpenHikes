@@ -199,10 +199,8 @@ extension MapCoordinatorTests {
     @Test("a hiking route's bubble takes the climb when its heights land")
     func theRouteBubbleCountsTheClimb() async throws {
         #if os(iOS)
-        let maker = TrailDraftController(
-            elevationSource: ClimbingHeightSource(),
-            elevationPause: { _ in /* instant */ }
-        )
+        let clock = CommunitySearchClock()
+        let maker = TrailDraftController(elevationSource: ClimbingHeightSource(), elevationClock: clock)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
@@ -210,7 +208,7 @@ extension MapCoordinatorTests {
         maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: Valley.south, longitude: Valley.longitude))
         maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: Valley.north, longitude: Valley.longitude))
 
-        await settle(until: "the climbing time to reach the route's bubble") {
+        await settleTrailDraft(on: clock, until: "the climbing time to reach the route's bubble") {
             maker.elevation.summary != nil
                 && coordinator.trailDraftRouteChoices.times.first?.travelTime
                 == maker.draft.travelTime(climb: maker.elevation.summary)

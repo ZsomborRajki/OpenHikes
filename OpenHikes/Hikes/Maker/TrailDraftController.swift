@@ -244,8 +244,9 @@ final class TrailDraftController {
     ///     launch that must not ask — a preview, or a suite, since no suite
     ///     reaches the tile server. See
     ///     ``OpenHikesModel/makeTrailElevationSource()``.
-    ///   - elevationPause: the debounce in front of that source, exposed for
-    ///     the reason ``TrailDraftElevation``'s own parameter is.
+    ///   - elevationClock: what the quiet period in front of that source is
+    ///     measured on, exposed for the reason ``TrailDraftElevation``'s own
+    ///     parameter is.
     ///   - naming: what a tapped point is called, or `nil` for a launch that
     ///     must not ask — a preview, or a suite, for the reason
     ///     `elevationSource` is `nil` in both. See
@@ -262,7 +263,7 @@ final class TrailDraftController {
         graph: (any TrailGraphProviding)? = nil,
         placeSource: (any TrailPointSourcing)? = nil,
         elevationSource: (any CuratedElevationSourcing)? = nil,
-        elevationPause: (@Sendable (TimeInterval) async throws -> Void)? = nil,
+        elevationClock: some Clock<Duration> = ContinuousClock(),
         naming: (any TrailStopNaming)? = nil,
         ground: (any TrailStopGroundReading)? = nil,
         travelRouters: [TrailTravelMode: any TrailLegRouting] = [:],
@@ -278,9 +279,7 @@ final class TrailDraftController {
         draft = drawing
         finder = TrailPointFinder(source: placeSource, filter: placeFilter ?? TrailPlaceFilter(defaults: nil))
         self.photos = photos ?? TrailDraftPhotos()
-        elevation = elevationPause.map { pause in
-            TrailDraftElevation(draft: drawing, source: elevationSource, pause: pause)
-        } ?? TrailDraftElevation(draft: drawing, source: elevationSource)
+        elevation = TrailDraftElevation(draft: drawing, source: elevationSource, clock: elevationClock)
         shading = TrailDraftShading(draft: drawing, provider: graph)
         geocoder = naming
         namer = TrailStopNamer(source: naming, ground: ground)

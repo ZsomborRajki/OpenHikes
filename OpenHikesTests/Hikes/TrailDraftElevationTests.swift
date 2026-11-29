@@ -17,11 +17,11 @@
 //  has to ask once, not once a tap, and an edit that moves no line has to ask
 //  nothing rather than take a figure that is still right off the screen.
 //
-//  The debounce is driven through ``TrailDraftElevation``'s `pause` seam
-//  rather than against the clock, for the reason the repository instructions
-//  give under *Deliberate test seams*. Waiting two real seconds per assertion
-//  would make this the slowest file in the bundle, to measure nothing the seam
-//  does not already expose.
+//  The quiet period is measured on a clock the suite holds, handed in through
+//  ``TrailDraftElevation``'s `clock` seam and moved on by hand, for the reason
+//  the repository instructions give under *Deliberate test seams*. Waiting two
+//  real seconds per assertion would make this the slowest file in the bundle,
+//  to measure nothing the clock does not already expose.
 //
 
 import CoreLocation
@@ -33,7 +33,7 @@ import Synchronization
 import Testing
 
 @MainActor
-@Suite("Trail draft elevation")
+@Suite("Trail draft elevation", .timeLimit(.minutes(1)))
 struct TrailDraftElevationTests {
     /// A source that answers heights without a network, and counts what it was
     /// asked.
@@ -108,13 +108,12 @@ struct TrailDraftElevationTests {
         static let dropped: Double = 50
     }
 
-    /// How many main-actor turns a waiting helper spends before giving up.
-    ///
-    /// Generous, because what is waited on is a task hopping off the main
-    /// actor and back; bounded, because a condition that never comes true
-    /// should fail an assertion rather than hang the bundle. The cases that
-    /// prove a negative spend the whole budget and it costs microseconds.
-    private static let yieldBudget = 500
+    /// The quiet period, written out rather than read off the type, so that a
+    /// change to it is a change to this suite too.
+    static let quietPeriod: Duration = .seconds(2)
+
+    /// What every elevation and maker here measures its quiet period on.
+    let clock = CommunitySearchClock()
 
     static func draft(_ latitudes: [Double] = Line.all) -> TrailDraft {
         let draft = TrailDraft()
@@ -122,39 +121,39 @@ struct TrailDraftElevationTests {
         return draft
     }
 
-    /// An elevation holder whose debounce is instant, so a case can drive it
-    /// turn by turn.
-    static func elevation(
+    /// An elevation holder whose quiet period is measured on ``clock``, so a
+    /// case can move it on by hand.
+    func elevationHolder(
         of draft: TrailDraft,
         source: (any CuratedElevationSourcing)?
     ) -> TrailDraftElevation {
-        TrailDraftElevation(draft: draft, source: source, pause: { _ in /* instant */ })
+        TrailDraftElevation(draft: draft, source: source, clock: clock)
     }
 
-    private static func maker(source: StubHeightSource) -> TrailDraftController {
-        let maker = TrailDraftController(
-            elevationSource: source,
-            elevationPause: { _ in /* instant */ }
-        )
+    private func editingMaker(asking source: StubHeightSource) -> TrailDraftController {
+        let maker = TrailDraftController(elevationSource: source, elevationClock: clock)
         maker.setEditing(true)
         return maker
     }
 
-    /// Spins the main actor until `condition` holds, which is what waiting on
-    /// the effect looks like here — see the file header.
-    private static func settle(until condition: () -> Bool) async {
-        for _ in 0..<yieldBudget {
-            if condition() { return }
-            await Task.yield()
-        }
-    }
-
-    private static func measured(
+    /// Lets the drawing settle until `source` has answered `questions`
+    /// questions and the spinner is down.
+    private func measured(
         _ elevation: TrailDraftElevation,
         by source: StubHeightSource,
         questions: Int = 1
     ) async {
-        await settle { source.askedCounts.count == questions && !elevation.isMeasuring }
+        await settleTrailDraft(on: clock, until: "the drawing to be measured") {
+            source.askedCounts.count == questions && !elevation.isMeasuring
+        }
+    }
+
+    /// Lets the drawing settle until the newest change has come through the
+    /// quiet period — the effect that follows a settle which asks nothing.
+    private func settled(_ elevation: TrailDraftElevation) async {
+        await settleTrailDraft(on: clock, until: "the newest change to settle") {
+            elevation.settledRevision == elevation.revision
+        }
     }
 
     // MARK: - What a settled drawing is told
@@ -165,10 +164,10 @@ struct TrailDraftElevationTests {
     func aSettledDrawingIsMeasured() async throws {
         let draft = Self.draft()
         let source = StubHeightSource(heights: Heights.all)
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
 
         elevation.drawingDidChange()
-        await Self.measured(elevation, by: source)
+        await measured(elevation, by: source)
 
         #expect(source.askedCounts == [Line.all.count], "four points, asked about whole")
         let summary = try #require(elevation.summary)
@@ -184,10 +183,10 @@ struct TrailDraftElevationTests {
     func theHeightsAreKept() async {
         let draft = Self.draft()
         let source = StubHeightSource(heights: Heights.all)
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
 
         elevation.drawingDidChange()
-        await Self.measured(elevation, by: source)
+        await measured(elevation, by: source)
 
         let filled = elevation.samples?.interpolating(draft.routeCoordinates) ?? []
         #expect(filled.compactMap(\.elevation) == Heights.all)
@@ -198,10 +197,12 @@ struct TrailDraftElevationTests {
     @Test("heights that land colour the drawn line by steepness")
     func heightsReachTheShading() async {
         let source = StubHeightSource(heights: Heights.all)
-        let maker = Self.maker(source: source)
+        let maker = editingMaker(asking: source)
         for latitude in Line.all { maker.appendWaypoint(at: Line.at(latitude)) }
 
-        await Self.settle { !maker.shading.stretches(for: .elevation).isEmpty }
+        await settleTrailDraft(on: clock, until: "the heights to colour the line") {
+            !maker.shading.stretches(for: .elevation).isEmpty
+        }
 
         #expect(!maker.shading.stretches(for: .elevation).isEmpty)
         #expect(maker.shading.offered.contains(.elevation))
@@ -213,12 +214,14 @@ struct TrailDraftElevationTests {
     func aSinglePointIsNotMeasured() async {
         let draft = Self.draft([Line.first])
         let source = StubHeightSource(heights: Heights.all)
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
 
         elevation.drawingDidChange()
-        await Self.settle { !source.askedCounts.isEmpty }
+        await settled(elevation)
 
-        #expect(source.askedCounts.isEmpty, "nothing was asked")
+        #expect(elevation.measurement == nil, "nothing was asked")
+        #expect(!elevation.isMeasuring)
+        #expect(source.askedCounts.isEmpty)
         #expect(elevation.summary == nil)
     }
 
@@ -231,30 +234,57 @@ struct TrailDraftElevationTests {
     func aRunOfChangesAsksOnce() async {
         let draft = Self.draft()
         let source = StubHeightSource(heights: Heights.all)
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
 
         // Four changes with no turn of the main actor between them, which is
         // what a hiker tapping faster than the settle looks like.
         for _ in 0..<Line.all.count { elevation.drawingDidChange() }
-        await Self.measured(elevation, by: source)
+        await measured(elevation, by: source)
 
         #expect(
             source.askedCounts == [Line.all.count],
-            "three of the four were cancelled before they asked anything"
+            "three of the four were superseded before they asked anything"
         )
+    }
+
+    /// Two seconds of standing still, on the clock the holder was handed, and
+    /// not a moment less.
+    @Test("the question waits out the quiet period on the clock it was handed")
+    func theQuestionWaitsOutTheQuietPeriod() async {
+        let draft = Self.draft()
+        let source = StubHeightSource(heights: Heights.all)
+        let elevation = elevationHolder(of: draft, source: source)
+        let justShort = Duration.milliseconds(1)
+
+        elevation.drawingDidChange()
+        await settleDelegateHop(until: "the change to start its quiet period") { clock.pendingWaits == 1 }
+        clock.advance(by: Self.quietPeriod - justShort)
+
+        #expect(clock.pendingWaits == 1, "still standing still")
+        #expect(!elevation.isMeasuring)
+        #expect(elevation.measurement == nil)
+
+        clock.advance(by: justShort)
+        await settleDelegateHop(until: "the settled drawing to be measured") {
+            source.askedCounts.count == 1 && !elevation.isMeasuring
+        }
+        #expect(source.askedCounts == [Line.all.count])
+        #expect(elevation.summary != nil)
     }
 
     /// A launch with no source asks nothing at all and says so, rather than
     /// asking and failing — the shape ``TrailPointFinder/isAvailable`` and
     /// ``TrailDraftController/canSnapToPaths`` both take.
     @Test("a launch with no source never schedules anything")
-    func aLaunchWithNoSourceAsksNothing() async {
-        let elevation = Self.elevation(of: Self.draft(), source: nil)
+    func aLaunchWithNoSourceAsksNothing() {
+        let elevation = elevationHolder(of: Self.draft(), source: nil)
 
         #expect(!elevation.isAvailable)
+        #expect(elevation.reader == nil, "nothing reads the changes")
         elevation.drawingDidChange()
-        await Self.settle { elevation.isMeasuring }
 
+        #expect(elevation.revision == 0, "and nothing was sent to be read")
+        #expect(clock.pendingWaits == 0)
         #expect(!elevation.isMeasuring)
         #expect(elevation.summary == nil)
     }
@@ -267,10 +297,10 @@ struct TrailDraftElevationTests {
     func aChangeForgetsTheFigure() async {
         let draft = Self.draft()
         let source = StubHeightSource(heights: Heights.all)
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
 
         elevation.drawingDidChange()
-        await Self.measured(elevation, by: source)
+        await measured(elevation, by: source)
         #expect(elevation.summary != nil)
 
         draft.append(Line.at(Line.fifth))
@@ -286,10 +316,10 @@ struct TrailDraftElevationTests {
     func clearingForgetsEverything() async {
         let draft = Self.draft()
         let source = StubHeightSource(heights: Heights.all)
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
 
         elevation.drawingDidChange()
-        await Self.measured(elevation, by: source)
+        await measured(elevation, by: source)
         elevation.clear()
 
         #expect(elevation.summary == nil)
@@ -300,16 +330,44 @@ struct TrailDraftElevationTests {
         )
     }
 
+    /// A drawing saved or discarded while its last change was waiting out
+    /// the quiet period: that change still comes through, and asks nothing.
+    /// The next drawing is asked about once, for its own line.
+    @Test("a change waiting when the drawing is cleared asks nothing about the next")
+    func aClearedChangeAsksNothing() async {
+        let draft = Self.draft()
+        let source = StubHeightSource(heights: Heights.all)
+        let elevation = elevationHolder(of: draft, source: source)
+
+        elevation.drawingDidChange()
+        let waiting = elevation.revision
+        await settleDelegateHop(until: "the change to start its quiet period") { clock.pendingWaits == 1 }
+        elevation.clear()
+        clock.advance(by: Self.quietPeriod)
+        await settleDelegateHop(until: "the cleared change to come through") {
+            elevation.settledRevision == waiting
+        }
+
+        #expect(elevation.measurement == nil, "nothing was asked about the cleared drawing")
+        #expect(!elevation.isMeasuring)
+
+        draft.append(Line.at(Line.fifth))
+        elevation.drawingDidChange()
+        await measured(elevation, by: source)
+
+        #expect(source.askedCounts == [Line.all.count + 1], "one question, about the next line")
+    }
+
     /// A refusal is a length and no climb, which is what a curated route with
     /// no heights already looks like. Nothing is drawn as broken.
     @Test("a refused answer leaves a length and no climb")
     func aRefusalLeavesNoFigure() async {
         let draft = Self.draft()
         let source = StubHeightSource(heights: [])
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
 
         elevation.drawingDidChange()
-        await Self.measured(elevation, by: source)
+        await measured(elevation, by: source)
 
         #expect(elevation.summary == nil)
         #expect(elevation.samples == nil)
@@ -322,11 +380,11 @@ struct TrailDraftElevationTests {
     @Test("a point going down asks about the climb")
     func aPointGoingDownAsks() async {
         let source = StubHeightSource(heights: Heights.all)
-        let maker = Self.maker(source: source)
+        let maker = editingMaker(asking: source)
 
         maker.appendWaypoint(at: Line.at(Line.first))
         maker.appendWaypoint(at: Line.at(Line.third))
-        await Self.measured(maker.elevation, by: source)
+        await measured(maker.elevation, by: source)
 
         #expect(source.askedCounts == [2])
     }
@@ -337,16 +395,17 @@ struct TrailDraftElevationTests {
     @Test("an edit that changes nothing asks nothing")
     func anEditThatChangesNothingAsksNothing() async throws {
         let source = StubHeightSource(heights: Heights.all)
-        let maker = Self.maker(source: source)
+        let maker = editingMaker(asking: source)
         maker.appendWaypoint(at: Line.at(Line.first), named: "Trailhead")
         maker.appendWaypoint(at: Line.at(Line.third))
-        await Self.measured(maker.elevation, by: source)
+        await measured(maker.elevation, by: source)
         let start = try #require(maker.draft.waypoints.first)
+        let measuredRevision = maker.elevation.revision
 
         maker.placeWaypoint(start.id, at: Line.at(Line.first), named: "Trailhead")
         maker.fill(.start, at: Line.at(Line.fifth), named: "No open field")
-        await Self.settle { source.askedCounts.count > 1 }
 
+        #expect(maker.elevation.revision == measuredRevision, "no change was sent")
         #expect(source.askedCounts == [2])
         #expect(maker.elevation.summary != nil, "the figure is still the line's")
     }
@@ -359,21 +418,18 @@ struct TrailDraftElevationTests {
     func aRoutingLineWaitsForItsLegs() async {
         let source = StubHeightSource(heights: Heights.all)
         let router = StubTrailLegRouter(answering: .snapped, holding: true)
-        let maker = TrailDraftController(
-            router: router,
-            elevationSource: source,
-            elevationPause: { _ in /* instant */ }
-        )
+        let maker = TrailDraftController(router: router, elevationSource: source, elevationClock: clock)
         maker.setEditing(true)
 
         maker.appendWaypoint(at: Line.at(Line.first))
         maker.appendWaypoint(at: Line.at(Line.third))
         await router.waitUntilAsked()
-        await Self.settle { !source.askedCounts.isEmpty }
-        #expect(source.askedCounts.isEmpty, "nothing is asked while the leg is out")
+        await settled(maker.elevation)
+        #expect(maker.elevation.measurement == nil, "nothing is asked while the leg is out")
+        #expect(source.askedCounts.isEmpty)
 
         await router.release()
-        await Self.measured(maker.elevation, by: source)
+        await measured(maker.elevation, by: source)
         #expect(source.askedCounts.count == 1, "the leg landing asks once")
     }
 
@@ -388,12 +444,13 @@ struct TrailDraftElevationTests {
         let maker = TrailDraftController(
             placeSource: OnePlace(place: spring),
             elevationSource: source,
-            elevationPause: { _ in /* instant */ }
+            elevationClock: clock
         )
         maker.setEditing(true)
         maker.appendWaypoint(at: Line.at(Line.first))
         maker.appendWaypoint(at: Line.at(Line.third))
-        await Self.measured(maker.elevation, by: source)
+        await measured(maker.elevation, by: source)
+        let measuredRevision = maker.elevation.revision
 
         maker.finder.regionDidSettle(
             MKCoordinateRegion(
@@ -403,12 +460,12 @@ struct TrailDraftElevationTests {
             )
         )
         maker.searchNearbyPlaces()
-        await Self.settle { !maker.draft.places.isEmpty }
+        await settleDelegateHop(until: "the search to add its place") { !maker.draft.places.isEmpty }
         let place = try #require(maker.draft.places.first)
         maker.removePlace(id: place.id)
-        await Self.settle { source.askedCounts.count > 1 }
 
-        #expect(source.askedCounts == [2], "a search and a removal, and not one question")
+        #expect(maker.elevation.revision == measuredRevision, "a search and a removal, and no change sent")
+        #expect(source.askedCounts == [2])
     }
 
     /// Small enough to be a searchable area.

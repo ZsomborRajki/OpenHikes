@@ -3,9 +3,9 @@
 //  OpenHikesTests
 //
 //  Two questions out at once, answered oldest first. A drawing edit cancels
-//  the question in flight and asks a new one, and cancellation is
-//  cooperative, so the older answer can arrive while the newer question is
-//  still out — see ``HeldHeightSource``.
+//  the question in flight and, once the drawing settles again, asks a new
+//  one, and cancellation is cooperative, so the older answer can arrive while
+//  the newer question is still out — see ``HeldHeightSource``.
 //
 
 @testable import OpenHikes
@@ -26,21 +26,21 @@ extension TrailDraftElevationTests {
     func aLateCancelledAnswerKeepsTheSpinner() async throws {
         let draft = Self.draft()
         let source = HeldHeightSource()
-        let elevation = Self.elevation(of: draft, source: source)
+        let elevation = elevationHolder(of: draft, source: source)
         defer { source.answerAll(with: Heights.all) }
 
         elevation.drawingDidChange()
-        let older = try #require(elevation.task)
-        await settleDelegateHop(until: "the first question to be asked") { source.outstanding == [1] }
+        await settleTrailDraft(on: clock, until: "the first question to be asked") { source.outstanding == [1] }
         // Required rather than expected. The answers below go by number, so
         // questions asked out of turn would send each answer to the other
         // task, and the one awaited would wait forever.
         try #require(source.outstanding == [1])
+        let older = try #require(elevation.measurement)
         draft.append(Line.at(Line.fifth))
         elevation.drawingDidChange()
-        let newer = try #require(elevation.task)
-        await settleDelegateHop(until: "the second question to be asked") { source.outstanding == [1, 2] }
+        await settleTrailDraft(on: clock, until: "the second question to be asked") { source.outstanding == [1, 2] }
         try #require(source.outstanding == [1, 2])
+        let newer = try #require(elevation.measurement)
         #expect(elevation.isMeasuring, "both questions are out")
 
         source.answer(1, with: Heights.all)
