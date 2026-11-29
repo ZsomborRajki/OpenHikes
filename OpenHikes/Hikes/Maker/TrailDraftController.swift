@@ -685,8 +685,8 @@ final class TrailDraftController {
     ///
     /// An edit can change nothing — a search that picks the place a stop is
     /// already at, a field that is no longer open — and ending one of those
-    /// like any other threw the climb away and asked a **billed** question to
-    /// be told the same number.
+    /// like any other threw the climb away and read the squares again to be
+    /// told the same number.
     private func editLine(_ change: () -> Void) {
         let before = (draft.waypoints, draft.startIsOpen, draft.returnsToStart)
         change()
@@ -698,11 +698,11 @@ final class TrailDraftController {
     /// What every edit to the **line** ends with: everything ``persist()``
     /// does, and the heights asked for again once the drawing settles.
     ///
-    /// Two methods rather than one, and the split is about a bill: adding or
-    /// removing places changes no geometry, so the climb is the number it
-    /// already was and asking again would be a billed call to be told so.
-    /// Every edit that moves the line goes through here; everything else goes
-    /// through ``persist()``.
+    /// Two methods rather than one, and the split is about the climb: adding
+    /// or removing places changes no geometry, so the climb is the number it
+    /// already was, and asking again would take it off the screen to be told
+    /// so. Every edit that moves the line goes through here; everything else
+    /// goes through ``persist()``.
     private func commitLine() {
         persist()
         lineDidChange()

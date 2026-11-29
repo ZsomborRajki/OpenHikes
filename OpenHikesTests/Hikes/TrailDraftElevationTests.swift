@@ -2,20 +2,20 @@
 //  TrailDraftElevationTests.swift
 //  OpenHikesTests
 //
-//  What the trail being drawn climbs, and what it costs to find out.
+//  What the trail being drawn climbs, and how often it asks to find out.
 //
-//  Two things are asserted here and the second is the one that matters
-//  commercially. The first is ordinary: a settled drawing is measured, the
-//  figures come off the sampled heights, and a refusal leaves a length and no
-//  climb — the same degradation a curated route already has.
+//  Two things are asserted here. The first is ordinary: a settled drawing is
+//  measured, the figures come off the sampled heights, and a refusal leaves a
+//  length and no climb — the same degradation a curated route already has.
 //
-//  The second is **how often anything is asked at all**. Every call is billed
-//  against the key the paid map styles are behind, and the drawing changes
-//  under the question: a tap adds a point, a leg that snaps reshapes the line
-//  without the hiker touching anything, and marking a spring changes no
-//  geometry whatsoever. So a run of changes has to ask once, and an edit that
-//  moves no line has to ask nothing — neither of which is visible on screen,
-//  and both of which are visible on an invoice.
+//  The second is **how often anything is asked at all**. A question reads the
+//  squares the line crosses, from the tile server where the device holds none
+//  yet, and a change that asks one takes the climb off the screen until it is
+//  answered. And the drawing changes under the question: a tap adds a point,
+//  a leg that snaps reshapes the line without the hiker touching anything,
+//  and marking a spring changes no geometry whatsoever. So a run of changes
+//  has to ask once, not once a tap, and an edit that moves no line has to ask
+//  nothing rather than take a figure that is still right off the screen.
 //
 //  The debounce is driven through ``TrailDraftElevation``'s `pause` seam
 //  rather than against the clock, for the reason the repository instructions
@@ -52,8 +52,8 @@ struct TrailDraftElevationTests {
         private let state: Mutex<State>
 
         /// - Parameter heights: the answer. An empty one refuses, which is the
-        ///   shape a build with no key, a hiker who has not subscribed and a
-        ///   service that is down all arrive in.
+        ///   shape no signal, a launch with no elevation archive and ground
+        ///   with no heights all arrive in.
         init(heights: [Double]) {
             state = Mutex(State(heights: heights, refuses: heights.isEmpty))
         }
@@ -300,9 +300,8 @@ struct TrailDraftElevationTests {
         )
     }
 
-    /// A refusal is a length and no climb, which is what a free hiker's drawn
-    /// trail always looks like and what a curated route with no heights
-    /// already looks like. Nothing is drawn as broken.
+    /// A refusal is a length and no climb, which is what a curated route with
+    /// no heights already looks like. Nothing is drawn as broken.
     @Test("a refused answer leaves a length and no climb")
     func aRefusalLeavesNoFigure() async {
         let draft = Self.draft()
@@ -353,9 +352,9 @@ struct TrailDraftElevationTests {
     }
 
     /// A leg still waiting for its path is a straight placeholder, and
-    /// measuring it spends a billed call on a line that is about to change.
-    /// Overpass is often slower than the settle, so a long route used to pay
-    /// for one of these per gap between two legs.
+    /// measuring it reads the squares for a line that is about to change.
+    /// Overpass is often slower than the settle, so a long route used to ask
+    /// one of these per gap between two legs.
     @Test("a line with a leg still routing is not measured until it lands")
     func aRoutingLineWaitsForItsLegs() async {
         let source = StubHeightSource(heights: Heights.all)
@@ -381,7 +380,7 @@ struct TrailDraftElevationTests {
     /// **Adding places asks nothing**, and that is the split
     /// ``TrailDraftController/commitLine()`` exists for: a place is a spot
     /// beside the trail, the line is the number it already was, and a search
-    /// adding forty springs would otherwise spend a billed call being told so.
+    /// adding forty springs would otherwise ask again to be told so.
     @Test("adding and removing places ask nothing")
     func placesAskNothing() async throws {
         let source = StubHeightSource(heights: Heights.all)

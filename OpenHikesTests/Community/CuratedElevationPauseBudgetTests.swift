@@ -2,16 +2,17 @@
 //  CuratedElevationPauseBudgetTests.swift
 //  OpenHikesTests
 //
-//  How many points a route with pauses asks Stadia about, and what a route
-//  with too many pauses to read the ends of is filled with.
+//  How many points of a route with pauses are read from the elevation
+//  squares, and what a route with too many pauses to read the ends of is
+//  filled with.
 //
 //  Both ends of every pause are read, so each walked stretch has heights of
-//  its own (#1032). They come out of the request, never on top of it: the
-//  privacy policy tells a subscriber that up to two hundred coordinates are
-//  sent, and a GPX file opens a pause with every `<trkseg>` after the first,
-//  with nothing bounding how many segments it holds. Past half the request,
-//  a route is read evenly along its line, and still filled across no pause.
-//  The source is a stub: the real one is billed.
+//  its own (#1032). They come out of the request, never on top of it: a
+//  request reads two hundred points, and a GPX file opens a pause with every
+//  `<trkseg>` after the first, with nothing bounding how many segments it
+//  holds. Past half the request, a route is read evenly along its line, and
+//  still filled across no pause. The source is a stub, because the real one
+//  reaches the tile server.
 //
 
 import CoreLocation

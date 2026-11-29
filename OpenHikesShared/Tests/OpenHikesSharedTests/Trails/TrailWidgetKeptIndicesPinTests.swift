@@ -4,9 +4,10 @@
 //
 //  Exactly which points the widget's line keeps, for small routes whose
 //  answers can be read whole (#1084). The widget, the watch's package and the
-//  heights asked of Stadia each keep a set of points they must and fill the
-//  rest of a budget with the stride; the fill is one helper now, and these
-//  pin what the widget's policy made of it before the change, index by index.
+//  heights read from the elevation squares each keep a set of points they
+//  must and fill the rest of a budget with the stride; the fill is one helper
+//  now, and these pin what the widget's policy made of it before the change,
+//  index by index.
 //  The bound and the shape at the real budget are `TrailWidgetPauseTests`'.
 //
 

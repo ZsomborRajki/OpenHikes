@@ -141,11 +141,11 @@ struct TrailDraftNoticeLabel: View {
 /// ``TrailDraftView``'s body would rebuild every stop to say it. See
 /// ``TrailDraftElevation``.
 ///
-/// **Nothing at all is drawn where there is no height**, which is a free
-/// hiker's drawn trail, a build with no key and every launch running tests.
-/// That is the same degradation a curated route already has — a line, a
-/// length, and no chart — rather than a prompt for a subscription in the
-/// middle of a drawing.
+/// **Nothing at all is drawn where there is no height**: a line the squares
+/// could not answer for — no signal, a launch with no server, ground with no
+/// heights — and every launch running tests. That is the same degradation a
+/// curated route already has — a line, a length, and no chart — rather than
+/// an error in the middle of a drawing.
 struct TrailDraftLineHeader: View {
     let draft: TrailDraft
     let elevation: TrailDraftElevation

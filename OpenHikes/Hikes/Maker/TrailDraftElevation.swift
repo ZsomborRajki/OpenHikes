@@ -117,10 +117,12 @@ final class TrailDraftElevation {
     ///
     /// The one thing Save asks of this file, and it is handed over without
     /// waiting for anything: a drawing whose heights have not landed is saved
-    /// with a line and a length and no profile, which is what a free hiker's
-    /// drawn trail is always saved as and what a curated route with no heights
-    /// already looks like. ``RouteHeightSamples/interpolating(_:)`` is what
-    /// puts them on the line, and what refuses to put them on a different one.
+    /// with a line and a length and no profile, which is what a curated route
+    /// with no heights already looks like. That is a drawing still settling
+    /// or waiting on its answer, and one the squares could not answer for: no
+    /// signal, a launch with no server, or ground with no heights.
+    /// ``RouteHeightSamples/interpolating(_:)`` is what puts them on the line,
+    /// and what refuses to put them on a different one.
     ///
     /// **Untracked**, deliberately, and it is the same split ``TrailDraft``
     /// makes between a drag and its revision: this is read in an action —

@@ -5,11 +5,11 @@
 //  What a curated route's heights are written as: one on every point of the
 //  line, so the map can colour the route by steepness from end to end.
 //
-//  Stadia is asked about two hundred points at most. Written on those points
-//  alone, the heights drew the same chart, but every point between two of them
-//  broke the steepness colours: a route a little over the ceiling was
-//  coloured in scraps two or three points long, none fading into the next,
-//  and a route of twice the ceiling was not coloured at all.
+//  The elevation squares are read at two hundred points at most. Written on
+//  those points alone, the heights drew the same chart, but every point
+//  between two of them broke the steepness colours: a route a little over the
+//  ceiling was coloured in scraps two or three points long, none fading into
+//  the next, and a route of twice the ceiling was not coloured at all.
 //  ``CuratedElevationTests`` covers what is asked and what a refusal costs;
 //  this covers what the answer becomes.
 //
@@ -47,8 +47,8 @@ struct CuratedElevationFillTests {
         }
     }
 
-    /// Answers the way Stadia does — one height per point asked about, in
-    /// order — from a terrain a case can write down.
+    /// Answers the way the elevation squares do — one height per point asked
+    /// about, in order — from a terrain a case can write down.
     nonisolated private struct TerrainSource: CuratedElevationSourcing {
         let height: @Sendable (CLLocationCoordinate2D) -> Double
 

@@ -79,9 +79,9 @@ final class HikeElevationRequestTests {
         return shown
     }
 
-    /// The issue's steps: a subscriber's hike with no heights is open, its
-    /// request is out, and another device saves a different line with no
-    /// heights over it.
+    /// The issue's steps: a hike with no heights is open, its request is
+    /// out, and another device saves a different line with no heights over
+    /// it.
     @Test("a different line with no heights, saved while the first is asked about, is asked about for itself")
     func aNewLineIsAskedAboutAgain() async throws {
         let first = Self.heightless(along: 12.86)
