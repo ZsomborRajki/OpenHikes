@@ -199,13 +199,6 @@ struct TrailStopRowView: View {
         }
     }
 
-    static func role(of slot: TrailStopSlot, in draft: TrailDraft) -> TrailStopRole {
-        switch slot {
-        case .open(let role): role
-        case .point(let index, _): draft.role(ofWaypointAt: index)
-        }
-    }
-
     /// An open field is named by where it stands, not by which field it was
     /// made as: a drag can put either at the top — see ``TrailDraftView``.
     private func identifier(of slot: TrailStopSlot) -> String {
