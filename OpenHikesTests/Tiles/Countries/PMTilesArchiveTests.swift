@@ -3,7 +3,8 @@
 //  OpenHikesTests
 //
 //  A downloaded country read where it lies: a tile out of the root
-//  directory, one behind a leaf, none where the archive has none, and a
+//  directory, one behind a leaf, none where the archive has none, the leaf
+//  directories kept up to their limit with the oldest going first, and a
 //  damaged file refused when it is opened rather than drawn wrong.
 //
 
@@ -71,6 +72,39 @@ struct PMTilesArchiveTests {
         }
     }
 
+    /// One leaf more than the archive keeps, each read once in order, then
+    /// the first again. Every leaf directory is then blanked on disk, so a
+    /// tile still answers only where the archive kept its leaf, and a leaf
+    /// that went is read again from the blanked bytes, which hold nothing.
+    @Test("the leaf directory read first goes first, and is read again when it is asked for")
+    func evictsTheOldestLeaf() async throws {
+        let kept = PMTilesArchive.keptLeafDirectories
+        let (bytes, tiles) = Self.archive(ofLeaves: kept + 1)
+        try #require(tiles.count == kept + 1)
+
+        try await OfflineCountryFixture.withDirectory { directory in
+            let url = directory.appending(path: "leaves.pmtiles")
+            try bytes.write(to: url)
+            let archive = try PMTilesArchive(contentsOf: url)
+
+            // The last of these lets the first go, and the first, read
+            // again, lets the second go.
+            for tile in tiles + [tiles[0]] {
+                #expect(try archive.tile(z: tile.z, x: tile.x, y: tile.y) == Self.bytes(of: tile))
+            }
+
+            let file = try FileHandle(forWritingTo: url)
+            try file.seek(toOffset: archive.header.leafDirectoryOffset)
+            try file.write(contentsOf: Data(count: Int(archive.header.leafDirectoryLength)))
+            try file.close()
+
+            for tile in [tiles[0]] + tiles.dropFirst(2) {
+                #expect(try archive.tile(z: tile.z, x: tile.x, y: tile.y) == Self.bytes(of: tile))
+            }
+            #expect(try archive.tile(z: tiles[1].z, x: tiles[1].x, y: tiles[1].y) == nil)
+        }
+    }
+
     /// A download cut short, or a file overwritten under its name: the
     /// directories point past the end, which no read may follow.
     @Test("an archive cut short is refused when it is opened")
@@ -85,5 +119,50 @@ struct PMTilesArchiveTests {
 
             #expect(throws: PMTilesError.truncated) { try PMTilesArchive(contentsOf: url) }
         }
+    }
+
+    /// A tile's bytes in ``archive(ofLeaves:)``: its address.
+    private static func bytes(of tile: VectorTileAddress) -> Data {
+        Data("\(tile.z)/\(tile.x)/\(tile.y)".utf8)
+    }
+
+    /// An archive whose root points at `count` leaf directories, each
+    /// holding one tile of zoom 4, the first `count` of the zoom by id: as
+    /// many leaves as a writer would give hundreds of thousands of tiles,
+    /// in a few kilobytes.
+    private static func archive(ofLeaves count: Int) -> (bytes: Data, tiles: [VectorTileAddress]) {
+        let zoom = 4
+        let tiles = (0..<1 << zoom)
+            .flatMap { x in (0..<1 << zoom).map { y in VectorTileAddress(z: zoom, x: x, y: y) } }
+            .map { (id: PMTilesTileID.id(z: $0.z, x: $0.x, y: $0.y), address: $0) }
+            .sorted { $0.id < $1.id }
+            .prefix(count)
+        var data: [UInt8] = []
+        var leaves: [UInt8] = []
+        var pointers: [PMTilesEntry] = []
+        for tile in tiles {
+            let content = Array(Self.bytes(of: tile.address))
+            let entry = PMTilesEntry(
+                tileID: tile.id, offset: UInt64(data.count), length: UInt64(content.count), runLength: 1
+            )
+            let leaf = PMTilesDirectory.bytes(of: [entry])
+            pointers.append(
+                PMTilesEntry(tileID: tile.id, offset: UInt64(leaves.count), length: UInt64(leaf.count), runLength: 0)
+            )
+            leaves += leaf
+            data += content
+        }
+        let root = PMTilesDirectory.bytes(of: pointers)
+        var header = PMTilesHeader()
+        header.maximumZoom = UInt8(zoom)
+        header.tileType = 1
+        header.rootDirectoryOffset = UInt64(PMTilesHeader.byteCount)
+        header.rootDirectoryLength = UInt64(root.count)
+        header.metadataOffset = header.rootDirectoryOffset + header.rootDirectoryLength
+        header.leafDirectoryOffset = header.metadataOffset
+        header.leafDirectoryLength = UInt64(leaves.count)
+        header.tileDataOffset = header.leafDirectoryOffset + header.leafDirectoryLength
+        header.tileDataLength = UInt64(data.count)
+        return (Data(header.bytes + root + leaves + data), tiles.map(\.address))
     }
 }
