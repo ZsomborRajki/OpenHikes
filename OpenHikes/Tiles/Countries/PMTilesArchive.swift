@@ -9,8 +9,16 @@
 //  cache. The format is in `PMTilesFile.swift`.
 //
 //  Safe from any thread, because MapKit draws on several. A read holds the
-//  lock that guards the file handle and the leaf directories kept, which is
-//  microseconds beside the drawing it feeds.
+//  lock that guards the file handle and the leaf directories kept only while
+//  it finds the tile and copies its bytes out of the file, and unpacks them
+//  after letting go (#1713). A gzip tile takes far longer to unpack than to
+//  find, and the lock is not fair: a thread that lets it go takes it straight
+//  back. So with the unpack inside, a second drawing of the same country, or
+//  auto-save asking what the country covers, waited out every tile of a
+//  screen. Measured on a Mac with an archive of 256 KiB gzip tiles, eight
+//  threads read about seven times as many tiles a second with the unpack
+//  outside, and `contains` beside four drawing threads answered in about a
+//  microsecond rather than tens of milliseconds.
 //
 //  `Scripts/offline-countries.sh` compiles this file into its tool too, which
 //  reads every country back through it before the country is listed.
@@ -26,9 +34,14 @@ nonisolated final class PMTilesArchive: Sendable {
     /// The format's own limit on how deep leaf directories nest.
     static let maximumDirectoryDepth = 4
 
+    /// How a tile's bytes are unpacked once they are out of the file, given
+    /// the header's tile compression.
+    typealias TileUnpacking = @Sendable ([UInt8], UInt8) throws(PMTilesError) -> [UInt8]
+
     let header: PMTilesHeader
     private let fileSize: UInt64
     private let root: [PMTilesEntry]
+    private let unpackTile: TileUnpacking
     private let state: Mutex<State>
 
     private struct State {
@@ -38,7 +51,11 @@ nonisolated final class PMTilesArchive: Sendable {
     }
 
     /// Opens the archive at `url`, reading its header and root directory.
-    init(contentsOf url: URL) throws {
+    ///
+    /// - Parameter unpackTile: the format's gzip unless a suite holds a read
+    ///   part-way through its unpack, to see what the archive answers
+    ///   meanwhile.
+    init(contentsOf url: URL, unpackingTilesWith unpackTile: @escaping TileUnpacking = PMTilesGzip.unpacked) throws {
         let handle = try FileHandle(forReadingFrom: url)
         let size = try handle.seekToEnd()
         try handle.seek(toOffset: 0)
@@ -57,19 +74,25 @@ nonisolated final class PMTilesArchive: Sendable {
         }
         header = parsed
         fileSize = size
+        self.unpackTile = unpackTile
         root = try PMTilesDirectory.entries(
             from: PMTilesGzip.unpacked(rootBytes, compression: parsed.internalCompression)
         )
         state = Mutex(State(handle: handle))
     }
 
-    /// The tile's bytes, unpacked, or `nil` where the archive has none.
+    /// The tile's bytes, unpacked, or `nil` where the archive has none. Only
+    /// finding the tile and copying its bytes out of the file hold the lock.
     func tile(z: Int, x: Int, y: Int) throws(PMTilesError) -> Data? {
-        try state.withLock { state throws(PMTilesError) -> Data? in
+        // `nil` where the archive has no tile: stored bytes can be empty, so
+        // an empty answer would not say which.
+        // swiftlint:disable:next discouraged_optional_collection
+        let stored = try state.withLock { state throws(PMTilesError) -> [UInt8]? in
             guard let entry = try entry(z: z, x: x, y: y, in: &state) else { return nil }
-            let bytes = try bytes(at: header.tileDataOffset, entry, in: &state)
-            return Data(try PMTilesGzip.unpacked(bytes, compression: header.tileCompression))
+            return try bytes(at: header.tileDataOffset, entry, in: &state)
         }
+        guard let stored else { return nil }
+        return Data(try unpackTile(stored, header.tileCompression))
     }
 
     /// Whether the archive has a tile at this address, read from its
