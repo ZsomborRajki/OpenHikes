@@ -65,7 +65,8 @@
 //  In the app, the only context that saves a hike already in the store is the
 //  main context, and each caller hears its saves another way: its writes of
 //  a line move the revision that the selection's readers and the list watch,
-//  and the library's lines hear each of its saves (`ModelContext.didSave`).
+//  and the library's lines and *Totals* hear each of its saves
+//  (`ModelContext.didSave`, through `RowsSavedHere`).
 //  If the import's author ever changes, such a check finds nothing: a line
 //  received from another device is missed, and nothing traps.
 //

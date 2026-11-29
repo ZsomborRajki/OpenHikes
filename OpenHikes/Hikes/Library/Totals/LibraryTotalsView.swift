@@ -7,7 +7,9 @@
 //
 //  The sums are worked out when the screen opens, off the main actor, and not
 //  kept: a library changes by a hike at a time and re-summing one on open is
-//  cheaper than keeping a second copy of every figure in step with it.
+//  cheaper than keeping a second copy of every figure in step with it. While
+//  the screen is up they are worked out again whenever a hike or a walk they
+//  read is added, removed or saved, and for nothing else (``ShownTotals``).
 //
 //  A library that could not be read says so, with *Try Again*, rather than
 //  showing the zeroes an empty one would: nothing is summed from half a read.
@@ -22,12 +24,10 @@
 //
 
 import OpenHikesData
-import os
 import SwiftData
 import SwiftUI
 
 struct LibraryTotalsView: View {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "LibraryTotals")
     /// Above whatever stands in the figures' place: the wait, a failed read
     /// or an empty library.
     private static let noticeTopPadding: CGFloat = 40
@@ -38,9 +38,9 @@ struct LibraryTotalsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
-    @State private var totals: LibraryTotals?
-    @State private var couldNotRead = false
-    /// Bumped by *Try Again*, which re-runs the sum.
+    /// The figures, kept true to the library while the screen is up.
+    @State private var shown = ShownTotals()
+    /// Bumped by *Try Again*, which starts the follow, and its sum, again.
     @State private var attempt = 0
 
     private struct SumRequest: Hashable {
@@ -58,13 +58,13 @@ struct LibraryTotalsView: View {
     var body: some View {
         let request = SumRequest(attempt: attempt, calendar: calendar, timeZone: timeZone)
         ScrollView {
-            if let totals, totals.allTime.outings > 0 {
+            if let totals = shown.totals, totals.allTime.outings > 0 {
                 LibraryTotalsContent(totals: totals, onOpenHike: open)
                     .padding()
-            } else if totals != nil {
+            } else if shown.totals != nil {
                 LibraryTotalsEmpty()
                     .padding(.top, Self.noticeTopPadding)
-            } else if couldNotRead {
+            } else if shown.couldNotRead {
                 ContentUnavailableView {
                     Label("Couldn’t Add Up Your Hikes", systemImage: "exclamationmark.triangle")
                 } description: {
@@ -87,30 +87,7 @@ struct LibraryTotalsView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .task(id: request) { await sum(in: request.calendar) }
-    }
-
-    /// Replaces the figures with a fresh sum, or with the failure: figures
-    /// from an earlier read are not left up as if they were this one's.
-    private func sum(in calendar: Calendar) async {
-        couldNotRead = false
-        let date = Date.now
-        do {
-            let sum = try await LibraryTotalsSweep.totals(
-                from: modelContext.container,
-                asOf: date,
-                calendar: calendar
-            )
-            try Task.checkCancellation()
-            totals = sum
-        } catch {
-            guard !Task.isCancelled else { return }
-            Self.logger.error(
-                "The library could not be read for its totals: \(error.localizedDescription, privacy: .public)"
-            )
-            totals = nil
-            couldNotRead = true
-        }
+        .task(id: request) { await shown.follow(in: modelContext.container, calendar: request.calendar) }
     }
 
     /// The record's hike, fetched here where the context is, or nothing for
