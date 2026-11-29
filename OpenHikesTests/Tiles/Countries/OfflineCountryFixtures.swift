@@ -139,7 +139,14 @@ nonisolated enum OfflineCountryFixture {
 
     /// An archive holding `tiles`, each its own bytes, laid out as the tool
     /// lays one out: leaf directories once the root would pass its 16 KiB.
-    static func archive(_ tiles: [VectorTileAddress: Data], maximumZoom: Int, minimumZoom: Int = 0) -> Data {
+    /// `tileCompression` is only what the header says: the bytes go in as
+    /// they are given.
+    static func archive(
+        _ tiles: [VectorTileAddress: Data],
+        maximumZoom: Int,
+        minimumZoom: Int = 0,
+        tileCompression: PMTilesCompression = .uncompressed
+    ) -> Data {
         let sorted = tiles.map { (id: PMTilesTileID.id(z: $0.key.z, x: $0.key.x, y: $0.key.y), bytes: $0.value) }
             .sorted { $0.id < $1.id }
         var data = Data()
@@ -153,6 +160,7 @@ nonisolated enum OfflineCountryFixture {
         header.minimumZoom = UInt8(minimumZoom)
         header.maximumZoom = UInt8(maximumZoom)
         header.tileType = 1
+        header.tileCompression = tileCompression.rawValue
         let prefix = PMTilesLayout.prefix(
             header: header,
             entries: entries,
