@@ -21,7 +21,8 @@ import Synchronization
 
 nonisolated final class PMTilesArchive: Sendable {
     /// Leaf directories kept in memory. A country's are tens of kilobytes
-    /// each, and a screen of tiles needs a handful.
+    /// each, and a screen of tiles needs a handful. Once this many are kept,
+    /// the one read first goes for the next.
     static let keptLeafDirectories = 64
     /// The format's own limit on how deep leaf directories nest.
     static let maximumDirectoryDepth = 4
@@ -33,8 +34,35 @@ nonisolated final class PMTilesArchive: Sendable {
 
     private struct State {
         let handle: FileHandle
-        var leaves: [UInt64: [PMTilesEntry]] = [:]
-        var leafOrder: [UInt64] = []
+        var leaves = KeptLeaves()
+    }
+
+    /// The leaf directories read, by where each starts in the file, each
+    /// stamped with how many were read before it. One table holds both the
+    /// leaves and their order, so a miss writes one entry, and the leaf to
+    /// go is the one with the lowest stamp. Swift Collections'
+    /// `OrderedDictionary` would do the same, but the countries tool
+    /// compiles this file without packages.
+    private struct KeptLeaves {
+        private var leaves: [UInt64: (entries: [PMTilesEntry], stamp: Int)] = [:]
+        private var reads = 0
+
+        /// The leaf at `offset`, or `nil` where none is kept: a leaf can hold
+        /// no entries, so an empty answer would not say which.
+        subscript(offset: UInt64) -> [PMTilesEntry]? { // swiftlint:disable:this discouraged_optional_collection
+            leaves[offset]?.entries
+        }
+
+        /// Keeps `entries` as the leaf at `offset`, first letting the oldest
+        /// go when ``PMTilesArchive/keptLeafDirectories`` are kept already.
+        mutating func keep(_ entries: [PMTilesEntry], at offset: UInt64) {
+            if leaves.count >= PMTilesArchive.keptLeafDirectories,
+               let oldest = leaves.min(by: { $0.value.stamp < $1.value.stamp }) {
+                leaves[oldest.key] = nil
+            }
+            leaves[offset] = (entries, reads)
+            reads += 1
+        }
     }
 
     /// Opens the archive at `url`, reading its header and root directory.
@@ -105,11 +133,7 @@ nonisolated final class PMTilesArchive: Sendable {
         let entries = try PMTilesDirectory.entries(
             from: PMTilesGzip.unpacked(bytes, compression: header.internalCompression)
         )
-        state.leaves[offset] = entries
-        state.leafOrder.append(offset)
-        if state.leafOrder.count > Self.keptLeafDirectories {
-            state.leaves[state.leafOrder.removeFirst()] = nil
-        }
+        state.leaves.keep(entries, at: offset)
         return entries
     }
 
