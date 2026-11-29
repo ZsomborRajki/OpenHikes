@@ -9,7 +9,8 @@
 //  holds a year against a year by their averages, since half a year of
 //  steps a day and a whole one compare. A year of hiking is a sum, and a
 //  sum in March against a whole year says only that it is March. So last
-//  year is cut at this day (``LibraryTotals/lastYearByNow``), and the two
+//  year is cut at this day (``LibraryTotals/lastYearByNow``), as this year
+//  is at the moment it is summed (``LibraryTotals/thisYear``), and the two
 //  figures are what was walked by the same day of each.
 //
 //  A value, so that what the sentence claims is asserted without a screen:
@@ -33,6 +34,7 @@ nonisolated struct TotalsDistanceHighlight: Equatable, Sendable {
     static let levelTolerance = 0.05
 
     let standing: Standing
+    /// This year so far: nothing dated after the moment it was summed at.
     let thisYearMeters: Double
     /// By this day last year.
     let lastYearMeters: Double

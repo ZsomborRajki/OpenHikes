@@ -254,7 +254,7 @@ final class WalkOrRecordTests {
 
         let recording = try await hikeRecorder.stop()
 
-        let library = try await LibraryTotalsSweep.outings(from: container)
+        let library = try await LibraryTotalsSweep.outings(from: container, asOf: clock.now)
         #expect(library.outings.map(\.hikeID) == [recording.id])
         #expect(library.outings.allSatisfy { !$0.isWalk })
 
@@ -264,7 +264,7 @@ final class WalkOrRecordTests {
         // that holds its ground still takes it out.
         walked.replaceRoute(with: Array(walked.route[14...19]))
         try context.save()
-        let trimmed = try await LibraryTotalsSweep.outings(from: container)
+        let trimmed = try await LibraryTotalsSweep.outings(from: container, asOf: clock.now)
         #expect(trimmed.outings.map(\.hikeID) == [recording.id])
     }
 

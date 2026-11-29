@@ -72,8 +72,11 @@ struct LibraryTotalsTests {
         )
     }
 
+    /// Summed on the last day of 2026, by which every outing here has been
+    /// walked: one dated after the moment is in no figure
+    /// (`LibraryTotalsAsOfTests`).
     private static func totals(_ hikes: [LibraryHikeFacts], _ walks: [LibraryWalkFacts] = []) -> LibraryTotals {
-        LibraryTotals(hikes: hikes, walks: walks, asOf: date(2026, 6), calendar: calendar)
+        LibraryTotals(hikes: hikes, walks: walks, asOf: date(2026, 12, 31), calendar: calendar)
     }
 
     // MARK: What counts as walked

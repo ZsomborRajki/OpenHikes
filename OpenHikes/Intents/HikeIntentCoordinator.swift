@@ -437,7 +437,9 @@ extension HikeIntentCoordinator {
     /// by the trail. The newest row read a plan's saved length back as "your
     /// last hike", and passed over the walk the hiker had just come home
     /// from. The latest is the one that started last, which is the date
-    /// ``LibraryTotals`` places an outing by.
+    /// ``LibraryTotals`` places an outing by, and only among those begun by
+    /// now: a timed file whose stamps lie ahead has not been walked yet, and
+    /// is passed over until it has (#1703).
     ///
     /// A recording still being walked is not one — the sweep leaves drafts
     /// out — and a hike asked about by name is ``finishedHike(withID:)``'s,
@@ -475,7 +477,8 @@ extension HikeIntentCoordinator {
     }
 
     /// The outings *Totals* counts, placed by their own dates, between
-    /// `start` and `end` (#751).
+    /// `start` and `end` (#751), and begun by now: today asked in the
+    /// morning leaves out an outing stamped for this evening (#1703).
     ///
     /// Not a fetch of the `Hike`s dated in the interval: a trail drawn or
     /// saved today has not been walked, and a walk today along a trail saved
@@ -506,12 +509,13 @@ extension HikeIntentCoordinator {
     }
 
     /// The whole library as ``LibraryTotalsSweep`` reads and counts it, off
-    /// the main actor, for the two questions about what has been walked.
+    /// the main actor, for the two questions about what has been walked:
+    /// every hike, and the outings walked by the injected clock's now.
     private func readLibrary() async throws(HikeIntentFailure) -> (
         hikes: [LibraryHikeFacts], outings: [LibraryOuting]
     ) {
         do {
-            return try await LibraryTotalsSweep.outings(from: container, using: libraryReads)
+            return try await LibraryTotalsSweep.outings(from: container, asOf: clock(), using: libraryReads)
         } catch {
             // As in `fetch(_:)`: logged, not carried, because the failure is
             // read out loud.

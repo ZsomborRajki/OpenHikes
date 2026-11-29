@@ -140,6 +140,25 @@ final class HikeIntentTotalsTests {
         #expect(totals.distance.value == 1500)
     }
 
+    /// Asked at noon (#1703): a timed GPX stamped for this evening, and a
+    /// walk set to begin in an hour, have not been walked yet.
+    @Test("what begins at the moment asked counts, and what begins later today does not")
+    func laterTodayIsNotCountedYet() async throws {
+        try insertHike(distanceMeters: 4000, clock: (now.addingTimeInterval(-3600), now.addingTimeInterval(-600)))
+        try insertHike(distanceMeters: 1000, clock: (now, now.addingTimeInterval(600)))
+        let tonight = now.addingTimeInterval(5 * 3600)
+        try insertHike(distanceMeters: 20_000, clock: (tonight, tonight.addingTimeInterval(3 * 3600)))
+        let trail = try insertHike(distanceMeters: 6000, clock: nil, date: midnight.addingTimeInterval(-90 * 24 * 3600))
+        try insertWalk(
+            on: trail, from: now.addingTimeInterval(3600), to: now.addingTimeInterval(7200), coveredMeters: 3000
+        )
+
+        let totals = try await coordinator().totalsForToday()
+
+        #expect(totals.hikeCount == 2)
+        #expect(totals.distance.value == 5000)
+    }
+
     @Test("Siri and the Totals screen count the same outings")
     func agreesWithLibraryTotals() async throws {
         let trail = try insertHike(distanceMeters: 6000, clock: nil)
@@ -149,7 +168,7 @@ final class HikeIntentTotalsTests {
 
         let totals = try await coordinator().totalsForToday()
         let library = try await LibraryTotalsSweep.read(from: container)
-        let screen = LibraryTotals.Figures(LibraryTotals.outings(hikes: library.hikes, walks: library.walks))
+        let screen = LibraryTotals.Figures(LibraryTotals.outings(hikes: library.hikes, walks: library.walks, asOf: now))
 
         #expect(totals.hikeCount == screen.outings)
         #expect(totals.distance.value == screen.distanceMeters)
