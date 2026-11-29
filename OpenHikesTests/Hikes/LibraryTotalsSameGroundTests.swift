@@ -72,6 +72,7 @@ struct LibraryTotalsSameGroundTests {
             walkedMeters: 7000,
             activeSeconds: TimeInterval((end - start) * 60),
             climbMeters: 400,
+            highestMeters: 1200,
             isRecordingsOwn: false,
             trailHasChanged: false,
             footprint: footprint

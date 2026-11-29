@@ -70,11 +70,14 @@
 //
 //  A record is one outing, not one trail: the longest is the furthest anyone
 //  walked in one go, so a thirty-kilometre trail walked for two is a
-//  two-kilometre record. Only the highest is the trail's, because coverage
-//  says how far a walk went and not whether it reached the top.
+//  two-kilometre record, and the highest is the highest a walk's own
+//  stretches reached, so two kilometres along the foot of a trail are not
+//  its summit (#1720). A walk is credited with the heights of the points on
+//  its stretches and none between two of them, as its climb is, so one
+//  whose stretches hold no height is never the highest.
 //
-//  Both figures a walk takes from its trail — the climb along its stretches
-//  and the highest point — are read off the line the trail draws now, and
+//  Both figures a walk takes from its trail — the climb and the highest point
+//  along its stretches — are read off the line the trail draws now, and
 //  the stretches are metres along the line the walk was walked on. *Edit
 //  Route* keeps the walks along a drawn trail as history and redraws the
 //  line under them, here or on the other device, and nothing kept the
@@ -159,6 +162,11 @@ nonisolated struct LibraryOuting: Equatable, Sendable {
     /// `nil` for a walk along a line its trail has been redrawn from since,
     /// whose climb nothing kept.
     let climbMeters: Double?
+    /// The highest it reached, which *Highest* is chosen by: a clocked hike's
+    /// highest point, and the highest on the stretches a walk covered, never
+    /// its trail's. `nil` where that is not known: no height there, or a walk
+    /// along a line its trail has been redrawn from since.
+    let highestMeters: Double?
     let movingSeconds: TimeInterval
     /// One walk along a saved trail rather than a clocked hike: the trail is
     /// what it is called, and its time is its own ``movingSeconds`` rather
@@ -174,6 +182,7 @@ nonisolated struct LibraryRecordCandidate: Equatable, Sendable {
     /// The outing's ``LibraryOuting/walkedMeters``.
     let walkedMeters: Double
     let climbMeters: Double?
+    /// The outing's ``LibraryOuting/highestMeters``.
     let highestMeters: Double?
 
     /// What *Steepest* is chosen by: the climb over the length walked, not
@@ -223,6 +232,11 @@ nonisolated struct LibraryWalkFacts: Equatable, Sendable {
     /// heights, and not read when ``trailHasChanged``, since the stretches
     /// are metres along another line.
     let climbMeters: Double
+    /// The highest height on the stretches it covered, along the line the
+    /// trail draws now; `nil`, which is never the highest, when no point on
+    /// them has one, and not read when ``trailHasChanged``, as
+    /// ``climbMeters`` is not.
+    var highestMeters: Double?
     let isRecordingsOwn: Bool
     /// The trail has been redrawn since this walk: the route's revision is not
     /// the one the walk was measured along, or the walk names none — the test
@@ -372,16 +386,13 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
         let byID = Self.byID(hikes)
         let candidates = outings.compactMap { outing -> LibraryRecordCandidate? in
             guard let hike = byID[outing.hikeID] else { return nil }
-            // An outing with no climb was along a line its trail has been
-            // redrawn from since, so the trail's highest point is the new
-            // line's and says nothing about where that walk went.
             return LibraryRecordCandidate(
                 hikeID: hike.hikeID,
                 title: hike.title,
                 distanceMeters: outing.distanceMeters,
                 walkedMeters: outing.walkedMeters,
                 climbMeters: hike.climbMeters == nil ? nil : outing.climbMeters,
-                highestMeters: outing.climbMeters == nil ? nil : hike.highestMeters
+                highestMeters: outing.highestMeters
             )
         }
         longest = candidates.max { $0.distanceMeters < $1.distanceMeters }
@@ -475,6 +486,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
                 distanceMeters: hike.distanceMeters,
                 walkedMeters: hike.distanceMeters,
                 climbMeters: hike.climbMeters ?? 0,
+                highestMeters: hike.highestMeters,
                 movingSeconds: hike.movingSeconds ?? 0,
                 isWalk: false
             )
@@ -489,6 +501,8 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
                 distanceMeters: walk.coveredMeters * share,
                 walkedMeters: walk.walkedMeters * share,
                 climbMeters: walk.trailHasChanged ? nil : walk.climbMeters * share,
+                // Reached or not, whatever share of its hours a clock took.
+                highestMeters: walk.trailHasChanged ? nil : walk.highestMeters,
                 movingSeconds: walk.activeSeconds * share,
                 isWalk: true
             )
@@ -661,9 +675,9 @@ nonisolated enum LibraryTotalsSweep {
         return (library.hikes, LibraryTotals.outings(hikes: library.hikes, walks: library.walks, asOf: date))
     }
 
-    /// `walks` as values, each climbed, and placed, along the line its trail
-    /// draws now when that is the line it was walked on — see the file
-    /// header.
+    /// `walks` as values, each climbed, measured at its highest and placed,
+    /// along the line its trail draws now when that is the line it was
+    /// walked on — see the file header.
     ///
     /// A trail's profile, and its line in blocks (``LibraryFootprint/Line``),
     /// are built once, on its first walk that needs them, and never for a
@@ -680,6 +694,7 @@ nonisolated enum LibraryTotalsSweep {
             let isRecordingsOwn = walk.endReason == .recorded
             let trailHasChanged = revisions[walk.hikeID].map { !walk.isAlong(revision: $0) } ?? false
             var climb = 0.0
+            var highest: Double?
             var footprint: LibraryFootprint?
             if !isRecordingsOwn, !trailHasChanged, let route = routes[walk.hikeID] {
                 let line = lines[walk.hikeID] ?? {
@@ -687,8 +702,10 @@ nonisolated enum LibraryTotalsSweep {
                     return (profile, LibraryFootprint.Line(profile))
                 }()
                 lines[walk.hikeID] = line
+                let ranges = coverage.ranges
                 climb = line.profile.climb(walking: coverage)?.gainMeters ?? 0
-                footprint = line.ground.footprint(covering: coverage.ranges)
+                highest = Self.highestMeters(of: route, along: line.profile, over: ranges)
+                footprint = line.ground.footprint(covering: ranges)
             }
             return LibraryWalkFacts(
                 hikeID: walk.hikeID,
@@ -698,10 +715,48 @@ nonisolated enum LibraryTotalsSweep {
                 walkedMeters: coverage.walkedMeters,
                 activeSeconds: walk.activeSeconds,
                 climbMeters: climb,
+                highestMeters: highest,
                 isRecordingsOwn: isRecordingsOwn,
                 trailHasChanged: trailHasChanged,
                 footprint: footprint
             )
         }
+    }
+
+    /// The highest height `route` has on `stretches`, metres along it as
+    /// `profile`, built from it, measures them; `nil` when no point on them
+    /// has one.
+    ///
+    /// A point's height, never one between two points, as a stretch's climb
+    /// takes none of a step it cuts (``RouteProfile/climb(from:to:)``): a
+    /// record is a height the walk passed. And only the points of the line
+    /// ``RouteProfile/stretches(covering:)`` draws for the walk. At a pause
+    /// the point the line stopped on and the one it resumed on stand at one
+    /// distance, and a stretch that ends there reached the first of them,
+    /// one that begins there the second. Taking both put a walk to where its
+    /// trail was paused at the height it resumed at, a drive away.
+    private static func highestMeters(
+        of route: [RouteCoordinate],
+        along profile: RouteProfile,
+        over stretches: [ClosedRange<Double>]
+    ) -> Double? {
+        // One distance a route point, in the route's order.
+        let distances = profile.distances
+        var highest: Double?
+        for stretch in stretches {
+            // A stretch stored on a longer axis stops where the line does.
+            let end = min(stretch.upperBound, profile.totalDistanceMeters)
+            let past = distances.partitioningIndex { $0 > stretch.lowerBound }
+            let first = past > 0 && distances[past - 1] == stretch.lowerBound ? past - 1 : past
+            let reached = distances.partitioningIndex { $0 >= end }
+            let last = reached < distances.count && distances[reached] == end ? reached : reached - 1
+            guard first <= last else { continue }
+            for index in first...last {
+                if let height = route[index].elevation, height.isFinite {
+                    highest = max(highest ?? height, height)
+                }
+            }
+        }
+        return highest
     }
 }

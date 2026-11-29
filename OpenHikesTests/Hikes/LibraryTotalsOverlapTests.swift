@@ -51,6 +51,7 @@ struct LibraryTotalsOverlapTests {
             walkedMeters: 7000,
             activeSeconds: TimeInterval(max(0, end - start) * 60),
             climbMeters: 400,
+            highestMeters: 1200,
             isRecordingsOwn: false,
             trailHasChanged: false
         )
@@ -199,6 +200,7 @@ struct LibraryTotalsOverlapTests {
                 distanceMeters: hike.distanceMeters,
                 walkedMeters: hike.distanceMeters,
                 climbMeters: hike.climbMeters ?? 0,
+                highestMeters: hike.highestMeters,
                 movingSeconds: hike.movingSeconds ?? 0,
                 isWalk: false
             )
@@ -213,6 +215,7 @@ struct LibraryTotalsOverlapTests {
                 distanceMeters: walk.coveredMeters * share,
                 walkedMeters: walk.walkedMeters * share,
                 climbMeters: walk.trailHasChanged ? nil : walk.climbMeters * share,
+                highestMeters: walk.trailHasChanged ? nil : walk.highestMeters,
                 movingSeconds: walk.activeSeconds * share,
                 isWalk: true
             )
