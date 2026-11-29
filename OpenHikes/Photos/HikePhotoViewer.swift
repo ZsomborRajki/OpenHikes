@@ -84,6 +84,9 @@ struct HikePhotoViewer: View {
     /// belongs to the synced hike, so deleting it affects every synced device
     /// even when this one has no file. Any local OpenHikes copy goes with it.
     @State private var showDeleteConfirmation = false
+    /// Up when the store refused that Delete. The photograph is back on
+    /// screen under it, so deleting again is the retry.
+    @State private var isShowingDeletionRefusal = false
 
     /// The photographs whose files are on this device, as the pages that drew
     /// them found out.
@@ -186,6 +189,7 @@ struct HikePhotoViewer: View {
                 """
             )
         }
+        .photoDeletionRefusalAlert(isPresented: $isShowingDeletionRefusal)
     }
 
     // MARK: - Pages
@@ -406,16 +410,19 @@ struct HikePhotoViewer: View {
         }
     }
 
+    /// Takes the photograph out of the hike, and moves the gallery to where
+    /// the answer leaves it: beside it once it has gone, and on it still when
+    /// the store refused — see ``PhotoViewerDeletion``.
     private func delete(_ photo: HikePhoto) {
-        // Step off the photo first: removing the one the scroll view is
-        // resting on leaves `scrollPosition` pointing at an id that no longer
-        // exists, and the view stays blank until something else moves it.
-        let photos = ordering.photos(of: hike)
-        let currentIndex = ordering.index(of: currentID)
-        let successor = destination(from: currentIndex, by: 1, in: photos)
-            ?? destination(from: currentIndex, by: -1, in: photos)
-        currentID = successor.map { photos[$0].id }
-        HikePhotoImport.remove(photo, from: hike, store: store)
+        let deletion = PhotoViewerDeletion.delete(
+            photo,
+            from: hike,
+            among: ordering.photos(of: hike),
+            store: store,
+            save: PhotoViewerDeletion.save
+        )
+        currentID = deletion.page
+        if deletion.isRefused { isShowingDeletionRefusal = true }
     }
 }
 

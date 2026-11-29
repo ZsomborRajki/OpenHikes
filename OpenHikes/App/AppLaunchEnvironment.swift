@@ -57,6 +57,7 @@ nonisolated enum AppLaunchEnvironment {
         let refusesTrailPhotoCopy: Bool
         let refusesPublicationReset: Bool
         let refusesHikeDeletion: Bool
+        let refusesPhotoDeletion: Bool
         let losesImportSelection: Bool
         let stubsWeather: Bool
         let grantsPaidMaps: Bool
@@ -110,6 +111,7 @@ nonisolated enum AppLaunchEnvironment {
             refusesTrailPhotoCopy = false
             refusesPublicationReset = false
             refusesHikeDeletion = false
+            refusesPhotoDeletion = false
             losesImportSelection = false
             stubsWeather = false
             grantsPaidMaps = false
@@ -139,8 +141,8 @@ nonisolated enum AppLaunchEnvironment {
         private static let refuseTrailPhotoCopyArgument = "--ui-test-refuse-trail-photo-copy"
         private static let refusePublicationResetArgument = "--ui-test-refuse-publication-reset"
         private static let refuseHikeDeletionArgument = "--ui-test-refuse-hike-deletion"
-        private static let loseImportSelectionArgument =
-            "--ui-test-lose-import-selection"
+        private static let refusePhotoDeletionArgument = "--ui-test-refuse-photo-deletion"
+        private static let loseImportSelectionArgument = "--ui-test-lose-import-selection"
         private static let stubWeatherArgument = "--ui-test-weather"
         private static let entitledArgument = "--ui-test-entitled"
         private static let liveMakerArgument = "--ui-test-live-maker"
@@ -217,6 +219,7 @@ nonisolated enum AppLaunchEnvironment {
             refusesTrailPhotoCopy = isUITesting && arguments.contains(Self.refuseTrailPhotoCopyArgument)
             refusesPublicationReset = isUITesting && arguments.contains(Self.refusePublicationResetArgument)
             refusesHikeDeletion = isUITesting && arguments.contains(Self.refuseHikeDeletionArgument)
+            refusesPhotoDeletion = isUITesting && arguments.contains(Self.refusePhotoDeletionArgument)
             losesImportSelection = isUITesting && arguments.contains(Self.loseImportSelectionArgument)
             stubsWeather = isUITesting && arguments.contains(Self.stubWeatherArgument)
             grantsPaidMaps = isUITesting && arguments.contains(Self.entitledArgument)
@@ -330,8 +333,7 @@ nonisolated enum AppLaunchEnvironment {
         isHostingTests ? .hostedTests : .production
         #endif
     }()
-    private static let uiTestingDefaultsSuite =
-        "tappium.com.OpenHikes.UITesting"
+    private static let uiTestingDefaultsSuite = "tappium.com.OpenHikes.UITesting"
 
     /// Whether this process was launched to host a test bundle.
     ///
@@ -341,16 +343,14 @@ nonisolated enum AppLaunchEnvironment {
     /// recording journal) therefore lands underneath suites whose whole
     /// subject is that state. It's a race no test can win, so the writers
     /// stay behind this flag.
-    static let isHostingTests =
-        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    static let isHostingTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// UI tests run in a separate runner, so the app process does not carry
     /// `XCTestConfigurationFilePath`; the launch argument is its explicit flag.
     static let isUITesting = configuration.isUITesting
 
     static let isRunningTests = isHostingTests || isUITesting
-    static let startsWithExpandedSheet =
-        configuration.startsWithExpandedSheet
+    static let startsWithExpandedSheet = configuration.startsWithExpandedSheet
     /// Whether this launch should drive the real Core Location stack.
     ///
     /// False for a hosted test launch and for any UI-test launch that did not
@@ -361,12 +361,10 @@ nonisolated enum AppLaunchEnvironment {
     /// itself from `UserDefaults` in its own `init`, with nobody calling
     /// anything.
     static let usesLiveLocation = configuration.usesLiveLocation
-    static let importedGPXFixtureName =
-        configuration.importedGPXFixtureName
+    static let importedGPXFixtureName = configuration.importedGPXFixtureName
     /// Name of the bundled trail graph UI automation records against, so a
     /// review section does not depend on reaching Overpass.
-    static let trailGraphFixtureName =
-        configuration.trailGraphFixtureName
+    static let trailGraphFixtureName = configuration.trailGraphFixtureName
 
     /// Which stand-in public database this launch asked for, or `nil` for
     /// every launch that did not — which is all of them but the scenarios that
@@ -481,6 +479,11 @@ nonisolated enum AppLaunchEnvironment {
     /// reach the alert that says the hike is still there, without depending
     /// on an actual disk fault.
     static let refusesHikeDeletion = configuration.refusesHikeDeletion
+
+    /// Refuses the save the photo gallery's *Delete* makes, so automation can
+    /// reach the alert that says the photo is still there — see
+    /// ``PhotoViewerDeletion``.
+    static let refusesPhotoDeletion = configuration.refusesPhotoDeletion
 
     /// Whether an import should give up the selection it would otherwise
     /// take.
