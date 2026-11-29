@@ -83,6 +83,39 @@ struct VectorTileAreaEdgeTilingTests {
         #expect(stretches(of: ring) == [ring + [CGPoint(x: 50, y: 50)]])
     }
 
+    /// Half a pixel either side of a line of the cut is the arithmetic's
+    /// error, and a side whose ends are both that near lies along it; a side
+    /// with an end any further off is an edge.
+    @Test("a side half a pixel off the cut lies along it, and one just past that is an edge")
+    func cutToleranceIsInclusive() {
+        // The corner ring, with its side up the cut's left running from
+        // `bottom` to `top` either side of x = -16.
+        func corner(bottom: CGFloat, top: CGFloat) -> [CGPoint] {
+            [CGPoint(x: top, y: -16), CGPoint(x: 100, y: -16), CGPoint(x: 100, y: 100), CGPoint(x: bottom, y: 100)]
+        }
+        func leftSideIsCut(_ ring: [CGPoint]) -> Bool {
+            stretches(of: ring) == [Array(ring[1...3])]
+        }
+
+        #expect(leftSideIsCut(corner(bottom: -15.5, top: -16.5)))
+        #expect(leftSideIsCut(corner(bottom: -16.5, top: -15.5)))
+        #expect(!leftSideIsCut(corner(bottom: -15.5, top: CGFloat(-16.5).nextDown)))
+        #expect(!leftSideIsCut(corner(bottom: CGFloat(-15.5).nextUp, top: -16.5)))
+    }
+
+    /// `isApproximatelyEqual` calls two equal infinities equal, so a side at
+    /// infinity would lie along a cut that runs out to the same infinity.
+    /// An end that is not finite is on none of the cut's lines.
+    @Test("a side whose ends are not finite never lies along the cut, even an infinite one")
+    func infiniteSideIsNoCut() throws {
+        let far = CGFloat.infinity
+        let open = CGRect(x: -16, y: -16, width: far, height: side + 32)
+        let ring = [CGPoint(x: 50, y: 50), CGPoint(x: far, y: 50), CGPoint(x: far, y: 100), CGPoint(x: 50, y: 100)]
+
+        try #require(open.maxX == far)
+        #expect(VectorTileLineLabels.stretches(of: ring, cutAlong: open, within: 0.5) == [ring + [ring[0]]])
+    }
+
     // MARK: The world's grid
 
     /// A straight edge 45 degrees across the grid crosses a line down it and
