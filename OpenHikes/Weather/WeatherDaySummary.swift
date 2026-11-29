@@ -30,7 +30,7 @@
 //  therefore lives in the one file that already speaks WeatherKit rather than
 //  here.
 //
-//  ## What a day row deliberately does not carry
+//  ## What a day row deliberately does not draw
 //
 //  Sunrise and sunset, which are the obvious things to want here and are the
 //  reason to say so. Above the Arctic Circle a day has neither — see
@@ -40,6 +40,14 @@
 //  and some do not reads as missing data rather than as the midnight sun.
 //  Today's light already has a section of its own that makes the distinction
 //  properly. Anything added here later inherits that requirement.
+//
+//  A day *carries* its sun all the same, for that section. A reading
+//  outlives the day it was taken on — nothing in ``WeatherManager`` expires,
+//  and a refresh can fail — and the sheet calls the day *Today* that is in
+//  progress when it is drawn (``WeatherToday``). The light it draws has to be
+//  that day's, and the reading's own ``WeatherSnapshot/daylight`` is the day
+//  it was taken on: drawn at ten past midnight, last evening's sunset under a
+//  *Today* row for the new day.
 //
 
 import Foundation
@@ -62,10 +70,50 @@ nonisolated struct WeatherDaySummary: Equatable, Sendable, Identifiable {
     /// figure only for some days makes a dry day and an unreported one look
     /// the same, and the *drawing* decision belongs to the sheet.
     let precipitationChance: Double
+    /// The day's sun, which the strip does not draw — see this file's header.
+    /// `nil` where the sun does not rise or set that day, as in
+    /// ``WeatherDaylight``.
+    let sunrise: Date?
+    let sunset: Date?
+    let civilDusk: Date?
+
+    /// The sun defaults to none, which is what a suite or a fixture that is
+    /// not about the light means by leaving it out. The mapping and the
+    /// stored blob always say.
+    init(
+        date: Date,
+        symbolName: String,
+        highTemperature: Measurement<UnitTemperature>,
+        lowTemperature: Measurement<UnitTemperature>,
+        precipitationChance: Double,
+        sunrise: Date? = nil,
+        sunset: Date? = nil,
+        civilDusk: Date? = nil
+    ) {
+        self.date = date
+        self.symbolName = symbolName
+        self.highTemperature = highTemperature
+        self.lowTemperature = lowTemperature
+        self.precipitationChance = precipitationChance
+        self.sunrise = sunrise
+        self.sunset = sunset
+        self.civilDusk = civilDusk
+    }
 
     /// Identity is the day itself. Two summaries for the same day are the same
     /// row, which is what a re-fetch during the same day produces.
     var id: Date { date }
+
+    /// The day's light and range, as the *Daylight* card draws a day.
+    var daylight: WeatherDaylight {
+        WeatherDaylight(
+            sunrise: sunrise,
+            sunset: sunset,
+            civilDusk: civilDusk,
+            highTemperature: highTemperature,
+            lowTemperature: lowTemperature
+        )
+    }
 }
 
 extension WeatherDaySummary {
@@ -204,11 +252,17 @@ extension WeatherDaySummary {
     /// screen — the high climbs and falls, and exactly one day is wet — so a
     /// row wired to the wrong value shows it rather than rendering a plausible
     /// forecast.
+    ///
+    /// Each day's sun is the fixture's own light a whole day on per row, so
+    /// the *Daylight* card, which draws the first, draws what
+    /// ``WeatherDaylight/uiTestFixture`` promises.
     static var previewWeek: [Self] {
         let start = Date.now
+        let light = WeatherDaylight.uiTestFixture
         return (0..<WeatherDailyPolicy.horizon).map { offset in
-            Self(
-                date: start.addingTimeInterval(Double(offset) * Preview.daySeconds),
+            let later = Double(offset) * Preview.daySeconds
+            return Self(
+                date: start.addingTimeInterval(later),
                 symbolName: offset == Preview.wetDay ? "cloud.rain.fill" : "cloud.sun.fill",
                 highTemperature: Measurement(
                     value: Preview.highCelsius(onDay: offset),
@@ -218,7 +272,10 @@ extension WeatherDaySummary {
                     value: Preview.highCelsius(onDay: offset) - Preview.swingCelsius,
                     unit: UnitTemperature.celsius
                 ),
-                precipitationChance: offset == Preview.wetDay ? Preview.wetChance : 0
+                precipitationChance: offset == Preview.wetDay ? Preview.wetChance : 0,
+                sunrise: light.sunrise?.addingTimeInterval(later),
+                sunset: light.sunset?.addingTimeInterval(later),
+                civilDusk: light.civilDusk?.addingTimeInterval(later)
             )
         }
     }

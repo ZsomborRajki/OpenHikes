@@ -37,10 +37,14 @@ struct WeatherDailyForecastTests {
     /// is why that one asks a `Calendar`.
     private let daySeconds: TimeInterval = 86_400
 
+    /// `count` days from `start`, the third of them under the midnight sun:
+    /// no sunrise, no sunset and no dusk.
     private func days(_ count: Int, from start: Date) -> [WeatherDaySummary] {
         (0..<count).map { offset in
-            WeatherDaySummary(
-                date: start.addingTimeInterval(Double(offset) * daySeconds),
+            let date = start.addingTimeInterval(Double(offset) * daySeconds)
+            let isPolar = offset == 2
+            return WeatherDaySummary(
+                date: date,
                 symbolName: "cloud.sun.fill",
                 highTemperature: Measurement(
                     value: Double(offset) + 10,
@@ -50,7 +54,10 @@ struct WeatherDailyForecastTests {
                     value: Double(offset),
                     unit: UnitTemperature.celsius
                 ),
-                precipitationChance: offset == 1 ? 0.6 : 0
+                precipitationChance: offset == 1 ? 0.6 : 0,
+                sunrise: isPolar ? nil : date.addingTimeInterval(7 * 3600),
+                sunset: isPolar ? nil : date.addingTimeInterval(16 * 3600),
+                civilDusk: isPolar ? nil : date.addingTimeInterval(16.5 * 3600)
             )
         }
     }
@@ -126,6 +133,10 @@ struct WeatherDailyForecastTests {
         #expect(stored.map(\.date) == week.map(\.date))
         #expect(stored.map(\.symbolName) == week.map(\.symbolName))
         #expect(stored.map(\.precipitationChance) == week.map(\.precipitationChance))
+        #expect(stored.map(\.sunrise) == week.map(\.sunrise))
+        #expect(stored.map(\.sunset) == week.map(\.sunset))
+        #expect(stored.map(\.civilDusk) == week.map(\.civilDusk))
+        #expect(stored.contains { !$0.daylight.hasDaylightTimes }, "a day with no sun comes back with none")
     }
 
     /// A provider that genuinely had no daily data for the point stored an
@@ -162,6 +173,30 @@ struct WeatherDailyForecastTests {
         )
         #expect(object["days"] != nil, "the field being removed has to have been there")
         object.removeValue(forKey: "days")
+        defaults.set(
+            try JSONSerialization.data(withJSONObject: object),
+            forKey: SettingsKey.lastWeatherReading
+        )
+
+        #expect(WeatherReadingStore(defaults: defaults).load() == nil)
+    }
+
+    /// The same policy for each day's sun. The build before #1714 stored
+    /// days without it, and every one of them restored would be a day under
+    /// the midnight sun. Dropped, the reading is fetched again, and the
+    /// *Daylight* card has a day's own light to draw.
+    @Test("a reading stored before its days carried their sun is dropped, not patched")
+    func aBlobWithNoSunIsDiscarded() throws {
+        let defaults = try makeDefaults()
+        WeatherReadingStore(defaults: defaults)
+            .save(snapshot: snapshot(days: days(3, from: capturedAt)), subject: .me(anywhere))
+        let written = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
+        var object = try #require(
+            JSONSerialization.jsonObject(with: written) as? [String: Any]
+        )
+        let stored = try #require(object["days"] as? [[String: Any]])
+        #expect(stored.allSatisfy { $0["sun"] != nil }, "the field being removed has to have been there")
+        object["days"] = stored.map { day in day.filter { $0.key != "sun" } }
         defaults.set(
             try JSONSerialization.data(withJSONObject: object),
             forKey: SettingsKey.lastWeatherReading
@@ -291,6 +326,10 @@ struct WeatherDailyForecastTests {
     func fixtureWeekBeginsToday() throws {
         let first = try #require(WeatherDaySummary.previewWeek.first)
         #expect(Calendar.autoupdatingCurrent.isDateInToday(first.date))
+        #expect(
+            first.daylight.remainingLight(asOf: .now) != nil,
+            "the Daylight card draws the first day's light, with some of it left"
+        )
     }
     #endif
 }

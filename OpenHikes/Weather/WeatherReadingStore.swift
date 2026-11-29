@@ -191,6 +191,12 @@ final class WeatherReadingStore {
             var highCelsius: Double
             var lowCelsius: Double
             var precipitationChance: Double
+            /// Non-optional for the reason ``Payload/days`` is. A blob
+            /// written before days carried their sun has no `sun` key, and
+            /// restored it would say that no day of the week has a sunrise:
+            /// the midnight sun, which no response said. It fails to decode
+            /// instead and is replaced by the next fetch.
+            var sun: Sun
 
             var restored: WeatherDaySummary {
                 WeatherDaySummary(
@@ -204,7 +210,10 @@ final class WeatherReadingStore {
                         value: lowCelsius,
                         unit: UnitTemperature.celsius
                     ),
-                    precipitationChance: precipitationChance
+                    precipitationChance: precipitationChance,
+                    sunrise: sun.sunrise,
+                    sunset: sun.sunset,
+                    civilDusk: sun.civilDusk
                 )
             }
 
@@ -214,7 +223,16 @@ final class WeatherReadingStore {
                 highCelsius = day.highTemperature.converted(to: .celsius).value
                 lowCelsius = day.lowTemperature.converted(to: .celsius).value
                 precipitationChance = day.precipitationChance
+                sun = Sun(sunrise: day.sunrise, sunset: day.sunset, civilDusk: day.civilDusk)
             }
+        }
+
+        /// One day's sun, for ``Day``. Every field optional, for the reason
+        /// ``Daylight``'s are.
+        struct Sun: Codable {
+            var sunrise: Date?
+            var sunset: Date?
+            var civilDusk: Date?
         }
 
         /// The day's light, in fixed units for the reason ``Conditions`` is:
