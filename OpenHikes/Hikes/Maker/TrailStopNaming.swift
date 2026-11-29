@@ -267,8 +267,8 @@ nonisolated struct TrailStopQuestion: Hashable, Sendable {
     }
 }
 
-/// The queue in front of ``TrailStopNaming``, and the record of what has
-/// already been asked.
+/// The queue in front of the places a stop's description is looked for, and
+/// the record of what has already been asked.
 ///
 /// Owned by ``TrailDraftController``, like ``TrailDraftElevation`` and
 /// ``TrailPointFinder``, and it keeps the same bargain those two do: nothing it
@@ -276,15 +276,47 @@ nonisolated struct TrailStopQuestion: Hashable, Sendable {
 /// it *writes* is part of the drawing, which is why the controller hands it a
 /// way to write rather than the draft itself — the name has to be persisted in
 /// the same turn it lands, and persisting is the controller's job.
+///
+/// ## Four places a name is looked for, in this order
+///
+/// 1. **A named place within reach**, from the app's own place squares — the
+///    hut, the saddle, the spring. A neighbour names a spot on a hillside
+///    better than the address a kilometre down the valley.
+/// 2. **Apple's address**, which is good in a village and on a road — see
+///    ``TrailStopName/here(_:at:)`` for the answers it refuses.
+/// 3. **The path or hiking route the spot is on**, from the trail graph the
+///    leg under it is routed over.
+/// 4. Nothing — and the row reads the stop's height instead, which is asked
+///    for every stop, named or not. See ``TrailStopLine``.
+///
+/// The first and third are ``TrailStopGroundReading``'s, and so is the
+/// height.
+///
+/// ## The path is asked about once more
+///
+/// The trail graph is read only where the device already has it, and a stop
+/// usually goes down *before* the leg that fetches its region — the start
+/// always does. So a stop nothing named is asked about its path one more
+/// time when a leg lands — ``lookAgainForTrails(in:)`` — and never a third.
 @MainActor
 final class TrailStopNamer {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
+
+    /// One thing to ask of the reader.
+    private enum Ask {
+        /// Everything about a spot: its name, unless it has one, and its
+        /// height.
+        case describe(TrailStopQuestion, wantsName: Bool)
+        /// Only the path it is on — the second look, after a leg landed.
+        case trail(TrailStopQuestion)
+    }
 
     /// Finishing the questions ends the task that reads them, which would
     /// otherwise wait for a question that can no longer come.
     nonisolated deinit { questions?.finish() }
 
     private let source: (any TrailStopNaming)?
+    private let ground: (any TrailStopGroundReading)?
 
     /// Every point this namer is finished with, where it stood: answered, or
     /// asked and refused. Kept so a spot is asked about exactly once — see the
@@ -296,8 +328,12 @@ final class TrailStopNamer {
     /// before it gets there does not queue the same point twice.
     private var waiting: Set<TrailStopQuestion> = []
 
+    /// The points nothing named, which the path may still name once the
+    /// graph under them has arrived. Each leaves when it is asked again.
+    private var unnamed: Set<TrailStopQuestion> = []
+
     /// Where questions go, or `nil` when no reader is running.
-    private var questions: AsyncStream<TrailStopQuestion>.Continuation?
+    private var questions: AsyncStream<Ask>.Continuation?
 
     /// The one reader, asking the questions in order.
     private var reader: Task<Void, Never>?
@@ -306,19 +342,28 @@ final class TrailStopNamer {
     /// one also means writing the draft down.
     private var apply: ((TrailStopQuestion, String) -> Void)?
 
-    init(source: (any TrailStopNaming)?) {
+    /// How a height reaches the drawing.
+    private var measure: ((TrailStopQuestion, Double) -> Void)?
+
+    init(source: (any TrailStopNaming)?, ground: (any TrailStopGroundReading)? = nil) {
         self.source = source
+        self.ground = ground
     }
 
     /// Whether this namer can ask anything at all — false for a preview and for
     /// every launch running tests.
-    var canAsk: Bool { source != nil }
+    var canAsk: Bool { source != nil || ground != nil }
 
     func onNamed(_ apply: @escaping (TrailStopQuestion, String) -> Void) {
         self.apply = apply
     }
 
-    /// Asks about every point that has no name and has not been asked about.
+    func onMeasured(_ measure: @escaping (TrailStopQuestion, Double) -> Void) {
+        self.measure = measure
+    }
+
+    /// Asks about every point that has no name or no height and has not been
+    /// asked about.
     ///
     /// Called after each edit to the line rather than per point put down, so
     /// one call covers the tap that added a point, the restore that brought
@@ -326,18 +371,32 @@ final class TrailStopNamer {
     /// It costs nothing at all once every point is settled, which is the state
     /// a drawing spends nearly all of its life in.
     func nameUnnamed(in waypoints: [TrailWaypoint]) {
-        guard let source else { return }
+        guard canAsk else { return }
         let wanted = waypoints
+            .filter { $0.name.isEmpty || (ground != nil && $0.heightMeters == nil) }
+            .map { (question: TrailStopQuestion($0), wantsName: $0.name.isEmpty) }
+            .filter { !settled.contains($0.question) && !waiting.contains($0.question) }
+        guard !wanted.isEmpty else { return }
+        let stream = questions ?? startReading()
+        for (question, wantsName) in wanted {
+            waiting.insert(question)
+            stream.yield(.describe(question, wantsName: wantsName))
+        }
+    }
+
+    /// Asks once more what path each still-unnamed point is on. What a leg
+    /// landing does — see *The path is asked about once more*, above.
+    func lookAgainForTrails(in waypoints: [TrailWaypoint]) {
+        guard ground != nil, !unnamed.isEmpty else { return }
+        let again = waypoints
             .filter(\.name.isEmpty)
             .map(TrailStopQuestion.init)
-            .filter { question in
-                !settled.contains(question) && !waiting.contains(question)
-            }
-        guard !wanted.isEmpty else { return }
-        let stream = questions ?? startReading(from: source)
-        for question in wanted {
-            waiting.insert(question)
-            stream.yield(question)
+            .filter(unnamed.contains)
+        guard !again.isEmpty else { return }
+        let stream = questions ?? startReading()
+        for question in again {
+            unnamed.remove(question)
+            stream.yield(.trail(question))
         }
     }
 
@@ -355,36 +414,68 @@ final class TrailStopNamer {
         reader = nil
         waiting = []
         settled = []
+        unnamed = []
     }
 
     /// A fresh stream and the one task that reads it.
-    private func startReading(from source: any TrailStopNaming) -> AsyncStream<TrailStopQuestion>.Continuation {
-        let (stream, continuation) = AsyncStream.makeStream(of: TrailStopQuestion.self)
+    private func startReading() -> AsyncStream<Ask>.Continuation {
+        let (stream, continuation) = AsyncStream.makeStream(of: Ask.self)
         questions = continuation
         reader = Task { [weak self] in
-            for await question in stream {
-                guard !Task.isCancelled else { return }
-                // Settled *before* the answer, not after: a refusal must leave
-                // the point as finished-with as an answer does, and a call
-                // arriving mid-request must not queue the same point again.
-                self?.startAsking(question)
-                let name = TrailStopName.here(
-                    await source.mapItem(at: question.clCoordinate),
-                    at: question.clCoordinate
-                )
+            for await ask in stream {
                 guard !Task.isCancelled, let self else { return }
-                guard let name else {
-                    Self.logger.info("No name found for a drawn point")
-                    continue
+                switch ask {
+                case let .describe(question, wantsName):
+                    await describe(question, wantsName: wantsName)
+                case .trail(let question):
+                    await nameByTrail(question)
                 }
-                apply?(question, name)
             }
         }
         return continuation
     }
 
-    private func startAsking(_ question: TrailStopQuestion) {
+    /// One spot's name, where it wants one, and its height.
+    private func describe(_ question: TrailStopQuestion, wantsName: Bool) async {
+        // Settled *before* the answer, not after: a refusal must leave the
+        // point as finished-with as an answer does, and a call arriving
+        // mid-request must not queue the same point again.
         waiting.remove(question)
         settled.insert(question)
+        if wantsName {
+            let name = await name(for: question)
+            guard !Task.isCancelled else { return }
+            if let name {
+                apply?(question, name)
+            } else {
+                Self.logger.info("No name found for a drawn point")
+                unnamed.insert(question)
+            }
+        }
+        guard let height = await ground?.height(at: question.clCoordinate), !Task.isCancelled else { return }
+        measure?(question, height)
+    }
+
+    /// The first of the three places that has a name for the spot — see the
+    /// type's header.
+    private func name(for question: TrailStopQuestion) async -> String? {
+        let spot = question.clCoordinate
+        if let place = Self.bounded(await ground?.placeName(near: spot)) { return place }
+        if let source, let address = TrailStopName.here(await source.mapItem(at: spot), at: spot) {
+            return address
+        }
+        return Self.bounded(await ground?.trailName(at: spot))
+    }
+
+    private func nameByTrail(_ question: TrailStopQuestion) async {
+        guard let name = Self.bounded(await ground?.trailName(at: question.clCoordinate)),
+              !Task.isCancelled else { return }
+        apply?(question, name)
+    }
+
+    /// Bounded where it enters, like every name that did not come from a
+    /// keyboard — see ``HikeTitle``. OpenStreetMap's are unattended too.
+    private static func bounded(_ name: String?) -> String? {
+        BoundedText.bounded(name, to: .title)
     }
 }

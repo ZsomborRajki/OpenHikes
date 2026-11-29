@@ -10,8 +10,11 @@
 //  card always says where it is (the address MapKit finds and the
 //  coordinates), what OpenStreetMap knows about it when it came from there, and
 //  offers the one verb the maker has for a spot: **Add Stop**, which fills an
-//  open start or destination field or goes into the nearest leg. A stop's card
-//  offers to take it out instead.
+//  open start or destination field, goes into the leg the spot is on, and
+//  otherwise becomes the new end of the route — the card says which before
+//  the button is pressed, and beside the start of a route that has not come
+//  back it offers *Close Loop* first. See `TrailStopPlacement.swift`. A stop's
+//  card offers to take it out instead.
 //
 //  ## A sheet over the sheet, and the map still live behind it
 //
@@ -115,6 +118,10 @@ private struct TrailPlaceCardView: View {
     /// ``TrailDraftController/address(at:show:)``.
     @State private var address: String?
 
+    /// The maker's first tip is about this card's *Add Stop*, and is retired
+    /// when it is used — see ``TrailDraftTips``.
+    @Environment(\.appTips) private var tips
+
     /// Room between the grabber and the title, as the map sheet leaves above
     /// its search field.
     private static let topPadding: CGFloat = 20
@@ -161,6 +168,11 @@ private struct TrailPlaceCardView: View {
             if let subtitle = card.subtitle {
                 Text(subtitle)
             }
+            // Where *Add Stop* would put it, said before it is pressed.
+            if let hint = card.placementHint {
+                Text(hint)
+                    .accessibilityIdentifier("trail-place-placement")
+            }
         } trailing: {
             // Drawn as Maps' own ✕ and as the recording card's controls: a
             // round glass button, not a bare glyph in a grey circle.
@@ -174,11 +186,15 @@ private struct TrailPlaceCardView: View {
     private var actions: some View {
         TrailPlaceActions {
             switch card.primary {
-            case let .addStop(name, leg):
+            case let .addStop(name, leg, reach):
+                // Beside the start of a route that has not come back, the
+                // loop closing is what the spot is most likely for, so it
+                // leads and *Add Stop* stands beside it.
+                if card.offersClosingLoop { closeLoopButton(prominent: true) }
                 action(
                     "Add Stop",
                     systemImage: "plus",
-                    prominent: true,
+                    prominent: !card.offersClosingLoop,
                     role: nil,
                     identifier: "trail-place-add-stop"
                 ) {
@@ -186,8 +202,9 @@ private struct TrailPlaceCardView: View {
                     // The pin has become the stop; two markers on one spot
                     // would be the map saying it twice.
                     if card.isDroppedPin { maker.removeDroppedPin() }
-                    maker.addStop(at: card.coordinate, named: name, preferringLeg: leg)
+                    maker.addStop(at: card.coordinate, named: name, preferringLeg: leg, onLineWithin: reach)
                     HapticMoment.targetHit.play()
+                    if card.isDroppedPin { tips?.used(MakerMapStopsTip()) }
                 }
             case .removeStop(let id):
                 // Destructive, and drawn so: the card's one filled button is
@@ -202,11 +219,30 @@ private struct TrailPlaceCardView: View {
                     maker.select(nil)
                     maker.removeStop(id: id)
                 }
+                if card.offersClosingLoop { closeLoopButton(prominent: false) }
             }
             shareButton
             // A photograph is not the maker's to remove: the *Photos* chip
             // is what takes them off the map.
             if case .addStop = card.primary, card.photo == nil { removeButton }
+        }
+    }
+
+    /// *Close Loop*: the route goes back to where it began. On a pin dropped
+    /// beside the start, which then has nothing left to mark, and on the
+    /// start's own card.
+    private func closeLoopButton(prominent: Bool) -> some View {
+        action(
+            "Close Loop",
+            systemImage: "point.forward.to.point.capsulepath",
+            prominent: prominent,
+            role: nil,
+            identifier: "trail-place-close-loop"
+        ) {
+            maker.select(nil)
+            if card.isDroppedPin { maker.removeDroppedPin() }
+            maker.setReturnsToStart(true)
+            HapticMoment.targetHit.play()
         }
     }
 

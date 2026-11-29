@@ -125,7 +125,8 @@ final class TrailDraft {
     private(set) var waypoints: [TrailWaypoint] = []
 
     /// What runs between them: one leg per point after the first, in the same
-    /// order. Empty for a draft with fewer than two points.
+    /// order, and for a loop one more, from the last point back to the first
+    /// — see ``returnsToStart``. Empty for a draft with fewer than two points.
     private(set) var legs: [TrailLeg] = []
 
     /// Whether legs should follow mapped paths.
@@ -147,6 +148,17 @@ final class TrailDraft {
     /// not a start. False whenever the count is anything but one, so there is
     /// no stale answer lying about for the next time it is.
     private(set) var startIsOpen = false
+
+    /// Whether the route goes back to where it began: a last leg from the
+    /// last point to the first.
+    ///
+    /// A fact about the route rather than one more point on top of the first,
+    /// so a loop stays closed while points are added to it — each goes in
+    /// before the way back — and two pins never stand on one spot. Only a
+    /// route of three points or more can hold it: with two it would be the
+    /// way out walked twice, which the hiker draws by adding the start as a
+    /// stop if that is what they mean. See ``setReturnsToStart(_:)``.
+    private(set) var returnsToStart = false
 
     /// How far along the line each waypoint sits, in the order they were put
     /// down. Empty for an empty draft; `0` for the first point of any other.
@@ -374,13 +386,15 @@ final class TrailDraft {
         snapsToPaths: Bool,
         travelMode: TrailTravelMode = .hiking,
         startIsOpen: Bool = false,
-        chosenLegs: [TrailLegChoice] = []
+        chosenLegs: [TrailLegChoice] = [],
+        returnsToStart: Bool = false
     ) {
         cancelDrag()
         self.waypoints = waypoints
         self.places = places
         self.travelMode = travelMode
         self.startIsOpen = waypoints.count == 1 && startIsOpen
+        self.returnsToStart = returnsToStart
         memo = TrailLegMemo()
         choices = Dictionary(chosenLegs.map { ($0.ends, $0) }) { _, latest in latest }
         legs = []
@@ -402,6 +416,11 @@ final class TrailDraft {
         startIsOpen = false
         rebuildLegs()
     }
+
+    /// The leg that comes back to the start, or `nil` for a route that does
+    /// not return. The last of ``legs``, and the one leg no point's row
+    /// speaks for — see ``TrailReturnRow``.
+    var returnLeg: TrailLeg? { returnsToStart ? legs.last : nil }
 
     /// Turns path-following on or off.
     ///
@@ -446,7 +465,7 @@ final class TrailDraft {
     /// underneath them.
     func role(ofWaypointAt index: Int) -> TrailStopRole {
         if waypoints.count == 1, startIsOpen { return .end }
-        return TrailStopRole.of(waypointAt: index, in: waypoints.count)
+        return TrailStopRole.of(waypointAt: index, in: waypoints.count, returnsToStart: returnsToStart)
     }
 
     /// How long a path takes: Apple Maps' estimate when it gave one, and this
@@ -572,11 +591,19 @@ final class TrailDraft {
     /// toggle is on**, because a remembered leg is a snapped one and handing
     /// it back to a hiker who has turned path-following off would put a path
     /// on a line they asked to be straight.
+    ///
+    /// A loop has one leg more: from the last point back to the first, built
+    /// and kept exactly as the others are. It arrives at the first point, so
+    /// it carries that point's id, which no other leg does.
     private func rebuildLegs() {
+        // Fewer than three points cannot return — see ``returnsToStart``.
+        if returnsToStart, waypoints.count < Self.fewestPointsInALoop { returnsToStart = false }
         let resolved = legs.keyed(by: \.ends)
         var rebuilt: [TrailLeg] = []
-        rebuilt.reserveCapacity(max(0, waypoints.count - 1))
-        for (previous, next) in waypoints.adjacentPairs() {
+        rebuilt.reserveCapacity(waypoints.count)
+        var pairs = Array(waypoints.adjacentPairs())
+        if returnsToStart, let last = waypoints.last, let first = waypoints.first { pairs.append((last, first)) }
+        for (previous, next) in pairs {
             let ends = TrailLegEnds(from: previous, to: next)
             if var existing = resolved[ends] {
                 existing.id = next.id
@@ -714,12 +741,16 @@ extension TrailDraft {
         named name: String
     ) {
         guard waypoints.indices.contains(index) else { return }
+        let standing = waypoints[index]
+        let hasMoved = standing.latitude != coordinate.latitude || standing.longitude != coordinate.longitude
         let moved = TrailWaypoint(
             coordinate: coordinate,
-            id: waypoints[index].id,
-            name: name
+            id: standing.id,
+            name: name,
+            // A height is of a spot: it goes with the name when the point does.
+            heightMeters: hasMoved ? nil : standing.heightMeters
         )
-        guard moved != waypoints[index] else { return }
+        guard moved != standing else { return }
         waypoints[index] = moved
         rebuildLegs()
     }
@@ -745,6 +776,30 @@ extension TrailDraft {
               waypoints[index].name.isEmpty else { return }
         waypoints[index].name = name
     }
+
+    /// Writes how high a point stands — the elevation squares' answer, and a
+    /// description on the same terms as a looked-up name: by identity, and
+    /// not a change to the line.
+    func describe(waypointWith id: UUID, heightMeters: Double) {
+        guard let index = waypoints.firstIndex(where: { $0.id == id }),
+              waypoints[index].heightMeters != heightMeters else { return }
+        waypoints[index].heightMeters = heightMeters
+    }
+
+    /// Closes the route into a loop, or opens it again.
+    ///
+    /// Refused for a route too short to be one. The way back is a leg like
+    /// any other, so closing costs one question of the router and opening
+    /// costs none.
+    func setReturnsToStart(_ returns: Bool) {
+        let wanted = returns && waypoints.count >= Self.fewestPointsInALoop
+        guard returnsToStart != wanted else { return }
+        returnsToStart = wanted
+        rebuildLegs()
+    }
+
+    /// See ``returnsToStart``.
+    static let fewestPointsInALoop = 3
 
     /// Puts a point into the middle of a leg, at the place that was tapped.
     ///
@@ -777,26 +832,6 @@ extension TrailDraft {
         waypoints = kept.map(\.element)
         startIsOpen = wasDestination
         rebuildLegs()
-    }
-
-    /// Puts a stop where it belongs: into an open field while there is one —
-    /// the start first — and otherwise into the leg nearest to it.
-    ///
-    /// What the map's place sheet does, so a tap that meant "on the way" never
-    /// silently becomes a new destination.
-    ///
-    /// - Parameter preferredLeg: the leg a thumb landed on, which wins over the
-    ///   nearest one where a trail doubles back. Ignored when out of range.
-    func addStop(
-        _ coordinate: CLLocationCoordinate2D,
-        named name: String = "",
-        preferringLeg preferredLeg: Int? = nil
-    ) {
-        guard !fillOpenField(with: coordinate, named: name) else { return }
-        let leg = preferredLeg.flatMap { legs.indices.contains($0) ? $0 : nil }
-            ?? nearestLegIndex(to: coordinate)
-        guard let leg else { return }
-        insert(coordinate, intoLegAt: leg, named: name)
     }
 
     /// Fills the first open field — the start, then the destination — and
@@ -902,45 +937,6 @@ extension TrailDraft {
         places.first { $0.id == id }
     }
 
-    /// Which leg of the line runs nearest to `coordinate`, or `nil` when there
-    /// is no line.
-    ///
-    /// What *Add Stop* asks when the tap that dropped the pin did not land
-    /// on a leg. Measured on the ground rather than on the glass, unlike the
-    /// leg hit-test that answers a thumb: this is a question about where a
-    /// point belongs in a route, and the answer must not depend on how the
-    /// camera happened to be turned.
-    ///
-    /// Distance to the leg's drawn shape rather than to the straight line
-    /// between its ends, so a snapped leg that loops round a spur is judged by
-    /// the path it actually follows.
-    func nearestLegIndex(to coordinate: CLLocationCoordinate2D) -> Int? {
-        var best: Int?
-        var bestDistance = Double.infinity
-        for (index, leg) in legs.enumerated() {
-            let shape = leg.coordinates.count > 1
-                ? leg.coordinates
-                : leg.ends.straightCoordinates
-            for (start, end) in shape.adjacentPairs() {
-                let projection = RouteGeometry.project(
-                    coordinate,
-                    onSegmentFrom: CLLocationCoordinate2D(
-                        latitude: start.latitude,
-                        longitude: start.longitude
-                    ),
-                    to: CLLocationCoordinate2D(
-                        latitude: end.latitude,
-                        longitude: end.longitude
-                    )
-                )
-                guard projection.offRouteMeters < bestDistance else { continue }
-                bestDistance = projection.offRouteMeters
-                best = index
-            }
-        }
-        return best
-    }
-
     /// Draws alternative `index` for the leg at `legIndex`, offering the shape
     /// it replaces in its place — a tap on a grey route on the map.
     ///
@@ -973,7 +969,9 @@ extension TrailDraft {
         guard waypoints.indices.contains(index) else { return false }
         drag = TrailWaypointDrag(
             index: index,
-            coordinate: waypoints[index].clCoordinate
+            coordinate: waypoints[index].clCoordinate,
+            // The start of a loop is also where its last leg arrives.
+            returningLegIndex: index == 0 && returnsToStart ? legs.indices.last : nil
         )
         dragRevision &+= 1
         return true

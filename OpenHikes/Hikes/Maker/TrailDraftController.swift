@@ -250,6 +250,9 @@ final class TrailDraftController {
     ///     must not ask — a preview, or a suite, for the reason
     ///     `elevationSource` is `nil` in both. See
     ///     ``OpenHikesModel/makeTrailStopNaming()``.
+    ///   - ground: what the app's own squares say about a stop — a place
+    ///     beside it, the path under it, its height. `nil` for the launches
+    ///     `naming` is. See ``TrailStopGroundReading``.
     ///   - graph: the trail graph the hiking legs are routed over, read again
     ///     from its cache to colour the line by difficulty. `nil` grades
     ///     nothing — see ``TrailDraftShading``.
@@ -261,6 +264,7 @@ final class TrailDraftController {
         elevationSource: (any CuratedElevationSourcing)? = nil,
         elevationPause: (@Sendable (TimeInterval) async throws -> Void)? = nil,
         naming: (any TrailStopNaming)? = nil,
+        ground: (any TrailStopGroundReading)? = nil,
         travelRouters: [TrailTravelMode: any TrailLegRouting] = [:],
         recents: TrailStopRecents? = nil,
         placeFilter: TrailPlaceFilter? = nil,
@@ -279,10 +283,13 @@ final class TrailDraftController {
         } ?? TrailDraftElevation(draft: drawing, source: elevationSource)
         shading = TrailDraftShading(draft: drawing, provider: graph)
         geocoder = naming
-        namer = TrailStopNamer(source: naming)
+        namer = TrailStopNamer(source: naming, ground: ground)
         self.recents = recents ?? TrailStopRecents(defaults: nil)
         namer.onNamed { [weak self] question, name in
             self?.receiveName(name, for: question)
+        }
+        namer.onMeasured { [weak self] question, height in
+            self?.receiveHeight(height, for: question)
         }
         finder.onFound { [weak self] places in
             self?.addPlaces(places)
@@ -436,20 +443,24 @@ final class TrailDraftController {
         editLine { draft.place(waypointAt: index, at: coordinate, named: Self.bounded(name)) }
     }
 
-    /// The place sheet's *Add Stop*: into an open field while there is one, and
-    /// otherwise into the leg the pin was dropped on or the nearest — see
-    /// ``TrailDraft/addStop(_:named:preferringLeg:)``.
+    /// The place sheet's *Add Stop*: into an open field while there is one,
+    /// into the leg the spot is on, and otherwise onto the end — see
+    /// `TrailStopPlacement.swift`.
     ///
-    /// - Parameter leg: the leg a press landed on, by its ends. Found in the
-    ///   line as it is now; a leg that has since gone falls back to the nearest.
+    /// - Parameters:
+    ///   - leg: the leg a press landed on, by its ends. Found in the line as
+    ///     it is now; a leg that has since gone is no leg.
+    ///   - reach: how near a leg a place stands and is on it. `nil` for a
+    ///     press, which the map judged.
     func addStop(
         at coordinate: CLLocationCoordinate2D,
         named name: String = "",
-        preferringLeg leg: TrailLegEnds? = nil
+        preferringLeg leg: TrailLegEnds? = nil,
+        onLineWithin reach: Double? = nil
     ) {
         guard isEditing else { return }
-        let index = leg.flatMap { ends in draft.legs.firstIndex { $0.ends == ends } }
-        editLine { draft.addStop(coordinate, named: Self.bounded(name), preferringLeg: index) }
+        let index = legIndex(of: leg)
+        editLine { draft.addStop(coordinate, named: Self.bounded(name), preferringLeg: index, onLineWithin: reach) }
     }
 
     /// Puts a picked place into an open start or destination field.
@@ -677,9 +688,9 @@ final class TrailDraftController {
     /// like any other threw the climb away and asked a **billed** question to
     /// be told the same number.
     private func editLine(_ change: () -> Void) {
-        let before = (draft.waypoints, draft.startIsOpen)
+        let before = (draft.waypoints, draft.startIsOpen, draft.returnsToStart)
         change()
-        guard (draft.waypoints, draft.startIsOpen) != before else { return }
+        guard (draft.waypoints, draft.startIsOpen, draft.returnsToStart) != before else { return }
         commitLine()
         resolveLegs()
     }
@@ -716,7 +727,8 @@ final class TrailDraftController {
             snapsToPaths: draft.snapsToPaths,
             travelMode: draft.travelMode,
             startIsOpen: draft.startIsOpen,
-            chosenLegs: draft.chosenLegs
+            chosenLegs: draft.chosenLegs,
+            returnsToStart: draft.returnsToStart
         )
     }
 
@@ -816,6 +828,44 @@ extension TrailDraftController {
         // Nothing is written down: a resolved shape is re-derivable and
         // deliberately not part of the stored draft.
         draft.apply(route, to: ends)
+        // The graph under this leg's ends is on the device now, so a stop
+        // nothing could name may be on a path that can.
+        namer.lookAgainForTrails(in: draft.waypoints)
+    }
+}
+
+// MARK: - Loops, and where a stop would go
+
+extension TrailDraftController {
+    /// Closes the route into a loop, or opens it again: the *Back to Start*
+    /// row, and *Close Loop* on a card. An edit to the line like any other —
+    /// the way back is a leg, asked about and measured as the rest are.
+    func setReturnsToStart(_ returns: Bool) {
+        guard isEditing else { return }
+        editLine { draft.setReturnsToStart(returns) }
+    }
+
+    /// Where a leg stands in the line as it is now, or `nil` for one that has
+    /// gone — a dropped pin outlives the legs around it.
+    func legIndex(of ends: TrailLegEnds?) -> Int? {
+        ends.flatMap { ends in draft.legs.firstIndex { $0.ends == ends } }
+    }
+
+    /// The line the map draws dashed while a card that would add to the route
+    /// is up: the leg *Add Stop* would draw, or the way back *Close Loop*
+    /// would. Empty when no such card is up.
+    var stopPreview: [RouteCoordinate] {
+        guard isEditing, let selection else { return [] }
+        return TrailPlaceCard(selection, in: draft, droppedPin: droppedPin, photos: photos.photos)?.previewLine ?? []
+    }
+
+    /// Writes how high a stop stands. Not written down with the drawing — see
+    /// ``TrailWaypoint/heightMeters`` — and refused, like a name, for a stop
+    /// that has moved since it was asked about.
+    private func receiveHeight(_ height: Double, for question: TrailStopQuestion) {
+        guard let point = draft.waypoints.first(where: { $0.id == question.id }),
+              TrailStopQuestion(point) == question else { return }
+        draft.describe(waypointWith: question.id, heightMeters: height)
     }
 }
 
@@ -849,7 +899,8 @@ extension TrailDraftController {
             snapsToPaths: stored.snapsToPaths,
             travelMode: stored.travelMode,
             startIsOpen: stored.startIsOpen,
-            chosenLegs: stored.chosenLegs
+            chosenLegs: stored.chosenLegs,
+            returnsToStart: stored.returnsToStart
         )
     }
 }

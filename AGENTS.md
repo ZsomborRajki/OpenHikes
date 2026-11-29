@@ -516,6 +516,20 @@ is promoted, and stamps the version at build time: the tags, not
   one device's work. The maker routes legs one at a time through one worker,
   since nineteen parallel Overpass requests earn a `429`, and nothing on that
   path may block drawing.
+- **In the maker, a stop goes into the leg it is on, and otherwise onto the
+  end of the route** (`TrailStopPlacement.swift`), by the owner's decision:
+  the first rule, never onto the end, could not draw a loop. The card says
+  where a stop will go before its button is pressed, and both read one
+  `TrailStopPlacement`.
+  - **Every pin carries its place in the route, and its row leads with the
+    same number** (`TrailStopRole`, `TrailStopLine`), by the owner's decision,
+    though Apple Maps numbers none.
+  - **A loop is a fact about the route, never a second point on its first**
+    (`TrailDraft.returnsToStart`): one leg more, back to the start, and what
+    is added later goes in before it.
+  - **A stop is named from the app's own squares before Apple's geocoder, and
+    nothing on that path asks Overpass** (`TrailStopNamer`,
+    `TrailStopGround`).
 - **A line somebody walked is never changed without saying so**
   (`RouteTrim`, `RouteStep`, `RouteEditSave`). *Edit Route* keeps every point
   it does not touch as it was saved. A stretch drawn where nobody recorded
@@ -607,7 +621,7 @@ is promoted, and stamps the version at build time: the tags, not
 
 ### First-run tips
 
-- **TipKit, in two ordered queues and one tip of its own** (`AppTips`). A
+- **TipKit, in three ordered queues and one tip of its own** (`AppTips`). A
   screen never shows two at once, and a tip goes for good once it is closed
   or its control is used. The two about making a hike are for a new hiker
   (`CreationTipsAudience`).

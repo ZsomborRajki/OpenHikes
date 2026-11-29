@@ -187,16 +187,16 @@ struct TrailDraftPlaceTests {
         draft.append(Self.coordinate(Line.north))
 
         // Beside the first leg, a little east of it.
-        #expect(draft.nearestLegIndex(to: Self.coordinate(Line.south + 0.002, Line.longitude + 0.0005)) == 0)
+        #expect(draft.nearestLeg(to: Self.coordinate(Line.south + 0.002, Line.longitude + 0.0005))?.index == 0)
         // And beside the second.
-        #expect(draft.nearestLegIndex(to: Self.coordinate(Line.middle + 0.002, Line.longitude + 0.0005)) == 1)
+        #expect(draft.nearestLeg(to: Self.coordinate(Line.middle + 0.002, Line.longitude + 0.0005))?.index == 1)
     }
 
     @Test("a trail with no legs has no nearest leg")
     func anUndrawnTrailHasNoNearestLeg() {
         let draft = TrailDraft()
-        #expect(draft.nearestLegIndex(to: Self.coordinate(Line.middle)) == nil)
+        #expect(draft.nearestLeg(to: Self.coordinate(Line.middle))?.index == nil)
         draft.append(Self.coordinate(Line.south))
-        #expect(draft.nearestLegIndex(to: Self.coordinate(Line.middle)) == nil)
+        #expect(draft.nearestLeg(to: Self.coordinate(Line.middle))?.index == nil)
     }
 }

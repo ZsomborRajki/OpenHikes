@@ -529,7 +529,7 @@ extension TrailMakerUITests {
             "a stop row should open the search alongside its editing gestures"
         )
         XCTAssertTrue(
-            app.navigationBars["Stop 1"].exists,
+            app.navigationBars["Stop 2"].exists,
             "the sheet should say which row it was opened from"
         )
         element("trail-stop-search-cancel", in: app).tap()
@@ -561,8 +561,8 @@ extension TrailMakerUITests {
             "the first row is where the route starts"
         )
         XCTAssertTrue(
-            element("trail-draft-point-2", in: app).label.contains("Stop 1"),
-            "the middle row is a stop, counted from one"
+            element("trail-draft-point-2", in: app).label.contains("Stop 2"),
+            "the middle row is a stop, called by its pin's number"
         )
         XCTAssertTrue(
             element("trail-draft-point-3", in: app).label.contains("Destination"),

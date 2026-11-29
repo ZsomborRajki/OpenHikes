@@ -53,6 +53,8 @@ nonisolated struct StoredTrailDraft: Equatable, Sendable {
     var startIsOpen = false
     /// See ``TrailDraft/chosenLegs``.
     var chosenLegs: [TrailLegChoice] = []
+    /// See ``TrailDraft/returnsToStart``.
+    var returnsToStart = false
 
     /// Both lists, because either on its own is a drawing worth coming back
     /// to — see ``TrailDraft/isEmpty``.
@@ -104,7 +106,8 @@ struct TrailDraftStore {
                 snapsToPaths: record.snapsToPaths,
                 travelMode: record.travelMode,
                 startIsOpen: record.startIsOpen,
-                chosenLegs: record.chosenLegs
+                chosenLegs: record.chosenLegs,
+                returnsToStart: record.returnsToStart
             )
         } catch {
             log("load", error)
@@ -128,7 +131,8 @@ struct TrailDraftStore {
         snapsToPaths: Bool,
         travelMode: TrailTravelMode = .hiking,
         startIsOpen: Bool = false,
-        chosenLegs: [TrailLegChoice] = []
+        chosenLegs: [TrailLegChoice] = [],
+        returnsToStart: Bool = false
     ) {
         let points = waypoints.map(\.routeCoordinate)
         // Written in the same statement that writes the points, every time, so
@@ -146,6 +150,7 @@ struct TrailDraftStore {
                 record.travelMode = travelMode
                 record.startIsOpen = startIsOpen
                 record.chosenLegs = chosenLegs
+                record.returnsToStart = returnsToStart
                 record.updatedAt = .now
             } else {
                 context.insert(
@@ -157,7 +162,8 @@ struct TrailDraftStore {
                         updatedAt: .now,
                         travelMode: travelMode,
                         startIsOpen: startIsOpen,
-                        chosenLegs: chosenLegs
+                        chosenLegs: chosenLegs,
+                        returnsToStart: returnsToStart
                     )
                 )
             }

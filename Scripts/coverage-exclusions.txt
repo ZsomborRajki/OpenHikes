@@ -343,6 +343,7 @@ OpenHikes/Hikes/Detail/RouteStyleView.swift
 OpenHikes/Hikes/Trail/TrailBreakdownSection.swift
 OpenHikes/Hikes/Maker/TrailDraftMapSection.swift
 OpenHikes/Hikes/Maker/TrailDraftFields.swift
+OpenHikes/Hikes/Maker/TrailDraftTips.swift
 OpenHikes/Hikes/Maker/TrailDraftView.swift
 OpenHikes/Hikes/Maker/TrailPlaceFilterSection.swift
 OpenHikes/Hikes/Maker/TrailPlacePhotoHeader.swift

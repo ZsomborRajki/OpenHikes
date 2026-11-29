@@ -14,7 +14,13 @@
 //  than decoration: the order points were put down in is the direction the
 //  trail runs, and it is the only thing about a drawn line that a picture of
 //  the line cannot show. It is also what the list in the sheet is a list *of*,
-//  so the two are readable against each other. The alternatives a leg could
+//  so the two are readable against each other. **Every pin carries its
+//  number, the two ends included**, and its row leads with the same dot.
+//  Apple Maps numbers none, since its stops are told apart by name and icon;
+//  a stop on a hillside has neither. Numbering only the stops between the
+//  ends, as this did at first, was the worst of both: a pin showed a digit
+//  or none depending on where it stood, and the pin a hiker had just put
+//  down never had the number they expected. The alternatives a leg could
 //  take and the time bubbles are drawn beside it — see
 //  `MapTrailDraftRouteChoices.swift`.
 //
@@ -86,33 +92,30 @@ final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
     /// being removed and added again sixty times a second. A committed move is
     /// written here too, by ``update(from:)``.
     @objc dynamic var coordinate: CLLocationCoordinate2D
+
+    /// What the pin was last drawn from — see ``TrailDraftPinFacts``.
+    private(set) var facts: TrailDraftPinFacts
+
     /// What this stop is to the route, so the pin and the row in the sheet say
     /// the same thing about it.
-    private(set) var role: TrailStopRole
-    /// What it is called, or empty for a stop nothing has named yet — see
-    /// ``TrailWaypoint/name``.
-    private(set) var name: String
-    /// How far along the line this point sits — the figure the list row carries.
-    private(set) var distanceAlongLineMeters: Double
+    var role: TrailStopRole { facts.role }
+    /// The number inside the pin: its place in the route, counted from one.
+    var number: Int { facts.number }
+    /// Whether the route comes back to this pin — the start of a loop, which
+    /// wears a ring.
+    var returnsHere: Bool { facts.returnsHere }
 
-    init(
-        coordinate: CLLocationCoordinate2D,
-        waypointID: UUID,
-        role: TrailStopRole,
-        name: String,
-        distanceAlongLineMeters: Double
-    ) {
-        self.waypointID = waypointID
-        self.coordinate = coordinate
-        self.role = role
-        self.name = name
-        self.distanceAlongLineMeters = distanceAlongLineMeters
-        title = Self.title(name: name, role: role)
-        subtitle = Self.subtitle(name: name, role: role, along: distanceAlongLineMeters)
+    init(_ pin: TrailDraftPinFacts) {
+        waypointID = pin.waypoint.id
+        coordinate = pin.waypoint.clCoordinate
+        facts = pin
+        title = TrailStopLine.heading(of: pin.waypoint, as: pin.role)
+        subtitle = Self.subtitle(pin)
     }
 
     /// The pin's title, and what VoiceOver reaches a waypoint by — a
-    /// polyline is not an accessibility element and cannot be made one.
+    /// polyline is not an accessibility element and cannot be made one. The
+    /// row's own heading — see ``TrailStopLine``.
     ///
     /// Stored and `dynamic` rather than computed, because MapKit observes both
     /// keys: a pin whose stop is named rewrites what it says when they change,
@@ -120,53 +123,51 @@ final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
     /// the map.
     @objc private(set) dynamic var title: String?
 
-    /// What it is to the route and how far along it sits, or `nil` for an
-    /// unnamed start — see ``TrailStopRole/detail(isNamed:along:)``.
+    /// What it is to the route, how high it stands and how far along it sits,
+    /// said in full, or `nil` when there is nothing to add to the title.
     @objc private(set) dynamic var subtitle: String?
 
     /// Brings the pin up to what its waypoint now is, writing only what
     /// changed — each write is a KVO notification MapKit acts on.
     ///
-    /// - Returns: whether the role changed, which is the one thing drawn on
-    ///   the pin itself — see
-    ///   ``MapView/Coordinator/trailDraftPinDigit(for:)``.
+    /// - Returns: whether what is drawn on the pin itself changed: its number
+    ///   or its ring. See ``MapView/Coordinator/furnishTrailDraftPin(_:for:on:)``.
     @discardableResult func update(from pin: TrailDraftPinFacts) -> Bool {
-        let roleChanged = role != pin.role
-        if coordinate.latitude != pin.coordinate.latitude
-            || coordinate.longitude != pin.coordinate.longitude {
-            coordinate = pin.coordinate
+        let redraws = facts.number != pin.number || facts.returnsHere != pin.returnsHere
+        let moved = pin.waypoint.clCoordinate
+        if coordinate.latitude != moved.latitude || coordinate.longitude != moved.longitude {
+            coordinate = moved
         }
-        role = pin.role
-        name = pin.name
-        distanceAlongLineMeters = pin.distanceAlongLineMeters
-        let newTitle = Self.title(name: name, role: role)
+        facts = pin
+        let newTitle = TrailStopLine.heading(of: pin.waypoint, as: pin.role)
         if title != newTitle { title = newTitle }
-        let newSubtitle = Self.subtitle(name: name, role: role, along: distanceAlongLineMeters)
+        let newSubtitle = Self.subtitle(pin)
         if subtitle != newSubtitle { subtitle = newSubtitle }
-        return roleChanged
+        return redraws
     }
 
-    /// The same rule ``TrailStopRowView`` draws by, so a hiker reading the pin
-    /// and a hiker reading the row are told the same thing: the name when there
-    /// is one, and what the stop is to the route when there is not.
-    private static func title(name: String, role: TrailStopRole) -> String {
-        name.isEmpty ? role.title : name
-    }
-
-    /// The row's second line, word for word. The role is repeated here only
-    /// when the heading is a name, which is the one case where it would
-    /// otherwise not be said at all.
-    private static func subtitle(name: String, role: TrailStopRole, along meters: Double) -> String? {
-        role.detail(isNamed: !name.isEmpty, along: meters)
+    /// The row's spoken line, word for word: VoiceOver does not read the
+    /// digit inside a pin, so the role is said here whenever the title is not
+    /// it.
+    private static func subtitle(_ pin: TrailDraftPinFacts) -> String? {
+        let spoken = TrailStopLine.spokenDetail(
+            of: pin.waypoint,
+            as: pin.role,
+            along: pin.distanceAlongLineMeters
+        )
+        return spoken.isEmpty ? nil : spoken
     }
 }
 
 /// What one waypoint's pin should say, read off the draft in one pass.
 nonisolated struct TrailDraftPinFacts {
-    let waypointID: UUID
-    let coordinate: CLLocationCoordinate2D
+    let waypoint: TrailWaypoint
     let role: TrailStopRole
-    let name: String
+    /// The number the pin draws: its place in the route, counted from one.
+    let number: Int
+    /// Whether this is the start of a loop — see
+    /// ``TrailDraft/returnsToStart``.
+    var returnsHere = false
     let distanceAlongLineMeters: Double
 }
 
@@ -178,6 +179,7 @@ nonisolated struct TrailDraftPinFacts {
 nonisolated struct TrailDraftDrawnState: Equatable {
     var waypoints: [TrailWaypoint] = []
     var startIsOpen = false
+    var returnsToStart = false
     var travelMode = TrailTravelMode.hiking
     /// See ``TrailDraft/travelTime(climb:)``.
     var climb: RouteElevationSummary?
@@ -188,6 +190,7 @@ nonisolated struct TrailDraftDrawnState: Equatable {
     init(_ draft: TrailDraft, climb: RouteElevationSummary?) {
         waypoints = draft.waypoints
         startIsOpen = draft.startIsOpen
+        returnsToStart = draft.returnsToStart
         travelMode = draft.travelMode
         self.climb = climb
     }
@@ -202,6 +205,11 @@ extension MapView.Coordinator {
     static let trailDraftLineWidth: CGFloat = 4
     private static let trailDraftPinDiameter: CGFloat = 24
     private static let trailDraftPinBorderWidth: CGFloat = 2.5
+    /// How far outside the pin a loop's ring stands, and how heavy it is.
+    private static let trailDraftLoopRingOutset: CGFloat = 5
+    private static let trailDraftLoopRingWidth: CGFloat = 2
+    /// How far a pin's number may shrink to fit its dot.
+    private static let trailDraftPinDigitShrink: CGFloat = 0.6
     private static let trailDraftPinShadowOpacity: Float = 0.35
     /// Short ticks with wide gaps: unmistakably provisional at a glance, and
     /// visibly not the long dashes below.
@@ -229,6 +237,11 @@ extension MapView.Coordinator {
             _ = controller.droppedPin
             _ = controller.draft.waypoints
             _ = controller.draft.startIsOpen
+            _ = controller.draft.returnsToStart
+            // The card that is up: its stop is drawn larger, and the line its
+            // button would add is drawn dashed — see
+            // `MapTrailDraftPreview.swift`.
+            _ = controller.selection
             _ = controller.draft.travelMode
             _ = controller.draft.legs
             // The drag's observed half, and the only one: the coordinate under
@@ -280,6 +293,7 @@ extension MapView.Coordinator {
         let showsPhotos = showsPlaces && controller.finder.filter.photosShown
         applyTrailDraftPhotos(showsPhotos ? controller.photos.photos : [], on: mapView)
         applyTrailDraftDroppedPin(isDrawing ? controller.droppedPin : nil, on: mapView)
+        applyTrailDraftPreview(controller, isDrawing: isDrawing, on: mapView)
         // And the strip at the top of the map, which the maker takes from the
         // *Community* tab for as long as it is up — the one exclusion in this
         // feature that does not fall out of an existing definition. See
@@ -316,10 +330,10 @@ extension MapView.Coordinator {
         syncTrailDraftPins(
             drawn.waypoints.enumerated().map { index, waypoint in
                 TrailDraftPinFacts(
-                    waypointID: waypoint.id,
-                    coordinate: waypoint.clCoordinate,
+                    waypoint: waypoint,
                     role: draft.role(ofWaypointAt: index),
-                    name: waypoint.name,
+                    number: index + 1,
+                    returnsHere: index == 0 && drawn.returnsToStart,
                     // Answers for an index the two lists disagree about, which
                     // they can for one observation pass after an edit.
                     distanceAlongLineMeters: distances.indices.contains(index) ? distances[index] : 0
@@ -397,26 +411,20 @@ extension MapView.Coordinator {
     ///
     /// Matched by waypoint id, so a reorder, a leg landing or a stop being
     /// named updates pins in place and only a stop that has gone is taken off
-    /// the map. The one thing drawn on the pin itself — the stop's number — is
-    /// redrawn when a role changes, which it does for the old destination
-    /// every time a point is appended.
+    /// the map. What is drawn on the pin itself — its number, and the ring a
+    /// loop's start wears — is redrawn when it changes, which adding a point
+    /// at the end never causes: every pin before it keeps its number.
     private func syncTrailDraftPins(_ facts: [TrailDraftPinFacts], on mapView: MKMapView) {
         var existing = trailDraftAnnotations.keyed(by: \.waypointID, resolvingConflictsWith: { _, first, _ in first })
         var kept: [TrailDraftWaypointAnnotation] = []
         var added: [TrailDraftWaypointAnnotation] = []
         kept.reserveCapacity(facts.count)
         for fact in facts {
-            if let pin = existing.removeValue(forKey: fact.waypointID) {
-                if pin.update(from: fact) { redrawTrailDraftPinDigit(pin, on: mapView) }
+            if let pin = existing.removeValue(forKey: fact.waypoint.id) {
+                if pin.update(from: fact) { redrawTrailDraftPin(pin, on: mapView) }
                 kept.append(pin)
             } else {
-                let pin = TrailDraftWaypointAnnotation(
-                    coordinate: fact.coordinate,
-                    waypointID: fact.waypointID,
-                    role: fact.role,
-                    name: fact.name,
-                    distanceAlongLineMeters: fact.distanceAlongLineMeters
-                )
+                let pin = TrailDraftWaypointAnnotation(fact)
                 kept.append(pin)
                 added.append(pin)
             }
@@ -522,7 +530,8 @@ extension MapView.Coordinator {
     ///
     /// Leg *n* runs from point *n* to point *n + 1*, so the held point is
     /// substituted into whichever end it is and the other end stays where the
-    /// draft has it.
+    /// draft has it. The last leg of a loop runs from the last point back to
+    /// the first, which is the one leg whose far end wraps round.
     private static func rubberBand(
         forLegAt index: Int,
         held: TrailWaypointDrag,
@@ -530,10 +539,11 @@ extension MapView.Coordinator {
     ) -> [CLLocationCoordinate2D] {
         guard held.adjacentLegIndices.contains(index),
               points.indices.contains(index),
-              points.indices.contains(index + 1) else { return [] }
+              points.count > 1 else { return [] }
+        let next = (index + 1) % points.count
         return [
             held.index == index ? held.clCoordinate : points[index],
-            held.index == index + 1 ? held.clCoordinate : points[index + 1],
+            held.index == next ? held.clCoordinate : points[next],
         ]
     }
 
@@ -567,6 +577,7 @@ extension MapView.Coordinator {
     /// this polyline is none of them.
     func trailDraftOverlayRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKOverlayRenderer? {
         if let renderer = trailDraftRenderer(for: polyline, on: mapView) { return renderer }
+        if let renderer = trailDraftPreviewRenderer(for: polyline, on: mapView) { return renderer }
         if let renderer = trailDraftAlternativeRenderer(for: polyline, on: mapView) { return renderer }
         return trailDraftShadeRenderer(for: polyline)
     }
@@ -633,15 +644,6 @@ extension MapView.Coordinator {
         view.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
 
         #if canImport(UIKit)
-        // **What the row says, not where the point sits in the array.** The
-        // list is a start, its numbered stops and a destination, and a pin
-        // reading "2" beside a row reading "Stop 1" is the map and the sheet
-        // counting two different things in front of one hiker. The two ends
-        // carry no digit at all, which is also what Apple Maps draws: they are
-        // told apart by being the ends.
-        let label = trailDraftNumberLabel(in: view, diameter: diameter)
-        label.text = Self.trailDraftPinDigit(for: annotation.role)
-
         let layer = view.layer
         layer.backgroundColor = Self.trailDraftTint(on: mapView).cgColor
         layer.borderColor = UIColor.white.cgColor
@@ -651,30 +653,62 @@ extension MapView.Coordinator {
         layer.shadowOpacity = Self.trailDraftPinShadowOpacity
         layer.shadowRadius = 2
         layer.shadowOffset = .zero
+        furnishTrailDraftPin(view, for: annotation, on: mapView)
+        // Larger while its card is up — see `MapTrailDraftPreview.swift`.
+        view.transform = trailDraftPinTransform(for: annotation)
         #endif
         return view
     }
 
-    /// Redraws the number inside a pin that is already on the map, for a stop
-    /// whose role changed under it — the destination becoming *Stop 2* when a
-    /// point is appended after it. A pin that is not on screen has no view and
-    /// is drawn right when MapKit next asks for one.
-    private func redrawTrailDraftPinDigit(_ pin: TrailDraftWaypointAnnotation, on mapView: MKMapView) {
+    /// Redraws what is on a pin that is already on the map, for a stop whose
+    /// number changed under it — a point put in before it, or a reorder — or
+    /// whose route has just closed into a loop or opened again. A pin that is
+    /// not on screen has no view and is drawn right when MapKit next asks for
+    /// one.
+    private func redrawTrailDraftPin(_ pin: TrailDraftWaypointAnnotation, on mapView: MKMapView) {
         #if canImport(UIKit)
         guard let view = mapView.view(for: pin) else { return }
-        trailDraftNumberLabel(in: view, diameter: Self.trailDraftPinDiameter).text =
-            Self.trailDraftPinDigit(for: pin.role)
+        furnishTrailDraftPin(view, for: pin, on: mapView)
         #endif
     }
 
     #if canImport(UIKit)
-    /// What a pin draws inside itself: a stop's number, and nothing for either
-    /// end of the route. See ``TrailStopRole``.
-    private static func trailDraftPinDigit(for role: TrailStopRole) -> String {
-        switch role {
-        case .start, .end: ""
-        case .stop(let number): "\(number)"
-        }
+    /// Writes a pin's number into it and shows or hides its ring.
+    ///
+    /// **The number is the point's place in the route**, the start's included
+    /// — the number its row leads with. See the file header for why no pin
+    /// goes without one.
+    func furnishTrailDraftPin(
+        _ view: MKAnnotationView,
+        for annotation: TrailDraftWaypointAnnotation,
+        on mapView: MKMapView
+    ) {
+        let diameter = Self.trailDraftPinDiameter
+        trailDraftNumberLabel(in: view, diameter: diameter).text = annotation.number.formatted()
+        let ring = trailDraftLoopRing(in: view, diameter: diameter)
+        ring.layer.borderColor = Self.trailDraftTint(on: mapView).cgColor
+        ring.isHidden = !annotation.returnsHere
+    }
+
+    /// The ring round the start of a loop: the route comes back here. A fact
+    /// about the route drawn on the pin it is true of, so a closed loop has
+    /// no second pin standing on its first.
+    ///
+    /// Tagged and made once, like the label below.
+    private func trailDraftLoopRing(in view: MKAnnotationView, diameter: CGFloat) -> UIView {
+        let tag = 2
+        if let existing = view.viewWithTag(tag) { return existing }
+        let outset = Self.trailDraftLoopRingOutset
+        let frame = CGRect(x: 0, y: 0, width: diameter, height: diameter)
+        let ring = UIView(frame: frame.insetBy(dx: -outset, dy: -outset))
+        ring.tag = tag
+        ring.isUserInteractionEnabled = false
+        ring.backgroundColor = .clear
+        ring.layer.cornerRadius = diameter / 2 + outset
+        ring.layer.borderWidth = Self.trailDraftLoopRingWidth
+        ring.isAccessibilityElement = false
+        view.insertSubview(ring, at: 0)
+        return ring
     }
 
     /// The label inside a recycled pin, made once and found again afterwards.
@@ -691,6 +725,9 @@ extension MapView.Coordinator {
         label.textAlignment = .center
         label.textColor = .white
         label.font = .systemFont(ofSize: 12, weight: .semibold)
+        // Three digits is a long day's route, and still has to fit the dot.
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = Self.trailDraftPinDigitShrink
         // Decoration: what this pin is is already in the annotation's title,
         // which is what VoiceOver reads, and a label inside a pin would
         // otherwise announce the digit a second time.

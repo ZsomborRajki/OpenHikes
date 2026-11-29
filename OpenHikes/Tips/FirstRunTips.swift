@@ -112,3 +112,29 @@ nonisolated struct OfflineMapsTip: Tip {
     var message: Text? { Text("Download a whole country before your trip.") }
     var image: Image? { Image(systemName: MapModesOfflineMapsRow.symbolName) }
 }
+
+/// The maker's first tip, in its route list once there is a line: a stop
+/// goes down on the map with a press and hold, and is moved the same way.
+/// These two were a paragraph under the stops for as long as the screen was
+/// up; Apple Maps explains none of its gestures there, and a hiker who has
+/// drawn one trail does not need them again.
+nonisolated struct MakerMapStopsTip: Tip {
+    static let tipID = "maker-map-stops"
+
+    var id: String { Self.tipID }
+    var title: Text { Text("Add Stops on the Map") }
+    var message: Text? {
+        Text("Press and hold the map to drop a pin, then tap Add Stop. Press and hold a stop to move it.")
+    }
+    var image: Image? { Image(systemName: "hand.tap") }
+}
+
+/// After it, and only while the map draws a gray route to choose.
+nonisolated struct MakerRouteChoiceTip: Tip {
+    static let tipID = "maker-route-choice"
+
+    var id: String { Self.tipID }
+    var title: Text { Text("Take Another Way") }
+    var message: Text? { Text("Tap a gray route on the map to follow it instead.") }
+    var image: Image? { Image(systemName: "arrow.triangle.branch") }
+}

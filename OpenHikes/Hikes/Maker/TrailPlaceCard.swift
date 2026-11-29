@@ -23,7 +23,10 @@ import SwiftUI
 /// is now — `nil` for something that has gone, which closes the card.
 struct TrailPlaceCard: Equatable {
     enum Primary: Equatable {
-        case addStop(name: String, preferredLeg: TrailLegEnds?)
+        /// - Parameter onLineWithin: how near a leg the spot stands and is
+        ///   on it, for a place or a photograph. `nil` for a dropped pin,
+        ///   whose press the map judged — see `TrailStopPlacement.swift`.
+        case addStop(name: String, preferredLeg: TrailLegEnds?, onLineWithin: Double? = nil)
         case removeStop(UUID)
     }
 
@@ -47,6 +50,17 @@ struct TrailPlaceCard: Equatable {
     /// The Commons photograph this card is about, drawn at its head with its
     /// credit, or `nil` for every other card.
     var photo: CommonsPhoto?
+    /// Where *Add Stop* would put this spot, by the pins' numbers, or `nil`
+    /// for a stop's own card and for a spot going into an open field. See
+    /// ``TrailDraft/placementHint(for:)``.
+    var placementHint: String?
+    /// Whether *Close Loop* is offered: first, on a spot beside the start of
+    /// a route that has not come back, and beside *Remove Stop* on the
+    /// start's own card.
+    var offersClosingLoop = false
+    /// The line the map draws dashed while this card is up: the leg *Add
+    /// Stop* would draw, or the way back *Close Loop* would.
+    var previewLine: [RouteCoordinate] = []
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -90,17 +104,20 @@ struct TrailPlaceCard: Equatable {
             facts = place.osm?.facts ?? []
             openStreetMapURL = place.osm?.url
             wikidataItem = place.osm?.wikidata
-            primary = .addStop(name: place.displayName, preferredLeg: nil)
+            primary = .addStop(name: place.displayName, preferredLeg: nil, onLineWithin: TrailDraft.onLineMeters)
             removablePlace = id
         case .stop(let id):
             guard let index = draft.waypoints.firstIndex(where: { $0.id == id }) else { return nil }
             let waypoint = draft.waypoints[index]
             let role = draft.role(ofWaypointAt: index)
-            title = waypoint.name.isEmpty ? role.title : waypoint.name
-            // What its row says under the same heading.
-            subtitle = role.detail(
-                isNamed: !waypoint.name.isEmpty,
-                along: draft.distanceAlongLine(toWaypointAt: index)
+            title = TrailStopLine.heading(of: waypoint, as: role)
+            // What its row says under the same heading, and the number its
+            // row's dot carries, which a card has no dot to say.
+            subtitle = TrailStopLine.detail(
+                of: waypoint,
+                as: role,
+                along: draft.distanceAlongLine(toWaypointAt: index),
+                saysStopNumber: true
             )
             systemImage = role.systemImageName
             tint = .accentColor
@@ -125,12 +142,42 @@ struct TrailPlaceCard: Equatable {
             longitude = camera.longitude
             // Named by its address once it is a stop, as a dropped pin is: a
             // Commons file name is a camera's `IMG_2041` as often as a place.
-            primary = .addStop(name: "", preferredLeg: nil)
+            primary = .addStop(name: "", preferredLeg: nil, onLineWithin: TrailDraft.onLineMeters)
+        }
+        promise(in: draft)
+    }
+
+    /// Works out what the card promises before its button is pressed, and the
+    /// line the map draws for it: that the loop closes here — a spot beside
+    /// the start of a route that has not come back, or the start's own card —
+    /// or where *Add Stop* would put the spot.
+    @MainActor
+    private mutating func promise(in draft: TrailDraft) {
+        switch primary {
+        case .removeStop(let id):
+            guard draft.waypoints.first?.id == id, draft.offersReturnToStart else { return }
+            offersClosingLoop = true
+            previewLine = Self.line(draft.returnPreviewCoordinates)
+        case let .addStop(_, ends, reach):
+            if draft.closesLoop(at: coordinate) {
+                offersClosingLoop = true
+                previewLine = Self.line(draft.returnPreviewCoordinates)
+                return
+            }
+            // A leg that has gone since the pin went down is no leg.
+            let leg = ends.flatMap { ends in draft.legs.firstIndex { $0.ends == ends } }
+            let placement = draft.placement(ofStopAt: coordinate, preferringLeg: leg, onLineWithin: reach)
+            placementHint = draft.placementHint(for: placement)
+            previewLine = Self.line(draft.previewCoordinates(for: placement, ofStopAt: coordinate))
         }
     }
 
-    /// `nonisolated`, because ``TrailStopRole/detail(isNamed:along:)`` says
-    /// its distance in these words and the role is not main-actor.
+    private static func line(_ coordinates: [CLLocationCoordinate2D]) -> [RouteCoordinate] {
+        coordinates.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+    }
+
+    /// What a place says under its name: its kind, and how far along the
+    /// route it is met.
     nonisolated static func subtitle(kind: String?, distance: Double?) -> String? {
         let along = distance.map { meters in
             let length = Measurement(value: meters, unit: UnitLength.meters)

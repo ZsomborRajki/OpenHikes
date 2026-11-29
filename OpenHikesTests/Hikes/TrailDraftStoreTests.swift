@@ -307,4 +307,23 @@ extension TrailDraftStoreTests {
 
         #expect(!TrailDraftStore(context: context).load().isEmpty)
     }
+
+    /// A loop is a fact about the route rather than a point of it, so it is a
+    /// column of its own — and a row written before it existed is an open
+    /// route, as it was drawn.
+    @Test("a loop comes back closed, and a draft from before loops comes back open")
+    func aLoopSurvivesALaunch() throws {
+        let context = try context()
+        let store = TrailDraftStore(context: context)
+        store.save(
+            waypoints: Self.waypoints([Line.south, 47.6320, Line.north]),
+            places: [],
+            snapsToPaths: true,
+            returnsToStart: true
+        )
+        #expect(store.load().returnsToStart)
+
+        store.save(waypoints: Self.waypoints([Line.south, 47.6320, Line.north]), places: [], snapsToPaths: true)
+        #expect(!store.load().returnsToStart, "the same row, rewritten open")
+    }
 }

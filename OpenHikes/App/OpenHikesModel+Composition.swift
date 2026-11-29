@@ -238,6 +238,7 @@ extension OpenHikesModel {
             placeSource: Self.makeTrailPointSource(),
             elevationSource: Self.makeTrailElevationSource(),
             naming: Self.makeTrailStopNaming(),
+            ground: Self.makeTrailStopGround(graph: trailGraphProvider),
             travelRouters: directions,
             // The model's own defaults, so a UI-testing launch keeps its
             // recents in the scratch domain rather than the developer's.

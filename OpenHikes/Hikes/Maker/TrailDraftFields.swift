@@ -161,21 +161,37 @@ struct TrailDraftLineHeader: View {
         // Counting the climb once it is measured — see
         // ``TrailDraft/travelTime(climb:)``.
         let time = draft.canBeSaved ? draft.travelTime(climb: climb) : nil
-        // Stacked rather than clipped at the accessibility type sizes, where
-        // three figures and a heading do not fit across a phone. The audit
-        // measures exactly this — see ``AccessibilityUITests``.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                Text("Route")
-                Spacer(minLength: 12)
-                figures(climb, waiting: waiting, time: time, length: length)
+        VStack(alignment: .leading, spacing: 2) {
+            // The time first and heavier, as Apple Maps' route card sets it:
+            // it is the figure a day is planned by, and the one that moves
+            // most as stops go down. *Route* stands there until there is a
+            // line to time.
+            Group {
+                if let time {
+                    Text(HikeFormat.travelTime(time))
+                } else {
+                    Text("Route")
+                }
+            }
+            .font(.title3.weight(.semibold))
+            // The color itself: inside a section header `.primary` is the
+            // header's own gray, one level up.
+            .foregroundStyle(Color.primary)
+            // Stacked rather than clipped at the accessibility type sizes,
+            // where three figures do not fit across a phone. The audit
+            // measures exactly this — see ``AccessibilityUITests``.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { figures(climb, waiting: waiting, length: length) }
                     .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 2) { figures(climb, waiting: waiting, length: length) }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Route")
-                figures(climb, waiting: waiting, time: time, length: length)
-            }
+            .font(.subheadline)
+            .monospacedDigit()
+            .imageScale(.small)
         }
+        // A grouped list sets its headers in capitals on some releases, and
+        // a time is not a heading.
+        .textCase(nil)
         // One element rather than four, and a value rather than four labels,
         // the rule every composite row here follows — see ``HikeRow``. The
         // units are spoken in full because "km" and "m" are read out as
@@ -188,37 +204,13 @@ struct TrailDraftLineHeader: View {
         )
     }
 
+    /// The figures under the time: how far, and what it climbs and drops.
     @ViewBuilder
-    private func figures(
-        _ climb: RouteElevationSummary?,
-        waiting: Bool,
-        time: TimeInterval?,
-        length: String
-    ) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                elevationFigures(climb, waiting: waiting)
-                travelFigures(time: time, length: length)
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) { elevationFigures(climb, waiting: waiting) }
-                HStack(spacing: 10) { travelFigures(time: time, length: length) }
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 6) {
-                elevationFigures(climb, waiting: waiting)
-                travelFigures(time: time, length: length)
-            }
-        }
-        .monospacedDigit()
-        .imageScale(.small)
-    }
-
-    // Measure whole figures before choosing a row. A narrow side panel must
-    // wrap between metrics, never squeeze a duration into one word per line.
-    @ViewBuilder
-    private func elevationFigures(_ climb: RouteElevationSummary?, waiting: Bool) -> some View {
+    private func figures(_ climb: RouteElevationSummary?, waiting: Bool, length: String) -> some View {
+        // On the length alone: an identifier on the row would be pushed down
+        // onto the climb too.
+        Text(length)
+            .accessibilityIdentifier("trail-draft-length")
         // The same thing the *Search this area* pill's spinner says, in the
         // slot the answer will land in: a figure is coming. It is on screen
         // once, after the hiker stops drawing, for as long as one request
@@ -235,17 +227,6 @@ struct TrailDraftLineHeader: View {
         if let loss = climb?.lossMeters {
             Label(Self.height(loss), systemImage: "arrow.down")
         }
-    }
-
-    @ViewBuilder
-    private func travelFigures(time: TimeInterval?, length: String) -> some View {
-        if let time {
-            Label(HikeFormat.travelTime(time), systemImage: "clock")
-        }
-        // On the length alone: an identifier on the row would be pushed down
-        // onto the time and the climb too.
-        Text(length)
-            .accessibilityIdentifier("trail-draft-length")
     }
 
     private static func height(_ meters: Double) -> String {
@@ -296,7 +277,8 @@ struct TrailDraftLineHeader: View {
 /// read off ``TrailDraft/legs``, which every leg that lands rewrites.
 ///
 /// It carries the empty state too: while a start or destination field is open,
-/// one sentence says how to fill them.
+/// one sentence says how to fill them. The gestures a drawn line answers to
+/// are first-run tips, shown once — see ``TrailDraftTips``.
 struct TrailDraftLineFooter: View {
     let draft: TrailDraft
 
@@ -313,18 +295,6 @@ struct TrailDraftLineFooter: View {
             // accessibility value carries its own leg's.
             if let notice = draft.notice {
                 TrailDraftNoticeLabel(notice: notice)
-            }
-            // The gestures that nothing else on screen explains: a map press
-            // that drops a pin, a grey route that looks like scenery rather
-            // than a choice, and the press and hold that reorders a stop.
-            // Withheld until there is a line to do any of them to.
-            if !draft.legs.isEmpty {
-                Text(
-                    """
-                    Press and hold the map to add a stop, or tap a gray route to take it \
-                    instead. Press and hold a stop to drag it somewhere else.
-                    """
-                )
             }
         }
     }

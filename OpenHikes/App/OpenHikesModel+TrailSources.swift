@@ -80,4 +80,28 @@ extension OpenHikesModel {
         )
         return TrailPointSource(squares: PlaceSquareLibrary(database: squares))
     }
+
+    /// What the app's own squares say about a stop in the maker: the place
+    /// beside it, the path under it and its height.
+    ///
+    /// `nil` under tests, UI tests included, for the reason every source
+    /// here is: no suite reaches the tile server, and a row's text has to be
+    /// a fact about the code. The App Store frames are the exception the
+    /// heights already make. See ``TrailStopGround`` for why none of this
+    /// asks Overpass.
+    static func makeTrailStopGround(graph: (any TrailGraphProviding)?) -> (any TrailStopGroundReading)? {
+        let isStubbed = AppLaunchEnvironment.isRunningTests
+            && !AppLaunchEnvironment.asksLiveMakerServices
+        guard !isStubbed else { return nil }
+        let places = SquareArchiveServer.live(
+            .places,
+            requestTimeout: TrailCellLibrary.requestTimeout,
+            resourceTimeout: TrailCellLibrary.resourceTimeout
+        )
+        return TrailStopGround(
+            places: PlaceSquareLibrary(database: places),
+            graph: graph,
+            elevation: makeTrailElevationSource()
+        )
+    }
 }
