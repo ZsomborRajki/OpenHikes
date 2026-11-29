@@ -589,10 +589,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
         through gate: TileLoadGate
     ) async -> TileLoadDisposition {
         if let stored = await overlay.loadStoredTile(at: path) { return stored }
-        await gate.acquire(.interactive)
-        let disposition = await overlay.cacheTile(at: path)
-        await gate.release(.interactive)
-        return disposition
+        return await underSlot(of: gate) { await overlay.cacheTile(at: path) }
     }
 
     /// Finds the nearest cached lower-zoom tile and identifies the relevant
@@ -758,8 +755,25 @@ nonisolated extension CachingTileOverlayRenderer {
         from overlay: TileOverlay,
         through gate: TileLoadGate
     ) async -> TileLoadDisposition {
-        await gate.acquire(.interactive)
-        let disposition = await overlay.refreshStaleTile(at: path)
+        await underSlot(of: gate) { await overlay.refreshStaleTile(at: path) }
+    }
+
+    /// Runs a load's or a refresh's `work` under an `.interactive` slot, and
+    /// gives the slot back once it is done.
+    ///
+    /// Nothing cancels either: each runs in an unstructured task nobody
+    /// holds. One cancelled at the gate would have asked the server nothing,
+    /// and is left to be asked for again, as a failed one is.
+    private static func underSlot(
+        of gate: TileLoadGate,
+        _ work: () async -> TileLoadDisposition
+    ) async -> TileLoadDisposition {
+        do {
+            try await gate.acquire(.interactive)
+        } catch {
+            return .failed
+        }
+        let disposition = await work()
         await gate.release(.interactive)
         return disposition
     }
