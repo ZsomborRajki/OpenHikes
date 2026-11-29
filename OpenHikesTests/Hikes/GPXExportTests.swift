@@ -84,7 +84,14 @@ struct GPXExportTests {
         #expect(imported.trackDescription == "A lakeside loop.")
         #expect(imported.author == "Ada Lovelace")
         #expect(imported.keywords == "hiking, bavaria")
-        #expect(imported.startTime == Self.date)
+        // A line with a clock comes back dated by its own first stamp, as any
+        // timed file is. The file's `<time>` dates a line without one, such
+        // as a drawn trail's, and so carries that hike's date back.
+        #expect(imported.startTime == Fixture.ridgeRoute.first?.timestamp)
+        let untimed = Fixture.ridgeRoute.map { point in
+            RouteCoordinate(latitude: point.latitude, longitude: point.longitude, elevation: point.elevation)
+        }
+        #expect(try reimported(track(route: untimed)).startTime == Self.date)
     }
 
     @Test("every point comes back with its coordinate, elevation and time")
