@@ -85,9 +85,10 @@ struct HikePhotoPage: View {
     /// not coming back.
     ///
     /// Handed down rather than done here so it goes through the viewer's own
-    /// `delete(_:)`, which steps the paging off this page first — a page that
-    /// removes itself while the scroll view is resting on it leaves
-    /// `scrollPosition` pointing at an id that no longer exists.
+    /// `delete(_:)`, which moves the paging off this page in the same pass —
+    /// a page that removes itself while the scroll view is resting on it
+    /// leaves `scrollPosition` pointing at an id that no longer exists — and
+    /// keeps it here when the store refuses. See ``PhotoViewerDeletion``.
     ///
     /// `nil` on a gallery that does not own the photographs it is showing —
     /// the share form's, where the question is which pictures go and a

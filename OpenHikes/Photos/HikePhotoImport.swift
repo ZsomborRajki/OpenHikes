@@ -321,27 +321,33 @@ nonisolated enum HikePhotoImport {
     /// halves of one picture, and a gallery that has forgotten a photo whose
     /// file is still on disk is a photo that returns at the next launch: the
     /// removal the user asked for would have undone itself, quietly, later.
-    /// Leaving it in place is the same answer given at once.
+    /// Leaving it in place is the same answer given at once, and the caller is
+    /// told, because a gallery that moved off the photograph to delete it has
+    /// to come back to it — see ``PhotoViewerDeletion``.
     ///
     /// - Parameter save: The seam the commit goes through, so a test can watch
     ///   what is on disk at the moment the detach lands, or refuse it.
+    /// - Returns: `false` when the store refused the detach and the photo is
+    ///   back in the hike. `true` once the detach is on disk, and for a photo
+    ///   the hike did not hold, which leaves nothing to take out.
     @MainActor
-    static func remove(
+    @discardableResult static func remove(
         _ photo: HikePhoto,
         from hike: Hike,
         store: HikePhotoStore = .shared,
         save: (ModelContext) throws -> Void = { try $0.save() }
-    ) {
-        guard let removed = hike.removePhoto(id: photo.id) else { return }
+    ) -> Bool {
+        guard let removed = hike.removePhoto(id: photo.id) else { return true }
         guard persisted(
             hike,
             save,
             refusal: "Kept a photo whose removal could not be saved"
         ) else {
             hike.addPhoto(removed)
-            return
+            return false
         }
         discardFiles([removed], from: store)
+        return true
     }
 
     /// Commits the store `hike` lives in, and reports whether the change is on

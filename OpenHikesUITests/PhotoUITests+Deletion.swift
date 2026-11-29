@@ -7,6 +7,10 @@
 //  distinction matters most when this phone has no file at all: its toolbar
 //  still permits deleting the photograph from the hike on every device.
 //
+//  And a deletion the store refuses leaves the gallery on the photograph it
+//  was asked about, and says so, rather than moving on to its neighbor as
+//  though it had gone (#1719).
+//
 
 import XCTest
 
@@ -19,6 +23,46 @@ extension PhotoUITests {
     @MainActor
     func testExplainsUnavailablePhotoDeletionAcrossDevices() {
         assertPhotoDeletionDisclosure(omitsFiles: true)
+    }
+
+    /// The save is refused by `--ui-test-refuse-photo-deletion`, because a
+    /// full disk is not something automation can ask for.
+    @MainActor
+    func testARefusedPhotoDeletionStaysOnThePhoto() {
+        let app = launchApp(
+            arguments: [
+                "--ui-test-expanded-sheet",
+                "--ui-test-import-gpx=\(UITestFixture.gpxName)",
+                "--ui-test-seed-photos=2",
+                "--ui-test-refuse-photo-deletion",
+            ]
+        )
+        openHikeDetail(in: app)
+        XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
+        photoTile(at: 1, of: 2, in: app).tap()
+        XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: UITestTimeout.navigation))
+
+        element("photo-delete-button", in: app).tap()
+        confirmDestructive("Delete Photo", in: app, failureMessage: "photo deletion should ask for consent")
+
+        let alert = app.alerts["Couldn’t Delete Photo"]
+        XCTAssertTrue(
+            alert.waitForExistence(timeout: UITestTimeout.navigation),
+            "a deletion the store refused should say so rather than move on"
+        )
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(
+            alert.waitForNonExistence(timeout: UITestTimeout.navigation),
+            "the refusal should close when it is answered"
+        )
+        XCTAssertTrue(
+            app.navigationBars["1 of 2"].exists,
+            "the gallery should still show the photo it was asked to delete, among both"
+        )
+        XCTAssertTrue(
+            element("photo-delete-button", in: app).exists,
+            "and its Delete should still be there to try again"
+        )
     }
 
     @MainActor

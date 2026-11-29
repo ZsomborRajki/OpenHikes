@@ -233,19 +233,19 @@ struct AppLaunchEnvironmentTests {
                 "--ui-test-refuse-trail-photo-copy",
                 "--ui-test-refuse-publication-reset",
                 "--ui-test-refuse-hike-deletion",
+                "--ui-test-refuse-photo-deletion",
                 "--ui-test-lose-import-selection",
                 "--ui-test-weather",
                 "--ui-test-live-maker",
             ]
         )
-        let quiet = AppLaunchEnvironment.Configuration(
-            arguments: ["OpenHikes", "--ui-testing"]
-        )
+        let quiet = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes", "--ui-testing"])
 
         #expect(requested.failsFirstSave)
         #expect(requested.refusesTrailPhotoCopy)
         #expect(requested.refusesPublicationReset)
         #expect(requested.refusesHikeDeletion)
+        #expect(requested.refusesPhotoDeletion)
         #expect(requested.losesImportSelection)
         #expect(requested.stubsWeather)
         #expect(requested.asksLiveMakerServices)
@@ -253,6 +253,7 @@ struct AppLaunchEnvironmentTests {
         #expect(!quiet.refusesTrailPhotoCopy)
         #expect(!quiet.refusesPublicationReset)
         #expect(!quiet.refusesHikeDeletion)
+        #expect(!quiet.refusesPhotoDeletion)
         // An import takes the selection on every launch that did not ask for
         // the losing side of that race.
         #expect(!quiet.losesImportSelection)
@@ -281,12 +282,8 @@ struct AppLaunchEnvironmentTests {
     /// every other one — and every App Store screenshot — runs without them.
     @Test("the first-run tips are shown to automation only when asked for")
     func tipsAreOptIn() {
-        let asked = AppLaunchEnvironment.Configuration(
-            arguments: ["OpenHikes", "--ui-testing", "--ui-test-tips"]
-        )
-        let quiet = AppLaunchEnvironment.Configuration(
-            arguments: ["OpenHikes", "--ui-testing"]
-        )
+        let asked = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes", "--ui-testing", "--ui-test-tips"])
+        let quiet = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes", "--ui-testing"])
 
         #expect(asked.showsTips)
         #expect(!quiet.showsTips)
@@ -376,6 +373,7 @@ struct AppLaunchEnvironmentTests {
                 "--ui-test-refuse-trail-photo-copy",
                 "--ui-test-refuse-publication-reset",
                 "--ui-test-refuse-hike-deletion",
+                "--ui-test-refuse-photo-deletion",
                 "--ui-test-lose-import-selection",
                 "--ui-test-weather",
                 "--ui-test-live-maker",
@@ -394,6 +392,7 @@ struct AppLaunchEnvironmentTests {
         #expect(!configuration.refusesTrailPhotoCopy)
         #expect(!configuration.refusesPublicationReset)
         #expect(!configuration.refusesHikeDeletion)
+        #expect(!configuration.refusesPhotoDeletion)
         #expect(!configuration.losesImportSelection)
         #expect(!configuration.stubsWeather)
         #expect(!configuration.asksLiveMakerServices)
