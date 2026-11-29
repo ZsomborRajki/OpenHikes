@@ -195,4 +195,59 @@ struct GPXTrackSplitGridTests {
         #expect(split == [Array(items.indices), []])
         #expect(split == Self.measuredWhole(items, to: [track, track]))
     }
+
+    /// A file's places and photographs are shared out at once, along one
+    /// measuring of its routes (#1710). Each kind goes where measuring every
+    /// piece sends it, in its own order: across pauses and long legs, in the
+    /// far north and across the antimeridian, and to the first of a track the
+    /// file holds twice.
+    @Test(
+        "two kinds shared out at once go where each would go alone",
+        arguments: [(46.5, 11.5), (84.0, 30.0), (10.0, 179.995)]
+    )
+    func twoKindsAtOnce(latitude: Double, longitude: Double) {
+        var generator = SplitMix(state: 1710)
+        let start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        let wandering = (0..<3).map { _ in Self.wander(from: start, using: &generator) }
+        let routes = wandering + [wandering[0]]
+        let items = (0..<600).map { _ in
+            let route = wandering[Int.random(in: wandering.indices, using: &generator)]
+            return Self.moved(
+                route[Int.random(in: route.indices, using: &generator)].clCoordinate,
+                east: Double.random(in: -150...150, using: &generator),
+                north: Double.random(in: -150...150, using: &generator)
+            )
+        }
+        let isPlace = { (index: Int) in index.isMultiple(of: 3) }
+        let places = items.indices.filter(isPlace)
+        let photographs = items.indices.filter { !isPlace($0) }
+
+        let atOnce = GPXTrackSplit.assign(
+            places, at: { items[$0] }, and: photographs, at: { items[$0] }, to: routes
+        )
+
+        let whole = Self.measuredWhole(items, to: routes)
+        #expect(atOnce.first == whole.map { $0.filter(isPlace) })
+        #expect(atOnce.second == whole.map { $0.filter { !isPlace($0) } })
+        #expect(atOnce.first == GPXTrackSplit.assign(places, at: { items[$0] }, to: routes))
+        #expect(atOnce.first[3].isEmpty && atOnce.second[3].isEmpty, "the track held twice goes to its first")
+        #expect(atOnce.second.joined().count > photographs.count / 4, "enough lie on a route to mean much")
+    }
+
+    /// One kind alone is the answer it gets alone, and neither is a list of
+    /// nothing for every route.
+    @Test("one kind alone, or neither, is shared out as it would be alone")
+    func oneKindOrNeither() {
+        let line = (0..<20).map { RouteCoordinate(latitude: 47 + 0.0005 * Double($0), longitude: 7) }
+        let onIt = (0..<10).map { CLLocationCoordinate2D(latitude: 47 + 0.001 * Double($0), longitude: 7) }
+        let indices = Array(onIt.indices)
+
+        let placesOnly = GPXTrackSplit.assign(indices, at: { onIt[$0] }, and: [Int](), at: { onIt[$0] }, to: [line])
+        let neither = GPXTrackSplit.assign([Int](), at: { onIt[$0] }, and: [Int](), at: { onIt[$0] }, to: [line, line])
+
+        #expect(placesOnly.first == [indices])
+        #expect(placesOnly.second == [[]])
+        #expect(neither.first == [[], []])
+        #expect(neither.second == [[], []])
+    }
 }

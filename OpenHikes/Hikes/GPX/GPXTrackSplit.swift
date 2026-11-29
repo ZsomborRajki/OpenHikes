@@ -34,20 +34,61 @@ nonisolated enum GPXTrackSplit {
         at coordinate: (Item) -> CLLocationCoordinate2D,
         to routes: [[RouteCoordinate]]
     ) -> [[Item]] {
-        var assigned = Array(repeating: [Item](), count: routes.count)
-        guard !items.isEmpty else { return assigned }
-        let reaches = routes.map(Reach.init)
-        let grids = routes.map(Grid.init)
-        for item in items {
-            let target = coordinate(item)
-            let nearest = routes.indices
-                .filter { reaches[$0].mayHold(target) }
-                .compactMap { index in grids[index].offRouteMeters(of: target).map { (index, $0) } }
-                .min { $0.1 < $1.1 }
-            guard let nearest, nearest.1 <= TrailPlaceAnchor.touchedOffRouteMeters else { continue }
-            assigned[nearest.0].append(item)
+        guard !items.isEmpty else { return Array(repeating: [], count: routes.count) }
+        return Index(routes).assign(items, at: coordinate)
+    }
+
+    /// Two kinds of item shared out among `routes` at once, each exactly as
+    /// ``assign(_:at:to:)`` shares it out alone: a file's places and its
+    /// photographs.
+    ///
+    /// Along one ``Index`` for both (#1710). Building the index is nearly
+    /// all the split costs: on forty walks of nine thousand fixes, placing a
+    /// few hundred waypoints added next to nothing to it. It depends on the
+    /// routes alone, so building it once a kind paid that twice whenever a
+    /// file marked both a hut and a photograph. With no item of either kind
+    /// it is not built at all, and it is let go once both lists are made,
+    /// so it is not held while the file's tracks are built.
+    static func assign<First, Second>(
+        _ first: [First],
+        at firstCoordinate: (First) -> CLLocationCoordinate2D,
+        and second: [Second],
+        at secondCoordinate: (Second) -> CLLocationCoordinate2D,
+        to routes: [[RouteCoordinate]]
+    ) -> (first: [[First]], second: [[Second]]) {
+        guard !first.isEmpty || !second.isEmpty else {
+            return (Array(repeating: [], count: routes.count), Array(repeating: [], count: routes.count))
         }
-        return assigned
+        let index = Index(routes)
+        return (index.assign(first, at: firstCoordinate), index.assign(second, at: secondCoordinate))
+    }
+
+    /// `routes` measured for sharing items out among them: each one's
+    /// ``Reach`` and ``Grid``, built once and asked of every item.
+    private struct Index {
+        private let reaches: [Reach]
+        private let grids: [Grid]
+
+        init(_ routes: [[RouteCoordinate]]) {
+            reaches = routes.map(Reach.init)
+            grids = routes.map(Grid.init)
+        }
+
+        /// `items`, shared out among the routes: each to the nearest one it
+        /// lies on, the first of them on a tie, or to none.
+        func assign<Item>(_ items: [Item], at coordinate: (Item) -> CLLocationCoordinate2D) -> [[Item]] {
+            var assigned = Array(repeating: [Item](), count: grids.count)
+            for item in items {
+                let target = coordinate(item)
+                let nearest = grids.indices
+                    .filter { reaches[$0].mayHold(target) }
+                    .compactMap { index in grids[index].offRouteMeters(of: target).map { (index, $0) } }
+                    .min { $0.1 < $1.1 }
+                guard let nearest, nearest.1 <= TrailPlaceAnchor.touchedOffRouteMeters else { continue }
+                assigned[nearest.0].append(item)
+            }
+            return assigned
+        }
     }
 
     /// A route's bounding box grown by the touching distance: a waypoint

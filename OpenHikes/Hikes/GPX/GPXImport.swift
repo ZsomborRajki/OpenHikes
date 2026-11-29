@@ -109,6 +109,13 @@ nonisolated enum GPXImport {
         /// walked. ``[RouteCoordinate]/lengthMeters`` is that rule, and the
         /// same one `RouteProfile` measures its axis with, so the detail
         /// screen's distance and the chart agree.
+        ///
+        /// `route` is ``route(of:)``'s line through `segments`, for a caller
+        /// that has drawn it already, as a multi-track file has to before its
+        /// tracks exist. The track keeps that line rather than drawing a
+        /// second one, so a file at the point limit holds one copy of its
+        /// lines while its tracks are built, not two (#1710). Left empty, the
+        /// track draws its own, which for no segments is the same empty line.
         init(
             name: String?,
             trackDescription: String?,
@@ -116,6 +123,7 @@ nonisolated enum GPXImport {
             keywords: String?,
             startTime: Date?,
             segments: [[Point]],
+            route: [RouteCoordinate] = [],
             photographs: [Photograph] = [],
             places: [(offset: Int, element: TrailPlace)] = []
         ) {
@@ -128,18 +136,19 @@ nonisolated enum GPXImport {
             self.places = places.map(\.element)
             placeOffsets = places.map(\.offset)
             points = Array(segments.joined())
-            route = Self.route(of: segments)
-            distanceMeters = route.lengthMeters
+            self.route = route.isEmpty ? Self.route(of: segments) : route
+            distanceMeters = self.route.lengthMeters
         }
 
         /// The one line through `segments`, with each leg that joins two of
         /// them marked as a ``RouteBoundary/paused`` — see
-        /// ``init(name:trackDescription:author:keywords:startTime:segments:photographs:places:)``.
+        /// ``init(name:trackDescription:author:keywords:startTime:segments:route:photographs:places:)``.
         ///
         /// Its own function because a multi-track file needs each track's line
         /// before the track exists: ``GPXTrackSplit`` shares the file's
         /// waypoints out along it, and the marks are what keep a waypoint on
         /// the join between two segments off a track that never walked there.
+        /// The track is then handed the same line.
         static func route(of segments: [[Point]]) -> [RouteCoordinate] {
             var coordinates: [RouteCoordinate] = []
             coordinates.reserveCapacity(segments.reduce(0) { $0 + $1.count })
@@ -351,8 +360,9 @@ nonisolated enum GPXImport {
         // on a ticked track its slot (#1037).
         let places = document.waypoints.compactMap(place)
         let photographs = document.waypoints.compactMap(photograph)
-        let placesByTrack = GPXTrackSplit.assign(Array(places.enumerated()), at: \.element.clCoordinate, to: routes)
-        let photographsByTrack = GPXTrackSplit.assign(photographs, at: \.coordinate, to: routes)
+        let (placesByTrack, photographsByTrack) = GPXTrackSplit.assign(
+            Array(places.enumerated()), at: \.element.clCoordinate, and: photographs, at: \.coordinate, to: routes
+        )
         let placed = placesByTrack.joined().count + photographsByTrack.joined().count
         let tracks = containers.enumerated().map { offset, container in
             let own = words.of(container.container)
@@ -366,6 +376,8 @@ nonisolated enum GPXImport {
                 keywords: BoundedText.bounded(document.metadataKeywords, to: .keywords),
                 startTime: firstStamp(of: container.segments),
                 segments: container.segments,
+                // The line its waypoints were shared out along, not a copy.
+                route: routes[offset],
                 photographs: photographsByTrack[offset],
                 places: placesByTrack[offset]
             )
