@@ -61,6 +61,12 @@ extension OpenHikesModel {
             locationManager.resume()
         }
         hikeRecorder.sceneDidBecomeActive()
+        // A workout an edit took out of Health and could not write back is
+        // owed until it lands. Behind the handler rather than in it, because
+        // finding one is a fetch — see ``RouteEditWorkout``.
+        if let health = RouteEditWorkout.Health(recorder: hikeRecorder, container: container, defaults: defaults) {
+            Task { RouteEditWorkout.retryOwed(through: health) }
+        }
         // A walk left in a pocket through the night has no fix to notice it
         // by; coming back is the other moment it can. The same goes for a
         // route edited under the walk on the hiker's other device.
