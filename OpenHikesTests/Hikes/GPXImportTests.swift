@@ -97,15 +97,17 @@ struct GPXImportTests {
         #expect(track.trackDescription == "Rock <ridge> route")
     }
 
-    @Test("the activity date comes from the file's metadata when it has one")
-    func startTimeFromMetadata() throws {
+    /// The file's `<time>` says when the file was made; a timed track says
+    /// when the walk was, and that is the hike's date.
+    @Test("the activity date comes from the track's own times ahead of the file's metadata")
+    func startTimeFromTrackAheadOfMetadata() throws {
         let track = try GPXImport.load(from: try gpxFile(Self.fullTrack))
-        let expected = ISO8601DateFormatter().date(from: "2026-06-01T08:00:00Z")
+        let expected = ISO8601DateFormatter().date(from: "2026-06-01T08:05:00Z")
         #expect(track.startTime == expected)
     }
 
-    /// Without file metadata, the first point that carries a time stands in —
-    /// otherwise the hike would be filed under its import date.
+    /// The first point that carries a time, even when it is not the first
+    /// point — otherwise the hike would be filed under its import date.
     @Test("without metadata the first timestamped point dates the hike")
     func startTimeFromFirstPoint() throws {
         let xml = """

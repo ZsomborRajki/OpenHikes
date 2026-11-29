@@ -82,9 +82,11 @@ struct GPXImportDateTests {
             includingFractionalSeconds: true
         )
 
+        // The first point's, not the file's `<time>` five minutes before it:
+        // a timed track is dated by its own clock.
         #expect(
             track.startTime
-                == (try strategy.parse("2026-06-01T08:00:00.250Z"))
+                == (try strategy.parse("2026-06-01T08:05:00.125Z"))
         )
         #expect(
             track.points[0].time
@@ -103,7 +105,7 @@ struct GPXImportDateTests {
     func designatorlessTimestampsAreLocal() throws {
         let track = try GPXImport.load(from: try write(Self.designatorlessTrack))
 
-        #expect(track.startTime == (try Self.localInstant(hour: 9, minute: 30)))
+        #expect(track.startTime == (try Self.localInstant(hour: 10, minute: 0)))
         #expect(track.points[0].time == (try Self.localInstant(hour: 10, minute: 0)))
         #expect(
             track.points[1].time
@@ -112,8 +114,9 @@ struct GPXImportDateTests {
         )
     }
 
-    /// Rejected metadata must fall back to the first usable point, and
-    /// neither endpoint may distort the route's clock or cost a position.
+    /// A placeholder stamp is dropped wherever the file puts it: the first
+    /// usable point dates the hike, and neither endpoint may distort the
+    /// route's clock or cost a position.
     @Test("implausible metadata and endpoint timestamps are dropped", arguments: [
         "0001-01-01T00:00:00Z", "1970-01-01T00:00:00Z", "1989-12-31T00:00:00Z", "9999-01-01T00:00:00Z",
     ])
@@ -140,6 +143,86 @@ struct GPXImportDateTests {
         let stats = HikeRouteStatistics(distanceMeters: track.distanceMeters, route: track.route)
         #expect(stats.startDate == track.startTime)
         #expect(stats.duration == 60)
+    }
+
+    /// A walk on New Year's Eve in a file its writer stamped two days later,
+    /// as an export made after the holiday is. Its first point has no time,
+    /// so the walk's date is its first *stamped* point. `extraTrack` is
+    /// spliced in after the walk, to make it the first of two.
+    private static func newYearFile(extraTrack: String = "") -> String {
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
+            <metadata><time>2026-01-02T09:00:00Z</time></metadata>
+            <trk><name>Year end</name><trkseg>
+            <trkpt lat="47.6300" lon="12.8600"/>
+            <trkpt lat="47.6310" lon="12.8600"><time>2025-12-31T10:00:00Z</time></trkpt>
+            <trkpt lat="47.6320" lon="12.8600"><time>2025-12-31T11:00:00Z</time></trkpt>
+            </trkseg></trk>\(extraTrack)
+        </gpx>
+        """
+    }
+
+    /// The year an outing is counted in by ``LibraryTotals``, in a calendar
+    /// and a zone no device setting can move.
+    private static func year(of date: Date?) throws -> Int {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        return calendar.component(.year, from: try #require(date))
+    }
+
+    /// The file's `<time>` is when it was written, or when whatever it holds
+    /// began; only the track's own stamps say when this walk was. Taken
+    /// first, the file's time filed a December walk under January, in the
+    /// library and in Totals (#1709).
+    @Test("a timed track is dated by its own first stamp, not by the file's time")
+    func timedTrackIsDatedByItsOwnStamps() throws {
+        let track = try GPXImport.load(from: try write(Self.newYearFile()))
+
+        #expect(track.startTime == (try Date.ISO8601FormatStyle().parse("2025-12-31T10:00:00Z")))
+        #expect(try Self.year(of: track.startTime) == 2025)
+    }
+
+    /// A multi-track file always dated each track by its own stamps, so the
+    /// same walk was dated two ways depending on what else the file held.
+    @Test("a second track changes neither the first track's date nor its year")
+    func secondTrackKeepsTheFirstOnesDate() throws {
+        let alone = try GPXImport.load(from: try write(Self.newYearFile()))
+        let extraTrack = """
+
+            <trk><name>New Year</name><trkseg>
+            <trkpt lat="47.7000" lon="12.8800"><time>2026-01-01T10:00:00Z</time></trkpt>
+            <trkpt lat="47.7010" lon="12.8800"><time>2026-01-01T11:00:00Z</time></trkpt>
+            </trkseg></trk>
+        """
+        let tracks = try GPXImport.loadAll(from: try write(Self.newYearFile(extraTrack: extraTrack))).tracks
+
+        #expect(tracks.count == 2)
+        let first = try #require(tracks.first)
+        #expect(first.startTime == alone.startTime)
+        #expect(try Self.year(of: first.startTime) == Self.year(of: alone.startTime))
+    }
+
+    /// The file's `<time>` stays the fallback: a line with no clock of its
+    /// own, such as a planned route, has no other date to give. Read with
+    /// its offset and its fraction, as a point's time is.
+    @Test("a track with no stamps of its own is dated by the file's time")
+    func untimedTrackKeepsTheFilesTime() throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
+            <metadata><time>2026-06-01T10:00:00.250+02:00</time></metadata>
+            <trk><trkseg>
+            <trkpt lat="47.6300" lon="12.8600"/>
+            <trkpt lat="47.6310" lon="12.8600"/>
+            </trkseg></trk>
+        </gpx>
+        """
+        let track = try GPXImport.load(from: try write(xml))
+        let strategy = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+
+        #expect(track.points.allSatisfy { $0.time == nil })
+        #expect(track.startTime == (try strategy.parse("2026-06-01T08:00:00.250Z")))
     }
 
     /// The fallback is a fallback. A string that does carry a designator has

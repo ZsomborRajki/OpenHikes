@@ -52,7 +52,9 @@ nonisolated enum GPXImport {
         let trackDescription: String?
         let author: String?
         let keywords: String?
-        /// Activity start time, from the metadata or the first timestamped point.
+        /// When the walk began: its first timestamped point, or, for a lone
+        /// track with none, the file's own `<time>` — see
+        /// ``GPXImport/firstStamp(of:)``.
         let startTime: Date?
         let points: [Point]
         let route: [RouteCoordinate]
@@ -296,11 +298,9 @@ nonisolated enum GPXImport {
             ),
             author: BoundedText.bounded(document.metadataAuthor, to: .credit),
             keywords: BoundedText.bounded(document.metadataKeywords, to: .keywords),
-            // Read through the segments rather than off a flattened copy:
-            // `Track` builds that copy itself, and a second one costs a
-            // half-million-point file another array for one timestamp.
-            startTime: document.metadataTime
-                ?? segments.lazy.joined().first { $0.time != nil }?.time,
+            // The file's `<time>` only for a line with no clock of its own,
+            // such as a planned route, where it is the one date there is.
+            startTime: firstStamp(of: segments) ?? document.metadataTime,
             segments: segments,
             // Only when the route came from somewhere else. A file whose
             // waypoints *are* its geometry has just had them read as the line;
@@ -326,11 +326,13 @@ nonisolated enum GPXImport {
     ///
     /// Each keeps its own `<name>` and `<desc>` — the file's `<metadata>`
     /// name is the file's, not any one day's, so it names none of them — and
-    /// its own start, the first stamped point it carries, because the file's
-    /// `<time>` is when the first of them began. The author and keywords are
-    /// the file's and go with every one. The loose `<wpt>`s are shared out by
-    /// ``GPXTrackSplit``: a place or a photograph belongs to the track it lies
-    /// on, and one that lies on none of them is dropped rather than guessed.
+    /// its own start, the first stamped point it carries (``firstStamp(of:)``).
+    /// The file's `<time>` dates the file rather than any one day, so unlike
+    /// a lone track, a track here with no stamp of its own is not given it.
+    /// The author and keywords are the file's and go with every one. The
+    /// loose `<wpt>`s are shared out by ``GPXTrackSplit``: a place or a
+    /// photograph belongs to the track it lies on, and one that lies on none
+    /// of them is dropped rather than guessed.
     ///
     /// Each track is measured as the line its hike will store, segment breaks
     /// and all (#991). Joined flat, the leg between two `<trkseg>`s would be
@@ -362,13 +364,31 @@ nonisolated enum GPXImport {
                 ),
                 author: BoundedText.bounded(document.metadataAuthor, to: .credit),
                 keywords: BoundedText.bounded(document.metadataKeywords, to: .keywords),
-                startTime: container.segments.lazy.joined().first { $0.time != nil }?.time,
+                startTime: firstStamp(of: container.segments),
                 segments: container.segments,
                 photographs: photographsByTrack[offset],
                 places: placesByTrack[offset]
             )
         }
         return Contents(tracks: tracks, unplacedWaypoints: places.count + photographs.count - placed)
+    }
+
+    /// The first time among `segments`' points: when a timed track began,
+    /// and so its hike's date.
+    ///
+    /// One rule for both shapes of file, so a track is dated the same
+    /// whether it is alone in its file or one of several. The file's own
+    /// `<metadata>` `<time>` is not it: GPX makes that the file's creation
+    /// date, and taken first, an export written after the holidays put a
+    /// New Year's Eve walk in January, in the library and in Totals, which
+    /// read a clocked hike's date as its first stamp (``LibraryTotals``),
+    /// while the same track beside another was dated by its points (#1709).
+    ///
+    /// Read through the segments rather than off a flattened copy: `Track`
+    /// builds that copy itself, and a second one costs a half-million-point
+    /// file another array for one timestamp.
+    private static func firstStamp(of segments: [[Point]]) -> Date? {
+        segments.lazy.joined().first { $0.time != nil }?.time
     }
 
     /// How many `<wpt>`s of a file may become places in one import.
