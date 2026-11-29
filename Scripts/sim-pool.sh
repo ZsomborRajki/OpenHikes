@@ -78,6 +78,14 @@
 # Scripts/lib/screenshots.sh. The UI tests read a stubbed library and never
 # notice either way.
 #
+# The grant is made on every acquire, a renewal by the same owner included, and
+# `simctl privacy grant` terminates the app if it is running, even when the
+# device already had the grant (measured on an iOS 27.2 pool device, with the
+# app and with Safari). So the device comes back with its data, but an app
+# launched on it from Xcode is closed, which is why the README's recording demo
+# acquires once, before running the app. A test command loses nothing:
+# `xcodebuild` launches the app afresh after the acquire.
+#
 # Exit status:
 #   0  success (acquire prints the UDID on stdout, and nothing else)
 #   1  failure: no free device and the pool is at its cap, or simctl failed
