@@ -4239,6 +4239,40 @@ if expect_status 0 \
     pass
 fi
 
+# A full run's per-view table is hundreds of rows, more than a pipe holds, and
+# the summary printed after the report is its first lines. Cut off by a reader
+# that left early, the writer took SIGPIPE, or EPIPE here, and a run that had
+# written its report failed. Four thousand views, one body each, all at launch.
+wide_fixture="$work/render-trace-wide"
+mkdir -p "$wide_fixture/run/render.trace" "$wide_fixture/run/run.xcresult"
+cp "$trace_fixture/toc.xml" "$trace_fixture/properties.xml" \
+    "$trace_fixture/tests.json" "$trace_fixture/activities.json" "$wide_fixture/"
+{
+    # The declaration, the root and the first row, which names the duration,
+    # the module and the classification every row after it refers to.
+    sed -n '1,3p' "$trace_fixture/bodies.xml"
+    for (( view = 1; view <= 4000; view++ )); do
+        printf '<row><start-time id="%d" fmt="00:01.600.000">%d</start-time><duration ref="2"/>' \
+            $(( view * 2 + 100 )) $(( 1600000000 + view * 1000 ))
+        printf '<string id="%d" fmt="WideView%04d">WideView%04d</string><string ref="4"/><event-concept ref="5"/></row>\n' \
+            $(( view * 2 + 101 )) "$view" "$view"
+    done
+    echo '</node></trace-query-result>'
+} > "$wide_fixture/bodies.xml"
+STUB_TRACE_DIR="$wide_fixture" \
+    run_script "render-trace prints the head of a table longer than a pipe holds, and passes" \
+        "$render_trace" --report "$wide_fixture/run"
+summary="$(printf '%s\n' "$output" | sed -n '/^## Every test, by view/,$p')"
+if expect_status 0 \
+    && expect_contains "$(cat "$wide_fixture/run/report.md" 2>/dev/null || true)" "| WideView4000 | 1 |" "the report" \
+    && expect_contains "$summary" "| View | Bodies | ms |" "the summary printed"; then
+    if [[ "$(printf '%s\n' "$summary" | wc -l | tr -d ' ')" == 24 ]]; then
+        pass
+    else
+        fail "the summary is not the heading and 23 lines of the table" "$summary"
+    fi
+fi
+
 # Each table reaches the report through a pipe as `xctrace` writes it, so a
 # failed export arrives as a table that ends before it began. The report
 # still names the table and passes on what the tool said.
