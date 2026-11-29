@@ -286,7 +286,8 @@
 # all body code. What they draw stays measured: the sums are
 # `LibraryTotals`', the spelling of a figure is `TotalsFormat`'s
 # (`LibraryTotalsUnitTests`), where its number ends and its unit begins is
-# `TotalsFigureRuns`' (`TotalsFigureRunsTests`), what stands over the chart,
+# `TotalsFigureRuns`' (`TotalsFigureRunsTests`), what the chart plots is
+# `TotalsMonthPlot`'s (`TotalsMonthPlotTests`), what stands over the chart,
 # with a finger on it or without, is `TotalsDistanceReadout`'s
 # (`TotalsDistanceReadoutTests`), and what the sentence claims is
 # `TotalsDistanceHighlight`'s (`TotalsDistanceHighlightTests`).

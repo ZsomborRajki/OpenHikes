@@ -297,6 +297,13 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     /// whether or not anything was walked in it — see the file header.
     let monthsThisYear: [MonthDistance]
     let monthsLastYear: [MonthDistance]
+    /// The chart's columns: every month either year has, in order, with each
+    /// year's distance in it, or `nil` for a year without that month — a
+    /// common Hebrew year has no Adar I to stand beside a leap year's.
+    ///
+    /// Laid out once, with the months, because the chart's readout looks a
+    /// column up for every month a finger passes over (#1723).
+    let monthColumns: [MonthColumn]
     let longest: LibraryRecordCandidate?
     let highest: LibraryRecordCandidate?
     let steepest: LibraryRecordCandidate?
@@ -332,6 +339,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
         allTime = Figures(outings)
         monthsThisYear = Self.months(of: currentOutings, in: span, calendar: calendar)
         monthsLastYear = Self.months(of: previousOutings, in: previous, calendar: calendar)
+        monthColumns = Self.columns(thisYear: monthsThisYear, lastYear: monthsLastYear)
 
         let byID = Self.byID(hikes)
         let candidates = outings.compactMap { outing -> LibraryRecordCandidate? in
@@ -356,16 +364,14 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
             .max { $0.gradient < $1.gradient }
     }
 
-    /// The chart's columns: every month either year has, in order, with each
-    /// year's distance in it, or `nil` for a year without that month — a
-    /// common Hebrew year has no Adar I to stand beside a leap year's.
-    var monthColumns: [MonthColumn] {
-        let months = Set(monthsThisYear.map(\.month)).union(monthsLastYear.map(\.month)).sorted()
+    /// Every month either year has, in order — see ``monthColumns``.
+    private static func columns(thisYear: [MonthDistance], lastYear: [MonthDistance]) -> [MonthColumn] {
+        let months = Set(thisYear.map(\.month)).union(lastYear.map(\.month)).sorted()
         return months.map { month in
             MonthColumn(
                 month: month,
-                thisYear: monthsThisYear.first { $0.month == month },
-                lastYear: monthsLastYear.first { $0.month == month }
+                thisYear: thisYear.first { $0.month == month },
+                lastYear: lastYear.first { $0.month == month }
             )
         }
     }
