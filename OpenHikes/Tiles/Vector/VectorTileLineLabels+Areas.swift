@@ -141,10 +141,18 @@ nonisolated extension VectorTileLineLabels {
     /// grid line, back and forth across it, where a ring that crosses one
     /// and back keeps both crossings. Of the rest, every crossing of a line
     /// down the map stands, and a crossing of a line across the map only
-    /// where it is no nearer than `clearance` to one down. Past its first and last points the line is taken to run
-    /// straight on, so a tile that sees only its own stretch of an edge gives
-    /// way to a crossing just beyond it, as the tile that holds that
-    /// crossing names it.
+    /// where it is no nearer than `clearance` to one down. Past its first and
+    /// last points the line is taken to run straight on, so a tile that sees
+    /// only its own stretch of an edge gives way to a crossing just beyond
+    /// it, as the tile that holds that crossing names it.
+    ///
+    /// The crossings come nearest the line's start first, and each grid
+    /// line's keep that order, so each rule asks only the crossings nearest
+    /// the one it weighs (``crowded(_:within:)``,
+    /// ``hasNeighbor(of:among:within:)``). A park's boundary that follows
+    /// field edges along a grid line crosses it again and again, and asking
+    /// every crossing about every other took time in the square of their
+    /// number, on every tile drawn from the archive's tile.
     static func edgeCrossings(
         of points: [CGPoint],
         origin: CGPoint,
@@ -158,18 +166,52 @@ nonisolated extension VectorTileLineLabels {
         let length = Self.length(of: points)
         let all = VectorTileShields.gridCrossings(of: [before] + points + [after], origin: origin, every: spacing)
             .map { VectorTileShields.GridCrossing(distance: $0.distance - clearance, isDown: $0.isDown, line: $0.line) }
-        let clean = all.indices.filter { index in
-            let near = all.indices.filter { other in
-                other != index && all[other].isDown == all[index].isDown && all[other].line == all[index].line
-                    && abs(all[other].distance - all[index].distance) < clearance
+        var alongGridLine = Array(repeating: false, count: all.count)
+        for indices in Dictionary(grouping: all.indices, by: { GridLine(all[$0]) }).values {
+            let crowded = crowded(indices.lazy.map { all[$0].distance }, within: clearance)
+            for (index, isCrowded) in zip(indices, crowded) {
+                alongGridLine[index] = isCrowded
             }
-            return near.count < 2
         }
-        .map { all[$0] }
+        let clean = all.indices.filter { !alongGridLine[$0] }.map { all[$0] }
         let downs = clean.filter(\.isDown).map(\.distance)
         return clean.filter { crossing in
             guard crossing.distance >= 0, crossing.distance < length else { return false }
-            return crossing.isDown || !downs.contains { abs($0 - crossing.distance) < clearance }
+            return crossing.isDown || !hasNeighbor(of: crossing.distance, among: downs, within: clearance)
+        }
+    }
+
+    /// Which of `distances`, one grid line's crossings nearest the line's
+    /// start first, have two more of that line within `clearance` along the
+    /// line. Those within `clearance` of a crossing stand next to it in that
+    /// order, on either side, so the two nearest on each side decide: either
+    /// two on one side, or one on each.
+    static func crowded<Distances: RandomAccessCollection<CGFloat>>(
+        _ distances: Distances,
+        within clearance: CGFloat
+    ) -> [Bool] where Distances.Index == Int {
+        let places = distances.startIndex..<distances.endIndex
+        return places.map { place in
+            let distance = distances[place]
+            func isNear(_ offset: Int) -> Bool {
+                places.contains(place + offset) && abs(distances[place + offset] - distance) < clearance
+            }
+            return isNear(-2) || isNear(2) || isNear(-1) && isNear(1)
+        }
+    }
+
+    /// Whether any of `sorted`, nearest the line's start first, stands
+    /// within `clearance` of `distance` along the line. Only the nearest on
+    /// either side of it can, found by halving.
+    static func hasNeighbor<Distances: RandomAccessCollection<CGFloat>>(
+        of distance: CGFloat,
+        among sorted: Distances,
+        within clearance: CGFloat
+    ) -> Bool where Distances.Index == Int {
+        let places = sorted.startIndex..<sorted.endIndex
+        let next = sorted.partitioningIndex { $0 >= distance }
+        return [next - 1, next].contains { place in
+            places.contains(place) && abs(sorted[place] - distance) < clearance
         }
     }
 
@@ -206,6 +248,18 @@ nonisolated extension VectorTileLineLabels {
             stretches.removeLast()
         }
         return stretches
+    }
+
+    /// The line of the grid a crossing crosses, which gathers one line's
+    /// crossings.
+    private struct GridLine: Hashable {
+        let isDown: Bool
+        let line: CGFloat
+
+        init(_ crossing: VectorTileShields.GridCrossing) {
+            isDown = crossing.isDown
+            line = crossing.line
+        }
     }
 
     /// Whether the side from `from` to `to` lies along one of `cut`'s sides:
