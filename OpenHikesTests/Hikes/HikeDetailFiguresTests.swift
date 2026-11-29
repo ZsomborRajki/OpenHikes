@@ -71,12 +71,79 @@ struct HikeDetailFiguresTests {
     func theExtremesBelongToTheGraph() async throws {
         let figures = try await figures()
 
+        #expect(figures.hasGraph)
         #expect(figures.highest?.label == "Max Elevation")
         #expect(figures.lowest?.label == "Min Elevation")
         let carded = Set((figures.headline + figures.grid + figures.about).map(\.id))
         let extremes = Set([figures.highest, figures.lowest].compactMap(\.self).map(\.id))
         #expect(extremes.count == 2)
         #expect(carded.isDisjoint(with: extremes))
+    }
+
+    /// A track can carry a height on one point alone, and one height draws
+    /// no graph. It was the *Max Elevation* and the *Min Elevation* row of
+    /// the list alike, and with the list gone it had nowhere to be read.
+    @Test("one height with no graph to read it on stays among the statistics, as the highest and the lowest")
+    func oneHeightStaysAmongTheStatistics() async throws {
+        let route = [nil, 1300.0, nil, nil].enumerated().map { index, elevation in
+            RouteCoordinate(latitude: 47.60 + Double(index) * 0.02, longitude: 12.90, elevation: elevation)
+        }
+
+        let prepared = try await HikeDetailPreparation.prepare(route: route, distanceMeters: Self.distanceMeters)
+
+        #expect(!ElevationChartView.draws(prepared.profile), "precondition: one height is no profile to draw")
+        #expect(!prepared.figures.hasGraph)
+        #expect(prepared.figures.grid.map(\.label) == ["Max Elevation", "Min Elevation"])
+        #expect(prepared.figures.highest?.value == prepared.figures.lowest?.value)
+    }
+
+    /// A track with a clock on one point alone, or the same moment on every
+    /// point, ran between no hours. It was the *Start* and the *End* row
+    /// alike.
+    @Test(
+        "a line with one moment says the day and that moment",
+        arguments: [[0], [0, 1, 2, 3]]
+    )
+    func aLineWithOneMomentSaysIt(clocked: [Int]) async throws {
+        let route = [800.0, 1300, 1800, 1600].enumerated().map { index, elevation in
+            RouteCoordinate(
+                latitude: 47.60 + Double(index) * 0.02,
+                longitude: 12.90,
+                elevation: elevation,
+                timestamp: clocked.contains(index) ? Self.start : nil
+            )
+        }
+
+        let figures = try await HikeDetailPreparation.prepare(
+            route: route,
+            distanceMeters: Self.distanceMeters
+        ).figures
+
+        #expect(figures.walked == Self.start...Self.start)
+        #expect(figures.walkedText == Self.start.formatted(date: .abbreviated, time: .shortened))
+    }
+
+    /// An imported track can run its clock against its points. The rows said
+    /// both moments whatever their order, so the line under the name does.
+    @Test("a line whose clock runs against its points says the hours all the same")
+    func aClockRunningBackwardsStillSaysItsHours() async throws {
+        let later = Self.start.addingTimeInterval(3 * 3600)
+        let route = [800.0, 1300, 1800, 1600].enumerated().map { index, elevation in
+            RouteCoordinate(
+                latitude: 47.60 + Double(index) * 0.02,
+                longitude: 12.90,
+                elevation: elevation,
+                timestamp: later.addingTimeInterval(-Double(index) * 3600)
+            )
+        }
+
+        let figures = try await HikeDetailPreparation.prepare(
+            route: route,
+            distanceMeters: Self.distanceMeters
+        ).figures
+
+        #expect(figures.walked == Self.start...later)
+        #expect(figures.walkedText == (Self.start..<later).formatted(date: .abbreviated, time: .shortened))
     }
 
     /// The hours under the hike's name, in place of two rows that each spelled

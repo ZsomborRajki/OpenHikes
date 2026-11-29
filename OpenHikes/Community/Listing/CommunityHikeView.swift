@@ -763,7 +763,7 @@ private extension CommunityHikeView {
     /// The profile the chart draws, or `nil` when there is no chart: the route
     /// has not been walked yet, or carries no heights to draw.
     var chartProfile: RouteProfile? {
-        guard let profile = session.prepared?.profile, profile.samples.count > 1 else { return nil }
+        guard let profile = session.prepared?.profile, ElevationChartView.draws(profile) else { return nil }
         return profile
     }
 
