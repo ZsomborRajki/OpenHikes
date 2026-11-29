@@ -95,13 +95,23 @@ final class OfflineCountries {
     }
     /// What is downloaded, by area code.
     private(set) var installed: [String: Record] = [:] {
-        didSet { catalogRevision &+= 1 }
+        didSet {
+            catalogRevision &+= 1
+            storedRevision &+= 1
+        }
     }
     /// Counts the changes to what ``listed`` is read from. A screen that
     /// keeps something worked out from the list keys it to this rather than
     /// to the areas' codes: a new build of an area keeps its code and
     /// changes its files, its size and maybe its outline.
     private(set) var catalogRevision = 0
+    /// Counts the changes to what ``storedByteCount()`` measures: which
+    /// files the index names, and those files on the disk, each moved into
+    /// place, back to staging or deleted (``changingFiles(_:)``). Settings
+    /// measures again whenever it moves, rather than when the index's total
+    /// does: a repair puts back a file the index counted all along, and
+    /// leaves that total as it was (#1717).
+    private(set) var storedRevision = 0
     /// What is coming down, by area code.
     private(set) var downloads: [String: OfflineCountryDownload] = [:]
     /// Whether an area brings its zoom 15 too: *Extra Detail*.
@@ -138,6 +148,10 @@ final class OfflineCountries {
     /// ``OfflineCountryStore/isWhole(_:at:)``, unless a suite holds the
     /// answer back.
     @ObservationIgnored private let checksFile: @Sendable (OfflineCountryManifest.File, URL) async -> Bool
+    /// What ``storedByteCount()`` measures the areas' files with —
+    /// ``OfflineCountryStore/byteCount(ofFilesAt:)``, unless a suite holds
+    /// the answer back.
+    @ObservationIgnored let measuresFiles: @Sendable ([URL]) async -> Int64?
     /// The read of the server's list under way, which a second caller waits
     /// for rather than going by the list before it.
     @ObservationIgnored private var listRead: Task<Void, Never>?
@@ -168,6 +182,9 @@ final class OfflineCountries {
         freeSpace: (() -> Int64?)? = nil,
         checksFile: @escaping @Sendable (OfflineCountryManifest.File, URL) async -> Bool = { file, url in
             await OfflineCountryStore.isWhole(file, at: url)
+        },
+        measuresFiles: @escaping @Sendable ([URL]) async -> Int64? = { urls in
+            await OfflineCountryStore.byteCount(ofFilesAt: urls)
         }
     ) {
         self.store = store
@@ -181,6 +198,7 @@ final class OfflineCountries {
         // The volume the store is on, unless a suite says how full it is.
         self.freeSpace = freeSpace ?? { store.availableBytes() }
         self.checksFile = checksFile
+        self.measuresFiles = measuresFiles
         includesDetail = defaults?.object(forKey: SettingsKey.offlineCountriesDetail) as? Bool
             ?? SettingsDefault.offlineCountriesDetail
         includesElevation = defaults?.object(forKey: SettingsKey.offlineCountriesElevation) as? Bool
@@ -219,22 +237,6 @@ final class OfflineCountries {
     /// takes always is.
     func wants(_ role: OfflineCountryManifest.Role) -> Bool {
         (includesDetail || !role.isDetail) && (includesElevation || !role.isElevation)
-    }
-
-    /// Deletes `files`, what a switch no longer asks for, from the area
-    /// `record` is of, which keeps the rest. Answers whether the index on
-    /// disk says so. Only ``trim(_:)`` calls it, for the hiker's tap.
-    @discardableResult func strip(_ files: [OfflineCountryManifest.File], from record: Record) -> Bool {
-        let before = installed
-        var stripped = record
-        if files.contains(where: \.role.isDetail) { stripped.hasDetail = false }
-        if files.contains(where: \.role.isElevation) { stripped.hasElevation = false }
-        installed[record.country.id] = stripped
-        guard commitIndex(restoring: before) else { return false }
-        forgetUnopenable(files.map(\.role), of: record.country.id)
-        reopenArchives()
-        store.remove(files, keeping: Array(installed.values))
-        return true
     }
 
     /// The area `record` is of, as the list offers it now, where the list
@@ -422,7 +424,7 @@ final class OfflineCountries {
         guard let record = installed.removeValue(forKey: id), commitIndex(restoring: before) else { return }
         forgetUnopenable(record.files.map(\.role), of: id)
         reopenArchives()
-        store.remove(record.files, keeping: Array(installed.values))
+        changingFiles { store.remove(record.files, keeping: Array(installed.values)) }
     }
 
     private func handle(_ event: OfflineCountryDownloadEvent) {
@@ -482,7 +484,7 @@ final class OfflineCountries {
             }
         }
         do {
-            try store.install(download.files)
+            try changingFiles { try store.install(download.files) }
         } catch {
             let reason = String(describing: error)
             Self.logger.error("Installing \(country.id, privacy: .public): \(reason, privacy: .public)")
@@ -501,13 +503,13 @@ final class OfflineCountries {
         // The old build goes only once the index on disk names the new one:
         // otherwise a relaunch finds neither, and sweeps the new one.
         guard commitIndex(restoring: before) else {
-            store.unstage(download.files, keeping: Array(installed.values))
+            changingFiles { store.unstage(download.files, keeping: Array(installed.values)) }
             stopInstalling(download)
             return
         }
         reopenArchives()
         if let previous, !sameBuild {
-            store.remove(previous.files, keeping: Array(installed.values))
+            changingFiles { store.remove(previous.files, keeping: Array(installed.values)) }
         }
         downloads[country.id] = nil
         // Each was checked whole just now, and the opening under way says
@@ -560,6 +562,15 @@ extension OfflineCountries {
 // MARK: - The index and the list on disk
 
 extension OfflineCountries {
+    /// Makes `change` to the areas' files on the disk, and moves
+    /// ``storedRevision`` on after it, whether or not it all went through:
+    /// an install that fails has still deleted the file cut short that it
+    /// was to replace, and moved what it had put in place back to staging.
+    private func changingFiles<Result>(_ change: () throws -> Result) rethrows -> Result {
+        defer { storedRevision &+= 1 }
+        return try change()
+    }
+
     /// Writes ``installed`` as the index, or puts back `previous` when the
     /// write fails, which a caller then deletes nothing for: a file is never
     /// deleted while the index on disk still names it.
@@ -612,6 +623,22 @@ extension OfflineCountries {
         guard isOn != includesElevation else { return }
         includesElevation = isOn
         defaults?.set(isOn, forKey: SettingsKey.offlineCountriesElevation)
+    }
+
+    /// Deletes `files`, what a switch no longer asks for, from the area
+    /// `record` is of, which keeps the rest. Answers whether the index on
+    /// disk says so. Only ``trim(_:)`` calls it, for the hiker's tap.
+    @discardableResult func strip(_ files: [OfflineCountryManifest.File], from record: Record) -> Bool {
+        let before = installed
+        var stripped = record
+        if files.contains(where: \.role.isDetail) { stripped.hasDetail = false }
+        if files.contains(where: \.role.isElevation) { stripped.hasElevation = false }
+        installed[record.country.id] = stripped
+        guard commitIndex(restoring: before) else { return false }
+        forgetUnopenable(files.map(\.role), of: record.country.id)
+        reopenArchives()
+        changingFiles { store.remove(files, keeping: Array(installed.values)) }
+        return true
     }
 }
 

@@ -11,7 +11,9 @@
 //  what each file should be, and it keeps an area whose basemap has gone or
 //  was cut short so that the area can be repaired. Added up, it would put a
 //  whole archive that is not on the device into what the app is said to
-//  take. See ``OfflineCountries/storedByteCount()``.
+//  take. See ``OfflineCountries/storedByteCount()``. It is measured again
+//  whenever the files change (``OfflineCountries/storedRevision``), and a
+//  measurement overtaken by a later one is never shown.
 //
 //  Both rows read the countries from the app's model in the environment
 //  rather than being handed them, so neither screen takes a new input; a
@@ -41,11 +43,10 @@ struct OfflineCountriesSettingsRow: View {
                 }
             }
             .accessibilityIdentifier("settings-offline-maps")
-            // Again whenever what is downloaded changes, and each time the
-            // menu comes back from the list, where a file can have been
-            // brought or repaired with the index left as it was.
-            .task(id: countries.installedByteCount) {
-                storedBytes = await countries.storedByteCount()
+            // Again whenever the areas' files change, a repair under the
+            // open menu included, and each time the menu comes back.
+            .task(id: countries.storedRevision) {
+                await countries.measureStoredBytes { storedBytes = $0 }
             }
         }
     }
