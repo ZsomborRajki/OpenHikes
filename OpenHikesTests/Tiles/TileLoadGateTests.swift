@@ -23,21 +23,22 @@ import Testing
 struct TileLoadGateTests {
     /// A gate of its own per test: `TileLoadGate.shared` is live in the host
     /// app, and a test that filled it would deadlock whatever else is drawing.
-    private let gate = TileLoadGate()
+    let gate = TileLoadGate()
 
-    /// Holds `count` slots at `priority`, then hands them all back.
-    private func holdSlots(_ count: Int, _ priority: TileLoadGate.Priority) async {
-        for _ in 0..<count { await gate.acquire(priority) }
+    /// Takes `count` slots at `priority`, for ``releaseSlots(_:_:)`` to hand
+    /// back.
+    func holdSlots(_ count: Int, _ priority: TileLoadGate.Priority) async throws {
+        for _ in 0..<count { try await gate.acquire(priority) }
     }
 
-    private func releaseSlots(_ count: Int, _ priority: TileLoadGate.Priority) async {
+    func releaseSlots(_ count: Int, _ priority: TileLoadGate.Priority) async {
         for _ in 0..<count { await gate.release(priority) }
     }
 
     /// Waits until every spawned acquire has reached the actor and either
     /// entered or queued. Unlike a fixed sleep, this remains deterministic on
     /// a busy simulator.
-    private func waitForAcquireAttempts(_ expected: Int) async -> TileLoadGate.TestState {
+    func waitForAcquireAttempts(_ expected: Int) async -> TileLoadGate.TestState {
         while true {
             let state = await gate.testState
             let attempts = state.total + state.interactiveWaiters + state.backgroundWaiters
@@ -48,23 +49,23 @@ struct TileLoadGateTests {
 
     /// The whole point: one number bounds everything, whoever asked.
     @Test("the total in flight never exceeds the budget, from either side")
-    func totalIsBounded() async {
+    func totalIsBounded() async throws {
         let (total, background) = await gate.budgets
 
-        await holdSlots(total - background, .interactive)
-        await holdSlots(background, .background)
+        try await holdSlots(total - background, .interactive)
+        try await holdSlots(background, .background)
 
         let inFlight = await gate.inFlight
         #expect(inFlight.total == total, "the gate fills")
 
         // Nothing more may enter, from either side, until something leaves.
-        let blocked = Task { await gate.acquire(.interactive) }
+        let blocked = Task { try await gate.acquire(.interactive) }
         let blockedState = await waitForAcquireAttempts(total + 1)
         #expect(blockedState.total == total, "an extra request waits rather than squeezing in")
         #expect(blockedState.interactiveWaiters == 1)
 
         await releaseSlots(1, .background)
-        await blocked.value
+        try await blocked.value
         #expect(await gate.inFlight.total == total, "and takes the freed slot, not a new one")
 
         await releaseSlots(total - background, .interactive)
@@ -75,12 +76,12 @@ struct TileLoadGateTests {
     /// would stop loading tiles for as long as the download ran — which is the
     /// failure the two old caps were each trying to prevent and neither could.
     @Test("a bulk download can never hold more than its share")
-    func downloadCannotStarveTheMap() async {
+    func downloadCannotStarveTheMap() async throws {
         let (total, background) = await gate.budgets
 
         // Far more background work than the gate will admit at once.
         let waiting = (0..<(total + 4)).map { _ in
-            Task { await gate.acquire(.background) }
+            Task<Void, any Error> { try await gate.acquire(.background) }
         }
 
         let inFlight = await waitForAcquireAttempts(total + 4)
@@ -96,7 +97,7 @@ struct TileLoadGateTests {
         for _ in 0..<(total + 4) {
             await gate.release(.background)
         }
-        for task in waiting { await task.value }
+        for task in waiting { try await task.value }
         #expect(await gate.inFlight.total == 0)
     }
 
@@ -104,18 +105,18 @@ struct TileLoadGateTests {
     /// first — otherwise a download queued ahead of it would still delay the
     /// tile on screen, just by a shorter queue.
     @Test("a freed slot goes to the map before the download")
-    func interactiveWaitersAreServedFirst() async {
+    func interactiveWaitersAreServedFirst() async throws {
         let (total, background) = await gate.budgets
 
         // Fill the gate, leaving the download at its limit.
-        await holdSlots(total - background, .interactive)
-        await holdSlots(background, .background)
+        try await holdSlots(total - background, .interactive)
+        try await holdSlots(background, .background)
 
         // A background waiter queues first, an interactive one second.
-        let backgroundWaiter = Task { await gate.acquire(.background) }
+        let backgroundWaiter = Task { try await gate.acquire(.background) }
         let backgroundQueued = await waitForAcquireAttempts(total + 1)
         #expect(backgroundQueued.backgroundWaiters == 1)
-        let interactiveWaiter = Task { await gate.acquire(.interactive) }
+        let interactiveWaiter = Task { try await gate.acquire(.interactive) }
         let bothQueued = await waitForAcquireAttempts(total + 2)
         #expect(bothQueued.interactiveWaiters == 1)
         #expect(bothQueued.backgroundWaiters == 1)
@@ -124,7 +125,7 @@ struct TileLoadGateTests {
         // awaiting it here is the assertion: this only returns if the gate
         // chose the interactive waiter over the background one ahead of it.
         await gate.release(.interactive)
-        await interactiveWaiter.value
+        try await interactiveWaiter.value
 
         let inFlight = await gate.inFlight
         #expect(inFlight.background == background, "the download is still at its share, not above it")
@@ -132,7 +133,7 @@ struct TileLoadGateTests {
 
         // Drain, one release per holder.
         await gate.release(.background)
-        await backgroundWaiter.value
+        try await backgroundWaiter.value
         await releaseSlots(total - background, .interactive)
         await releaseSlots(background, .background)
         #expect(await gate.inFlight.total == 0)
@@ -141,10 +142,10 @@ struct TileLoadGateTests {
     /// Releasing hands the slot on rather than counting it out and back in, so
     /// the accounting can't drift over a long download.
     @Test("acquiring and releasing in balance leaves the gate empty")
-    func accountingIsBalanced() async {
+    func accountingIsBalanced() async throws {
         for _ in 0..<50 {
-            await gate.acquire(.interactive)
-            await gate.acquire(.background)
+            try await gate.acquire(.interactive)
+            try await gate.acquire(.background)
             await gate.release(.background)
             await gate.release(.interactive)
         }

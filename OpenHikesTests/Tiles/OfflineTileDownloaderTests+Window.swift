@@ -157,6 +157,57 @@ extension OfflineDownloadStateTests {
         #expect(await probe.requestedKeys.count == 1, "a cancelled download must not fetch what was still queued")
         #expect(downloader.phase == .idle)
     }
+
+    /// The map can hold every slot for as long as its servers take. A
+    /// download stopped under it used to keep its tiles queued at the gate
+    /// until the map let a slot go, and the run alive with them (#1705).
+    @Test("a download cancelled while the map holds every slot ends without one", .timeLimit(.minutes(1)))
+    func cancellationDoesNotWaitForTheMap() async throws {
+        let gate = TileLoadGate()
+        let slots = await gate.budgets.total
+        for _ in 0..<slots { try await gate.acquire(.interactive) }
+        let probe = SaveProbe()
+        let downloader = OfflineTileDownloader(
+            gate: gate,
+            isOnline: { true },
+            saveTile: { key, _ in await probe.save(key) }
+        )
+        let window = OfflineTileDownloader.inFlightWindow
+
+        downloader.start(route: Fixture.ridgeRoute, source: Self.deepSource, claim: Fixture.unrecordedClaim)
+        await downloader.waitForPlanning()
+        #expect(
+            await Self.gateDepth(of: gate, reaching: window, within: .seconds(5)) == window,
+            "precondition: the window waits behind the map"
+        )
+
+        downloader.cancel()
+        let left = await Self.queueEmpties(of: gate, within: .seconds(5))
+        #expect(left, "the cancelled download's tiles left the queue while the map still held every slot")
+        if !left {
+            // Lets a run that did not hear of it end, so a broken gate fails
+            // here rather than hanging the suite below.
+            for _ in 0..<slots { await gate.release(.interactive) }
+        }
+        await downloader.waitForCurrentRun()
+
+        #expect(await probe.requestedKeys.isEmpty, "and asked for nothing")
+        #expect(downloader.phase == .idle)
+        if left {
+            #expect(await gate.inFlight.total == slots, "the map's slots are still the map's")
+            for _ in 0..<slots { await gate.release(.interactive) }
+        }
+    }
+
+    /// Whether the gate's background queue empties within `budget`.
+    private static func queueEmpties(of gate: TileLoadGate, within budget: Duration) async -> Bool {
+        let deadline = ContinuousClock.now + budget
+        while ContinuousClock.now < deadline {
+            if await gate.testState.backgroundWaiters == 0 { return true }
+            guard await settlePollTick() else { return false }
+        }
+        return await gate.testState.backgroundWaiters == 0
+    }
 }
 
 /// Records what the injected transport was actually asked for, and — when it

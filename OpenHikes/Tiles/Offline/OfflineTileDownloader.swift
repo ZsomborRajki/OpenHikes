@@ -755,11 +755,17 @@ extension OfflineTileDownloader {
         guard let url = tile.url(from: source.urlTemplate) else { return SaveResult(key: key, saved: false) }
         // Shared with the map's own tile loads, at `.background`: nobody minds
         // a download taking a minute longer, and everybody minds the map
-        // stalling while it runs.
-        await gate.acquire(.background)
-        // Re-checked on the far side of the gate, which is where a tile can
-        // sit for a while behind the map: a download the user stopped in the
-        // meantime must not still put its queued requests on the wire.
+        // stalling while it runs. A download stopped while this tile waits
+        // behind the map takes it out of the queue, holding no slot, rather
+        // than leaving it there until the map lets one go (#1705).
+        do {
+            try await gate.acquire(.background)
+        } catch {
+            return SaveResult(key: key, saved: false)
+        }
+        // Re-checked on the far side of the gate, because a download stopped
+        // just as a slot was handed to this tile still comes through holding
+        // it, and must not put the request on the wire.
         var saved = false
         if !Task.isCancelled {
             // Durably, not through `loadTile`: the point of a download is that

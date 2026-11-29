@@ -12,6 +12,11 @@
 //  queued for Swift's small cooperative pool, which is the exact jam the
 //  renderer's cap was written to prevent.
 //
+//  A caller waits here until it is let in or cancelled. A waiter used to hear
+//  of its cancellation only once a slot reached it, so a download stopped
+//  while the map held every slot stayed alive for as long as the map kept
+//  them, and the next download queued behind its leftovers (#1705).
+//
 
 import DequeModule
 import Foundation
@@ -60,6 +65,11 @@ import Foundation
 ///   ``totalBudget`` − ``backgroundBudget`` are always reachable by the map, and
 /// - a freed slot goes to a waiting interactive load before a background one.
 ///
+/// A caller cancelled before it is let in leaves the queue at once, holding
+/// nothing, and the waiters behind it keep their order. One let in holds its
+/// slot until it releases it, cancelled or not, so a cancellation that lands
+/// just after the slot was handed over is the caller's to check.
+///
 /// A pure admission gate: it doesn't know what the work is, so it can't get out
 /// of step with what the callers actually do.
 actor TileLoadGate {
@@ -89,24 +99,65 @@ actor TileLoadGate {
         self.backgroundBudget = backgroundBudget
     }
 
+    /// A caller waiting for a slot. Its continuation is resumed with `true`
+    /// when a slot is handed to it, and with `false` when it is cancelled
+    /// first; the number is what finds it again for the second.
+    private struct Waiter {
+        let id: Int
+        let continuation: CheckedContinuation<Bool, Never>
+    }
+
     private var active = 0
     private var activeBackground = 0
     /// FIFO, and served from the front — a `Deque` so handing a freed slot to
     /// the longest-waiting tile is a constant-time pop rather than shuffling
     /// every remaining waiter down by one. A stalled provider can leave a
     /// screenful of tiles queued here at once.
-    private var interactiveWaiters: Deque<CheckedContinuation<Void, Never>> = []
-    private var backgroundWaiters: Deque<CheckedContinuation<Void, Never>> = []
+    private var interactiveWaiters: Deque<Waiter> = []
+    private var backgroundWaiters: Deque<Waiter> = []
+    private var nextWaiterID = 0
 
-    /// Waits for a slot. Every caller must ``release(_:)`` the same priority
-    /// once its work is done.
-    func acquire(_ priority: Priority = .interactive) async {
+    /// Waits for a slot. Every caller it returns to must ``release(_:)`` the
+    /// same priority once its work is done.
+    ///
+    /// Throws only when the caller is cancelled before a slot is handed to
+    /// it, and then it holds none: there is nothing to release.
+    func acquire(_ priority: Priority = .interactive) async throws(CancellationError) {
+        if Task.isCancelled { throw CancellationError() }
         if admit(priority) { return }
-        await withCheckedContinuation { continuation in
-            switch priority {
-            case .interactive: interactiveWaiters.append(continuation)
-            case .background: backgroundWaiters.append(continuation)
+        let id = nextWaiterID
+        nextWaiterID += 1
+        let admitted = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                // Cancelled since the check above: answered here rather than
+                // queued, so the handler's hop finds nothing to withdraw.
+                guard !Task.isCancelled else {
+                    continuation.resume(returning: false)
+                    return
+                }
+                let waiter = Waiter(id: id, continuation: continuation)
+                switch priority {
+                case .interactive: interactiveWaiters.append(waiter)
+                case .background: backgroundWaiters.append(waiter)
+                }
             }
+        } onCancel: {
+            // Synchronous wherever the cancellation landed, so it hops, and
+            // it reaches the actor no sooner than this caller has queued and
+            // suspended.
+            Task { await self.withdraw(id) }
+        }
+        guard admitted else { throw CancellationError() }
+    }
+
+    /// Takes a cancelled caller out of the queue it waits in, without a slot.
+    /// Finding it in neither means a slot was handed to it first, and it
+    /// holds that one until it releases it.
+    private func withdraw(_ id: Int) {
+        if let index = interactiveWaiters.firstIndex(where: { $0.id == id }) {
+            interactiveWaiters.remove(at: index).continuation.resume(returning: false)
+        } else if let index = backgroundWaiters.firstIndex(where: { $0.id == id }) {
+            backgroundWaiters.remove(at: index).continuation.resume(returning: false)
         }
     }
 
@@ -120,12 +171,12 @@ actor TileLoadGate {
         // nothing interactive wants it *and* the download is still under its
         // own share.
         if !interactiveWaiters.isEmpty {
-            interactiveWaiters.removeFirst().resume()
+            interactiveWaiters.removeFirst().continuation.resume(returning: true)
             return
         }
         if !backgroundWaiters.isEmpty, activeBackground < backgroundBudget {
             activeBackground += 1
-            backgroundWaiters.removeFirst().resume()
+            backgroundWaiters.removeFirst().continuation.resume(returning: true)
             return
         }
         active -= 1
