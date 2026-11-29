@@ -16,14 +16,34 @@
 //  see ``LibraryTotals`` — and each is named from its own span, so a Hebrew
 //  leap year's seventh month reads Adar II and a common year's Adar.
 //
+//  A finger changes which month is read out and which is dimmed, and
+//  nothing else. So what the chart plots is made here, from the figures and
+//  the language alone (``TotalsMonthPlot``), and the month under the finger
+//  is kept a view below, where its every move re-runs the readout and the
+//  chart's marks and never the making of the plot (#1723).
+//
 
 import Charts
 import SwiftUI
 
 struct TotalsDistanceCard: View {
+    let totals: LibraryTotals
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        TotalsDistanceCardContents(totals: totals, plot: TotalsMonthPlot(totals: totals, locale: locale))
+    }
+}
+
+/// The card, with the month under the finger. Its own view so that a move
+/// of the finger re-runs this body, which only reads out, and not the one
+/// above that makes the plot.
+private struct TotalsDistanceCardContents: View {
     private static let figureSpacing: CGFloat = 14
 
     let totals: LibraryTotals
+    let plot: TotalsMonthPlot
 
     /// The month under the finger, by its ``LibraryTotals/Month/chartKey``.
     /// Kept here and not by the screen: every move of the finger writes it,
@@ -44,7 +64,7 @@ struct TotalsDistanceCard: View {
                     }
                 }
             }
-            TotalsMonthChart(totals: totals, selection: $selection)
+            TotalsMonthChart(plot: plot, selection: $selection)
         }
         .totalsCard()
     }
@@ -148,6 +168,10 @@ private struct TotalsYearFigure: View {
 
 /// Distance by month, this year beside last — the one comparison the screen
 /// draws rather than states.
+///
+/// Its body runs for every month the finger passes over, so it draws what
+/// ``TotalsMonthPlot`` worked out and works nothing out itself: the
+/// selection only dims the other months.
 private struct TotalsMonthChart: View {
     /// A month's pair of bars fills this much of its column, and a month
     /// drawn alone a little less, so a year without a last year is not a row
@@ -163,73 +187,17 @@ private struct TotalsMonthChart: View {
     private static let emptyAxisTop = 10.0
     private static let axisLineCount = 4
 
-    let totals: LibraryTotals
+    let plot: TotalsMonthPlot
     @Binding var selection: String?
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
 
-    private struct Bar: Identifiable {
-        /// What the bar is plotted against. The x axis is categorical, so a
-        /// column needs a value of its own — the one-letter names are not:
-        /// January, June and July would share a single "J" column.
-        let column: String
-        let series: String
-        let month: LibraryTotals.MonthDistance
-        var id: String { "\(series)-\(column)" }
-    }
-
-    /// One month's column, named from this year's month where it has one.
-    private struct Column {
-        /// What the column's bars are plotted against.
-        let key: String
-        /// What the axis prints under it, which only has to fit.
-        let label: String
-        let months: LibraryTotals.MonthColumn
-    }
-
-    private var thisYear: String { totals.yearName }
-    private var lastYear: String { totals.previousYearName }
-
-    /// Every month either year has, or only this year's for a hiker with
-    /// no last year: a month only last year had would be a column with
-    /// nothing ever in it.
-    private var columns: [Column] {
-        let showsLastYear = totals.hasLastYear
-        return totals.monthColumns.compactMap { months in
-            guard let named = months.thisYear ?? (showsLastYear ? months.lastYear : nil) else { return nil }
-            return Column(
-                key: months.month.chartKey,
-                label: totals.name(of: named, width: .narrow, locale: locale),
-                months: months
-            )
-        }
-    }
-
-    /// Last year's bar first, so it stands on the leading side of this
-    /// year's, and none at all for a hiker with no last year.
-    private func bars(_ columns: [Column]) -> [Bar] {
-        let showsLastYear = totals.hasLastYear
-        return columns.flatMap { column in
-            let months = column.months
-            return [
-                showsLastYear ? months.lastYear.map { Bar(column: column.key, series: lastYear, month: $0) } : nil,
-                months.thisYear.map { Bar(column: column.key, series: thisYear, month: $0) },
-            ]
-            .compactMap(\.self)
-        }
-    }
-
     var body: some View {
-        let unit = TotalsFormat.chartUnit(in: locale)
-        let drawn = columns
-        let bars = bars(drawn)
-        let labels = Dictionary(drawn.map { ($0.key, $0.label) }, uniquingKeysWith: { first, _ in first })
-        let top = bars.map { TotalsFormat.chartValue($0.month.distanceMeters, in: unit) }.max() ?? 0
-        Chart(bars) { bar in
+        Chart(plot.bars) { bar in
             BarMark(
                 x: .value("Month", bar.column),
-                y: .value("Distance", TotalsFormat.chartValue(bar.month.distanceMeters, in: unit)),
-                width: .ratio(totals.hasLastYear ? Self.pairedWidth : Self.singleWidth)
+                y: .value("Distance", bar.value),
+                width: .ratio(plot.showsLastYear ? Self.pairedWidth : Self.singleWidth)
             )
             .foregroundStyle(by: .value("Year", bar.series))
             .position(by: .value("Year", bar.series))
@@ -237,20 +205,20 @@ private struct TotalsMonthChart: View {
             .clipShape(
                 UnevenRoundedRectangle(topLeadingRadius: Self.cornerRadius, topTrailingRadius: Self.cornerRadius)
             )
-            .accessibilityLabel("\(totals.name(of: bar.month, width: .wide, locale: locale)) \(bar.series)")
-            .accessibilityValue(TotalsFormat.distance(bar.month.distanceMeters))
+            .accessibilityLabel("\(bar.spokenMonth) \(bar.series)")
+            .accessibilityValue(bar.spokenDistance)
         }
         .chartForegroundStyleScale([
-            lastYear: TotalsSeries.lastYear.color(in: colorScheme),
-            thisYear: TotalsSeries.thisYear.color(in: colorScheme),
+            plot.lastYear: TotalsSeries.lastYear.color(in: colorScheme),
+            plot.thisYear: TotalsSeries.thisYear.color(in: colorScheme),
         ])
         // The figures over the chart name the two colors.
         .chartLegend(.hidden)
-        .emptyChartAxis(top > 0 ? nil : Self.emptyAxisTop)
+        .emptyChartAxis(plot.isEmpty ? Self.emptyAxisTop : nil)
         .chartXAxis {
             AxisMarks { value in
                 AxisValueLabel {
-                    if let key = value.as(String.self), let label = labels[key] {
+                    if let key = value.as(String.self), let label = plot.columnLabels[key] {
                         Text(label)
                     }
                 }
@@ -261,7 +229,7 @@ private struct TotalsMonthChart: View {
                 AxisGridLine()
                 AxisValueLabel {
                     if let distance = value.as(Double.self) {
-                        Text(TotalsFormat.axisDistance(distance, in: unit, locale: locale))
+                        Text(TotalsFormat.axisDistance(distance, in: plot.unit, locale: locale))
                     }
                 }
             }
