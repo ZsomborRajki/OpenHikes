@@ -53,6 +53,7 @@
 import Algorithms
 import CoreGraphics
 import Foundation
+import RealModule
 
 nonisolated extension VectorTileLineLabels {
     /// Carto names a protected area along its edge from this zoom.
@@ -207,13 +208,22 @@ nonisolated extension VectorTileLineLabels {
         return stretches
     }
 
-    /// Whether the side from `from` to `to` lies along one of `cut`'s sides.
+    /// Whether the side from `from` to `to` lies along one of `cut`'s sides:
+    /// both its ends on that side's line, to `tolerance` and inclusive.
+    ///
+    /// Never where an end or the line is not finite, even an end at the
+    /// line's own infinity: `isApproximatelyEqual` calls two equal
+    /// infinities equal, and an end at infinity lies along no cut.
     private static func runs(from: CGPoint, to: CGPoint, along cut: CGRect, within tolerance: CGFloat) -> Bool {
         let lines: [(CGFloat, CGFloat, CGFloat)] = [
             (from.x, to.x, cut.minX), (from.x, to.x, cut.maxX),
             (from.y, to.y, cut.minY), (from.y, to.y, cut.maxY),
         ]
-        return lines.contains { from, to, line in abs(from - line) <= tolerance && abs(to - line) <= tolerance }
+        return lines.contains { from, to, line in
+            guard from.isFinite, to.isFinite, line.isFinite else { return false }
+            return from.isApproximatelyEqual(to: line, absoluteTolerance: tolerance)
+                && to.isApproximatelyEqual(to: line, absoluteTolerance: tolerance)
+        }
     }
 
     /// The point `distance` on from `end` along the straight line from
