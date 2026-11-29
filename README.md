@@ -54,7 +54,7 @@ HealthKit and Time Sensitive Notifications need a portal step only if signing re
 Take a simulator from the project's pool and run the app on it from Xcode. Tap the record button on the map (*Record a hike*, under *Make a trail*) and replay the bundled Thumsee route on that simulator:
 
 ```sh
-udid="$(Scripts/sim-pool.sh acquire)"   # once, before running the app: acquiring closes it
+udid="$(Scripts/sim-pool.sh acquire)"   # once, before running the app: every acquire closes it
 Scripts/sim-pool.sh status              # which OpenHikes Pool <n> to choose in Xcode
 
 Scripts/simulate-hike.sh start --device "$udid"              # ~1.7 km accelerated preview
