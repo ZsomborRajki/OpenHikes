@@ -195,11 +195,16 @@ analyse() {
     fi
     echo "Report: $directory/report.md"
     # The table every test shares, so a run says something without opening
-    # the file: its heading, then its rows up to the first line that is not
-    # one.
+    # the file: its heading, then its first 23 lines, which are the column
+    # names, the rule under them and the 21 views that ran most.
+    #
+    # Cut short by `awk` itself, never by a `head` after it: a full run's table
+    # is hundreds of rows, more than a pipe holds, so `head` left with `awk`
+    # still writing, and under `pipefail` the run that had passed every test
+    # and written its report exited 141 (2 where SIGPIPE is ignored).
     awk '/^## Every test, by view/ { print; table = 1; next }
-         table && /^\|/ { print; rows++; next }
-         table && rows > 0 { exit }' "$directory/report.md" | head -n 24
+         table && /^\|/ { if (++rows > 23) exit; print; next }
+         table && rows > 0 { exit }' "$directory/report.md"
 }
 
 if [[ -n "$reanalyse" ]]; then
