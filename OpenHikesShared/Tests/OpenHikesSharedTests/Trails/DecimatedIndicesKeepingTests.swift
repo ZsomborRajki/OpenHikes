@@ -3,8 +3,8 @@
 //  OpenHikesSharedTests
 //
 //  The stride around points a line must keep, which the widget's line, the
-//  watch's package and the heights asked of Stadia share (#1084). Each
-//  writer's own choice of points is pinned in its own suite.
+//  watch's package and the heights read from the elevation squares share
+//  (#1084). Each writer's own choice of points is pinned in its own suite.
 //
 
 @testable import OpenHikesShared

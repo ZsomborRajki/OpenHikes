@@ -11,8 +11,8 @@
 //  the pause, the transfer's rise was spread over the walked points either
 //  side of it, and level ground beside a cable car climbed at the cable
 //  car's grade: into the hike's climb, its chart and its *Elevation* colours,
-//  and saved onto the stored route. The source is a stub: the real one is
-//  billed.
+//  and saved onto the stored route. The source is a stub, because the real
+//  one reaches the tile server.
 //
 
 import CoreLocation
@@ -55,8 +55,8 @@ struct RouteHeightSamplesPauseTests {
         return valley + ridge
     }()
 
-    /// Answers the way Stadia does, one height per point asked about, from
-    /// the valley and the ridge.
+    /// Answers the way the elevation squares do, one height per point asked
+    /// about, from the valley and the ridge.
     nonisolated private struct ValleySource: CuratedElevationSourcing {
         @concurrent
         func heights(at coordinates: [CLLocationCoordinate2D]) async -> [Double] {
@@ -64,9 +64,10 @@ struct RouteHeightSamplesPauseTests {
         }
     }
 
-    /// The ends come out of the two hundred rather than on top of them, as
-    /// the privacy policy's figure needs. `CuratedElevationPauseBudgetTests`
-    /// holds the limit for routes with more pauses.
+    /// The ends come out of the two hundred rather than on top of them, so a
+    /// route with a pause asks about no more points than one without.
+    /// `CuratedElevationPauseBudgetTests` holds the limit for routes with
+    /// more pauses.
     @Test("both ends of a paused leg are asked about, within the request's two hundred")
     func pauseEndsAreSampled() {
         let indexes = CuratedElevationRequest.sampleIndexes(of: Self.route)

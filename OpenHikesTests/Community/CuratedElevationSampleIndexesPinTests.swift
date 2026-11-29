@@ -2,8 +2,8 @@
 //  CuratedElevationSampleIndexesPinTests.swift
 //  OpenHikesTests
 //
-//  Exactly which points are asked of Stadia, for small routes whose answers
-//  can be read whole (#1084). The spread is the widget's stride,
+//  Exactly which points the elevation squares are read at, for small routes
+//  whose answers can be read whole (#1084). The spread is the widget's stride,
 //  `decimatedIndices(count:maxPoints:)`, and the fill around a route's pause
 //  ends is the helper the widget and the watch share; these pin the answers
 //  the elevation's own copies gave before that change. The one place the two

@@ -29,11 +29,11 @@
 //  waypoint's track, a photograph's place, the steepness colours, the surface
 //  breakdown, the photo timeline, the height-spike filter, the map's cut and
 //  its paused lines, the GPX export's segments, the Health workout's pauses,
-//  the heights asked of Stadia and filled in along the line, and the points
-//  the widget and the watch are sent. Each used to walk the legs itself, each
-//  with its own index convention, and every bug in the class came from one of
-//  those walks forgetting the rule (#962, #965, #991, #992). A reader that
-//  iterates the runs never sees a paused leg to forget.
+//  the heights read from the elevation squares and filled in along the line,
+//  and the points the widget and the watch are sent. Each used to walk the
+//  legs itself, each with its own index convention, and every bug in the
+//  class came from one of those walks forgetting the rule (#962, #965, #991,
+//  #992). A reader that iterates the runs never sees a paused leg to forget.
 //
 //  ## Readers fed one point at a time
 //

@@ -60,7 +60,7 @@ nonisolated enum AppLaunchEnvironment {
         let losesImportSelection: Bool
         let stubsWeather: Bool
         let grantsPaidMaps: Bool
-        /// Whether the trail maker may ask Apple and Stadia — see
+        /// Whether the trail maker may ask Apple and the tile server — see
         /// ``AppLaunchEnvironment/asksLiveMakerServices``.
         let asksLiveMakerServices: Bool
         /// `nil` when the real photo library should be read — see

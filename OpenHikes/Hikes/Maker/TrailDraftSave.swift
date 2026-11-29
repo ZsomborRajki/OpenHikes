@@ -143,8 +143,10 @@ enum TrailDraftSave {
     /// names the trail after the day it was drawn.
     ///
     /// - Parameter heights: what the line was measured at, or `nil` for a
-    ///   drawing nothing has measured — a free hiker's, a build with no key,
-    ///   or one saved before the answer landed. They are applied only if they
+    ///   drawing nothing has measured — one saved before the answer landed,
+    ///   or one the elevation squares could not answer for (no signal, a
+    ///   launch with no server, ground with no heights); see
+    ///   ``TrailDraftElevation/samples``. They are applied only if they
     ///   are still about *this* line; see ``RouteHeightSamples/describes(_:)``,
     ///   which is what keeps a leg that snapped while the alert was open from
     ///   putting a summit's height on a point in a valley.
