@@ -2,10 +2,10 @@
 //  CloudSyncOutcome.swift
 //  OpenHikes
 //
-//  One mirroring event, reduced to the only five things the settings row can
-//  say about it.
+//  One mirroring event, reduced to which event it was and the only five
+//  things the settings row can say about it.
 //
-//  Its own `Sendable` type for two reasons. `NSPersistentCloudKitContainer`
+//  Its own `Sendable` types for two reasons. `NSPersistentCloudKitContainer`
 //  posts a `Event` — a class, carrying an existential `error` — which cannot
 //  cross an isolation boundary, so something has to be extracted on the
 //  posting thread before the hop to the main actor. And the interesting
@@ -17,6 +17,52 @@
 import CloudKit
 import CoreData
 import Foundation
+
+/// One mirroring event as the settings row hears of it: which event it was,
+/// and what it said.
+///
+/// The identifier is what matches an event's end to its beginning. Mirroring
+/// posts an event as it begins and again, with an end date, as it ends, and
+/// nothing in that promises one event ends before the next begins. Reduced to
+/// its outcome alone, an end could not say which beginning it closed, so the
+/// row kept one flag for "under way" and one slot for a failure across every
+/// event: the first of two to end settled the row while the other was still
+/// running, and a failure one of them raised kept the other's success from
+/// being counted. ``CloudSyncStatus`` matches them by this.
+///
+/// Read from what an event carries, not watched: the Simulator gets no
+/// CloudKit pushes, and no device has been run with mirroring's diagnostics
+/// on to see two events overlap.
+nonisolated struct CloudSyncEvent: Equatable, Sendable {
+    let id: UUID
+    let outcome: CloudSyncOutcome
+
+    init(id: UUID, outcome: CloudSyncOutcome) {
+        self.id = id
+        self.outcome = outcome
+    }
+
+    /// Reads an event out of the notification `NSPersistentCloudKitContainer`
+    /// posts, or answers `nil` for a notification that carries none.
+    init?(notification: Notification) {
+        let key = NSPersistentCloudKitContainer.eventNotificationUserInfoKey
+        guard let event = notification.userInfo?[key]
+            as? NSPersistentCloudKitContainer.Event
+        else { return nil }
+        self.init(event: event)
+    }
+
+    init(event: NSPersistentCloudKitContainer.Event) {
+        self.init(
+            id: event.identifier,
+            outcome: CloudSyncOutcome(
+                type: event.type,
+                hasEnded: event.endDate != nil,
+                error: event.error
+            )
+        )
+    }
+}
 
 nonisolated enum CloudSyncOutcome: Equatable, Sendable {
     /// A setup, import or export started.
@@ -40,20 +86,6 @@ nonisolated enum CloudSyncOutcome: Equatable, Sendable {
     case succeeded
     /// Something the network will fix on its own — see ``isTransient(_:)``.
     case transientFailure(String)
-
-    /// Reads an event out of the notification `NSPersistentCloudKitContainer`
-    /// posts, or answers `nil` for a notification that carries none.
-    init?(notification: Notification) {
-        let key = NSPersistentCloudKitContainer.eventNotificationUserInfoKey
-        guard let event = notification.userInfo?[key]
-            as? NSPersistentCloudKitContainer.Event
-        else { return nil }
-        self.init(event: event)
-    }
-
-    init(event: NSPersistentCloudKitContainer.Event) {
-        self.init(type: event.type, hasEnded: event.endDate != nil, error: event.error)
-    }
 
     /// The reduction itself, over what an event carries, so a suite can ask
     /// it without an `Event`, which cannot be constructed.

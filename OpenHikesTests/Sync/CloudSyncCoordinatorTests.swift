@@ -174,13 +174,10 @@ struct CloudSyncCoordinatorTests {
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
 
-        coordinator.apply(.began)
-        coordinator.apply(.succeeded)
+        coordinator.applyPass(ending: .succeeded)
         let earned = try #require(coordinator.status.lastSyncedAt)
 
-        coordinator.apply(.began)
-        coordinator.apply(.transientFailure("The Internet connection appears to be offline."))
-        coordinator.apply(.succeeded)
+        coordinator.applyPass(ending: .transientFailure("The Internet connection appears to be offline."))
 
         #expect(coordinator.status.lastSyncedAt == earned)
         #expect(coordinator.status.activity == .retrying)
@@ -195,9 +192,7 @@ struct CloudSyncCoordinatorTests {
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
 
-        coordinator.apply(.began)
-        coordinator.apply(.transientFailure("Request rate limited."))
-        coordinator.apply(.succeeded)
+        coordinator.applyPass(ending: .transientFailure("Request rate limited."))
 
         #expect(coordinator.status.lastSyncedAt == nil)
     }
@@ -210,15 +205,15 @@ struct CloudSyncCoordinatorTests {
         let defaults = try Self.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
+        let setup = UUID()
 
-        coordinator.apply(.began)
+        coordinator.apply(CloudSyncEvent(id: setup, outcome: .began))
         #expect(coordinator.status.activity == .working, "setting up shows as syncing")
-        coordinator.apply(.setUpFinished)
+        coordinator.apply(CloudSyncEvent(id: setup, outcome: .setUpFinished))
         #expect(coordinator.status.lastSyncedAt == nil)
         #expect(coordinator.status.activity == .idle)
 
-        coordinator.apply(.began)
-        coordinator.apply(.succeeded)
+        coordinator.applyPass(ending: .succeeded)
         #expect(coordinator.status.lastSyncedAt != nil)
     }
 
@@ -228,10 +223,8 @@ struct CloudSyncCoordinatorTests {
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
 
-        coordinator.apply(.began)
-        coordinator.apply(.setUpFinished)
-        coordinator.apply(.began)
-        coordinator.apply(.failed("The operation couldn’t be completed."))
+        coordinator.applyPass(ending: .setUpFinished)
+        coordinator.applyPass(ending: .failed("The operation couldn’t be completed."))
 
         #expect(coordinator.status.lastSyncedAt == nil)
         #expect(coordinator.status.activity == .failed("The operation couldn’t be completed."))
@@ -294,5 +287,16 @@ struct CloudSyncCoordinatorTests {
         }
 
         #expect(!ranOnMainThread)
+    }
+}
+
+private extension CloudSyncCoordinator {
+    /// One mirroring event from beginning to end, with nothing overlapping it:
+    /// its two posts under one identifier. `CloudSyncEventMatchingTests` holds
+    /// the events that overlap.
+    func applyPass(ending outcome: CloudSyncOutcome) {
+        let event = UUID()
+        apply(CloudSyncEvent(id: event, outcome: .began))
+        apply(CloudSyncEvent(id: event, outcome: outcome))
     }
 }

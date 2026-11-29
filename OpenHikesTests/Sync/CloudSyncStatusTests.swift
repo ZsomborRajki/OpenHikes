@@ -8,7 +8,9 @@
 //  raised while sending was immediately overwritten by the event after it:
 //  "Sync Problem" and its warning icon were unreachable outside one throw
 //  path, and a failed pass still stamped a fresh "last synced" time. These
-//  cases pin the bracket rather than the strings.
+//  cases pin the bracket rather than the strings. Each event is named, as
+//  mirroring names it; `CloudSyncEventMatchingTests` holds the ones that
+//  overlap.
 //
 
 import Foundation
@@ -22,24 +24,27 @@ struct CloudSyncStatusTests {
     func cleanPassGoesIdle() {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
+        let event = UUID()
+        status.began(event)
         #expect(status.activity == .working)
 
-        status.finished()
+        status.finished(event)
 
         #expect(status.activity == .idle)
         #expect(status.lastSyncedAt != nil)
     }
 
-    /// The headline regression: the event that ends the pass must not erase
-    /// the failure the pass raised a moment earlier.
-    @Test("A failure survives the event that ends the pass")
+    /// The headline regression: the event that ends the round must not erase
+    /// the failure another event in it raised a moment earlier.
+    @Test("A failure survives the event that ends the round")
     func failureSurvivesFinish() {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.failed("Out of iCloud storage")
-        status.finished()
+        let failing = UUID(), clean = UUID()
+        status.began(failing)
+        status.began(clean)
+        status.failed(failing, reason: "Out of iCloud storage")
+        status.finished(clean)
 
         #expect(status.activity == .failed("Out of iCloud storage"))
         #expect(status.title == "Sync Problem")
@@ -51,9 +56,9 @@ struct CloudSyncStatusTests {
     @Test("A failed pass does not claim a sync time it did not earn")
     func failedPassStampsNoTime() {
         let status = CloudSyncStatus()
-        status.began()
-        status.failed("Zone missing")
-        status.finished()
+        let event = UUID()
+        status.began(event)
+        status.failed(event, reason: "Zone missing")
 
         #expect(status.lastSyncedAt == nil)
     }
@@ -64,9 +69,9 @@ struct CloudSyncStatusTests {
     func transientPassStampsNoTime() {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.retrying()
-        status.finished()
+        let event = UUID()
+        status.began(event)
+        status.retrying(event)
 
         #expect(status.activity == .retrying)
         #expect(status.lastSyncedAt == nil)
@@ -78,13 +83,13 @@ struct CloudSyncStatusTests {
     func transientPassKeepsThePreviousTime() throws {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.finished()
+        let first = UUID(), second = UUID()
+        status.began(first)
+        status.finished(first)
         let earned = try #require(status.lastSyncedAt)
 
-        status.began()
-        status.retrying()
-        status.finished()
+        status.began(second)
+        status.retrying(second)
 
         #expect(status.lastSyncedAt == earned)
         #expect(status.activity == .retrying)
@@ -98,13 +103,14 @@ struct CloudSyncStatusTests {
     func unstampedPassKeepsThePreviousTime() throws {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.finished()
+        let sync = UUID(), setup = UUID()
+        status.began(sync)
+        status.finished(sync)
         let earned = try #require(status.lastSyncedAt)
 
-        status.began()
+        status.began(setup)
         #expect(status.activity == .working)
-        status.finished(stampingSync: false)
+        status.finished(setup, stampingSync: false)
 
         #expect(status.activity == .idle)
         #expect(status.lastSyncedAt == earned)
@@ -117,23 +123,30 @@ struct CloudSyncStatusTests {
     func transientPassIsNotAFailure() {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.retrying()
+        let event = UUID()
+        status.began(event)
+        status.retrying(event)
 
         #expect(status.title != "Sync Problem")
         #expect(status.title != "Synced with iCloud")
     }
 
-    /// Within one pass the actionable problem wins, in either order: a full
-    /// iCloud account is not made better by a dropped connection after it.
-    @Test("A permanent failure outranks a transient one in the same pass")
-    func permanentFailureOutranksTransient() {
+    /// Within one round the actionable problem wins, in either order: a full
+    /// iCloud account is not made better by a dropped connection beside it.
+    @Test("A permanent failure outranks a transient one in the same round", arguments: [true, false])
+    func permanentFailureOutranksTransient(permanentEndsFirst: Bool) {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.failed("Out of iCloud storage")
-        status.retrying()
-        status.finished()
+        let refused = UUID(), dropped = UUID()
+        status.began(refused)
+        status.began(dropped)
+        if permanentEndsFirst {
+            status.failed(refused, reason: "Out of iCloud storage")
+            status.retrying(dropped)
+        } else {
+            status.retrying(dropped)
+            status.failed(refused, reason: "Out of iCloud storage")
+        }
 
         #expect(status.activity == .failed("Out of iCloud storage"))
         #expect(status.lastSyncedAt == nil)
@@ -144,11 +157,12 @@ struct CloudSyncStatusTests {
     func nextPassClearsTheTransientFailure() {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.retrying()
+        let dropped = UUID(), next = UUID()
+        status.began(dropped)
+        status.retrying(dropped)
 
-        status.began()
-        status.finished()
+        status.began(next)
+        status.finished(next)
 
         #expect(status.activity == .idle)
         #expect(status.lastSyncedAt != nil)
@@ -160,11 +174,12 @@ struct CloudSyncStatusTests {
     func nextPassClearsTheFailure() {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.failed("Zone missing")
+        let refused = UUID(), next = UUID()
+        status.began(refused)
+        status.failed(refused, reason: "Zone missing")
 
-        status.began()
-        status.finished()
+        status.began(next)
+        status.finished(next)
 
         #expect(status.activity == .idle)
         #expect(status.lastSyncedAt != nil)
@@ -175,14 +190,15 @@ struct CloudSyncStatusTests {
     func pausingClearsTheFailure() {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
-        status.failed("Zone missing")
+        let refused = UUID(), next = UUID()
+        status.began(refused)
+        status.failed(refused, reason: "Zone missing")
 
         status.paused()
         #expect(status.activity == .paused)
 
-        status.began()
-        status.finished()
+        status.began(next)
+        status.finished(next)
         #expect(status.activity == .idle)
     }
 
@@ -211,7 +227,7 @@ struct CloudSyncStatusTests {
         let status = CloudSyncStatus()
         status.account = .available
 
-        status.began()
+        status.began(UUID())
 
         #expect(status.detail == "Sending and receiving your hikes and photo details.")
     }
@@ -225,10 +241,11 @@ struct CloudSyncStatusTests {
     func readyLeavesAPassAlone(activity: CloudSyncActivity) {
         let status = CloudSyncStatus()
         status.account = .available
-        status.began()
+        let event = UUID()
+        status.began(event)
         switch activity {
-        case .failed(let reason): status.failed(reason)
-        case .retrying: status.retrying()
+        case .failed(let reason): status.failed(event, reason: reason)
+        case .retrying: status.retrying(event)
         default: break
         }
 
@@ -271,8 +288,9 @@ struct CloudSyncStatusTests {
     func accountOutranksActivity() {
         let status = CloudSyncStatus()
         status.account = .noAccount
-        status.began()
-        status.failed("Zone missing")
+        let event = UUID()
+        status.began(event)
+        status.failed(event, reason: "Zone missing")
 
         #expect(status.title == "No Apple Account")
     }
