@@ -208,6 +208,9 @@ extension MapView.Coordinator {
     /// How far outside the pin a loop's ring stands, and how heavy it is.
     private static let trailDraftLoopRingOutset: CGFloat = 5
     private static let trailDraftLoopRingWidth: CGFloat = 2
+    /// What the number's label is found by inside a recycled pin — see
+    /// ``trailDraftNumberLabel(in:diameter:)``.
+    static let trailDraftPinNumberTag = 1
     /// How far a pin's number may shrink to fit its dot.
     private static let trailDraftPinDigitShrink: CGFloat = 0.6
     private static let trailDraftPinShadowOpacity: Float = 0.35
@@ -684,7 +687,11 @@ extension MapView.Coordinator {
         on mapView: MKMapView
     ) {
         let diameter = Self.trailDraftPinDiameter
-        trailDraftNumberLabel(in: view, diameter: diameter).text = annotation.number.formatted()
+        let label = trailDraftNumberLabel(in: view, diameter: diameter)
+        label.text = annotation.number.formatted()
+        // In the colour that stands off the pin as this map draws it — see
+        // ``trailDraftInk(on:)``.
+        label.textColor = Self.trailDraftInk(on: mapView)
         let ring = trailDraftLoopRing(in: view, diameter: diameter)
         ring.layer.borderColor = Self.trailDraftTint(on: mapView).cgColor
         ring.isHidden = !annotation.returnsHere
@@ -718,12 +725,11 @@ extension MapView.Coordinator {
     /// it on every reuse is how a recycled pin ends up drawing two numbers on
     /// top of each other.
     private func trailDraftNumberLabel(in view: MKAnnotationView, diameter: CGFloat) -> UILabel {
-        let tag = 1
+        let tag = Self.trailDraftPinNumberTag
         if let existing = view.viewWithTag(tag) as? UILabel { return existing }
         let label = UILabel(frame: CGRect(x: 0, y: 0, width: diameter, height: diameter))
         label.tag = tag
         label.textAlignment = .center
-        label.textColor = .white
         label.font = .systemFont(ofSize: 12, weight: .semibold)
         // Three digits is a long day's route, and still has to fit the dot.
         label.adjustsFontSizeToFitWidth = true

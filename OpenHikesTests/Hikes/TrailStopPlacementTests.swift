@@ -179,7 +179,11 @@ struct TrailStopPlacementTests {
 
     // MARK: - The card
 
-    @Test("a pin dropped beside the start offers to close the loop, and draws the way back")
+    /// *Close Loop* leads on this card and the dashed line is its way back.
+    /// *Add Stop* stands beside it and still extends the route to the pin,
+    /// which the card has to say — and say by the button's name, since under
+    /// two buttons a bare hint would be read as the first one's.
+    @Test("a pin dropped beside the start offers the loop, and still says where Add Stop would go")
     func thePinBesideTheStartOffersTheLoop() throws {
         let draft = Self.drawn([Line.south, Line.middle, Line.north])
         let pin = TrailDraftDroppedPinSpot(coordinate: Self.coordinate(Line.south + 0.0005), leg: nil)
@@ -187,8 +191,25 @@ struct TrailStopPlacementTests {
         let card = try #require(TrailPlaceCard(.droppedPin, in: draft, droppedPin: pin))
 
         #expect(card.offersClosingLoop)
-        #expect(card.placementHint == nil)
         #expect(card.previewLine.map(\.latitude) == [Line.north, Line.south])
+        #expect(card.placementHint == "Add Stop: New end of the route")
+
+        // And what it promises is what the button does.
+        draft.addStop(pin.clCoordinate)
+        #expect(draft.waypoints.last?.latitude == Line.south + 0.0005)
+        #expect(!draft.returnsToStart)
+    }
+
+    @Test("beside the start and on a leg, the card names the pins Add Stop would go between")
+    func thePinBesideTheStartOnALeg() throws {
+        let draft = Self.drawn([Line.south, Line.middle, Line.north])
+        let leg = try #require(draft.legs.first?.ends)
+        let pin = TrailDraftDroppedPinSpot(coordinate: Self.coordinate(Line.south + 0.0005), leg: leg)
+
+        let card = try #require(TrailPlaceCard(.droppedPin, in: draft, droppedPin: pin))
+
+        #expect(card.offersClosingLoop)
+        #expect(card.placementHint == "Add Stop: Between 1 and 2")
     }
 
     @Test("a pin dropped anywhere else says where its stop will go")
