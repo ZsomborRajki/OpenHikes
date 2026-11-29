@@ -100,6 +100,11 @@ nonisolated struct WeatherSnapshot: Equatable, Sendable {
     let days: [WeatherDaySummary]
     /// The day's light and its temperature range — see ``WeatherDaylight``.
     ///
+    /// The day the reading was taken on. The walk's dusk is read from it, and
+    /// a reading from another day has a dusk that has passed. The sheet's
+    /// *Daylight* card draws the day in progress instead, from ``days`` —
+    /// see ``WeatherToday``.
+    ///
     /// **Optional, where ``conditions`` is not and ``hourly`` is empty-but-
     /// present.** The three are deliberately different and the difference is
     /// the reset policy. A blob written before `conditions` existed *should*
@@ -206,10 +211,12 @@ extension WeatherDaySummary {
     ///
     /// The other reader of `.daily` is ``WeatherDaylight``, which takes one
     /// day's sun out of the same ten. They are deliberately separate: that one
-    /// answers *when does the light go today*, which is a fact about the
-    /// reading, and this one answers *which day should I walk*, which is a
-    /// fact about the week. Folding them together would make the daylight
-    /// section depend on how many days the strip happens to keep.
+    /// answers *when does the light go on the day the reading was taken*, for
+    /// the walk's dusk, and this one answers *which day should I walk*, which
+    /// is a fact about the week. Each day keeps its own sun as well, for the
+    /// sheet's *Daylight* card, which draws the day in progress when the
+    /// sheet opens rather than the day the reading was taken on — see
+    /// ``WeatherToday``.
     ///
     /// `nonisolated` for the reason ``WeatherHourSummary``'s own mapping is:
     /// the caller is a nonisolated initializer on a value that has to cross
@@ -246,7 +253,10 @@ extension WeatherDaySummary {
                 symbolName: day.symbolName,
                 highTemperature: day.highTemperature,
                 lowTemperature: day.lowTemperature,
-                precipitationChance: day.precipitationChance
+                precipitationChance: day.precipitationChance,
+                sunrise: day.sun.sunrise,
+                sunset: day.sun.sunset,
+                civilDusk: day.sun.civilDusk
             )
         }
         return Array(

@@ -2,10 +2,11 @@
 //  WeatherTodayTests.swift
 //  OpenHikesTests
 //
-//  The weather sheet's head gives today's high and low, and its days panel
-//  names a row *Today* and marks the reading's temperature on its bar. Both
-//  read ``WeatherToday``, which is what keeps them on one day after
-//  midnight, while the newest reading is still yesterday's.
+//  The weather sheet's head gives today's high and low, its days panel
+//  names a row *Today* and marks the reading's temperature on its bar, and
+//  its *Daylight* card gives the day's sun. All three read ``WeatherToday``,
+//  which is what keeps them on one day after midnight, while the newest
+//  reading is still yesterday's.
 //
 //  Built through a `Calendar` in a fixed zone, because the assertions are
 //  about which day an instant falls in, and a flat 86,400 seconds is not a
@@ -19,23 +20,34 @@ import Testing
 @Suite("Weather today")
 struct WeatherTodayTests {
     private static let zone = "Europe/Vienna"
+    /// Eight hours ahead of ``zone`` in November, so its days begin while
+    /// Vienna's afternoon is still under way.
+    private static let aheadZone = "Asia/Tokyo"
 
-    private func calendar() throws -> Calendar {
-        WeatherForecastDay.calendar(in: try #require(TimeZone(identifier: Self.zone)))
+    private func calendar(_ zone: String = Self.zone) throws -> Calendar {
+        WeatherForecastDay.calendar(in: try #require(TimeZone(identifier: zone)))
     }
 
     /// A week from 20 November 2026, each day dated at midnight in
-    /// ``zone``, each high a degree warmer than the day before so a row
-    /// read from the wrong day shows it.
+    /// `calendar`'s zone, each high a degree warmer than the day before so a
+    /// row read from the wrong day shows it. The sun rises at 7:10, sets at
+    /// 16:20 and leaves at 16:55 on each, there.
     private func week(in calendar: Calendar) throws -> [WeatherDaySummary] {
         let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 20)))
         return try (0..<WeatherDailyPolicy.horizon).map { offset in
-            WeatherDaySummary(
-                date: try #require(calendar.date(byAdding: .day, value: offset, to: start)),
+            let day = try #require(calendar.date(byAdding: .day, value: offset, to: start))
+            let moment = { (hour: Int, minute: Int) throws -> Date in
+                try #require(calendar.date(byAdding: DateComponents(hour: hour, minute: minute), to: day))
+            }
+            return WeatherDaySummary(
+                date: day,
                 symbolName: "cloud.sun.fill",
                 highTemperature: Measurement(value: Double(10 + offset), unit: UnitTemperature.celsius),
                 lowTemperature: Measurement(value: Double(offset), unit: UnitTemperature.celsius),
-                precipitationChance: 0
+                precipitationChance: 0,
+                sunrise: try moment(7, 10),
+                sunset: try moment(16, 20),
+                civilDusk: try moment(16, 55)
             )
         }
     }
@@ -116,8 +128,59 @@ struct WeatherTodayTests {
         #expect(!after.holdsReading)
     }
 
+    /// The case #1714 was filed about. The reading was taken at 23:50 and
+    /// the refresh after midnight failed: the sun the card draws is the new
+    /// day's, and so is the light left to count, rather than last evening's
+    /// sunset and no count at all.
+    @Test("after midnight, the light is the new day's")
+    func lightAfterMidnight() throws {
+        let calendar = try calendar()
+        let week = try week(in: calendar)
+        let takenAt = try time(day: 0, hour: 23, minute: 50, in: calendar)
+        let now = try time(day: 1, hour: 0, minute: 10, in: calendar)
+        let drawn = WeatherDaySummary.upcoming(in: week, asOf: now, calendar: calendar)
+
+        let today = try #require(
+            WeatherToday(week: drawn, asOf: now, readingTakenAt: takenAt, calendar: calendar)
+        )
+        #expect(today.daylight == week[1].daylight)
+        let newDusk = try #require(week[1].civilDusk)
+        #expect(
+            today.daylight.remainingLight(asOf: now) == newDusk.timeIntervalSince(now),
+            "the light is counted towards the new day's dusk"
+        )
+    }
+
+    /// A forecast for somewhere further east reaches its midnight while the
+    /// reader's afternoon is still under way. Its new day is the one in
+    /// progress there, and its light is that day's — whichever zone the
+    /// sheet's calendar is in yet, since it is asked only when the last day
+    /// ends.
+    @Test("a forecast past its midnight before the reader's gives its new day's light")
+    func lightAheadOfTheReader() throws {
+        let ahead = try calendar(Self.aheadZone)
+        let week = try week(in: ahead)
+        let takenAt = try time(day: 0, hour: 23, minute: 50, in: ahead)
+        let now = try time(day: 1, hour: 0, minute: 10, in: ahead)
+        let reader = try calendar()
+        #expect(
+            reader.isDate(now, inSameDayAs: takenAt),
+            "still the same afternoon where the reader is"
+        )
+
+        for calendar in [ahead, reader] {
+            let drawn = WeatherDaySummary.upcoming(in: week, asOf: now, calendar: calendar)
+            let today = try #require(
+                WeatherToday(week: drawn, asOf: now, readingTakenAt: takenAt, calendar: calendar)
+            )
+            #expect(today.daylight == week[1].daylight)
+            #expect(today.daylight.remainingLight(asOf: now) != nil)
+        }
+    }
+
     /// A week that has not begun yet, or one that has ended, has no today:
-    /// the head then gives no range rather than one from another day.
+    /// the head then gives no range rather than one from another day, and
+    /// the sheet no light.
     @Test("no day in progress, no today")
     func noDayInProgress() throws {
         let calendar = try calendar()

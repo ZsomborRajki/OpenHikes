@@ -313,7 +313,11 @@ private struct WeatherReading: View {
         )
         WeatherExposureTiles(temperature: snapshot.temperature, conditions: snapshot.conditions)
         WeatherWindCard(wind: snapshot.conditions.wind)
-        if let daylight = snapshot.daylight, daylight.hasDaylightTimes {
+        // Today's light, not the reading's: a reading from 23:50 drawn at
+        // ten past midnight would give last evening's sunset under the new
+        // day's *Today* row. No card when no day is in progress, because
+        // the only light the reading has left is another day's.
+        if let daylight = today?.daylight, daylight.hasDaylightTimes {
             WeatherDaylightCard(daylight: daylight, now: now, clock: clock)
         }
         WeatherContextTiles(conditions: snapshot.conditions)
