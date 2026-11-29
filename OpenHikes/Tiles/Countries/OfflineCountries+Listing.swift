@@ -46,7 +46,20 @@ extension OfflineCountries {
     /// offered again (``unopenable``), and adding the index up would count a
     /// whole archive that is not on the device into what the app takes.
     func storedByteCount() async -> Int64? {
-        await OfflineCountryStore.byteCount(ofFilesAt: installedFileURLs)
+        await measuresFiles(installedFileURLs)
+    }
+
+    /// Measures what the areas take, as ``storedByteCount()`` does, and
+    /// hands it to `show` unless something newer is owed: the files changed
+    /// while it measured (``storedRevision``), or the screen that asked has
+    /// cancelled it. A screen measures again at each revision, and a
+    /// measurement begun before a change that finished after the next one
+    /// would put the figure from before the change back over it.
+    func measureStoredBytes(_ show: (Int64?) -> Void) async {
+        let revision = storedRevision
+        let bytes = await storedByteCount()
+        guard revision == storedRevision, !Task.isCancelled else { return }
+        show(bytes)
     }
 
     /// Whether the area `id` is on the device: the index names it, whether

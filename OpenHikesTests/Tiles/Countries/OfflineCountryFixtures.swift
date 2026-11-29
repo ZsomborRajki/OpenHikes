@@ -346,7 +346,8 @@ struct OfflineCountryHarness {
         in directory: URL,
         offering offered: [OfflineCountryManifest.Country],
         defaults: UserDefaults? = nil,
-        checksFile: (@Sendable (OfflineCountryManifest.File, URL) async -> Bool)? = nil
+        checksFile: (@Sendable (OfflineCountryManifest.File, URL) async -> Bool)? = nil,
+        measuresFiles: (@Sendable ([URL]) async -> Int64?)? = nil
     ) async -> Self {
         let madeStore = OfflineCountryStore(directory: directory)
         let madeServer = StubCountryServer(OfflineCountryFixture.manifest(offered))
@@ -359,7 +360,8 @@ struct OfflineCountryHarness {
             archives: madeArchives,
             defaults: defaults,
             freeSpace: { 1 << 40 },
-            checksFile: checksFile ?? { file, url in await OfflineCountryStore.isWhole(file, at: url) }
+            checksFile: checksFile ?? { file, url in await OfflineCountryStore.isWhole(file, at: url) },
+            measuresFiles: measuresFiles ?? { urls in await OfflineCountryStore.byteCount(ofFilesAt: urls) }
         )
         await model.start()
         await model.refreshList()

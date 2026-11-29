@@ -6,11 +6,13 @@
 //  what the app is said to keep. The index says what each file should be and
 //  keeps an area whose file has gone or was cut short, so that it can be
 //  repaired; added up, it counts archives that are not on the device. What
-//  is shown is measured.
+//  is shown is measured, again whenever the files change, and only while
+//  nothing newer is owed (#1717).
 //
 
 import Foundation
 @testable import OpenHikes
+import Synchronization
 import Testing
 
 @MainActor
@@ -29,7 +31,8 @@ struct OfflineCountriesStoredBytesTests {
     /// named by the index, and the model started over them.
     private func launch(
         in directory: URL,
-        writing files: [OfflineCountryManifest.Role: Data]
+        writing files: [OfflineCountryManifest.Role: Data],
+        measuresFiles: (@Sendable ([URL]) async -> Int64?)? = nil
     ) async throws -> OfflineCountryHarness {
         let store = OfflineCountryStore(directory: directory)
         try store.prepare()
@@ -38,7 +41,7 @@ struct OfflineCountriesStoredBytesTests {
             try files[file.role]?.write(to: store.fileURL(for: file))
         }
         try store.write(installed: [OfflineCountryStore.Record(country: country, installedAt: .now)])
-        return await OfflineCountryHarness.make(in: directory, offering: [country])
+        return await OfflineCountryHarness.make(in: directory, offering: [country], measuresFiles: measuresFiles)
     }
 
     @Test("with every file there, what the areas take is what the index says they are")
@@ -71,6 +74,61 @@ struct OfflineCountriesStoredBytesTests {
             let harness = try await launch(in: directory, writing: [.basemap: basemap.prefix(16), .extras: extras])
             let stored = await harness.countries.storedByteCount()
             #expect(stored == Int64(16 + extras.count))
+        }
+    }
+
+    /// The issue's case: Settings is open and has measured an area whose
+    /// basemap has gone, and the repair lands with the index's total as it
+    /// was, since the index counted the basemap all along. Both screens
+    /// measure again at each ``OfflineCountries/storedRevision``.
+    @Test("a repair that leaves the index's total as it was moves what an open screen measures again by")
+    func repairKeepingTheTotal() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let harness = try await launch(in: directory, writing: [.extras: extras])
+            let countries = harness.countries
+            var shown: Int64?
+            await countries.measureStoredBytes { shown = $0 }
+            #expect(shown == Int64(extras.count))
+            let (indexed, revision) = (countries.installedByteCount, countries.storedRevision)
+
+            countries.repair("SI")
+            try harness.downloader.land(.basemap, as: basemap)
+            await settleDelegateHop(until: "the basemap is back") { !countries.needsRepair("SI") }
+
+            #expect(countries.installedByteCount == indexed, "the index's total is as it was")
+            #expect(countries.storedRevision != revision, "the open screen measures again")
+            await countries.measureStoredBytes { shown = $0 }
+            #expect(shown == Int64(basemap.count + extras.count))
+        }
+    }
+
+    /// A measurement begun before the repair landed, and finished after the
+    /// one made since: it found the area without its basemap, and shown, it
+    /// would put that back over the whole figure.
+    @Test("a measurement the files changed under is never shown")
+    func measurementOvertaken() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let late = LateMeasurement()
+            let harness = try await launch(in: directory, writing: [.extras: extras]) { urls in
+                await late.measure(urls)
+            }
+            let countries = harness.countries
+            let first = Task {
+                var figures: [Int64?] = []
+                await countries.measureStoredBytes { figures.append($0) }
+                return figures
+            }
+            await settleDelegateHop(until: "the first measurement is held") { late.isHolding }
+
+            countries.repair("SI")
+            try harness.downloader.land(.basemap, as: basemap)
+            await settleDelegateHop(until: "the basemap is back") { !countries.needsRepair("SI") }
+            var shown: Int64?
+            await countries.measureStoredBytes { shown = $0 }
+            #expect(shown == Int64(basemap.count + extras.count))
+
+            late.release()
+            #expect(await first.value.isEmpty, "the area as it was before the repair is not shown")
         }
     }
 
@@ -112,5 +170,42 @@ struct OfflineCountriesStoredBytesTests {
             let stored = await OfflineCountryStore.byteCount(ofFilesAt: [readable, hidden])
             #expect(stored == nil)
         }
+    }
+}
+
+/// Measures as the store does, and holds the first measurement's answer back
+/// until ``release()``: a read that finishes late. Every later one answers at
+/// once.
+nonisolated private final class LateMeasurement: Sendable {
+    private struct State {
+        var isArmed = true
+        var waiting: CheckedContinuation<Void, Never>?
+    }
+
+    private let state = Mutex(State())
+
+    /// Whether the first measurement has measured and is waiting.
+    var isHolding: Bool { state.withLock { $0.waiting != nil } }
+
+    func measure(_ urls: [URL]) async -> Int64? {
+        let bytes = await OfflineCountryStore.byteCount(ofFilesAt: urls)
+        await withCheckedContinuation { waiting in
+            let isHeld = state.withLock { state in
+                guard state.isArmed else { return false }
+                state.isArmed = false
+                state.waiting = waiting
+                return true
+            }
+            if !isHeld { waiting.resume() }
+        }
+        return bytes
+    }
+
+    func release() {
+        let waiting = state.withLock { state in
+            defer { state.waiting = nil }
+            return state.waiting
+        }
+        waiting?.resume()
     }
 }

@@ -63,10 +63,9 @@ struct StorageSettings: View {
         #endif
         .task { await refreshUsage() }
         .task { await refreshPhotoBytes() }
-        // Again whenever what is downloaded changes, and each time the page
-        // comes back from the list, where a file can have been brought or
-        // repaired with the index left as it was.
-        .task(id: appModel?.offlineCountries.installedByteCount) { await refreshCountryBytes() }
+        // Again whenever the areas' files change, a repair under the open
+        // page included, and each time the page comes back.
+        .task(id: appModel?.offlineCountries.storedRevision) { await refreshCountryBytes() }
     }
 
     private var clearCacheSection: some View {
@@ -175,13 +174,15 @@ private extension StorageSettings {
     }
 
     /// Nothing where there is no model to ask, which is a preview: a total
-    /// that waited on it would never be drawn.
+    /// that waited on it would never be drawn. A measurement the files
+    /// changed under is dropped for the one the change starts — see
+    /// ``OfflineCountries/measureStoredBytes(_:)``.
     func refreshCountryBytes() async {
         guard let countries = appModel?.offlineCountries else {
             countryBytes = 0
             return
         }
-        countryBytes = await countries.storedByteCount()
+        await countries.measureStoredBytes { countryBytes = $0 }
     }
 
     /// Both storage actions below report by re-measuring, never by assuming.
