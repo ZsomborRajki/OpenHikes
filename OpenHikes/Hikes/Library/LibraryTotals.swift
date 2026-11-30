@@ -141,6 +141,7 @@
 import Algorithms
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 
 /// One walk the hiker actually made: a clocked hike, or one walk along a
@@ -688,7 +689,7 @@ nonisolated enum LibraryTotalsSweep {
         revisions: [UUID: String],
         routes: [UUID: [RouteCoordinate]]
     ) -> [LibraryWalkFacts] {
-        var lines: [UUID: (profile: RouteProfile, ground: LibraryFootprint.Line)] = [:]
+        var lines: [UUID: (profile: RouteProfile, ground: LibraryFootprint.Line, loneFixes: Set<Int>)] = [:]
         return walks.map { walk in
             let coverage = walk.coverage
             let isRecordingsOwn = walk.endReason == .recorded
@@ -699,12 +700,12 @@ nonisolated enum LibraryTotalsSweep {
             if !isRecordingsOwn, !trailHasChanged, let route = routes[walk.hikeID] {
                 let line = lines[walk.hikeID] ?? {
                     let profile = RouteProfile(route: route)
-                    return (profile, LibraryFootprint.Line(profile))
+                    return (profile, LibraryFootprint.Line(profile), Set(profile.trailRuns.loneFixes))
                 }()
                 lines[walk.hikeID] = line
                 let ranges = coverage.ranges
                 climb = line.profile.climb(walking: coverage)?.gainMeters ?? 0
-                highest = Self.highestMeters(of: route, along: line.profile, over: ranges)
+                highest = Self.highestMeters(of: route, along: line.profile, skipping: line.loneFixes, over: ranges)
                 footprint = line.ground.footprint(covering: ranges)
             }
             return LibraryWalkFacts(
@@ -735,9 +736,23 @@ nonisolated enum LibraryTotalsSweep {
     /// distance, and a stretch that ends there reached the first of them,
     /// one that begins there the second. Taking both put a walk to where its
     /// trail was paused at the height it resumed at, a drive away.
+    ///
+    /// The matcher puts a fix at the very start of a piece a pause began one
+    /// step of a `Double` past the join, so that it reads as that piece
+    /// (``RouteProfile/nearestPoint(to:near:heading:headingOverridesReference:scope:)``),
+    /// and a walk stores the distance as it came. So a stretch that begins
+    /// one step past a point began on it: there, the point the line resumed
+    /// on.
+    ///
+    /// `loneFixes` are the route's points with a pause on every side
+    /// (``TrailRuns/loneFixes``), as a GPX segment of one point between two
+    /// others is: the matcher matches nothing to or from one, and the line
+    /// drawn for the walk leaves it out, so a stretch across its join never
+    /// reached its height.
     private static func highestMeters(
         of route: [RouteCoordinate],
         along profile: RouteProfile,
+        skipping loneFixes: Set<Int>,
         over stretches: [ClosedRange<Double>]
     ) -> Double? {
         // One distance a route point, in the route's order.
@@ -747,11 +762,13 @@ nonisolated enum LibraryTotalsSweep {
             // A stretch stored on a longer axis stops where the line does.
             let end = min(stretch.upperBound, profile.totalDistanceMeters)
             let past = distances.partitioningIndex { $0 > stretch.lowerBound }
-            let first = past > 0 && distances[past - 1] == stretch.lowerBound ? past - 1 : past
+            let startsOnPoint = past > 0
+                && (distances[past - 1] == stretch.lowerBound || distances[past - 1].nextUp == stretch.lowerBound)
+            let first = startsOnPoint ? past - 1 : past
             let reached = distances.partitioningIndex { $0 >= end }
             let last = reached < distances.count && distances[reached] == end ? reached : reached - 1
             guard first <= last else { continue }
-            for index in first...last {
+            for index in first...last where !loneFixes.contains(index) {
                 if let height = route[index].elevation, height.isFinite {
                     highest = max(highest ?? height, height)
                 }
