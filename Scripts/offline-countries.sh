@@ -156,17 +156,18 @@ usage() {
     exit 2
 }
 
-# The app's files the tool is compiled with: the format, the reader and the
-# manifest, as they stand, which is why each imports nothing of the app's;
-# and the squares' grids and where each is in its archive, for the day hikes
-# and the heights, with the files they name (SquareArchive.swift names all
-# five sets).
+# The app's files the tool is compiled with: the format, the reader, the
+# manifest and the digest its files are checked by, as they stand, which is
+# why each imports nothing of the app's; and the squares' grids and where
+# each is in its archive, for the day hikes and the heights, with the files
+# they name (SquareArchive.swift names all five sets).
 tool_sources() {
     printf '%s\n' "$repository_root"/Scripts/lib/offline-countries/*.swift \
         "$repository_root/OpenHikes/General/PackedBytes.swift" \
         "$repository_root/OpenHikes/Tiles/Countries/PMTilesFile.swift" \
         "$repository_root/OpenHikes/Tiles/Countries/PMTilesArchive.swift" \
         "$repository_root/OpenHikes/Tiles/Countries/OfflineCountryManifest.swift" \
+        "$repository_root/OpenHikes/Tiles/Countries/OfflineCountryDigest.swift" \
         "$repository_root/OpenHikes/Tiles/Squares/SquareArchive.swift" \
         "$repository_root/OpenHikes/Tiles/Squares/DegreeGrid.swift" \
         "$repository_root/OpenHikes/Community/Curated/Cells/TrailCellGrid.swift" \
