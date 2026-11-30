@@ -66,22 +66,40 @@ extension OpenHikesModel {
     /// The one way past the guard is ``SeededTrailPointSource``, which a
     /// scenario has to ask for by name — the exception
     /// ``makeCommunityTransport()`` makes, and on the same terms.
-    static func makeTrailPointSource() -> (any TrailPointSourcing)? {
+    ///
+    /// - Parameter squares: the maker's places' squares, from
+    ///   ``makeMakerPlaceSquares()``, which the stop's ground reads too.
+    static func makeTrailPointSource(squares: PlaceSquareLibrary?) -> (any TrailPointSourcing)? {
         #if DEBUG
         if let scenario = SeededTrailPointSource.Scenario(argument: AppLaunchEnvironment.trailPointScenarioName) {
             return SeededTrailPointSource(scenario: scenario)
         }
         #endif
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
-        // The places' squares on the tile server: see ``PlaceSquareGrid``.
-        // Behind the same guard as Overpass, because no suite reaches the
-        // tile server either.
-        let squares = SquareArchiveServer.live(
+        return TrailPointSource(squares: squares)
+    }
+
+    /// The places' squares on the tile server (see ``PlaceSquareGrid``) for
+    /// the maker's place search and its stops' ground alike, or `nil` for a
+    /// launch in which neither may reach the tile server.
+    ///
+    /// One library, so the maker reads the server's manifest once, and a
+    /// stop's name and *Search this area* never answer from two builds of the
+    /// places archive while it moves, as ``makeTrailGraphProviders()`` keeps
+    /// one for the trail graph. Built whenever either reader asks: the place
+    /// search reads it only outside tests, and the ground also for the App
+    /// Store frames (``AppLaunchEnvironment/asksLiveMakerServices``), so this
+    /// takes the ground's guard, the wider of the two.
+    static func makeMakerPlaceSquares() -> PlaceSquareLibrary? {
+        let isStubbed = AppLaunchEnvironment.isRunningTests
+            && !AppLaunchEnvironment.asksLiveMakerServices
+        guard !isStubbed else { return nil }
+        let server = SquareArchiveServer.live(
             .places,
             requestTimeout: TrailCellLibrary.requestTimeout,
             resourceTimeout: TrailCellLibrary.resourceTimeout
         )
-        return TrailPointSource(squares: PlaceSquareLibrary(database: squares))
+        return PlaceSquareLibrary(database: server)
     }
 
     /// What the app's own squares say about a stop in the maker: the place
@@ -92,17 +110,18 @@ extension OpenHikesModel {
     /// a fact about the code. The App Store frames are the exception the
     /// heights already make. See ``TrailStopGround`` for why none of this
     /// asks Overpass.
-    static func makeTrailStopGround(graph: (any TrailGraphProviding)?) -> (any TrailStopGroundReading)? {
+    ///
+    /// - Parameter places: the maker's places' squares, from
+    ///   ``makeMakerPlaceSquares()``, which the place search reads too.
+    static func makeTrailStopGround(
+        graph: (any TrailGraphProviding)?,
+        places: PlaceSquareLibrary?
+    ) -> (any TrailStopGroundReading)? {
         let isStubbed = AppLaunchEnvironment.isRunningTests
             && !AppLaunchEnvironment.asksLiveMakerServices
-        guard !isStubbed else { return nil }
-        let places = SquareArchiveServer.live(
-            .places,
-            requestTimeout: TrailCellLibrary.requestTimeout,
-            resourceTimeout: TrailCellLibrary.resourceTimeout
-        )
+        guard !isStubbed, let places else { return nil }
         return TrailStopGround(
-            places: PlaceSquareLibrary(database: places),
+            places: places,
             graph: graph,
             elevation: makeTrailElevationSource()
         )

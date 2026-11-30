@@ -165,7 +165,7 @@ final class OpenHikesModel {
     /// *Search this area*, a saved hike's *Places Around Trail* and the
     /// recording screen's *Add Place*. One source for all three, so they share
     /// one ``OverpassConversation`` and its rate-limit gate. `nil` for a
-    /// launch that must not ask — see ``makeTrailPointSource()``. The
+    /// launch that must not ask — see ``makeTrailPointSource(squares:)``. The
     /// maker's, read through its finder, because the maker is built first and
     /// holds it.
     var placeSource: (any TrailPointSourcing)? { trailMaker.finder.source }

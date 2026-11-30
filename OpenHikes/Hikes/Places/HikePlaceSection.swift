@@ -61,7 +61,7 @@ struct HikePlaceSection: View {
 
     /// Whether *Places Around Trail* can ask anything: a line to ask about,
     /// and a launch that may ask OpenStreetMap — see
-    /// ``OpenHikesModel/makeTrailPointSource()``.
+    /// ``OpenHikesModel/makeTrailPointSource(squares:)``.
     private var canSearch: Bool {
         guard onFindPlaces != nil, mapPins?.around.finder.isAvailable == true, hike.isAttached else { return false }
         return (line?.pointCount ?? hike.pointCount) > 1 && !hike.isRecording
