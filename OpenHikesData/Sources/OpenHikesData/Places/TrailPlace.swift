@@ -252,9 +252,30 @@ nonisolated public struct TrailPlaceOSM: Codable, Hashable, Sendable {
         self.wikidata = wikidata
     }
 
+    /// An OpenStreetMap element and nothing it carries: its type and number.
+    ///
+    /// The key every place search sorts out duplicates by. Not the whole
+    /// ``TrailPlaceOSM``, whose `Hashable` counts ``facts`` and ``wikidata``:
+    /// a walk's copy of the hut was read when it was marked, and today's
+    /// answer may say more about the same hut.
+    public struct Element: Hashable, Sendable {
+        public let type: String
+        public let id: Int64
+
+        public init(type: String, id: Int64) {
+            self.type = type
+            self.id = id
+        }
+    }
+
+    /// The element this is, whatever it says about it.
+    public var element: Element {
+        Element(type: elementType, id: elementID)
+    }
+
     /// Whether two places are the same OpenStreetMap element.
     public func isSameElement(as other: Self) -> Bool {
-        elementType == other.elementType && elementID == other.elementID
+        element == other.element
     }
 
     /// The element's page on openstreetmap.org — where to read everything else

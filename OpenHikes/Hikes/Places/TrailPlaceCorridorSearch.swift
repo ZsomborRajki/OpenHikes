@@ -260,12 +260,7 @@ nonisolated enum TrailPlaceCorridorSearch {
         excluding held: [TrailPlace],
         reaching reach: Double = TrailPlaceAnchor.touchedOffRouteMeters
     ) -> [TrailPlaceRow] {
-        var seen: Set<String> = []
-        let unique = found.filter { place in
-            guard let osm = place.osm else { return true }
-            return seen.insert("\(osm.elementType)/\(osm.elementID)").inserted
-        }
-        let fresh = TrailPlaceHolding.unheld(unique, by: held)
+        let fresh = TrailPlaceHolding.unheld(found.oneOfEachElement(), by: held)
         return TrailPlaceOrder.ordered(fresh, along: route).filter { row in
             row.offRouteMeters.map { $0 <= max(reach, TrailPlaceAnchor.touchedOffRouteMeters) } ?? false
         }
@@ -335,10 +330,10 @@ nonisolated enum TrailPlaceCorridorSearch {
 nonisolated enum TrailPlaceHolding {
     static func unheld(_ found: [TrailPlace], by held: [TrailPlace]) -> [TrailPlace] {
         guard !held.isEmpty else { return found }
-        let heldElements = Set(held.compactMap(\.osm).map { "\($0.elementType)/\($0.elementID)" })
+        let heldElements = Set(held.compactMap(\.osm?.element))
         return TrailPointRanking.excluding(held, from: found).filter { place in
             guard let osm = place.osm else { return true }
-            return !heldElements.contains("\(osm.elementType)/\(osm.elementID)")
+            return !heldElements.contains(osm.element)
         }
     }
 
