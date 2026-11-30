@@ -165,17 +165,13 @@ enum MapPurchaseLinks {
     ///   app is submitted. App Review opens it, and a 404 here fails the
     ///   review for the whole binary rather than just the purchase. It is also
     ///   the URL that goes in the App Privacy section of App Store Connect,
-    ///   and the two are expected to match — the English page for the English
-    ///   localization there, the German page for the German one, and so on
-    ///   for French, Spanish, Italian, Russian, Polish and Ukrainian.
+    ///   and the two are expected to match: each localization there gets the
+    ///   page of its own ``PageLanguage`` case, never the English one.
     ///
-    ///   The page is served from this repository: `docs/privacy/index.html`,
-    ///   or `docs/de/privacy/index.html` in German, `docs/fr/privacy/index.html`
-    ///   in French, `docs/es/privacy/index.html` in Spanish,
-    ///   `docs/it/privacy/index.html` in Italian, `docs/ru/privacy/index.html`
-    ///   in Russian, `docs/pl/privacy/index.html` in Polish and
-    ///   `docs/uk/privacy/index.html` in Ukrainian, published by GitHub Pages
-    ///   from `main`. Edit the policy there rather than pointing this
+    ///   The page is served from this repository: `docs/privacy/index.html`
+    ///   in English, and `docs/<code>/privacy/index.html` for every other
+    ///   ``PageLanguage`` case, `<code>` being its raw value, published by
+    ///   GitHub Pages from `main`. Edit the policy there rather than pointing this
     ///   somewhere else, so the text a reviewer opens and the text in the
     ///   repository cannot drift apart.
     static let privacyPolicy = PageLanguage.app.privacyPolicy
@@ -191,13 +187,9 @@ enum MapPurchaseLinks {
     /// tapping Share were a page they had no way to reach from the screen
     /// they tapped it on.
     ///
-    /// Served from this repository — `docs/terms/index.html`, or
-    /// `docs/de/terms/index.html` in German, `docs/fr/terms/index.html` in
-    /// French, `docs/es/terms/index.html` in Spanish,
-    /// `docs/it/terms/index.html` in Italian, `docs/ru/terms/index.html` in
-    /// Russian, `docs/pl/terms/index.html` in Polish and
-    /// `docs/uk/terms/index.html` in Ukrainian, published by GitHub Pages from
-    /// `main` — for the reason
+    /// Served from this repository — `docs/terms/index.html` in English, and
+    /// `docs/<code>/terms/index.html` for every other ``PageLanguage`` case,
+    /// published by GitHub Pages from `main` — for the reason
     /// ``privacyPolicy`` is: edit the page there rather than pointing this
     /// somewhere else, so the text a reviewer opens and the text in the
     /// repository cannot drift.
