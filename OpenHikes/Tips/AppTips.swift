@@ -53,8 +53,11 @@ final class AppTips {
     /// `--ui-test-tips` one is, starts undecided too.
     ///
     /// Spelled out as `@Parameter` would write it, because the macro cannot
-    /// be used in a class: its initializer names `Self`.
-    private static var isNewHiker = Tips.Parameter(AppTips.self, "+isNewHiker", false)
+    /// be used in a class: its initializer names `Self`. TipKit keys it by
+    /// the value's type, the host type and the name, so renaming either
+    /// loses the answer it holds; `FirstRunTipsTests` reads its id, which is
+    /// why it is not `private`. It is still written only here.
+    private(set) static var isNewHiker = Tips.Parameter(AppTips.self, "+isNewHiker", false)
 
     /// The main screen's: *Record a Hike*, *Make a Trail*, the *Community*
     /// tab, then its *Search this area* pill — see ``MapTipPlacement`` and
