@@ -132,11 +132,7 @@ nonisolated enum TilePreviewSource: Equatable, Sendable {
     /// tiles or its template does not form one.
     func url(for tile: TilePreviewFrame.Tile) -> URL? {
         guard case let .tiles(_, template) = self else { return nil }
-        let filled = template
-            .replacingOccurrences(of: "{z}", with: String(tile.z))
-            .replacingOccurrences(of: "{x}", with: String(tile.x))
-            .replacingOccurrences(of: "{y}", with: String(tile.y))
-        return URL(string: filled)
+        return TileProvider.url(template: template, z: tile.z, x: tile.x, y: tile.y)
     }
 
     /// The tile's key in ``TileCache``: the same spelling the map's overlay

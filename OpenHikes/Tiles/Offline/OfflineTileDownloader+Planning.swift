@@ -14,11 +14,7 @@ nonisolated extension OfflineTileDownloader {
         let y: Int
 
         func url(from template: String) -> URL? {
-            let filled = template
-                .replacingOccurrences(of: "{z}", with: String(z))
-                .replacingOccurrences(of: "{x}", with: String(x))
-                .replacingOccurrences(of: "{y}", with: String(y))
-            return URL(string: filled)
+            TileProvider.url(template: template, z: z, x: x, y: y)
         }
 
         func cacheKey(providerID: String) -> String {

@@ -443,15 +443,20 @@ struct TileProviderTests {
     }
 
     /// Filling a template has to produce a URL that actually parses — the
-    /// downloader silently skips any tile whose URL doesn't.
+    /// downloader silently skips any tile whose URL doesn't — and leave no
+    /// placeholder behind, since one ``TileProvider/url(template:z:x:y:)``
+    /// was never taught would ask the host for a tile the map never draws.
     @Test("a filled template produces a usable tile URL", arguments: TileProvider.rasterSources)
     func tileURLs(provider: TileProvider) throws {
-        let tile = OfflineTileDownloader.Tile(z: 14, x: 8723, y: 5685)
-        let url = try #require(tile.url(from: provider.resolvedTemplate(apiKey: "K")))
-        #expect(url.absoluteString.contains("14"))
-        #expect(url.absoluteString.contains("8723"))
-        #expect(url.absoluteString.contains("5685"))
+        let template = provider.resolvedTemplate(apiKey: "K")
+        let url = try #require(TileProvider.url(template: template, z: 14, x: 8723, y: 5685))
+        let filled = try #require(url.absoluteString.removingPercentEncoding)
+        #expect(filled.contains("14"))
+        #expect(filled.contains("8723"))
+        #expect(filled.contains("5685"))
         #expect(url.host() != nil)
+        #expect(!filled.contains("{") && !filled.contains("}"), "\(filled) keeps a placeholder")
+        #expect(OfflineTileDownloader.Tile(z: 14, x: 8723, y: 5685).url(from: template) == url)
     }
 
     /// `ActiveTileSource` carries `providerID` but not `supportsBulkDownload`,
