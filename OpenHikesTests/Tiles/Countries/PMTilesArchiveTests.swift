@@ -7,7 +7,7 @@
 //  directories kept up to their limit with the oldest going first, a
 //  damaged file refused when it is opened rather than drawn wrong, and an
 //  entry that runs past its section refused rather than read out of the
-//  next one.
+//  next one, by a read, by auto-save's question and beside a kept leaf.
 //
 
 import Foundation
@@ -149,6 +149,46 @@ struct PMTilesArchiveTests {
             let archive = try PMTilesArchive(contentsOf: url)
 
             #expect(throws: PMTilesError.corrupt) { try archive.tile(z: 0, x: 0, y: 0) }
+            // Auto-save's question gets the same answer, so a country never
+            // claims a tile it cannot draw.
+            #expect(throws: PMTilesError.corrupt) { try archive.contains(z: 0, x: 0, y: 0) }
+        }
+    }
+
+    /// Two leaf entries in the root start at the same place, the second
+    /// running past the leaf directories into the tile data that follows,
+    /// bytes still in the file. The first is read and kept; the second must
+    /// still be held to its section rather than answered from the kept leaf.
+    @Test("a leaf entry that runs past the leaf directories is refused even where a leaf at its start is kept")
+    func leafPastItsSectionBesideAKeptLeaf() async throws {
+        let data = Array("tile".utf8)
+        let leaf = PMTilesDirectory.bytes(of: [
+            PMTilesEntry(tileID: 0, offset: 0, length: UInt64(data.count), runLength: 1),
+        ])
+        let farID = PMTilesTileID.id(z: 2, x: 3, y: 3)
+        let root = PMTilesDirectory.bytes(of: [
+            PMTilesEntry(tileID: 0, offset: 0, length: UInt64(leaf.count), runLength: 0),
+            PMTilesEntry(tileID: farID, offset: 0, length: UInt64(leaf.count + data.count), runLength: 0),
+        ])
+        var header = PMTilesHeader()
+        header.tileType = 1
+        header.maximumZoom = 2
+        header.rootDirectoryOffset = UInt64(PMTilesHeader.byteCount)
+        header.rootDirectoryLength = UInt64(root.count)
+        header.metadataOffset = header.rootDirectoryOffset + header.rootDirectoryLength
+        header.leafDirectoryOffset = header.metadataOffset
+        header.leafDirectoryLength = UInt64(leaf.count)
+        header.tileDataOffset = header.leafDirectoryOffset + header.leafDirectoryLength
+        header.tileDataLength = UInt64(data.count)
+
+        try await OfflineCountryFixture.withDirectory { directory in
+            let url = directory.appending(path: "leaf-overrun.pmtiles")
+            try Data(header.bytes + root + leaf + data).write(to: url)
+            let archive = try PMTilesArchive(contentsOf: url)
+
+            #expect(try archive.tile(z: 0, x: 0, y: 0) == Data(data))
+            #expect(throws: PMTilesError.corrupt) { try archive.tile(z: 2, x: 3, y: 3) }
+            #expect(throws: PMTilesError.corrupt) { try archive.contains(z: 2, x: 3, y: 3) }
         }
     }
 

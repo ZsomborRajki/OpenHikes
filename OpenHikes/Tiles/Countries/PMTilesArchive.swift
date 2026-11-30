@@ -117,7 +117,7 @@ nonisolated final class PMTilesArchive: Sendable {
         // swiftlint:disable:next discouraged_optional_collection
         let stored = try state.withLock { state throws(PMTilesError) -> [UInt8]? in
             guard let entry = try entry(z: z, x: x, y: y, in: &state) else { return nil }
-            return try bytes(at: header.tileDataOffset, within: header.tileDataLength, entry, in: &state)
+            return try read(entry, at: tileOffset(of: entry), in: &state)
         }
         guard let stored else { return nil }
         return Data(try unpackTile(stored, header.tileCompression))
@@ -125,11 +125,21 @@ nonisolated final class PMTilesArchive: Sendable {
 
     /// Whether the archive has a tile at this address, read from its
     /// directories alone: the answer ``tile(z:x:y:)`` would give, without
-    /// reading or unpacking the tile.
+    /// reading or unpacking the tile. An entry that runs past the tile data
+    /// is `.corrupt` here as it is there, so a country never claims a tile
+    /// it cannot draw.
     func contains(z: Int, x: Int, y: Int) throws(PMTilesError) -> Bool {
         try state.withLock { state throws(PMTilesError) -> Bool in
-            try entry(z: z, x: x, y: y, in: &state) != nil
+            guard let entry = try entry(z: z, x: x, y: y, in: &state) else { return false }
+            _ = try tileOffset(of: entry)
+            return true
         }
+    }
+
+    /// Where in the file the tile `entry` points at starts, once it is held
+    /// to the tile data.
+    private func tileOffset(of entry: PMTilesEntry) throws(PMTilesError) -> UInt64 {
+        try Self.offset(of: entry, at: header.tileDataOffset, within: header.tileDataLength)
     }
 
     /// The directory entry that points at the tile's bytes, or `nil` where
@@ -148,9 +158,14 @@ nonisolated final class PMTilesArchive: Sendable {
         throw .tooDeep
     }
 
+    /// The leaf directory `entry` points at. The entry is held to the leaf
+    /// directories before a kept leaf is looked up, so a second entry at the
+    /// same start that runs past them is `.corrupt` whether or not the
+    /// first was read.
     private func leaf(_ entry: PMTilesEntry, in state: inout State) throws(PMTilesError) -> [PMTilesEntry] {
+        let offset = try Self.offset(of: entry, at: header.leafDirectoryOffset, within: header.leafDirectoryLength)
         if let kept = state.leaves[entry.offset] { return kept }
-        let bytes = try bytes(at: header.leafDirectoryOffset, within: header.leafDirectoryLength, entry, in: &state)
+        let bytes = try read(entry, at: offset, in: &state)
         let entries = try PMTilesDirectory.entries(
             from: PMTilesGzip.unpacked(bytes, compression: header.internalCompression)
         )
@@ -158,17 +173,24 @@ nonisolated final class PMTilesArchive: Sendable {
         return entries
     }
 
-    /// The bytes `entry` points at in the section that starts at `base` and
-    /// runs for `sectionLength`, checked against that section before
-    /// anything is read: an entry whose end passes it is `.corrupt`, never
-    /// read out of whatever section follows.
-    private func bytes(
-        at base: UInt64, within sectionLength: UInt64, _ entry: PMTilesEntry, in state: inout State
-    ) throws(PMTilesError) -> [UInt8] {
+    /// Where in the file the bytes `entry` points at start, in the section
+    /// that starts at `base` and runs for `sectionLength`, checked against
+    /// that section before anything is read: an entry whose end passes it is
+    /// `.corrupt`, never read out of whatever section follows.
+    private static func offset(
+        of entry: PMTilesEntry, at base: UInt64, within sectionLength: UInt64
+    ) throws(PMTilesError) -> UInt64 {
         let (offset, overflow) = base.addingReportingOverflow(entry.offset)
-        guard !overflow, Self.fits(entry.offset, entry.length, in: sectionLength),
+        guard !overflow, fits(entry.offset, entry.length, in: sectionLength),
               entry.length <= UInt64(PackedEnvelope.maximumBodyBytes)
         else { throw .corrupt }
+        return offset
+    }
+
+    /// The bytes `entry` points at, from `offset` in the file, which
+    /// ``offset(of:at:within:)`` gave.
+    private func read(_ entry: PMTilesEntry, at offset: UInt64, in state: inout State) throws(PMTilesError)
+        -> [UInt8] {
         do {
             return try Self.read(offset, entry.length, from: state.handle, size: fileSize)
         } catch let error as PMTilesError {
