@@ -323,24 +323,14 @@ nonisolated enum TrailBreakdownAnalyzer {
         var best: (edgeIndex: Int, offRouteMeters: Double)?
         var preferred: (edgeIndex: Int, offRouteMeters: Double)?
 
-        index.grid.forEachEdge(
-            near: coordinate,
-            within: toleranceMeters
-        ) { edgeIndex in
-            let endpoints = index.edgeEndpoints[edgeIndex]
-            let projection = RouteGeometry.project(
-                coordinate,
-                onSegmentFrom: endpoints.start,
-                to: endpoints.end
-            )
+        index.forEachProjection(of: coordinate, within: toleranceMeters) { projection in
             let offRouteMeters = projection.offRouteMeters
-            guard offRouteMeters <= toleranceMeters else { return }
             if offRouteMeters < (best?.offRouteMeters ?? .infinity) {
-                best = (edgeIndex, offRouteMeters)
+                best = (projection.edgeIndex, offRouteMeters)
             }
-            if index.edges[edgeIndex].id.wayID == preferredWayID,
+            if index.edges[projection.edgeIndex].id.wayID == preferredWayID,
                offRouteMeters < (preferred?.offRouteMeters ?? .infinity) {
-                preferred = (edgeIndex, offRouteMeters)
+                preferred = (projection.edgeIndex, offRouteMeters)
             }
         }
 
