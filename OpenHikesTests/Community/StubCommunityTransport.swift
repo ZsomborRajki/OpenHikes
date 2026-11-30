@@ -118,6 +118,10 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// succeeding, and so is a write past the end of the script.
     var queueingScript: [CommunityFailure?] = []
     var listingsResult: Result<[CommunityListing], CommunityFailure> = .success([])
+    /// Every listing question throws `CancellationError` instead of answering
+    /// from ``listingsResult``: the published half of a search a newer one
+    /// superseded, as the real transport rethrows it.
+    var listingsCancelled = false
     /// What the curated half of a nearby answer reports, for a suite driving
     /// the caption under *Search this area*. Only ever returned to a
     /// ``CommunityNearbyScope/withCuratedTrails`` question, since that is the
@@ -299,6 +303,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// and a suite asserting on a list the stub had not filtered would be
     /// asserting about a transport nobody ships.
     private func answer(excluding: Set<String>) throws -> [CommunityListing] {
+        if listingsCancelled { throw CancellationError() }
         let listings = try listingsResult.get()
         guard !excluding.isEmpty else { return listings }
         return listings.filter { !$0.isHidden(by: excluding) }

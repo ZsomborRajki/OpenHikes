@@ -118,7 +118,7 @@ final class TrailDraftPhotos {
             do {
                 found = try await source.photos(in: area, avoiding: shown, downloadingInto: target)
             } catch {
-                if !(error is CancellationError) {
+                if !RequestCancellation.covers(error) {
                     Self.logger.info(
                         "A photo search found nothing: \(error.localizedDescription, privacy: .public)"
                     )

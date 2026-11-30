@@ -504,7 +504,12 @@ nonisolated extension MergedCommunityTransport {
 // merge on the main actor wherever it did compile.
 nonisolated private extension MergedCommunityTransport {
     /// What the CloudKit half came back with: its rows, or why there are none.
-    typealias PublishedAttempt = (rows: [CommunityListing], failure: CommunityFailure?)
+    ///
+    /// The reason is a ``CommunityFailure`` or a `CancellationError`, never
+    /// anything else — see ``attempt(_:)``. Not a `CommunityFailure?`,
+    /// because that would turn a cancellation into `.unavailable` and the
+    /// merge would throw it as an outage.
+    typealias PublishedAttempt = (rows: [CommunityListing], failure: (any Error)?)
 
     /// One half of a nearby answer, as it lands — see
     /// ``bothHalves(near:limit:excluding:scope:firstHalf:)``.
@@ -642,18 +647,21 @@ nonisolated private extension MergedCommunityTransport {
     /// A cancellation is not one of these. A superseded search cancels both
     /// halves mid-flight and a hiker panning across a valley supersedes
     /// several, so logging those would bury the failures worth finding under
-    /// the ordinary working of the screen.
+    /// the ordinary working of the screen. Nor is it mapped like one: it is
+    /// kept as a `CancellationError`, so a merge with nothing else to show
+    /// throws a cancellation, which ``CommunityBrowser`` drops, rather than
+    /// `.unavailable`, which it would draw as an outage.
     func attempt(
         _ work: () async throws -> [CommunityListing]
     ) async -> PublishedAttempt {
         do {
             return (try await work(), nil)
+        } catch let error where RequestCancellation.covers(error) {
+            return ([], CancellationError())
         } catch {
-            if !RequestCancellation.covers(error) {
-                Self.logger.error(
-                    "Published hikes unavailable: \(error.localizedDescription, privacy: .public)"
-                )
-            }
+            Self.logger.error(
+                "Published hikes unavailable: \(error.localizedDescription, privacy: .public)"
+            )
             return ([], CommunityFailure(error))
         }
     }
@@ -850,7 +858,7 @@ nonisolated private extension MergedCommunityTransport {
         published: PublishedAttempt,
         curated: [CuratedTrail],
         limit: Int
-    ) -> (rows: [CommunityListing], failure: CommunityFailure?) {
+    ) -> (rows: [CommunityListing], failure: (any Error)?) {
         let room = max(0, limit - published.rows.count)
         let curatedRows = curated.prefix(room).map { trail in
             // No edit timestamp is asked for — `out meta` would double the
