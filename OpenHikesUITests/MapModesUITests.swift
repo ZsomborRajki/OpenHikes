@@ -176,7 +176,8 @@ nonisolated final class MapModesUITests: XCTestCase {
     /// sheet that is itself presented from inside the map sheet.
     ///
     /// Skipped in a build without `OpenHikes/Secrets.plist`, where the card
-    /// is disabled outright and the paywall's route is the About row — see
+    /// is disabled outright and the paywall's route is Settings'
+    /// *OpenHikes Pro* row — see
     /// `SettingsUITests.testProIsReachableWithoutMapModes`. The
     /// card's value says so before anything is tapped, and is read first:
     /// whether a disabled card reports itself disabled is the audit's
