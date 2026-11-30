@@ -39,13 +39,16 @@ struct BackgroundTrackingSection: View {
     /// Raised when the switch is turned on and Always access is refused — the
     /// one case the app can neither ask about nor work around.
     @State private var showAccessDenied = false
+    /// Read again when the hiker changes Background App Refresh in the
+    /// Settings app, so its warning goes as they come back.
+    @State private var refreshMonitor = BackgroundRefreshMonitor()
 
     var body: some View {
         #if os(iOS)
         let warnings = BackgroundTrackingWarnings(
             isEnabled: backgroundTrackingEnabled,
             hasAlwaysAccess: locationManager.hasAlwaysAccess,
-            refreshStatus: UIApplication.shared.backgroundRefreshStatus
+            refreshStatus: refreshMonitor.status
         )
         Section {
             Toggle("Background Trail Tracking", isOn: binding)
