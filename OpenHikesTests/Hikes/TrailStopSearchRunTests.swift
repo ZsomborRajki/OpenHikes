@@ -19,15 +19,16 @@ import Testing
 @Suite("Trail stop search run")
 struct TrailStopSearchRunTests {
     @Test("Cancelling a held search cancels it and delivers nothing")
-    func cancelCancelsTheSearch() async {
+    func cancelCancelsTheSearch() async throws {
         let searches = HeldLocalSearches()
         let run = TrailStopSearchRun(makeSearch: searches.make)
         var delivered: [TrailStopSearchPick] = []
 
         run.resolve(MKLocalSearchCompletion(), near: nil) { delivered.append($0) }
         await settleDelegateHop(until: "the search started") { searches.started.count == 1 }
+        let search = try #require(searches.started.first, "The run never started its search")
         run.cancel()
-        await settleDelegateHop(until: "the search was cancelled") { searches.started[0].wasCancelled }
+        await settleDelegateHop(until: "the search was cancelled") { search.wasCancelled }
 
         #expect(delivered.isEmpty)
         #expect(run.resolving == nil)
@@ -35,7 +36,7 @@ struct TrailStopSearchRunTests {
     }
 
     @Test("A second tapped suggestion cancels the first search")
-    func secondResolveCancelsTheFirst() async {
+    func secondResolveCancelsTheFirst() async throws {
         let searches = HeldLocalSearches()
         let run = TrailStopSearchRun(makeSearch: searches.make)
 
@@ -43,23 +44,27 @@ struct TrailStopSearchRunTests {
         await settleDelegateHop(until: "the first search started") { searches.started.count == 1 }
         run.resolve(MKLocalSearchCompletion(), near: nil) { _ in Issue.record("Nothing was answered to deliver") }
         await settleDelegateHop(until: "the second search started") { searches.started.count == 2 }
+        let started = searches.started
+        try #require(started.count == 2, "The run did not start both searches")
+        let (first, second) = (started[0], started[1])
 
-        #expect(searches.started[0].wasCancelled)
-        #expect(!searches.started[1].wasCancelled)
+        #expect(first.wasCancelled)
+        #expect(!second.wasCancelled)
         run.end()
-        await settleDelegateHop(until: "the second search was cancelled") { searches.started[1].wasCancelled }
+        await settleDelegateHop(until: "the second search was cancelled") { second.wasCancelled }
     }
 
     @Test("Closing the sheet cancels the search in flight")
-    func endCancelsTheSearch() async {
+    func endCancelsTheSearch() async throws {
         let searches = HeldLocalSearches()
         let run = TrailStopSearchRun(makeSearch: searches.make)
         run.begin(.newStop)
 
         run.resolve(MKLocalSearchCompletion(), near: nil) { _ in Issue.record("Nothing was answered to deliver") }
         await settleDelegateHop(until: "the search started") { searches.started.count == 1 }
+        let search = try #require(searches.started.first, "The run never started its search")
         run.end()
-        await settleDelegateHop(until: "the search was cancelled") { searches.started[0].wasCancelled }
+        await settleDelegateHop(until: "the search was cancelled") { search.wasCancelled }
 
         #expect(run.target == nil)
         #expect(run.resolving == nil)
