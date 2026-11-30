@@ -108,8 +108,10 @@ final class MapEntitlementStore {
     }
 
     private(set) var state: MapEntitlementState = .unknown
-    /// Set while a purchase or restore is in flight, so the paywall can
-    /// disable its buttons rather than let a second tap start a second one.
+    /// Set while a restore is in flight, so that Restore cannot start a
+    /// second one. A purchase never sets it: it runs inside the paywall's
+    /// `SubscriptionStoreView`, and the store hears of it only when the
+    /// transaction arrives.
     private(set) var isWorking = false
 
     var isEntitled: Bool { state == .entitled }
@@ -148,8 +150,9 @@ final class MapEntitlementStore {
     /// Store: the throw is a thrown error, and the entitlement the sync would
     /// have revealed is whatever `currentEntitlements` is set to answer next.
     private let syncPurchases: @Sendable () async throws -> Void
-    /// The third seam, for the same reason and one of its own.
-    /// Where the last resolved answer is remembered across launches.
+    /// Where the last resolved answer is remembered across launches, injected
+    /// so that a suite remembers it in a defaults suite of its own and never
+    /// in the app's.
     private let defaults: UserDefaults
 
     /// Remembers the last answer, and starts from it when it was "no".
@@ -296,7 +299,7 @@ final class MapEntitlementStore {
     ///
     /// `.unknown` is never written back: it is the absence of an answer, and
     /// overwriting a remembered one with it would reopen the window that
-    /// ``init(defaults:currentEntitlements:)`` exists to close.
+    /// ``init(defaults:currentEntitlements:syncPurchases:)`` exists to close.
     private func publish(_ newValue: MapEntitlementState) {
         state = newValue
         MapEntitlement.set(newValue)
