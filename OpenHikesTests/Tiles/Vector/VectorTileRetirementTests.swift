@@ -148,6 +148,30 @@ struct VectorTileRetirementTests {
         #expect(stub.isBrowsed(key), "filed, so drawn with its extras")
     }
 
+    /// The basemap is read before the extras are waited on, so bytes that
+    /// cannot be read fall back at once: the extras' 410 has no manifest
+    /// read, and no retry, held in front of a tile they cannot help.
+    @Test("an unreadable basemap falls back without waiting on extras the server no longer has")
+    func unreadableBasemapSkipsRetiredExtras() async throws {
+        let (archives, manifests) = try archives(
+            answer: .fixture(revision: 2, basemap: "planet-old", extras: "extras-new"),
+            extras: true
+        )
+        let stub = StubbedTileCache(vectorArchives: archives)
+        defer { stub.tearDown() }
+        let host = vectorHost
+        StubTileProtocol.respond { url in
+            guard url.host() == host else { return .tile() }
+            return url.path.hasPrefix("/planet-old") ? .undecodable() : .status(410)
+        }
+
+        let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
+
+        #expect(!isDrawn(image), "the raster template's tile")
+        #expect(manifests.reads == 0, "the extras' 410 was never waited on")
+        #expect(!paths.contains("/extras-new/14/8800/5700.mvt"))
+    }
+
     @Test("a tile drawn before the archives moved is drawn again from the new ones")
     func tileDrawnBeforeAMoveIsRedrawn() async throws {
         let (archives, _) = try archives(answer: .fixture(revision: 2, basemap: "planet-new"))

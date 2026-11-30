@@ -51,12 +51,38 @@ nonisolated extension VectorTileRasterizer {
         language: String,
         providerID: String
     ) -> ArchiveDrawing {
-        guard var tile = decode(basemap, of: "basemap", language: language) else {
+        guard let tile = archiveTile(basemap, of: .basemap, language: language) else {
             return ArchiveDrawing(png: nil, basemapUnreadable: true, extrasUnreadable: false)
         }
+        return png(
+            basemap: tile,
+            extras: extras,
+            from: dataTile,
+            drawing: target,
+            language: language,
+            providerID: providerID
+        )
+    }
+
+    /// The basemap's tile, already read by ``archiveTile(_:of:language:)``,
+    /// with any `extras` merged into it and drawn as
+    /// ``png(basemap:extras:from:drawing:language:providerID:)`` draws it.
+    ///
+    /// For a caller that learns whether the basemap can be read before the
+    /// extras arrive: the tile server's client, which falls back on an
+    /// unreadable basemap without waiting for extras that change nothing.
+    static func png(
+        basemap tile: MapboxVectorTile,
+        extras: ArchiveBytes?,
+        from dataTile: VectorTileAddress,
+        drawing target: VectorTileAddress,
+        language: String,
+        providerID: String
+    ) -> ArchiveDrawing {
+        var tile = tile
         var extrasUnreadable = false
         if let extras {
-            if let added = decode(extras, of: "extras", language: language) {
+            if let added = archiveTile(extras, of: .extras, language: language) {
                 tile = tile.merging(added)
             } else {
                 extrasUnreadable = true
@@ -73,8 +99,14 @@ nonisolated extension VectorTileRasterizer {
         return ArchiveDrawing(png: png, basemapUnreadable: false, extrasUnreadable: extrasUnreadable)
     }
 
+    /// Which archive a tile's bytes came from, for the log.
+    enum ArchivePart: String, Sendable {
+        case basemap = "basemap"
+        case extras = "extras"
+    }
+
     /// `bytes`, read with the layers and properties drawn, or `nil`, logged.
-    private static func decode(_ bytes: ArchiveBytes, of part: String, language: String) -> MapboxVectorTile? {
+    static func archiveTile(_ bytes: ArchiveBytes, of part: ArchivePart, language: String) -> MapboxVectorTile? {
         do {
             return try MapboxVectorTile(
                 data: bytes.data,
@@ -84,9 +116,10 @@ nonisolated extension VectorTileRasterizer {
         } catch {
             #if DEBUG
             let origin = bytes.origin
+            let name = part.rawValue
             let reason = String(describing: error)
             VectorTileClient.logger.error(
-                "Unreadable \(part, privacy: .public) \(origin, privacy: .public): \(reason, privacy: .public)"
+                "Unreadable \(name, privacy: .public) \(origin, privacy: .public): \(reason, privacy: .public)"
             )
             #endif
             return nil
