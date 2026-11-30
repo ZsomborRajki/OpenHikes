@@ -2,9 +2,9 @@
 //  FirstRunTips.swift
 //  OpenHikes
 //
-//  The six first-run tips' words and glyphs. Which of them shows, and when, is
-//  ``AppTips``'s business, and where is the business of the screen each one
-//  is drawn on. Each tip says what its control does and nothing about where
+//  The first-run tips' words and glyphs. How many there are, which of them
+//  shows, and when, is ``AppTips``'s business, and where is the business of
+//  the screen each one is drawn on. Each tip says what its control does and nothing about where
 //  the control is, because it is drawn beside it; and each carries that
 //  control's own glyph, so the two read as one thing.
 //
