@@ -27,10 +27,9 @@ import OpenHikesData
 /// moved, so a screen reading one re-runs when that setting changes and not
 /// when something else is written beside it.
 ///
-/// Who writes these is unchanged. *Map Modes*, the settings screen and the
-/// maker's route-layer switch keep their `@AppStorage` bindings — a screen
-/// that is only up while it is being used can afford them — and their writes
-/// reach this through the
+/// Who writes these is unchanged. *Map Modes* and the settings screen keep
+/// their `@AppStorage` bindings — a screen that is only up while it is being
+/// used can afford them — and their writes reach this through the
 /// notification, as iCloud's copy does through ``SyncedSettingsMirror``. Two
 /// are written here: the list's order, by the list's own menu, and the map,
 /// by the row on *Offline Maps* that goes back to the one its downloads are

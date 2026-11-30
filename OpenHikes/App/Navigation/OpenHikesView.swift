@@ -142,7 +142,7 @@ struct OpenHikesView: View {
     /// screen. See that type.
     private var tileProviderID: String { appModel.storedSettings.tileProviderID }
     /// Whether the hiking-route layer is drawn over that map, set on *Map
-    /// Modes* or in the trail maker.
+    /// Modes*.
     private var showsHikingRoutes: Bool { appModel.storedSettings.showsHikingRoutes }
 
     /// Opt-in second copy, in the system photo library, of every photo taken
