@@ -79,6 +79,7 @@ struct WikimediaCommonsSourceTests {
             var missingThumbnails: Set<Int> = []
             var holdsDownloads = false
             var isUnreachable = false
+            var cancelsGeosearches = false
             /// Kept so each held download's stream stays open until its task
             /// is cancelled, rather than finishing when nothing references it.
             var holds: [AsyncStream<Void>.Continuation] = []
@@ -98,6 +99,10 @@ struct WikimediaCommonsSourceTests {
         /// Every request fails the way a timeout does, before any answer.
         func goUnreachable() { state.withLock { $0.isUnreachable = true } }
 
+        /// Every geosearch fails the way `URLSession` fails a request whose
+        /// task was cancelled on the wire, which is what a pan produces.
+        func cancelGeosearches() { state.withLock { $0.cancelsGeosearches = true } }
+
         /// Every thumbnail asked for is held until its task is cancelled —
         /// the pictures still on their way when the hiker backs out.
         func holdDownloads() { state.withLock { $0.holdsDownloads = true } }
@@ -109,11 +114,14 @@ struct WikimediaCommonsSourceTests {
 
         var transport: WikimediaCommonsSource.Transport {
             { [self] request in
-                let unreachable = state.withLock { current in
+                let (unreachable, cancels) = state.withLock { current in
                     current.requests.append(request)
-                    return current.isUnreachable
+                    return (current.isUnreachable, current.cancelsGeosearches)
                 }
                 if unreachable { throw URLError(.timedOut) }
+                if cancels, request.url?.absoluteString.contains("list=geosearch") == true {
+                    throw URLError(.cancelled)
+                }
                 return await answer(request)
             }
         }
@@ -301,6 +309,31 @@ struct WikimediaCommonsSourceTests {
 
         #expect(throws: CancellationError.self) { try result.get() }
         #expect(downloads.files.isEmpty)
+    }
+
+    /// A superseded area search is cancelled mid-geosearch, and `URLSession`
+    /// says so as `URLError(.cancelled)`. Read as a failed geosearch, it was
+    /// logged, answered from the files kept on the device and counted against
+    /// Commons being reachable; it is the hiker's own stop, and leaves as one.
+    @Test("a geosearch cancelled on the wire is rethrown, not answered from what was kept")
+    func cancelledGeosearchIsRethrown() async {
+        let commons = StubCommons()
+        commons.cancelGeosearches()
+        let downloads = Downloads()
+        let area = CommunitySearchArea(
+            coordinate: CLLocationCoordinate2D(latitude: Answers.startLatitude, longitude: Self.longitude),
+            radiusMeters: 1500
+        )
+
+        await #expect {
+            try await Self.source(commons).photos(in: area, avoiding: [], downloadingInto: downloads.directory)
+        } throws: { error in
+            (error as? URLError)?.code == .cancelled
+        }
+        #expect(
+            commons.requests.allSatisfy { $0.url?.absoluteString.contains("list=geosearch") == true },
+            "nothing was asked after the geosearch"
+        )
     }
 
     @Test("a route with nowhere to go asks nothing")

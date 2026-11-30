@@ -127,6 +127,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
             let saved = try await writer.save(record)
             submissionID = saved.recordID.recordName
         } catch {
+            if RequestCancellation.covers(error) { throw CancellationError() }
             throw Self.hikerWriteFailure(from: error, while: "submitting a hike")
         }
 
@@ -241,7 +242,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
             guard let record = try matches.first?.1.get() else { return nil }
             return CommunityListing(record: record)
         } catch {
-            throw Self.failure(from: error, while: "checking whether a hike is published")
+            throw Self.thrown(from: error, while: "checking whether a hike is published")
         }
     }
 
@@ -330,7 +331,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
             }
             return (listings, next)
         } catch {
-            throw Self.failure(from: error, while: reason)
+            throw Self.thrown(from: error, while: reason)
         }
     }
 
@@ -387,7 +388,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
                 for: CKRecord.ID(recordName: submissionID)
             )
         } catch {
-            throw Self.failure(from: error, while: "opening a community hike")
+            throw Self.thrown(from: error, while: "opening a community hike")
         }
 
         // Everything past this line writes into `directory`, and the caller
@@ -706,20 +707,20 @@ nonisolated extension CloudKitCommunityTransport {
 
 // MARK: - Plumbing
 
-// Neither of these reads or writes a record: one turns a value into the file a
-// `CKAsset` has to be, the other turns a `CKError` into one of the handful of
-// sentences this app is allowed to say. An extension rather than more of the
-// type, because they are not part of the conversation with the database and
-// reading them in the middle of it was what made the middle of it hard to
-// follow.
+// None of these reads or writes a record: one turns a value into the file a
+// `CKAsset` has to be, the other two turn a `CKError` into one of the handful
+// of sentences this app is allowed to say, or a cancellation back into one.
+// An extension rather than more of the type, because they are not part of the
+// conversation with the database and reading them in the middle of it was what
+// made the middle of it hard to follow.
 //
 // `nonisolated` for the reason the listing initializer above is: an
 // unannotated extension is main-actor isolated here, and every caller is
 // `@concurrent`.
 //
-// Internal rather than `private` only because `failure(from:while:)` is what
-// the reviewing half turns its own `CKError`s into sentences with, and that
-// half is a sibling file. Nothing outside those two calls either of these.
+// Internal rather than `private` only because `thrown(from:while:)` and
+// `failure(from:while:)` are what the reviewing half turns its own `CKError`s
+// into sentences with, and that half is a sibling file.
 nonisolated extension CloudKitCommunityTransport {
     static func writeJSON(
         _ value: some Encodable,
@@ -733,6 +734,21 @@ nonisolated extension CloudKitCommunityTransport {
         let url = directory.appendingPathComponent(name, isDirectory: false)
         try JSONEncoder().encode(value).write(to: url, options: .atomic)
         return url
+    }
+
+    /// What a request's `catch` throws for `error`: a cancellation as a
+    /// `CancellationError`, and anything else as ``failure(from:while:)``.
+    ///
+    /// Read before the mapping, because the mapping logs at error level and a
+    /// cancellation is not a failure. A superseded search cancels its
+    /// published half mid-flight, and CloudKit spells that
+    /// `CKError(.operationCancelled)` (see ``RequestCancellation``), which the
+    /// mapping would turn into `unavailable` and every caller's
+    /// `CancellationError` check would miss. Panning across a valley put a
+    /// line in the log for every search it superseded.
+    static func thrown(from error: any Error, while reason: String) -> any Error {
+        if RequestCancellation.covers(error) { return CancellationError() }
+        return failure(from: error, while: reason)
     }
 
     /// Turns whatever CloudKit threw into one of the five things the app is
@@ -833,7 +849,7 @@ nonisolated extension CloudKitCommunityTransport {
                 desiredKeys: [CommunitySchema.Submission.routeOutline]
             )
         } catch {
-            throw Self.failure(from: error, while: "fetching the shape of published hikes")
+            throw Self.thrown(from: error, while: "fetching the shape of published hikes")
         }
 
         var outlines: [String: [RouteCoordinate]] = [:]

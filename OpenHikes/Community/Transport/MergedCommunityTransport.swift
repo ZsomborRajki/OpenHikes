@@ -649,7 +649,7 @@ nonisolated private extension MergedCommunityTransport {
         do {
             return (try await work(), nil)
         } catch {
-            if !(error is CancellationError) {
+            if !RequestCancellation.covers(error) {
                 Self.logger.error(
                     "Published hikes unavailable: \(error.localizedDescription, privacy: .public)"
                 )
