@@ -703,13 +703,16 @@ private extension MapSheetHikes {
     /// Matching hikes (imported or recorded) are listed first, ahead of
     /// MapKit's place suggestions.
     func suggestionsList(matchingHikes: [Hike]) -> some View {
-        List {
+        // Once for the pass, not once per community row — see
+        // ``importedHikes``.
+        let imported = importedHikes
+        return List {
             Group {
                 hikeSuggestionsSection(matchingHikes: matchingHikes)
-                communitySuggestionsSection()
+                communitySuggestionsSection(imported: imported)
                 mapSuggestionsSection(matchingHikes: matchingHikes)
                 mapSearchFallback(matchingHikes: matchingHikes)
-                nearbySuggestionsSection
+                nearbySuggestionsSection(imported: imported)
             }
             // On the panel's glass as well as the sheet's — see
             // ``communityList``.
