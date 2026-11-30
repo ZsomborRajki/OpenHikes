@@ -301,9 +301,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     private func answer(excluding: Set<String>) throws -> [CommunityListing] {
         let listings = try listingsResult.get()
         guard !excluding.isEmpty else { return listings }
-        return listings.filter { listing in
-            listing.blockableAuthorID.map { !excluding.contains($0) } ?? true
-        }
+        return listings.filter { !$0.isHidden(by: excluding) }
     }
 
     /// Answers from ``outlinesResult`` and records which page was asked

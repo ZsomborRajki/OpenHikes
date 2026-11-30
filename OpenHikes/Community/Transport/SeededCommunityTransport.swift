@@ -186,9 +186,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         // being an empty list with nothing to say about why.
         CommunityNearbyAnswer(
             listings: try answer(
-                Self.listings(servedBy: scenario).filter { listing in
-                    listing.blockableAuthorID.map { !excluding.contains($0) } ?? true
-                }
+                Self.listings(servedBy: scenario).filter { !$0.isHidden(by: excluding) }
             )
         )
     }
@@ -202,7 +200,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return try answer(
             Self.listings(servedBy: scenario).filter { listing in
-                (listing.blockableAuthorID.map { !excluding.contains($0) } ?? true)
+                !listing.isHidden(by: excluding)
                     && listing.title.localizedCaseInsensitiveContains(trimmed)
             }
         )

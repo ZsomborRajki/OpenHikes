@@ -63,6 +63,27 @@ nonisolated protocol CommunityBlockableRow {
     var blockableAuthorID: String? { get }
 }
 
+nonisolated extension CommunityBlockableRow {
+    /// Whether a block hides this row: one by a blocked author is hidden, and
+    /// one with no author is never hidden by an author's block — see
+    /// ``CommunityOrigin``.
+    ///
+    /// The one spelling of that rule. The budget, the block list and the
+    /// seeded transport the UI suites browse all ask it, so a change to how a
+    /// row with no author is treated cannot leave one of them behind.
+    ///
+    /// - Parameter isBlocked: Whether an author is blocked, asked only of a row
+    ///   that has one.
+    func isHidden(by isBlocked: (String) -> Bool) -> Bool {
+        blockableAuthorID.map(isBlocked) ?? false
+    }
+
+    /// Whether a block on any of `blocked` hides this row, by the same rule.
+    func isHidden(by blocked: Set<String>) -> Bool {
+        isHidden(by: blocked.contains)
+    }
+}
+
 /// Collects pages of a query until there are enough rows a hiker is allowed
 /// to see, or until the request budget runs out.
 nonisolated struct CommunityPageBudget<Row: CommunityBlockableRow> {
@@ -103,12 +124,10 @@ nonisolated struct CommunityPageBudget<Row: CommunityBlockableRow> {
         // The early return is the ordinary path: most hikers have blocked
         // nobody, and filtering a page against an empty set is a pass over
         // twenty-five rows that can only ever keep all of them.
-        kept += excluded.isEmpty ? page : page.filter { row in
-            // A row with no author to exclude is never excluded by an author
-            // set — see ``CommunityOrigin``. The budget still bounds it, which
-            // is the half that matters here.
-            row.blockableAuthorID.map { !excluded.contains($0) } ?? true
-        }
+        // A row with no author to exclude is never excluded by an author set
+        // (``CommunityBlockableRow/isHidden(by:)``). The budget still bounds
+        // it, which is the half that matters here.
+        kept += excluded.isEmpty ? page : page.filter { !$0.isHidden(by: excluded) }
         return hasMore && kept.count < limit && requestsMade < Self.maxRequests
     }
 

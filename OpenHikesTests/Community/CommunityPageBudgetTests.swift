@@ -102,4 +102,20 @@ struct CommunityPageBudgetTests {
         #expect(budget.results.count == 3)
         #expect(budget.results.map(\.id) == ["listing-0", "listing-1", "listing-100"])
     }
+
+    /// The rule every list that hides blocked authors asks, held once: a
+    /// blocked author's row is hidden, anybody else's is not, and a row with
+    /// nobody to block (a curated route) is never hidden by a block.
+    @Test("a block hides its author's row and never a row with no author")
+    func whichRowsABlockHides() {
+        struct Row: CommunityBlockableRow {
+            var blockableAuthorID: String?
+        }
+        let blocked: Set<String> = ["author-1"]
+
+        #expect(Row(blockableAuthorID: "author-1").isHidden(by: blocked))
+        #expect(!Row(blockableAuthorID: "author-2").isHidden(by: blocked))
+        #expect(!Row(blockableAuthorID: nil).isHidden(by: blocked))
+        #expect(!Row(blockableAuthorID: nil).isHidden(by: { _ in true }))
+    }
 }
