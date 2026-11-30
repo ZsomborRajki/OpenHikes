@@ -903,6 +903,24 @@ if expect_status 0 \
     fi
 fi
 
+# The result bundle reaches both passes too, but not as the same path:
+# xcodebuild refuses to write over an existing bundle, so the pinned pass writes
+# a sibling. Without one, the tests most likely to fail on a busy machine leave
+# their evidence only under derived data, under a generated name.
+run_script "run-ui-tests --result-bundle reaches both passes" \
+    "$ui_tests" --device "iPhone 17 Pro" --all --result-bundle "$work/run.xcresult" --dry-run
+if expect_status 0 \
+    && expect_contains "$output" "-resultBundlePath $work/run.xcresult" "the printed invocation" \
+    && expect_contains "$output" "Pinned pass result bundle: $work/run-serial.xcresult" "the printed summary"; then
+    if [[ "$(grep -c -- "-resultBundlePath" <<< "$output")" != 2 ]]; then
+        fail "only one of the two passes was given -resultBundlePath" "$output"
+    elif ! tail -n 1 <<< "$output" | grep -qF -- "-resultBundlePath $work/run-serial.xcresult"; then
+        fail "the pinned pass does not name the sibling bundle" "$output"
+    else
+        pass
+    fi
+fi
+
 # Through the environment as well as the flag, for the reason
 # OPENHIKES_SIMULATOR_NAME is: a second session sets both once and then runs the
 # documented line, rather than remembering two flags every time.
