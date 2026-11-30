@@ -175,7 +175,7 @@ nonisolated private extension HikingRoutesDrawing {
                     let center = point(MKMapPoint(x: mark.center.x + shift, y: mark.center.y))
                     context.translateBy(x: center.x, y: center.y)
                     context.scaleBy(x: pixel, y: pixel)
-                    square.signs[mark.sign].draw(in: context)
+                    square.signs[mark.sign].draw(in: context, size: size)
                     context.restoreGState()
                 }
             }

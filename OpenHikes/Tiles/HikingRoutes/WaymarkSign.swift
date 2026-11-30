@@ -101,9 +101,16 @@ nonisolated struct WaymarkSign: Hashable, Sendable {
     }
 
     /// Draws the sign centred on the origin of `context`, one unit a tile
-    /// pixel.
+    /// pixel, measuring it first.
     func draw(in context: CGContext) {
-        let measured = size
+        draw(in: context, size: size)
+    }
+
+    /// Draws the sign centred on the origin of `context`, one unit a tile
+    /// pixel, at the size ``size`` measured for it once — as
+    /// ``DrawnRouteSquare/signSizes`` keeps it — so drawing a sign again, for
+    /// every tile and world copy it reaches, sets no text to measure it.
+    func draw(in context: CGContext, size measured: CGSize) {
         let frame = CGRect(
             x: -measured.width / 2,
             y: -measured.height / 2,
@@ -169,16 +176,19 @@ nonisolated private extension WaymarkSign {
     }
 
     /// The system's bold face, condensed where the system has one: a sign's
-    /// number is four or five characters in sixteen pixels.
-    static func font() -> CTFont {
+    /// number is four or five characters in sixteen pixels. Made once, since
+    /// its size and traits never change: a Core Text font is immutable and
+    /// safe to use from any thread, and MapKit draws tiles on several. The
+    /// SDK does not mark `CTFont` `Sendable`, so that promise is made here.
+    nonisolated(unsafe) static let font: CTFont = {
         let bold = CTFontCreateUIFontForLanguage(.emphasizedSystem, fontSize, nil)
             ?? CTFontCreateWithName("Helvetica-Bold" as CFString, fontSize, nil)
         return CTFontCreateCopyWithSymbolicTraits(bold, fontSize, nil, .traitCondensed, .traitCondensed) ?? bold
-    }
+    }()
 
     static func line(_ text: String, paint: OSMCSymbol.Paint) -> CTLine {
         let attributes: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font(),
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): WaymarkShapes.color(of: paint),
         ]
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
@@ -190,7 +200,7 @@ nonisolated private extension WaymarkSign {
         var ascent: CGFloat = 0
         var descent: CGFloat = 0
         let width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
-        let capHeight = CTFontGetCapHeight(font())
+        let capHeight = CTFontGetCapHeight(font)
         context.saveGState()
         context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
         context.textPosition = CGPoint(x: frame.midX - width / 2, y: frame.midY + capHeight / 2)
