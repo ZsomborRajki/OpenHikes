@@ -75,7 +75,7 @@ extension MapView.Coordinator {
             trailDraftPreview.line = nil
             return
         }
-        let coordinates = wanted.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+        let coordinates = wanted.map(\.clCoordinate)
         let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
         trailDraftPreview.line = line
         // The level the legs are drawn at, for the reason they are: the tile

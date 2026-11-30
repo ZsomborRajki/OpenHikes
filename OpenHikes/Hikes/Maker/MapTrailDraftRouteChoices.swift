@@ -142,9 +142,7 @@ extension MapView.Coordinator {
         }
         for (legIndex, leg) in legs.enumerated() where !leg.snap.isRouting {
             for (index, path) in leg.alternatives.enumerated() {
-                let coordinates = path.coordinates.map { point in
-                    CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-                }
+                let coordinates = path.coordinates.map(\.clCoordinate)
                 let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
                 let choice = TrailDraftRouteChoice(legIndex: legIndex, alternativeIndex: index)
                 layer.lines.append(line)
@@ -250,7 +248,7 @@ extension MapView.Coordinator {
     /// Halfway along a shape by distance, which is where a bubble sits: on the
     /// part of an alternative that differs, rather than at an end it shares.
     static func midpoint(of shape: [RouteCoordinate]) -> CLLocationCoordinate2D {
-        let points = shape.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+        let points = shape.map(\.clCoordinate)
         guard let first = points.first else { return kCLLocationCoordinate2DInvalid }
         let lengths = points.adjacentPairs().map { RouteGeometry.distanceMeters(from: $0, to: $1) }
         var remaining = lengths.reduce(0, +) / 2

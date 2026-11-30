@@ -509,9 +509,7 @@ extension MapView.Coordinator {
             Self.rubberBand(forLegAt: index, held: moving, between: trailDraftCoordinates)
         } ?? []
         let coordinates = bent.isEmpty
-            ? leg.coordinates.map { point in
-                CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-            }
+            ? leg.coordinates.map(\.clCoordinate)
             : bent
         let snap: TrailLegSnap = if bent.isEmpty {
             leg.snap
@@ -566,9 +564,7 @@ extension MapView.Coordinator {
     /// between the leg's ends, which is the degenerate line it is rather than
     /// no line at all.
     private static func trailDraftLine(for leg: TrailLeg) -> MKPolyline {
-        var coordinates = leg.coordinates.map { point in
-            CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude)
-        }
+        var coordinates = leg.coordinates.map(\.clCoordinate)
         if coordinates.count < 2 {
             coordinates = [leg.ends.startCoordinate, leg.ends.endCoordinate]
         }
