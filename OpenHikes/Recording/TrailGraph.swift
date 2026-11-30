@@ -26,9 +26,15 @@ nonisolated struct TrailGraphNode: Codable, Equatable, Hashable, Sendable {
     }
 }
 
-nonisolated struct TrailGraphEdgeID: Codable, Equatable, Hashable, Sendable {
+/// Ordered by way, then by the segment's place along it: the order a
+/// ``TrailGraph`` keeps its edges in.
+nonisolated struct TrailGraphEdgeID: Codable, Comparable, Hashable, Sendable {
     let wayID: Int64
     let segmentIndex: Int
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        (lhs.wayID, lhs.segmentIndex) < (rhs.wayID, rhs.segmentIndex)
+    }
 }
 
 nonisolated struct TrailGraphEdge: Codable, Equatable, Hashable, Sendable {
@@ -102,12 +108,23 @@ nonisolated struct TrailGraph: Codable, Equatable, Sendable {
     func merging(_ other: Self) -> Self {
         let nodesByID = chain(nodes, other.nodes).keyed(by: \.id)
         let edgesByID = chain(edges, other.edges).keyed(by: \.id)
-        return Self(
-            nodes: nodesByID.values.sorted { lhs, rhs in lhs.id < rhs.id },
-            edges: edgesByID.values.sorted { lhs, rhs in
-                if lhs.id.wayID == rhs.id.wayID { return lhs.id.segmentIndex < rhs.id.segmentIndex }
-                return lhs.id.wayID < rhs.id.wayID
-            }
+        return Self(sorting: nodesByID.values, edges: edgesByID.values)
+    }
+}
+
+nonisolated extension TrailGraph {
+    /// A graph of `nodes` and `edges` in the one order every reader builds it
+    /// in: nodes by id, edges by ``TrailGraphEdgeID``. A region read from a
+    /// square has to be the graph Overpass gives, so that the two merge
+    /// (*The trail graph* in `AGENTS.md`), and `==` on two graphs compares
+    /// that order too, so the square's reader, Overpass's decoder and
+    /// ``merging(_:)`` all build through here rather than each sorting its
+    /// own way. It is in an extension so that the memberwise initializer
+    /// stays, for a graph already in order.
+    init(sorting nodes: some Sequence<TrailGraphNode>, edges: some Sequence<TrailGraphEdge>) {
+        self.init(
+            nodes: nodes.sorted { $0.id < $1.id },
+            edges: edges.sorted { $0.id < $1.id }
         )
     }
 }
