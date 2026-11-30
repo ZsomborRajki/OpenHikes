@@ -7,6 +7,8 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$repository_root/Scripts/lib/xcodebuild-output.sh"
 # shellcheck source=lib/simulator.sh
 source "$repository_root/Scripts/lib/simulator.sh"
+# shellcheck source=lib/args.sh
+source "$repository_root/Scripts/lib/args.sh"
 project="$repository_root/OpenHikes.xcodeproj"
 scheme="OpenHikesUI"
 bundle="OpenHikesUITests"
@@ -189,16 +191,6 @@ Examples:
   Scripts/run-ui-tests.sh --all --serial
   Scripts/run-ui-tests.sh --all --device OH-second --derived-data .dd-second
 EOF
-}
-
-require_value() {
-    local option="$1"
-    local value="${2:-}"
-    if [[ -z "$value" || "$value" == --* ]]; then
-        echo "Missing value for $option." >&2
-        usage >&2
-        exit 2
-    fi
 }
 
 # Test methods in one class, or in every functional class when given none.

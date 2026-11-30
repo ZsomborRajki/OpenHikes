@@ -137,6 +137,11 @@ largest_put="${OPENHIKES_R2_LARGEST_PUT_BYTES:-$(( 5 * 1024 * 1024 * 1024 ))}"
 
 # shellcheck source=lib/r2.sh
 source "$repository_root/Scripts/lib/r2.sh"
+# shellcheck source=lib/args.sh
+source "$repository_root/Scripts/lib/args.sh"
+# shellcheck source=lib/swift-tool.sh
+source "$repository_root/Scripts/lib/swift-tool.sh"
+die_prefix="offline-countries"
 
 # Natural Earth's 1:50m countries and 1:10m states and provinces, public
 # domain, pinned to a release.
@@ -145,11 +150,6 @@ outlines_url="$natural_earth/ne_50m_admin_0_countries.geojson"
 outlines_sha256="3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb"
 regions_url="$natural_earth/ne_10m_admin_1_states_provinces.geojson"
 regions_sha256="22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5"
-
-die() {
-    echo "offline-countries: $1" >&2
-    exit 1
-}
 
 usage() {
     sed -n '/^# Usage:/,/^# Environment:/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//' >&2
@@ -180,20 +180,8 @@ tool_sources() {
         "$repository_root/OpenHikes/Recording/TrailGraphHighway.swift"
 }
 
-prepare_tool() {
-    local sources=() source stale=false
-    while IFS= read -r source; do
-        sources+=("$source")
-        [[ -f "$source" ]] || die "missing $source"
-        if [[ ! -x "$tool" || "$source" -nt "$tool" ]]; then
-            stale=true
-        fi
-    done < <(tool_sources)
-    [[ "$stale" == true ]] || return 0
-    mkdir -p "$build_dir"
-    swiftc -O -swift-version 6 -warnings-as-errors -parse-as-library -o "$tool" "${sources[@]}" \
-        || die "the tool did not compile."
-}
+# How prepare_tool (Scripts/lib/swift-tool.sh) compiles the tool.
+tool_flags=(-O -swift-version 6 -warnings-as-errors -parse-as-library)
 
 # The first of `list` (basemaps, extras, trails or elevation) the app's manifest names,
 # which is what the app draws or reads from, read out of the app rather than
@@ -299,7 +287,7 @@ build() {
         generation="$(extras_generation)"
     fi
     echo "offline-countries: cutting build $build from $planet_file, $extras, $trails_file and $elevation_file"
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     local arguments=(build --planet "$planet_file" --extras "$extras" --build "$build"
         --outlines "$outline_file" --regions "$region_file"
         --countries "$repository_root/Scripts/lib/offline-countries.json"
@@ -321,7 +309,7 @@ upload() {
     [[ "${1:-}" != "--dry-run" ]] || dry_run=true
     [[ -f "$dir/manifest.json" ]] || die "no manifest.json in $dir"
     r2_load_keys
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     local base listing
     base="$(r2_url)"
     listing="$("$tool" files "$dir/manifest.json")" || die "could not read $dir/manifest.json"
@@ -509,7 +497,7 @@ prune() {
     local dry_run=false
     [[ $# -eq 0 ]] || { [[ $# -eq 1 && "$1" == --dry-run ]] || usage; dry_run=true; }
     r2_load_keys
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     mkdir -p "$build_dir"
     local manifest="$build_dir/.server-manifest.json" status
     status="$(r2_curl -o "$manifest" -w "%{http_code}" "$(r2_url countries/manifest.json)")"
@@ -590,7 +578,7 @@ trails() {
         esac
     done
     r2_load_keys
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     local trails_name status manifest="$build_dir/.server-manifest.json"
     trails_name="$(archive_name trails)"
     [[ -n "$trails_file" ]] || trails_file="$(archive_source "$trails_name")"
@@ -625,7 +613,7 @@ elevation() {
         esac
     done
     r2_load_keys
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     local elevation_name status manifest="$build_dir/.server-manifest.json"
     elevation_name="$(archive_name elevation)"
     [[ -n "$elevation_file" ]] || elevation_file="$(archive_source "$elevation_name")"
@@ -648,7 +636,7 @@ elevation() {
 }
 
 areas() {
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     "$tool" areas --countries "$repository_root/Scripts/lib/offline-countries.json" \
         --outlines "$(natural_earth_file "$outlines_url" "$outlines_sha256")" \
         --regions "$(natural_earth_file "$regions_url" "$regions_sha256")"
@@ -665,7 +653,7 @@ case "$command" in
     areas) areas ;;
     upload) upload "$@" ;;
     prune) prune "$@" ;;
-    inspect) prepare_tool; "$tool" inspect "$@" ;;
-    selftest) prepare_tool; "$tool" selftest ;;
+    inspect) prepare_tool "$tool" "${tool_flags[@]}"; "$tool" inspect "$@" ;;
+    selftest) prepare_tool "$tool" "${tool_flags[@]}"; "$tool" selftest ;;
     *) usage ;;
 esac

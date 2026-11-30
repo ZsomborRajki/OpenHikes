@@ -98,6 +98,8 @@ script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$script_directory/lib/simulator.sh"
 # shellcheck source=lib/simulator-templates.sh
 source "$script_directory/lib/simulator-templates.sh"
+# shellcheck source=lib/args.sh
+source "$script_directory/lib/args.sh"
 
 pool_prefix="${OPENHIKES_SIM_POOL_PREFIX:-OpenHikes Pool}"
 pool_max="${OPENHIKES_SIM_POOL_MAX:-5}"
@@ -161,13 +163,6 @@ keep_data=false
 keep_free=2
 adopt_target=""
 validate_target=""
-
-require_value() {
-    if [[ -z "${2:-}" ]]; then
-        echo "$1 needs a value." >&2
-        exit 2
-    fi
-}
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
