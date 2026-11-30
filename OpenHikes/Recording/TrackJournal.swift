@@ -9,6 +9,7 @@
 import Foundation
 import OpenHikesData
 import OpenHikesShared
+import RealModule
 
 nonisolated enum TrackJournalError: Error, Equatable, Sendable {
     case invalidHeader
@@ -278,19 +279,8 @@ actor TrackJournal {
         else { return nil }
 
         do {
-            let metadataData = try Data(contentsOf: metadataURL)
-            let loadedMetadata = try JSONDecoder().decode(
-                TrackJournalMetadata.self,
-                from: metadataData
-            )
+            let loadedMetadata = try matchedMetadata()
             let data = try Data(contentsOf: journalURL)
-            let header = try Self.decodeHeader(data)
-            guard header.sessionID == loadedMetadata.sessionID,
-                  abs(
-                    header.startedAt.timeIntervalSince(
-                        loadedMetadata.startedAt
-                    )
-                  ) < Self.timestampMatchTolerance else { throw TrackJournalError.invalidHeader }
             return TrackJournalSession(
                 metadata: loadedMetadata,
                 points: Self.decodeRecords(data)
@@ -306,17 +296,7 @@ actor TrackJournal {
         assertOffMainThread("Track journal recovery must stay off the main thread")
         guard fileHandle == nil else { return }
         do {
-            let metadataData = try Data(contentsOf: metadataURL)
-            let reopenedMetadata = try JSONDecoder().decode(
-                TrackJournalMetadata.self,
-                from: metadataData
-            )
-            let data = try Data(contentsOf: journalURL)
-            let header = try Self.decodeHeader(data)
-            guard header.sessionID == reopenedMetadata.sessionID,
-                  abs(
-                    header.startedAt.timeIntervalSince(reopenedMetadata.startedAt)
-                  ) < Self.timestampMatchTolerance else { throw TrackJournalError.invalidHeader }
+            let reopenedMetadata = try matchedMetadata()
 
             let newHandle = try openHandle(journalURL)
             fileHandle = newHandle
@@ -460,6 +440,29 @@ private extension TrackJournal {
         } catch {
             throw TrackJournalError.io(error.localizedDescription)
         }
+    }
+
+    /// The session's metadata, once the journal's header is found to name the
+    /// same session and start time.
+    ///
+    /// Only the header is read here, through a handle, never the records:
+    /// this runs on every Resume, and twice during recovery around a
+    /// ``loadSession()`` that reads the whole file anyway.
+    func matchedMetadata() throws -> TrackJournalMetadata {
+        let metadata = try JSONDecoder().decode(
+            TrackJournalMetadata.self,
+            from: Data(contentsOf: metadataURL)
+        )
+        let reader = try FileHandle(forReadingFrom: journalURL)
+        defer { try? reader.close() }
+        let header = try Self.decodeHeader(reader.read(upToCount: Self.headerByteCount) ?? Data())
+        guard header.sessionID == metadata.sessionID,
+              header.startedAt.timeIntervalSince1970.isApproximatelyEqual(
+                to: metadata.startedAt.timeIntervalSince1970,
+                absoluteTolerance: Self.timestampMatchTolerance
+              )
+        else { throw TrackJournalError.invalidHeader }
+        return metadata
     }
 
     func writeMetadata(_ metadata: TrackJournalMetadata) throws {
