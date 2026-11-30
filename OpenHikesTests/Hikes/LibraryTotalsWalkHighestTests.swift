@@ -11,9 +11,11 @@
 //  the stretches are read there, along the route each walk was walked on.
 //
 
+import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import Testing
 
@@ -162,5 +164,46 @@ struct LibraryTotalsWalkHighestTests {
         let library = try await Self.totals(along: trail, walking: [profile.distances[3], profile.totalDistanceMeters])
 
         #expect(library.totals.highest?.highestMeters == 1100, "not the pass's 1,850 m")
+    }
+
+    /// A walk that set off from the point a recording resumed on, as the
+    /// walk itself stores it. The matcher puts a fix at the very start of a
+    /// piece a pause began one step past the join, so that it reads as that
+    /// piece: the stretch begins just after the point, which the walk still
+    /// stood on.
+    @Test("a walk the matcher started where its trail resumed reached the point it resumed on")
+    func fromTheMatchedResumption() async throws {
+        let trail = Self.piece([1000, 1025, 1050], longitude: 11.0)
+            + Self.piece([1850, 1400, 1350], longitude: 11.05, resumes: true)
+        let profile = RouteProfile(route: trail)
+        let start = try #require(profile.nearestPoint(
+            to: CLLocationCoordinate2D(latitude: 46.99995, longitude: 11.05)
+        ))
+        let next = try #require(profile.nearestPoint(
+            to: CLLocationCoordinate2D(latitude: 47.0009, longitude: 11.05),
+            near: start.distanceAlongRoute
+        ))
+        #expect(start.distanceAlongRoute == profile.distances[3].nextUp, "just past the join")
+        var coverage = TrailWalkCoverage()
+        coverage.record(distance: start.distanceAlongRoute)
+        coverage.record(distance: next.distanceAlongRoute)
+        let library = try await Self.totals(along: trail, walking: coverage.intervals)
+
+        #expect(library.totals.highest?.highestMeters == 1850, "the point it set off from, not the next one's 1,400 m")
+    }
+
+    /// A GPX file whose middle `<trkseg>` holds one point: paused on both
+    /// sides, so no leg was walked to or from it, and a walk over the join
+    /// passed it only on the axis.
+    @Test("a walk across a lone point between two pauses did not reach its height")
+    func acrossALonePoint() async throws {
+        let trail = Self.piece([1100, 1200, 1300], longitude: 11.0)
+            + Self.piece([2500], longitude: 11.05, resumes: true)
+            + Self.piece([1250, 1150, 1050], longitude: 11.1, resumes: true)
+        let profile = RouteProfile(route: trail)
+        #expect(profile.trailRuns.loneFixes == [3])
+        let library = try await Self.totals(along: trail, walking: [profile.distances[1], profile.distances[5]])
+
+        #expect(library.totals.highest?.highestMeters == 1300, "not the lone point's 2,500 m")
     }
 }
