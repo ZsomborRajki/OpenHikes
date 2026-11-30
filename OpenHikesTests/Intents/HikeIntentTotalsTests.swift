@@ -159,6 +159,28 @@ final class HikeIntentTotalsTests {
         #expect(totals.distance.value == 5000)
     }
 
+    /// A lone GPX track was dated by its file's metadata, and a row saved
+    /// that way keeps it (#1709). Asked at noon, the track stamped this
+    /// morning under tonight's time counts, and the one stamped tonight
+    /// under this morning's waits.
+    @Test("today is cut by when a track was stamped, not by the date saved with it")
+    func todayIsCutByTheFirstStamp() async throws {
+        let morning = now.addingTimeInterval(-4 * 3600)
+        let tonight = now.addingTimeInterval(6 * 3600)
+        let lateMorning = now.addingTimeInterval(-3600)
+        try insertHike(distanceMeters: 4000, clock: (morning, morning.addingTimeInterval(3600))) { hike in
+            hike.date = tonight
+        }
+        try insertHike(distanceMeters: 20_000, clock: (tonight, tonight.addingTimeInterval(3600))) { hike in
+            hike.date = lateMorning
+        }
+
+        let totals = try await coordinator().totalsForToday()
+
+        #expect(totals.hikeCount == 1)
+        #expect(totals.distance.value == 4000)
+    }
+
     @Test("Siri and the Totals screen count the same outings")
     func agreesWithLibraryTotals() async throws {
         let trail = try insertHike(distanceMeters: 6000, clock: nil)

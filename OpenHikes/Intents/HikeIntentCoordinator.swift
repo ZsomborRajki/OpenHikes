@@ -636,7 +636,8 @@ extension HikeIntentCoordinator {
     }
 
     /// An outing by the figures *Totals* sums for it, so the two cannot
-    /// disagree about how far it went.
+    /// disagree about how far it went, or about when it began: a clocked
+    /// hike's first stamp, not a date its file's metadata gave the row.
     ///
     /// Its time is the one its own screen shows. A clocked hike's is its
     /// clock, first stamp to last — the figure ``report(for:)`` reads off the
