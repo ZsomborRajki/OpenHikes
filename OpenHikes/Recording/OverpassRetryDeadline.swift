@@ -39,9 +39,21 @@ nonisolated final class OverpassRetryDeadline: Sendable {
 
     /// Overpass asked for `delay` seconds from `now`: kept unless an earlier
     /// refusal asked for longer.
-    func refuse(for delay: TimeInterval, at now: Date) {
+    ///
+    /// Called only for a `429` Overpass itself sent. A caller refused here,
+    /// before it asked, passes on what ``delay(at:)`` said and records
+    /// nothing, because recording that again at a later clock reading would
+    /// push the deadline back by however long the refusal took to reach it.
+    ///
+    /// - Returns: How long is left to wait at `now`, which is longer than
+    ///   `delay` when an earlier refusal asked for longer. That, not `delay`,
+    ///   is what a caller reports, so a hiker told to wait that long is not
+    ///   refused again when they ask.
+    @discardableResult func refuse(for delay: TimeInterval, at now: Date) -> TimeInterval {
         until.withLock { until in
-            until = max(until ?? .distantPast, now.addingTimeInterval(delay))
+            let held = max(until ?? .distantPast, now.addingTimeInterval(delay))
+            until = held
+            return held.timeIntervalSince(now)
         }
     }
 }

@@ -107,4 +107,34 @@ struct OverpassSharedDeadlineTests {
         _ = try? await curated.listings(near: Self.area, limit: 25)
         #expect(await curatedStub.requestCount == 1)
     }
+
+    /// Two searches in flight when the first `429` lands: the place search
+    /// is told to wait two minutes while the Community search is still on
+    /// the wire, then the Community search is told ten seconds. The gate
+    /// holds the two minutes, so ten seconds is the wrong thing to tell a
+    /// hiker, who would ask again and be refused without a request.
+    @Test("a 429 under a longer deadline reports the longer wait")
+    func refusalReportsTheDeadlineThatHolds() async throws {
+        let clock = TestClock()
+        let deadline = OverpassRetryDeadline()
+        let stub = CuratedTransportStub(
+            responses: [Self.refused(for: 10)],
+            onRequest: { deadline.refuse(for: 120, at: clock.now) }
+        )
+        let curated = CuratedTrailSource(
+            endpoint: Self.endpoint,
+            directory: nil,
+            clock: clock.read,
+            pause: { _ in /* nothing waits in a suite */ },
+            retryDeadline: deadline,
+            transport: { await stub.answer($0) }
+        )
+
+        let error = await #expect(throws: TrailGraphProviderError.self) {
+            _ = try await curated.listings(near: Self.area, limit: 25)
+        }
+
+        #expect(await stub.requestCount == 1)
+        #expect(CuratedTrailOutage(try #require(error)) == .rateLimited(retryAfter: 120))
+    }
 }
