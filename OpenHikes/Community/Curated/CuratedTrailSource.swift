@@ -581,7 +581,7 @@ extension CuratedTrailSource {
         // rows nobody is waiting for. Both spellings of a cancellation count:
         // one cancelled on the wire arrives as `URLError(.cancelled)`, and
         // that is the one a pan mid-geometry actually produces.
-        if let refusal = gathered.refusal, CuratedTrailOutage.isCancellation(refusal) {
+        if let refusal = gathered.refusal, RequestCancellation.covers(refusal) {
             throw refusal
         }
         // Built from what the fetch answered rather than read back out of the

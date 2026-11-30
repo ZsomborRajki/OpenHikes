@@ -45,7 +45,7 @@ nonisolated extension CloudKitCommunityTransport {
                 for: CKRecord.ID(recordName: pending.photoSubmissionID)
             )
         } catch {
-            throw Self.failure(from: error, while: "opening contributed photos")
+            throw Self.thrown(from: error, while: "opening contributed photos")
         }
 
         try Task.checkCancellation()
@@ -143,7 +143,7 @@ nonisolated extension CloudKitCommunityTransport {
         do {
             saved = try await database.save(record)
         } catch {
-            throw Self.failure(from: error, while: "publishing contributed photos")
+            throw Self.thrown(from: error, while: "publishing contributed photos")
         }
 
         // Read back through the same initializer the read path uses rather
@@ -202,7 +202,7 @@ nonisolated extension CloudKitCommunityTransport {
                 withID: CKRecord.ID(recordName: pending.photoSubmissionID)
             )
         } catch {
-            throw Self.failure(from: error, while: "declining contributed photos")
+            throw Self.thrown(from: error, while: "declining contributed photos")
         }
     }
 
@@ -247,7 +247,7 @@ nonisolated extension CloudKitCommunityTransport {
             )
         } catch {
             // Nothing has been removed, so this is the whole operation failing.
-            throw Self.failure(from: error, while: "taking contributed photos down")
+            throw Self.thrown(from: error, while: "taking contributed photos down")
         }
         do {
             try await delete(CKRecord.ID(recordName: contribution.photoSubmissionID))
@@ -318,7 +318,7 @@ nonisolated extension CloudKitCommunityTransport {
             guard let result = fetched[id] else { throw CommunityFailure.noLongerAvailable }
             record = try result.get()
         } catch {
-            throw Self.failure(from: error, while: "reading a submission to edit its photos")
+            throw Self.thrown(from: error, while: "reading a submission to edit its photos")
         }
 
         do {
@@ -338,7 +338,7 @@ nonisolated extension CloudKitCommunityTransport {
                 record[pinsField] = CKAsset(fileURL: pins)
             }
         } catch {
-            throw Self.failure(from: error, while: "staging a reviewed submission's photos")
+            throw Self.thrown(from: error, while: "staging a reviewed submission's photos")
         }
 
         do {
@@ -354,7 +354,7 @@ nonisolated extension CloudKitCommunityTransport {
             )
             if let result = saved[id] { _ = try result.get() }
         } catch {
-            throw Self.failure(from: error, while: "removing photos from a submission")
+            throw Self.thrown(from: error, while: "removing photos from a submission")
         }
     }
 }

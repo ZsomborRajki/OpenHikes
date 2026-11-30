@@ -165,7 +165,7 @@ nonisolated extension CloudKitCommunityTransport {
             // only signal the app has for whether to offer a takedown on a
             // hike that is already published, which no queue row can carry.
             // ``CommunityReviewQueue`` is where the silence lives instead.
-            throw Self.failure(from: error, while: "reading the review queue")
+            throw Self.thrown(from: error, while: "reading the review queue")
         }
         guard !notices.isEmpty else { return (CommunityReviewBatch(), next) }
 
@@ -222,7 +222,7 @@ nonisolated extension CloudKitCommunityTransport {
                 ]
             )
         } catch {
-            throw Self.failure(from: error, while: "reading queued submissions")
+            throw Self.thrown(from: error, while: "reading queued submissions")
         }
 
         let alreadyPublished = await published(
@@ -269,7 +269,7 @@ nonisolated extension CloudKitCommunityTransport {
                 ]
             )
         } catch {
-            throw Self.failure(from: error, while: "reading queued photos")
+            throw Self.thrown(from: error, while: "reading queued photos")
         }
 
         let alreadyPublished = await published(
@@ -521,7 +521,7 @@ nonisolated extension CloudKitCommunityTransport {
         do {
             saved = try await database.save(record)
         } catch {
-            throw Self.failure(from: error, while: "publishing a hike")
+            throw Self.thrown(from: error, while: "publishing a hike")
         }
 
         // Read back through the same initializer the browse path uses, rather
@@ -565,7 +565,7 @@ nonisolated extension CloudKitCommunityTransport {
                 withID: CKRecord.ID(recordName: pending.submissionID)
             )
         } catch {
-            throw Self.failure(from: error, while: "declining a submission")
+            throw Self.thrown(from: error, while: "declining a submission")
         }
     }
 
@@ -578,7 +578,7 @@ nonisolated extension CloudKitCommunityTransport {
         do {
             _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: listing.id))
         } catch {
-            throw Self.failure(from: error, while: "taking a hike down")
+            throw Self.thrown(from: error, while: "taking a hike down")
         }
         // `MergedCommunityTransport.takeDown(_:)` refuses a curated listing
         // before it reaches here, and ``CommunityHikeView`` does not offer the

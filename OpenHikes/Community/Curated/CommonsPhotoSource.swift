@@ -272,7 +272,7 @@ nonisolated private extension WikimediaCommonsSource {
                 try CommonsPhotoQuery.candidates(from: data)
             }
             return (files, true)
-        } catch let error where !(error is CancellationError) {
+        } catch let error where !RequestCancellation.covers(error) {
             let known = store?.pages(near: area, limit: CommonsPhotoQuery.geosearchLimit) ?? []
             Self.logger.info(
                 """
@@ -309,7 +309,7 @@ nonisolated private extension WikimediaCommonsSource {
             fetched = try await answer(CommonsPhotoQuery.imageInfo(of: unknown.map(\.pageID))) { data in
                 try CommonsPhotoQuery.imageInfo(from: data)
             }
-        } catch let error where !(error is CancellationError) && !known.isEmpty {
+        } catch let error where !RequestCancellation.covers(error) && !known.isEmpty {
             Self.logger.info(
                 "Commons file details failed, showing known files: \(error.localizedDescription, privacy: .public)"
             )

@@ -933,7 +933,7 @@ final class CommunityBrowser {
                 // of state nothing will ever clear.
                 let wanted = Set(nearbyResults.map(\.id))
                 nearbyOutlines.merge(outlines.filter { wanted.contains($0.key) }) { _, new in new }
-            } catch is CancellationError {
+            } catch let error where RequestCancellation.covers(error) {
                 return
             } catch {
                 // Not held after all, so the merged answer landing over these
@@ -1052,7 +1052,7 @@ final class CommunityBrowser {
                     matching: title,
                     from: scope
                 )
-            } catch is CancellationError {
+            } catch let error where RequestCancellation.covers(error) {
                 return
             } catch {
                 guard !Task.isCancelled else { return }

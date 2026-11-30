@@ -186,9 +186,34 @@ struct CommunityFailureMappingTests {
             return
         }
     }
+
+    /// A request this app stopped itself, in either spelling it reaches the
+    /// transport with.
+    ///
+    /// A superseded search cancels its published half mid-flight, as a
+    /// `CancellationError` before CloudKit was asked and as
+    /// `CKError(.operationCancelled)` once it was. Mapped, either became
+    /// `unavailable` with a line at error level, and every caller's
+    /// `CancellationError` check missed it. Both come back as the one
+    /// cancellation those checks read.
+    @Test(
+        "a cancellation is thrown as a cancellation, never mapped",
+        arguments: [CancellationError() as any Error, CKError(.operationCancelled)]
+    )
+    func cancellationsStayCancellations(error: any Error) {
+        #expect(CloudKitCommunityTransport.thrown(from: error, while: "browsing") is CancellationError)
+    }
+
+    /// Anything else is thrown as the mapping reads it.
+    @Test("a failure is thrown as the mapping reads it")
+    func failuresAreThrownMapped() {
+        let thrown = CloudKitCommunityTransport.thrown(from: CKError(.networkFailure), while: "browsing")
+
+        #expect(thrown as? CommunityFailure == .unreachable)
+    }
 }
 
-private extension CKError {
+nonisolated private extension CKError {
     /// The same shape ``CloudSyncOutcomeTests`` builds, for the same reason:
     /// `CKError` has no public initializer, and a real one needs the service.
     init(_ code: Code) {

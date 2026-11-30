@@ -98,13 +98,14 @@ nonisolated extension CloudKitCommunityTransport {
             record[CommunitySchema.PhotoSubmission.photos] = draft.photoFileURLs
                 .map(CKAsset.init(fileURL:))
         } catch {
-            throw Self.failure(from: error, while: "staging contributed photos")
+            throw Self.thrown(from: error, while: "staging contributed photos")
         }
 
         let submissionID: String
         do {
             submissionID = try await writer.save(record).recordID.recordName
         } catch {
+            if RequestCancellation.covers(error) { throw CancellationError() }
             throw Self.hikerWriteFailure(from: error, while: "contributing photos")
         }
 
@@ -135,7 +136,7 @@ nonisolated extension CloudKitCommunityTransport {
             let (matches, _) = try await database.records(matching: query, resultsLimit: 1)
             return try matches.first?.1.get().recordID.recordName
         } catch {
-            throw Self.failure(from: error, while: "checking whether photos are published")
+            throw Self.thrown(from: error, while: "checking whether photos are published")
         }
     }
 
@@ -198,7 +199,7 @@ nonisolated extension CloudKitCommunityTransport {
             // pictures: the download is the cost. See ``sets(matching:excluding:)``.
             published = Self.withinBudget(try await sets(matching: query, excluding: excluding))
         } catch {
-            throw Self.failure(from: error, while: "reading a hike's contributed photos")
+            throw Self.thrown(from: error, while: "reading a hike's contributed photos")
         }
         guard !published.isEmpty else { return [] }
 
@@ -211,7 +212,7 @@ nonisolated extension CloudKitCommunityTransport {
             // the download.
             submissions = try await database.records(for: submissionIDs)
         } catch {
-            throw Self.failure(from: error, while: "downloading a hike's contributed photos")
+            throw Self.thrown(from: error, while: "downloading a hike's contributed photos")
         }
 
         // Again before the files, the guard ``contents(of:downloadingInto:)``
