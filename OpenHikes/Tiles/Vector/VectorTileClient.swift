@@ -159,6 +159,10 @@ nonisolated final class VectorTileClient: Sendable {
     private struct Served {
         let url: URL
         let bytes: Data
+
+        var archiveBytes: VectorTileRasterizer.ArchiveBytes {
+            VectorTileRasterizer.ArchiveBytes(data: bytes, origin: url.absoluteString)
+        }
     }
 
     /// - Parameters:
@@ -209,14 +213,18 @@ nonisolated final class VectorTileClient: Sendable {
         switch await Self.result(of: basemap) {
         case let .tile(bytes):
             // Whatever became of the extras, the basemap is drawn.
-            guard var tile = decode(Served(url: basemapURL, bytes: bytes)) else { return .fallBack }
             let added = await extrasTile(extras)
             if added.isRetired, await archives.moved(from: source, for: named.providerID) {
                 return await drawing(forKey: key)
             }
-            if let extrasTile = added.tile { tile = tile.merging(extrasTile) }
-            guard let png = draw(tile, from: dataTile, as: target, key: key, url: basemapURL) else { return .fallBack }
-            return added.isComplete ? .png(png) : .provisional(png)
+            return draw(
+                Served(url: basemapURL, bytes: bytes),
+                extras: added,
+                from: dataTile,
+                as: target,
+                key: key,
+                providerID: named.providerID
+            )
         case .offline:
             return .offline
         case .retired:
@@ -255,19 +263,18 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// The extras' tile to draw into the basemap's, read, and whether the
-    /// drawing has all of them: not where the server failed to give them,
-    /// the device lost them, the archive is passed over or gone, or their
-    /// bytes could not be read, each of which the next request may put right.
-    /// A tile they have nothing at, or a tile too wide for them, is complete.
+    /// The extras' tile to draw into the basemap's, as served, and whether
+    /// the drawing has all of them: not where the server failed to give
+    /// them, the device lost them, or the archive is passed over or gone,
+    /// each of which the next request may put right. A tile they have
+    /// nothing at, or a tile too wide for them, is complete.
     private func extrasTile(
         _ extras: (url: URL, lookup: Lookup)?
-    ) async -> (tile: MapboxVectorTile?, isComplete: Bool, isRetired: Bool) {
+    ) async -> (served: Served?, isComplete: Bool, isRetired: Bool) {
         guard let extras else { return (nil, true, false) }
         switch await Self.result(of: extras.lookup) {
         case let .tile(bytes):
-            let tile = decode(Served(url: extras.url, bytes: bytes))
-            return (tile, tile != nil, false)
+            return (Served(url: extras.url, bytes: bytes), true, false)
         case .missing:
             return (nil, true, false)
         case .retired:
@@ -277,48 +284,39 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// `tile`, the archive tile at `url` with any extras merged into it,
-    /// drawn as `target`, or `nil`.
+    /// The basemap's tile `basemap`, with the extras' merged into it, drawn
+    /// as `target` by ``VectorTileRasterizer/png(basemap:extras:from:drawing:language:providerID:)``.
+    /// Bytes it could not read are forgotten: an HTML page served as a
+    /// tile, say, which the server may not send twice. An unreadable basemap
+    /// falls back, and unreadable extras leave the drawing provisional.
     private func draw(
-        _ tile: MapboxVectorTile,
+        _ basemap: Served,
+        extras: (served: Served?, isComplete: Bool, isRetired: Bool),
         from dataTile: VectorTileAddress,
         as target: VectorTileAddress,
         key: String,
-        url: URL
-    ) -> Data? {
-        let png = VectorTileRasterizer.png(
-            of: tile,
+        providerID: String
+    ) -> Drawing {
+        let drawn = VectorTileRasterizer.png(
+            basemap: basemap.archiveBytes,
+            extras: extras.served?.archiveBytes,
             from: dataTile,
             drawing: target,
             language: language,
-            height: { HikeFormat.elevation(Measurement(value: $0, unit: .meters)) },
-            palette: TileCacheKey.named(key).map { TileProvider.vectorPalette(forProviderID: $0.providerID) } ?? .carto
+            providerID: providerID
         )
+        if drawn.basemapUnreadable {
+            forget(basemap)
+            return .fallBack
+        }
+        if drawn.extrasUnreadable, let served = extras.served { forget(served) }
         #if DEBUG
-        let size = png?.count ?? 0
+        let size = drawn.png?.count ?? 0
+        let url = basemap.url
         Self.logger.debug("Drew tile \(key, privacy: .public) from \(url, privacy: .public) (\(size) bytes)")
         #endif
-        return png
-    }
-
-    /// `served`, read, or `nil`, with the bytes forgotten: an HTML page
-    /// served as a tile, say, which the server may not send twice.
-    private func decode(_ served: Served) -> MapboxVectorTile? {
-        do {
-            return try MapboxVectorTile(
-                data: served.bytes,
-                layerNames: VectorTileRasterizer.layerNames,
-                propertyKeys: VectorTileRasterizer.propertyKeys(language: language)
-            )
-        } catch {
-            forget(served)
-            #if DEBUG
-            let url = served.url
-            let reason = String(describing: error)
-            Self.logger.error("Vector tile \(url, privacy: .public) is unreadable: \(reason, privacy: .public)")
-            #endif
-            return nil
-        }
+        guard let png = drawn.png else { return .fallBack }
+        return extras.isComplete && !drawn.extrasUnreadable ? .png(png) : .provisional(png)
     }
 
     /// Whether `archive` is being passed over after a failure.

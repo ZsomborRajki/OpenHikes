@@ -247,7 +247,14 @@ nonisolated final class OfflineCountryArchives: Sendable {
             guard let bytes = try basemap.tile(z: dataTile.z, x: dataTile.x, y: dataTile.y) else { return nil }
             var added: Data?
             if let extrasZoom, dataTile.z >= extrasZoom {
-                added = try? extras?.tile(z: dataTile.z, x: dataTile.x, y: dataTile.y)
+                do {
+                    added = try extras?.tile(z: dataTile.z, x: dataTile.x, y: dataTile.y)
+                } catch {
+                    // The basemap is drawn without them, as where they hold nothing.
+                    let reason = String(describing: error)
+                    let id = country.id
+                    logger.error("Country \(id, privacy: .public) extras unreadable: \(reason, privacy: .public)")
+                }
             }
             return Found(dataTile: dataTile, basemap: bytes, extras: added)
         } catch {
@@ -335,22 +342,14 @@ nonisolated final class OfflineCountryDrawing: Sendable {
             deepest: source.maximumZ,
             extrasFrom: source.extras?.minimumZ
         ) else { return nil }
-        let names = VectorTileRasterizer.layerNames
-        let keys = VectorTileRasterizer.propertyKeys(language: language)
-        guard var tile = try? MapboxVectorTile(data: found.basemap, layerNames: names, propertyKeys: keys) else {
-            return nil
-        }
-        if let extras = found.extras,
-           let added = try? MapboxVectorTile(data: extras, layerNames: names, propertyKeys: keys) {
-            tile = tile.merging(added)
-        }
+        let origin = "country tile \(found.dataTile.z)/\(found.dataTile.x)/\(found.dataTile.y)"
         return VectorTileRasterizer.png(
-            of: tile,
+            basemap: .init(data: found.basemap, origin: origin),
+            extras: found.extras.map { .init(data: $0, origin: origin) },
             from: found.dataTile,
             drawing: target,
             language: language,
-            height: { HikeFormat.elevation(Measurement(value: $0, unit: .meters)) },
-            palette: TileProvider.vectorPalette(forProviderID: named.providerID)
-        )
+            providerID: named.providerID
+        ).png
     }
 }
