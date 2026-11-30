@@ -132,25 +132,15 @@ nonisolated struct CommonsCopy: Hashable, Sendable {
 /// it for the next question, and the actor is free while a question is out,
 /// so a name asked for meanwhile waits for the one after.
 actor CommonsPhotoRefetch {
-    /// The seam a suite replaces — ``WikimediaCommonsSource/Transport``'s
-    /// shape, and for the same reason: nothing here may reach the network
+    /// The seam a suite replaces — ``WikimediaSession/Transport``, kept
+    /// for the same reason: nothing here may reach the network
     /// from a test.
-    typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+    typealias Transport = WikimediaSession.Transport
 
     /// Who is waiting for what Commons says about one name.
     private typealias Waiters = [CheckedContinuation<CommonsFileAnswer?, Never>]
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "HikePhotos")
-
-    /// Ephemeral, uncached and refused over Low Data Mode — the configuration
-    /// ``WikimediaCommonsSource`` uses, for the same service.
-    private static let session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.allowsConstrainedNetworkAccess = false
-        configuration.urlCache = nil
-        configuration.httpAdditionalHeaders = ["User-Agent": TileCache.userAgent]
-        return URLSession(configuration: configuration)
-    }()
 
     private let transport: Transport
     private let gate: CommonsRequestGate
@@ -187,10 +177,7 @@ actor CommonsPhotoRefetch {
     ///   ``CommonsRequestGate``.
     init(transport: Transport? = nil, gate: CommonsRequestGate? = nil) {
         self.gate = gate ?? .forSource(reachingNetwork: transport == nil)
-        self.transport = transport ?? { request in
-            let (data, response) = try await Self.session.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
-        }
+        self.transport = transport ?? WikimediaSession.transport
     }
 
     /// The picture of `copy`: the revision it was made from, or nothing.
