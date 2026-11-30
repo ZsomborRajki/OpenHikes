@@ -168,7 +168,6 @@ struct WatchAutoPauseTests {
 
     private enum Fixture {
         static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        static let metersPerDegree = WatchGeodesy.earthRadiusMeters * .pi / 180
 
         static func time(_ seconds: TimeInterval) -> Date {
             start.addingTimeInterval(seconds)
@@ -190,13 +189,7 @@ struct WatchAutoPauseTests {
             speed: Double? = nil,
             accuracy: Double = 8
         ) -> AutoPauseWatch.Fix {
-            AutoPauseWatch.Fix(
-                latitude: 47.63 + north / metersPerDegree,
-                longitude: 12.86,
-                timestamp: time(seconds),
-                horizontalAccuracy: accuracy,
-                speed: speed
-            )
+            WatchFixFixture.autoPause(north: north, at: time(seconds), accuracy: accuracy, speed: speed)
         }
 
         /// Up the path at a metre a second, ten metres a fix, to 40 m at 40 s.

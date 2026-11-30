@@ -108,13 +108,7 @@ struct WatchBackdatedPauseTests {
 
         /// About 11 m due north a step, which every gate keeps.
         static func fix(step: Int) -> WatchRecordedFix {
-            WatchRecordedFix(
-                latitude: 47.55 + Double(step) * 0.0001,
-                longitude: 12.90,
-                timestamp: time(step: step),
-                horizontalAccuracy: 5,
-                elevationMeters: 600 + Double(step) * 2
-            )
+            WatchFixFixture.walkingNorth(step: step, at: time(step: step), elevation: 600 + Double(step) * 2)
         }
 
         static func accept(_ fix: WatchRecordedFix, into accumulator: inout WatchWalkAccumulator) {

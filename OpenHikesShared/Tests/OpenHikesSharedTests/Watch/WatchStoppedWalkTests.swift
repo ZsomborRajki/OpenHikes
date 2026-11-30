@@ -91,12 +91,7 @@ struct WatchStoppedWalkTests {
 
         static func walk() -> WatchRecordedWalk {
             let fixes = (0..<3).map { step in
-                WatchRecordedFix(
-                    latitude: 47.55 + Double(step) * 0.0001,
-                    longitude: 12.90,
-                    timestamp: start.addingTimeInterval(Double(step) * 8),
-                    horizontalAccuracy: 5
-                )
+                WatchFixFixture.walkingNorth(step: step, at: start.addingTimeInterval(Double(step) * 8))
             }
             return WatchRecordedWalk(
                 sessionID: sessionID,

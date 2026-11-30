@@ -139,12 +139,7 @@ struct WatchRecordingJournalFileTests {
         }
 
         static func fix(step: Int) -> WatchRecordedFix {
-            WatchRecordedFix(
-                latitude: 47.55 + Double(step) * 0.0001,
-                longitude: 12.90,
-                timestamp: time(step: step),
-                horizontalAccuracy: 5
-            )
+            WatchFixFixture.walkingNorth(step: step, at: time(step: step))
         }
     }
 }

@@ -15,8 +15,6 @@ import Testing
 @Suite("Auto-pause evidence")
 struct AutoPauseEvidenceTests {
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
-    private static let trailhead = 47.63
-    private static let metersPerDegree = WatchGeodesy.earthRadiusMeters * .pi / 180
 
     /// A fix `north` metres up the path from the trailhead.
     private static func fix(
@@ -27,11 +25,10 @@ struct AutoPauseEvidenceTests {
         speed: Double? = nil,
         motion: AutoPauseWatch.Motion = .unknown
     ) -> AutoPauseWatch.Fix {
-        AutoPauseWatch.Fix(
-            latitude: trailhead + north / metersPerDegree,
-            longitude: 12.86,
-            timestamp: start.addingTimeInterval(seconds),
-            horizontalAccuracy: accuracy,
+        WatchFixFixture.autoPause(
+            north: north,
+            at: start.addingTimeInterval(seconds),
+            accuracy: accuracy,
             elevation: elevation,
             speed: speed,
             motion: motion

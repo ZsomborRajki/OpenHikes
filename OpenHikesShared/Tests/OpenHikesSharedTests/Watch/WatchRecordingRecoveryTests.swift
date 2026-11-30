@@ -257,12 +257,7 @@ struct WatchRecordingRecoveryTests {
 
         /// About 11 m due north a step, which every gate keeps.
         static func fix(step: Int) -> WatchRecordedFix {
-            WatchRecordedFix(
-                latitude: 47.55 + Double(step) * 0.0001,
-                longitude: 12.90,
-                timestamp: start.addingTimeInterval(Double(step) * 8),
-                horizontalAccuracy: 5
-            )
+            WatchFixFixture.walkingNorth(step: step, at: start.addingTimeInterval(Double(step) * 8))
         }
 
         /// A walk of another session, already waiting for the phone.

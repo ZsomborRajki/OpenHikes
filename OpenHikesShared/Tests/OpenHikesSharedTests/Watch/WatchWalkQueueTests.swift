@@ -90,14 +90,7 @@ struct WatchWalkQueueTests {
             #expect(await queue.hasTaken(Fixture.recording(of: walk, fixes: 1)))
 
             // A journal carried on past the copy, as Continue leaves one.
-            walk.fixes.append(
-                WatchRecordedFix(
-                    latitude: 47.5503,
-                    longitude: 12.90,
-                    timestamp: walk.endedAt.addingTimeInterval(60),
-                    horizontalAccuracy: 5
-                )
-            )
+            walk.fixes.append(WatchFixFixture.walkingNorth(step: 3, at: walk.endedAt.addingTimeInterval(60)))
             let carriedOn = Fixture.recording(of: walk, fixes: 3)
             #expect(carriedOn.accumulator.fixes.count == 3)
             #expect(await !queue.hasTaken(carriedOn))
@@ -152,9 +145,7 @@ struct WatchWalkQueueTests {
             let names = try fileNames(in: queue.directory)
 
             walk.endedAt = walk.endedAt.addingTimeInterval(600)
-            walk.fixes.append(
-                WatchRecordedFix(latitude: 47.5503, longitude: 12.90, timestamp: walk.endedAt, horizontalAccuracy: 5)
-            )
+            walk.fixes.append(WatchFixFixture.walkingNorth(step: 3, at: walk.endedAt))
             #expect(await queue.enqueue(walk)?.sessionIDs == [walk.sessionID, later.sessionID])
 
             #expect(try Set(fileNames(in: queue.directory)) == Set(names))
@@ -323,12 +314,7 @@ struct WatchWalkQueueTests {
 
         static func walk(endingAfter seconds: TimeInterval) -> WatchRecordedWalk {
             let fixes = (0..<2).map { step in
-                WatchRecordedFix(
-                    latitude: 47.55 + Double(step) * 0.0001,
-                    longitude: 12.90,
-                    timestamp: start.addingTimeInterval(Double(step) * seconds),
-                    horizontalAccuracy: 5
-                )
+                WatchFixFixture.walkingNorth(step: step, at: start.addingTimeInterval(Double(step) * seconds))
             }
             return WatchRecordedWalk(
                 sessionID: UUID(),
