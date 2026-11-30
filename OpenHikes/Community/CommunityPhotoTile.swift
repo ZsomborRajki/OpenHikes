@@ -32,6 +32,10 @@ import UIKit
 #endif
 
 struct CommunityPhotoTile: View {
+    static let cornerRadius: CGFloat = 8
+    /// How long a decoded picture takes to dissolve in over the placeholder.
+    private static let pictureFade: TimeInterval = 0.2
+
     let url: URL
     let size: CGFloat
     /// What a screen reader calls this picture, or `nil` where the tile is
@@ -70,14 +74,15 @@ struct CommunityPhotoTile: View {
                     .scaledToFill()
             } else {
                 // Not a spinner: a strip of eight spinners is noise, and the
-                // decode is short. A plain placeholder holds the layout so the
-                // row does not jump as each one lands.
-                Rectangle()
-                    .fill(.quaternary)
+                // decode is short. A still placeholder holds the layout so the
+                // row does not jump as each one lands — the one a Commons
+                // photograph still downloading is drawn as, so a tile that
+                // takes its place looks the same until its picture is in.
+                Placeholder(size: size)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: Self.cornerRadius))
         .task(id: url) { await load() }
         // One element either way, so a decode that lands does not turn one
         // tile into two stops. Which of the two it is comes from ``label``.
@@ -87,7 +92,11 @@ struct CommunityPhotoTile: View {
     }
 
     private func load() async {
-        await Self.load(url, over: picture, maxPixelSize: Int(size * 3)) { picture = $0 }
+        await Self.load(url, over: picture, maxPixelSize: Int(size * 3)) { decoded in
+            // A dissolve rather than a cut, so a strip filling in as its
+            // photographs land reads as one row settling, not a row flashing.
+            withAnimation(.easeOut(duration: Self.pictureFade)) { picture = decoded }
+        }
     }
 
     /// `url`'s picture, handed to `show` — unless `current` is already its
@@ -159,4 +168,35 @@ struct CommunityPhotoTile: View {
         return UIImage(cgImage: cgImage)
     }
     #endif
+}
+
+extension CommunityPhotoTile {
+    /// Where a photograph is not drawn yet: a still square with a faint photo
+    /// symbol, the shape of an album with no artwork.
+    ///
+    /// Still, deliberately. A block that pulses or shimmers is another
+    /// platform's idiom; iOS draws a placeholder that waits, and says work is
+    /// in progress with a spinner where it is owed — beside the strip's
+    /// heading, in a curated route's preview. See
+    /// `CommunityHikeView+CommonsPhotos.swift`.
+    struct Placeholder: View {
+        /// The symbol's size, as a share of the square's side: there to be
+        /// seen, and small enough not to be read as a picture.
+        private static let symbolShare = 0.25
+
+        let size: CGFloat
+
+        var body: some View {
+            Rectangle()
+                .fill(.quaternary)
+                .overlay {
+                    Image(systemName: "photo")
+                        .font(.system(size: size * Self.symbolShare))
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(width: size, height: size)
+                .clipShape(.rect(cornerRadius: CommunityPhotoTile.cornerRadius))
+                .accessibilityHidden(true)
+        }
+    }
 }

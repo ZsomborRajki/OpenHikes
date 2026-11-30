@@ -689,8 +689,11 @@ private extension CommunityHikeView {
         // screen: a trail whose author published no photographs — every
         // curated route, and plenty of published hikes — has a strip as soon
         // as somebody else adds one, and gating on `photoFileURLs` drew
-        // nothing for exactly the case the feature exists for.
-        if !detail.galleryPhotos.isEmpty {
+        // nothing for exactly the case the feature exists for. And drawn
+        // while Commons is still being asked about a curated route, so the
+        // page says photographs may be on their way rather than nothing at
+        // all — see ``CommonsPhotoArrivals``.
+        if !detail.galleryPhotos.isEmpty || session.commonsArrivals != nil {
             photoStrip(detail)
             commonsAttribution(detail)
         }
@@ -871,34 +874,49 @@ private extension CommunityHikeView {
     /// handed to the tile rather than put on the button, because a button
     /// whose whole content is hidden has no accessibility element for the name
     /// to land on — see ``CommunityPhotoTile/label``.
+    ///
+    /// While a curated route's Commons photographs are on their way, the
+    /// heading carries a spinner, and the strip says it is looking until it
+    /// knows how many are coming and then holds a placeholder for each — see
+    /// ``CommonsPhotoArrivals`` for why in that order.
     func photoStrip(_ detail: CommunityHikeDetail) -> some View {
         let photos = detail.galleryPhotos
+        let arrivals = session.commonsArrivals
+        let owed = arrivals?.owed ?? 0..<0
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Photos")
-                .font(.headline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal, showsIndicators: false) {
-                // Lazy for the reason ``HikePhotoSection/gallery(_:)`` is: an eager
-                // stack starts a decode for every tile at once, for a row that shows
-                // a handful.
-                LazyHStack(spacing: 8) {
-                    ForEach(photos) { photo in
-                        Button {
-                            onOpenPhoto(photos, photo.index)
-                        } label: {
-                            CommunityPhotoTile(
-                                url: photo.fileURL,
-                                size: Self.photoTileSize,
-                                label: String(
-                                    localized: "Photo \(photo.index + 1) of \(photos.count)"
+            photoStripHeading(isLoading: arrivals != nil)
+            if !photos.isEmpty || !owed.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    // Lazy for the reason ``HikePhotoSection/gallery(_:)`` is: an eager
+                    // stack starts a decode for every tile at once, for a row that shows
+                    // a handful.
+                    LazyHStack(spacing: 8) {
+                        ForEach(photos) { photo in
+                            Button {
+                                onOpenPhoto(photos, photo.index)
+                            } label: {
+                                CommunityPhotoTile(
+                                    url: photo.fileURL,
+                                    size: Self.photoTileSize,
+                                    label: String(
+                                        localized: "Photo \(photo.index + 1) of \(photos.count)"
+                                    )
                                 )
-                            )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("community-photo-\(photo.index)")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("community-photo-\(photo.index)")
+                        // After every photograph shown, because the Commons
+                        // ones come last and join at the end — see
+                        // ``CommonsPhotoArrivals``.
+                        ForEach(owed, id: \.self) { _ in
+                            CommunityPhotoTile.Placeholder(size: Self.photoTileSize)
+                        }
                     }
                 }
+            }
+            if arrivals?.isSearching == true {
+                commonsSearchCaption
             }
         }
     }

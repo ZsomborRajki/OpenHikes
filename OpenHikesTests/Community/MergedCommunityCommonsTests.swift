@@ -45,6 +45,22 @@ struct MergedCommunityCommonsTests {
             ]
         }
 
+        /// The same photograph, reported on the way as the live source
+        /// reports one: the pick, then its landing.
+        @concurrent
+        func photos(
+            along route: [RouteCoordinate],
+            downloadingInto directory: URL,
+            progress: @Sendable (CommonsRouteProgress) async -> Void
+        ) async -> [CommonsPhoto] {
+            let photos = await photos(along: route, downloadingInto: directory)
+            await progress(.picked(photos.count))
+            for (slot, photo) in photos.enumerated() {
+                await progress(.landed(slot: slot, photo: photo))
+            }
+            return photos
+        }
+
         /// The maker's question, which the merged transport never asks.
         @concurrent
         func photos(
@@ -92,6 +108,29 @@ struct MergedCommunityCommonsTests {
 
         #expect(photos.count == 1)
         #expect(commons.routes == [Fixture.ridgeRoute])
+    }
+
+    @Test("a curated route's reports reach the preview, and a published hike's preview hears none")
+    func progressIsPassedOnForACuratedRoute() async throws {
+        let commons = RecordingCommons()
+        let curatedReports = CommonsProgressRecorder()
+        let publishedReports = CommonsProgressRecorder()
+
+        let photos = try await Self.merged(commons).commonsPhotos(
+            for: Self.curated,
+            along: Fixture.ridgeRoute,
+            downloadingInto: Self.directory,
+            progress: curatedReports.progress
+        )
+        _ = try await Self.merged(commons).commonsPhotos(
+            for: .stub(),
+            along: Fixture.ridgeRoute,
+            downloadingInto: Self.directory,
+            progress: publishedReports.progress
+        )
+
+        #expect(curatedReports.reports == [.picked(1), .landed(slot: 0, photo: photos.first)])
+        #expect(publishedReports.reports.isEmpty)
     }
 
     @Test("a published hike asks Commons nothing")

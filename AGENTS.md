@@ -1499,6 +1499,11 @@ is world-readable, because browsing needs no account.
     is shown, never for a list, and only as the revision its credit
     describes (`HikePhotoLicense.fileSHA1`, `CommonsCopy`). It is reached
     only through `HikePhotoStore.shared` (`CommonsPhotoRefetch`).
+  - A curated route's photographs join its strip and the map's pins in
+    walking order, and only ever at the end (`CommonsPhotoArrivals`). The
+    map adds a joining pin beside the ones standing, so an open callout
+    stays open (`applyCommunityPhotoPins`). Until the pick is made the
+    strip says it is looking, never how many.
 - **Wikipedia on a place's card** (`Hikes/Places/Wikidata/`) is asked for when
   a card opens, never for a list, and never in Low Data Mode. What comes back
   is kept in memory only (`WikidataPlaceLookup`): the words are Wikipedia's,

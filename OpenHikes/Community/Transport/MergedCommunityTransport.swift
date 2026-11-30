@@ -465,8 +465,21 @@ nonisolated extension MergedCommunityTransport {
         along route: [RouteCoordinate],
         downloadingInto directory: URL
     ) async throws -> [CommonsPhoto] {
+        try await commonsPhotos(for: listing, along: route, downloadingInto: directory) { _ in /* nobody is drawing */ }
+    }
+
+    /// The same, with how the photographs are coming along handed up to the
+    /// preview as Commons answers — see ``CommonsRouteProgress``. A published
+    /// hike asks nothing, so it hears nothing.
+    @concurrent
+    func commonsPhotos(
+        for listing: CommunityListing,
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress: @Sendable (CommonsRouteProgress) async -> Void
+    ) async throws -> [CommonsPhoto] {
         guard listing.isCurated else { return [] }
-        return try await commons.photos(along: route, downloadingInto: directory)
+        return try await commons.photos(along: route, downloadingInto: directory, progress: progress)
     }
 
     /// The heights OpenStreetMap does not have, on a curated route already on
