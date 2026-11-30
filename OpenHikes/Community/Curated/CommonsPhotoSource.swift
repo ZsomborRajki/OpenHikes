@@ -52,6 +52,22 @@ nonisolated protocol CommonsPhotoSourcing: Sendable {
     @concurrent
     func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto]
 
+    /// The same photographs, with `progress` told how many were picked and
+    /// each one as it lands, so the preview can show them before the last —
+    /// see ``CommonsRouteProgress``.
+    ///
+    /// Each report is awaited before the next is made, and all of them before
+    /// this returns, so a caller hears them in order and has heard every one
+    /// by the time it holds the answer. The answer is still the authority:
+    /// it holds exactly the photographs reported as landed, in their slots'
+    /// order.
+    @concurrent
+    func photos(
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress: @Sendable (CommonsRouteProgress) async -> Void
+    ) async throws -> [CommonsPhoto]
+
     /// Openly licensed photographs whose camera stood inside `area`, leaving
     /// out any whose Commons page is in `shown`, downloaded into `directory`
     /// and returned nearest the middle of the area first.
@@ -76,6 +92,19 @@ nonisolated protocol CommonsPhotoSourcing: Sendable {
 }
 
 nonisolated extension CommonsPhotoSourcing {
+    /// The answer alone, reporting nothing on the way, for a source with
+    /// nothing worth reporting: the dormant one, and every suite's stub that
+    /// is not about this. The preview then says it is looking until the
+    /// answer lands, which is what it said before there were reports.
+    @concurrent
+    func photos(
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress _: @Sendable (CommonsRouteProgress) async -> Void
+    ) async throws -> [CommonsPhoto] {
+        try await photos(along: route, downloadingInto: directory)
+    }
+
     /// Nothing, for a source with no address to fetch from: the dormant
     /// one, the seeded one, and every suite's stub that is not about this.
     @concurrent
@@ -123,8 +152,9 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
     /// The one-at-a-time rule is the Action API's; the thumbnails come from
     /// Wikimedia's image servers, which a browser showing a gallery asks in
     /// parallel. One at a time, measured against the live service, kept a
-    /// dozen photographs off the screen for seventeen seconds — and none of
-    /// them is drawn until the last has landed.
+    /// dozen photographs off the screen for seventeen seconds. The preview
+    /// draws each as it lands, in walking order — see
+    /// ``CommonsPhotoArrivals`` — so the first are up long before the last.
     static let parallelDownloads = 4
 
     /// How many geosearches in a row may fail to reach Commons at all before
@@ -167,6 +197,15 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
 
     @concurrent
     func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto] {
+        try await photos(along: route, downloadingInto: directory) { _ in /* nobody is drawing them early */ }
+    }
+
+    @concurrent
+    func photos(
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress: @Sendable (CommonsRouteProgress) async -> Void
+    ) async throws -> [CommonsPhoto] {
         guard route.count > 1 else { return [] }
         let profile = RouteProfile(route: route)
         var found: [CommonsPhotoCandidate] = []
@@ -203,7 +242,7 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
             limit: CommonsTrailPhotos.photoLimit,
             over: length
         )
-        return try await download(chosen.map(\.spot), described: files, into: directory)
+        return try await download(chosen.map(\.spot), described: files, into: directory, progress: progress)
     }
 
     /// One geosearch over the area rather than one per stretch, because the
@@ -330,12 +369,19 @@ nonisolated private extension WikimediaCommonsSource {
     /// ``WikimediaCommonsSource/parallelDownloads`` at a time, and one failure
     /// at a time: a thumbnail that does not arrive, or arrives as something
     /// other than an image, costs itself.
+    ///
+    /// `progress` hears how many there are before the first is asked for,
+    /// and each one as it finishes, by its place in `chosen` — see
+    /// ``CommonsRouteProgress``. Only the route's question listens; an area's
+    /// photographs go onto the map together.
     func download(
         _ chosen: [CommonsPhotoCandidate],
         described files: [Int: CommonsFile],
-        into directory: URL
+        into directory: URL,
+        progress: @Sendable (CommonsRouteProgress) async -> Void = { _ in /* nobody is listening */ }
     ) async throws -> [CommonsPhoto] {
         let work = chosen.compactMap { spot in files[spot.pageID].map { (spot, $0) } }
+        await progress(.picked(work.count))
         return try await withThrowingTaskGroup(of: (Int, CommonsPhoto?).self) { group in
             var queued = work.enumerated().makeIterator()
             var landed: [Int: CommonsPhoto] = [:]
@@ -345,9 +391,12 @@ nonisolated private extension WikimediaCommonsSource {
             }
             while let (finished, arrived) = try await group.next() {
                 landed[finished] = arrived
+                // The next download goes out before the report, so the
+                // preview's turn to draw never holds a slot empty.
                 if let (index, (spot, file)) = queued.next() {
                     group.addTask { (index, try await photo(spot, described: file, into: directory)) }
                 }
+                await progress(.landed(slot: finished, photo: arrived))
             }
             return work.indices.compactMap { landed[$0] }
         }

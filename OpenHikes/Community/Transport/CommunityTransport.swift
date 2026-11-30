@@ -766,6 +766,23 @@ nonisolated protocol CommunityTransporting: Sendable {
         downloadingInto directory: URL
     ) async throws -> [CommonsPhoto]
 
+    /// The same photographs, with `progress` told how many were picked and
+    /// each one as it lands, on the terms
+    /// ``CommonsPhotoSourcing/photos(along:downloadingInto:progress:)`` sets:
+    /// every report is heard, in order, before the answer.
+    ///
+    /// What the preview asks, so its strip and the map's pins fill in as
+    /// the photographs come rather than all at once after the slowest. The
+    /// default below reports nothing, for a conformance that has nothing
+    /// to report.
+    @concurrent
+    func commonsPhotos(
+        for listing: CommunityListing,
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress: @Sendable (CommonsRouteProgress) async -> Void
+    ) async throws -> [CommonsPhoto]
+
     /// `route`, a curated listing's line as ``detail(for:downloadingInto:)``
     /// handed it over, with the heights OpenStreetMap does not carry — or
     /// `route` exactly as it came when there are none to add.
@@ -810,6 +827,18 @@ nonisolated extension CommunityTransporting {
         downloadingInto directory: URL
     ) async -> [CommonsPhoto] {
         []
+    }
+
+    /// The answer alone, with nothing reported on the way. See the
+    /// requirement.
+    @concurrent
+    func commonsPhotos(
+        for listing: CommunityListing,
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress _: @Sendable (CommonsRouteProgress) async -> Void
+    ) async throws -> [CommonsPhoto] {
+        try await commonsPhotos(for: listing, along: route, downloadingInto: directory)
     }
 
     /// No curated routes, so no heights to add to one. See the requirement.

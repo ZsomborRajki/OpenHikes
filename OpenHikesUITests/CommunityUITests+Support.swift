@@ -373,7 +373,10 @@ extension XCTestCase {
     /// presence exactly the fact worth asserting: the photographs were
     /// downloaded and are on screen. The tiles themselves are reachable too —
     /// see ``communityPhotoTile(at:in:)`` — but the heading is the one that
-    /// answers without naming a particular picture.
+    /// answers without naming a particular picture. On a curated route it is
+    /// also up, with a spinner, while Wikimedia Commons is still being asked,
+    /// so a test about that route's pictures waits on a picture or on the
+    /// Commons credit as well.
     @MainActor
     func communityPhotoStrip(in app: XCUIApplication) -> XCUIElement {
         app.staticTexts["Photos"]

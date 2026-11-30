@@ -107,6 +107,17 @@ final class CommunityPreviewSession {
     /// What OpenStreetMap says this route runs on, measured once per visit and
     /// kept no longer than it — see ``CommunityHikeView``'s header.
     var breakdowns = HikeTrailBreakdowns.empty
+    /// A curated route's Wikimedia Commons photographs while they are on
+    /// their way, or `nil` while none are: before the question is asked, once
+    /// it is answered or has failed, and for a published hike, which asks
+    /// nothing.
+    ///
+    /// What the strip's spinner, its caption and its placeholders are drawn
+    /// from — see ``CommunityHikeView``'s `loadCommonsPhotos(along:)`. It
+    /// changes once for the pick and once per photograph, a dozen times in a
+    /// visit at most, which is the rate ``phase`` already changes at as those
+    /// photographs join it.
+    var commonsArrivals: CommonsPhotoArrivals?
     /// The elevation chart's scrub position.
     ///
     /// A reference type for the reason ``HikeDetailView``'s is, and handed
@@ -265,6 +276,27 @@ final class CommunityPreviewSession {
             takeDownFailure = CommunityFailure(error)
             return nil
         }
+    }
+
+    /// Takes in one report of how the Commons photographs are coming along,
+    /// and puts any that may be shown now on the detail on screen.
+    ///
+    /// Onto the detail as it stands *now*, for the reason the whole answer
+    /// goes onto it: the contributions and the heights land on ``phase``
+    /// while these are on their way. Ignored once ``commonsArrivals`` is
+    /// `nil`, when the answer has landed or failed and a report about it
+    /// changes nothing.
+    ///
+    /// - Returns: The detail as it now stands when photographs joined it, for
+    ///   the map's pins, and `nil` when none did.
+    func record(_ progress: CommonsRouteProgress) -> CommunityHikeDetail? {
+        guard var arrivals = commonsArrivals else { return nil }
+        let ready = arrivals.record(progress)
+        commonsArrivals = arrivals
+        guard !ready.isEmpty, case .loaded(var detail) = phase else { return nil }
+        detail.commonsPhotos += ready
+        phase = .loaded(detail)
+        return detail
     }
 
     /// The route has left the path: stops what is still downloading or

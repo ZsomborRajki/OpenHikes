@@ -192,14 +192,28 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Rebuilds the pins wholesale rather than diffing them.
+    /// Rebuilds the pins wholesale rather than diffing them — except when
+    /// photographs have only joined at the end.
     ///
     /// At most ``CommunityPublisher/maximumPhotos`` of them, and this runs when
     /// a preview opens, closes, or has a photograph taken off it — never at
     /// drag or fix frequency. The guard is what keeps a republish of the same
     /// photographs from dropping and re-dropping every marker.
+    ///
+    /// Joining at the end is how a curated route's Commons photographs land,
+    /// one at a time and in walking order — see ``CommonsPhotoArrivals``. Each
+    /// is a pin added beside the ones already standing, because taking those
+    /// down would close the callout a hiker opened on one a moment ago, a
+    /// dozen times over.
     func applyCommunityPhotoPins(_ photos: [CommunityPreviewPhoto], on mapView: MKMapView) {
-        guard communityPhotoAnnotations.map(\.photo) != photos else { return }
+        let standing = communityPhotoAnnotations.map(\.photo)
+        guard standing != photos else { return }
+        if photos.starts(with: standing) {
+            let joined = photos.dropFirst(standing.count).map(CommunityPhotoMapAnnotation.init)
+            communityPhotoAnnotations += joined
+            mapView.addAnnotations(joined)
+            return
+        }
         if !communityPhotoAnnotations.isEmpty {
             mapView.removeAnnotations(communityPhotoAnnotations)
             communityPhotoAnnotations = []
@@ -246,6 +260,10 @@ extension MapView.Coordinator {
             reuseIdentifier: CommunityPhotoMapAnnotation.reuseIdentifier
         )
         view.canShowCallout = true
+        // MapKit's own arrival, so a pin that joins while the hiker is
+        // looking says it is new — a curated route's photographs land one at
+        // a time.
+        view.animatesWhenAdded = true
         #if os(iOS)
         view.glyphImage = UIImage(systemName: "camera.fill")
         view.markerTintColor = .tintColor

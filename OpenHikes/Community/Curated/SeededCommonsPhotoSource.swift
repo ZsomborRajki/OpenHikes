@@ -63,6 +63,23 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
         return try await Self.photos(at: spots, downloadingInto: directory)
     }
 
+    /// The same three, reported as the live source reports them — the pick,
+    /// then each in its slot — so the scenario's preview fills its strip the
+    /// way a route from Wikimedia does. See ``CommonsRouteProgress``.
+    @concurrent
+    func photos(
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress: @Sendable (CommonsRouteProgress) async -> Void
+    ) async throws -> [CommonsPhoto] {
+        let photos = try await photos(along: route, downloadingInto: directory)
+        await progress(.picked(photos.count))
+        for (slot, photo) in photos.enumerated() {
+            await progress(.landed(slot: slot, photo: photo))
+        }
+        return photos
+    }
+
     /// The same three, across the area on screen rather than along a route —
     /// the trail maker's *Search this area* under
     /// `--ui-test-trail-points=seeded` and the *Community* tab's — and the two

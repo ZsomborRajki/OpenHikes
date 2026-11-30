@@ -288,6 +288,33 @@ struct WikimediaCommonsSourceTests {
         #expect(!downloads.files.contains("commons-2.jpeg"))
     }
 
+    /// What lets the preview say how many are coming and show each as it
+    /// lands — see ``CommonsRouteProgress``. The answer stays the authority,
+    /// so what was reported has to be exactly what it holds.
+    @Test("the preview hears the pick, then every photograph in its slot, all before the answer")
+    func progressReportsThePickAndEachLanding() async throws {
+        let commons = StubCommons()
+        commons.lose(2)
+        let downloads = Downloads()
+        let recorder = CommonsProgressRecorder()
+
+        let photos = try await Self.source(commons).photos(
+            along: Self.route,
+            downloadingInto: downloads.directory,
+            progress: recorder.progress
+        )
+
+        #expect(recorder.reports.first == .picked(3), "the lost one was picked, so it was owed")
+        let landings: [(slot: Int, photo: CommonsPhoto?)] = recorder.reports.dropFirst().compactMap { report in
+            guard case let .landed(slot, photo) = report else { return nil }
+            return (slot, photo)
+        }
+        #expect(landings.map(\.slot).sorted() == [0, 1, 2], "every slot once, in whatever order they landed")
+        let lost = try #require(landings.first { $0.slot == 1 })
+        #expect(lost.photo == nil, "the thumbnail that never came is reported as not arriving")
+        #expect(landings.sorted { $0.slot < $1.slot }.compactMap(\.photo) == photos)
+    }
+
     /// The guard the preview's discard depends on: it waits for this task and
     /// then removes the directory, so a write after the cancellation would
     /// leave a stranger's photograph behind with nothing to collect it.
