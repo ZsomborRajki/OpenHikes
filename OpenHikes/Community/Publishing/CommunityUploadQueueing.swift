@@ -5,7 +5,7 @@
 //  What this device writes down when an upload landed, and the repair for the
 //  case where the review queue was never told about it.
 //
-//  ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:save:)``
+//  ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``
 //  and ``CommunityPhotoPublisher/contribute(_:to:authorName:transport:excludingPhotos:store:save:)``
 //  end the same way — the transport accepted a submission and something has to
 //  be remembered — and that used to be written out inline in each. It has two
@@ -349,7 +349,7 @@ extension CommunityPublisher {
     /// Finishes sending a hike that was uploaded but never reached the review
     /// queue — only the missing write, and nothing is uploaded again.
     ///
-    /// What ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:save:)``
+    /// What ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``
     /// leaves behind when it returns ``CommunitySendOutcome/uploadedNotQueued(_:)``
     /// and what a hike still carries after a relaunch, so the same call serves
     /// the form that was open and the one opened a week later.

@@ -16,7 +16,7 @@
 //  parallel was exact on purpose. It was — and an exact parallel maintained by
 //  hand is two places for a guard to be dropped from. Both halves now live
 //  here: the state machine as ``CommunityUploadState``, and the refresh as
-//  ``refreshUploadResult(of:submission:result:asking:reportingFailureAs:)``.
+//  ``refreshUploadResult(of:submission:result:asking:reportingFailureAs:save:)``.
 //
 //  ## What the app can and cannot know
 //

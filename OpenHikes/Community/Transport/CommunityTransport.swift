@@ -59,7 +59,7 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     /// Not a transport failure at all, which is why it carries the reason
     /// rather than a message: nothing was attempted, and the screen that asks
     /// for a share is the screen that has to explain. It lives here so that
-    /// ``CommunityPublisher/share(_:authorName:transport:store:save:)`` can
+    /// ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)`` can
     /// refuse for the same reason the form does, in the same way it re-checks
     /// the two-point floor the form's button already holds.
     case notEligible(CommunityPublishingEligibility.Reason)
