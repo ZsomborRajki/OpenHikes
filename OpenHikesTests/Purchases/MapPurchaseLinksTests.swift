@@ -105,6 +105,14 @@ struct MapPurchaseLinksTests {
         #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/hr/terms/")
     }
 
+    @Test("a Turkish app opens the Turkish pages", arguments: ["tr", "tr-TR", "tr-CY", "tr_TR"])
+    func turkishOpensTurkishPages(localization: String) {
+        let language = PageLanguage(localization: localization)
+        #expect(language == .turkish)
+        #expect(language.privacyPolicy.absoluteString == "https://zsomborrajki.github.io/OpenHikes/tr/privacy/")
+        #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/tr/terms/")
+    }
+
     /// The development language, a language the site has no pages in, the
     /// `Base` localization and a missing answer: each reads the site's root.
     @Test("anything else opens the English pages", arguments: ["en", "en-GB", "sv", "Base", nil] as [String?])
@@ -124,7 +132,7 @@ struct MapPurchaseLinksTests {
     func everyShippedLanguageHasPages() throws {
         let shipped = Bundle.main.localizations.filter { $0 != "Base" }
         try #require(
-            ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr"].allSatisfy(shipped.contains),
+            ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr"].allSatisfy(shipped.contains),
             "the bundle lists \(shipped), without every language these pages translate"
         )
         for localization in shipped {

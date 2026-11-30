@@ -3,11 +3,11 @@
 //  OpenHikesTests
 //
 //  The translations, German, French, Spanish, Italian, Russian, Polish,
-//  Ukrainian, Romanian, Dutch and Croatian, read out of the source tree like
-//  the rest of this suite. A key with no translation falls back to English
-//  without a word, and a translated value that drops or retypes a placeholder
-//  formats the wrong argument. Neither shows anywhere else, because the
-//  hosted tests run in English.
+//  Ukrainian, Romanian, Dutch, Croatian and Turkish, read out of the source
+//  tree like the rest of this suite. A key with no translation falls back to
+//  English without a word, and a translated value that drops or retypes a
+//  placeholder formats the wrong argument. Neither shows anywhere else,
+//  because the hosted tests run in English.
 //
 //  The Info.plist and App Shortcuts catalogs have no sync to keep them
 //  current: the IDE extracts into them, `xcodebuild` does not, and
@@ -24,7 +24,7 @@ import Testing
 
 extension StringCatalogTests {
     /// The languages the app ships besides English, its development language.
-    nonisolated static let translations = ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr"]
+    nonisolated static let translations = ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr"]
 
     /// The languages whose `one` form is handed more than 1. French reads
     /// zero as singular. Russian, Ukrainian and Croatian read every number
