@@ -1385,12 +1385,6 @@ extension CommunityBrowser {
         )
     }
 
-    /// The preview is gone. Called when the screen disappears.
-    ///
-    /// Matched on the listing rather than clearing unconditionally: SwiftUI
-    /// tears a replaced screen down after its replacement appears, so an
-    /// unmatched close would take the new preview's line off the map on the
-    /// way into it.
     /// The open preview's photographs know where they were taken. The map
     /// stands a pin on each.
     ///
@@ -1450,6 +1444,12 @@ extension CommunityBrowser {
         previewScrub.move(to: coordinate)
     }
 
+    /// The preview is gone. Called when the screen disappears.
+    ///
+    /// Matched on the listing rather than clearing unconditionally: SwiftUI
+    /// tears a replaced screen down after its replacement appears, so an
+    /// unmatched close would take the new preview's line off the map on the
+    /// way into it.
     func previewClosed(_ listing: CommunityListing) {
         guard previewedListingID == listing.id else { return }
         previewedListingID = nil

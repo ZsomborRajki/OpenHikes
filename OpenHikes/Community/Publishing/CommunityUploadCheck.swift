@@ -81,10 +81,10 @@ nonisolated extension CommunityUploadState {
     /// Whether sending now would make a *second* upload of the same thing.
     ///
     /// True in both states that have already sent one, which is the whole
-    /// point: the app cannot replace or withdraw a submission — see
-    /// ``CommunityTransporting``, which has no method for either — so a second
-    /// send is a second copy beside the first rather than an edit of it. The
-    /// form says so before it will send one.
+    /// point: a submission is write-once, so a second send is a second record
+    /// beside the first rather than an edit of it, and the hiker can ask to
+    /// have it removed (*Ask for Removal*, *Ask for Photo Removal*) as they
+    /// can the first. The form says so before it will send one.
     var wouldDuplicate: Bool { self != .notShared }
 }
 
