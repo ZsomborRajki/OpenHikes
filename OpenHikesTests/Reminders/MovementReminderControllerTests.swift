@@ -211,6 +211,43 @@ struct MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
+    /// The suite is written on every matched fix of a walk, and each write
+    /// reconciles. With the switch off, only the write that turned it off
+    /// may take the banners down; the rest would withdraw nothing, at a task
+    /// and two notification-centre calls a kind, every fix.
+    @Test("the switch staying off withdraws each reminder once, not on every write")
+    func switchStayingOffWithdrawsOnce() async {
+        let harness = MovementReminderHarness.harness()
+        var unasked = 0
+        harness.controller.offTrailQuestionDidChange = { isAsked in if !isAsked { unasked += 1 } }
+
+        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        for distance in [120.0, 140, 160] {
+            harness.defaults.set(distance, forKey: "unrelated-\(distance)")
+            harness.controller.reconcileWithPreferences()
+        }
+        await harness.controller.settle()
+
+        #expect(harness.notifier.withdrawn == MovementReminderKind.allCases)
+        #expect(unasked == 1)
+    }
+
+    /// Off at launch, nothing was armed and nothing is owed; turning the
+    /// switch on and off again is the move that owes a sweep.
+    @Test("a switch off at launch sweeps only once it has been on again")
+    func switchOffAtLaunchSweepsAfterBeingOn() async {
+        let harness = MovementReminderHarness.harness(remindersEnabled: false)
+        harness.controller.reconcileWithPreferences()
+        await harness.controller.settle()
+        #expect(harness.notifier.withdrawn.isEmpty)
+
+        harness.defaults.set(true, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        await harness.controller.settle()
+
+        #expect(harness.notifier.withdrawn == MovementReminderKind.allCases)
+    }
+
     @Test("resuming withdraws the reminder and stops the watching")
     func resumingWithdraws() async {
         let harness = MovementReminderHarness.harness()
