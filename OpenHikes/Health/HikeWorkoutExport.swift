@@ -75,7 +75,7 @@ enum HikeWorkoutExport {
         }
         if hikeIsGone(counting: countHikes) { return false }
         do {
-            HikeLocalState.forHike(hikeID, in: context).wroteToHealth = true
+            try HikeLocalState.forHike(hikeID, in: context).wroteToHealth = true
             try context.save()
         } catch {
             logger.error(

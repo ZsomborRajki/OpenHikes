@@ -30,9 +30,9 @@ import Testing
 extension HikeDeletionTests {
     /// A saved hike whose recording reached Health, marked on its sidecar the
     /// way `HikeWorkoutExport` marks one.
-    private func recordedHike(in context: ModelContext) -> Hike {
+    private func recordedHike(in context: ModelContext) throws -> Hike {
         let hike = Fixture.hike(in: context)
-        let state = HikeLocalState.forHike(hike.id, in: context)
+        let state = try HikeLocalState.forHike(hike.id, in: context)
         state.wroteToHealth = true
         try? context.save()
         return hike
@@ -41,7 +41,7 @@ extension HikeDeletionTests {
     @Test("deleting a hike takes its workout out of Health")
     func deletingAHikeRemovesItsWorkout() async throws {
         let context = try Fixture.modelContext()
-        let hike = recordedHike(in: context)
+        let hike = try recordedHike(in: context)
         let hikeID = hike.id
         let writer = StubWorkoutWriter()
 
@@ -59,7 +59,7 @@ extension HikeDeletionTests {
     @Test("the mark survives the sidecar it was stored in")
     func readsTheMarkBeforeTheSidecarGoes() async throws {
         let context = try Fixture.modelContext()
-        let hike = recordedHike(in: context)
+        let hike = try recordedHike(in: context)
         let hikeID = hike.id
         let writer = StubWorkoutWriter()
 
@@ -77,7 +77,7 @@ extension HikeDeletionTests {
     @Test("a refused deletion leaves the workout where it was")
     func aRefusedDeletionKeepsTheWorkout() async throws {
         let context = try Fixture.modelContext()
-        let hike = recordedHike(in: context)
+        let hike = try recordedHike(in: context)
         let writer = StubWorkoutWriter()
 
         #expect(throws: (any Error).self) {
@@ -110,7 +110,7 @@ extension HikeDeletionTests {
     @Test("a launch with no Health writer still deletes the hike")
     func deletesWithoutAWriter() throws {
         let context = try Fixture.modelContext()
-        let hike = recordedHike(in: context)
+        let hike = try recordedHike(in: context)
 
         try HikeDeletion.delete([hike])
 
@@ -123,7 +123,7 @@ extension HikeDeletionTests {
     @Test("a hike is still deleted when Health refuses to remove its workout")
     func survivesARefusalFromHealth() async throws {
         let context = try Fixture.modelContext()
-        let hike = recordedHike(in: context)
+        let hike = try recordedHike(in: context)
         let writer = StubWorkoutWriter()
         writer.deleteFailure = .unavailable
 
@@ -138,7 +138,7 @@ extension HikeDeletionTests {
     @Test("a batch asks only about the hikes that have a workout")
     func asksOnlyAboutExportedHikes() async throws {
         let context = try Fixture.modelContext()
-        let exported = recordedHike(in: context)
+        let exported = try recordedHike(in: context)
         let exportedID = exported.id
         let plain = Fixture.hike(in: context, title: "Imported Track")
         let writer = StubWorkoutWriter()

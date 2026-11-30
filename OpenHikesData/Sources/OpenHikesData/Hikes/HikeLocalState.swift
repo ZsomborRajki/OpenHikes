@@ -251,6 +251,7 @@ public extension HikeLocalState {
     /// goes on listing them. ``Hike/tileClaim()`` is the caller that needs the
     /// distinction, and it needs it in the type.
     static func fetchExisting(for hikeID: UUID, in context: ModelContext) throws -> HikeLocalState? {
+        if let lookupFault { throw lookupFault.error }
         var descriptor = FetchDescriptor<HikeLocalState>(
             predicate: #Predicate { $0.hikeID == hikeID }
         )
@@ -259,10 +260,39 @@ public extension HikeLocalState {
     }
 
     /// The row for `hikeID`, created and inserted by the first local write.
-    static func forHike(_ hikeID: UUID, in context: ModelContext) -> HikeLocalState {
-        if let existing = existing(for: hikeID, in: context) { return existing }
+    ///
+    /// Inserts only after a fetch that *succeeded* empty. A failed fetch says
+    /// nothing about whether the row exists, and inserting on it would leave
+    /// two rows for one `hikeID`, of which ``fetchExisting(for:in:)``'s
+    /// `fetchLimit = 1` answers with whichever comes first, so tile claims,
+    /// downloads or the walk in progress could vanish. The failure is thrown
+    /// instead, and the caller drops the write it was for.
+    static func forHike(_ hikeID: UUID, in context: ModelContext) throws -> HikeLocalState {
+        if let existing = try fetchExisting(for: hikeID, in: context) { return existing }
         let created = HikeLocalState(hikeID: hikeID)
         context.insert(created)
         return created
     }
+}
+
+// MARK: - Test seam
+
+public extension HikeLocalState {
+    /// A failure every lookup of the row throws before it fetches, so a suite
+    /// can show what a write does when the unmirrored store's fetch fails
+    /// (*Deliberate test seams* in `AGENTS.md`). Unbound outside a test.
+    ///
+    /// Task-local, so a binding cannot outlive its test. It holds the error
+    /// rather than a closure that makes one, because a function-typed
+    /// `@TaskLocal` value is miscompiled under optimisation (see
+    /// `SharedStore.ContainerOverride`).
+    struct LookupFault: Sendable {
+        let error: any Error
+
+        public init(_ error: any Error) {
+            self.error = error
+        }
+    }
+
+    @TaskLocal static var lookupFault: LookupFault?
 }

@@ -62,7 +62,7 @@ struct RouteEditWorkoutTests {
             defaults = try #require(UserDefaults(suiteName: "RouteEditWorkoutTests-\(UUID().uuidString)"))
             defaults.set(savesToHealth, forKey: SettingsKey.savesHikesToHealth)
             if wroteToHealth {
-                HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true
+                try HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true
             }
             try container.mainContext.save()
         }

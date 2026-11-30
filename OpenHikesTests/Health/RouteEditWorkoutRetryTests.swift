@@ -71,7 +71,7 @@ struct RouteEditWorkoutRetryTests {
             hike = Fixture.hike(in: container.mainContext, route: RouteEditWorkoutRetryTests.route)
             defaults = try #require(UserDefaults(suiteName: "RouteEditWorkoutRetryTests-\(UUID().uuidString)"))
             defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
-            HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true
+            try HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true
             try container.mainContext.save()
         }
 

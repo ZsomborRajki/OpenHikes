@@ -74,6 +74,39 @@ struct HikeLocalStateTests {
         #expect(rows.first?.hikeID == hike.id)
     }
 
+    /// A fetch that fails is not a missing row. Read as one, a write made
+    /// while the unmirrored store cannot answer would insert a second row
+    /// beside the one already saved, and a later read would find whichever
+    /// came first: the write is dropped instead, and the saved row kept.
+    @Test("a write while the lookup fails adds no second row")
+    func writingWhileTheLookupFailsAddsNoRow() throws {
+        struct LookupFailed: Error {}
+        let container = try Fixture.modelContainer()
+        let id: UUID
+        do {
+            let context = ModelContext(container)
+            let hike = Fixture.hike(in: context)
+            id = hike.id
+            hike.autoSavedTileKeys = ["saved"]
+            try context.save()
+        }
+
+        let context = ModelContext(container)
+        let refetched = try #require(
+            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
+        )
+        try HikeLocalState.$lookupFault.withValue(.init(LookupFailed())) {
+            refetched.offlineDownloads = [OfflineDownloadRecord(providerID: "osm", maxZoom: 12)]
+            #expect(throws: LookupFailed.self) { try HikeLocalState.forHike(id, in: context) }
+            try context.save()
+        }
+
+        let rows = try ModelContext(container).fetch(FetchDescriptor<HikeLocalState>())
+        #expect(rows.count == 1)
+        #expect(rows.first?.autoSavedTileKeys == ["saved"])
+        #expect(rows.first?.offlineDownloads.isEmpty == true)
+    }
+
     /// Two hikes are two rows. A shared one would have every hike claiming
     /// every tile, which would make the trim sweep nothing forever.
     @Test("each hike gets its own row")

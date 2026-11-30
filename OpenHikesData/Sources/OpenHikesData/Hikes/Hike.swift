@@ -539,10 +539,18 @@ extension Hike {
     /// `nil` for a hike with no context — a value built but never inserted, or
     /// one already deleted — which makes the passthrough setters below no-ops
     /// there rather than silently inserting a sidecar into nothing.
+    ///
+    /// `nil` too when the sidecar fetch fails, which drops the write. A failed
+    /// fetch is not a missing row, and creating one on it would fork this
+    /// hike's sidecar into two rows, of which a later read finds only one.
     private var mutableLocalState: HikeLocalState? {
-        if let localState { return localState }
-        guard let modelContext, isAttached else { return nil }
-        let created = HikeLocalState.forHike(id, in: modelContext)
+        do {
+            if let existing = try resolveLocalState() { return existing }
+        } catch {
+            return nil
+        }
+        guard let modelContext, isAttached,
+              let created = try? HikeLocalState.forHike(id, in: modelContext) else { return nil }
         cachedLocalState = created
         return created
     }
