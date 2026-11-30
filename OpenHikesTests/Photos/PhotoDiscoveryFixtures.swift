@@ -219,6 +219,9 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
     /// What the user shares when they are handed the limited-library picker.
     /// Empty stands for closing it without changing anything.
     let assetsSharedByPicker: [PhotoLibraryAsset]
+    /// Answers every window with every asset, as a reader that ignored the
+    /// window would, so the same photograph comes back for two windows.
+    let answersEveryWindow: Bool
     let calls = Mutex(Calls())
     /// The permission prompt, held open: a test can act while the flow is
     /// waiting on the user's answer rather than before or after it.
@@ -241,6 +244,7 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         assets: [PhotoLibraryAsset] = [],
         unreadable: Set<String> = [],
         assetsSharedByPicker: [PhotoLibraryAsset] = [],
+        answersEveryWindow: Bool = false,
         accessGate: TestGate? = nil,
         fetchGate: TestGate? = nil,
         dataGate: TestGate? = nil,
@@ -248,6 +252,7 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
     ) {
         self.unreadable = unreadable
         self.assetsSharedByPicker = assetsSharedByPicker
+        self.answersEveryWindow = answersEveryWindow
         self.accessGate = accessGate
         self.fetchGate = fetchGate
         self.dataGate = dataGate
@@ -282,7 +287,8 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
             calls.lastWindow = window
         }
         await fetchGate?.wait()
-        return state.withLock(\.assets).filter { window.contains($0.createdAt) }
+        let assets = state.withLock(\.assets)
+        return answersEveryWindow ? assets : assets.filter { window.contains($0.createdAt) }
     }
 
     // swiftlint:disable async_without_await

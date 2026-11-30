@@ -92,6 +92,7 @@
 //  which the hike reads.
 //
 
+import Algorithms
 import Foundation
 import Observation
 import OpenHikesData
@@ -386,15 +387,11 @@ final class PhotoDiscoveryController {
         in windows: [ClosedRange<Date>]
     ) async -> [PhotoLibraryAsset] {
         var found: [PhotoLibraryAsset] = []
-        var seen: Set<String> = []
         for window in windows {
-            guard !Task.isCancelled else { return found }
-            for asset in await reader.assets(takenIn: window)
-            where seen.insert(asset.localIdentifier).inserted {
-                found.append(asset)
-            }
+            guard !Task.isCancelled else { break }
+            found += await reader.assets(takenIn: window)
         }
-        return found
+        return Array(found.uniqued(on: \.localIdentifier))
     }
 
     /// Hands the user the system's own picker for the shared subset, then
