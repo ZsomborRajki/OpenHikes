@@ -63,9 +63,7 @@ struct StorageSettings: View {
         #endif
         .task { await refreshUsage() }
         .task { await refreshPhotoBytes() }
-        // Again whenever the areas' files change, a repair under the open
-        // page included, and each time the page comes back.
-        .task(id: appModel?.offlineCountries.storedRevision) { await refreshCountryBytes() }
+        .measuringOfflineCountries(appModel?.offlineCountries) { countryBytes = $0 }
     }
 
     private var clearCacheSection: some View {
@@ -171,18 +169,6 @@ private extension StorageSettings {
     @concurrent
     static func photoByteCount(of files: [HikePhotoStore.PhotoFiles]) async -> Int64 {
         HikePhotoStore.shared.byteCount(of: files)
-    }
-
-    /// Nothing where there is no model to ask, which is a preview: a total
-    /// that waited on it would never be drawn. A measurement the files
-    /// changed under is dropped for the one the change starts — see
-    /// ``OfflineCountries/measureStoredBytes(_:)``.
-    func refreshCountryBytes() async {
-        guard let countries = appModel?.offlineCountries else {
-            countryBytes = 0
-            return
-        }
-        await countries.measureStoredBytes { countryBytes = $0 }
     }
 
     /// Both storage actions below report by re-measuring, never by assuming.
