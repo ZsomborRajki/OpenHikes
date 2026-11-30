@@ -62,6 +62,10 @@ import os
 /// beside one. What the two share is the shape they reach the pill in — see
 /// ``MapCaptionNotice``.
 nonisolated enum TrailPointNotice: Equatable, Sendable {
+    /// OpenStreetMap answered, and every place it named is one the trail
+    /// already holds. Not ``nothingHere``: that sends the hiker to another
+    /// area for places whose pins are on the screen.
+    case everythingHeld
     /// OpenStreetMap answered, and there is nothing here worth offering.
     case nothingHere
     /// OpenStreetMap could not be reached, or asked us to wait.
@@ -74,6 +78,12 @@ nonisolated enum TrailPointNotice: Equatable, Sendable {
             MapCaptionNotice(
                 text: String(localized: "Nothing mapped here — try another area"),
                 symbolName: "mappin.slash",
+                isWarning: false
+            )
+        case .everythingHeld:
+            MapCaptionNotice(
+                text: String(localized: "Every place mapped here is already on the trail"),
+                symbolName: "checkmark.circle",
                 isWarning: false
             )
         case .outage(let outage):
@@ -258,7 +268,10 @@ final class TrailPointFinder {
     }
 
     private enum Outcome {
-        case found([TrailPlace])
+        /// What is offered, and what the answer held of the kinds asked for
+        /// before the places already held were taken out — which is what
+        /// tells an empty area from one whose places are all on the trail.
+        case found([TrailPlace], answered: [TrailPlace])
         case refused(CuratedTrailOutage, standingIn: [TrailPlace])
         case cancelled
     }
@@ -278,7 +291,8 @@ final class TrailPointFinder {
         do {
             let found = try await source.places(near: area, showing: symbols).filter(wanted)
             return .found(
-                await TrailPointRanking.offered(from: found, along: route, in: area, excluding: placed)
+                await TrailPointRanking.offered(from: found, along: route, in: area, excluding: placed),
+                answered: found
             )
         } catch {
             guard let outage = CuratedTrailOutage(error) else { return .cancelled }
@@ -304,9 +318,9 @@ final class TrailPointFinder {
         switch outcome {
         case .cancelled:
             return
-        case .found(let found):
+        case let .found(found, answered):
             let places = found.filter(filter.admits)
-            notice = places.isEmpty ? .nothingHere : nil
+            notice = Self.notice(offering: places, answered: answered.contains(where: filter.admits))
             deliver?(places)
         case let .refused(outage, standingIn):
             Self.logger.info(
@@ -319,5 +333,13 @@ final class TrailPointFinder {
             notice = .outage(outage)
             deliver?(standingIn.filter(filter.admits))
         }
+    }
+
+    /// What a search that landed says: nothing when it offers places, and
+    /// when it offers none, whether the area is empty or only holds what the
+    /// trail already has.
+    private static func notice(offering places: [TrailPlace], answered: Bool) -> TrailPointNotice? {
+        guard places.isEmpty else { return nil }
+        return answered ? .everythingHeld : .nothingHere
     }
 }

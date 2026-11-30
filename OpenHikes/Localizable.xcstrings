@@ -29007,6 +29007,70 @@
         }
       }
     },
+    "Every place mapped here is already on the trail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder hier kartierte Ort ist bereits auf dem Weg"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los lugares cartografiados aquí ya están en el sendero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les lieux cartographiés ici sont déjà sur le sentier"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sva ovdje ucrtana mjesta već su na stazi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i luoghi mappati qui sono già sul sentiero"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke plaats die hier in kaart is gebracht, staat al op het pad"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie miejsca zaznaczone tu na mapie są już na szlaku"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toate locurile cartografiate aici sunt deja pe traseu"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все отмеченные здесь на карте места уже есть на тропе"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Усі позначені тут на карті місця вже є на стежці"
+          }
+        }
+      }
+    },
     "Everything that was cut off the route comes back." : {
       "localizations" : {
         "de" : {

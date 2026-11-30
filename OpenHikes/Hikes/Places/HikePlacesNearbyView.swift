@@ -291,6 +291,10 @@ private struct PlacesNearbyStatus: View {
                 systemImage: "mappin.slash",
                 description: Text("OpenStreetMap has nothing of these kinds here. Move the map to look somewhere else.")
             )
+        } else if isEmpty, finder.notice == .everythingHeld {
+            Label(TrailPointNotice.everythingHeld.caption.text, systemImage: "checkmark.circle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         } else if isEmpty, finder.searchableArea == nil {
             ContentUnavailableView(
                 "Zoom In to Search",
