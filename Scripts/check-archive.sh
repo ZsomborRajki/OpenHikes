@@ -73,15 +73,22 @@ repository_root="${OPENHIKES_REPOSITORY_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}
 project="$repository_root/OpenHikes.xcodeproj/project.pbxproj"
 fixture_folder="$repository_root/OpenHikes/SimulatedLocations"
 
-# The entries between `knownRegions = (` and `);`, unquoted, one per line.
-languages="$(awk '
-    /knownRegions = \(/ { inside = 1; next }
-    inside && /\);/ { exit }
-    inside {
-        gsub(/[[:space:],"]/, "")
-        if ($0 != "" && $0 != "en" && $0 != "Base") print
-    }
-' "$project" 2>/dev/null || true)"
+# The project object's `knownRegions`, read as the property list the project
+# file is, one entry per line. Parsing it by line once dropped any entry
+# sharing a line with `knownRegions = (`, and so passed an archive missing
+# that language; plutil reads the array however it is laid out.
+project_object="$(/usr/bin/plutil -extract rootObject raw -o - -- "$project" 2>/dev/null || true)"
+languages=""
+if [[ -n "$project_object" ]]; then
+    index=0
+    while region="$(/usr/bin/plutil -extract "objects.$project_object.knownRegions.$index" raw -o - -- "$project" 2>/dev/null)"; do
+        if [[ "$region" != "en" && "$region" != "Base" ]]; then
+            languages+="$region"$'\n'
+        fi
+        index=$((index + 1))
+    done
+fi
+languages="${languages%$'\n'}"
 if [[ -z "$languages" ]]; then
     echo "::error::Found no languages but English in $project's knownRegions, and this check of the archive's translations now proves nothing."
     exit 1
