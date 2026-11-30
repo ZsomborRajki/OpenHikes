@@ -300,6 +300,7 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         }
     }
 
+    @concurrent
     func thumbnail(
         for localIdentifier: String,
         maxPixelSize: Int
@@ -307,6 +308,7 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         nil
     }
 
+    @concurrent
     func imageData(for localIdentifier: String) async -> Data? {
         calls.withLock { $0.dataReads += 1 }
         if dataGateIdentifier == nil || dataGateIdentifier == localIdentifier { await dataGate?.wait() }

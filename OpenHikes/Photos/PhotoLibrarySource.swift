@@ -102,6 +102,7 @@ nonisolated struct StubPhotoLibrary: PhotoLibraryReading {
     }
     // swiftlint:enable async_without_await
 
+    @concurrent
     func thumbnail(
         for localIdentifier: String,
         maxPixelSize: Int
@@ -115,6 +116,7 @@ nonisolated struct StubPhotoLibrary: PhotoLibraryReading {
         }
     }
 
+    @concurrent
     func imageData(for localIdentifier: String) async -> Data? {
         await Self.render(localIdentifier)
     }

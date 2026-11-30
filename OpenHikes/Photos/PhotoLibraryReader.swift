@@ -99,6 +99,14 @@ protocol PhotoLibraryReading: Sendable {
     func presentLimitedLibraryPicker(from presenter: LimitedLibraryPresenter) async
 
     /// A square-ish image for the review grid, no larger than it draws.
+    ///
+    /// `@concurrent` on the requirement, because off the main actor is the
+    /// contract: the reader looks the asset up with a synchronous query
+    /// against the library's database before it asks for the image, the
+    /// caller is the main-actor ``PhotoDiscoveryController`` once a grid
+    /// cell, and under approachable concurrency a bare `nonisolated async`
+    /// function would run that query on the main thread as the grid scrolls.
+    @concurrent
     func thumbnail(
         for localIdentifier: String,
         maxPixelSize: Int
@@ -108,6 +116,9 @@ protocol PhotoLibraryReading: Sendable {
     ///
     /// The original rather than a re-encode: whatever the camera produced is
     /// what ``HikePhotoStore`` should store, down to the EXIF inside it.
+    ///
+    /// `@concurrent` for the reason ``thumbnail(for:maxPixelSize:)`` is.
+    @concurrent
     func imageData(for localIdentifier: String) async -> Data?
 }
 
@@ -174,6 +185,7 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
         await Self.fetchAssets(takenIn: window)
     }
 
+    @concurrent
     func thumbnail(
         for localIdentifier: String,
         maxPixelSize: Int
@@ -203,6 +215,7 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
         }
     }
 
+    @concurrent
     func imageData(for localIdentifier: String) async -> Data? {
         guard let asset = Self.asset(localIdentifier) else { return nil }
         let options = PHImageRequestOptions()
@@ -275,8 +288,12 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
         return assets
     }
 
+    /// A synchronous query against the library's database, so off the main
+    /// thread like ``fetchAssets(takenIn:)``: both image requests call it from
+    /// their `@concurrent` bodies.
     private static func asset(_ localIdentifier: String) -> PHAsset? {
-        PHAsset.fetchAssets(
+        assertOffMainThread("Photo library asset lookups must stay off the main thread")
+        return PHAsset.fetchAssets(
             withLocalIdentifiers: [localIdentifier],
             options: nil
         ).firstObject
