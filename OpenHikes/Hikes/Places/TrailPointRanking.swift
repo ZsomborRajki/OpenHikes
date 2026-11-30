@@ -136,12 +136,17 @@ nonisolated enum TrailPointRanking {
             .map(\.place)
     }
 
-    /// The `limit` places nearest one coordinate.
+    /// The `limit` places nearest one coordinate, nearest first.
     ///
     /// The fallback for a search made before anything has been drawn, which is
     /// a perfectly ordinary thing to do: marking the hut before drawing the
-    /// walk to it is the most useful order to work in.
-    private static func nearest(
+    /// walk to it is the most useful order to work in. It is also the one
+    /// order of a place search's other answers, the places kept on the device
+    /// (``TrailPointSourcing/cachedPlaces(near:limit:)``) and those of a kept
+    /// square (``PlaceSquareLibrary/keptPlaces(near:limit:)``), so that a
+    /// change to how places are ordered is made once and every answer orders
+    /// the same places alike.
+    static func nearest(
         _ places: [TrailPlace],
         to center: CLLocationCoordinate2D,
         limit: Int

@@ -176,16 +176,12 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     func keptPlaces(near area: CommunitySearchArea, limit: Int) async -> [TrailPlace] {
         let names = Self.recordNames(covering: CuratedTrailQuery.searchBoxes(for: area))
         guard limit > 0, names.count <= Self.maximumSquaresPerSearch else { return [] }
-        let center = area.coordinate
         // By where the pin stands, as the store's places are: see
         // ``CommunitySearchArea/contains(_:)``.
         let inArea = Self.places(in: kept(names).values, showing: Set(TrailPlaceSymbol.allCases)) { pin, _ in
             area.contains(pin)
         }
-        return inArea
-            .map { (place: $0, distance: RouteGeometry.distanceMeters(from: center, to: $0.clCoordinate)) }
-            .min(count: limit) { $0.distance < $1.distance }
-            .map(\.place)
+        return TrailPointRanking.nearest(inArea, to: area.coordinate, limit: limit)
     }
 }
 

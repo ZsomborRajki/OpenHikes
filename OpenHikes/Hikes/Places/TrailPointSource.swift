@@ -41,7 +41,6 @@
 //  store is a value over a directory, like ``CuratedTrailStore``.
 //
 
-import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
@@ -203,10 +202,6 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
         around center: CLLocationCoordinate2D,
         limit: Int
     ) -> [TrailPlace] {
-        (kept + stored)
-            .oneOfEachElement()
-            .map { (place: $0, distance: RouteGeometry.distanceMeters(from: center, to: $0.clCoordinate)) }
-            .min(count: limit) { $0.distance < $1.distance }
-            .map(\.place)
+        TrailPointRanking.nearest((kept + stored).oneOfEachElement(), to: center, limit: limit)
     }
 }
