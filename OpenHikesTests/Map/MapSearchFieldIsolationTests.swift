@@ -120,12 +120,30 @@ struct MapSearchFieldIsolationTests {
         window.rootViewController = nil
     }
 
+    /// Lays the hosted window out from here, on every look at a condition, as
+    /// `HikeTitleEditorIsolationTests` does with its field.
+    ///
+    /// Left to UIKit's own passes, this window ran every body but, on some
+    /// passes, no `onChange` action at all: the list drew "König" and the
+    /// field's body ran with it, but the field's `onChange` never fired, and
+    /// the completer was still at "Köni" five seconds later, so the test
+    /// failed on most runs. A bare `Text` with an `onChange` of its own beside
+    /// the field lost exactly the same keystrokes, and typing through the
+    /// `UITextField` instead of writing the text lost them too, so it is how
+    /// the window is hosted, not the field. Laid out from here, every action
+    /// runs.
+    private func layOut(_ window: UIWindow) {
+        window.rootViewController?.view.setNeedsLayout()
+        window.layoutIfNeeded()
+    }
+
     /// Types each keystroke and waits until the list has drawn it.
-    private func type(into parts: SearchParts) async {
+    private func type(into parts: SearchParts, in window: UIWindow) async {
         for text in Self.keystrokes {
             parts.presentation.searchText = text
             await settleDelegateHop(until: "the list to draw \"\(text)\"") {
-                parts.list.queries.last == text
+                layOut(window)
+                return parts.list.queries.last == text
             }
         }
     }
@@ -139,10 +157,15 @@ struct MapSearchFieldIsolationTests {
         let sheetBefore = parts.sheetPasses.count
         #expect(sheetBefore > 0, "precondition: the probe rendered at all")
 
-        await type(into: parts)
+        await type(into: parts, in: window)
         await settleDelegateHop(until: "the field to hand the last keystroke to the completer") {
-            parts.recorder.fragmentsAsked.last == Self.keystrokes.last
+            layOut(window)
+            return parts.recorder.fragmentsAsked.last == Self.keystrokes.last
         }
+        #expect(
+            parts.recorder.fragmentsAsked == Self.keystrokes,
+            "every keystroke reaches the completer, none of them dropped on the way"
+        )
 
         #expect(
             parts.sheetPasses.count == sheetBefore,
@@ -161,7 +184,7 @@ struct MapSearchFieldIsolationTests {
         await settleDelegateHop(until: "the probe to render") { !parts.list.queries.isEmpty }
         let sheetBefore = parts.sheetPasses.count
 
-        await type(into: parts)
+        await type(into: parts, in: window)
 
         #expect(
             parts.sheetPasses.count >= sheetBefore + Self.keystrokes.count,
