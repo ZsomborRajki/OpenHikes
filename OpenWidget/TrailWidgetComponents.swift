@@ -206,7 +206,7 @@ struct TrailWidgetProgressBar: View {
                     )
                 Capsule()
                     .fill(tint)
-                    .frame(width: proxy.size.width * min(1, max(0, fraction)))
+                    .frame(width: proxy.size.width * fraction.clamped(to: 0...1))
             }
         }
         .frame(height: Metrics.height)

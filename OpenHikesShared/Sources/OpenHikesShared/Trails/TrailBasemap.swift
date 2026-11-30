@@ -272,8 +272,10 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
             originX: Mercator.wrappedUnitX(midX - newWidth / 2),
             // Latitude doesn't wrap: a trail near the top or bottom of the
             // projection gets a shifted window rather than one running off
-            // the edge of the world.
-            originY: min(max(midY - newHeight / 2, 0), 1 - newHeight),
+            // the edge of the world. `newHeight` is at most 1, so the top is
+            // never below 0, and the `max` keeps a NaN height, which a NaN
+            // padding would give, from building a range that traps.
+            originY: (midY - newHeight / 2).clamped(to: 0...max(0, 1 - newHeight)),
             width: newWidth,
             height: newHeight
         )

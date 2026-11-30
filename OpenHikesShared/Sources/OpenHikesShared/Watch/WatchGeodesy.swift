@@ -56,7 +56,7 @@ public enum WatchGeodesy {
         let longitudeTerm = sin(longitudeDelta / 2)
         let haversine = latitudeTerm * latitudeTerm
             + cos(startRadians) * cos(endRadians) * longitudeTerm * longitudeTerm
-        let bounded = min(max(haversine, 0), 1)
+        let bounded = haversine.clamped(to: 0...1)
         return 2 * earthRadiusMeters * atan2(sqrt(bounded), sqrt(1 - bounded))
     }
 
@@ -141,7 +141,7 @@ public enum WatchGeodesy {
         let dy = end.y - start.y
         let lengthSquared = dx * dx + dy * dy
         let fraction = lengthSquared > 0
-            ? min(max(-(start.x * dx + start.y * dy) / lengthSquared, 0), 1)
+            ? (-(start.x * dx + start.y * dy) / lengthSquared).clamped(to: 0...1)
             : 0
         return SegmentProjection(
             fraction: fraction,

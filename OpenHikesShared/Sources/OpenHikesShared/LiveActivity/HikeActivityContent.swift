@@ -236,7 +236,7 @@ public extension HikeActivityAttributes {
               let routeDistanceMeters,
               routeDistanceMeters > 0
         else { return nil }
-        return min(1, max(0, state.distanceMeters / routeDistanceMeters))
+        return (state.distanceMeters / routeDistanceMeters).clamped(to: 0...1)
     }
 
     /// Distance left to the end of the followed trail, or `nil` on the same
