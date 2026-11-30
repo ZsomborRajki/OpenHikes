@@ -93,7 +93,7 @@ final class TrailWalkSession {
     @ObservationIgnored private(set) var walkedProfile: RouteProfile?
     /// The looks at the walked line — see ``WalkedLineLooks``.
     @ObservationIgnored var lineLooks = WalkedLineLooks()
-    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored let context: ModelContext
     @ObservationIgnored private let tracker: BackgroundTrailTracker?
     @ObservationIgnored let clock: @Sendable () -> Date
     /// The recorder's answer to "which hike is the active draft", which no
@@ -157,6 +157,9 @@ final class TrailWalkSession {
     @ObservationIgnored private var endedHikeIDs: Set<UUID> = []
     /// The walk a matched fix has proposed and movement not yet confirmed.
     @ObservationIgnored private var pendingStart: ProposedWalk?
+    /// The launch's restore, while a read it needed threw — see
+    /// ``settleOwedLaunchRestore()``.
+    @ObservationIgnored var owedLaunchRestore: OwedLaunchRestore?
 
     /// - Parameters:
     ///   - context: where the sidecar column and the finished rows are
@@ -281,13 +284,14 @@ final class TrailWalkSession {
     ) -> Bool {
         let now = clock()
         let matchedAt = timestamp ?? now
+        let settled = settleOwedLaunchRestore()
         discardWalkIfHikeGone()
         endIfRouteChanged(knowing: revision.map { (hike.id, $0) })
         // Asked of the clock rather than of the fix: whether anything has been
         // seen for six hours is a question about now, and a walk must not
         // outlive its bound because the fix that closed it was taken early.
         endIfAbandoned(at: now)
-        if record == nil {
+        if settled, record == nil {
             proposeOrConfirmStart(hike: hike, profile: profile, revision: revision, distance: distance, at: matchedAt)
         }
         if record?.hikeID == hike.id { walkedProfile = profile }
@@ -309,10 +313,13 @@ final class TrailWalkSession {
     @discardableResult func recordBackgroundMatch(
         hikeID: UUID, distance: Double, accuracy: Double, at timestamp: Date, revision: String? = nil
     ) -> Bool {
+        let settled = settleOwedLaunchRestore()
         discardWalkIfHikeGone()
         endIfRouteChanged(knowing: revision.map { (hikeID, $0) })
         endIfAbandoned(at: clock())
-        if record == nil { advancePendingStart(hikeID: hikeID, distance: distance, at: timestamp, along: revision) }
+        if settled, record == nil {
+            advancePendingStart(hikeID: hikeID, distance: distance, at: timestamp, along: revision)
+        }
         return recordMatch(hikeID: hikeID, distance: distance, accuracy: accuracy, at: timestamp)
     }
 
@@ -664,7 +671,8 @@ final class TrailWalkSession {
     /// rule and for why a fetch that fails closes nothing. The walked hike's
     /// own fetch keeps the same promise: one that throws leaves the sidecar
     /// as it was found, and only a fetch that answered with no hike clears
-    /// the walk.
+    /// the walk. Either read that throws leaves the restore owed, and nothing
+    /// starts a walk until it is settled — see ``settleOwedLaunchRestore()``.
     ///
     /// Called from the model's own init rather than from the root view's
     /// launch task, unlike the other sweeps: a background relaunch never
@@ -679,18 +687,21 @@ final class TrailWalkSession {
         fetchingHike override: ((UUID) throws -> Hike?)? = nil
     ) {
         let now = launch ?? clock()
-        let fetch = override ?? fetchHike
+        let fetch = override ?? fetchWalkedHike
+        owedLaunchRestore = nil
         switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: {
             try context.fetch(FetchDescriptor<HikeLocalState>())
         }) {
-        case .absent, .unreadable:
+        case .absent:
             return
+        case .unreadable:
+            owedLaunchRestore = OwedLaunchRestore(fetchingHike: override)
         case let .abandon(state, stale):
-            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state, fetch: fetch) else { return }
+            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state, fetch: fetch, owing: override) else { return }
             restore(stale, hike: hike)
             finish(reason: .abandoned, at: now)
         case let .resume(state, open):
-            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state, fetch: fetch) else { return }
+            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state, fetch: fetch, owing: override) else { return }
             adopt(open, hike: hike)
             tracker?.walkDidStart(hikeID: hike.id)
             // Edited on the other device while this one was not running, so
@@ -700,10 +711,6 @@ final class TrailWalkSession {
             // takes it down.
             checkWalkedLine(at: now)
         }
-    }
-
-    private func fetchHike(_ id: UUID) throws -> Hike? {
-        try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
     }
 
     private static func payload(
@@ -774,6 +781,7 @@ extension TrailWalkSession {
     ///   takes it. `nil` asks the hike.
     @discardableResult func start(hike: Hike, profile: RouteProfile, revision: String? = nil) -> Bool {
         let now = clock()
+        guard settleOwedLaunchRestore() else { return false }
         discardWalkIfHikeGone()
         endIfAbandoned(at: now)
         endIfRouteChanged(knowing: revision.map { (hike.id, $0) })
@@ -971,7 +979,9 @@ private extension TrailWalkSession {
         persistenceFailures = 0
         return true
     }
+}
 
+extension TrailWalkSession {
     /// - Returns: whether the store accepted it. Every caller reads the
     ///   answer: a walk's phase is not a phase until the sidecar holds it,
     ///   and a walk that ends is the one commit with nothing behind it to try
@@ -1071,24 +1081,5 @@ private extension TrailWalkSession {
                 ?? walk.coverage.furthestDistanceMeters,
             on: walk.phaseChangedAt
         )
-    }
-}
-
-// MARK: - Launch
-
-extension TrailWalkSession {
-    /// Clears a walk whose hike is no longer in the store, on either branch
-    /// of the restore: a hike deleted on the hiker's other device takes the
-    /// mirrored row and cannot touch this sidecar, so the column outlives it.
-    ///
-    /// Left uncleared it is picked again at every launch — it is the newest
-    /// open walk, and ``OpenHikesModel/openWalkAtLaunch(now:fetchingLocalStates:)``
-    /// returns exactly one — so a genuine open walk on another hike is never
-    /// adopted. The row itself is not deleted here:
-    /// ``OpenHikesModel/reclaimOrphanedLocalStates(in:)`` owns that, and this
-    /// runs in background relaunches where no sweep ever gets to.
-    func clearOrphanedWalk(on state: HikeLocalState) {
-        state.walkInProgress = nil
-        save(reason: "clearing an orphaned walk")
     }
 }

@@ -121,4 +121,59 @@ struct LaunchWalkRestoreFailureTests {
         #expect(session.walkedHikeID == nil)
         #expect(hike.walkInProgress == nil, "a walk whose hike is gone is cleared")
     }
+
+    /// A walk left as found is still the hiker's, so nothing starts a walk
+    /// over it until the restore can read its hike: not Start on the same
+    /// hike, which would write a fresh record over the saved progress, not
+    /// Start on another, which would open a second walk for the next launch
+    /// to choose between, and not matched fixes. Once the read answers, the
+    /// first of them takes the saved walk up instead.
+    @Test(
+        "nothing starts a walk over one whose hike could not be read",
+        arguments: [false, true]
+    )
+    func owedRestoreHoldsEveryStart(stale: Bool) throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, route: Fixture.outAndBackRoute)
+        let age = stale ? TrailWalkPolicy.staleAtLaunchAfter * 2 : 3600
+        hike.walkInProgress = TrailWalkRecord(
+            hikeID: hike.id,
+            routeDistanceMeters: hike.distanceMeters,
+            startedAt: Self.fixedNow.addingTimeInterval(-age)
+        )
+        let before = hike.walkInProgress
+        let other = Fixture.hike(in: context, title: "Other", route: Fixture.outAndBackRoute)
+        let profile = RouteProfile(route: hike.route)
+        let otherProfile = RouteProfile(route: other.route)
+        let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
+        var readable = false
+        session.restoreAtLaunch(fetchingHike: { id in
+            guard readable else { throw SidecarFetchFailure() }
+            return try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
+        })
+
+        #expect(!session.start(hike: hike, profile: profile), "Start on the same hike is refused")
+        #expect(!session.start(hike: other, profile: otherProfile), "so is Start on another")
+        for point in profile.distances.indices.prefix(4) {
+            session.recordForegroundMatch(
+                hike: other, profile: otherProfile, distance: otherProfile.distances[point], accuracy: 5
+            )
+        }
+        #expect(session.walkedHikeID == nil, "and matched fixes start nothing")
+        #expect(hike.walkInProgress == before, "the saved walk is untouched")
+        #expect(other.walkInProgress == nil, "and no second walk was opened")
+
+        readable = true
+        let started = session.start(hike: other, profile: otherProfile)
+        if stale {
+            #expect(hike.walkInProgress == nil, "the settled restore closes a stale walk first")
+            #expect(started, "and then the walk asked for starts")
+            #expect(other.walkInProgress?.hikeID == other.id)
+        } else {
+            #expect(!started, "a recent walk is taken up instead of the one asked for")
+            #expect(session.walkedHikeID == hike.id)
+            #expect(hike.walkInProgress == before)
+            #expect(other.walkInProgress == nil)
+        }
+    }
 }
