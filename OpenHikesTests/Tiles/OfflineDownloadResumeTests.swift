@@ -433,6 +433,97 @@ struct OfflineDownloadResumeTests {
     }
 }
 
+// MARK: - What a resumed run that fails says
+
+// An extension so the suite's body stays inside `type_body_length`.
+extension OfflineDownloadResumeTests {
+    /// The bar counts the whole map, the tiles a previous run kept included,
+    /// so the message a failed resume ends on has to count them too. Measured
+    /// against the gap, a map three-quarters on disk said "Saved 500 of
+    /// 1,000 tiles".
+    @Test("a resumed run that fails reports the figures its bar showed")
+    func aFailedResumeCountsTheEarlierTiles() async throws {
+        let (completed, total, message) = try await failedResume(landing: Self.batchSize)
+        #expect(
+            message == String(localized: "Saved \(completed) of \(total) tiles. Try again to finish the download."),
+            "the message's counts are the bar's last ones"
+        )
+    }
+
+    /// And one that fails before its first new tile still has the earlier
+    /// run's on disk, so it does not say it saved none.
+    @Test("a resumed run that saves nothing new does not say it saved nothing")
+    func aResumeThatSavesNothingNewCountsTheEarlierTiles() async throws {
+        let (completed, total, message) = try await failedResume(landing: 0)
+        #expect(
+            message == String(localized: "Saved \(completed) of \(total) tiles. Try again to finish the download.")
+        )
+    }
+
+    /// Stops a first run after its first batch claim, then resumes it with a
+    /// transport that lets `landing` tiles land and fails the rest. Returns
+    /// the bar's last figures and the message the resumed run failed with.
+    private func failedResume(landing: Int) async throws -> (completed: Int, total: Int, message: String) {
+        let sandbox = try StoreSandbox()
+        let id = try seedHike(in: sandbox)
+
+        let alreadySaved = try await sandbox.withStore { context in
+            let started = try #require(
+                try context.fetch(
+                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
+                ).first
+            )
+            let saves = SavesThenStalls(limit: Self.batchSize * 2)
+            let signal = BatchSignal()
+            let downloader = downloader(saveTile: { _, _ in await saves.save() })
+            downloader.start(
+                route: started.route,
+                source: Self.source,
+                claim: claim(for: started, signalling: signal)
+            )
+            await downloader.waitForPlanning()
+            await signal.firstClaim()
+            downloader.cancel()
+            await saves.release()
+            await downloader.waitForCurrentRun()
+            return signal.claims.reduce(into: Set<String>()) { keys, record in
+                keys.formUnion(record.savedTileKeys)
+            }.count
+        }
+        #expect(alreadySaved > 0, "precondition: the first run kept something")
+
+        return try await sandbox.withStore { context in
+            let resumed = try #require(
+                try context.fetch(
+                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
+                ).first
+            )
+            let saves = SavesThenFails(limit: landing)
+            let downloader = downloader(saveTile: { _, _ in await saves.save() })
+            downloader.start(
+                route: resumed.route,
+                source: Self.source,
+                alreadySaved: OfflineTileDownloader.resumableKeys(
+                    from: resumed.offlineDownloads,
+                    source: Self.source
+                ),
+                claim: claim(for: resumed)
+            )
+            await downloader.waitForCurrentRun()
+            #expect(
+                downloader.completed == alreadySaved + landing,
+                "precondition: the bar counts the earlier run's tiles and this run's"
+            )
+            #expect(downloader.total > downloader.completed, "precondition: the resumed run did not finish")
+            guard case .failed(let message) = downloader.phase else {
+                Issue.record("the resumed run should have failed, not ended \(downloader.phase)")
+                return (downloader.completed, downloader.total, "")
+            }
+            return (downloader.completed, downloader.total, message)
+        }
+    }
+}
+
 private extension OfflineDownloadResumeTests {
     /// Lets a fixed number of tiles land and then blocks until `release()`, so
     /// a run can be caught in the middle rather than raced.
@@ -488,6 +579,20 @@ private extension OfflineDownloadResumeTests {
             released = true
             for continuation in parked { continuation.resume() }
             parked = []
+        }
+    }
+
+    /// Lets a fixed number of tiles land and fails every one after, as a
+    /// connection lost partway through a run does.
+    actor SavesThenFails {
+        private var attempted = 0
+        private let limit: Int
+
+        init(limit: Int) { self.limit = limit }
+
+        func save() -> Bool {
+            attempted += 1
+            return attempted <= limit
         }
     }
 }
