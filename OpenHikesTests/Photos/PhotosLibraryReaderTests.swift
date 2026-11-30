@@ -56,6 +56,10 @@ struct PhotosLibraryReaderTests {
     /// app, `requestAuthorization(for:)` or not, and leaves it over the host
     /// app for the rest of the run. That is why `Scripts/sim-pool.sh acquire`
     /// and CI grant the photo library before these run.
+    ///
+    /// The suite is main-actor isolated, and the lookup asserts it is off the
+    /// main thread, so these also hold both requests to their `@concurrent`
+    /// contract: called on the caller's executor, they would trap.
     @Test("a thumbnail for an identifier the library does not have is nil")
     func aThumbnailForAnUnknownIdentifierIsNil() async {
         let reader = PhotosLibraryReader()

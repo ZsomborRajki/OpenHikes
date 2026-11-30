@@ -39,6 +39,7 @@ struct PhotoDiscoveryThumbnailTests {
             self.held = held
         }
 
+        @concurrent
         func thumbnail(for localIdentifier: String, maxPixelSize: Int) async -> LoadedPhotoImage? {
             if localIdentifier == held { await gate.wait() }
             return pictures[localIdentifier]
@@ -50,6 +51,7 @@ struct PhotoDiscoveryThumbnailTests {
         func assets(takenIn window: ClosedRange<Date>) async -> [PhotoLibraryAsset] { [] }
         @MainActor
         func presentLimitedLibraryPicker(from _: LimitedLibraryPresenter) async { /* no screen to present on */ }
+        @concurrent
         func imageData(for localIdentifier: String) async -> Data? { nil }
         // swiftlint:enable async_without_await
     }
