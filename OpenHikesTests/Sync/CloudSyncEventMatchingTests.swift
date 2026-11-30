@@ -137,11 +137,11 @@ struct CloudSyncEventMatchingTests {
         #expect(coordinator.status.lastSyncedAt != nil)
     }
 
-    /// The observer is attached after the container is built, so the setup a
-    /// launch opens with can already be under way: its end arrives with no
-    /// beginning on record. Over a row at rest, it is a round of its own.
-    @Test("an end whose beginning was never heard settles a resting row by itself")
-    func anUnheardBeginningAtRest() throws {
+    /// An end with no beginning on record that began after the last round
+    /// ended is a later attempt whose beginning went unheard: over a row at
+    /// rest, it is a round of its own, as its beginning would have made it.
+    @Test("an end whose beginning was never heard, begun after the last round, settles the row by itself")
+    func anUnheardLaterAttempt() throws {
         let coordinator = try Self.coordinator()
         let refused = MirroringEvent(.export)
         coordinator.apply(refused.began)
@@ -151,6 +151,27 @@ struct CloudSyncEventMatchingTests {
 
         #expect(coordinator.status.activity == .idle, "a later attempt clears the last failure")
         #expect(coordinator.status.lastSyncedAt != nil)
+    }
+
+    /// The observer is attached after the container is built, so an import
+    /// a launch opens with can already be under way. An export that begins
+    /// and fails while it runs ends a round before the import does, and the
+    /// import's end, with no beginning on record, then finds nothing in
+    /// flight. It ran beside the failed round, so its success joins that
+    /// round rather than clearing what it raised.
+    @Test("an end whose beginning was never heard, begun before the last round ended, keeps its failure")
+    func anUnheardEarlierEventJoinsTheLastRound() throws {
+        let coordinator = try Self.coordinator()
+        let earlierImport = MirroringEvent(.import, startDate: .now.addingTimeInterval(-60))
+        let refused = MirroringEvent(.export)
+        let refusal = CKError(.permissionFailure)
+        coordinator.apply(refused.began)
+        coordinator.apply(refused.ended(error: refusal))
+
+        coordinator.apply(earlierImport.ended())
+
+        #expect(coordinator.status.activity == .failed(CloudSyncOutcome.reason(for: refusal)))
+        #expect(coordinator.status.lastSyncedAt != nil, "the import did sync")
     }
 
     /// And while events are in flight, it joins them rather than closing
@@ -190,20 +211,23 @@ struct CloudSyncEventMatchingTests {
 }
 
 /// One mirroring event, as the observer hands over its two posts: as it
-/// begins, and with an end date as it ends, both under one identifier.
+/// begins, and with an end date as it ends, both under one identifier and
+/// carrying one start date, which is when the event is built unless a case
+/// says otherwise.
 private struct MirroringEvent {
-    let id = UUID()
+    let pass: CloudSyncPass
     let type: NSPersistentCloudKitContainer.EventType
 
-    init(_ type: NSPersistentCloudKitContainer.EventType) {
+    init(_ type: NSPersistentCloudKitContainer.EventType, startDate: Date = .now) {
+        pass = CloudSyncPass(id: UUID(), startDate: startDate)
         self.type = type
     }
 
     var began: CloudSyncEvent {
-        CloudSyncEvent(id: id, outcome: CloudSyncOutcome(type: type, hasEnded: false, error: nil))
+        CloudSyncEvent(pass: pass, outcome: CloudSyncOutcome(type: type, hasEnded: false, error: nil))
     }
 
     func ended(error: (any Error)? = nil) -> CloudSyncEvent {
-        CloudSyncEvent(id: id, outcome: CloudSyncOutcome(type: type, hasEnded: true, error: error))
+        CloudSyncEvent(pass: pass, outcome: CloudSyncOutcome(type: type, hasEnded: true, error: error))
     }
 }

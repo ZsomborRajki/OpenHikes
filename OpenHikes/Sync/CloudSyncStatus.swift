@@ -107,6 +107,16 @@ final class CloudSyncStatus {
     /// for every event it begins is assumed, not watched (``CloudSyncEvent``).
     private var eventsInFlight: Set<UUID> = []
 
+    /// When the last round ended: `nil` before the first, and once
+    /// ``paused()`` or ``disabled()`` has forgotten one.
+    ///
+    /// What places an end with no beginning on record (``end(_:raising:)``).
+    /// It is stamped as the end is heard, a moment after mirroring posted
+    /// it, so an event that began in that moment is taken for one that ran
+    /// beside the round: the mistake that keeps a failure rather than the
+    /// one that loses it.
+    private var lastRoundEndedAt: Date?
+
     /// The worst thing the round under way has raised, or the last round,
     /// once it is over.
     ///
@@ -205,9 +215,9 @@ final class CloudSyncStatus {
     /// raised, rather than its end doing so, which is what lets a failure
     /// outlive the round that raised it while still being cleared by the next
     /// attempt.
-    func began(_ event: UUID) {
+    func began(_ pass: CloudSyncPass) {
         if eventsInFlight.isEmpty { roundProblem = nil }
-        eventsInFlight.insert(event)
+        eventsInFlight.insert(pass.id)
         activity = .working
     }
 
@@ -220,29 +230,34 @@ final class CloudSyncStatus {
     ///   import or export put it. The time is this pass's own, so it is
     ///   stamped whatever else its round raised; the row shows it once
     ///   nothing in the round is left to say otherwise.
-    func finished(_ event: UUID, stampingSync: Bool = true) {
+    func finished(_ pass: CloudSyncPass, stampingSync: Bool = true) {
         if stampingSync { lastSyncedAt = .now }
-        end(event, raising: nil)
+        end(pass, raising: nil)
     }
 
     /// Ends a pass on a failure waiting will not fix. It claims no sync time.
-    func failed(_ event: UUID, reason: String) {
-        end(event, raising: .permanent(reason))
+    func failed(_ pass: CloudSyncPass, reason: String) {
+        end(pass, raising: .permanent(reason))
     }
 
     /// Ends a pass on a transient failure: nothing was transferred, and
     /// mirroring will try again without being asked.
-    func retrying(_ event: UUID) {
-        end(event, raising: .transient)
+    func retrying(_ pass: CloudSyncPass) {
+        end(pass, raising: .transient)
     }
 
-    /// Ends `event`, and settles the row if it was the last of its round.
+    /// Ends `pass`, and settles the row if it was the last of its round.
     ///
     /// An end with no beginning on record, from an event already under way
-    /// when the observer was attached or one ``paused()`` forgot, joins the
-    /// round in flight, or is a round of its own when there is none.
-    private func end(_ event: UUID, raising problem: RoundProblem?) {
-        if eventsInFlight.remove(event) == nil, eventsInFlight.isEmpty {
+    /// when the observer was attached or one ``paused()`` forgot, is placed
+    /// by when it began. With a round in flight, it joins that round. With
+    /// none, one that began before the last round ended ran beside that
+    /// round and joins it, so its success cannot clear a failure the round
+    /// raised. One that began after it, or with no round before it, is a
+    /// later attempt whose beginning went unheard, and a round of its own.
+    private func end(_ pass: CloudSyncPass, raising problem: RoundProblem?) {
+        let wasHeard = eventsInFlight.remove(pass.id) != nil
+        if !wasHeard, eventsInFlight.isEmpty, !ranBesideTheLastRound(pass) {
             roundProblem = nil
         }
         switch problem {
@@ -251,11 +266,17 @@ final class CloudSyncStatus {
         case nil: break
         }
         guard eventsInFlight.isEmpty else { return }
+        lastRoundEndedAt = .now
         switch roundProblem {
         case nil: activity = .idle
         case .transient: activity = .retrying
         case .permanent(let reason): activity = .failed(reason)
         }
+    }
+
+    private func ranBesideTheLastRound(_ pass: CloudSyncPass) -> Bool {
+        guard let lastRoundEndedAt else { return false }
+        return pass.startDate < lastRoundEndedAt
     }
 
     /// There is a usable account, mirroring is set up, and no event has
@@ -293,5 +314,6 @@ final class CloudSyncStatus {
     private func forgetRound() {
         eventsInFlight.removeAll()
         roundProblem = nil
+        lastRoundEndedAt = nil
     }
 }

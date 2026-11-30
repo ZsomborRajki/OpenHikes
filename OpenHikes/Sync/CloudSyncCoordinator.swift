@@ -232,11 +232,11 @@ final class CloudSyncCoordinator {
     func apply(_ event: CloudSyncEvent) {
         switch event.outcome {
         case .began:
-            status.began(event.id)
+            status.began(event.pass)
         case .setUpFinished:
-            status.finished(event.id, stampingSync: false)
+            status.finished(event.pass, stampingSync: false)
         case .succeeded:
-            status.finished(event.id)
+            status.finished(event.pass)
         case .transientFailure(let reason):
             Self.logger.error(
                 "Transient iCloud mirroring error: \(reason, privacy: .public)"
@@ -245,10 +245,10 @@ final class CloudSyncCoordinator {
             // these itself, so a device in a tunnel is not a device with a
             // sync problem — but nothing was transferred either, so the pass
             // must not go idle and stamp a fresh "last synced" time.
-            status.retrying(event.id)
+            status.retrying(event.pass)
         case .failed(let reason):
             Self.logger.error("iCloud mirroring failed: \(reason, privacy: .public)")
-            status.failed(event.id, reason: reason)
+            status.failed(event.pass, reason: reason)
         }
     }
 

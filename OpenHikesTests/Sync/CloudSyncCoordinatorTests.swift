@@ -205,11 +205,11 @@ struct CloudSyncCoordinatorTests {
         let defaults = try Self.defaults()
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: true)
         coordinator.status.account = .available
-        let setup = UUID()
+        let setup = CloudSyncPass(id: UUID(), startDate: .now)
 
-        coordinator.apply(CloudSyncEvent(id: setup, outcome: .began))
+        coordinator.apply(CloudSyncEvent(pass: setup, outcome: .began))
         #expect(coordinator.status.activity == .working, "setting up shows as syncing")
-        coordinator.apply(CloudSyncEvent(id: setup, outcome: .setUpFinished))
+        coordinator.apply(CloudSyncEvent(pass: setup, outcome: .setUpFinished))
         #expect(coordinator.status.lastSyncedAt == nil)
         #expect(coordinator.status.activity == .idle)
 
@@ -295,8 +295,8 @@ private extension CloudSyncCoordinator {
     /// its two posts under one identifier. `CloudSyncEventMatchingTests` holds
     /// the events that overlap.
     func applyPass(ending outcome: CloudSyncOutcome) {
-        let event = UUID()
-        apply(CloudSyncEvent(id: event, outcome: .began))
-        apply(CloudSyncEvent(id: event, outcome: outcome))
+        let pass = CloudSyncPass(id: UUID(), startDate: .now)
+        apply(CloudSyncEvent(pass: pass, outcome: .began))
+        apply(CloudSyncEvent(pass: pass, outcome: outcome))
     }
 }
