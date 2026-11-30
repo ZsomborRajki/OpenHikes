@@ -1005,9 +1005,9 @@ nonisolated extension TileCache {
     /// that dropped every tile the map had cached in the milliseconds since
     /// launch, which are by definition the ones on screen. All of them were
     /// then re-read from disk at the moment the app is busiest, to answer with
-    /// the same images. ``memoryImage(forKey:)`` applies the same TTL lazily on
-    /// read, so an expired tile can't be served from memory either way; the
-    /// blanket eviction bought nothing and cost a stampede.
+    /// the same images. ``memoryImage(forKey:referenceDate:)`` applies the
+    /// same TTL lazily on read, so an expired tile can't be served from memory
+    /// either way; the blanket eviction bought nothing and cost a stampede.
     @discardableResult func removeExpiredTiles(referenceDate: Date = Date()) -> Int {
         assertOffMainThread(
             "removeExpiredTiles() enumerates and deletes tile files synchronously — call it off the main thread"
