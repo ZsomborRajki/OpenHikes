@@ -26,6 +26,8 @@
 # Exit status:
 #   0  at or above the floor
 #   1  under the floor, or the report has no such target
+#   2  usage error: no coverage report given, or no exclusion list at
+#      COVERAGE_EXCLUSIONS
 
 set -euo pipefail
 

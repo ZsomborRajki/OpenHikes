@@ -1969,26 +1969,26 @@ fi
 # it acts on the first token and never looks at the rest, so a typo rides along
 # with a valid option and the run still exits 0.
 run_script "lint rejects an unknown option after --help" "$lint" --help --not-a-real-option
-if expect_status 2 \
+if expect_status 64 \
     && expect_contains "$output" "unknown option '--not-a-real-option'" "the error" \
     && expect_absent "$calls" "swiftlint lint" "the recorded calls"; then
     pass
 fi
 
 run_script "lint rejects an unknown option after --fix" "$lint" --fix --not-a-real-option
-if expect_status 2 \
+if expect_status 64 \
     && expect_contains "$output" "unknown option '--not-a-real-option'" "the error" \
     && expect_absent "$calls" "swiftlint lint" "the recorded calls"; then
     pass
 fi
 
 run_script "lint rejects a trailing operand" "$lint" --fix Sources
-if expect_status 2 && expect_contains "$output" "unknown option 'Sources'" "the error"; then
+if expect_status 64 && expect_contains "$output" "unknown option 'Sources'" "the error"; then
     pass
 fi
 
 run_script "lint rejects a single unknown option" "$lint" --strict
-if expect_status 2 && expect_contains "$output" "unknown option '--strict'" "the error"; then
+if expect_status 64 && expect_contains "$output" "unknown option '--strict'" "the error"; then
     pass
 fi
 
@@ -2026,7 +2026,7 @@ if expect_status 1 \
 fi
 
 run_script "lint --pinned-version takes no --fix" "$lint" --pinned-version --fix
-if expect_status 2 && expect_absent "$calls" "swiftlint" "the recorded calls"; then
+if expect_status 64 && expect_absent "$calls" "swiftlint" "the recorded calls"; then
     pass
 fi
 

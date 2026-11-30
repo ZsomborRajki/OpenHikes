@@ -22,6 +22,7 @@
 # Exit status:
 #   0  the selection ran as pinned
 #   1  the suite count moved, or too few tests ran
+#   2  usage error: no test-results report given
 
 set -euo pipefail
 

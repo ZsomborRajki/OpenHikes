@@ -17,9 +17,14 @@
 # all of them.
 #
 # Exit status:
-#   0  clean
-#   2  SwiftLint ran and found violations
-#   1  SwiftLint could not run, or did not run against this configuration
+#   0   clean
+#   2   SwiftLint ran and found violations
+#   1   SwiftLint could not run, or did not run against this configuration
+#   64  the command line was wrong (EX_USAGE); nothing was linted
+#
+# A usage error has a status of its own rather than the 2 most of these
+# scripts give it, because here 2 means a dirty tree: a typo read as
+# violations sends the author to fix code that nothing checked.
 #
 # `Scripts/lint.sh --help` prints the options.
 #
@@ -44,6 +49,7 @@ Exit status:
   0   clean
   2   SwiftLint ran and found violations
   1   SwiftLint could not run, or did not run against this configuration
+  64  the command line was wrong; nothing was linted
 
 The Xcode build lints too, through SwiftLintBuildToolPlugin, but without
 --strict — so it only stops a build on a rule configured at error severity.
@@ -76,7 +82,7 @@ while [[ $# -gt 0 ]]; do
         *)
             echo "error: unknown option '$1'." >&2
             usage >&2
-            exit 2
+            exit 64
             ;;
     esac
 done
@@ -89,7 +95,7 @@ if [[ "$show_help" == true ]]; then
 fi
 if [[ "$print_pinned" == true && "$fix" == true ]]; then
     echo "error: --pinned-version prints the version and lints nothing; it takes no --fix." >&2
-    exit 2
+    exit 64
 fi
 
 # The SwiftLint the project pins: the version of SwiftLintPlugins, whose
