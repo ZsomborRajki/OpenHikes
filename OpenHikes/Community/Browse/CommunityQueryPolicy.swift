@@ -314,10 +314,9 @@ struct CommunityQueryPolicy {
     /// Returned raw so ``isWithinCeiling(_:)`` can tell "zoomed out past the
     /// ceiling" from "at the ceiling", which are different answers.
     static func visibleRadiusMeters(for region: MKCoordinateRegion) -> Double {
-        let metersPerDegree = RouteGeometry.metersPerDegreeLatitude
-        let latitudeMeters = region.span.latitudeDelta * metersPerDegree
-        let longitudeMeters = region.span.longitudeDelta * metersPerDegree
-            * cos(region.center.latitude * .pi / 180)
+        let latitudeMeters = region.span.latitudeDelta * RouteGeometry.metersPerDegreeLatitude
+        let longitudeMeters = region.span.longitudeDelta
+            * RouteGeometry.metersPerDegreeLongitude(atLatitude: region.center.latitude)
         return max(latitudeMeters, abs(longitudeMeters)) / 2
     }
 }

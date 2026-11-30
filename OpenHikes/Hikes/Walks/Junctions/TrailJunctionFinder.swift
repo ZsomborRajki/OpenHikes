@@ -342,8 +342,10 @@ nonisolated enum TrailJunctionFinder {
             within reach: Double
         ) -> [Int64] {
             let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
-            let longitudeReach = reach / (RouteGeometry.metersPerDegreeLatitude
-                * max(cos(start.latitude * .pi / 180), TrailJunctionFinder.minimumLongitudeScale))
+            let longitudeReach = reach / max(
+                RouteGeometry.metersPerDegreeLongitude(atLatitude: start.latitude),
+                TrailJunctionFinder.minimumLongitudeScale * RouteGeometry.metersPerDegreeLatitude
+            )
             // The leg's span the short way round, as every measure of it on
             // the line is taken: a walked leg across the antimeridian is a
             // few metres of ground, and the graph keeps the ways that cross

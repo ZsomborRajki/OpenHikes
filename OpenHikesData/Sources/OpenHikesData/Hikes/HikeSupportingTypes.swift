@@ -312,6 +312,14 @@ nonisolated public enum RouteGeometry {
     /// ground goes through ``distanceMeters(from:to:)`` instead.
     public static let metersPerDegreeLatitude: Double = 111_320
 
+    /// Ground metres in one degree of longitude at `latitude` (in degrees):
+    /// ``metersPerDegreeLatitude`` scaled by the latitude's cosine, so on the
+    /// same terms and for the same buffers. It reaches zero at a pole, so a
+    /// caller that divides by it keeps its own guard there.
+    public static func metersPerDegreeLongitude(atLatitude latitude: Double) -> Double {
+        metersPerDegreeLatitude * cos(latitude * .pi / 180)
+    }
+
     /// Great-circle distance without allocating Core Location objects per leg.
     public static func distanceMeters(
         from start: CLLocationCoordinate2D,

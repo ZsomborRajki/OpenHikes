@@ -174,9 +174,11 @@ nonisolated struct TileBoundingBox: Sendable {
     /// reach the whole way round, never overshoot into a second lap.
     func padded(byMeters meters: CLLocationDistance) -> Self {
         let latitudePadding = meters / RouteGeometry.metersPerDegreeLatitude
-        let midLatitudeRadians = (southLat + northLat) / 2 * .pi / 180
-        let cosClamped = max(cos(midLatitudeRadians), Self.minimumCosineLatitude)
-        let longitudePadding = meters / (cosClamped * RouteGeometry.metersPerDegreeLatitude)
+        let metersPerDegreeLongitude = max(
+            RouteGeometry.metersPerDegreeLongitude(atLatitude: (southLat + northLat) / 2),
+            Self.minimumCosineLatitude * RouteGeometry.metersPerDegreeLatitude
+        )
+        let longitudePadding = meters / metersPerDegreeLongitude
 
         return Self(
             // Clamped to the projection's own domain rather than to ±90: a box

@@ -12,6 +12,7 @@
 
 import CoreLocation
 import Foundation
+import OpenHikesData
 
 extension OfflineCountries {
     /// Every area to list: those offered, and those downloaded that no
@@ -213,7 +214,7 @@ nonisolated extension OfflineCountryManifest.Country {
         return nearest * Self.kilometersPerDegree
     }
 
-    private static let kilometersPerDegree = 111.32
+    private static let kilometersPerDegree = RouteGeometry.metersPerDegreeLatitude / 1000
 
     /// A difference of longitudes, brought between -180 and 180.
     private static func wrapped(_ longitude: Double) -> Double {

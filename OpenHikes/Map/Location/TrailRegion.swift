@@ -115,8 +115,7 @@ nonisolated struct TrailRegion: Equatable, Sendable {
             : min(abs(box.southLat), abs(box.northLat))
         let halfHeightMeters = (box.northLat - box.southLat) / 2 * RouteGeometry.metersPerDegreeLatitude
         let halfWidthMeters = box.lonSpan / 2
-            * RouteGeometry.metersPerDegreeLatitude
-            * cos(widestLatitude * .pi / 180)
+            * RouteGeometry.metersPerDegreeLongitude(atLatitude: widestLatitude)
 
         let radius = (halfHeightMeters * halfHeightMeters + halfWidthMeters * halfWidthMeters)
             .squareRoot() + slack

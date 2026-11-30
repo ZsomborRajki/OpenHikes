@@ -68,10 +68,9 @@ enum PlacesNearbyFrame {
         let bounds = MKCoordinateRegion(
             MKPolyline(coordinates: &coordinates, count: coordinates.count).boundingMapRect
         )
-        let metersPerDegree = RouteGeometry.metersPerDegreeLatitude
-        let latitudeMeters = bounds.span.latitudeDelta * metersPerDegree * padding
-        let longitudeMeters = bounds.span.longitudeDelta * metersPerDegree
-            * cos(bounds.center.latitude * .pi / 180) * padding
+        let latitudeMeters = bounds.span.latitudeDelta * RouteGeometry.metersPerDegreeLatitude * padding
+        let longitudeMeters = bounds.span.longitudeDelta
+            * RouteGeometry.metersPerDegreeLongitude(atLatitude: bounds.center.latitude) * padding
         return MKCoordinateRegion(
             center: bounds.center,
             latitudinalMeters: max(latitudeMeters, minimumSpanMeters),
