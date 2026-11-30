@@ -20,7 +20,7 @@ extension BackgroundTrailTracker {
 
     /// Puts the same payload the widget just received on the Lock Screen.
     ///
-    /// Hooked here rather than in ``publishLiveFix(hike:profile:match:)``
+    /// Hooked here rather than in ``publishLiveFix(hike:profile:match:line:walk:)``
     /// deliberately: this is the one funnel both feeds pass through, so a
     /// hiker who locks the phone and keeps walking on significant-change
     /// updates alone keeps an activity that is still telling the truth.
