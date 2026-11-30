@@ -34,6 +34,7 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import RealModule
 import SwiftData
 import SwiftUI
 import Synchronization
@@ -116,6 +117,11 @@ final class HikeDetailLineTests {
         )
     }
 
+    /// Follow off, which leaves the pin at the line's start once the screen
+    /// has built its profile: what most tests here wait on. With Follow on
+    /// the pin is the live location's, and these screens have no fix.
+    static let followOff: (Hike) -> Void = { $0.autoFollowEnabled = false }
+
     /// The ridge moved half a degree north.
     static let movedRoute = Fixture.ridgeRoute.map { point in
         var moved = point
@@ -146,7 +152,7 @@ final class HikeDetailLineTests {
         let id = UUID()
         let elsewhere = ModelContext(container)
         let length = RouteProfile(route: route).totalDistanceMeters
-        elsewhere.insert(Hike(title: "Long", distanceMeters: length, id: id, route: route))
+        elsewhere.insert(Hike(title: "Long", distanceMeters: length, id: id, route: route, autoFollowEnabled: false))
         try elsewhere.save()
         let descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
         return try #require(try container.mainContext.fetch(descriptor).first)
@@ -230,7 +236,11 @@ final class HikeDetailLineTests {
 
     @Test("the screen draws the line the store holds, from the read the map's readers share")
     func theScreenDrawsTheSharedRead() async throws {
-        let hike = Fixture.hike(in: container.mainContext, route: Array(Fixture.ridgeRoute.prefix(1)))
+        let hike = Fixture.hike(
+            in: container.mainContext,
+            route: Array(Fixture.ridgeRoute.prefix(1)),
+            configure: Self.followOff
+        )
         try container.mainContext.save()
         let moved = Self.movedRoute
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { stored in
@@ -255,7 +265,7 @@ final class HikeDetailLineTests {
     /// its profile, its matcher and its statistics again on the new line.
     @Test("a line another device saved while the screen is up is the line it builds on")
     func aLineSavedElsewhereRestartsTheScreen() async throws {
-        let hike = Fixture.hike(in: container.mainContext)
+        let hike = Fixture.hike(in: container.mainContext, configure: Self.followOff)
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         await select(hike)
         let window = try host(hike, withHikesList: true)
@@ -276,7 +286,7 @@ final class HikeDetailLineTests {
     /// line again it must point neither back at its hike.
     @Test("a screen whose hike the selection left leaves auto-save and the map's read to the selection")
     func aScreenTheSelectionLeftLeavesTheSelectionAlone() async throws {
-        let shown = Fixture.hike(in: container.mainContext, title: "Shown")
+        let shown = Fixture.hike(in: container.mainContext, title: "Shown", configure: Self.followOff)
         let imported = Fixture.hike(in: container.mainContext, title: "Imported", route: Fixture.loopRoute)
         try await RemoteChangeLog.save(container.mainContext, settling: shown)
         await select(shown)
@@ -296,6 +306,38 @@ final class HikeDetailLineTests {
 
         #expect(model.autoSaveController.currentHike?.id == imported.id, "auto-save stays with the map's hike")
         #expect(model.selectedLine.read(of: imported) === importedRead, "and the map keeps its read")
+    }
+
+    /// #1773: with Follow on, the pin is the live location's. Building the
+    /// line used to put it at the trailhead, where it read as the hiker's
+    /// position until an on-route fix took it away, and with no fix nothing
+    /// ever did.
+    @Test("a line that lands with Follow on and no fix leaves the map without a pin")
+    func aLineLandingWithFollowOnLeavesNoPin() async throws {
+        let hike = Fixture.hike(in: container.mainContext)
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        try #require(hike.autoFollowEnabled, "the premise: Follow is on")
+        // Somewhere off the line, so the screen's own placing shows.
+        let elsewhere = CLLocationCoordinate2D(latitude: 10, longitude: 10)
+        highlight.move(to: elsewhere)
+        await select(hike)
+
+        let window = try host(hike, withHikesList: false)
+        defer { Self.takeDown(window) }
+        await settleDelegateHop(until: "the screen has placed the pin for its line") {
+            self.highlight.coordinate?.latitude != elsewhere.latitude
+        }
+        #expect(highlight.coordinate == nil, "no pin at the trailhead with Follow on")
+
+        // The switch hands the pin back to the line, at its start.
+        hike.autoFollowEnabled = false
+        window.layoutIfNeeded()
+        await settleDelegateHop(until: "Follow off has put the pin on the line") { self.highlight.coordinate != nil }
+        let start = try #require(Fixture.ridgeRoute.first)
+        #expect(
+            start.latitude.isApproximatelyEqual(to: highlight.coordinate?.latitude ?? .nan, absoluteTolerance: 1e-9),
+            "at the line's start"
+        )
     }
 
     /// The screen open on a long line the main context has never read, with
