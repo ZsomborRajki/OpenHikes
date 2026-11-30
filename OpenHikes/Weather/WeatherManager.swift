@@ -560,10 +560,7 @@ final class WeatherManager {
             place.cityName = nil
         }
         places[key] = (source, place)
-        places.move(keys: CollectionOfOne(key), to: places.count)
-        if places.count > WeatherRequestState.trackedSubjectLimit {
-            places.removeFirst()
-        }
+        places.touch(key, keepingInFront: nil, limit: WeatherRequestState.trackedSubjectLimit)
         resolvedPlace = (source, place)
     }
 
@@ -853,10 +850,7 @@ final class WeatherManager {
     private func touchAlertWatch(for subject: WeatherSubject) -> WeatherAlertWatch {
         let watch = alertWatches[subject.key] ?? WeatherAlertWatch()
         alertWatches[subject.key] = watch
-        alertWatches.move(keys: CollectionOfOne(subject.key), to: alertWatches.count)
-        if alertWatches.count > WeatherRequestState.trackedSubjectLimit {
-            alertWatches.removeFirst()
-        }
+        alertWatches.touch(subject.key, keepingInFront: nil, limit: WeatherRequestState.trackedSubjectLimit)
         return watch
     }
 
@@ -908,18 +902,15 @@ final class WeatherManager {
         keeping inFrontKey: String? = nil
     ) {
         // The reading is stored where the subject already sits and the entry
-        // is *then* moved to the end of the recency order, which is what makes
-        // `removeFirst` drop the least recently read subject. A subject not
-        // cached before is appended by the subscript, so the move finds it
-        // already last and does nothing.
+        // is *then* moved to the end of the recency order, by the rule
+        // ``WeatherRequestState`` applies to the same subjects
+        // (`OrderedDictionary+Recency.swift`).
         cache[subject.key] = StoredWeatherReading(snapshot: snapshot, subject: subject)
-        cache.move(keys: CollectionOfOne(subject.key), to: cache.count)
-        if let inFrontKey, inFrontKey != subject.key, cache[inFrontKey] != nil {
-            cache.move(keys: CollectionOfOne(inFrontKey), to: cache.count)
-        }
-        if cache.count > WeatherRequestState.trackedSubjectLimit {
-            cache.removeFirst()
-        }
+        cache.touch(
+            subject.key,
+            keepingInFront: inFrontKey,
+            limit: WeatherRequestState.trackedSubjectLimit
+        )
     }
 
     /// Publishes a fixed reading instead of asking WeatherKit.

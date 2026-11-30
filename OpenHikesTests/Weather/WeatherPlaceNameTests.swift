@@ -174,6 +174,33 @@ extension WeatherPlaceNameTests {
         #expect(names.asked.count == 2)
         #expect(names.asked.last?.latitude == hildale.latitude)
     }
+
+    /// The places are remembered under the readings' limit, least recently
+    /// asked about first out. After one subject more than the limit, the
+    /// second is still known and the first has to be asked about again. The
+    /// second is revisited first, because asking about the first again
+    /// evicts it in turn.
+    @Test("the remembered places are bounded, oldest first out")
+    func theRememberedPlacesAreBounded() async {
+        let names = StubPlaceNames()
+        let manager = manager(names)
+        let trails = (0...WeatherRequestState.trackedSubjectLimit).map { trail(named: "Trail \($0)") }
+        for subject in trails {
+            focused(manager, on: subject)
+            await manager.resolvePlace()
+        }
+        #expect(names.asked.count == trails.count)
+
+        focused(manager, on: trails[1])
+        await manager.resolvePlace()
+        #expect(names.asked.count == trails.count, "the second subject is still remembered")
+        #expect(manager.cityName == "Berchtesgaden")
+
+        focused(manager, on: trails[0])
+        await manager.resolvePlace()
+        #expect(names.asked.count == trails.count + 1, "the first subject was evicted")
+        #expect(manager.cityName == "Berchtesgaden")
+    }
 }
 
 // MARK: - When it must not happen
