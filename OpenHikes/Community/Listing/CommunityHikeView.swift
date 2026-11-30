@@ -213,15 +213,6 @@ struct CommunityHikeView: View {
     @State private var isReporting = false
     @State private var isConfirmingBlock = false
     @State private var isConfirmingTakeDown = false
-    @State private var isTakingDown = false
-    @State private var takeDownFailure: CommunityFailure?
-    /// What was left over when a take-down unlisted the hike and then could
-    /// not delete the submission behind it.
-    ///
-    /// Its own state beside ``takeDownFailure`` because it is the opposite
-    /// claim: that one says nothing was removed, this one says the hike is
-    /// already gone for everybody.
-    @State private var unlistedCleanupFailure: CommunityFailure?
 
     var body: some View {
         ScrollView {
@@ -296,8 +287,10 @@ struct CommunityHikeView: View {
             behind it are deleted for good. This can’t be undone.
             """)
         }
-        .communityFailureAlert("Couldn’t take it down", failure: $takeDownFailure)
-        .unlistedHikeCleanupAlert(failure: $unlistedCleanupFailure)
+        // The visit's rather than the screen's — see
+        // ``CommunityPreviewSession/isTakingDown``.
+        .communityFailureAlert("Couldn’t take it down", failure: Bindable(session).takeDownFailure)
+        .unlistedHikeCleanupAlert(failure: Bindable(session).unlistedCleanupFailure)
         .onAppear {
             // `try?`, deliberately: this decides which button the screen
             // draws, and a store that cannot answer should offer *Save* and
@@ -426,7 +419,7 @@ private extension CommunityHikeView {
                 } label: {
                     Label("Take Down", systemImage: "trash")
                 }
-                .disabled(isTakingDown)
+                .disabled(session.isTakingDown)
                 .accessibilityHint("Unlists it for everybody and deletes the submission")
                 .accessibilityIdentifier("community-take-down-button")
             }
@@ -557,20 +550,20 @@ private extension CommunityHikeView {
     /// is gone the listing cannot be opened, and the transport tolerates the
     /// listing being gone, so a second try goes straight to the part that
     /// failed (#1800).
+    ///
+    /// What the transport answers is kept on the visit, not on this screen:
+    /// a turn of the phone mid-request draws the visit in another host, and
+    /// the warning has to reach that one.
     func takeDown() {
-        guard !isTakingDown else { return }
-        isTakingDown = true
+        guard !session.isTakingDown else { return }
         Task {
-            let outcome: CommunityTakedownOutcome
-            do {
-                outcome = try await transport.takeDown(listing)
-            } catch {
-                isTakingDown = false
-                takeDownFailure = CommunityFailure(error)
-                HapticMoment.outcomeFailed.play()
+            guard let outcome = await session.takeDown(through: transport) else {
+                // The transport threw, and ``CommunityPreviewSession/takeDownFailure``
+                // says so; or a take-down was already out, which a disabled
+                // button keeps from happening.
+                if session.takeDownFailure != nil { HapticMoment.outcomeFailed.play() }
                 return
             }
-            isTakingDown = false
             // Either way the listing is gone, so the list the hiker goes back
             // to must not offer it: a row that opens a preview which fails.
             browser.forgetTakenDown(listing)
@@ -580,8 +573,9 @@ private extension CommunityHikeView {
                 // the success of this is the screen leaving.
                 HapticMoment.outcomeSucceeded.play()
                 onBlock()
-            case .unlisted(let cleanupFailure):
-                unlistedCleanupFailure = cleanupFailure
+            case .unlisted:
+                // ``CommunityPreviewSession/unlistedCleanupFailure`` says what
+                // is left, on whichever screen is drawing the visit.
                 HapticMoment.outcomeFailed.play()
             }
         }

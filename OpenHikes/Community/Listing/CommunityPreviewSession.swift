@@ -141,6 +141,27 @@ final class CommunityPreviewSession {
     /// turn took away.
     @ObservationIgnored var wasAuthorBlocked = false
 
+    // MARK: The take-down
+
+    /// Whether a reviewer's take-down is out, for the menu to hold its button.
+    ///
+    /// Here with the two answers below rather than on the screen, for the
+    /// reason the import is: a turn of the phone while CloudKit works builds
+    /// the screen again in the other host, and the answer has to land on the
+    /// one drawing the visit, not on the `@State` of one that has gone.
+    /// Otherwise a submission left behind would be reported to nobody, with
+    /// the row already gone from the list (#1800).
+    var isTakingDown = false
+    /// Why a take-down removed nothing.
+    var takeDownFailure: CommunityFailure?
+    /// What was left over when a take-down unlisted the hike and then could
+    /// not delete the submission behind it.
+    ///
+    /// Its own value beside ``takeDownFailure`` because it is the opposite
+    /// claim: that one says nothing was removed, this one says the hike is
+    /// already gone for everybody.
+    var unlistedCleanupFailure: CommunityFailure?
+
     // MARK: The work
 
     /// The download, held rather than fired and forgotten.
@@ -221,6 +242,29 @@ final class CommunityPreviewSession {
         guard !hasEnded else { return }
         phase = .loading
         loadTask = Task { await load() }
+    }
+
+    /// Asks `transport` to take the hike down, keeping what it answers here.
+    ///
+    /// Returns the outcome for the screen to act on — the haptic, the list
+    /// and the pop are the screen's — and `nil` when the transport threw,
+    /// which ``takeDownFailure`` then says, or when a take-down is already
+    /// out. Not cancelled by ``end()``: a take-down that has been confirmed
+    /// is finished whether or not anybody is still looking.
+    func takeDown(through transport: any CommunityTransporting) async -> CommunityTakedownOutcome? {
+        guard !isTakingDown else { return nil }
+        isTakingDown = true
+        defer { isTakingDown = false }
+        do {
+            let outcome = try await transport.takeDown(listing)
+            if case .unlisted(let cleanupFailure) = outcome {
+                unlistedCleanupFailure = cleanupFailure
+            }
+            return outcome
+        } catch {
+            takeDownFailure = CommunityFailure(error)
+            return nil
+        }
     }
 
     /// The route has left the path: stops what is still downloading or
