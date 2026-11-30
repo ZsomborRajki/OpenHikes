@@ -219,8 +219,8 @@ nonisolated enum TrailJunctionFinder {
         // line's closest point to it. A recording passes a few metres to one
         // side, and between two arms fifteen degrees apart, read from where
         // it passed, its way on can point at the other arm.
-        let lineIn = bearing(from: before, to: node.coordinate)
-        let lineOut = bearing(from: node.coordinate, to: after)
+        let lineIn = RouteGeometry.bearing(from: before, to: node.coordinate)
+        let lineOut = RouteGeometry.bearing(from: node.coordinate, to: after)
         let ways = network.wayBearings(from: node, armMeters: armMeters, minimumMeters: minimumArmMeters)
         guard let arrival = closest(ways, to: lineIn + 180),
               let exit = closest(ways, to: lineOut),
@@ -268,13 +268,6 @@ nonisolated enum TrailJunctionFinder {
     static func relative(_ bearing: Double, to heading: Double) -> Double {
         let delta = (bearing - heading).truncatingRemainder(dividingBy: 360)
         return delta < -180 ? delta + 360 : delta >= 180 ? delta - 360 : delta
-    }
-
-    /// The compass bearing from `start` to `end`, in `0..<360`.
-    static func bearing(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> Double {
-        let offset = RouteGeometry.localOffset(from: start, to: end)
-        let degrees = atan2(offset.x, offset.y) * 180 / .pi
-        return degrees < 0 ? degrees + 360 : degrees
     }
 
     // MARK: The network
@@ -408,7 +401,7 @@ nonisolated enum TrailJunctionFinder {
                         fraction: (armMeters - walked) / edge
                     )
                     : current.coordinate
-                return TrailJunctionFinder.bearing(from: node.coordinate, to: end)
+                return RouteGeometry.bearing(from: node.coordinate, to: end)
             }
         }
     }

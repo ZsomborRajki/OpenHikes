@@ -758,12 +758,13 @@ nonisolated extension RouteProfile {
 
     private struct NearestCandidate {
         let distanceAlongRoute: Double
-        let offRouteMeters: Double
         let segmentIndex: Int
-        let fraction: Double
-        let dx: Double
-        let dy: Double
-        var bearingDegrees: Double { atan2(dx, dy) * 180 / .pi }
+        /// Kept whole, so the bearing's `atan2` is paid only by the
+        /// tie-break that reads it.
+        let projection: RouteGeometry.SegmentProjection
+        var offRouteMeters: Double { projection.offRouteMeters }
+        var fraction: Double { projection.fraction }
+        var bearingDegrees: Double { projection.bearingDegrees }
     }
 
     private func appendCandidates(
@@ -793,11 +794,8 @@ nonisolated extension RouteProfile {
             }
             let candidate = NearestCandidate(
                 distanceAlongRoute: along,
-                offRouteMeters: projection.offRouteMeters,
                 segmentIndex: index,
-                fraction: projection.fraction,
-                dx: projection.dx,
-                dy: projection.dy
+                projection: projection
             )
             candidates.append(candidate)
             if candidate.offRouteMeters

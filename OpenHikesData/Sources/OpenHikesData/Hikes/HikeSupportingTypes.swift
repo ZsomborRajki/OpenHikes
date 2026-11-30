@@ -378,6 +378,10 @@ nonisolated public enum RouteGeometry {
             self.dx = dx
             self.dy = dy
         }
+
+        /// The compass bearing the segment runs on, in `0..<360`: the
+        /// components read through ``RouteGeometry/bearing(east:north:)``.
+        public var bearingDegrees: Double { RouteGeometry.bearing(east: dx, north: dy) }
     }
 
     /// Projects `coordinate` onto the segment between `start` and `end`.
@@ -476,5 +480,31 @@ nonisolated public enum RouteGeometry {
     public static func bearingDifference(_ first: Double, _ second: Double) -> Double {
         let delta = abs(first - second).truncatingRemainder(dividingBy: 360)
         return delta > 180 ? 360 - delta : delta
+    }
+
+    /// The compass bearing from `start` to `end`, in `0..<360`, read in
+    /// `start`'s tangent plane (``localOffset(from:to:)``).
+    ///
+    /// The one copy on the phone, with ``SegmentProjection/bearingDegrees``
+    /// reading the same arithmetic: ``RouteProfile``'s course tie-break and
+    /// the junction finder's lines in and out answer in the same range, so
+    /// a bearing from one can be compared with one from the other. The watch
+    /// keeps its own in `WatchGeodesy`, for the reason that file's header
+    /// gives.
+    public static func bearing(
+        from start: CLLocationCoordinate2D,
+        to end: CLLocationCoordinate2D
+    ) -> Double {
+        let offset = localOffset(from: start, to: end)
+        return bearing(east: offset.x, north: offset.y)
+    }
+
+    /// The compass bearing of a local east/north offset, in `0..<360`:
+    /// north 0°, east 90°, west 270°. A zero offset reads as 0°.
+    public static func bearing(east: Double, north: Double) -> Double {
+        let degrees = atan2(east, north) * 180 / .pi
+        // `atan2` answers −180…180; −0 and a rounding up to 360 both land on 0.
+        let wrapped = degrees < 0 ? degrees + 360 : degrees
+        return wrapped >= 360 ? 0 : wrapped
     }
 }
