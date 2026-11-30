@@ -34,12 +34,6 @@ struct CommunityTakeDownTests {
         )
     }
 
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// The row goes, and only that row. A reviewer who unlists one hike is
     /// looking at a list of the others a moment later.
     @Test("a taken-down hike leaves both lists")
@@ -54,7 +48,7 @@ struct CommunityTakeDownTests {
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.forgetTakenDown(taken)
 
@@ -81,7 +75,7 @@ struct CommunityTakeDownTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(!browser.routeLines.isEmpty, "precondition: the hike had a line")
 
         browser.forgetTakenDown(taken)
@@ -105,10 +99,10 @@ struct CommunityTakeDownTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.refreshAfterBlock()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1, "no request to re-ask with")
         #expect(

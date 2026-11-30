@@ -56,12 +56,6 @@ struct CommunityBrowserPhotoPinsTests {
         var indices: [Int] = []
     }
 
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// A browser that has browsed, so nothing below is asserting against an
     /// object that never started.
     private func browsing() async -> CommunityBrowser {
@@ -70,7 +64,7 @@ struct CommunityBrowserPhotoPinsTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         return browser
     }
 

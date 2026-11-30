@@ -25,19 +25,6 @@ struct CommunityBrowserTests {
         )
     }
 
-    /// Waits for the browser to leave nothing in flight, rather than for a
-    /// duration — the house rule is to wait on the effect.
-    ///
-    /// On ``CommunityBrowser/requestsInFlight`` rather than on `state`, which
-    /// reports the nearby request only: a title search finishing is invisible
-    /// there, and a suite that waited on it would assert about results that
-    /// had not arrived.
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// The whole bargain of the section: a hiker who never asks for it never
     /// puts a request on the radio, and nothing offers to.
     @Test("panning asks nothing until the hiker opts in")
@@ -60,9 +47,9 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         browser.regionDidSettle(Self.region(latitude: 48.03))
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.areaPrompt == .search)
@@ -74,10 +61,10 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(transport.recording.nearbyRequests.last?.coordinate.latitude == 48.03)
@@ -94,10 +81,10 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         browser.regionDidSettle(Self.region(spanMeters: 150_000))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(
             transport.recording.nearbyLimits
@@ -115,10 +102,10 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(transport.recording.nearbyRequests.last?.coordinate.latitude == Self.region().center.latitude)
     }
@@ -132,11 +119,11 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.regionDidSettle(Self.region(latitude: 48.06))
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
     }
@@ -149,12 +136,12 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.regionDidSettle(Self.region(spanMeters: 2_000_000))
         #expect(browser.areaPrompt == .zoomIn)
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.count == 1)
     }
 
@@ -168,12 +155,12 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .failure(.unreachable)
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.count == 1)
         #expect(browser.state == .failed(.unreachable))
@@ -188,12 +175,12 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.count == 1)
 
         transport.listingsResult = .success([.stub()])
         browser.retry()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(browser.nearbyListings.count == 1)
@@ -218,7 +205,7 @@ struct CommunityBrowserTests {
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.map(\.id) == ["new"])
     }
@@ -230,7 +217,7 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.stopBrowsing()
         #expect(browser.nearbyListings.isEmpty)
@@ -248,7 +235,7 @@ struct CommunityBrowserTests {
         transport.listingsResult = .success([.stub()])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.search(matching: "  Pilis  ")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.titleQueries == ["Pilis"])
         #expect(browser.matchingListings.count == 1)
@@ -263,11 +250,11 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.matchingListings.map(\.id) == ["typed"])
         #expect(browser.nearbyListings.map(\.id) == ["nearby"])
@@ -283,16 +270,16 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "panned")])
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.matchingListings.map(\.id) == ["typed"])
         #expect(browser.nearbyListings.map(\.id) == ["panned"])
@@ -309,19 +296,19 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         // Zoomed out past the ceiling, where the policy refuses to ask
         // anything — see ``CommunityQueryPolicy/maximumRadiusMeters``, which
         // is OpenStreetMap's 40 km rather than CloudKit's old 150.
         browser.regionDidSettle(Self.region(spanMeters: 600_000))
-        await settle(browser)
+        await settleRequests(of: browser)
         browser.search(matching: "")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.matchingListings.isEmpty)
         #expect(browser.nearbyListings.map(\.id) == ["nearby"])
@@ -337,11 +324,11 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .success([.stub(id: "typed")])
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.stopBrowsing()
         #expect(browser.nearbyListings.isEmpty)
@@ -355,7 +342,7 @@ struct CommunityBrowserTests {
         transport.listingsResult = .success([.stub()])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(!browser.matchingListings.isEmpty)
 
         browser.search(matching: "   ")
@@ -371,11 +358,11 @@ struct CommunityBrowserTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .failure(.unreachable)
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.state == .loaded)
         #expect(browser.nearbyListings.map(\.id) == ["nearby"])

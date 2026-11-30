@@ -30,15 +30,6 @@ struct CommunityBrowserBlockingTests {
         )
     }
 
-    /// Waits on the effect rather than a duration, and on `requestsInFlight`
-    /// rather than `state` — the latter reports the nearby request alone. Same
-    /// reasoning as `CommunityBrowserTests`.
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// The two lists answer different questions and are kept apart on purpose,
     /// so the one thing they must not disagree about is who is hidden.
     @Test("a blocked author is gone from both result sets")
@@ -53,7 +44,7 @@ struct CommunityBrowserBlockingTests {
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         blocks.block(.stub(authorID: "author-1"))
 
@@ -71,7 +62,7 @@ struct CommunityBrowserBlockingTests {
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         let requestsBefore = browser.issuedRequests
         let settings = ObservationCounter { _ = blocks.authors }
         let nearby = ObservationCounter { _ = browser.nearbyListings }
@@ -111,7 +102,7 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         let requestsBefore = browser.issuedRequests
 
         blocks.block(.stub(authorID: "author-1"))
@@ -130,7 +121,7 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         blocks.block(.stub(authorID: "author-1"))
         let requestsBefore = browser.issuedRequests
 
@@ -152,7 +143,7 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.isEmpty)
         #expect(browser.state == .loaded)
@@ -170,7 +161,7 @@ struct CommunityBrowserBlockingTests {
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.exclusions.count == 2)
         #expect(transport.recording.exclusions.allSatisfy { $0 == ["author-1"] })
@@ -187,7 +178,7 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         transport.listingsResult = .success([
             .stub(id: "theirs", authorID: "author-1"),
@@ -195,7 +186,7 @@ struct CommunityBrowserBlockingTests {
         ])
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(transport.recording.exclusions.last == ["author-1"])
@@ -215,11 +206,11 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.nearbyListings.map(\.id) == ["somebody-else"])
@@ -240,7 +231,7 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         // Pan somewhere else and leave the offer standing, unaccepted.
         browser.regionDidSettle(Self.region(latitude: 48.03))
@@ -249,7 +240,7 @@ struct CommunityBrowserBlockingTests {
         transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(
             transport.recording.nearbyRequests.last?.coordinate.latitude == 47.63,
@@ -273,19 +264,19 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         let committedBefore = browser.issuedRequests
 
         browser.regionDidSettle(Self.region(latitude: 48.03))
         transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.issuedRequests == committedBefore + 1, "one refill, and only one")
         // Taking the standing offer must still work, and must still be about B.
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.last?.coordinate.latitude == 48.03)
     }
 }
