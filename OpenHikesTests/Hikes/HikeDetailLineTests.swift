@@ -340,6 +340,24 @@ final class HikeDetailLineTests {
         )
     }
 
+    /// A line with no points (as a failed first read lands while it is tried
+    /// again) gives Follow off nowhere to put the pin, and the last hike's
+    /// must not stay on a map that no longer draws its line.
+    @Test("a line with no points that lands with Follow off takes the last hike's pin away")
+    func anEmptyLineLandingWithFollowOffClearsThePin() async throws {
+        let hike = Fixture.hike(in: container.mainContext, route: [], configure: Self.followOff)
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        highlight.move(to: CLLocationCoordinate2D(latitude: 10, longitude: 10))
+        await select(hike)
+
+        let window = try host(hike, withHikesList: false)
+        defer { Self.takeDown(window) }
+        await settleDelegateHop(until: "the screen has taken the last hike's pin away") {
+            self.highlight.coordinate == nil
+        }
+        #expect(highlight.coordinate == nil, "no pin left over from the last hike")
+    }
+
     /// The screen open on a long line the main context has never read, with
     /// the hikes list's query beside it, as the sheet has it.
     private func openOnALongLine() async throws -> (hike: Hike, window: UIWindow) {

@@ -806,7 +806,14 @@ private extension HikeDetailView {
         // Through the same policy as the Follow switch: with Follow on the
         // pin is the live location's, and a pin at the trailhead would read
         // as the hiker's position until an on-route fix cleared it (#1773).
-        placeHighlight(autoFollowEnabled: hike.autoFollowEnabled, profile: built, trackerDistance: 0)
+        // A line with no points (a first read that failed, while it is
+        // tried again) has nowhere for the pin, and the policy would leave
+        // the last hike's where it was on a map that no longer draws it.
+        if built.coordinate(atDistance: 0) == nil {
+            highlight.move(to: nil)
+        } else {
+            placeHighlight(autoFollowEnabled: hike.autoFollowEnabled, profile: built, trackerDistance: 0)
+        }
         refreshStoredBytes(along: prepared.line.route)
         // Auto-save follows the hike the map draws. When that is no longer
         // this one — an import or a recording took the selection with this
