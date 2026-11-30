@@ -186,6 +186,24 @@ struct TrailPointFinderTests {
         #expect(delivered.names == ["Elsewhere"])
     }
 
+    /// An answer holding only places the trail already has is not an empty
+    /// area: the caption must not send the hiker elsewhere for pins already on
+    /// the screen.
+    @Test("an answer of places already on the trail does not say nothing is here")
+    func anAnswerOfHeldPlacesIsNotNothingHere() async {
+        let placed = Self.place(47.6005, 12.92, name: "The spring")
+        let same = Self.place(47.6006, 12.9201)
+        let finder = Self.finder(answering: [same])
+        let delivered = Self.delivering(finder)
+
+        Self.settled(finder)
+        await Self.search(finder, along: Self.line, avoiding: [placed])
+
+        #expect(delivered.names.isEmpty)
+        #expect(finder.notice == .everythingHeld)
+        #expect(finder.notice?.caption.isWarning == false)
+    }
+
     // MARK: - The maker's switches
 
     /// The switches reach the request: a source is told which kinds to ask
