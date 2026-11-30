@@ -19,6 +19,7 @@
 //
 
 import Foundation
+import RealModule
 
 nonisolated struct TotalsDistanceHighlight: Equatable, Sendable {
     /// Where this year stands against last year by this day.
@@ -50,7 +51,7 @@ nonisolated struct TotalsDistanceHighlight: Equatable, Sendable {
         guard longer > 0 else { return nil }
         thisYearMeters = now
         lastYearMeters = then
-        if abs(now - then) <= longer * Self.levelTolerance {
+        if now.isApproximatelyEqual(to: then, relativeTolerance: Self.levelTolerance) {
             standing = .level
         } else {
             standing = now > then ? .ahead : .behind
