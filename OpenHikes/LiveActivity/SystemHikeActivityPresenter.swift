@@ -47,7 +47,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         _ attributes: HikeActivityAttributes,
         state: HikeActivityAttributes.ContentState,
         staleAfter: TimeInterval
-    ) async {
+    ) async -> Bool {
         // Adopting rather than requesting a second one. A Live Activity
         // outlives the process that started it, so a relaunch — including the
         // background significant-location-change relaunch this app already
@@ -61,7 +61,7 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
         ) {
             activity = existing
             await update(state, staleAfter: staleAfter)
-            return
+            return true
         }
         do {
             activity = try Activity.request(
@@ -69,15 +69,18 @@ final class SystemHikeActivityPresenter: HikeActivityPresenting {
                 content: Self.content(state, staleAfter: staleAfter),
                 pushType: nil
             )
+            return true
         } catch {
-            // Refused for a reason the hiker owns — the Settings switch, or
-            // the system's per-app limit. Logged, not surfaced: there is
-            // nothing to do about it mid-hike, and the recording itself is
-            // entirely unaffected.
+            // Refused: for a reason the hiker owns (the Settings switch, or
+            // the system's per-app limit), or because the request came from
+            // the background. Logged, not surfaced: there is nothing to do
+            // about it mid-hike, and the recording itself is entirely
+            // unaffected. Reported, so the controller asks again later.
             Self.logger.notice(
                 "Live Activity refused: \(error.localizedDescription, privacy: .public)"
             )
             activity = nil
+            return false
         }
     }
 

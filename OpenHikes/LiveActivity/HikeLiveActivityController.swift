@@ -146,6 +146,15 @@ final class HikeLiveActivityController {
     /// that carries on across a relaunch and not one that ends there.
     /// ``endUnowned(_:)`` is the other half.
     @ObservationIgnored private var current: HikeActivityRequest?
+    /// Counts the panels ``current`` has stood for, so a start that the
+    /// system refuses clears ``current`` only while it still stands for that
+    /// start's panel, and never one that a later start or end replaced.
+    @ObservationIgnored private var panelGeneration: UInt64 = 0
+    /// The walk ActivityKit last refused to start, and when. A refusal from
+    /// the background repeats until the hiker brings the app forward, so the
+    /// walk is asked for again at the update interval, or on coming to the
+    /// front, rather than at every fix. See ``startRefused(_:generation:)``.
+    @ObservationIgnored private var refusedStart: (attributes: HikeActivityAttributes, at: Date)?
     @ObservationIgnored private var lastUpdateAt: Date?
     /// When a run-state change last landed, and when an on/off-route change
     /// last did. Two clocks rather than one: they are driven by different
@@ -247,7 +256,7 @@ final class HikeLiveActivityController {
         }
         guard accepts(request.attributes.subject) else { return }
         guard let current, current.attributes.describesSameWalk(as: request.attributes) else {
-            start(request)
+            if mayRequest(request.attributes) { start(request) }
             return
         }
         let now = clock()
@@ -463,7 +472,13 @@ final class HikeLiveActivityController {
         preferenceObservation.observe(
             lifecycleCenter: lifecycleCenter,
             defaults: defaults,
-            onForeground: { [weak self] in self?.reconcileWithPreferences() },
+            onForeground: { [weak self] in
+                // In front, a request is no longer one from the background,
+                // so a walk the system refused may ask again with its next
+                // update rather than wait out the floor.
+                self?.refusedStart = nil
+                self?.reconcileWithPreferences()
+            },
             onDefaultsChange: { [weak self] in self?.reconcileWithPreferences() }
         )
     }
@@ -573,6 +588,8 @@ final class HikeLiveActivityController {
     private func start(_ request: HikeActivityRequest) {
         let replaced = current
         current = request
+        panelGeneration &+= 1
+        let generation = panelGeneration
         heldResume?.cancel()
         heldResume = nil
         let now = clock()
@@ -583,7 +600,7 @@ final class HikeLiveActivityController {
         // Whatever the replaced panel was saying about its buttons, this one's
         // have not been pressed.
         pendingRefusal = nil
-        enqueue { [presenter] in
+        enqueue { [weak self, presenter] in
             // Ended first and awaited, not fired alongside: two activities of
             // the same attributes type can be on screen at once, and a
             // recording that arrives while a follow is up must replace it
@@ -591,12 +608,49 @@ final class HikeLiveActivityController {
             if replaced != nil {
                 await presenter.end(finalState: nil, dismissAfter: nil)
             }
-            await presenter.start(
+            let isRunning = await presenter.start(
                 request.attributes,
                 state: request.state,
                 staleAfter: Self.staleAfter(for: request.attributes.subject)
             )
+            if isRunning {
+                self?.refusedStart = nil
+            } else {
+                self?.startRefused(request, generation: generation)
+            }
         }
+    }
+
+    /// Forgets a panel the system would not put up, so the walk asks again.
+    ///
+    /// Left in ``current``, the refused panel took every later figure for its
+    /// walk to an `update` with nothing to address, and nothing ever asked
+    /// for it again, so one refusal cost the panel for the whole walk. A
+    /// recording started from Siri, the Action button or Control Center on a
+    /// locked phone is refused that way, because its request is made from the
+    /// background. Cleared, the next update for the walk starts it again once
+    /// ``minimumUpdateInterval`` has passed or the app has come to the front
+    /// (``mayRequest(_:)``), and any other walk's at once.
+    ///
+    /// Only while ``current`` still stands for the refused start: a start or
+    /// an end queued behind it has already moved on, and owns what is there.
+    private func startRefused(_ request: HikeActivityRequest, generation: UInt64) {
+        guard panelGeneration == generation else { return }
+        refusedStart = (request.attributes, clock())
+        current = nil
+        heldResume?.cancel()
+        heldResume = nil
+        pendingRefusal = nil
+    }
+
+    /// Whether a walk with nothing on screen may ask ActivityKit for a panel
+    /// now: always, unless the system refused this same walk within
+    /// ``minimumUpdateInterval``.
+    private func mayRequest(_ attributes: HikeActivityAttributes) -> Bool {
+        guard let refusedStart, refusedStart.attributes.describesSameWalk(as: attributes) else {
+            return true
+        }
+        return elapsed(since: refusedStart.at, now: clock(), atLeast: Self.minimumUpdateInterval)
     }
 
     private func finish(
@@ -604,6 +658,7 @@ final class HikeLiveActivityController {
         dismissAfter: TimeInterval?
     ) {
         current = nil
+        panelGeneration &+= 1
         heldResume?.cancel()
         heldResume = nil
         lastUpdateAt = nil

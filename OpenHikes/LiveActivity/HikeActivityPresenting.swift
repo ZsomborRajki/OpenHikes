@@ -70,14 +70,23 @@ protocol HikeActivityPresenting: AnyObject {
     /// exactly across a relaunch.
     var activeSubject: HikeActivityAttributes.Subject? { get }
 
-    /// Requests a new activity. Silent on failure: a refusal is the system's
-    /// answer about a decoration, and there is nothing for the hiker to do
-    /// about it in the middle of a hike.
+    /// Requests a new activity, or adopts the one already running for the
+    /// same walk, and answers whether one is running for it now.
+    ///
+    /// Silent to the hiker on failure: a refusal is the system's answer about
+    /// a decoration, and there is nothing for the hiker to do about it in the
+    /// middle of a hike. Not silent to the controller, though. A refused
+    /// request leaves nothing to update, and a controller that went on
+    /// believing a panel was up sent every later figure for the walk to an
+    /// `update` with no activity to address, so one refusal cost the panel
+    /// for the whole walk. ActivityKit refuses a request made from the
+    /// background (`ActivityAuthorizationError.visibility`), which is where an
+    /// intent run on a locked phone starts a recording.
     func start(
         _ attributes: HikeActivityAttributes,
         state: HikeActivityAttributes.ContentState,
         staleAfter: TimeInterval
-    ) async
+    ) async -> Bool
 
     func update(
         _ state: HikeActivityAttributes.ContentState,
