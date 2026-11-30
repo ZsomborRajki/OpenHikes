@@ -95,4 +95,30 @@ struct LaunchWalkRestoreFailureTests {
         #expect(session.walkedHikeID == hike.id)
         #expect(hike.walkInProgress == before, "adopting a walk rewrites nothing")
     }
+
+    /// The step after the sidecar keeps its promise too: a walked hike whose
+    /// fetch throws is not a hike that is gone, so neither the walk to resume
+    /// nor the one to abandon is cleared as orphaned.
+    @Test(
+        "a hike fetch that throws leaves the open walk open",
+        arguments: [false, true]
+    )
+    func failedHikeFetchKeepsTheWalk(stale: Bool) throws {
+        let context = try Fixture.modelContext()
+        let age = stale ? TrailWalkPolicy.staleAtLaunchAfter * 2 : 3600
+        let (hike, _) = openWalk(in: context, ageSeconds: age)
+        let before = hike.walkInProgress
+        let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
+
+        session.restoreAtLaunch(fetchingHike: { _ in throw SidecarFetchFailure() })
+
+        #expect(session.walkedHikeID == nil, "a walk on a hike it could not read is not adopted")
+        #expect(hike.walkInProgress == before, "the open walk is left exactly as it was found")
+
+        // The control, in the same test: a fetch that answered with no hike
+        // is the orphan the restore does clear.
+        session.restoreAtLaunch(fetchingHike: { _ in nil })
+        #expect(session.walkedHikeID == nil)
+        #expect(hike.walkInProgress == nil, "a walk whose hike is gone is cleared")
+    }
 }
