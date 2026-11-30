@@ -29,20 +29,39 @@ struct HikeListSortTests {
         #expect(arranged.map(\.title) == ["Long", "Middling", "Short"])
     }
 
-    @Test("by name is case- and accent-blind, so É files under E")
+    @Test("by name is case- and accent-blind, so É files under E, and numbers sort by value")
     func alphabetical() throws {
         let context = try Fixture.modelContext()
         let hikes = [
             Fixture.hike(in: context, title: "zebra trail") { $0.date = .now },
+            Fixture.hike(in: context, title: "Walk, Track 10") { $0.date = .now },
             Fixture.hike(in: context, title: "Écrins Loop") { $0.date = .now },
+            Fixture.hike(in: context, title: "Walk, Track 2") { $0.date = .now },
             Fixture.hike(in: context, title: "Alpine Way") { $0.date = .now },
         ]
 
         let arranged = HikeListOrder.arrange(hikes, activeHikeID: nil, sort: .alphabetical)
 
         // Écrins between Alpine and zebra: a hiker looking for it under E is
-        // not helped by it sorting after Z, which a plain `<` would do.
-        #expect(arranged.map(\.title) == ["Alpine Way", "Écrins Loop", "zebra trail"])
+        // not helped by it sorting after Z, which a plain `<` would do. And
+        // Track 2 before Track 10, which a plain `<` would put the other way.
+        #expect(arranged.map(\.title) == [
+            "Alpine Way", "Écrins Loop", "Walk, Track 2", "Walk, Track 10", "zebra trail",
+        ])
+    }
+
+    @Test("names that differ only in leading zeros tie, and fall back to the newest")
+    func leadingZerosTieByDate() throws {
+        let context = try Fixture.modelContext()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let hikes = [
+            Fixture.hike(in: context, title: "Track 2") { $0.date = start },
+            Fixture.hike(in: context, title: "Track 02") { $0.date = start.addingTimeInterval(60) },
+        ]
+
+        let arranged = HikeListOrder.arrange(hikes, activeHikeID: nil, sort: .alphabetical)
+
+        #expect(arranged.map(\.title) == ["Track 02", "Track 2"])
     }
 
     @Test("a hike nothing has measured sorts last rather than as flat")
