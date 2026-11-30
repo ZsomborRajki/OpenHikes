@@ -71,7 +71,7 @@ final class OpenHikesModel {
     /// requests. The trail maker has the one other provider, for the roads
     /// the squares leave out, and the two share the retry deadline Overpass
     /// hands back when it rate-limits us — see
-    /// ``makeTrailGraphProviders()``.
+    /// ``makeTrailGraphProviders(retryDeadline:)``.
     let trailGraphProvider: (any TrailGraphProviding)?
     /// Reports on the CloudKit mirroring SwiftData does for the store built
     /// above, and remembers whether the user wants it at all.
@@ -165,7 +165,7 @@ final class OpenHikesModel {
     /// *Search this area*, a saved hike's *Places Around Trail* and the
     /// recording screen's *Add Place*. One source for all three, so they share
     /// one ``OverpassConversation`` and its rate-limit gate. `nil` for a
-    /// launch that must not ask — see ``makeTrailPointSource(squares:)``. The
+    /// launch that must not ask — see ``makeTrailPointSource(squares:retryDeadline:)``. The
     /// maker's, read through its finder, because the maker is built first and
     /// holds it.
     var placeSource: (any TrailPointSourcing)? { trailMaker.finder.source }
@@ -199,7 +199,7 @@ final class OpenHikesModel {
     let communityBlocks: CommunityBlockList
     /// How a hike is shared and how a shared one is opened, or `nil` for a
     /// launch that must not reach CloudKit — see
-    /// ``makeCommunityTransport()``. Held so the share sheet and the preview
+    /// ``makeCommunityTransport(retryDeadline:)``. Held so the share sheet and the preview
     /// screen use the same one the browser does.
     let communityTransport: (any CommunityTransporting)?
     /// Where the hiking-routes layer's squares come from, or `nil` for a
@@ -245,6 +245,7 @@ final class OpenHikesModel {
         significantLocations: SignificantLocationFeed,
         trailGraphProvider: (any TrailGraphProviding)? = nil,
         routingGraphProvider: (any TrailGraphProviding)? = nil,
+        overpassDeadline: OverpassRetryDeadline = OverpassRetryDeadline(),
         movementReminders: MovementReminderController? = nil,
         walkSession: TrailWalkSession? = nil,
         communityTransport: (any CommunityTransporting)? = nil,
@@ -295,6 +296,7 @@ final class OpenHikesModel {
         trailMaker = Self.makeTrailMaker(
             container: container,
             graph: routingGraphProvider ?? trailGraphProvider,
+            overpassDeadline: overpassDeadline,
             defaults: defaults
         )
         placePins = Self.makePlacePins(defaults: defaults, maker: trailMaker)

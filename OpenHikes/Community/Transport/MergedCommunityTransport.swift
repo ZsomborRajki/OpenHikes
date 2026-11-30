@@ -110,7 +110,7 @@ nonisolated struct MergedCommunityTransport: CommunityTransporting {
     /// Defaulted to the source that answers nothing rather than to the real
     /// one, so a caller that has not thought about it cannot reach the tile
     /// server from a suite. The composition root opts in;
-    /// see ``OpenHikesModel/makeCommunityTransport()``.
+    /// see ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
     var elevation: any CuratedElevationSourcing = DormantElevationSource()
     /// Where a curated route's photographs come from, asked once when one is
     /// opened — see ``CommonsPhoto``.

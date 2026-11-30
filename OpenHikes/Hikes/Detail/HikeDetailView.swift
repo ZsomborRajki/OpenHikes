@@ -67,7 +67,7 @@ struct HikeDetailView: View {
     var placePins: TrailPlacePinController?
     /// How this hike is offered to the community, or `nil` for a launch that
     /// must not reach CloudKit — see
-    /// ``OpenHikesModel/makeCommunityTransport()``. Taken as a dependency
+    /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``. Taken as a dependency
     /// rather than read from the environment, like everything else this screen
     /// needs, so a preview or a suite decides it outright.
     var communityTransport: (any CommunityTransporting)?

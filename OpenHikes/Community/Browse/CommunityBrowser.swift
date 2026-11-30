@@ -455,7 +455,7 @@ final class CommunityBrowser {
     /// Whether this launch can reach the community at all.
     ///
     /// False for a hosted suite or UI automation — see
-    /// ``OpenHikesModel/makeCommunityTransport()``. The section and the share
+    /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``. The section and the share
     /// button are *absent* rather than disabled when it is false, because a
     /// disabled control is a promise to do something later and this launch is
     /// never going to.

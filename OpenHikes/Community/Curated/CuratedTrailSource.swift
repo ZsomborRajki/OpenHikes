@@ -337,7 +337,7 @@ actor CuratedTrailSource: CuratedTrailSourcing {
     /// `nil` for a source that has none, which is every suite's unless it
     /// passes one, and then every search is Overpass's as it always was. The
     /// composition root hands the real one over: see
-    /// ``OpenHikesModel/makeCommunityTransport()``.
+    /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
     private let cells: TrailCellLibrary?
 
     /// What is known about each relation *this session*, with an eviction
@@ -378,10 +378,14 @@ actor CuratedTrailSource: CuratedTrailSourcing {
     /// kilometres off the map they are looking at.
     private var lastArea: CommunitySearchArea?
 
-    /// - Parameter directory: Where downloaded routes are kept between
-    ///   launches. A suite passes one of its own — see *Deliberate test seams*
-    ///   in the repository instructions — and must, since the default is the
-    ///   app's own `Caches`.
+    /// - Parameters:
+    ///   - directory: Where downloaded routes are kept between launches. A
+    ///     suite passes one of its own — see *Deliberate test seams* in the
+    ///     repository instructions — and must, since the default is the app's
+    ///     own `Caches`.
+    ///   - retryDeadline: The launch's one Overpass deadline, which a `429`
+    ///     any caller earns sets for all of them. See
+    ///     ``OverpassRetryDeadline``.
     init(
         endpoint: URL = OverpassRequest.defaultEndpoint,
         directory: URL? = CuratedTrailStore.defaultDirectory(),
@@ -390,6 +394,7 @@ actor CuratedTrailSource: CuratedTrailSourcing {
         pause: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
             try await Task.sleep(for: .seconds(seconds))
         },
+        retryDeadline: OverpassRetryDeadline = OverpassRetryDeadline(),
         transport: Transport? = nil
     ) {
         conversation = OverpassConversation(
@@ -397,6 +402,7 @@ actor CuratedTrailSource: CuratedTrailSourcing {
             endpoint: endpoint,
             clock: clock,
             pause: pause,
+            retryDeadline: retryDeadline,
             transport: transport
         )
         store = directory.map { CuratedTrailStore(directory: $0, clock: clock) }

@@ -115,7 +115,7 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
     /// `nil` for a source that has none, which is every suite's unless it
     /// passes one, and then every search is Overpass's as it always was. The
     /// composition root hands the real one over: see
-    /// ``OpenHikesModel/makeTrailPointSource(squares:)``.
+    /// ``OpenHikesModel/makeTrailPointSource(squares:retryDeadline:)``.
     private let squares: PlaceSquareLibrary?
 
     /// - Parameters:
@@ -125,6 +125,9 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
     ///   - directory: where answers are kept. `nil` keeps nothing, which is
     ///     what a suite about the wire format wants.
     ///   - squares: the pre-built squares asked first, or `nil` for none.
+    ///   - retryDeadline: the launch's one Overpass deadline, which a `429`
+    ///     any caller earns sets for all of them. See
+    ///     ``OverpassRetryDeadline``.
     ///   - transport: `nil` builds the live one, which is the only thing here
     ///     that reaches the network.
     init(
@@ -135,6 +138,7 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
         },
         directory: URL? = TrailPointStore.defaultDirectory(),
         squares: PlaceSquareLibrary? = nil,
+        retryDeadline: OverpassRetryDeadline = OverpassRetryDeadline(),
         transport: Transport? = nil
     ) {
         conversation = OverpassConversation(
@@ -142,6 +146,7 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
             endpoint: endpoint,
             clock: clock,
             pause: pause,
+            retryDeadline: retryDeadline,
             transport: transport
         )
         store = directory.map { TrailPointStore(directory: $0, clock: clock) }

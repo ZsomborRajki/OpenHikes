@@ -83,6 +83,7 @@ extension OpenHikesModel {
             significantLocations: parts.significantLocations,
             trailGraphProvider: parts.graphs.trails,
             routingGraphProvider: parts.graphs.routing,
+            overpassDeadline: parts.overpassDeadline,
             movementReminders: parts.reminders,
             communityTransport: parts.communityTransport,
             hikingRouteSquares: HikingRouteSquares.forThisLaunch(),
@@ -115,6 +116,7 @@ extension OpenHikesModel {
             weatherManager: parts.weatherManager,
             significantLocations: parts.significantLocations,
             trailGraphProvider: parts.graphProvider,
+            overpassDeadline: parts.overpassDeadline,
             // Asked here as well as on the shipping path, which it was not.
             // A UI-test launch still gets `nil` out of this unless it named a
             // scenario — that guard is inside the factory — but until this
@@ -215,7 +217,9 @@ extension OpenHikesModel {
     /// recorder's: a drawn leg routes over the roads that join trails, which
     /// the recorder's trails-only graph leaves out, so the two keep their
     /// regions apart. What they share is Overpass's retry deadline, so a
-    /// `429` either one earns stops both — see ``makeTrailGraphProviders()``.
+    /// `429` either one earns stops both — see
+    /// ``makeTrailGraphProviders(retryDeadline:)``. `overpassDeadline` is that
+    /// deadline, which the maker's *Search this area* reads too.
     /// A launch under UI automation has one fixture provider, and the maker
     /// reads the recorder's. `nil` when there is no provider — a launch under
     /// UI automation with no `--ui-test-trail-graph=` fixture — and the maker
@@ -226,6 +230,7 @@ extension OpenHikesModel {
     static func makeTrailMaker(
         container: ModelContainer,
         graph trailGraphProvider: (any TrailGraphProviding)?,
+        overpassDeadline: OverpassRetryDeadline,
         defaults: UserDefaults
     ) -> TrailDraftController {
         let directions = Self.makeDirectionsRouters()
@@ -238,7 +243,7 @@ extension OpenHikesModel {
                 OverpassTrailLegRouter(provider: provider, fallback: directions[.walking])
             },
             graph: trailGraphProvider,
-            placeSource: Self.makeTrailPointSource(squares: placeSquares),
+            placeSource: Self.makeTrailPointSource(squares: placeSquares, retryDeadline: overpassDeadline),
             elevationSource: Self.makeTrailElevationSource(),
             naming: Self.makeTrailStopNaming(),
             ground: Self.makeTrailStopGround(graph: trailGraphProvider, places: placeSquares),
@@ -293,7 +298,7 @@ extension OpenHikesModel {
     /// must not ask.
     ///
     /// The elevation squares on the tile server (``ElevationSquareLibrary``),
-    /// behind the guard ``makeTrailPointSource(squares:)`` makes, because no suite
+    /// behind the guard ``makeTrailPointSource(squares:retryDeadline:)`` makes, because no suite
     /// reaches the tile server (*The trail squares* in the repository
     /// instructions).
     ///
@@ -517,95 +522,6 @@ private extension OpenHikesModel {
         return HealthKitWorkoutWriter()
     }
 
-    /// The community list's backend: the public database, the curated routes,
-    /// or neither.
-    ///
-    /// The two sources are behind **one** guard rather than two, and that is
-    /// deliberate. Overpass is the safer of the pair — it is a read against a
-    /// public API, where CloudKit is a write into a database every user of this
-    /// app can see — but the repository's rule is that a suite reaches no
-    /// network at all, and a volunteer-run service is the last one to make an
-    /// exception for. A launch that is running tests gets `nil`, exactly as it
-    /// did before this feature existed, and the picker stays absent.
-    ///
-    /// `isRunningTests` rather than `isHostingTests`, which is the stricter of
-    /// the two and is the right one here: UI automation keeps its Live
-    /// Activity because an activity is part of what it tests, but nothing a UI
-    /// test does should put a record in a real shared database that every
-    /// other user of this app can then see. There is no sandbox for the public
-    /// database the way `StoreKitTest` is meant to be one for purchases — a
-    /// submission made from a test is a submission.
-    ///
-    /// A `nil` transport is not a stub: ``CommunityBrowser`` and the share
-    /// button are simply absent for that launch, the same shape
-    /// ``makeLiveActivityController(defaults:)`` is absent rather than stubbed
-    /// for a hosted suite.
-    ///
-    /// Which left the feature with no coverage at all — the picker, the list,
-    /// the preview and the share flow are all downstream of this returning
-    /// something, so a green UI suite said nothing about any of them. The
-    /// answer is not to loosen the guard but to add a third thing it can
-    /// return: ``SeededCommunityTransport``, a debug-only stand-in a scenario
-    /// selects by name. Nothing reaches it by default, and no shipping build
-    /// contains it.
-    ///
-    /// It remains the one way past the guard, and it now covers both halves:
-    /// a scenario that wants curated rows gets them from a stand-in rather
-    /// than from Overpass. See ``SeededCuratedTrailSource``.
-    static func makeCommunityTransport() -> (any CommunityTransporting)? {
-        #if DEBUG
-        // Asked for by name, and the only way past the guard below. A launch
-        // that does not name a scenario is unaffected by this branch, which is
-        // what keeps the rule intact rather than merely mostly intact: the
-        // exception is one a scenario has to spell out, not one it can fall
-        // into. See ``SeededCommunityTransport`` for what it serves and why a
-        // stub was worth building rather than leaving the feature uncovered.
-        if let scenario = SeededCommunityTransport.Scenario(
-            argument: AppLaunchEnvironment.communityScenarioName
-        ) {
-            let seeded = SeededCommunityTransport(scenario: scenario)
-            guard scenario.servesCuratedTrails else { return seeded }
-            // Photographs for the scenario that asks for them and no other —
-            // see ``SeededCommunityTransport/Scenario/commons`` for why
-            // `curated` is not it.
-            let commons: any CommonsPhotoSourcing = scenario == .commons
-                ? SeededCommonsPhotoSource()
-                : DormantCommonsPhotoSource()
-            return MergedCommunityTransport(
-                published: seeded,
-                curated: SeededCuratedTrailSource(showcase: scenario == .showcase),
-                // Heights that reached no network either, so the chart a
-                // curated hike now draws is reachable from automation.
-                elevation: SeededElevationSource(),
-                commons: commons
-            )
-        }
-        #endif
-        guard !AppLaunchEnvironment.isRunningTests else { return nil }
-        return MergedCommunityTransport(
-            published: CloudKitCommunityTransport(),
-            // The one launch whose curated search reads the pre-built squares
-            // off the tile server before it asks Overpass, and out of the
-            // downloaded areas before either. Every other source is built
-            // without them — see ``CuratedTrailSource`` — so no suite can
-            // reach the server through one.
-            curated: CuratedTrailSource(cells: TrailCellLibrary(
-                database: SquareArchiveServer.live(
-                    .trails,
-                    requestTimeout: TrailCellLibrary.requestTimeout,
-                    resourceTimeout: TrailCellLibrary.resourceTimeout
-                ),
-                downloads: OfflineCountryArchives.shared
-            )),
-            // The one launch that reads the elevation squares off the tile
-            // server. Every other path here keeps the dormant default — see
-            // ``MergedCommunityTransport/elevation``.
-            elevation: ElevationSquareLibrary.live,
-            // The one launch that asks Wikimedia, for the same reason.
-            commons: makeLiveCommonsSource()
-        )
-    }
-
     /// The location stack for a launch that must not have one, or `nil` when
     /// this launch should build the real `CLLocationManager`.
     ///
@@ -723,6 +639,9 @@ private extension OpenHikesModel {
     /// consumers and the trails' graph by three.
     struct LaunchDependencies {
         let graphs: TrailGraphProviders
+        /// Overpass's one retry deadline for the launch: see
+        /// ``OverpassRetryDeadline``.
+        let overpassDeadline: OverpassRetryDeadline
         let reminders: MovementReminderController?
         let backgroundTracker: BackgroundTrailTracker
         let autoSave: AutoSaveController
@@ -751,7 +670,11 @@ private extension OpenHikesModel {
         // that figure no longer happens here at all: the stored reading is
         // restored after the first frame instead, from `OpenHikesView`. See
         // ``WeatherManager/restoreLastReading()``.
-        let graphs = Self.makeTrailGraphProviders()
+        // One for the launch, because Overpass sees one address behind the
+        // trail graphs, the Community search and the place search: a `429`
+        // any of them earns stops the rest. See ``OverpassRetryDeadline``.
+        let overpassDeadline = OverpassRetryDeadline()
+        let graphs = Self.makeTrailGraphProviders(retryDeadline: overpassDeadline)
         let liveActivities = Self.makeLiveActivityController(defaults: defaults)
         let reminders = Self.makeMovementReminderController(defaults: defaults)
         let significantLocationRegistration = Self.makeSignificantLocationRegistration()
@@ -811,10 +734,11 @@ private extension OpenHikesModel {
                 monitor: Self.dormantLocationSource()
             )
         )
-        let communityTransport = Self.makeCommunityTransport()
+        let communityTransport = Self.makeCommunityTransport(retryDeadline: overpassDeadline)
 
         return LaunchDependencies(
             graphs: graphs,
+            overpassDeadline: overpassDeadline,
             reminders: reminders,
             backgroundTracker: backgroundTracker,
             autoSave: autoSave,
@@ -887,9 +811,13 @@ private extension OpenHikesModel {
                 monitor: Self.dormantLocationSource()
             )
         )
-        let communityTransport = Self.makeCommunityTransport()
+        // The launch's one, as on the shipping path, for whatever a scenario
+        // lets past the guards.
+        let overpassDeadline = OverpassRetryDeadline()
+        let communityTransport = Self.makeCommunityTransport(retryDeadline: overpassDeadline)
 
         return UITestingDependencies(
+            overpassDeadline: overpassDeadline,
             graphProvider: graphProvider,
             backgroundTracker: backgroundTracker,
             autoSave: autoSave,
@@ -903,6 +831,9 @@ private extension OpenHikesModel {
     }
 
     struct UITestingDependencies {
+        /// Overpass's one retry deadline for the launch: see
+        /// ``OverpassRetryDeadline``.
+        let overpassDeadline: OverpassRetryDeadline
         let graphProvider: BundledTrailGraphProvider?
         let backgroundTracker: BackgroundTrailTracker
         let autoSave: AutoSaveController

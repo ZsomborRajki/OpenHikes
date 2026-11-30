@@ -88,7 +88,7 @@ nonisolated extension CommonsPhotoSourcing {
 ///
 /// What ``MergedCommunityTransport`` holds unless the composition root hands
 /// it the real one, so a caller that has not thought about it cannot reach
-/// Wikimedia from a suite. See ``OpenHikesModel/makeCommunityTransport()``.
+/// Wikimedia from a suite. See ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
 nonisolated struct DormantCommonsPhotoSource: CommonsPhotoSourcing {
     @concurrent
     func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async -> [CommonsPhoto] {

@@ -70,7 +70,7 @@ struct SeededCommunityTransportTests {
         // Three, and behind the same door as the rest: a launch that names
         // none of them gets no curated source, so no suite reaches Overpass
         // by default any more than it reaches CloudKit. See
-        // ``OpenHikesModel/makeCommunityTransport()``.
+        // ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
         let curating = SeededCommunityTransport.Scenario.allCases.filter(\.servesCuratedTrails)
         #expect(Set(curating) == [.curated, .showcase, .commons])
     }
