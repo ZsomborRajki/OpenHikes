@@ -1695,22 +1695,29 @@ echo "Archive contents"
 
 # The archive job's one check of what ships. Its languages are read from the
 # project, so these cases run it against a project of their own, with two
-# languages besides English, and an archive built to match.
+# languages besides English, and an archive built to match. One of them shares
+# the array's opening line, which a reading by line would drop.
 archive_gate="$repository_root/Scripts/check-archive.sh"
 archive_root="$work/archive-repo"
 mkdir -p "$archive_root/OpenHikes.xcodeproj" "$archive_root/OpenHikes/SimulatedLocations"
 cat > "$archive_root/OpenHikes.xcodeproj/project.pbxproj" <<'FIXTURE'
+// !$*UTF8*$!
+{
+	objects = {
 		A85E85452FE3EBF500558639 /* Project object */ = {
+			isa = PBXProject;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
-			knownRegions = (
+			knownRegions = (de,
 				en,
 				Base,
-				de,
 				"hr",
 			);
 			mainGroup = A85E85442FE3EBF500558639;
 		};
+	};
+	rootObject = A85E85452FE3EBF500558639 /* Project object */;
+}
 FIXTURE
 echo '<gpx/>' > "$archive_root/OpenHikes/SimulatedLocations/ThumseeLoop.gpx"
 : > "$archive_root/OpenHikes/SimulatedLocations/.DS_Store"
@@ -1772,6 +1779,14 @@ if expect_status 1 \
 fi
 
 make_archive "$archive"
+rm -rf "$archive/Products/Applications/OpenHikes.app/de.lproj"
+run_archive "check-archive fails an archive missing the language on knownRegions' opening line"
+if expect_status 1 \
+    && expect_contains "$output" "::error::The archive is missing $archived_app/de.lproj" "the annotation"; then
+    pass
+fi
+
+make_archive "$archive"
 rm -rf "$archive/dSYMs/OpenWidgetExtension.appex.dSYM"
 run_archive "check-archive fails an archive without the widget's dSYM"
 if expect_status 1 \
@@ -1807,7 +1822,7 @@ fi
 english_root="$work/archive-repo-english"
 mkdir -p "$english_root/OpenHikes.xcodeproj"
 cp -R "$archive_root/OpenHikes" "$english_root/"
-printf '\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t);\n' \
+printf '{ objects = { P = { isa = PBXProject; knownRegions = (en, Base); }; }; rootObject = P; }\n' \
     > "$english_root/OpenHikes.xcodeproj/project.pbxproj"
 make_archive "$archive"
 run_script "check-archive refuses a project with no language but English" \
