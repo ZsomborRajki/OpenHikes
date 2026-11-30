@@ -20,6 +20,7 @@
 //  the other's, but each lies within the band of the other's line.
 //
 
+import Algorithms
 import CoreGraphics
 
 nonisolated struct VectorTileWaterwayStretches {
@@ -89,7 +90,7 @@ nonisolated struct VectorTileWaterwayStretches {
         var found: [Cell: [Segment]] = [:]
         for (parts, reach) in lines {
             for part in parts {
-                for (start, end) in zip(part, part.dropFirst()) {
+                for (start, end) in part.adjacentPairs() {
                     let box = CGRect(origin: start, size: CGSize(width: end.x - start.x, height: end.y - start.y))
                         .standardized
                         .insetBy(dx: -reach, dy: -reach)
@@ -124,7 +125,7 @@ nonisolated struct VectorTileWaterwayStretches {
                 guard current.count > 1 else { return }
                 if isAlong { along.append(current) } else { rest.append(current) }
             }
-            for (start, end) in zip(part, part.dropFirst()) {
+            for (start, end) in part.adjacentPairs() {
                 for (from, to) in pieces(from: start, to: end) {
                     let runs = runsAlong(from: from, to: to)
                     guard current.isEmpty || runs != isAlong else { continue }
@@ -153,7 +154,7 @@ nonisolated struct VectorTileWaterwayStretches {
             let along = CGFloat(step) / CGFloat(count)
             return CGPoint(x: start.x + along * run.dx, y: start.y + along * run.dy)
         }
-        return Array(zip(points, points.dropFirst()))
+        return Array(points.adjacentPairs())
     }
 
     private func runsAlong(from start: CGPoint, to end: CGPoint) -> Bool {
