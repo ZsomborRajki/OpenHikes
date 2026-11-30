@@ -245,90 +245,31 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         }
     }
 
-    /// Runs a query, following the cursor only as far as blocked rows make
-    /// necessary.
+    /// Runs a browse query through ``collect(_:limit:excluding:in:reason:decoding:)``,
+    /// which follows the cursor only as far as blocked rows make necessary.
     ///
-    /// One page when the hiker has blocked nobody, which is the ordinary
-    /// case and the behaviour this had before: `limit` is already more rows
-    /// than fit on a phone, and paging to fill a list nobody scrolls to the
-    /// bottom of would spend requests against a shared quota for nothing.
-    ///
-    /// What changed is that rows are now removed *after* the server has
-    /// counted them towards `limit`. A page that comes back entirely from
-    /// blocked authors would otherwise draw an empty list with an eligible
-    /// hike sitting behind a cursor nobody followed — and asking the same
-    /// question again would return the same blocked page. So the exclusion is
-    /// applied here, where the cursor still exists, and a page eaten by
-    /// blocked rows buys another. ``CommunityPageBudget`` owns how many.
+    /// The exclusion is applied there, where the cursor still exists, because
+    /// rows are removed *after* the server has counted them towards `limit`:
+    /// a page that came back entirely from blocked authors would otherwise
+    /// draw an empty list with an eligible hike behind a cursor nobody
+    /// followed.
     private func run(
         _ query: CKQuery,
         limit: Int,
         excluding: Set<String>,
         reason: String
     ) async throws -> [CommunityListing] {
-        var budget = CommunityPageBudget<CommunityListing>(limit: limit, excluding: excluding)
-        var cursor: CKQueryOperation.Cursor?
-        var wantsMore = true
-        while wantsMore {
-            let fetched = try await page(
-                of: query,
-                continuing: cursor,
-                limit: limit,
-                reason: reason
-            )
-            cursor = fetched.cursor
-            wantsMore = budget.accept(fetched.listings, hasMore: fetched.cursor != nil)
-        }
-        return budget.results
-    }
-
-    /// One round trip: the first page of `query`, or the page after `cursor`.
-    private func page(
-        of query: CKQuery,
-        continuing cursor: CKQueryOperation.Cursor?,
-        limit: Int,
-        reason: String
-    ) async throws -> (listings: [CommunityListing], cursor: CKQueryOperation.Cursor?) {
         do {
-            let (matches, next) = if let cursor {
-                try await database.records(continuingMatchFrom: cursor, resultsLimit: limit)
-            } else {
-                try await database.records(matching: query, resultsLimit: limit)
-            }
-            let listings = matches.compactMap { id, result -> CommunityListing? in
-                switch result {
-                case .success(let record):
-                    guard let listing = CommunityListing(record: record) else {
-                        // A record that came back whole and still cannot be
-                        // drawn: a reviewer published it with a field missing.
-                        // Named rather than counted, because the only way to
-                        // fix it is to open that record in the Console — and
-                        // `authorID` is the likeliest one, since it is the
-                        // newest field and the only one that renders nothing.
-                        Self.logger.error(
-                            """
-                            Dropped listing \(id.recordName, privacy: .public) during \
-                            \(reason, privacy: .public): a required field is missing.
-                            """
-                        )
-                        return nil
-                    }
-                    return listing
-                case .failure(let error):
-                    // One unreadable row is not a failed query. A record the
-                    // server could not hand back should cost that row and
-                    // nothing else — the same bargain the guard above makes
-                    // for one it handed back incomplete.
-                    Self.logger.error(
-                        """
-                        Skipped a listing during \(reason, privacy: .public): \
-                        \(error.localizedDescription, privacy: .public)
-                        """
-                    )
-                    return nil
-                }
-            }
-            return (listings, next)
+            return try await Self.collect(
+                query,
+                limit: limit,
+                excluding: excluding,
+                in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier),
+                reason: reason,
+                decoding: CommunityListing.init(record:)
+            )
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw Self.failure(from: error, while: reason)
         }

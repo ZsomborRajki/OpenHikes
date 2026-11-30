@@ -125,9 +125,10 @@ struct CommunityContributionBudgetTests {
     /// permanently: the same failure ``CommunityPageBudget`` was written for on
     /// the browse queries, which is why the transport now spends it here too.
     ///
-    /// Asserted against the budget rather than against the transport, for the
-    /// reason the rest of this file is `CKRecord`-free: the paging needs the
-    /// public database and the rule does not.
+    /// Asserted against the budget here, for the reason the rest of this file
+    /// is `CKRecord`-free. That the transport's paging spends it, asking for
+    /// the next page and stopping at the ceiling, is
+    /// `CommunityBudgetedQueryTests`, over a scripted database.
     @Test("a page of one blocked contributor's sets buys another page")
     func blockedSetsDoNotSpendTheQueryLimit() {
         let limit = CloudKitCommunityTransport.maximumContributions
