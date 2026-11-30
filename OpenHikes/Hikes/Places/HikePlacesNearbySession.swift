@@ -24,6 +24,12 @@
 //  Kept here rather than by the screen, so that the screen a turn builds in
 //  the other host finds it too.
 //
+//  Before the ranking, the places the walk already holds are taken out of
+//  what was found, which measures every found place against every one of
+//  them — see ``TrailPlaceHolding``. That is kept the same way, against the
+//  found places on offer and the walk's own, because a pass that changes
+//  neither still comes: a kind switched off that nothing found is of.
+//
 
 import CoreLocation
 import Observation
@@ -53,6 +59,15 @@ final class HikePlacesNearbySession {
         self.ranking = ranking
     }
 
+    /// What ``HikePlacesAroundSearch/candidates(showing:held:)`` offers: the
+    /// found places of a kind switched on, less those `held` already has —
+    /// taken out again only when the found places on offer, or `held`, are
+    /// not what they were the last time. Reads what was found as a body
+    /// would, so the body that asks is drawn again when it grows.
+    func candidates(showing symbols: Set<TrailPlaceSymbol>, held: [TrailPlace]) -> [TrailPlaceRow] {
+        ranking.candidates(eligible: search.eligible(showing: symbols), held: held)
+    }
+
     /// The walk's own places and the found ones not on it, nearest ``origin``
     /// first — ranked again only when one of them, or the origin, is not what
     /// it was the last time. Reads the origin as a body would, so the body
@@ -62,9 +77,13 @@ final class HikePlacesNearbySession {
     }
 }
 
-/// *Places Nearby*'s rows as last ranked, and what they were ranked from —
-/// see ``HikePlacesNearbySession``.
+/// *Places Nearby*'s offer and its rows as last worked out, and what they
+/// were worked out from — see ``HikePlacesNearbySession``.
 struct PlacesNearbyRanking {
+    /// What takes the walk's own places out of the found ones:
+    /// ``TrailPlaceHolding/unheld(_:by:)`` outside a test.
+    typealias Exclude = @MainActor (_ eligible: [TrailPlaceRow], _ held: [TrailPlace]) -> [TrailPlaceRow]
+
     /// What puts the rows in order: ``PlacesNearbyEntry/sorted(held:candidates:from:)``
     /// outside a test.
     typealias Rank = @MainActor (
@@ -72,6 +91,15 @@ struct PlacesNearbyRanking {
         _ candidates: [TrailPlaceRow],
         _ origin: CLLocationCoordinate2D?
     ) -> [PlacesNearbyEntry]
+
+    /// The found places on offer, with what the walk held taken out.
+    private struct Excluded {
+        let eligible: [TrailPlaceRow]
+        /// A set, because a hike's places come in no particular order, and
+        /// which are taken out does not depend on it.
+        let held: Set<TrailPlace>
+        let candidates: [TrailPlaceRow]
+    }
 
     /// One ranking and what it was asked about.
     private struct Ranked {
@@ -97,11 +125,28 @@ struct PlacesNearbyRanking {
         }
     }
 
+    private let exclude: Exclude
     private let rank: Rank
+    private var excluded: Excluded?
     private var last: Ranked?
 
-    init(rank: @escaping Rank = PlacesNearbyEntry.sorted(held:candidates:from:)) {
+    init(
+        exclude: @escaping Exclude = TrailPlaceHolding.unheld(_:by:),
+        rank: @escaping Rank = PlacesNearbyEntry.sorted(held:candidates:from:)
+    ) {
+        self.exclude = exclude
         self.rank = rank
+    }
+
+    /// `eligible` less the places `held` already has, taken out only when
+    /// either is not what it was the last time. Each row is compared whole,
+    /// for the reason ``Ranked/answers(held:candidates:from:)`` gives.
+    mutating func candidates(eligible: [TrailPlaceRow], held: [TrailPlace]) -> [TrailPlaceRow] {
+        let holding = Set(held)
+        if let excluded, excluded.held == holding, excluded.eligible == eligible { return excluded.candidates }
+        let candidates = exclude(eligible, held)
+        excluded = Excluded(eligible: eligible, held: holding, candidates: candidates)
+        return candidates
     }
 
     /// What ``PlacesNearbyEntry/sorted(held:candidates:from:)`` answers,

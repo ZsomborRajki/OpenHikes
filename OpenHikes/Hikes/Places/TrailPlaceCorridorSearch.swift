@@ -341,4 +341,12 @@ nonisolated enum TrailPlaceHolding {
             return !heldElements.contains("\(osm.elementType)/\(osm.elementID)")
         }
     }
+
+    /// The rows of `found` whose places `held` does not already have, in the
+    /// order they came.
+    static func unheld(_ found: [TrailPlaceRow], by held: [TrailPlace]) -> [TrailPlaceRow] {
+        guard !held.isEmpty else { return found }
+        let kept = Set(unheld(found.map(\.place), by: held).map(\.id))
+        return found.filter { kept.contains($0.id) }
+    }
 }

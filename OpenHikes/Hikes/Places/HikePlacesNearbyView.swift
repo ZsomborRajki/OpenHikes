@@ -51,9 +51,10 @@ struct HikePlacesNearbyView: View {
     private var filter: TrailPlaceFilter { around.finder.filter }
 
     var body: some View {
-        let candidates = session.search.candidates(showing: filter.shown, held: hike.places)
-        // Measured and sorted only when a place or the origin has changed
-        // since the last pass — see ``HikePlacesNearbySession``.
+        // Measured against the walk's places, and then from the hiker and
+        // sorted, only when a place or the origin has changed since the last
+        // pass — see ``HikePlacesNearbySession``.
+        let candidates = session.candidates(showing: filter.shown, held: hike.places)
         let entries = session.entries(
             held: hike.orderedPlaces(preparedBy: placePins?.placeRows),
             candidates: candidates

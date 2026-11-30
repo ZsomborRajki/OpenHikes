@@ -236,13 +236,20 @@ final class HikePlacesAroundSearch {
     /// The found places the list and the map offer: of a kind switched on,
     /// within reach or asked about, and not already on the hike.
     func candidates(showing symbols: Set<TrailPlaceSymbol>, held: [TrailPlace]) -> [TrailPlaceRow] {
-        let within = found.filter { row in
+        TrailPlaceHolding.unheld(eligible(showing: symbols), by: held)
+    }
+
+    /// The found places of a kind switched on, within reach or asked about:
+    /// ``candidates(showing:held:)`` before what the hike holds is taken out.
+    /// Taking it out measures each of these against each place the hike
+    /// holds, which *Places Nearby* keeps rather than repeat on every pass —
+    /// see ``HikePlacesNearbySession``.
+    func eligible(showing symbols: Set<TrailPlaceSymbol>) -> [TrailPlaceRow] {
+        found.filter { row in
             let kind = row.place.symbol.map(symbols.contains) ?? true
             let near = row.offRouteMeters.map { $0 <= reach.meters } ?? false
             return kind && (near || askedAbout.contains(row.id))
         }
-        let unheld = Set(TrailPlaceHolding.unheld(within.map(\.place), by: held).map(\.id))
-        return within.filter { unheld.contains($0.id) }
     }
 
     /// The found place `id`, if it was found.
