@@ -207,8 +207,9 @@ final class CommunityBrowser {
     @ObservationIgnored private var nextPhotoPinSelectionToken = 0
     /// What a tap on a photo pin's picture opens, registered by the preview
     /// screen — the only thing that has the gallery to open. Retired with the
-    /// pins, so a tap can never reach a screen that has gone.
-    @ObservationIgnored private var previewPhotoOpener: ((Int) -> Void)?
+    /// pins, so a tap can never reach a screen that has gone. Handed the
+    /// photograph's file — see ``openPreviewPhoto(_:)``.
+    @ObservationIgnored private var previewPhotoOpener: ((URL) -> Void)?
     /// Where the open preview's elevation chart is pointing on its route —
     /// see ``previewScrubbed(to:of:)``, and ``previewHighlight`` for what the
     /// map reads.
@@ -1393,12 +1394,13 @@ extension CommunityBrowser {
     /// change while the screen stays put: a reviewer removing a photograph
     /// republishes the pins against the same route. Matched on the listing for
     /// the same reason that one is.
-    /// - Parameter onOpen: What a tap on a pin's picture opens, or `nil` from a
-    ///   screen that has no gallery behind its pins.
+    /// - Parameter onOpen: What a tap on a pin's picture opens, handed the
+    ///   photograph's file, or `nil` from a screen that has no gallery behind
+    ///   its pins.
     func previewPhotosLoaded(
         _ photos: [CommunityPreviewPhoto],
         of listing: CommunityListing,
-        onOpen: ((Int) -> Void)?
+        onOpen: ((URL) -> Void)?
     ) {
         guard previewedListingID == listing.id else { return }
         previewedPhotos = photos
@@ -1413,18 +1415,25 @@ extension CommunityBrowser {
     /// Also dropped where the screen that published the pins has no gallery to
     /// open, which is the reviewer's — see ``CommunityPhotoReviewView``, whose
     /// strip is a list of decisions rather than a way into the pictures.
-    func openPreviewPhoto(_ index: Int) {
-        previewPhotoOpener?(index)
+    ///
+    /// By the photograph's file rather than its place in the gallery, which
+    /// can have moved since the pins went up: a curated route's
+    /// contributions can land after its first Commons photographs and move
+    /// every one of them along. The screen finds the file in the gallery as
+    /// it stands when the pin is tapped.
+    func openPreviewPhoto(_ file: URL) {
+        previewPhotoOpener?(file)
     }
 
     /// Asks the map to open a photograph's pin, so a reviewer sent to the map
     /// from the gallery arrives at a callout rather than at one marker among
     /// several. Outlives the gallery's dismissal for the reason
     /// ``PhotoMapPinController/select(_:)`` does.
-    func selectPhotoPin(_ index: Int) {
+    /// By file, for the reason ``CommunityPhotoPinSelection`` gives.
+    func selectPhotoPin(_ file: URL) {
         nextPhotoPinSelectionToken += 1
         photoPinSelection = CommunityPhotoPinSelection(
-            index: index,
+            file: file,
             token: nextPhotoPinSelectionToken
         )
     }

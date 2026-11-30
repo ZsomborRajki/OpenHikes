@@ -45,7 +45,7 @@ struct CommunityBrowserPhotoPinsTests {
                 latitude: 47.6 + Double(index) / 100,
                 longitude: 12.8 + Double(index) / 100,
                 capturedAt: hikeDate.addingTimeInterval(Double(index) * 60),
-                fileURL: URL(fileURLWithPath: "/tmp/community-preview/photo-\(index).jpeg")
+                fileURL: file(index)
             )
         }
     }
@@ -53,7 +53,13 @@ struct CommunityBrowserPhotoPinsTests {
     /// What a tapped pin opened. A class because the closure the browser keeps
     /// escapes, and a captured `var` cannot be written from one.
     private final class OpenedPhotos {
-        var indices: [Int] = []
+        var files: [URL] = []
+    }
+
+    /// The file of the photograph a test pins at `index`, as ``photos(_:from:)``
+    /// names it.
+    private static func file(_ index: Int) -> URL {
+        URL(fileURLWithPath: "/tmp/community-preview/photo-\(index).jpeg")
     }
 
     /// A browser that has browsed, so nothing below is asserting against an
@@ -154,10 +160,10 @@ struct CommunityBrowserPhotoPinsTests {
         let opened = OpenedPhotos()
 
         browser.previewOpened(listing)
-        browser.previewPhotosLoaded(Self.photos(3), of: listing) { opened.indices.append($0) }
-        browser.openPreviewPhoto(2)
+        browser.previewPhotosLoaded(Self.photos(3), of: listing) { opened.files.append($0) }
+        browser.openPreviewPhoto(Self.file(2))
 
-        #expect(opened.indices == [2])
+        #expect(opened.files == [Self.file(2)])
     }
 
     /// The same guard the pins themselves keep: these point at files the
@@ -170,11 +176,11 @@ struct CommunityBrowserPhotoPinsTests {
         let opened = OpenedPhotos()
 
         browser.previewOpened(listing)
-        browser.previewPhotosLoaded(Self.photos(3), of: listing) { opened.indices.append($0) }
+        browser.previewPhotosLoaded(Self.photos(3), of: listing) { opened.files.append($0) }
         browser.previewClosed(listing)
-        browser.openPreviewPhoto(1)
+        browser.openPreviewPhoto(Self.file(1))
 
-        #expect(opened.indices.isEmpty)
+        #expect(opened.files.isEmpty)
     }
 
     /// Retired with the pins when one preview replaces another, or a camera on
@@ -187,11 +193,11 @@ struct CommunityBrowserPhotoPinsTests {
         let opened = OpenedPhotos()
 
         browser.previewOpened(first)
-        browser.previewPhotosLoaded(Self.photos(3), of: first) { opened.indices.append($0) }
+        browser.previewPhotosLoaded(Self.photos(3), of: first) { opened.files.append($0) }
         browser.previewOpened(second)
-        browser.openPreviewPhoto(1)
+        browser.openPreviewPhoto(Self.file(1))
 
-        #expect(opened.indices.isEmpty)
+        #expect(opened.files.isEmpty)
     }
 
     /// A screen whose strip decides what stays rather than showing what is
@@ -204,7 +210,7 @@ struct CommunityBrowserPhotoPinsTests {
 
         browser.previewOpened(listing)
         browser.previewPhotosLoaded(Self.photos(2), of: listing, onOpen: nil)
-        browser.openPreviewPhoto(0)
+        browser.openPreviewPhoto(Self.file(0))
 
         #expect(browser.photoPins.map(\.index) == [0, 1])
     }
@@ -215,13 +221,13 @@ struct CommunityBrowserPhotoPinsTests {
     func askingForTheSamePinTwiceIsTwoRequests() async {
         let browser = await browsing()
 
-        browser.selectPhotoPin(1)
+        browser.selectPhotoPin(Self.file(1))
         let first = browser.photoPinSelection
-        browser.selectPhotoPin(1)
+        browser.selectPhotoPin(Self.file(1))
 
         #expect(first != nil)
         #expect(browser.photoPinSelection != first)
-        #expect(browser.photoPinSelection?.index == 1)
+        #expect(browser.photoPinSelection?.file == Self.file(1))
     }
 
     /// Backing out of a preview takes its pins with it, because the files

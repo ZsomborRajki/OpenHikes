@@ -211,6 +211,10 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// The same, for the review queue. Held so a suite can watch the section
     /// appear and disappear around a request in flight.
     var beforeQueueReturns: (@Sendable () async -> Void)?
+    /// The same, for a hike's contributed photographs. Held so a suite can
+    /// land them after a curated route's first Commons photographs, which
+    /// moves every one of those along the gallery.
+    var beforeContributionsReturn: (@Sendable () async -> Void)?
 
     /// Internal rather than private so `StubCommunityTransport+Queueing.swift`,
     /// split off for length, can record into it.
@@ -440,6 +444,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         // queries honour theirs: the real transport filters before it spends
         // the download, and a suite asserting against a stub that had not
         // filtered would be asserting about a transport nobody ships.
+        await beforeContributionsReturn?()
         let contributions = try contributedPhotosResult.get()
         guard !excluding.isEmpty else { return contributions }
         return contributions.filter { !excluding.contains($0.authorID) }

@@ -96,11 +96,17 @@ nonisolated struct CommunityPreviewPhoto: Identifiable, Hashable, Sendable {
 
 /// A request that the map open one community photo pin's callout.
 ///
-/// The ``CommunityPreviewPhoto/index`` counterpart of ``PinSelection``, and
-/// tokened for the same reason: asking twice for the same photograph is two
-/// requests, and the second must not look like one already answered.
+/// The community counterpart of ``PinSelection``, and tokened for the same
+/// reason: asking twice for the same photograph is two requests, and the
+/// second must not look like one already answered.
+///
+/// Named by the photograph's downloaded file rather than its
+/// ``CommunityPreviewPhoto/index``, because the file stays put while the
+/// index does not: a curated route's contributions can land after its first
+/// Commons photographs and move every one of them along, so an index taken
+/// by a gallery opened before then names another photograph's pin.
 nonisolated struct CommunityPhotoPinSelection: Equatable, Sendable {
-    let index: Int
+    let file: URL
     let token: Int
 }
 

@@ -7,6 +7,11 @@
 //  onto the strip and the map in walking order as it lands, and leaves
 //  nothing behind when the answer is a failure. See ``CommonsPhotoArrivals``.
 //
+//  And a photograph already up stays found while others land around it: a
+//  contributed set that arrives after the first Commons photographs moves
+//  every one of them along, and a pin, and a gallery opened before then,
+//  must still name the photograph they were opened on.
+//
 //  Hosted the way ``CommunityPreviewSessionTests`` hosts the screen, through
 //  the real merged transport, over a Commons stand-in the suite steps one
 //  report at a time, so what is asserted between steps is what a hiker would
@@ -93,6 +98,28 @@ struct CommunityCommonsArrivalTests {
         route: Fixture.ridgeRoute
     )
 
+    /// What other hikers added to the trail: two photographs further along
+    /// the ridge, which go ahead of the Commons ones in the gallery.
+    private static let contributedCount = 2
+    private static let contribution = CommunityPhotoContribution(
+        id: "contribution-1",
+        photoSubmissionID: "contribution-1-submission",
+        authorName: "Contributor",
+        authorID: "author-1",
+        publishedAt: .distantPast,
+        photoPins: (0..<contributedCount).map { step in
+            CommunityPhotoPin(capturedAt: .distantPast, coordinate: Fixture.ridgeRoute[step + 3].clCoordinate)
+        },
+        photoFileURLs: (0..<contributedCount).map { URL(filePath: "/contributed-\($0).jpeg") },
+        photosOnRecord: contributedCount
+    )
+
+    /// What a pin tap opened. A class, because the closure the screen keeps
+    /// escapes.
+    private final class OpenedGallery {
+        var calls: [(photos: [CommunityGalleryPhoto], index: Int)] = []
+    }
+
     /// Three photographs standing on the ridge, in walking order.
     private static let photos: [CommonsPhoto] = (0..<3).map { step in
         CommonsPhoto(
@@ -106,6 +133,9 @@ struct CommunityCommonsArrivalTests {
     }
 
     let container: ModelContainer
+    let published = StubCommunityTransport()
+    let blockList = CommunityBlockList.scratch()
+    private let opened = OpenedGallery()
     let browser = CommunityBrowser(transport: nil, blockList: .scratch())
     let presentation = SheetPresentation()
     let listing = CommunityListing(curated: trail, editedAt: .distantPast)
@@ -120,14 +150,15 @@ struct CommunityCommonsArrivalTests {
         let screen = CommunityHikeView(
             session: presentation.communityPreview(of: listing),
             transport: MergedCommunityTransport(
-                published: StubCommunityTransport(),
+                published: published,
                 curated: StubCuratedTrailSource(trails: [Self.trail]),
                 commons: commons
             ),
-            blockList: .scratch(),
+            blockList: blockList,
             browser: browser,
             onImport: { _ in /* nowhere to go */ },
             onBlock: { /* nowhere to go */ },
+            onOpenPhoto: { [opened] photos, index in opened.calls.append((photos, index)) },
             remainsPushed: { [presentation, listing] in presentation.isPresentingCommunityHike(listing) }
         )
         let scene = try #require(
@@ -170,14 +201,14 @@ struct CommunityCommonsArrivalTests {
         await commons.searchEnds.open()
         _ = await steps.next()
         // The second landed first, and waits for the one ahead of it.
-        #expect(session.commonsArrivals?.owed == 0..<3)
+        #expect(session.commonsArrivals?.owed == [0, 1, 2])
         #expect(Self.detail(of: session)?.commonsPhotos.isEmpty == true)
         #expect(browser.photoPins.isEmpty)
 
         await commons.firstLands.open()
         _ = await steps.next()
         #expect(Self.detail(of: session)?.commonsPhotos == Array(Self.photos.prefix(2)))
-        #expect(session.commonsArrivals?.owed == 2..<3, "the last is still owed, and the spinner still up")
+        #expect(session.commonsArrivals?.owed == [2], "the last is still owed, and the spinner still up")
         #expect(browser.photoPins.count == 2, "each photograph's pin stands as soon as it joins the strip")
 
         await commons.lastStepGoes.open()
@@ -201,7 +232,7 @@ struct CommunityCommonsArrivalTests {
 
         await commons.searchEnds.open()
         _ = await steps.next()
-        #expect(session.commonsArrivals?.owed == 0..<3)
+        #expect(session.commonsArrivals?.owed == [0, 1, 2])
 
         await commons.lastStepGoes.open()
         await settleDelegateHop(until: "the failure has taken the loading state down") {
@@ -209,5 +240,49 @@ struct CommunityCommonsArrivalTests {
         }
         #expect(Self.detail(of: session)?.commonsPhotos.isEmpty == true)
         #expect(browser.photoPins.isEmpty)
+    }
+
+    @Test("photographs moved along by a later contributed set are still found by their pin and an open gallery")
+    func photographsStayFoundWhenContributionsLandAhead() async throws {
+        let contributions = AsyncGate()
+        published.contributedPhotosResult = .success([Self.contribution])
+        published.beforeContributionsReturn = { await contributions.wait() }
+        let commons = SteppedCommons(photos: Self.photos)
+        let session = presentation.communityPreview(of: listing)
+        let window = try host(commons)
+        defer { Self.takeDown(window) }
+        var steps = commons.checkpoints.stream.makeAsyncIterator()
+        await settleDelegateHop(until: "the route is up, and Commons is being asked") {
+            Self.detail(of: session) != nil && session.commonsArrivals?.isSearching == true
+        }
+        await commons.searchEnds.open()
+        _ = await steps.next()
+        await commons.firstLands.open()
+        _ = await steps.next()
+        // A gallery opened now, on the first Commons photograph, at the front.
+        let first = Self.photos[0].fileURL
+        let gallery = CommunityPhotoViewer.Live(session: session, blockList: blockList, review: nil)
+        #expect(gallery.photos(otherwise: []).map(\.fileURL) == Self.photos.prefix(2).map(\.fileURL))
+        #expect(browser.photoPins.first { $0.fileURL == first }?.index == 0)
+
+        await contributions.open()
+        await settleDelegateHop(until: "the contributed set has landed ahead of the Commons photographs") {
+            Self.detail(of: session)?.contributions.isEmpty == false
+        }
+        #expect(
+            browser.photoPins.first { $0.fileURL == first }?.index == Self.contributedCount,
+            "moved along by the contributed set"
+        )
+        browser.openPreviewPhoto(first)
+        let tapped = try #require(opened.calls.last)
+        #expect(tapped.photos[tapped.index].fileURL == first, "the pin opens the photograph it stands for")
+
+        await commons.lastStepGoes.open()
+        await settleDelegateHop(until: "the last Commons photograph has landed") { session.commonsArrivals == nil }
+        let everything = Self.contribution.photoFileURLs + Self.photos.map(\.fileURL)
+        #expect(
+            gallery.photos(otherwise: []).map(\.fileURL) == everything,
+            "the open gallery reads what landed after it opened"
+        )
     }
 }

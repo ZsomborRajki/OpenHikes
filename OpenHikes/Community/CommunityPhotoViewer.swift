@@ -48,6 +48,14 @@
 //  underneath on the stack, which is what stops those files being collected
 //  while this screen is drawing them — see ``SheetRoute/communityPhoto(_:_:_:)``.
 //
+//  What the route carries is what the strip held at the tap. Over a preview,
+//  the gallery reads the visit's photographs as they stand now instead — see
+//  ``Live`` — because a curated route's Commons photographs land one at a
+//  time, and a hiker who opened the first before the rest were in would
+//  otherwise be held at *1 of 1*. It pages by file for the same reason: the
+//  contributions can land after the first Commons photographs and move every
+//  one along, and a page named by its place would change under the hiker.
+//
 
 import CoreLocation
 import MapKit
@@ -60,18 +68,21 @@ import SwiftUI
 /// The job ``PhotoViewerSelection`` does for the hiker's own gallery, and a
 /// separate type rather than a second field on it because the two identify a
 /// page differently: a ``HikePhoto`` has a `UUID`, and one of somebody else's
-/// photographs has nothing but its position in the submission — which is the
-/// same thing its pin is paired by. See ``SheetPresentation``, which holds
-/// both and releases each with its route.
+/// photographs has nothing but the file this visit downloaded it into —
+/// which is the same thing its pin is paired by. Not its position, which
+/// moves when photographs land ahead of it. See ``SheetPresentation``, which
+/// holds both and releases each with its route.
 final class CommunityPhotoSelection {
-    var currentIndex: Int?
+    var currentFile: URL?
 }
 
 struct CommunityPhotoViewer: View {
-    /// Every downloaded photograph of the hike, in strip order.
+    /// Every downloaded photograph of the hike, in strip order, as the strip
+    /// held them when it was tapped. What the gallery pages through unless
+    /// ``live`` has newer.
     let photos: [CommunityGalleryPhoto]
-    /// The one the strip was tapped on. Only the opening position — paging
-    /// afterwards is remembered by ``selection``.
+    /// The one the strip was tapped on, by its place in ``photos``. Only the
+    /// opening position — paging afterwards is remembered by ``selection``.
     let startIndex: Int
     var mapController: MapController
     /// Told just before this screen dismisses itself to show a photograph's
@@ -83,6 +94,10 @@ struct CommunityPhotoViewer: View {
     /// no map behind it.
     var community: CommunityBrowser?
     var selection = CommunityPhotoSelection()
+    /// The preview's photographs as they stand now, for a gallery opened over
+    /// a preview still downloading them, or `nil` where ``photos`` is all
+    /// there will be.
+    var live: Live?
     /// Everything the per-photograph menu needs, or `nil` for a launch without
     /// a transport — where the menu would be a promise the launch cannot keep,
     /// exactly as the share button is absent rather than disabled.
@@ -101,58 +116,63 @@ struct CommunityPhotoViewer: View {
     /// so asking for more would be asking `ImageIO` to upscale.
     private static let pageMaxPixelSize = 1600
 
-    @State private var currentIndex: Int?
+    /// The page on screen, by its file — see ``CommunityPhotoSelection``.
+    @State private var currentFile: URL?
     @State private var didRestoreStart = false
 
     var body: some View {
-        let current = currentIndex.flatMap { index in
-            photos.indices.contains(index) ? photos[index] : nil
-        }
+        // Read once a pass, so the pages, the title and the buttons are all
+        // drawn from the same answer.
+        let gallery = live?.photos(otherwise: photos) ?? photos
+        let current = currentFile.flatMap { file in gallery.first { $0.fileURL == file } }
         // The black surface and the bar that has to be told about it are
         // ``photoGalleryChrome()``, which the hiker's own gallery wears too.
-        return pages
+        return pages(gallery)
             .photoGalleryChrome()
-            .overlay { controls(current) }
-            .navigationTitle(title)
+            .overlay { controls(current, in: gallery) }
+            .navigationTitle(title(current, in: gallery))
             .toolbar { toolbarContent(current) }
         .accessibilityIdentifier("community-photo-viewer")
         .onAppear {
             // Assigning the scroll position before the scroll view exists is
             // ignored, so the opening page is set on the first appearance and
             // never again — a rotation that replaces the host comes back to
-            // whatever the hiker was last looking at.
+            // whatever the hiker was last looking at. The one tapped is found
+            // in what the strip held at the tap, which its place counts in.
             guard !didRestoreStart else { return }
             didRestoreStart = true
-            let restored = selection.currentIndex ?? startIndex
-            currentIndex = photos.indices.contains(restored) ? restored : photos.first?.index
+            let restored = selection.currentFile ?? photos.first { $0.index == startIndex }?.fileURL
+            currentFile = gallery.contains { $0.fileURL == restored } ? restored : gallery.first?.fileURL
         }
-        .onChange(of: currentIndex) { _, index in
+        .onChange(of: currentFile) { _, file in
             // A scroll view may report nil while its host is being removed.
             // Only an actual page replaces the remembered selection.
-            if let index { selection.currentIndex = index }
+            if let file { selection.currentFile = file }
         }
     }
 
     // MARK: - Pages
 
-    private var pages: some View {
+    /// Each page named by its file, so a photograph landing ahead of the one
+    /// on screen moves it along rather than putting another in its place.
+    private func pages(_ gallery: [CommunityGalleryPhoto]) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
-                ForEach(photos) { photo in
+                ForEach(gallery, id: \.fileURL) { photo in
                     CommunityPhotoPage(
                         photo: photo,
                         maxPixelSize: Self.pageMaxPixelSize,
-                        label: Self.label(for: photo, of: photos.count)
+                        label: Self.label(for: photo, of: gallery.count)
                     )
                     .containerRelativeFrame(.horizontal)
-                    .id(photo.index)
+                    .id(photo.fileURL)
                 }
             }
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.photoPages)
         .scrollIndicators(.hidden)
-        .scrollPosition(id: $currentIndex)
+        .scrollPosition(id: $currentFile)
         .ignoresSafeArea(edges: .bottom)
     }
 
@@ -180,7 +200,7 @@ struct CommunityPhotoViewer: View {
     /// ``PhotoGalleryControls``. The credit's visibility is its own, since a
     /// licence is owed on a gallery of one as much as on a gallery of twelve.
     /// See ``PhotoLicenseCredit``.
-    private func controls(_ current: CommunityGalleryPhoto?) -> some View {
+    private func controls(_ current: CommunityGalleryPhoto?, in gallery: [CommunityGalleryPhoto]) -> some View {
         PhotoGalleryControls { placement in
             if let commons = current?.commons {
                 PhotoLicenseCredit(author: commons.author, license: commons.license, placement: placement)
@@ -190,13 +210,13 @@ struct CommunityPhotoViewer: View {
                 previousIdentifier: "community-previous-photo-button",
                 nextIdentifier: "community-next-photo-button",
                 // This gallery's own question about its own list.
-                hasDestination: { destination(by: $0) != nil },
-                step: { step(by: $0) }
+                hasDestination: { destination(by: $0, in: gallery) != nil },
+                step: { step(by: $0, in: gallery) }
             )
             // On the pill rather than on the controls, so an empty glass
             // capsule is not left behind on a gallery of one — and so a
             // credit beside it is not hidden with it.
-            .photoStepVisibility(count: photos.count)
+            .photoStepVisibility(count: gallery.count)
         }
     }
 
@@ -211,7 +231,7 @@ struct CommunityPhotoViewer: View {
                 ) {
                     // Asked for here and answered after the dismiss — see
                     // ``CommunityBrowser/selectPhotoPin(_:)``.
-                    community?.selectPhotoPin(current.index)
+                    community?.selectPhotoPin(current.fileURL)
                     onShowOnMap()
                 }
             }
@@ -258,13 +278,33 @@ struct CommunityPhotoViewer: View {
         var review: CommunityReviewQueue?
     }
 
+    /// A preview's photographs as they stand now, for a gallery opened before
+    /// the last of them landed — see this file's header.
+    ///
+    /// Filtered as the strip filters them, through the same
+    /// ``CommunityHikeDetail/visible(to:review:)``, so the gallery never pages
+    /// through a photograph the strip has hidden. Read in this view's body,
+    /// which is what puts a photograph that lands on the next page.
+    struct Live {
+        let session: CommunityPreviewSession
+        let blockList: CommunityBlockList
+        let review: CommunityReviewQueue?
+
+        /// The photographs the strip shows now, or `opening` before the visit
+        /// has a detail, when the route's own are all there is.
+        func photos(otherwise opening: [CommunityGalleryPhoto]) -> [CommunityGalleryPhoto] {
+            guard case .loaded(let detail) = session.phase else { return opening }
+            return detail.visible(to: blockList, review: review).galleryPhotos
+        }
+    }
+
     // MARK: - Titles
 
-    private var title: String {
-        guard let index = currentIndex, photos.indices.contains(index) else {
+    private func title(_ current: CommunityGalleryPhoto?, in gallery: [CommunityGalleryPhoto]) -> String {
+        guard let current else {
             return String(localized: "Photo")
         }
-        let place = String(localized: "\(index + 1) of \(photos.count)")
+        let place = String(localized: "\(current.index + 1) of \(gallery.count)")
         // The credit goes in the title rather than under the picture, and it
         // is the only place it *can* go: the page is a photograph against
         // black edge to edge, and a caption drawn over it would sit on the
@@ -272,7 +312,7 @@ struct CommunityPhotoViewer: View {
         // the screen this was pushed from is already headed with their name,
         // and repeating it on every page would say something new about
         // nothing.
-        guard let credit = photos[index].credit else { return place }
+        guard let credit = current.credit else { return place }
         return String(localized: "\(place) · by \(credit)")
     }
 
@@ -298,16 +338,16 @@ struct CommunityPhotoViewer: View {
 
     // MARK: - Actions
 
-    /// The page `offset` steps away, or `nil` at either end.
-    private func destination(by offset: Int) -> Int? {
-        guard let index = currentIndex else { return nil }
-        let target = index + offset
-        return photos.indices.contains(target) ? target : nil
+    /// The page `offset` steps away, by its file, or `nil` at either end.
+    private func destination(by offset: Int, in gallery: [CommunityGalleryPhoto]) -> URL? {
+        guard let position = gallery.firstIndex(where: { $0.fileURL == currentFile }) else { return nil }
+        let target = position + offset
+        return gallery.indices.contains(target) ? gallery[target].fileURL : nil
     }
 
-    private func step(by offset: Int) {
-        guard let target = destination(by: offset) else { return }
-        withAnimation { currentIndex = target }
+    private func step(by offset: Int, in gallery: [CommunityGalleryPhoto]) {
+        guard let target = destination(by: offset, in: gallery) else { return }
+        withAnimation { currentFile = target }
     }
 }
 

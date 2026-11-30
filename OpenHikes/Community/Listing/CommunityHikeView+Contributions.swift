@@ -114,10 +114,7 @@ extension CommunityHikeView {
     /// set that arrived — so unblocking a contributor from Settings brings
     /// their photographs back without a second download.
     func visible(_ detail: CommunityHikeDetail) -> CommunityHikeDetail {
-        detail.excluding(
-            authors: blockList.blockedIDs,
-            contributions: review?.takenDownContributions ?? []
-        )
+        detail.visible(to: blockList, review: review)
     }
 
     /// Hands the map where this hike's photographs were taken, and what a tap
@@ -130,8 +127,40 @@ extension CommunityHikeView {
     /// is why what goes in is whichever `detail` the caller is drawing —
     /// ``visible(_:)``'s answer everywhere the hiker can see it.
     func publishPhotoPins(_ detail: CommunityHikeDetail) {
-        browser.previewPhotosLoaded(detail.previewPhotos, of: listing) { index in
-            onOpenPhoto(detail.galleryPhotos, index)
+        browser.previewPhotosLoaded(detail.previewPhotos, of: listing) { file in
+            openPhoto(file)
         }
+    }
+
+    /// Opens the gallery at the photograph in `file`, over the photographs
+    /// the strip shows *now*.
+    ///
+    /// Asked of the visit when the pin is tapped, not of the detail the pins
+    /// went up with, because the two drift apart while photographs are still
+    /// landing: a curated route's Commons photographs arrive one at a time,
+    /// and its contributions can arrive after the first of them and move
+    /// every one along. Found by its file, the photograph is the one tapped,
+    /// wherever it now stands.
+    func openPhoto(_ file: URL) {
+        guard case .loaded(let current) = session.phase else { return }
+        let photos = visible(current).galleryPhotos
+        guard let photo = photos.first(where: { $0.fileURL == file }) else { return }
+        onOpenPhoto(photos, photo.index)
+    }
+}
+
+extension CommunityHikeDetail {
+    /// This detail as the hiker may see it: without the contributed sets of
+    /// authors they blocked, nor the ones a reviewer took down.
+    ///
+    /// Written once for the two things that draw it, the preview's strip and
+    /// a gallery opened over it that reads newer photographs as they land —
+    /// see ``CommunityHikeView``'s `visible(_:)` and
+    /// ``CommunityPhotoViewer/Live`` — so the gallery never pages through a
+    /// photograph the strip has hidden. On the main actor, where the block
+    /// list and the review queue are kept.
+    @MainActor
+    func visible(to blockList: CommunityBlockList, review: CommunityReviewQueue?) -> CommunityHikeDetail {
+        excluding(authors: blockList.blockedIDs, contributions: review?.takenDownContributions ?? [])
     }
 }

@@ -12,8 +12,8 @@
 //  placeholders before then, because until then the honest count is anything
 //  from none to a dozen: a row of placeholders that empties itself reads as a
 //  failure. Once the pick is made, the strip owes exactly that many, and a
-//  thumbnail that does not arrive takes its placeholder with it. See
-//  ``CommonsRouteProgress``.
+//  thumbnail that does not arrive takes its placeholder with it the moment it
+//  is known, whatever is still out ahead of it. See ``CommonsRouteProgress``.
 //
 //  ## In walking order, as soon as that order allows
 //
@@ -45,9 +45,23 @@ nonisolated struct CommonsPhotoArrivals: Equatable, Sendable {
     /// about how many photographs it has.
     var isSearching: Bool { picked == nil }
 
-    /// The slots the strip still draws placeholders for: picked, and neither
-    /// shown nor dropped. Empty while the route is being searched.
-    var owed: Range<Int> { next..<max(next, picked ?? 0) }
+    /// The slots the strip still draws placeholders for, in walking order:
+    /// picked, not yet shown, and not known to have failed. Empty while the
+    /// route is being searched.
+    ///
+    /// A thumbnail that did not arrive takes its placeholder at once, even
+    /// while one ahead of it on the walk is still out, so the strip never
+    /// promises a photograph that cannot come. One that landed early keeps
+    /// its placeholder until it can be shown in its turn.
+    var owed: [Int] {
+        guard let picked else { return [] }
+        return (next..<max(next, picked)).filter { slot in
+            switch early[slot] {
+            case .some(.none): false
+            case .none, .some(.some): true
+            }
+        }
+    }
 
     /// Takes in one report, and answers the photographs that may join the
     /// strip now, in walking order, after every one already answered.

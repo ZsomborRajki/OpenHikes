@@ -419,8 +419,10 @@ struct MapSheet: View {
     /// the switch below is already at the length the linter allows, and a
     /// destination taking four arguments is what pushes it past.
     ///
-    /// The listing in the route is not read here — it is what identifies the
-    /// screen, which is ``SheetPresentation``'s business and not this view's.
+    /// The listing in the route identifies the screen, which is
+    /// ``SheetPresentation``'s business, and the visit underneath it, whose
+    /// photographs the gallery reads as they land — see
+    /// ``CommunityPhotoViewer/Live``.
     private func communityPhotoDestination(
         _ listing: CommunityListing,
         _ photos: [CommunityGalleryPhoto],
@@ -434,6 +436,14 @@ struct MapSheet: View {
             onShowOnMap: presentation.restAtMiddleWhenFullHeightScreenPops,
             community: appModel.community,
             selection: presentation.communityPhotoSelection(for: route),
+            // The preview underneath, so a gallery opened before the last of
+            // a curated route's Commons photographs landed pages on to them.
+            // Only built here: the reads are the gallery's own body's.
+            live: CommunityPhotoViewer.Live(
+                session: presentation.communityPreview(of: listing),
+                blockList: appModel.communityBlocks,
+                review: appModel.communityReview
+            ),
             // Absent on a launch with no transport, which is every hosted
             // suite and every UI scenario that did not ask for one — the rule
             // the share button and the community list already follow, so a
