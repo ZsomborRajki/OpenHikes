@@ -142,6 +142,30 @@ final class HikeIntentQueryTests {
         #expect(last.distance.value == 2500)
     }
 
+    /// A lone GPX track was dated by its file's metadata, and a row saved
+    /// that way keeps it (#1709): its stamps say when it was walked.
+    @Test("the last hike is the latest by its first stamp, not by the date saved with it")
+    func theLastHikeIsTheLatestByItsFirstStamp() async throws {
+        let walked = daysAgo(1)
+        try insertHike(title: "Kalvarienberg", distanceMeters: 4000, clock: (walked, walked.addingTimeInterval(3600)))
+        let morning = now.addingTimeInterval(-4 * 3600)
+        let tonight = now.addingTimeInterval(6 * 3600)
+        let lateMorning = now.addingTimeInterval(-3600)
+        let walkedThisMorning = (start: morning, end: morning.addingTimeInterval(3600))
+        try insertHike(title: "This morning", distanceMeters: 2500, clock: walkedThisMorning) { hike in
+            hike.date = tonight
+        }
+        let stampedTonight = (start: tonight, end: tonight.addingTimeInterval(3600))
+        try insertHike(title: "Tonight", distanceMeters: 9000, clock: stampedTonight) { hike in
+            hike.date = lateMorning
+        }
+
+        let last = try await coordinator().lastOuting()
+
+        #expect(last.title == "This morning")
+        #expect(last.date == morning)
+    }
+
     @Test("a library walked only after now says nothing has been walked yet")
     func aLibraryAheadIsNotWalkedYet() async throws {
         let ahead = daysAgo(-2)

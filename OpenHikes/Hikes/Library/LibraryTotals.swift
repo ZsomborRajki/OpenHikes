@@ -20,10 +20,13 @@
 //    six for exactly the hikers this is for. The ``TrailWalkEndReason/recorded``
 //    walk a recording writes of itself is left out — the recording already
 //    counted, and counting its walk would count it twice.
-//  - **The year is the walk's own**: a clocked hike's `date` is its first
-//    stamp, and a walk's is when it started. A clockless hike's `date`,
-//    often the day it was saved, never places anything in a year, because a
-//    clockless hike never counts.
+//  - **The year is the walk's own**: a clocked hike is placed by its first
+//    stamp, read off its line, and a walk by when it started. Never by a
+//    hike's `date`: a lone GPX track was dated by the time in the file's
+//    metadata, which can lie hours or days off its stamps, and a row saved
+//    that way keeps it (#1709). A clockless hike's `date`, often the day it
+//    was saved, never places anything in a year, because a clockless hike
+//    never counts.
 //
 //  A followed walk's climb is its own: each stretch it covered, climbed the
 //  way it was walked — ``RouteProfile/climb(walking:)``, the share card's
@@ -95,8 +98,12 @@
 //  this year is cut at the moment as last year is cut a year before it, an
 //  outing at the moment counting on both sides, and all time, the months
 //  and the records are cut there too. Siri's answers read the same outings
-//  (``outings(hikes:walks:asOf:)``). Only what is counted is cut: a walk is
-//  still weighed against every counted clock, whenever it is dated.
+//  (``outings(hikes:walks:asOf:)``). An outing begins where the year places
+//  it, at its first stamp, so a file whose metadata says this morning and
+//  whose stamps say tonight waits for tonight, and one the other way round
+//  counts now. And only a hike counted by the moment is weighed against a
+//  walk: the time a walk gives up to a clock is then always counted, once,
+//  by the hike that had it.
 //
 //  ## The months are the hiker's calendar's
 //
@@ -137,6 +144,9 @@ import SwiftData
 /// saved trail.
 nonisolated struct LibraryOuting: Equatable, Sendable {
     let hikeID: UUID
+    /// When it began, which places it in a day, a month and a year, and is
+    /// what it is cut by at now: a clocked hike's first stamp, never its
+    /// saved `date`, and a walk's start — see the file header.
     let date: Date
     /// How far the outing went, which the distance totals add up and
     /// *Longest* is chosen by: a clocked hike's distance, and the ground a
@@ -179,6 +189,8 @@ nonisolated struct LibraryRecordCandidate: Equatable, Sendable {
 nonisolated struct LibraryHikeFacts: Equatable, Sendable {
     let hikeID: UUID
     let title: String
+    /// The row's own date, which a counted hike is not placed by: its
+    /// ``clock`` begins where it was walked — see the file header.
     let date: Date
     let distanceMeters: Double
     let climbMeters: Double?
@@ -429,15 +441,17 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
 
     /// The outings walked by `date`: every one ``outings(hikes:walks:)``
     /// counts that had begun by then, one beginning at `date` itself
-    /// included, as last year by now includes its own moment. What every
-    /// figure and every one of Siri's answers is read from — see the file
-    /// header.
+    /// included, as last year by now includes its own moment. A walk is
+    /// weighed only against the clocks that had begun by then too, so what
+    /// it gives up is counted. What every figure and every one of Siri's
+    /// answers is read from — see the file header.
     static func outings(
         hikes: [LibraryHikeFacts],
         walks: [LibraryWalkFacts],
         asOf date: Date
     ) -> [LibraryOuting] {
-        outings(hikes: hikes, walks: walks).filter { $0.date <= date }
+        let begun = hikes.filter { hike in hike.clock.map { $0.start <= date } ?? true }
+        return outings(hikes: begun, walks: walks).filter { $0.date <= date }
     }
 
     /// Every outing in the library, by the rules the file header gives,
@@ -450,7 +464,8 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
         let clocked = counted.map { hike in
             LibraryOuting(
                 hikeID: hike.hikeID,
-                date: hike.date,
+                // Every counted hike has a clock: `date` is never reached.
+                date: hike.clock?.start ?? hike.date,
                 distanceMeters: hike.distanceMeters,
                 walkedMeters: hike.distanceMeters,
                 climbMeters: hike.climbMeters ?? 0,

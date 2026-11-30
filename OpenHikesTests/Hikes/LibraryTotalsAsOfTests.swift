@@ -7,7 +7,8 @@
 //  it used to count: in this year so far, which the screen holds against
 //  last year by this day, and in every figure after it. These hold the cut
 //  to the moment itself — an outing at it counts, one later the same day or
-//  on a later day does not — on every figure the screen draws.
+//  on a later day does not — on every figure the screen draws, with a hike
+//  cut and placed by its first stamp rather than the date saved with it.
 //
 
 import Foundation
@@ -36,7 +37,8 @@ struct LibraryTotalsAsOfTests {
         title: String = "Walk",
         climb: Double = 100,
         highest: Double = 1000,
-        clock: Bool = true
+        clock: Bool = true,
+        stampedFrom firstStamp: Date? = nil
     ) -> LibraryHikeFacts {
         LibraryHikeFacts(
             hikeID: id,
@@ -46,19 +48,24 @@ struct LibraryTotalsAsOfTests {
             climbMeters: climb,
             highestMeters: highest,
             movingSeconds: clock ? 3600 : nil,
-            clock: clock ? DateInterval(start: date, duration: 3600) : nil,
+            clock: clock ? DateInterval(start: firstStamp ?? date, duration: 3600) : nil,
             isFromCommunity: false
         )
     }
 
-    private static func walk(of hikeID: UUID, on date: Date, covered: Double) -> LibraryWalkFacts {
+    private static func walk(
+        of hikeID: UUID,
+        on date: Date,
+        covered: Double,
+        lasting seconds: TimeInterval = 1800
+    ) -> LibraryWalkFacts {
         LibraryWalkFacts(
             hikeID: hikeID,
             startedAt: date,
-            endedAt: date.addingTimeInterval(1800),
+            endedAt: date.addingTimeInterval(seconds),
             coveredMeters: covered,
             walkedMeters: covered,
-            activeSeconds: 1800,
+            activeSeconds: seconds,
             climbMeters: 0,
             isRecordingsOwn: false,
             trailHasChanged: false
@@ -134,5 +141,66 @@ struct LibraryTotalsAsOfTests {
         #expect(totals.longest?.title == "Walked")
         #expect(totals.highest?.title == "Walked")
         #expect(totals.steepest?.title == "Walked")
+    }
+
+    /// A lone GPX track was dated by the file's metadata, which can lie hours
+    /// or days off its stamps, and a row saved that way keeps it. Its stamps
+    /// say when it was walked.
+    @Test("a hike is placed and cut by its first stamp, not by the date saved with it")
+    func aHikeIsPlacedByItsFirstStamp() {
+        let morning = Self.date(2026, 3, 10, hour: 8)
+        let lateMorning = Self.date(2026, 3, 10, hour: 11)
+        let tonight = Self.date(2026, 3, 10, hour: 18)
+        let totals = Self.totals([
+            Self.hike(on: lateMorning, meters: 20_000, stampedFrom: tonight),
+            Self.hike(on: tonight, meters: 4000, stampedFrom: morning),
+            // A New Year's Eve walk in a file written on 2 January.
+            Self.hike(on: Self.date(2026, 1, 2), meters: 6000, stampedFrom: Self.date(2025, 12, 31, hour: 10)),
+        ])
+
+        #expect(totals.thisYear.distanceMeters == 4000)
+        #expect(totals.thisYear.outings == 1)
+        #expect(totals.monthsThisYear[2].distanceMeters == 4000)
+        #expect(totals.lastYear.distanceMeters == 6000)
+        #expect(totals.monthsLastYear[11].distanceMeters == 6000)
+        #expect(totals.allTime.distanceMeters == 10_000)
+    }
+
+    /// The same morning's track, saved under tonight's date, and a walk along
+    /// a saved trail begun in its last half hour. The track's clock kept that
+    /// half hour from the walk while the track itself was left out as not
+    /// walked yet, so it counted nowhere.
+    @Test("the time a walk gives up to a hike walked by now is counted by that hike")
+    func aWalkGivesUpTimeOnlyToACountedHike() {
+        let morning = Self.date(2026, 3, 10, hour: 8)
+        let trail = UUID()
+        let totals = Self.totals(
+            [
+                Self.hike(on: Self.date(2025, 1, 5), meters: 8000, id: trail, clock: false),
+                Self.hike(on: Self.date(2026, 3, 10, hour: 18), meters: 4000, stampedFrom: morning),
+            ],
+            [Self.walk(of: trail, on: morning.addingTimeInterval(1800), covered: 2000, lasting: 2 * 3600)]
+        )
+
+        #expect(totals.allTime.outings == 2)
+        #expect(totals.allTime.distanceMeters == 4000 + 1500)
+    }
+
+    /// A walk stamped by a clock that ran ahead can end after now, over a
+    /// hike that has not begun. That hike is in no figure, so it keeps
+    /// nothing from the walk.
+    @Test("a clock that begins after now keeps nothing from a walk begun before it")
+    func aClockAheadKeepsNothingFromAWalk() {
+        let trail = UUID()
+        let totals = Self.totals(
+            [
+                Self.hike(on: Self.date(2025, 1, 5), meters: 8000, id: trail, clock: false),
+                Self.hike(on: Self.now.addingTimeInterval(1800), meters: 9000),
+            ],
+            [Self.walk(of: trail, on: Self.now.addingTimeInterval(-3600), covered: 2000, lasting: 2 * 3600)]
+        )
+
+        #expect(totals.allTime.outings == 1)
+        #expect(totals.allTime.distanceMeters == 2000)
     }
 }
