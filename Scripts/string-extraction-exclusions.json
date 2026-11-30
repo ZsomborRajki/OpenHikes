@@ -140,6 +140,13 @@
     ]
   },
   {
+    "path": "OpenHikes/Community/Transport/CloudKitCommunityTransport+Photos.swift",
+    "reason": "Developer-only query diagnostic context.",
+    "literals": [
+      "\"reading a hike's contributed photos\""
+    ]
+  },
+  {
     "path": "OpenHikes/Community/Transport/CommunitySchema.swift",
     "reason": "Stable CloudKit record type names.",
     "literals": [
@@ -278,8 +285,14 @@
     "reason": "A save operation’s diagnostic context; user-facing failure messages are localized by the caller.",
     "literals": [
       "\"ending a walk\"",
-      "\"clearing an orphaned walk\"",
       "\"writing the walk in progress\""
+    ]
+  },
+  {
+    "path": "OpenHikes/Hikes/Walks/TrailWalkSession+Launch.swift",
+    "reason": "A save operation’s diagnostic context; user-facing failure messages are localized by the caller.",
+    "literals": [
+      "\"clearing an orphaned walk\""
     ]
   },
   {
@@ -369,6 +382,13 @@
     "literals": [
       "\"OfflineCountries\"",
       "\"Staging\""
+    ]
+  },
+  {
+    "path": "OpenHikes/Tiles/Countries/OfflineCountryTiles.swift",
+    "reason": "The origin a rasterizer failure is logged under, naming the downloaded tile it read.",
+    "literals": [
+      "\"country tile \\(found.dataTile.z)/\\(found.dataTile.x)/\\(found.dataTile.y)\""
     ]
   },
   {
