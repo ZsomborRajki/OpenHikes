@@ -141,13 +141,13 @@ final class CommunityReviewQueue {
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     /// Which request the state belongs to.
     ///
-    /// A cancelled `Task` still runs to its next suspension point, so the one
-    /// ``refresh()`` supersedes comes back after its replacement has already
-    /// set ``isLoading``. Without this it would clear the flag out from under
-    /// the request in flight, and the guard that keeps two requests from
-    /// overlapping would stop holding — for the reader who wonders why the
-    /// cancel above is not enough on its own. Leaving the tab moves it on for
-    /// the same reason: see ``stopBrowsing()``.
+    /// A cancelled `Task` still runs to its end, so a request that
+    /// ``stopBrowsing()`` abandoned comes back after a later ``refresh()`` may
+    /// already have set ``isLoading`` again. Without this it would clear the
+    /// flag out from under the request in flight, and the guard that keeps two
+    /// requests from overlapping would stop holding — for the reader who
+    /// wonders why the cancel there is not enough on its own. Leaving the tab
+    /// moves it on: see ``stopBrowsing()``.
     @ObservationIgnored private var loadGeneration = 0
     /// Whether this launch has asked, and not been left without an answer.
     /// See the header for why the answer is not asked for again on every tab
@@ -194,7 +194,10 @@ final class CommunityReviewQueue {
         issuedRequests += 1
         loadGeneration += 1
         let generation = loadGeneration
-        loadTask?.cancel()
+        // Nothing to cancel: the guard above has returned while a request
+        // runs, and ``stopBrowsing()`` clears `loadTask` whenever it ends one
+        // early. The task inherits this type's main actor, so it settles each
+        // outcome by a direct call.
         loadTask = Task { [weak self] in
             let result: CommunityReviewBatch
             do {
@@ -203,12 +206,7 @@ final class CommunityReviewQueue {
                 // The ordinary answer for almost every launch, and not an
                 // error in any sense a hiker would recognise: they asked for
                 // nothing and are owed nothing. Recorded rather than reported.
-                await MainActor.run {
-                    guard let self, generation == self.loadGeneration else { return }
-                    self.isReviewer = false
-                    self.retryNotBefore = nil
-                    self.isLoading = false
-                }
+                self?.answeredRefused(generation: generation)
                 return
             } catch CommunityFailure.notSignedIn {
                 // No account the server could place in the role, which the
@@ -235,23 +233,38 @@ final class CommunityReviewQueue {
                 return
             }
             guard !Task.isCancelled else {
-                await MainActor.run {
-                    guard let self, generation == self.loadGeneration else { return }
-                    self.isLoading = false
-                }
+                self?.answeredCancelled(generation: generation)
                 return
             }
-            await MainActor.run {
-                guard let self, generation == self.loadGeneration else { return }
-                // The read succeeded, so the account is in the role — however
-                // few rows came back with it.
-                self.isReviewer = true
-                self.pending = result.hikes
-                self.pendingPhotos = result.photographs
-                self.retryNotBefore = nil
-                self.isLoading = false
-            }
+            self?.answered(result, generation: generation)
         }
+    }
+
+    /// A read that succeeded: the account is in the role, however few rows
+    /// came back with it.
+    private func answered(_ result: CommunityReviewBatch, generation: Int) {
+        guard generation == loadGeneration else { return }
+        isReviewer = true
+        pending = result.hikes
+        pendingPhotos = result.photographs
+        retryNotBefore = nil
+        isLoading = false
+    }
+
+    /// A read the server refused: the account is not in the role, which is
+    /// the launch's answer.
+    private func answeredRefused(generation: Int) {
+        guard generation == loadGeneration else { return }
+        isReviewer = false
+        retryNotBefore = nil
+        isLoading = false
+    }
+
+    /// A read whose task was cancelled: whatever it brought back does not
+    /// count.
+    private func answeredCancelled(generation: Int) {
+        guard generation == loadGeneration else { return }
+        isLoading = false
     }
 
     /// A read that failed for want of a connection or a busy service: the
