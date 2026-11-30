@@ -115,6 +115,37 @@ extension TrailWalkSessionTests {
         #expect(harness.notifier.postedKinds.contains(.resumeWalk))
     }
 
+    /// A walk the launch finds too old to be the same walk is restored only
+    /// to be closed. Taking it up armed a paused walk's reminder, whose
+    /// permission prompt ran after the walk was already closed, and told the
+    /// recorder a walk had started.
+    @Test("a stale paused walk closed at launch asks nothing and starts nothing")
+    func stalePauseClosedAtLaunchIsNotTakenUp() async throws {
+        let harness = MovementReminderHarness.harness()
+        let walked = hike()
+        let profile = RouteProfile(route: walked.route)
+        let opening = remindingSession(harness)
+        walk(opening, hike: walked, profile: profile, from: 0, through: 5)
+        #expect(opening.pause())
+        await harness.controller.settle()
+        let asked = harness.notifier.authorizationRequests
+
+        clock.advance(by: TrailWalkPolicy.staleAtLaunchAfter + 60)
+        let relaunched = remindingSession(harness)
+        var starts = 0
+        relaunched.walkDidStart = { starts += 1 }
+        relaunched.restoreAtLaunch()
+        await harness.controller.settle()
+
+        #expect(relaunched.walkedHikeID == nil)
+        #expect(try #require(try walks(of: walked).first).endReason == .abandoned)
+        #expect(
+            harness.notifier.authorizationRequests == asked,
+            "nobody is asked for permission on behalf of a closed walk"
+        )
+        #expect(starts == 0, "a walk closed at launch never started")
+    }
+
     /// The bug this pins: the background feed matches asynchronously, so a
     /// fix taken before a newer foreground one can be handed over after it —
     /// and after the Pause it happened before. Delivered as evidence, it says
