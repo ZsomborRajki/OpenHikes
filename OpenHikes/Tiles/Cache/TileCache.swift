@@ -677,11 +677,14 @@ nonisolated extension TileCache {
         }
         // A drawing provisional on the vector extras is no coverage to save.
         guard let fetched = await fetchTileOnce(forKey: key, url: url), !fetched.isProvisional else { return false }
-        return storeFetchedTileDurably(
-            fetched,
-            forKey: key,
-            token: mutationToken
-        )
+        // The shared fetch runs in a task of its own, which a stopped
+        // download's cancellation never reaches, and it keeps running because
+        // the map may be waiting on the same key. What a stopped caller must
+        // not do is file the bytes: a tile no claim will ever name would sit
+        // in the durable tier against the provider's ceiling until a trim
+        // over that ceiling found it (#1825).
+        guard !Task.isCancelled else { return false }
+        return storeFetchedTileDurably(fetched, forKey: key, token: mutationToken)
     }
 
     /// One tile off the network per key, however many callers ask at once.
