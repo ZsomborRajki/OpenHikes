@@ -34,9 +34,12 @@ struct CommunityReviewQueueTests {
     /// Waits on the effect rather than a duration, the way the browser suites
     /// do. Not private, because `CommunityReviewQueueTests+Retry.swift` waits
     /// the same way.
-    func settle(_ queue: CommunityReviewQueue) async {
-        while queue.isLoading {
-            await Task.yield()
+    func settle(
+        _ queue: CommunityReviewQueue,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await settleDelegateHop(until: "the review queue to finish loading", sourceLocation: sourceLocation) {
+            !queue.isLoading
         }
     }
 

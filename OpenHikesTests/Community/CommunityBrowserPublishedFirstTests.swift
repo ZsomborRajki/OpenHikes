@@ -41,12 +41,6 @@ struct CommunityBrowserPublishedFirstTests {
         authorID: "osm"
     )
 
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// A browser that has opened the tab and drawn the published half, with
     /// the curated half held behind the returned gate.
     private func publishedHalfDrawn(
@@ -61,8 +55,8 @@ struct CommunityBrowserPublishedFirstTests {
         let browser = CommunityBrowser(transport: transport, blockList: blockList)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        while browser.nearbyListings.isEmpty {
-            await Task.yield()
+        await settleDelegateHop(until: "the published half to be drawn") {
+            !browser.nearbyListings.isEmpty
         }
         return (browser, transport, gate)
     }
@@ -79,7 +73,7 @@ struct CommunityBrowserPublishedFirstTests {
         #expect(browser.isSearching, "the pill spins until OpenStreetMap has answered")
 
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.map(\.id) == ["published", "trail"])
         #expect(browser.state == .loaded)
@@ -92,13 +86,13 @@ struct CommunityBrowserPublishedFirstTests {
     @Test("the whole answer asks only for the lines it does not have")
     func wholeAnswerKeepsPublishedLines() async {
         let (browser, transport, gate) = await publishedHalfDrawn()
-        while browser.routeLines.isEmpty {
-            await Task.yield()
+        await settleDelegateHop(until: "the published half's lines to be drawn") {
+            !browser.routeLines.isEmpty
         }
         #expect(browser.routeLines.map(\.id) == ["published"])
 
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.outlineRequests == [["published"], ["trail"]])
         #expect(browser.routeLines.map(\.id) == ["published", "trail"])
@@ -113,9 +107,9 @@ struct CommunityBrowserPublishedFirstTests {
 
         browser.stopBrowsing()
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(transport.recording.nearbyScopes.last == .withCuratedTrails)
@@ -136,7 +130,7 @@ struct CommunityBrowserPublishedFirstTests {
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyScopes == [.withCuratedTrails, .withCuratedTrails])
         #expect(browser.nearbyListings.map(\.id) == ["somebody-else", "trail"])
@@ -157,13 +151,13 @@ struct CommunityBrowserPublishedFirstTests {
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
         // The nearby request is held at the gate, so one in flight is it.
-        while transport.recording.outlineRequests.isEmpty || browser.requestsInFlight > 1 {
-            await Task.yield()
+        await settleDelegateHop(until: "the published half's failed line request to finish") {
+            !transport.recording.outlineRequests.isEmpty && browser.requestsInFlight <= 1
         }
 
         transport.outlinesResult = .success(["published": Self.outline, "trail": Self.outline])
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.outlineRequests == [["published"], ["published", "trail"]])
         #expect(browser.routeLines.map(\.id) == ["published", "trail"])
@@ -184,13 +178,13 @@ struct CommunityBrowserPublishedFirstTests {
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.state == .failed(.unreachable))
 
         browser.stopBrowsing()
         transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyScopes == [.withCuratedTrails, .withCuratedTrails, .withCuratedTrails])
         #expect(browser.nearbyListings.map(\.id) == ["somebody-else", "trail"])

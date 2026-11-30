@@ -149,8 +149,8 @@ struct CommunityCommonsPhotosTests {
         photos.search(in: Self.area(latitude: 47.8))
         await photos.settle()
         // Deleted off the main actor, so waited on rather than assumed.
-        while FileManager.default.fileExists(atPath: first.path) {
-            await Task.yield()
+        await settleDelegateHop(until: "the first answer's file to be deleted") {
+            !FileManager.default.fileExists(atPath: first.path)
         }
     }
 
@@ -182,9 +182,7 @@ struct CommunityCommonsPhotosTests {
         let photos = CommunityCommonsPhotos(source: source, root: root.url)
 
         photos.search(in: Self.area(latitude: StubSource.held + 1))
-        while source.asked.isEmpty {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the held search to reach the source") { !source.asked.isEmpty }
         photos.search(in: Self.area(latitude: 47.6))
         await photos.settle()
         source.release()

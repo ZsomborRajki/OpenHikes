@@ -33,15 +33,6 @@ struct CommunityBrowserOptInTests {
         )
     }
 
-    /// Waits on the effect rather than a duration, and on `requestsInFlight`
-    /// rather than `state` — the latter reports the nearby request alone. Same
-    /// reasoning as `CommunityBrowserTests`.
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// The one request nobody confirms twice: the tap that opts in is itself
     /// the confirmation.
     @Test("opting in asks about where the map already is")
@@ -51,7 +42,7 @@ struct CommunityBrowserOptInTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.nearbyListings.count == 1)
@@ -70,7 +61,7 @@ struct CommunityBrowserOptInTests {
         #expect(browser.state == .loading)
 
         browser.regionDidSettle(Self.region())
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.areaPrompt == .settled)
@@ -84,10 +75,10 @@ struct CommunityBrowserOptInTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.startBrowsing()
         browser.regionDidSettle(Self.region())
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.regionDidSettle(Self.region(latitude: 48.03))
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.areaPrompt == .search)
@@ -109,7 +100,7 @@ struct CommunityBrowserOptInTests {
         #expect(browser.state == .loading)
 
         browser.regionDidSettle(Self.region(spanMeters: 2_000_000))
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.areaPrompt == .zoomIn)
         #expect(browser.state == .loaded)
@@ -125,10 +116,10 @@ struct CommunityBrowserOptInTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.startBrowsing()
         browser.regionDidSettle(Self.region(spanMeters: 2_000_000))
-        await settle(browser)
+        await settleRequests(of: browser)
 
         browser.regionDidSettle(Self.region())
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.areaPrompt == .settled)

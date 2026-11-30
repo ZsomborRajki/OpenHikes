@@ -46,14 +46,6 @@ struct CommunityCuratedScopeTests {
         )
     }
 
-    /// Waits on the effect rather than a duration, and on `requestsInFlight`
-    /// rather than `state` — the same reasoning as `CommunityBrowserTests`.
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// A browser that has opted in and answered once.
     private func browsing(
         _ transport: StubCommunityTransport,
@@ -62,7 +54,7 @@ struct CommunityCuratedScopeTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         return browser
     }
 }
@@ -90,7 +82,7 @@ extension CommunityCuratedScopeTests {
 
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyScopes == [.withCuratedTrails, .withCuratedTrails])
     }
@@ -105,9 +97,9 @@ extension CommunityCuratedScopeTests {
         let browser = await browsing(transport)
 
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         browser.retry()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(
             transport.recording.nearbyScopes
@@ -128,7 +120,7 @@ extension CommunityCuratedScopeTests {
 
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyScopes == [.withCuratedTrails, .publishedOnly])
     }
@@ -152,7 +144,7 @@ extension CommunityCuratedScopeTests {
         #expect(browser.isSearching, "the question is open until it is answered")
 
         await held.open()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(!browser.isSearching)
     }
 
@@ -174,7 +166,7 @@ extension CommunityCuratedScopeTests {
 
         #expect(browser.issuedRequests == issued)
         await held.open()
-        await settle(browser)
+        await settleRequests(of: browser)
     }
 }
 
@@ -219,7 +211,7 @@ extension CommunityCuratedScopeTests {
         let browser = await browsing(transport)
 
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
         #expect(browser.state == .loaded, "the published half answered, so the search worked")
@@ -234,12 +226,12 @@ extension CommunityCuratedScopeTests {
         transport.curatedOutcome = .outage(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport)
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.curatedNotice != nil)
 
         transport.curatedOutcome = .trails(4)
         browser.retry()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == nil)
     }
@@ -257,12 +249,12 @@ extension CommunityCuratedScopeTests {
         transport.curatedOutcome = .outage(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport, blocks: blocks)
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
 
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
     }
@@ -298,7 +290,7 @@ extension CommunityCuratedScopeTests {
         #expect(browser.curatedNotice == nil)
 
         browser.retry()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
     }
@@ -313,7 +305,7 @@ extension CommunityCuratedScopeTests {
         transport.curatedOutcome = .outage(.unavailable)
         let browser = await browsing(transport)
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.curatedNotice == .outage(.unavailable))
 
         browser.stopBrowsing()
@@ -345,7 +337,7 @@ extension CommunityCuratedScopeTests {
         transport.listingsResult = .success([.stub(id: "curated-1"), .stub(id: "theirs")])
         let browser = await browsing(transport)
         browser.searchVisibleArea()
-        await settle(browser)
+        await settleRequests(of: browser)
         let askedBefore = transport.recording.nearbyScopes
         transport.listingsResult = .success([.stub(id: "re-asked")])
         browser.stopBrowsing()
@@ -358,7 +350,7 @@ extension CommunityCuratedScopeTests {
         let (browser, askedBefore) = await searchedThenLeftAndReturned(transport)
 
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(
             transport.recording.nearbyScopes == askedBefore,
@@ -381,7 +373,7 @@ extension CommunityCuratedScopeTests {
         #expect(browser.routeLines.isEmpty)
 
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.nearbyListings.map(\.id).sorted() == ["curated-1", "theirs"])
     }
 
@@ -397,7 +389,7 @@ extension CommunityCuratedScopeTests {
         // Roughly 44 km north, comfortably past the policy's threshold.
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.areaPrompt == .search, "the hiker is offered where they are now")
         #expect(
@@ -425,7 +417,7 @@ extension CommunityCuratedScopeTests {
         browser.stopBrowsing()
         #expect(browser.curatedNotice == nil, "nothing of the list is drawn while it is away")
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == .incomplete(.unavailable))
         #expect(browser.nearbyListings.map(\.id) == ["curated-1"])
@@ -443,7 +435,7 @@ extension CommunityCuratedScopeTests {
 
         browser.stopBrowsing()
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == nil)
     }
@@ -459,7 +451,7 @@ extension CommunityCuratedScopeTests {
 
         browser.stopBrowsing()
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == nil)
     }

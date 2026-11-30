@@ -20,10 +20,6 @@ struct CommunityTitleSearchTests {
         await settleDelegateHop(until: "the quiet-period wait is registered") { clock.pendingWaits == 1 }
     }
 
-    private func settle(_ browser: CommunityBrowser) async {
-        await settleDelegateHop(until: "all community requests finish") { browser.requestsInFlight == 0 }
-    }
-
     @Test("a burst asks once, only after the last edit's quiet period")
     func burst() async {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
@@ -38,7 +34,7 @@ struct CommunityTitleSearchTests {
         }
         clock.advance(by: quietPeriod - keystrokeInterval)
         await pending?.value
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["Pilis"])
     }
 
@@ -47,7 +43,7 @@ struct CommunityTitleSearchTests {
         transport.listingsResult = .success([.stub()])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.search(matching: "existing")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(!browser.matchingListings.isEmpty)
         let pending = edit("Pilis", in: browser)
         await waitForClock()
@@ -67,13 +63,13 @@ struct CommunityTitleSearchTests {
         let pending = edit("Pilis", in: browser)
         await waitForClock()
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["Pilis"])
         clock.advance(by: quietPeriod)
         await pending.value
         await browser.searchAfterQuietPeriod(matching: "  PILIS\n", clock: clock)
         browser.search(matching: "pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(clock.pendingWaits == 0)
         #expect(transport.recording.titleQueries == ["Pilis"])
     }
@@ -86,20 +82,20 @@ struct CommunityTitleSearchTests {
         transport.listingsResult = .failure(.unreachable)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["Pilis"])
         #expect(browser.matchingListings.isEmpty)
 
         transport.listingsResult = .success([.stub(id: "pilis")])
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["Pilis", "Pilis"])
         #expect(browser.matchingListings.map(\.id) == ["pilis"])
 
         // And the answer that arrived is reused, so the retry has not simply
         // turned the guard off.
         browser.search(matching: "  PILIS ")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["Pilis", "Pilis"])
     }
 
@@ -111,12 +107,12 @@ struct CommunityTitleSearchTests {
         transport.listingsResult = .success([.stub(id: "pilis")])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.matchingListings.map(\.id) == ["pilis"])
 
         transport.listingsResult = .failure(.unreachable)
         browser.search(matching: "Alps")
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(
             browser.matchingListings.isEmpty,
@@ -134,7 +130,7 @@ struct CommunityTitleSearchTests {
         transport.listingsResult = .success([.stub(id: "pilis")])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.search(matching: "Pilis")
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.matchingListings.map(\.id) == ["pilis"])
 
         transport.beforeListingsReturn = { await gate.waitForFirstRequest() }
@@ -146,7 +142,7 @@ struct CommunityTitleSearchTests {
         #expect(browser.matchingListings.isEmpty)
 
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.matchingListings.map(\.id) == ["alps"])
     }
 
@@ -164,7 +160,7 @@ struct CommunityTitleSearchTests {
         await waitForClock()
         clock.advance(by: quietPeriod)
         await replacement.value
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["Pilis"])
     }
 
@@ -179,12 +175,12 @@ struct CommunityTitleSearchTests {
             longitudinalMeters: 20_000
         ))
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(transport.recording.titleQueries.isEmpty)
         clock.advance(by: quietPeriod)
         await pending.value
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["Pilis"])
     }
 
@@ -200,7 +196,7 @@ struct CommunityTitleSearchTests {
         }
         browser.prepareTitleSearch(matching: query)
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(browser.matchingListings.isEmpty)
         #expect(transport.recording.titleQueries == ["old"])
     }
@@ -224,7 +220,7 @@ struct CommunityTitleSearchTests {
         }
         transport.listingsResult = .success([.stub(id: "old")])
         await gate.open()
-        await settle(browser)
+        await settleRequests(of: browser)
         #expect(transport.recording.titleQueries == ["old", "new"])
         #expect(browser.matchingListings.map(\.id) == ["new"])
     }

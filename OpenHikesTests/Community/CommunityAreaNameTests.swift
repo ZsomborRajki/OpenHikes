@@ -31,13 +31,24 @@ struct CommunityAreaNameTests {
         )
     }
 
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-        // The name is asked for beside the request rather than inside it, so
-        // one more turn is what lets that task land.
-        await Task.yield()
+    /// Waits for every request to finish and, when `names` is given, for the
+    /// geocode beside them to have been asked `count` times in all. The name
+    /// is asked for beside the request rather than inside it, so the
+    /// browser's being idle says nothing about it; the stub's count does, and
+    /// the browser publishes the name in the same main-actor turn the stub
+    /// answers in.
+    private func settle(
+        _ browser: CommunityBrowser,
+        naming names: StubAreaNames? = nil,
+        times count: Int = 1,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        await settleRequests(of: browser, sourceLocation: sourceLocation)
+        guard let names else { return }
+        await settleDelegateHop(
+            until: "the area name to have been asked for \(count) times",
+            sourceLocation: sourceLocation
+        ) { names.asked.count >= count }
     }
 
     @Test("the searched area is named once something has answered")
@@ -50,7 +61,7 @@ struct CommunityAreaNameTests {
         )
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settle(browser, naming: names)
 
         #expect(browser.areaName == "Esztergom")
         #expect(names.asked.count == 1)
@@ -77,7 +88,7 @@ struct CommunityAreaNameTests {
         )
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settle(browser, naming: names)
         #expect(browser.areaName == "Esztergom")
 
         names.answer = nil
@@ -87,7 +98,7 @@ struct CommunityAreaNameTests {
             browser.areaName == "Esztergom",
             "in flight, the header still describes the rows that are still up"
         )
-        await settle(browser)
+        await settle(browser, naming: names, times: 2)
 
         #expect(browser.areaName == nil)
         #expect(names.asked.count == 2)
@@ -106,7 +117,7 @@ struct CommunityAreaNameTests {
         )
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settle(browser, naming: names)
 
         browser.regionDidSettle(Self.region(latitude: 48.03))
         await settle(browser)
@@ -137,7 +148,7 @@ struct CommunityAreaNameTests {
         )
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settle(browser, naming: names)
 
         browser.stopBrowsing()
         browser.startBrowsing()
@@ -181,14 +192,14 @@ struct CommunityAreaNameTests {
         )
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settle(browser, naming: names)
         #expect(browser.areaName == "Area A", "precondition")
 
         names.answer = "Area B"
         transport.listingsResult = .failure(.unreachable)
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settle(browser, naming: names, times: 2)
 
         #expect(browser.state == .failed(.unreachable))
         #expect(
@@ -216,14 +227,14 @@ struct CommunityAreaNameTests {
         )
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settle(browser, naming: names)
         #expect(browser.areaName == "Area A", "precondition")
 
         names.answer = nil
         transport.listingsResult = .success([.stub(id: "area-b")])
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settle(browser, naming: names, times: 2)
 
         #expect(browser.nearbyListings.map(\.id) == ["area-b"])
         #expect(browser.areaName == nil, "a name that cannot be resolved is no name")
@@ -243,13 +254,13 @@ struct CommunityAreaNameTests {
         )
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settle(browser, naming: names)
 
         names.answer = "Area B"
         transport.listingsResult = .success([.stub(id: "area-b")])
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
-        await settle(browser)
+        await settle(browser, naming: names, times: 2)
 
         #expect(browser.nearbyListings.map(\.id) == ["area-b"])
         #expect(browser.areaName == "Area B")

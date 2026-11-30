@@ -45,12 +45,6 @@ struct CommunityBrowserRouteLinesTests {
         ]
     }
 
-    private func settle(_ browser: CommunityBrowser) async {
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
-    }
-
     /// A browser holding a page of published hikes and their shapes.
     private func loaded(
         _ listings: [CommunityListing],
@@ -63,7 +57,7 @@ struct CommunityBrowserRouteLinesTests {
         let browser = CommunityBrowser(transport: transport, blockList: blockList)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
         return (browser, transport)
     }
 
@@ -126,7 +120,7 @@ struct CommunityBrowserRouteLinesTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settle(browser)
+        await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.map(\.id) == ["ridge"])
         #expect(browser.routeLines.isEmpty)

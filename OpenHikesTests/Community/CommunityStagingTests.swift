@@ -206,7 +206,9 @@ struct CommunityStagingTests {
                 store: sandbox.store
             )
         }
-        while uploads.withLock({ $0.count }) < 2 { await Task.yield() }
+        await settleDelegateHop(until: "both attempts to stage their uploads") {
+            uploads.withLock { $0.count } >= 2
+        }
 
         let staged = uploads.withLock { $0 }
         #expect(
