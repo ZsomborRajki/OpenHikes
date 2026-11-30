@@ -171,7 +171,13 @@ nonisolated enum WatchWalkImport {
                 boundary: fix.resumesAfterPause ? .paused : nil
             )
         }
-        let measured = measuredDistance(of: route)
+        // The walk's length, summed along the saved line. Recomputed rather
+        // than taken from the watch, for the reason in this file's header, and
+        // skipping the legs a pause opened, which is the rule every sum along a
+        // stored route keeps (`[RouteCoordinate].lengthMeters`): a hiker who
+        // paused at a saddle and resumed at the hut did not walk the straight
+        // line between them.
+        let measured = route.lengthMeters
         let hike = Hike(
             title: HikeTitle.watchRecording(trailName: walk.title, recordedAt: walk.startedAt),
             distanceMeters: measured,
@@ -263,16 +269,5 @@ nonisolated enum WatchWalkImport {
                 return try context.fetchCount(descriptor) > 0
             }
         )
-    }
-
-    /// The walk's length, summed along the saved line.
-    ///
-    /// Recomputed rather than taken from the watch, for the reason in this
-    /// file's header — and skipping the legs a pause opened, which is the rule
-    /// every sum along a stored route keeps (``[RouteCoordinate]/lengthMeters``):
-    /// a hiker who paused at a saddle and resumed at the hut did not walk the
-    /// straight line between them.
-    private static func measuredDistance(of route: [RouteCoordinate]) -> Double {
-        route.lengthMeters
     }
 }

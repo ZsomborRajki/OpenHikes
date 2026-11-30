@@ -270,7 +270,7 @@ final class WatchSessionCoordinator: NSObject {
                 )
                 return
             }
-            await MainActor.run { self.send(WatchWalkReceipt(sessionID: walk.sessionID)) }
+            send(WatchWalkReceipt(sessionID: walk.sessionID))
             // The library the watch holds now names a trail it does not have.
             // Republishing is what closes that, and is cheap: it is a list of
             // at most fifty rows replacing a list of at most fifty rows.
