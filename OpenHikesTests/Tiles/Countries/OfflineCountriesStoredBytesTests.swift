@@ -12,8 +12,10 @@
 
 import Foundation
 @testable import OpenHikes
+import SwiftUI
 import Synchronization
 import Testing
+import UIKit
 
 @MainActor
 @Suite("Offline countries: what they take on the disk")
@@ -42,6 +44,30 @@ struct OfflineCountriesStoredBytesTests {
         }
         try store.write(installed: [OfflineCountryStore.Record(country: country, installedAt: .now)])
         return await OfflineCountryHarness.make(in: directory, offering: [country], measuresFiles: measuresFiles)
+    }
+
+    private func host(_ view: some View) throws -> UIWindow {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
+            "app-hosted tests run inside the app, which has a scene"
+        )
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        window.layoutIfNeeded()
+        return window
+    }
+
+    private func close(_ window: UIWindow) {
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+
+    /// Applies whatever the last change invalidated, now rather than later.
+    private func render(_ window: UIWindow) {
+        window.rootViewController?.view.setNeedsLayout()
+        window.layoutIfNeeded()
     }
 
     @Test("with every file there, what the areas take is what the index says they are")
@@ -79,26 +105,30 @@ struct OfflineCountriesStoredBytesTests {
 
     /// The issue's case: Settings is open and has measured an area whose
     /// basemap has gone, and the repair lands with the index's total as it
-    /// was, since the index counted the basemap all along. Both screens
-    /// measure again at each ``OfflineCountries/storedRevision``.
-    @Test("a repair that leaves the index's total as it was moves what an open screen measures again by")
-    func repairKeepingTheTotal() async throws {
+    /// was, since the index counted the basemap all along. The screen is
+    /// hosted as both Settings screens measure, and nothing opens it again or
+    /// asks it to measure: the amount it shows has to move by itself.
+    @Test("a screen left open shows a repair that leaves the index's total as it was")
+    func repairUnderAnOpenScreen() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let harness = try await launch(in: directory, writing: [.extras: extras])
             let countries = harness.countries
-            var shown: Int64?
-            await countries.measureStoredBytes { shown = $0 }
-            #expect(shown == Int64(extras.count))
-            let (indexed, revision) = (countries.installedByteCount, countries.storedRevision)
+            let screen = ShownAmounts()
+            let window = try host(MeasuringScreen(countries: countries, shown: screen))
+            defer { close(window) }
+            await settleDelegateHop(until: "the open screen shows the area without its basemap") {
+                render(window)
+                return screen.amounts.last == Int64(extras.count)
+            }
+            let indexed = countries.installedByteCount
 
             countries.repair("SI")
             try harness.downloader.land(.basemap, as: basemap)
-            await settleDelegateHop(until: "the basemap is back") { !countries.needsRepair("SI") }
-
+            await settleDelegateHop(until: "the open screen shows the basemap back") {
+                render(window)
+                return screen.amounts.last == Int64(basemap.count + extras.count)
+            }
             #expect(countries.installedByteCount == indexed, "the index's total is as it was")
-            #expect(countries.storedRevision != revision, "the open screen measures again")
-            await countries.measureStoredBytes { shown = $0 }
-            #expect(shown == Int64(basemap.count + extras.count))
         }
     }
 
@@ -171,6 +201,23 @@ struct OfflineCountriesStoredBytesTests {
             #expect(stored == nil)
         }
     }
+}
+
+/// A screen that shows what the areas take, measuring them as Settings'
+/// *Offline Maps* row and the storage page do.
+private struct MeasuringScreen: View {
+    let countries: OfflineCountries
+    let shown: ShownAmounts
+
+    var body: some View {
+        Text(verbatim: "Offline Maps")
+            .measuringOfflineCountries(countries) { shown.amounts.append($0) }
+    }
+}
+
+/// Every amount a ``MeasuringScreen`` was handed, in order.
+private final class ShownAmounts {
+    var amounts: [Int64?] = []
 }
 
 /// Measures as the store does, and holds the first measurement's answer back

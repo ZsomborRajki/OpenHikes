@@ -12,8 +12,8 @@
 //  was cut short so that the area can be repaired. Added up, it would put a
 //  whole archive that is not on the device into what the app is said to
 //  take. See ``OfflineCountries/storedByteCount()``. It is measured again
-//  whenever the files change (``OfflineCountries/storedRevision``), and a
-//  measurement overtaken by a later one is never shown.
+//  whenever the files change, through the modifier the storage page measures
+//  with too (`OfflineCountriesMeasurement.swift`).
 //
 //  Both rows read the countries from the app's model in the environment
 //  rather than being handed them, so neither screen takes a new input; a
@@ -43,11 +43,7 @@ struct OfflineCountriesSettingsRow: View {
                 }
             }
             .accessibilityIdentifier("settings-offline-maps")
-            // Again whenever the areas' files change, a repair under the
-            // open menu included, and each time the menu comes back.
-            .task(id: countries.storedRevision) {
-                await countries.measureStoredBytes { storedBytes = $0 }
-            }
+            .measuringOfflineCountries(countries) { storedBytes = $0 }
         }
     }
 }
