@@ -168,6 +168,10 @@ nonisolated enum CommunityPublisher {
         let route = line?.route ?? hike.route
         let distanceMeters = line?.distanceMeters ?? hike.distanceMeters
         guard route.count >= 2 else { return .refused(.nothingToShare) }
+        // A hike already sent is never sent again, whatever the form showed
+        // when it opened: a share mirrored in from another device can land
+        // while it is up. See ``CommunityFailure/alreadyShared``.
+        guard hike.communitySubmissionID == nil else { return .refused(.alreadyShared) }
         // The two rules that need nothing but this hike, re-checked here for
         // the same reason the point floor above is: the form's Share button
         // holds both, and this is the one function that can actually start an

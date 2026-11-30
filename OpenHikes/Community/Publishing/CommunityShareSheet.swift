@@ -133,15 +133,6 @@ struct CommunityShareSheet: View {
         _phase = State(initialValue: hike.pendingCommunityQueueing == nil ? .editing : .awaitingQueue(nil))
     }
 
-    /// Where this hike already is on the way to being published, which decides
-    /// whether the form warns about making a second copy of it.
-    private var publication: CommunityPublicationState {
-        CommunityPublicationState(
-            submissionID: hike.communitySubmissionID,
-            listingID: hike.communityListingID
-        )
-    }
-
     /// The name this share is published under.
     ///
     /// Bounded and not merely trimmed, which is ``HikeTitle``'s rule applied
@@ -209,7 +200,6 @@ struct CommunityShareSheet: View {
                 }
                 contentsSection(offered: offered)
             } else {
-                duplicateSection
                 contentsSection(offered: offered)
                 nameSection
                 reviewSection
@@ -465,37 +455,6 @@ private extension CommunityShareSheet {
             Share only a route, photos and notes that are yours to publish. A hike that \
             starts at your front door shows where you live.
             """)
-        }
-    }
-
-    /// Shown only for a hike that has already been sent, which the share
-    /// button normally keeps out of here — it is disabled while a submission
-    /// is waiting. What reaches this is the published case, where sharing
-    /// again is a legitimate thing to want (it is the only way to publish an
-    /// amended route) and also the one way to end up with two of the same walk
-    /// in the list.
-    ///
-    /// A warning rather than a refusal, because the app cannot tell an
-    /// accidental second tap from a deliberate re-share of a corrected
-    /// route — and it cannot offer the thing that would make the choice
-    /// unnecessary, since ``CommunityTransporting`` has no method to replace
-    /// or withdraw a submission. So it says exactly what will happen and lets
-    /// the hiker decide.
-    @ViewBuilder var duplicateSection: some View {
-        if publication.wouldDuplicate {
-            Section {
-                CommunityFootnoteLabel(
-                    text: Text(
-                        """
-                        You’ve already shared this hike. Sending it again adds a second \
-                        copy rather than replacing the first. To remove the first, report it.
-                        """
-                    ),
-                    systemImage: "exclamationmark.triangle",
-                    tint: AnyShapeStyle(.orange),
-                    identifier: "community-share-duplicate"
-                )
-            }
         }
     }
 

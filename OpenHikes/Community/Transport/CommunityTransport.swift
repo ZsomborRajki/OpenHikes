@@ -37,6 +37,15 @@ import OpenHikesData
 /// on. Anything without its own case is ``unavailable``, which is logged with
 /// the real diagnostic and shown as the one honest generality.
 nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
+    /// The hike already has a submission, waiting for review or published.
+    ///
+    /// The app never sends a second copy of a shared hike: the privacy policy
+    /// and the terms both say so, and a submission cannot be replaced. The
+    /// hike's screen keeps the share form for a hike that has not been sent,
+    /// so this is reached when a share mirrored in from another device lands
+    /// while the form is open. The way to a corrected copy is a removal
+    /// request first, which the sentence points to.
+    case alreadyShared
     /// A published hike could not be found any more. A listing the hiker is
     /// looking at can outlive the submission behind it: a reviewer can take
     /// one down, and the hiker's own copy of the list is a snapshot.
@@ -96,6 +105,8 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
 
     var errorDescription: String? {
         switch self {
+        case .alreadyShared:
+            String(localized: "You’ve already shared this hike.")
         case .notSignedIn:
             String(localized: "Sharing a hike needs an Apple Account.")
         case .unreachable:
@@ -117,6 +128,10 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
 
     var recoverySuggestion: String? {
         switch self {
+        case .alreadyShared:
+            String(localized: """
+            To replace it, ask for its removal, then share the corrected walk once it’s been taken down.
+            """)
         case .notSignedIn:
             String(
                 localized: "Sign in to iCloud in Settings, then try again. Browsing community hikes works without one."
