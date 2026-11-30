@@ -269,16 +269,7 @@ struct HikeDetailView: View {
                     backgroundTracker.endFollowActivity(hikeID: hike.id)
                 }
             }
-            switch FollowInteractionPolicy.highlightUpdate(
-                autoFollowEnabled: enabled,
-                isScrubbing: isScrubbing,
-                profile: profile,
-                trackerDistance: tracker.trackerDistance
-            ) {
-            case .unchanged: break
-            case .clear: highlight.move(to: nil)
-            case .move(let coordinate): highlight.move(to: coordinate)
-            }
+            placeHighlight(autoFollowEnabled: enabled, profile: profile, trackerDistance: tracker.trackerDistance)
             if enabled, let profile, let preparedLine {
                 updateLiveFollow(profile: profile, along: preparedLine)
             }
@@ -812,7 +803,10 @@ private extension HikeDetailView {
         tracker.clearLiveMatch()
         follow.anchor = nil
         follow.search = OffRouteSearchPolicy()
-        highlight.move(to: built.coordinate(atDistance: 0))
+        // Through the same policy as the Follow switch: with Follow on the
+        // pin is the live location's, and a pin at the trailhead would read
+        // as the hiker's position until an on-route fix cleared it (#1773).
+        placeHighlight(autoFollowEnabled: hike.autoFollowEnabled, profile: built, trackerDistance: 0)
         refreshStoredBytes(along: prepared.line.route)
         // Auto-save follows the hike the map draws. When that is no longer
         // this one — an import or a recording took the selection with this
@@ -848,6 +842,23 @@ private extension HikeDetailView {
     private func followLocation(profile: RouteProfile, along prepared: PreparedLine) async {
         for await _ in locationManager.fixes {
             updateLiveFollow(profile: profile, along: prepared)
+        }
+    }
+
+    /// Puts the map pin where ``FollowInteractionPolicy`` says: the live
+    /// location's with Follow on, so nothing is drawn until a fix matches,
+    /// and `trackerDistance` along `profile` with it off. A scrub keeps its
+    /// pin under the finger.
+    private func placeHighlight(autoFollowEnabled: Bool, profile: RouteProfile?, trackerDistance: Double) {
+        switch FollowInteractionPolicy.highlightUpdate(
+            autoFollowEnabled: autoFollowEnabled,
+            isScrubbing: isScrubbing,
+            profile: profile,
+            trackerDistance: trackerDistance
+        ) {
+        case .unchanged: break
+        case .clear: highlight.move(to: nil)
+        case .move(let coordinate): highlight.move(to: coordinate)
         }
     }
 

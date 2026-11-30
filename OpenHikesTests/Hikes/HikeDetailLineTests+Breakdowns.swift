@@ -61,7 +61,7 @@ extension HikeDetailLineTests {
         try #require((moved.surface?.surveyedFraction ?? 1) < 0.5, "the moved line's surface is not")
         try #require((moved.difficulty?.surveyedFraction ?? 1) < 0.5, "nor are its grades")
 
-        let hike = Fixture.hike(in: container.mainContext)
+        let hike = Fixture.hike(in: container.mainContext, configure: Self.followOff)
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         await select(hike)
         let window = try host(hike, withHikesList: true, trailGraphProvider: graph)
