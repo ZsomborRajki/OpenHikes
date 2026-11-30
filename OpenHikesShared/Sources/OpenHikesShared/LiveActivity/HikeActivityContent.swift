@@ -229,14 +229,12 @@ public extension HikeActivityAttributes {
     /// Fraction of the followed trail walked, or `nil` when there is no live
     /// fix or no route length to measure against.
     ///
-    /// Mirrors ``SharedTrailSnapshot/fractionComplete`` rather than
-    /// reimplementing it — same clamp, same refusal on a zero-length route.
+    /// The same ``RouteProgress`` arithmetic ``SharedTrailSnapshot/fractionComplete``
+    /// reads, so the Lock Screen and the widget draw one percentage.
     func fractionComplete(for state: ContentState) -> Double? {
-        guard state.offRouteMeters != nil,
-              let routeDistanceMeters,
-              routeDistanceMeters > 0
+        guard state.offRouteMeters != nil, let routeDistanceMeters
         else { return nil }
-        return (state.distanceMeters / routeDistanceMeters).clamped(to: 0...1)
+        return RouteProgress.fraction(along: state.distanceMeters, of: routeDistanceMeters)
     }
 
     /// Distance left to the end of the followed trail, or `nil` on the same
@@ -246,7 +244,8 @@ public extension HikeActivityAttributes {
     func remainingDistanceMeters(for state: ContentState) -> Double? {
         guard state.offRouteMeters != nil, let routeDistanceMeters
         else { return nil }
-        return state.metersLeft ?? max(0, routeDistanceMeters - state.distanceMeters)
+        return state.metersLeft
+            ?? RouteProgress.remaining(along: state.distanceMeters, of: routeDistanceMeters)
     }
 
 }

@@ -394,19 +394,16 @@ nonisolated public struct RouteProfile: Sendable {
     /// clamped to 0…1. `nil` for a route with no length, where a percentage
     /// would mean nothing.
     ///
-    /// Deliberately the same arithmetic as `SharedTrailSnapshot.fractionComplete`,
-    /// which the widget reads: both clamp a matched distance-along-route over
-    /// the route's total the same way, so the app and the widget can't turn one
-    /// position into two different percentages.
+    /// ``RouteProgress``, which the widget, the Live Activity and the watch
+    /// call too, so the app and they can't turn one position into two
+    /// different percentages.
     public func fractionComplete(atDistance distance: Double) -> Double? {
-        let total = totalDistanceMeters
-        guard total > 0 else { return nil }
-        return min(1, max(0, distance / total))
+        RouteProgress.fraction(along: distance, of: totalDistanceMeters)
     }
 
     /// Distance still to walk from a position along the route, in metres.
     public func remainingDistanceMeters(atDistance distance: Double) -> Double {
-        max(0, totalDistanceMeters - distance)
+        RouteProgress.remaining(along: distance, of: totalDistanceMeters)
     }
 
     /// Map coordinate at a distance along the route, interpolated within the
