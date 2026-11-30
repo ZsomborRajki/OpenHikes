@@ -82,15 +82,25 @@ final class StubHikeActivityPresenter: HikeActivityPresenting {
         }
     }
 
+    /// How many of the next starts the system refuses, as ActivityKit does a
+    /// request made from the background. A refused start is still recorded
+    /// in ``calls``, and puts nothing on screen.
+    var refusesStarts = 0
+
     func start(
         _ attributes: HikeActivityAttributes,
         state: HikeActivityAttributes.ContentState,
         staleAfter: TimeInterval
-    ) {
-        subject = attributes.subject
+    ) -> Bool {
         staleIntervals.append(staleAfter)
         startedStates.append(state)
         calls.append(.start(attributes.subject))
+        guard refusesStarts == 0 else {
+            refusesStarts -= 1
+            return false
+        }
+        subject = attributes.subject
+        return true
     }
 
     func update(

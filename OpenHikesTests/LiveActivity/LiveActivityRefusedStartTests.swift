@@ -1,0 +1,115 @@
+//
+//  LiveActivityRefusedStartTests.swift
+//  OpenHikesTests
+//
+//  A start ActivityKit refused. The controller set its panel before asking,
+//  and the presenter only logged the refusal, so the controller went on
+//  believing a panel was up: every later figure for the walk went to an
+//  update with nothing to address, and nothing asked again. One refusal, as
+//  a request from the background gets (a recording started from Siri, the
+//  Action button or Control Center on a locked phone), cost the panel for the
+//  whole walk. The presenter now reports the refusal, and the walk asks again.
+//
+
+import Foundation
+@testable import OpenHikes
+import OpenHikesShared
+import Testing
+
+@MainActor
+@Suite("A Live Activity the system refused to start")
+struct LiveActivityRefusedStartTests {
+    private let recording = HikeActivityAttributes.Subject.recording(sessionID: LiveActivityHarness.sessionID)
+
+    private func at(_ seconds: TimeInterval) -> Date {
+        LiveActivityHarness.start.addingTimeInterval(seconds)
+    }
+
+    /// The first start refused, and settled: nothing on screen.
+    private func refusedFirstStart() async -> LiveActivityHarness.Harness {
+        let harness = LiveActivityHarness.harness()
+        harness.presenter.refusesStarts = 1
+        harness.controller.update(LiveActivityHarness.recordingRequest())
+        await harness.controller.settle()
+        return harness
+    }
+
+    @Test("a refused start leaves no panel the controller believes in")
+    func refusalClearsThePanel() async {
+        let harness = await refusedFirstStart()
+        #expect(harness.presenter.startedSubjects == [recording])
+        #expect(harness.presenter.activeSubject == nil)
+        #expect(harness.controller.activeSubject == nil)
+    }
+
+    @Test("the next update for the same walk starts it again")
+    func nextUpdateStartsAgain() async {
+        let harness = await refusedFirstStart()
+
+        harness.now.date = at(HikeLiveActivityController.minimumUpdateInterval)
+        harness.controller.update(LiveActivityHarness.recordingRequest(distanceMeters: 1100, at: harness.now.date))
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [recording, recording])
+        #expect(harness.presenter.updatedStates.isEmpty)
+        #expect(harness.presenter.activeSubject == recording)
+        #expect(harness.controller.activeSubject == recording)
+        #expect(harness.presenter.startedStates.last?.distanceMeters == 1100)
+    }
+
+    /// A request from the background is refused at every fix until the app
+    /// comes forward, so the walk asks again at the update interval rather
+    /// than at every fix.
+    @Test("a walk refused moments ago waits out the update interval")
+    func retryWaitsOutTheInterval() async {
+        let harness = await refusedFirstStart()
+
+        harness.now.date = at(5)
+        harness.controller.update(LiveActivityHarness.recordingRequest(distanceMeters: 1010, at: at(5)))
+        await harness.controller.settle()
+        #expect(harness.presenter.startedSubjects == [recording])
+        #expect(harness.presenter.calls.count == 1)
+    }
+
+    @Test("coming to the front lets the refused walk ask again at once")
+    func foregroundLiftsTheWait() async {
+        let harness = await refusedFirstStart()
+
+        harness.now.date = at(5)
+        harness.postDidBecomeActive()
+        harness.controller.update(LiveActivityHarness.recordingRequest(distanceMeters: 1010, at: at(5)))
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [recording, recording])
+        #expect(harness.controller.activeSubject == recording)
+    }
+
+    /// The refusal is about one walk. Another walk asks at once, and a
+    /// followed trail is not held back by a recording the system refused.
+    @Test("another walk is not held back by the refusal")
+    func anotherWalkStartsAtOnce() async {
+        let harness = await refusedFirstStart()
+
+        harness.controller.update(LiveActivityHarness.followingRequest())
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [recording, .following(hikeID: LiveActivityHarness.hikeID)])
+        #expect(harness.controller.activeSubject == .following(hikeID: LiveActivityHarness.hikeID))
+    }
+
+    /// The refusal arrives after the walk has already been ended: the end
+    /// owns what is there, and the late answer changes nothing.
+    @Test("a refusal answered after the walk ended changes nothing")
+    func refusalAfterAnEndIsIgnored() async {
+        let harness = LiveActivityHarness.harness()
+        harness.presenter.refusesStarts = 1
+        harness.controller.update(LiveActivityHarness.recordingRequest())
+        harness.controller.end(subject: recording)
+        harness.controller.update(LiveActivityHarness.recordingRequest(session: UUID()))
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects.count == 2)
+        #expect(harness.controller.activeSubject?.isRecording == true)
+        #expect(harness.controller.activeSubject != recording)
+    }
+}
