@@ -225,41 +225,26 @@ nonisolated enum VectorTileLabels {
     /// wider than ``VectorTileLabelStyle/placeWrapEms`` of its size, as
     /// Mapnik breaks one: “Saalfelden am Steinernen Meer” takes three lines.
     private struct Block {
-        let lines: [InkedText]
-        /// Taken off each line's height after the first.
-        let squeeze: CGFloat
+        let lines: InkedLines
 
-        var size: CGSize {
-            CGSize(
-                width: lines.map(\.width).max() ?? 0,
-                height: lines.reduce(0) { $0 + $1.ascent + $1.descent } - squeeze * CGFloat(max(lines.count - 1, 0))
-            )
-        }
+        var size: CGSize { lines.size }
 
         init(_ name: String, font: CTFont, color: CGColor, unit: CGFloat, palette: VectorTilePalette) {
             let em = CTFontGetSize(font)
             let broken = VectorTilePoints.wrapped(name, width: em * VectorTileLabelStyle.placeWrapEms) { line in
                 InkedText.width(of: line, font: font)
             }
-            lines = broken.map { InkedText($0, font: font, color: color, unit: unit, palette: palette) }
-            squeeze = em * VectorTileLabelStyle.placeLineSqueeze
+            // Each line after the first is pulled up into the one above.
+            lines = InkedLines(
+                broken.map { InkedText($0, font: font, color: color, unit: unit, palette: palette) },
+                spacing: -em * VectorTileLabelStyle.placeLineSqueeze
+            )
         }
 
-        /// Each line centred in `frame`: every halo first, so none covers a
-        /// letter of the line above it.
+        /// Each line centred in `frame`, every halo before any letter
+        /// (``InkedLines``).
         func draw(in frame: CGRect, context: CGContext) {
-            for halo in [true, false] {
-                var top = frame.minY
-                for line in lines {
-                    let baseline = CGPoint(x: frame.midX - line.width / 2, y: top + line.ascent)
-                    if halo {
-                        line.drawHalo(at: baseline, context: context)
-                    } else {
-                        line.drawInk(at: baseline, context: context)
-                    }
-                    top += line.ascent + line.descent - squeeze
-                }
-            }
+            lines.draw(in: frame, context: context)
         }
     }
 }

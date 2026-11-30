@@ -474,16 +474,10 @@ nonisolated enum VectorTilePoints {
 
 /// A point's name, broken into lines and set in its style.
 nonisolated private struct NameBlock {
-    let lines: [InkedText]
-    let lineSpacing: CGFloat
+    let lines: InkedLines
     let opacity: CGFloat
 
-    var size: CGSize {
-        CGSize(
-            width: lines.map(\.width).max() ?? 0,
-            height: lines.reduce(0) { $0 + $1.ascent + $1.descent } + lineSpacing * CGFloat(max(lines.count - 1, 0))
-        )
-    }
+    var size: CGSize { lines.size }
 
     init(_ text: [String], style: VectorTilePointStyle.Text, unit: CGFloat, fonts: inout LabelFonts) {
         let font = fonts.font(size: style.size * unit, face: style.face)
@@ -501,22 +495,19 @@ nonisolated private struct NameBlock {
         }
         let width = style.wrapWidth * unit
         let measure = { (line: String) in InkedText.width(of: line, font: font) }
-        lines = text.flatMap { VectorTilePoints.wrapped($0, width: width, measure: measure) }.map(set)
-        lineSpacing = style.lineSpacing * unit
+        lines = InkedLines(
+            text.flatMap { VectorTilePoints.wrapped($0, width: width, measure: measure) }.map(set),
+            spacing: style.lineSpacing * unit
+        )
         opacity = style.opacity
     }
 
-    /// Each line centred in `frame`, its halo first.
+    /// Each line centred in `frame`, every halo before any letter
+    /// (``InkedLines``).
     func draw(in frame: CGRect, context: CGContext) {
         context.saveGState()
         context.setAlpha(opacity)
-        var top = frame.minY
-        for line in lines {
-            let baseline = CGPoint(x: frame.midX - line.width / 2, y: top + line.ascent)
-            line.drawHalo(at: baseline, context: context)
-            line.drawInk(at: baseline, context: context)
-            top += line.ascent + line.descent + lineSpacing
-        }
+        lines.draw(in: frame, context: context)
         context.restoreGState()
     }
 }
