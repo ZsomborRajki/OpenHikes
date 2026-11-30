@@ -99,6 +99,11 @@ extension MapSheetHikes {
     /// One dictionary rather than a set of ids, because a row asks two
     /// questions and they have to agree: whether it says *Saved*, and which
     /// screen tapping it opens. See ``openListing(_:)``.
+    ///
+    /// A pass over every hike, so a list reads it once, into a `let` at the
+    /// top of its body, and hands that to each row: read per row, as a field
+    /// access would be, it was rows × hikes work on every pass of a list in
+    /// the sheet that is always on screen.
     var importedHikes: [String: Hike] {
         CommunityImport.importedByListing(in: hikes)
     }
@@ -148,7 +153,8 @@ extension MapSheetHikes {
     /// suite or UI automation gets the hikes list and no second tab at all,
     /// for the same reason the share button is absent rather than disabled.
     var communityList: some View {
-        List {
+        let imported = importedHikes
+        return List {
             // Above everything, the queue included: a walk under way outranks
             // a list — see ``MapSheetHikes/activeHikeSection``.
             activeHikeSection
@@ -163,8 +169,8 @@ extension MapSheetHikes {
                         communitySectionFooter
                     }
                 } else {
-                    sharedSection
-                    curatedSection
+                    sharedSection(imported: imported)
+                    curatedSection(imported: imported)
                 }
             }
             // Clear rows, as the hiker's own list has them. A sheet draws a
@@ -225,7 +231,8 @@ extension MapSheetHikes {
     ///
     /// Empty sections are absent rather than empty: a heading over nothing is
     /// a claim that there is a kind of answer here when there is not.
-    @ViewBuilder var sharedSection: some View {
+    @ViewBuilder
+    func sharedSection(imported: [String: Hike]) -> some View {
         let listings = community.arranged(sharedListings)
         if !listings.isEmpty {
             Section {
@@ -239,7 +246,7 @@ extension MapSheetHikes {
                     communityRefreshFailureRow(failure)
                 }
                 ForEach(listings) { listing in
-                    communityRow(listing)
+                    communityRow(listing, imported: imported)
                 }
                 .onMove { offsets, destination in
                     moveCommunity(listings, from: offsets, to: destination)
@@ -253,12 +260,13 @@ extension MapSheetHikes {
     }
 
     /// The ways OpenStreetMap knows about, under the walks people shared.
-    @ViewBuilder var curatedSection: some View {
+    @ViewBuilder
+    func curatedSection(imported: [String: Hike]) -> some View {
         let listings = community.arranged(curatedListings)
         if !listings.isEmpty {
             Section {
                 ForEach(listings) { listing in
-                    communityRow(listing)
+                    communityRow(listing, imported: imported)
                 }
                 .onMove { offsets, destination in
                     moveCommunity(listings, from: offsets, to: destination)
@@ -292,13 +300,20 @@ extension MapSheetHikes {
     /// two browse sections and the two suggestion sections — because a row
     /// that opened its listing on a tap in three of them and not the fourth
     /// would be a list where some rows work.
-    func communityRowButton(_ listing: CommunityListing) -> some View {
+    ///
+    /// `imported` is ``importedHikes`` as the list read it for this pass.
+    /// The tap still reads its own, once, in ``openListing(_:)``: the badge
+    /// and the destination are the same fact, read from the same hikes.
+    func communityRowButton(
+        _ listing: CommunityListing,
+        imported: [String: Hike]
+    ) -> some View {
         Button {
             openListing(listing)
         } label: {
             CommunityHikeRow(
                 listing: listing,
-                isImported: importedHikes[listing.id] != nil
+                isImported: imported[listing.id] != nil
             )
                 .contentShape(.rect)
         }
@@ -306,8 +321,11 @@ extension MapSheetHikes {
     }
 
     /// The same row, in the lists a hiker is allowed to reorder.
-    func communityRow(_ listing: CommunityListing) -> some View {
-        communityRowButton(listing)
+    func communityRow(
+        _ listing: CommunityListing,
+        imported: [String: Hike]
+    ) -> some View {
+        communityRowButton(listing, imported: imported)
             // The same offer the hiker's own rows make, for the same reason: a
             // long press is where a hiker looks for "let me move this", and a
             // gesture of our own would fire the button under it instead.
@@ -608,11 +626,11 @@ extension MapSheetHikes {
     /// one the hiker means when they half-type its name, and a place is a
     /// coarser answer than a hike.
     @ViewBuilder
-    func communitySuggestionsSection() -> some View {
+    func communitySuggestionsSection(imported: [String: Hike]) -> some View {
         if !community.matchingListings.isEmpty {
             Section {
                 ForEach(community.matchingListings) { listing in
-                    communityRowButton(listing)
+                    communityRowButton(listing, imported: imported)
                 }
             } header: {
                 Text("Community Hikes")
@@ -630,11 +648,12 @@ extension MapSheetHikes {
     /// hid the map's results outright, so a query that matched nothing left
     /// the hiker looking at an empty list with eleven shared hikes on the
     /// map behind it.
-    @ViewBuilder var nearbySuggestionsSection: some View {
+    @ViewBuilder
+    func nearbySuggestionsSection(imported: [String: Hike]) -> some View {
         if community.isBrowsing, !community.nearbyListings.isEmpty {
             Section {
                 ForEach(community.nearbyListings) { listing in
-                    communityRowButton(listing)
+                    communityRowButton(listing, imported: imported)
                 }
             } header: {
                 Text("Near Here")
