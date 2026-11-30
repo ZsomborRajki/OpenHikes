@@ -98,6 +98,20 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
         urlTemplate.replacingOccurrences(of: "{key}", with: apiKey)
     }
 
+    /// The URL of one tile under `template`, its `{z}`, `{x}` and `{y}`
+    /// filled, or `nil` when the result does not parse.
+    ///
+    /// The one place a template's tile placeholders are filled, for the
+    /// previews on *Map Modes* and for downloads alike, so the two can only
+    /// ask for the same URL. A placeholder a template gains is taught here.
+    static func url(template: String, z: Int, x: Int, y: Int) -> URL? {
+        let filled = template
+            .replacingOccurrences(of: "{z}", with: String(z))
+            .replacingOccurrences(of: "{x}", with: String(x))
+            .replacingOccurrences(of: "{y}", with: String(y))
+        return URL(string: filled)
+    }
+
     /// The ceiling ``durableQuota`` sets, for the places that only need the
     /// figure.
     var durableByteLimit: Int64? {
