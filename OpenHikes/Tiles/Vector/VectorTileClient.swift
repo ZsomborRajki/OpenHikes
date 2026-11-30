@@ -212,13 +212,22 @@ nonisolated final class VectorTileClient: Sendable {
         }
         switch await Self.result(of: basemap) {
         case let .tile(bytes):
+            // Read before the extras are waited on: an unreadable basemap
+            // falls back at once, whatever the extras hold or however long
+            // they take.
+            let served = Served(url: basemapURL, bytes: bytes)
+            guard let tile = VectorTileRasterizer.archiveTile(served.archiveBytes, of: .basemap, language: language)
+            else {
+                forget(served)
+                return .fallBack
+            }
             // Whatever became of the extras, the basemap is drawn.
             let added = await extrasTile(extras)
             if added.isRetired, await archives.moved(from: source, for: named.providerID) {
                 return await drawing(forKey: key)
             }
             return draw(
-                Served(url: basemapURL, bytes: bytes),
+                (tile, served),
                 extras: added,
                 from: dataTile,
                 as: target,
@@ -284,13 +293,14 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// The basemap's tile `basemap`, with the extras' merged into it, drawn
-    /// as `target` by ``VectorTileRasterizer/png(basemap:extras:from:drawing:language:providerID:)``.
-    /// Bytes it could not read are forgotten: an HTML page served as a
-    /// tile, say, which the server may not send twice. An unreadable basemap
-    /// falls back, and unreadable extras leave the drawing provisional.
+    /// The basemap's tile, read from the bytes served, with the extras'
+    /// merged into it, drawn as `target` by
+    /// ``VectorTileRasterizer/png(basemap:extras:from:drawing:language:providerID:)``.
+    /// Extras it could not read are forgotten: an HTML page served as a
+    /// tile, say, which the server may not send twice. They leave the
+    /// drawing provisional.
     private func draw(
-        _ basemap: Served,
+        _ basemap: (tile: MapboxVectorTile, served: Served),
         extras: (served: Served?, isComplete: Bool, isRetired: Bool),
         from dataTile: VectorTileAddress,
         as target: VectorTileAddress,
@@ -298,21 +308,17 @@ nonisolated final class VectorTileClient: Sendable {
         providerID: String
     ) -> Drawing {
         let drawn = VectorTileRasterizer.png(
-            basemap: basemap.archiveBytes,
+            basemap: basemap.tile,
             extras: extras.served?.archiveBytes,
             from: dataTile,
             drawing: target,
             language: language,
             providerID: providerID
         )
-        if drawn.basemapUnreadable {
-            forget(basemap)
-            return .fallBack
-        }
         if drawn.extrasUnreadable, let served = extras.served { forget(served) }
         #if DEBUG
         let size = drawn.png?.count ?? 0
-        let url = basemap.url
+        let url = basemap.served.url
         Self.logger.debug("Drew tile \(key, privacy: .public) from \(url, privacy: .public) (\(size) bytes)")
         #endif
         guard let png = drawn.png else { return .fallBack }
