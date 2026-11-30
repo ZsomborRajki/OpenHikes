@@ -9,7 +9,7 @@
 //  reads the sheet's path: a screen's depth decides whose claim on the map is
 //  in force — see `ScreenClaims`. So every push and every pop over a hike, and
 //  every pass of the sheet itself — a drag between detents is one — hands this
-//  screen a new copy of itself. Five of its inputs are closures, which SwiftUI
+//  screen a new copy of itself. Its callbacks are closures, which SwiftUI
 //  cannot compare, so every copy was a different view, and each one re-ran this
 //  body and, through the `ScrollViewReader` it draws the card in, the whole
 //  card: pushing *Route Style* rebuilt the card it was pushed over, and popping
