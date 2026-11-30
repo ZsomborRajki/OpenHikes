@@ -278,10 +278,17 @@ final class TrailDraftElevation {
         guard route.count > 1 else { return }
         isMeasuring = true
         measurement = Task { [weak self] in
+            // Before the question as well as after the answer. This task is
+            // queued behind whatever is already waiting for the main actor,
+            // and an edit, a close or a discard among those cancels it before
+            // its first line. Asked anyway, the source would still read the
+            // squares held on disk, and could start a read of the server's
+            // list that outlives the question.
+            guard !Task.isCancelled else { return }
             let measured = await source.samples(of: route)
-            // After the await rather than before: the drawing may have moved
-            // while the answer was in flight, and this task is the thing
-            // ``forget()`` cancels when it does.
+            // After the await too: the drawing may have moved while the
+            // answer was in flight, and this task is the thing ``forget()``
+            // cancels when it does.
             //
             // And it guards the spinner as well as the figure, so no `defer`.
             // A cancelled question need not return before its successor is
