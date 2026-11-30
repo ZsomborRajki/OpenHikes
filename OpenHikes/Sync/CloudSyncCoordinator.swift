@@ -332,13 +332,13 @@ final class CloudSyncCoordinator {
             status.disabled()
             return
         }
-        checkAccount(isRetry: false, thenWaiting: isEnabled ? Self.accountRetryDelays[...] : [])
+        checkAccount(thenWaiting: isEnabled ? Self.accountRetryDelays[...] : [])
     }
 
     /// Asks about the account behind whatever check is already in flight,
     /// and, if the answer is `.unknown` and this is still the latest check,
     /// waits the first of `delays` and asks again with the rest.
-    private func checkAccount(isRetry: Bool, thenWaiting delays: ArraySlice<Duration>) {
+    private func checkAccount(thenWaiting delays: ArraySlice<Duration>) {
         accountCheck += 1
         let check = accountCheck
         let previous = accountTask
@@ -347,17 +347,22 @@ final class CloudSyncCoordinator {
             await previous?.value
             let account = await read()
             guard let self else { return }
-            // A retry that still cannot tell has learned nothing: the row
-            // already says it is checking, and pausing again would forget a
-            // round mirroring is in the middle of.
-            if !(isRetry && account == .unknown && status.account == .unknown) {
-                status.account = account
-                // A usable account is the last thing standing between a
-                // mirroring store and a truthful row: mirroring posts no event
-                // on a launch with nothing to carry, so waiting for one left
-                // the row reading "Sync Off" over a store that was syncing all
-                // along.
-                if account.isUsable { status.ready() } else { status.paused() }
+            status.account = account
+            // A usable account is the last thing standing between a mirroring
+            // store and a truthful row: mirroring posts no event on a launch
+            // with nothing to carry, so waiting for one left the row reading
+            // "Sync Off" over a store that was syncing all along.
+            //
+            // An answer that cannot tell is not a missing account, whether a
+            // retry or a refresh heard it: the row already says it is
+            // checking, and pausing would forget a round mirroring is in the
+            // middle of, or a problem it raised, so the next usable answer
+            // would call the store synced over an export still running or a
+            // failure still standing.
+            if account.isUsable {
+                status.ready()
+            } else if account != .unknown {
+                status.paused()
             }
             guard check == accountCheck, account == .unknown, let delay = delays.first else { return }
             scheduleAccountRetry(after: delay, thenWaiting: delays.dropFirst())
@@ -378,7 +383,7 @@ final class CloudSyncCoordinator {
         accountRetry = Task { [weak self, sleep] in
             guard (try? await sleep(delay)) != nil, !Task.isCancelled, let self else { return }
             accountRetry = nil
-            checkAccount(isRetry: true, thenWaiting: delays)
+            checkAccount(thenWaiting: delays)
         }
     }
 

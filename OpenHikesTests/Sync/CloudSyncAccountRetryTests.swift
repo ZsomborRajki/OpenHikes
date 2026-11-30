@@ -142,4 +142,40 @@ struct CloudSyncAccountRetryTests {
         #expect(coordinator.status.title == "No Apple Account")
         #expect(!coordinator.isWaitingToAskAboutTheAccount)
     }
+
+    @Test("a foregrounding that still cannot tell keeps an export under way")
+    func unknownRefreshKeepsAPassInFlight() async throws {
+        let account = ScriptedAccount([.unknown, .unknown, .available])
+        let coordinator = try coordinator(answering: account)
+        coordinator.start()
+        await settleIntoRetry(coordinator)
+
+        let pass = CloudSyncPass(id: UUID(), startDate: .now)
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .began))
+        coordinator.sceneDidBecomeActive()
+        await settleIntoRetry(coordinator)
+        await elapse(CloudSyncCoordinator.accountRetryDelays[0], asking: account, of: coordinator)
+
+        #expect(coordinator.status.title == "Syncing…", "the export has not ended, so the row must not say it synced")
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .succeeded))
+        #expect(coordinator.status.title == "Synced with iCloud")
+    }
+
+    @Test("a foregrounding that still cannot tell keeps a problem mirroring raised")
+    func unknownRefreshKeepsAFailure() async throws {
+        let account = ScriptedAccount([.unknown, .unknown, .available])
+        let coordinator = try coordinator(answering: account)
+        coordinator.start()
+        await settleIntoRetry(coordinator)
+
+        let pass = CloudSyncPass(id: UUID(), startDate: .now)
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .began))
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .failed("iCloud storage is full.")))
+        coordinator.sceneDidBecomeActive()
+        await settleIntoRetry(coordinator)
+        await elapse(CloudSyncCoordinator.accountRetryDelays[0], asking: account, of: coordinator)
+
+        #expect(coordinator.status.title == "Sync Problem")
+        #expect(coordinator.status.detail == "iCloud storage is full.")
+    }
 }
