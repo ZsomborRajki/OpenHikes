@@ -71,6 +71,15 @@
 //  Health hears anything (``HikeLocalState/wroteToHealth``). The caller logs
 //  and moves on; the hike is already saved.
 //
+//  ## Sharing type by type
+//
+//  Health's own settings let a hiker turn off writing for one type and keep
+//  the others, so a write asks before each part. With workouts refused it
+//  builds nothing. With the distance or the route refused, the workout goes
+//  without that part: Health refuses a sample of a type it may not write,
+//  and that refusal, inside the take-back above, would cost the hike the
+//  workout it was allowed. A replacement's deletion asks the same way.
+//
 //  ## The tag
 //
 //  The hike's own identifier, because that is what Apple documents the key
@@ -163,6 +172,12 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
             _ = await requestAuthorization()
         }
 
+        // Asked type by type — see *Sharing type by type* in this file's
+        // header.
+        guard isSharingAuthorized(HKQuantityType.workoutType()) else {
+            throw HikeWorkoutFailure.notAuthorized
+        }
+
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .hiking
         configuration.locationType = .outdoor
@@ -177,7 +192,9 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
         // so a failure from here takes back what was saved before it is
         // reported. See *What a failure leaves* in this file's header.
         do {
-            try await builder.addSamples([Self.distanceSample(for: request)])
+            if isSharingAuthorized(HKQuantityType(.distanceWalkingRunning)) {
+                try await builder.addSamples([Self.distanceSample(for: request)])
+            }
             try await builder.addMetadata(Self.metadata(for: request))
             try await builder.endCollection(at: request.endedAt)
             guard try await builder.finishWorkout() != nil else {
@@ -200,7 +217,13 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
         // The line on the workout's own map. After the workout exists, because
         // a route builder needs something to belong to — and separately, so a
         // route that cannot be written does not cost the workout that can.
-        await attachRoute(request, to: builder)
+        if isSharingAuthorized(HKSeriesType.workoutRoute()) {
+            await attachRoute(request, to: builder)
+        }
+    }
+
+    private func isSharingAuthorized(_ type: HKObjectType) -> Bool {
+        store.authorizationStatus(for: type) == .sharingAuthorized
     }
 
     /// Deletes by predicate rather than by sample, which is what keeps this
@@ -251,11 +274,11 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     func deleteWorkoutToReplace(of hikeID: UUID) async throws {
         guard store.isHealthDataAvailable else { throw HikeWorkoutFailure.unavailable }
         let workout = HKQuantityType.workoutType()
-        guard store.authorizationStatus(for: workout) == .sharingAuthorized else {
+        guard isSharingAuthorized(workout) else {
             throw HikeWorkoutFailure.notAuthorized
         }
         let attached: [HKSampleType] = [HKSeriesType.workoutRoute(), HKQuantityType(.distanceWalkingRunning)]
-        for type in attached where store.authorizationStatus(for: type) == .sharingAuthorized {
+        for type in attached where isSharingAuthorized(type) {
             try await store.deleteObjects(of: type, predicate: Self.tagged(hikeID))
         }
         try await store.deleteObjects(of: workout, predicate: Self.tagged(hikeID))
@@ -528,8 +551,9 @@ private final class HealthKitBuilder: HealthWorkoutBuilding {
 /// no case for a finish that handed nothing back, because that is a write:
 /// see *What a failure leaves* in this file's header.
 nonisolated enum HikeWorkoutFailure: Error, Equatable {
-    /// The hiker does not let this app write workouts, so a workout taken
-    /// out to be replaced could not be written again.
+    /// The hiker does not let this app write workouts: there is none to
+    /// write, and a workout taken out to be replaced could not be written
+    /// again.
     case notAuthorized
     /// The device has no Health store.
     case unavailable

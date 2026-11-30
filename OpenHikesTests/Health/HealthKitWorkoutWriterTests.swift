@@ -131,6 +131,50 @@ struct HealthKitWorkoutWriterTests {
         #expect(store.heldTypes == [Self.workout])
     }
 
+    // MARK: - Sharing type by type
+
+    /// A hiker who lets this app write workouts and not walking distance.
+    /// Health refused the distance sample, the write took back what it had
+    /// saved, and no hike ever got a workout.
+    @Test("a distance the hiker does not let this app write still leaves the workout")
+    func aRefusedDistanceStillWritesTheWorkout() async throws {
+        let store = ScriptedHealthStore()
+        store.refusesSharing = [Self.distance]
+        let harness = try Harness(store: store)
+
+        try await harness.writer.write(harness.request)
+
+        #expect(store.heldTypes == [Self.workout, Self.route], "Health holds \(store.heldTypes)")
+        #expect(store.deletions.isEmpty, "a write that worked took back \(store.deletions)")
+    }
+
+    @Test("a route the hiker does not let this app write still leaves the workout and its distance")
+    func aRefusedRouteStillWritesTheWorkout() async throws {
+        let store = ScriptedHealthStore()
+        store.refusesSharing = [Self.route]
+        let harness = try Harness(store: store)
+
+        try await harness.writer.write(harness.request)
+
+        #expect(store.heldTypes == [Self.distance, Self.workout], "Health holds \(store.heldTypes)")
+        #expect(store.deletions.isEmpty, "a write that worked took back \(store.deletions)")
+    }
+
+    @Test("a hiker who does not let this app write workouts is asked for no builder")
+    func refusedWorkoutsBuildNothing() async throws {
+        let store = ScriptedHealthStore()
+        store.refusesSharing = [Self.workout]
+        let harness = try Harness(store: store)
+
+        await #expect(throws: HikeWorkoutFailure.notAuthorized) {
+            try await harness.writer.write(harness.request)
+        }
+
+        #expect(store.buildersMade == 0)
+        #expect(store.held.isEmpty)
+        #expect(store.deletions.isEmpty)
+    }
+
     // MARK: - Replacing
 
     /// A hiker who lets this app write workouts and not their routes, which
@@ -316,6 +360,8 @@ final class ScriptedHealthStore: HealthWorkoutStore {
     private(set) var held: [Object] = []
     /// Every type a deletion asked about, in order.
     private(set) var deletions: [HKObjectType] = []
+    /// How many builders a write asked for.
+    private(set) var buildersMade = 0
 
     var heldTypes: [HKObjectType] { held.map(\.type) }
 
@@ -330,7 +376,8 @@ final class ScriptedHealthStore: HealthWorkoutStore {
     }
 
     func workoutBuilder(for configuration: HKWorkoutConfiguration) -> any HealthWorkoutBuilding {
-        Builder(store: self)
+        buildersMade += 1
+        return Builder(store: self)
     }
 
     func deleteObjects(of type: HKObjectType, predicate: NSPredicate) async throws {
@@ -369,9 +416,13 @@ final class ScriptedHealthStore: HealthWorkoutStore {
             try await store.answer(.events)
         }
 
-        /// Saved as they are added, which is what `HKWorkoutBuilder.h` says.
+        /// Saved as they are added, which is what `HKWorkoutBuilder.h` says,
+        /// and refused whole when one is of a type the hiker turned off.
         func addSamples(_ samples: [HKSample]) async throws {
             try await store.answer(.samples)
+            if samples.contains(where: { store.refusesSharing.contains($0.sampleType) }) {
+                throw Refusal()
+            }
             for sample in samples {
                 store.hold(sample.sampleType, uuid: sample.uuid, metadata: sample.metadata ?? [:])
             }
@@ -398,6 +449,7 @@ final class ScriptedHealthStore: HealthWorkoutStore {
 
         func finishRoute(_ locations: [CLLocation], metadata: [String: Any]) async throws {
             try await store.answer(.route)
+            if store.refusesSharing.contains(HKSeriesType.workoutRoute()) { throw Refusal() }
             guard handedBack else { return }
             store.hold(HKSeriesType.workoutRoute(), uuid: UUID(), metadata: metadata)
         }
