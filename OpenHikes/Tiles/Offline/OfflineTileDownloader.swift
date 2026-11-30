@@ -491,7 +491,8 @@ final class OfflineTileDownloader {
     /// complete record. Two consequences worth knowing:
     ///
     /// - `tiles` is the outstanding gap rather than the whole plan, so
-    ///   `isComplete` asks whether this run closed the gap. Gap closed plus
+    ///   `isComplete` asks whether this run closed the gap. The failure
+    ///   message alone counts the whole plan, as the bar does. Gap closed plus
     ///   whatever a previous run claimed is the whole route, which is why the
     ///   complete record — the one that re-derives the grid and supersedes
     ///   every partial — is still correct to write here.
@@ -534,9 +535,15 @@ final class OfflineTileDownloader {
             phase = .finished
             return
         }
+        // **The bar's figures, not the gap's.** `isComplete` and the record
+        // above are about what this run had to fetch; the message is about
+        // the map, and says what the bar last showed. Counted against the
+        // gap, a resumed run that had three thousand of four thousand tiles
+        // on disk said "Saved 500 of 1,000", or "Couldn't save any tiles"
+        // before its first new one.
         let message = await failureMessage(
-            savedCount: sortedKeys.count,
-            plannedCount: tiles.count,
+            savedCount: resumedKeys.count + sortedKeys.count,
+            plannedCount: total,
             source: source
         )
         // Asked again on the far side of the quota read, which suspends: a
