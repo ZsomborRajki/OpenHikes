@@ -362,9 +362,9 @@ final class CommunityReviewQueue {
     /// Recorded on *both* outcomes and never on a throw, which is the reason
     /// this is a method here and not two lines in the view. The photographs
     /// are off the hike for everybody once the first delete lands, so
-    /// ``CommunityPhotoTakedownOutcome/unlisted(cleanupFailure:)`` has to hide
+    /// ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` has to hide
     /// them from the trail behind the gallery exactly as
-    /// ``CommunityPhotoTakedownOutcome/complete`` does — a trail whose detail
+    /// ``CommunityTakedownOutcome/complete`` does — a trail whose detail
     /// was downloaded before the delete would otherwise go on drawing
     /// photographs the next open will not return. A throw is the opposite
     /// claim, that nothing was removed, and recording it would hide pictures
@@ -376,7 +376,7 @@ final class CommunityReviewQueue {
     func takeDown(
         _ contribution: CommunityPhotoContribution,
         through transport: any CommunityTransporting
-    ) async throws -> CommunityPhotoTakedownOutcome {
+    ) async throws -> CommunityTakedownOutcome {
         let outcome = try await transport.takeDownPhotos(contribution)
         tookDown(contribution: contribution.id)
         return outcome

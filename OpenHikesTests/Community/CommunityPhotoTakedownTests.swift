@@ -37,7 +37,7 @@ struct CommunityPhotoTakedownTests {
 
     /// What the transport answered, and which records it was asked to delete,
     /// in the order it asked.
-    private typealias Run = (answer: Result<CommunityPhotoTakedownOutcome, CommunityFailure>, deleted: [String])
+    private typealias Run = (answer: Result<CommunityTakedownOutcome, CommunityFailure>, deleted: [String])
 
     /// Takes ``photos`` down against deletes that succeed unless told
     /// otherwise.

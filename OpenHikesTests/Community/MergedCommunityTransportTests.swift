@@ -615,8 +615,9 @@ extension MergedCommunityTransportTests {
     func takingDownAPublishedHikeForwards() async throws {
         let merged = Self.merged()
 
-        try await merged.transport.takeDown(Self.published("listing-a", metersNorth: Offset.nearest))
+        let outcome = try await merged.transport.takeDown(Self.published("listing-a", metersNorth: Offset.nearest))
 
+        #expect(outcome == .complete)
         #expect(merged.cloudKit.recording.takenDown == ["listing-a"])
     }
 }

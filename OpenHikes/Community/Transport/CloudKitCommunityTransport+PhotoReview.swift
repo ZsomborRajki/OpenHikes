@@ -207,7 +207,7 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityPhotoTakedownOutcome {
+    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome {
         // One database for both deletes, taken here so the closure below
         // captures a value rather than this struct.
         let publicDatabase = database
@@ -231,7 +231,7 @@ nonisolated extension CloudKitCommunityTransport {
     static func takeDownPhotos(
         _ contribution: CommunityPhotoContribution,
         deleting delete: (CKRecord.ID) async throws -> Void
-    ) async throws -> CommunityPhotoTakedownOutcome {
+    ) async throws -> CommunityTakedownOutcome {
         // The published record first. A failure between the two leaves a
         // submission nobody can reach — unlisted, unenumerable, effectively
         // gone — where the other order would leave photographs on a hike
@@ -281,7 +281,10 @@ nonisolated extension CloudKitCommunityTransport {
     /// record raises has not been observed here: the direct `unknownItem`,
     /// and a `partialFailure` in which every item is one. A partial failure
     /// with any other reason in it is a real failure and is not this.
-    private static func isAlreadyGone(_ error: any Error) -> Bool {
+    ///
+    /// Shared with ``takeDown(_:deleting:)``, a hike's takedown, which
+    /// tolerates the same two spellings for the same reason.
+    static func isAlreadyGone(_ error: any Error) -> Bool {
         guard let cloudKitError = error as? CKError else { return false }
         if cloudKitError.code == .unknownItem { return true }
         guard cloudKitError.code == .partialFailure,

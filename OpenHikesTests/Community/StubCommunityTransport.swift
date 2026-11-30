@@ -168,12 +168,13 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     var declineResult: Result<Void, CommunityFailure> = .success(())
     /// What editing a submission's photographs answers.
     var keepPhotosResult: Result<Void, CommunityFailure> = .success(())
-    var takeDownResult: Result<Void, CommunityFailure> = .success(())
+    /// What taking a hike down answers: how far it got, or a throw for
+    /// nothing removed.
+    var takeDownResult: Result<CommunityTakedownOutcome, CommunityFailure> = .success(.complete)
     /// What taking a contribution's photographs down answers. Its own result
-    /// rather than ``takeDownResult``'s: both are two deletes, but a hike
-    /// takedown keeps a failed second one to its log, and this one answers
-    /// how far it got.
-    var takeDownPhotosResult: Result<CommunityPhotoTakedownOutcome, CommunityFailure> = .success(.complete)
+    /// rather than ``takeDownResult``'s, so a suite can fail one and not the
+    /// other.
+    var takeDownPhotosResult: Result<CommunityTakedownOutcome, CommunityFailure> = .success(.complete)
     /// Held open so a suite can watch two requests overlap — see
     /// `CommunityBrowserTests`.
     var beforeListingsReturn: (@Sendable () async -> Void)?
@@ -398,9 +399,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     }
 
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws {
+    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
         state.withLock { $0.takenDown.append(listing.id) }
-        try takeDownResult.get()
+        return try takeDownResult.get()
     }
 
     // MARK: - Contributed photographs
@@ -494,7 +495,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     }
 
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityPhotoTakedownOutcome {
+    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome {
         state.withLock { $0.takenDownPhotos.append(contribution.id) }
         return try takeDownPhotosResult.get()
     }

@@ -215,6 +215,13 @@ struct CommunityHikeView: View {
     @State private var isConfirmingTakeDown = false
     @State private var isTakingDown = false
     @State private var takeDownFailure: CommunityFailure?
+    /// What was left over when a take-down unlisted the hike and then could
+    /// not delete the submission behind it.
+    ///
+    /// Its own state beside ``takeDownFailure`` because it is the opposite
+    /// claim: that one says nothing was removed, this one says the hike is
+    /// already gone for everybody.
+    @State private var unlistedCleanupFailure: CommunityFailure?
 
     var body: some View {
         ScrollView {
@@ -290,6 +297,7 @@ struct CommunityHikeView: View {
             """)
         }
         .communityFailureAlert("Couldn’t take it down", failure: $takeDownFailure)
+        .unlistedHikeCleanupAlert(failure: $unlistedCleanupFailure)
         .onAppear {
             // `try?`, deliberately: this decides which button the screen
             // draws, and a store that cannot answer should offer *Save* and
@@ -537,12 +545,25 @@ private extension CommunityHikeView {
     /// A failure is reported rather than swallowed. This is an action somebody
     /// is waiting on, unlike the queue read that decided whether to offer it —
     /// see ``CommunityReviewQueue``.
+    ///
+    /// Three ends, as ``CommunityPhotoActions/takeDown()`` has. A throw means
+    /// nothing was removed, so the screen stays and says so.
+    /// ``CommunityTakedownOutcome/complete`` leaves.
+    /// ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` is the one in
+    /// between: the hike is off the map for everybody, so the list forgets
+    /// it, but the submission behind it — the author's route, notes and
+    /// photographs — is still there. The screen stays for that one too,
+    /// deliberately, because its menu is the only way to ask again: once it
+    /// is gone the listing cannot be opened, and the transport tolerates the
+    /// listing being gone, so a second try goes straight to the part that
+    /// failed (#1800).
     func takeDown() {
         guard !isTakingDown else { return }
         isTakingDown = true
         Task {
+            let outcome: CommunityTakedownOutcome
             do {
-                try await transport.takeDown(listing)
+                outcome = try await transport.takeDown(listing)
             } catch {
                 isTakingDown = false
                 takeDownFailure = CommunityFailure(error)
@@ -550,13 +571,19 @@ private extension CommunityHikeView {
                 return
             }
             isTakingDown = false
-            // For the reason ``CommunityPhotoActions/takeDown()`` gives: the
-            // success of this is the screen leaving.
-            HapticMoment.outcomeSucceeded.play()
-            // Before the pop, so the list the pop lands on already agrees
-            // with the delete that has just happened.
+            // Either way the listing is gone, so the list the hiker goes back
+            // to must not offer it: a row that opens a preview which fails.
             browser.forgetTakenDown(listing)
-            onBlock()
+            switch outcome {
+            case .complete:
+                // For the reason ``CommunityPhotoActions/takeDown()`` gives:
+                // the success of this is the screen leaving.
+                HapticMoment.outcomeSucceeded.play()
+                onBlock()
+            case .unlisted(let cleanupFailure):
+                unlistedCleanupFailure = cleanupFailure
+                HapticMoment.outcomeFailed.play()
+            }
         }
     }
 
@@ -1113,6 +1140,36 @@ extension CommunityHikeView {
         Task.detached(priority: .utility) {
             for task in work { await task?.value }
             try? FileManager.default.removeItem(at: directory)
+        }
+    }
+}
+
+// MARK: - The alert for the half-finished take-down
+
+private extension View {
+    /// What a take-down that unlisted the hike and could not delete its
+    /// submission ends in.
+    ///
+    /// Not ``communityFailureAlert(_:failure:)``, for the reason
+    /// ``CommunityPhotoActions``' own alert gives: that one says what could
+    /// not be done, and the take-down did happen. This says what happened and
+    /// what is left, the failure's own suggestion, and where the retry lives —
+    /// this screen's menu, since the listing cannot be opened again once the
+    /// hiker leaves it.
+    func unlistedHikeCleanupAlert(failure binding: Binding<CommunityFailure?>) -> some View {
+        alert(
+            "Taken down, but not deleted",
+            isPresented: binding.isPresent(),
+            presenting: binding.wrappedValue
+        ) { _ in
+            Button("OK", role: .cancel) { binding.wrappedValue = nil }
+        } message: { failure in
+            Text("""
+            The hike no longer appears for anybody, but the copy stored with its \
+            submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
+            To finish, take it down again before leaving this hike — once you leave, \
+            the app can’t reach that copy.
+            """)
         }
     }
 }
