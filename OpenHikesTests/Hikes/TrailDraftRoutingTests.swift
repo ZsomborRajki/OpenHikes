@@ -326,6 +326,10 @@ struct TrailDraftRoutingTests {
         #expect(maker.draft.isRouting)
 
         let reader = try #require(maker.routingReader)
+        // The question has to be out, its answer held, before the maker
+        // closes: a reader cancelled before it read the request never asks,
+        // and would end with nothing to drop.
+        await router.waitUntilAsked()
 
         maker.setEditing(false)
 

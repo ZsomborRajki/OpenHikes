@@ -71,10 +71,19 @@ final class SelectedLineStoreWatch {
     /// rather than hopping here to be dropped.
     nonisolated private final class StoreFilter: Sendable {
         private let storeID = Mutex<String?>(nil)
+        /// How many remote changes of each store the watch has finished with,
+        /// dropped where they were posted or delivered here. A seam: a suite
+        /// asserting that a change was dropped waits on this, the observer's
+        /// own word, rather than on another observer of the same post.
+        private let handled = Mutex<[String: Int]>([:])
 
         func admit(_ id: String?) { storeID.withLock { $0 = id } }
 
         func admits(_ id: String) -> Bool { storeID.withLock { $0 == id } }
+
+        func didHandle(_ id: String) { handled.withLock { $0[id, default: 0] += 1 } }
+
+        func handledCount(_ id: String) -> Int { handled.withLock { $0[id] ?? 0 } }
     }
 
     private struct Followed {
@@ -110,6 +119,11 @@ final class SelectedLineStoreWatch {
     /// works, while costing a hop per tile claim.
     private(set) var deliveredChanges = 0
     var isSettled: Bool { check == nil && !checksAgain }
+
+    /// How many remote changes of `storeID` the watch has finished with:
+    /// dropped on the thread that posted them, or delivered here and acted on.
+    /// A seam, like ``deliveredChanges``.
+    func handledChanges(of storeID: String) -> Int { filter.handledCount(storeID) }
 
     /// - Parameter lineMayHaveChanged: Called once the followed hike's own
     ///   copy holds what the store does, after a save of its row: the app's
@@ -183,8 +197,15 @@ final class SelectedLineStoreWatch {
             // Whichever thread posted it. That was never the main one when
             // measured, not even for the main context's own saves, but
             // `onMainActor` copes either way.
-            guard let storeID = StoreHistoryCheck.storeID(of: notification), admitted.admits(storeID) else { return }
-            onMainActor { [weak self] in self?.storeDidChange(storeID) }
+            guard let storeID = StoreHistoryCheck.storeID(of: notification) else { return }
+            guard admitted.admits(storeID) else {
+                admitted.didHandle(storeID)
+                return
+            }
+            onMainActor { [weak self] in
+                self?.storeDidChange(storeID)
+                admitted.didHandle(storeID)
+            }
         }
     }
 
