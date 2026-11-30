@@ -27,7 +27,14 @@ nonisolated extension CloudKitCommunityTransport {
     ///
     /// Looks for cancellation before it asks, so a request nobody is waiting
     /// for any more spends no further share of the public database's quota,
-    /// which every hiker using the app shares.
+    /// which every hiker using the app shares, and again once the answer is
+    /// in: a task cancelled while the query was on the wire would otherwise
+    /// hand its page to a caller that goes on to fetch what the page names.
+    ///
+    /// CloudKit's own word for a cancelled request,
+    /// `CKError.operationCancelled`, is thrown as `CancellationError`, so no
+    /// caller reads a cancellation as the database failing. See
+    /// ``isCancellation(_:)``.
     static func page<Database: CommunityReviewDatabase>(
         of query: CKQuery,
         after cursor: Database.Cursor?,
@@ -35,11 +42,32 @@ nonisolated extension CloudKitCommunityTransport {
         in database: Database
     ) async throws -> Database.Page {
         try Task.checkCancellation()
-        return if let cursor {
-            try await database.records(continuingMatchFrom: cursor, resultsLimit: resultsLimit)
-        } else {
-            try await database.records(matching: query, resultsLimit: resultsLimit)
+        let answer: Database.Page
+        do {
+            answer = if let cursor {
+                try await database.records(continuingMatchFrom: cursor, resultsLimit: resultsLimit)
+            } else {
+                try await database.records(matching: query, resultsLimit: resultsLimit)
+            }
+        } catch where isCancellation(error) {
+            throw CancellationError()
         }
+        try Task.checkCancellation()
+        return answer
+    }
+
+    /// Whether `error` says the request was cancelled rather than refused or
+    /// failed: Swift's `CancellationError`, or CloudKit's
+    /// `CKError.operationCancelled`, which is what a request stopped on the
+    /// wire throws.
+    ///
+    /// Asked before an error is mapped to a ``CommunityFailure``, because a
+    /// cancellation mapped to `.unavailable` is one a caller cannot tell from
+    /// a failure, and the review queue keeps what it found before a later
+    /// page's failure as if the queue ended there.
+    static func isCancellation(_ error: any Error) -> Bool {
+        if error is CancellationError { return true }
+        return (error as? CKError)?.code == .operationCancelled
     }
 
     /// Runs `query`, following the cursor only as far as blocked rows make
