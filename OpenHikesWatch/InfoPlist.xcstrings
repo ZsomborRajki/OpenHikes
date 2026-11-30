@@ -91,6 +91,12 @@
             "value" : "OpenHikes читает ваш пульс из приложения «Здоровье», пока вы записываете поход, чтобы часы показывали его в пути. Больше ничего из приложения «Здоровье» не читается."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes, bir yürüyüş kaydederken saatin gösterebilmesi için Sağlık’tan kalp atış hızınızı okur. Sağlık’taki başka hiçbir şey okunmaz."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -161,6 +167,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пока вы записываете поход на часах, OpenHikes запускает в приложении «Здоровье» тренировку «Пеший туризм»: благодаря ей запись продолжается при выключенном экране. Сама тренировка не сохраняется — завершенный поход сохраняет ваш iPhone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes, saatinizde kayıt yaparken Sağlık’ta bir doğa yürüyüşü antrenmanı başlatır; kaydın ekran kapalıyken sürmesini sağlayan budur. Antrenmanın kendisi kaydedilmez – bitirilen yürüyüşü iPhone’unuz kaydeder."
           }
         },
         "uk" : {
@@ -235,6 +247,12 @@
             "value" : "OpenHikes использует вашу геопозицию, чтобы показывать, где вы находитесь на тропе, по которой идете, и записывать ваш поход."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes konumunuzu, takip ettiğiniz parkurda nerede olduğunuzu göstermek ve yürüyüşünüzü kaydetmek için kullanır."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -305,6 +323,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes использует датчики движения, чтобы уточнять высоту, записанную в походе."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes hareket sensörlerini, yürüyüşünüzde kaydedilen yüksekliği iyileştirmek için kullanır."
           }
         },
         "uk" : {

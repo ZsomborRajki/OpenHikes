@@ -70,6 +70,12 @@
             "value" : "Файл GPX"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS Değişim Dosyası"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -140,6 +146,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes использует камеру, чтобы вы могли фотографировать во время похода. Фото хранятся вместе с этим походом и привязываются к той точке тропы, которую вы выбрали."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes, bir yürüyüşteyken onu fotoğraflayabilmeniz için kamerayı kullanır. Fotoğraflar o yürüyüşle birlikte saklanır ve parkurda seçtiğiniz noktaya sabitlenir."
           }
         },
         "uk" : {
@@ -214,6 +226,12 @@
             "value" : "OpenHikes подключается к приложению «Здоровье», чтобы сохранять завершенные походы как тренировки, с расстоянием и маршрутом, если вы включили «Сохранять походы в Здоровье». OpenHikes ничего не читает из приложения «Здоровье» на вашем iPhone."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşleri Sağlık’a Kaydet ayarını açtığınızda OpenHikes, bitirdiğiniz yürüyüşleri mesafe ve rota dahil antrenman olarak kaydetmek için Sağlık’a bağlanır. OpenHikes, iPhone’unuzdaki Sağlık’tan hiçbir şey okumaz."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -284,6 +302,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes сохраняет завершенные походы в приложении «Здоровье» как тренировки «Пеший туризм», с расстоянием и маршрутом, если вы включили «Сохранять походы в Здоровье». OpenHikes ничего не читает из приложения «Здоровье» на вашем iPhone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşleri Sağlık’a Kaydet ayarını açtığınızda OpenHikes, bitirdiğiniz yürüyüşleri mesafeleri ve rotalarıyla birlikte doğa yürüyüşü antrenmanı olarak Sağlık’a kaydeder. OpenHikes, iPhone’unuzdaki Sağlık’tan hiçbir şey okumaz."
           }
         },
         "uk" : {
@@ -358,6 +382,12 @@
             "value" : "OpenHikes использует доступ к геопозиции «Всегда», только если вы включили «Фоновое отслеживание тропы» в настройках приложения, чтобы виджет на экране «Домой» и Эфир активности показывали ваш прогресс на тропе, пока приложение закрыто."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes, Her Zaman konum erişimini yalnızca Ayarlar’da Arka Planda Parkur Takibi’ni açtığınızda kullanır; böylece uygulama açık değilken Ana Ekran widget’ınız ve Canlı Etkinlik’iniz parkur boyunca ilerlemenizi göstermeyi sürdürür."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -428,6 +458,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes использует вашу геопозицию, чтобы показывать на карте, где вы находитесь, записывать походы, которые вы решили начать, а при включенных подсказках на перекрестках — подсказывать, куда идти на каждом перекрестке тропы, по которой вы идете."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes konumunuzu; haritada nerede olduğunuzu göstermek, başlatmayı seçtiğiniz yürüyüşleri kaydetmek ve kavşak uyarıları açıkken takip ettiğiniz parkurun her kavşağında hangi yöne gideceğinizi söylemek için kullanır."
           }
         },
         "uk" : {
@@ -502,6 +538,12 @@
             "value" : "OpenHikes использует датчики движения, чтобы уточнять записанную высоту, восстанавливать пройденную тропу там, где пропадал сигнал GPS, и ставить запись на паузу, когда вы останавливаетесь."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes hareket sensörlerini; kaydedilen yüksekliği iyileştirmek, GPS boşluklarında yürünen parkuru çıkarsamak ve durduğunuzda kaydı duraklatmak için kullanır."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -572,6 +614,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Включите «Сохранять также в Фото», чтобы копия каждого фото из похода сохранялась в вашей медиатеке с датой и местом съемки."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her yürüyüş fotoğrafının, ne zaman ve nerede çekildiği bilgisini taşıyan bir kopyasını fotoğraf arşivinizde tutmak için “Fotoğraflar’a da Kaydet” seçeneğini açın."
           }
         },
         "uk" : {
@@ -646,6 +694,12 @@
             "value" : "OpenHikes ищет в вашей медиатеке снимки, сделанные во время похода, чтобы привязать каждый к той точке тропы, где вы стояли. Читаются только фото, снятые во время этого похода."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes, bir yürüyüşteyken çektiğiniz resimleri bulmak için fotoğraf arşivinize bakar; böylece her birini parkurda durduğunuz noktaya sabitleyebilir. Yalnızca o yürüyüş sırasında çekilen fotoğrafları okur."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -716,6 +770,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чтобы записать тропу, по которой вы идете, приложению OpenHikes нужна ваша точная геопозиция."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes’ın yürüdüğünüz parkuru kaydedebilmesi için tam konumunuz gerekir."
           }
         },
         "uk" : {
