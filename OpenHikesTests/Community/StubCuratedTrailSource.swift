@@ -176,10 +176,16 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         return Array(storedTrails.prefix(max(0, limit)))
     }
 
+    /// What a lookup by relation throws instead of answering: the real
+    /// source's answer when it found none of the relations and Overpass
+    /// refused. `nil`, the default, answers from ``known``.
+    var lookupError: (any Error)?
+
     @concurrent
-    func trails(of relationIDs: [Int64]) async -> [Int64: CuratedTrail] {
+    func trails(of relationIDs: [Int64]) async throws -> [Int64: CuratedTrail] {
         state.withLock { $0.trailRequests.append(contentsOf: relationIDs) }
         await Task.yield()
+        if let lookupError { throw lookupError }
         return known.filter { relationIDs.contains($0.key) }
     }
 }

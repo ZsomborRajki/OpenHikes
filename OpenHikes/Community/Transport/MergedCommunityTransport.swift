@@ -249,9 +249,29 @@ nonisolated extension MergedCommunityTransport {
         // preceded — so this is asked as one question about every relation at
         // once. A loop of single lookups would turn a miss into one Overpass
         // round trip per pin, at up to 30 seconds of server timeout each.
+        //
+        // The lookup throws only when it found none of them and Overpass
+        // refused, so that failure is the published half's mirror: the
+        // request's own when it asked about nothing else, because an empty
+        // answer would read as *these pins have no line* and
+        // ``CommunityBrowser`` would not ask about them again; and logged
+        // beside the published lines when there are some to draw.
         var outlines: [String: [RouteCoordinate]] = [:]
         let drawable = curatedListings.filter { $0.drawnDistanceMeters != nil }
-        let trails = (try? await curated.trails(of: drawable.compactMap(\.relationID))) ?? [:]
+        var trails: [Int64: CuratedTrail] = [:]
+        var curatedFailed = false
+        do {
+            trails = try await curated.trails(of: drawable.compactMap(\.relationID))
+        } catch {
+            curatedFailed = true
+            guard !publishedListings.isEmpty else { throw error }
+            Self.logger.error(
+                """
+                Curated outlines unavailable, drawing the published lines: \
+                \(error.localizedDescription, privacy: .public)
+                """
+            )
+        }
         for listing in drawable {
             guard let relationID = listing.relationID,
                   let trail = trails[relationID]
@@ -271,8 +291,9 @@ nonisolated extension MergedCommunityTransport {
             // has answers in hand, and throwing would cost those as well — so
             // the published failure is logged and the caller draws what
             // arrived. A request that asked only about published hikes has
-            // nothing left, and there the failure is the request's.
-            guard !curatedListings.isEmpty else { throw error }
+            // nothing left, and there the failure is the request's — as it is
+            // when the curated lookup failed too.
+            guard !curatedListings.isEmpty, !curatedFailed else { throw error }
             Self.logger.error(
                 """
                 Published outlines unavailable, drawing \(outlines.count, privacy: .public) \
