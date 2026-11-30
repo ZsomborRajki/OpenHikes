@@ -49,7 +49,9 @@
 //
 //  In `Caches`, as the trail squares are (``TrailCellStore``), so the trail
 //  maker's next ask as a drawing settles, and a second look at a valley,
-//  send nothing at all. A square is read from the disk for each answer
+//  send nothing at all. A square that arrived is kept even when another of
+//  the same request would not come, so the next ask sends only that one.
+//  A square is read from the disk for each answer
 //  rather than held in memory: one decodes in about a millisecond.
 //
 
@@ -187,6 +189,7 @@ nonisolated extension ElevationSquareLibrary {
         }
 
         var fresh: [(name: String, bytes: Data)] = []
+        var unread = 0
         for (square, name) in zip(missing, names) {
             switch fetch.cells[name] ?? .failed {
             case .found(let bytes):
@@ -194,7 +197,8 @@ nonisolated extension ElevationSquareLibrary {
                 // never what the next answer finds on disk.
                 guard let file = Self.file(decoding: bytes, as: square) else {
                     Self.logger.error("Elevation square \(name, privacy: .public) is not one this build reads.")
-                    throw CuratedElevationFailure.unreachable
+                    unread += 1
+                    continue
                 }
                 read[square] = .some(file)
                 fresh.append((name, bytes))
@@ -205,10 +209,20 @@ nonisolated extension ElevationSquareLibrary {
                 fresh.append((name, Data()))
 
             case .failed:
-                throw CuratedElevationFailure.unreachable
+                unread += 1
             }
         }
+        // Kept whether or not the rest arrived — see this file's header.
         store?.save(fresh)
+        guard unread == 0 else {
+            Self.logger.notice(
+                """
+                \(unread, privacy: .public) of \(names.count, privacy: .public) elevation squares \
+                could not be read; the rest are kept.
+                """
+            )
+            throw CuratedElevationFailure.unreachable
+        }
         return read
     }
 
