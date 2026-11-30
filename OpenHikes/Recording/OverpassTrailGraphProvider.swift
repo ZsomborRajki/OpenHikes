@@ -414,6 +414,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                     key,
                     squares: capturedSquares,
                     refusal: { [weak self] in await self?.overpassRefusalDelay() },
+                    refused: { [weak self] delay in await self?.recordOverpassRefusal(delay) ?? delay },
                     endpoint: capturedEndpoint,
                     transport: capturedTransport
                 )
@@ -421,7 +422,12 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                 try await self?.finishFetch(of: region.graph, fetchedAt: region.fetchedAt, for: key, fetchID: fetchID)
                 return region.graph
             } catch {
-                await self?.failFetch(with: error, for: key, fetchID: fetchID)
+                // A `429` is recorded where Overpass sent it, in
+                // `fetchRegion`, never here: a fetch fails as rate-limited
+                // too when the deadline refused it before Overpass was asked,
+                // and recording that again would push the shared deadline
+                // back by the time the refusal took to arrive.
+                await self?.clearFetch(key, fetchID: fetchID)
                 throw error
             }
         }
@@ -449,17 +455,6 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         remember(cached, for: key)
         try write(cached, for: key)
         OverpassCache.trim(directory, keeping: Self.maximumCacheFiles, at: clock())
-    }
-
-    private func failFetch(
-        with error: any Error,
-        for key: TrailGraphRegion,
-        fetchID: UUID
-    ) {
-        clearFetch(key, fetchID: fetchID)
-        guard let providerError = error as? TrailGraphProviderError,
-              case .rateLimited(let delay) = providerError else { return }
-        retryDeadline.refuse(for: delay, at: clock())
     }
 
     private func clearFetch(_ key: TrailGraphRegion, fetchID: UUID) {
@@ -654,13 +649,27 @@ extension OverpassTrailGraphProvider {
         retryDeadline.delay(at: clock())
     }
 
+    /// Overpass itself answered `429`: records it on the shared deadline and
+    /// says how long is left to wait, which an earlier refusal may make
+    /// longer than `delay`.
+    func recordOverpassRefusal(_ delay: TimeInterval) -> TimeInterval {
+        retryDeadline.refuse(for: delay, at: clock())
+    }
+
     /// A region's graph: from the squares when they answer, with when their
     /// square was fetched, and otherwise from Overpass, unless Overpass has
     /// asked to be left alone.
+    ///
+    /// - Parameters:
+    ///   - refusal: how long Overpass has asked to be left alone, read before
+    ///     it is asked.
+    ///   - refused: records a `429` Overpass sent and answers how long is left
+    ///     to wait. Only that `429` reaches it, never the refusal above.
     nonisolated static func fetchRegion(
         _ key: TrailGraphRegion,
         squares: TrailGraphSquareLibrary?,
         refusal: @Sendable () async -> TimeInterval?,
+        refused: @Sendable (TimeInterval) async -> TimeInterval,
         endpoint: URL,
         transport: Transport
     ) async throws -> (graph: TrailGraph, fetchedAt: Date?) {
@@ -674,7 +683,11 @@ extension OverpassTrailGraphProvider {
         if let delay = await refusal() {
             throw TrailGraphProviderError.rateLimited(retryAfter: delay)
         }
-        return (try await fetchGraph(for: key, endpoint: endpoint, transport: transport), nil)
+        do {
+            return (try await fetchGraph(for: key, endpoint: endpoint, transport: transport), nil)
+        } catch TrailGraphProviderError.rateLimited(let delay) {
+            throw TrailGraphProviderError.rateLimited(retryAfter: await refused(delay))
+        }
     }
 }
 

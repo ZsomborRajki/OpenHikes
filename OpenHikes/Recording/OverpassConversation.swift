@@ -188,8 +188,8 @@ actor OverpassConversation {
             if case .rateLimited(let delay) = error {
                 // Kept unless an earlier refusal asked for longer: two
                 // requests can be refused at once, and the later deadline is
-                // the one that holds.
-                retryDeadline.refuse(for: delay, at: clock())
+                // the one that holds, so it is also the one reported.
+                let held = retryDeadline.refuse(for: delay, at: clock())
                 // Read into a local first: an interpolation inside
                 // `Logger`'s autoclosure is a capture, so naming the property
                 // there needs an explicit `self` — which is the one thing
@@ -201,6 +201,7 @@ actor OverpassConversation {
                     for \(delay, privacy: .public)s.
                     """
                 )
+                throw TrailGraphProviderError.rateLimited(retryAfter: held)
             }
             throw error
         }

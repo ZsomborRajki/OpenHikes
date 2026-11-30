@@ -182,6 +182,45 @@ struct OverpassTrailGraphSquaresTests {
         #expect(await answering.requests == 0, "refused before Overpass was asked")
     }
 
+    /// A region the squares cannot answer, while the shared deadline holds,
+    /// is refused before Overpass is asked. That refusal is the deadline's
+    /// own, read back, and must not be recorded again: at a later clock
+    /// reading it would push back the wait every search shares, though
+    /// nothing more reached Overpass.
+    @Test("a refusal before Overpass is asked leaves the shared deadline where it was")
+    func localRefusalKeepsTheDeadline() async throws {
+        let directory = Self.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = TestClock()
+        let refusedAt = clock.now
+        let deadline = OverpassRetryDeadline()
+        deadline.refuse(for: 30, at: refusedAt)
+        let overpass = CountingOverpass()
+        let provider = OverpassTrailGraphProvider(
+            directory: directory,
+            // Every reading a second later than the last, so a refusal
+            // recorded again lands later than the one it read.
+            clock: {
+                clock.advance(by: 1)
+                return clock.now
+            },
+            squares: TrailGraphSquareLibrary(
+                database: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed]),
+                layout: .sixteenRegions,
+                directory: nil
+            ),
+            retryDeadline: deadline,
+            transport: { _ in await overpass.respond() }
+        )
+
+        await #expect(throws: TrailGraphProviderError.self) {
+            try await provider.prefetch(around: Self.hut)
+        }
+
+        #expect(await overpass.requests == 0)
+        #expect(deadline.delay(at: refusedAt.addingTimeInterval(30)) == nil, "the deadline Overpass set still holds")
+    }
+
     @Test("the regions' directory is left out of the device's backups")
     func regionsAreNotBackedUp() async throws {
         let directory = Self.scratchDirectory()
