@@ -224,6 +224,10 @@ nonisolated extension CloudKitCommunityTransport {
                     CommunitySchema.Submission.startLocation,
                 ]
             )
+        } catch where Self.isCancellation(error) {
+            // Kept a cancellation, or a later page's would read as a failed
+            // page, and the queue would come back short and look whole.
+            throw CancellationError()
         } catch {
             throw Self.thrown(from: error, while: "reading queued submissions")
         }
@@ -271,6 +275,10 @@ nonisolated extension CloudKitCommunityTransport {
                     CommunitySchema.PhotoSubmission.location,
                 ]
             )
+        } catch where Self.isCancellation(error) {
+            // Kept a cancellation, or a later page's would read as a failed
+            // page, and the queue would come back short and look whole.
+            throw CancellationError()
         } catch {
             throw Self.thrown(from: error, while: "reading queued photos")
         }

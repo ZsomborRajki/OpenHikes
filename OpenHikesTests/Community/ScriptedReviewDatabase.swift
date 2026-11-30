@@ -53,6 +53,11 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
         /// zero across every look.
         var refusedNoticePages: [Int: CKError] = [:]
         var noticePagesRead = 0
+        /// What every fetch by ID throws from now on, if anything.
+        var refusedFetches: (any Error)?
+        /// Whether a notice query cancels the task that asked it, and still
+        /// answers: a reviewer leaving while the request was on the wire.
+        var cancelsOnNoticeQuery = false
     }
 
     private let state: Mutex<State>
@@ -82,6 +87,17 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
     /// counting the next one as zero.
     func refuseNoticePage(_ page: Int, with error: CKError) {
         state.withLock { $0.refusedNoticePages[$0.noticePagesRead + page] = error }
+    }
+
+    /// Fails every fetch by ID from now on with `error`.
+    func refuseFetches(with error: any Error) {
+        state.withLock { $0.refusedFetches = error }
+    }
+
+    /// Cancels the asking task during every notice query from now on, and
+    /// answers the query as usual.
+    func cancelDuringNoticeQueries() {
+        state.withLock { $0.cancelsOnNoticeQuery = true }
     }
 
     /// Every request so far, refused ones included.
@@ -120,9 +136,10 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
     func records(
         for ids: [CKRecord.ID],
         desiredKeys: [CKRecord.FieldKey]
-    ) async -> [CKRecord.ID: Result<CKRecord, any Error>] {
-        state.withLock { held in
+    ) async throws -> [CKRecord.ID: Result<CKRecord, any Error>] {
+        try state.withLock { held in
             held.requests.append(.fetch(recordNames: ids.map(\.recordName)))
+            if let refusal = held.refusedFetches { throw refusal }
             var found: [CKRecord.ID: Result<CKRecord, any Error>] = [:]
             for id in ids {
                 if let record = held.records.first(where: { $0.recordID == id }) {
@@ -164,6 +181,7 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
                 let page = held.noticePagesRead
                 held.noticePagesRead += 1
                 if let refusal = held.refusedNoticePages[page] { throw refusal }
+                if held.cancelsOnNoticeQuery { withUnsafeCurrentTask { $0?.cancel() } }
             }
             if let refusal = held.refusedQueries[query.recordType] { throw refusal }
             guard let matches = Self.matcher(for: query) else {
