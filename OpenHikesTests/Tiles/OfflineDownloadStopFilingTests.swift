@@ -104,4 +104,56 @@ struct OfflineDownloadStopFilingTests {
         #expect(await Self.measuredBytes(cache) == before, "nor does a walk of its durable store find more than before")
         #expect(downloader.phase == .idle)
     }
+
+    /// Saves one tile off the main thread, inside the calling task, so that
+    /// cancelling the task that awaits this cancels the save.
+    @concurrent
+    private static func save(_ cache: TileCache, key: String, url: URL) async -> Bool {
+        await cache.saveTileDurably(forKey: key, url: url)
+    }
+
+    @Test("a save stopped while it waits for the cache's file lock files nothing", .timeLimit(.minutes(1)))
+    func saveStoppedWhileWaitingForTheFileLockFilesNothing() async throws {
+        StubTileProtocol.reset()
+        defer { StubTileProtocol.reset() }
+        StubTileProtocol.alwaysRespond(with: .tile())
+        StubTileProtocol.holdResponses()
+        let sandbox = TileSandbox(sessionConfiguration: StubTileProtocol.sessionConfiguration())
+        let cache = sandbox.cache
+        _ = await Self.measuredBytes(cache)
+        let maintainedBefore = Self.maintainedBytes(cache)
+        let key = OfflineTileDownloader.Tile(z: 12, x: 2200, y: 1400).cacheKey(providerID: Self.source.providerID)
+        let url = try #require(URL(string: "https://tiles.example.invalid/12/2200/1400.png"))
+
+        let save = Task { await Self.save(cache, key: key, url: url) }
+        await StubTileProtocol.waitForRequest()
+
+        // Another writer, or a trim, holds the file lock across its file
+        // operations. Taken once the fetch is on the wire, so the save's own
+        // mutation token was read before it.
+        let held = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        Thread {
+            cache.mutationVersions.withLock { _ in
+                held.signal()
+                release.wait()
+            }
+        }.start()
+        await offMain { held.wait() }
+
+        // The response lands and the save reserves its bytes, which it does
+        // only after the cancellation check that follows the fetch, so from
+        // here a stop can only be seen under the lock.
+        StubTileProtocol.releaseResponses()
+        await settleDelegateHop(until: "the save reserved its bytes and is waiting for the lock") {
+            Self.maintainedBytes(cache) > maintainedBefore
+        }
+        save.cancel()
+        release.signal()
+        let stored = await save.value
+
+        #expect(!stored, "a save stopped while it waited for the lock reports nothing filed")
+        #expect(!sandbox.isSaved(key), "and files nothing")
+        #expect(Self.maintainedBytes(cache) == maintainedBefore, "and gives back the bytes it reserved")
+    }
 }
