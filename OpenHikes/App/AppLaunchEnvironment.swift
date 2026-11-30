@@ -32,7 +32,6 @@ nonisolated enum AppLaunchEnvironment {
         /// `nil` unless a launch asked for a stand-in place search — see
         /// ``AppLaunchEnvironment/trailPointScenarioName``.
         let trailPointScenarioName: String?
-        let simulatesOffline: Bool
         let seededPhotoCount: Int
         let omitsSeededPhotoFiles: Bool
         /// How many bare hikes a launch asked for — see
@@ -98,7 +97,6 @@ nonisolated enum AppLaunchEnvironment {
             trailGraphFixtureName = nil
             communityScenarioName = nil
             trailPointScenarioName = nil
-            simulatesOffline = false
             seededPhotoCount = 0
             omitsSeededPhotoFiles = false
             seededLibraryHikeCount = 0
@@ -128,7 +126,6 @@ nonisolated enum AppLaunchEnvironment {
         private static let trailGraphPrefix = "--ui-test-trail-graph="
         private static let communityPrefix = "--ui-test-community="
         private static let trailPointsPrefix = "--ui-test-trail-points="
-        private static let offlineArgument = "--ui-test-offline"
         private static let seedPhotosPrefix = "--ui-test-seed-photos="
         private static let omitPhotoFilesArgument = "--ui-test-omit-photo-files"
         private static let seedHikesPrefix = "--ui-test-seed-hikes="
@@ -178,8 +175,6 @@ nonisolated enum AppLaunchEnvironment {
             // hike ask for the live feed by name.
             usesLiveLocation = !isHostingTests
                 && (!isUITesting || arguments.contains(Self.liveLocationArgument))
-            simulatesOffline = isUITesting
-                && arguments.contains(Self.offlineArgument)
             importedGPXFixtureName = Self.fixtureName(
                 in: arguments, prefix: Self.importGPXPrefix, isUITesting: isUITesting
             )
@@ -507,18 +502,6 @@ nonisolated enum AppLaunchEnvironment {
     /// publishes one.
     static let stubsWeather = configuration.stubsWeather
 
-    /// Whether this launch should behave as though it has no connection at
-    /// all, regardless of what the simulator's network is doing.
-    ///
-    /// The offline-first claim is the one thing about this app that a UI test
-    /// on a connected machine cannot otherwise check: a scenario that pans the
-    /// map will happily fetch tiles, and "it worked" proves nothing about
-    /// whether it *needed* to. With this set, ``TileCache`` is held offline,
-    /// so a scenario that still draws its map drew it from what was already
-    /// on the device — and any tile traffic at all is a failure rather than a
-    /// number to interpret.
-    static let simulatesOffline = configuration.simulatesOffline
-
     /// Whether this launch should behave as though the Pro maps unlock has
     /// been purchased.
     ///
@@ -571,28 +554,6 @@ nonisolated enum AppLaunchEnvironment {
     /// an empty store of their own (see ``tipDatastoreDirectory()``), so the
     /// scenario sees what a first launch does. See ``TipLaunch``.
     static let showsTips = configuration.showsTips
-
-    /// A per-launch, empty pair of tile directories for the offline scenario.
-    ///
-    /// Without this the scenario is decided by history rather than by the
-    /// policy: the app's tile cache outlives a UI-test launch, so after any
-    /// earlier run has browsed the same region every tile is already on disk,
-    /// no fetch is attempted, and "no network traffic" is true for the wrong
-    /// reason. A cold root makes every visible tile a real miss, which is what
-    /// turns the assertion into a test of ``TileNetworkPolicy`` rather than of
-    /// what the machine happened to have lying around.
-    static func isolatedTileRoot() -> URL {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "OpenHikesOfflineTiles-\(ProcessInfo.processInfo.processIdentifier)",
-                isDirectory: true
-            )
-        try? FileManager.default.createDirectory(
-            at: root,
-            withIntermediateDirectories: true
-        )
-        return root
-    }
 
     /// Gives UI automation fresh settings without erasing the normal
     /// simulator app's preferences.

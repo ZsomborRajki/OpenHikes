@@ -42,16 +42,6 @@ protocol TileCacheObserver: AnyObject, Sendable {
 /// annotation covers the `NSCache` and nothing else.
 nonisolated final class TileCache: @unchecked Sendable {
     static let shared = TileCache(
-        // A UI test that claims the app works offline must not have that claim
-        // decided by the machine it runs on — nor by what a *previous* run
-        // left on disk. An offline scenario therefore gets its own empty
-        // storage root, so every visible tile is a genuine miss and the
-        // refusals it asserts on are real. See
-        // ``AppLaunchEnvironment/simulatesOffline``.
-        storageRoot: AppLaunchEnvironment.simulatesOffline
-            ? AppLaunchEnvironment.isolatedTileRoot()
-            : nil,
-        monitorsNetwork: !AppLaunchEnvironment.simulatesOffline,
         // No suite reaches the tile server, UI tests included, as none reaches
         // the hiking-routes squares: a suite draws the raster tiles it always
         // has. The App Store frames alone ask for it by name. See *Tiles* in
@@ -361,11 +351,6 @@ nonisolated final class TileCache: @unchecked Sendable {
         self.monitorsNetwork = monitorsNetwork
         if monitorsNetwork {
             startMonitoringNetwork()
-        } else if AppLaunchEnvironment.simulatesOffline {
-            // A cache with no monitor otherwise keeps the optimistic default,
-            // which is right for a unit test driving `setReachable(_:)` and
-            // exactly wrong for the launch argument that asked to be offline.
-            conditions.withLock { $0.isOnline = false }
         }
     }
 
