@@ -29,6 +29,7 @@
 
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 import os
 import Synchronization
 
@@ -204,8 +205,8 @@ nonisolated final class OfflineCountryArchives: Sendable {
     private static func middle(of tile: VectorTileAddress) -> (longitude: Double, latitude: Double) {
         let size = Double(1 << tile.z)
         return (
-            (Double(tile.x) + 0.5) / size * 360 - 180,
-            latitude(ofRow: (Double(tile.y) + 0.5) / size)
+            Mercator.longitude(unitX: (Double(tile.x) + 0.5) / size),
+            Mercator.latitude(unitY: (Double(tile.y) + 0.5) / size)
         )
     }
 
@@ -273,16 +274,11 @@ nonisolated final class OfflineCountryArchives: Sendable {
 
     /// Whether the tile's ground meets `bounds` at all.
     static func box(of tile: VectorTileAddress, meets bounds: OfflineCountryManifest.Bounds) -> Bool {
-        let size = Double(1 << tile.z)
-        let west = Double(tile.x) / size * 360 - 180
-        let east = Double(tile.x + 1) / size * 360 - 180
-        let north = latitude(ofRow: Double(tile.y) / size)
-        let south = latitude(ofRow: Double(tile.y + 1) / size)
+        let west = SlippyTileMath.lon(x: tile.x, z: tile.z)
+        let east = SlippyTileMath.lon(x: tile.x + 1, z: tile.z)
+        let north = SlippyTileMath.lat(y: tile.y, z: tile.z)
+        let south = SlippyTileMath.lat(y: tile.y + 1, z: tile.z)
         return west <= bounds.east && east >= bounds.west && south <= bounds.north && north >= bounds.south
-    }
-
-    private static func latitude(ofRow fraction: Double) -> Double {
-        atan(sinh(.pi * (1 - 2 * fraction))) * 180 / .pi
     }
 }
 
