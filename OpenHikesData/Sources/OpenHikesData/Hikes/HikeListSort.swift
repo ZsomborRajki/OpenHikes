@@ -23,7 +23,8 @@
 //
 //  So each hike is measured once — ``key(for:verticalMeters:)`` — and the sort
 //  runs on plain `Double`s and `String`s. The readings drop from *n log n* to
-//  *n*, and what is left is comparisons of numbers and folded names. The
+//  *n*, and what is left is comparisons of numbers and folded names, the
+//  digits in a name compared by value. The
 //  elevation sidecar is not read even *n* times: the caller reads every
 //  sidecar it needs in one fetch and hands each hike its figure.
 //
@@ -139,8 +140,17 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
     /// walked, are still one walk older than the other.
     public func precedes(_ first: Key, _ second: Key) -> Bool {
         if self == .alphabetical {
-            if first.name != second.name { return first.name < second.name }
-            return first.date > second.date
+            // `.numeric` so the numbers the app writes into names sort by
+            // value: Track 2 before Track 10, May 9 before May 10. The names
+            // are folded already, so nothing here needs a locale. Ties go to
+            // the date on `.orderedSame`, not on `!=`, so "Track 02" and
+            // "Track 2", which compare equal, still tie and the order stays a
+            // strict weak one.
+            switch first.name.compare(second.name, options: .numeric) {
+            case .orderedAscending: return true
+            case .orderedDescending: return false
+            case .orderedSame: return first.date > second.date
+            }
         }
         switch (first.figure, second.figure) {
         case let (left?, right?):
