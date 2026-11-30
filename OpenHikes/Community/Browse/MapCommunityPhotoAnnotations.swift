@@ -62,7 +62,12 @@ import UIKit
 final class CommunityPhotoMapAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "communityPhotoPin"
 
-    let photo: CommunityPreviewPhoto
+    /// The photograph this pin stands for. Replaced when the same file moves
+    /// to another place in the gallery, and never by another file, which is
+    /// a pin of its own — see
+    /// ``MapView/Coordinator/applyCommunityPhotoPins(_:on:)``, the only
+    /// writer.
+    var photo: CommunityPreviewPhoto
     @objc dynamic let coordinate: CLLocationCoordinate2D
     /// Deliberately absent, the same division ``PhotoMapAnnotation`` makes: the
     /// picture below is the callout's content, and heading a photograph with
@@ -100,16 +105,18 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
     /// Which photograph is on screen, so a decode that lands after the view
     /// has been recycled onto another pin is dropped rather than drawn.
     ///
-    /// The whole photograph rather than its ``CommunityPreviewPhoto/index``,
-    /// which is what this was. An index numbers a picture *within one
+    /// Told apart by its file, never by its ``CommunityPreviewPhoto/index``,
+    /// which is what this once was. An index numbers a picture *within one
     /// preview*, and these views are pooled across previews: closing one hike
     /// and opening another hands pin 0 a recycled view whose remembered index
     /// is already 0, so the reload below was skipped and the callout showed
     /// the previous hike's photograph — under a tap that opens this hike's
-    /// gallery.
+    /// gallery. A file is in one visit's own directory, so no two previews
+    /// share one; and it stays put when contributions landing ahead of a
+    /// Commons photograph move its index along.
     private var shown: CommunityPreviewPhoto?
     private var loadTask: Task<Void, Never>?
-    private var onTap: ((Int) -> Void)?
+    private var onTap: ((URL) -> Void)?
 
     init() {
         super.init(accessibilityIdentifier: "community-photo-pin-preview")
@@ -118,11 +125,12 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
     /// Points the preview at a photograph. Cheap to call again with the same
     /// one — MapKit re-runs `viewFor` on every reselect, and re-decoding there
     /// would flash the picture the reviewer is already looking at.
-    func show(_ photo: CommunityPreviewPhoto, onTap: @escaping (Int) -> Void) {
+    func show(_ photo: CommunityPreviewPhoto, onTap: @escaping (URL) -> Void) {
         self.onTap = onTap
         accessibilityLabel = Self.label(for: photo)
-        guard shown != photo else { return }
+        let isShowing = shown?.fileURL == photo.fileURL
         shown = photo
+        guard !isShowing else { return }
         showPlaceholder("photo")
         loadTask?.cancel()
         loadTask = Task { [weak self] in
@@ -133,7 +141,7 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
                 photo.fileURL,
                 maxPixelSize: Int(PhotoCalloutMetrics.previewWidth * 3)
             )
-            guard let self, shown == photo else { return }
+            guard let self, shown?.fileURL == photo.fileURL else { return }
             guard let decoded else {
                 // The file is in a directory this app wrote a moment ago, so
                 // this is the screen having been torn down mid-flight far more
@@ -149,7 +157,7 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
 
     override func handleTap() {
         guard let shown else { return }
-        onTap?(shown.index)
+        onTap?(shown.fileURL)
     }
 
     /// VoiceOver cannot describe a photograph, so it says the one thing this
@@ -192,39 +200,50 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Rebuilds the pins wholesale rather than diffing them — except when
-    /// photographs have only joined at the end.
+    /// Puts up the pins for `photos`, matched to the ones standing by file.
     ///
     /// At most ``CommunityPublisher/maximumPhotos`` of them, and this runs when
-    /// a preview opens, closes, or has a photograph taken off it — never at
-    /// drag or fix frequency. The guard is what keeps a republish of the same
-    /// photographs from dropping and re-dropping every marker.
+    /// a preview opens, closes, has a photograph taken off it or has
+    /// photographs land — never at drag or fix frequency. The guard is what
+    /// keeps a republish of the same photographs from touching the map.
     ///
-    /// Joining at the end is how a curated route's Commons photographs land,
-    /// one at a time and in walking order — see ``CommonsPhotoArrivals``. Each
-    /// is a pin added beside the ones already standing, because taking those
-    /// down would close the callout a hiker opened on one a moment ago, a
-    /// dozen times over.
+    /// Matched by the photograph's file rather than its place in the
+    /// gallery, because the place moves while the photograph does not. A
+    /// curated route's Commons photographs land one at a time, and its
+    /// contributions can land after the first of them and move every one
+    /// along — see ``CommonsPhotoArrivals``. So a pin whose file is still
+    /// wanted, standing where it stood, stays up with its place updated, and
+    /// a callout the hiker opened on it stays open. Only the pins of
+    /// photographs that went come down, and only the new ones go up.
     func applyCommunityPhotoPins(_ photos: [CommunityPreviewPhoto], on mapView: MKMapView) {
-        let standing = communityPhotoAnnotations.map(\.photo)
-        guard standing != photos else { return }
-        if photos.starts(with: standing) {
-            let joined = photos.dropFirst(standing.count).map(CommunityPhotoMapAnnotation.init)
-            communityPhotoAnnotations += joined
-            mapView.addAnnotations(joined)
-            return
+        guard communityPhotoAnnotations.map(\.photo) != photos else { return }
+        var standing = Dictionary(communityPhotoAnnotations.map { ($0.photo.fileURL, $0) }) { first, _ in first }
+        var moved: [CommunityPhotoMapAnnotation] = []
+        var joined: [CommunityPhotoMapAnnotation] = []
+        let wanted = photos.map { photo in
+            if let pin = standing.removeValue(forKey: photo.fileURL) {
+                if pin.photo.latitude == photo.latitude, pin.photo.longitude == photo.longitude {
+                    pin.photo = photo
+                    return pin
+                }
+                // The same file somewhere else is a pin somewhere else.
+                moved.append(pin)
+            }
+            let pin = CommunityPhotoMapAnnotation(photo: photo)
+            joined.append(pin)
+            return pin
         }
-        if !communityPhotoAnnotations.isEmpty {
-            mapView.removeAnnotations(communityPhotoAnnotations)
-            communityPhotoAnnotations = []
+        let gone = Array(standing.values) + moved
+        communityPhotoAnnotations = wanted
+        if !gone.isEmpty {
+            mapView.removeAnnotations(gone)
             // One of them may have been the open callout — see
             // ``refreshOpenCallout(on:)``.
             refreshOpenCallout(on: mapView)
         }
-        guard !photos.isEmpty else { return }
-        let annotations = photos.map(CommunityPhotoMapAnnotation.init)
-        communityPhotoAnnotations = annotations
-        mapView.addAnnotations(annotations)
+        if !joined.isEmpty {
+            mapView.addAnnotations(joined)
+        }
     }
 
     /// Opens a pin's callout because the gallery asked for it. The community
@@ -237,7 +256,7 @@ extension MapView.Coordinator {
         guard let selection,
               appliedCommunityPhotoPinSelection != selection.token else { return }
         guard let annotation = communityPhotoAnnotations.first(
-            where: { $0.photo.index == selection.index }
+            where: { $0.photo.fileURL == selection.file }
         ) else { return }
         appliedCommunityPhotoPinSelection = selection.token
         mapView.selectAnnotation(annotation, animated: true)
@@ -269,12 +288,12 @@ extension MapView.Coordinator {
         view.markerTintColor = .tintColor
         let preview = view.detailCalloutAccessoryView as? CommunityPhotoCalloutPreview
             ?? CommunityPhotoCalloutPreview()
-        preview.show(annotation.photo) { [weak self, weak mapView] index in
+        preview.show(annotation.photo) { [weak self, weak mapView] file in
             // Closed before the gallery opens, like the hiker's own pins: the
             // callout belongs to a map the sheet is about to cover, and one
             // left standing is what they come back to when they pop the viewer.
             mapView?.deselectAnnotation(annotation, animated: true)
-            self?.community?.openPreviewPhoto(index)
+            self?.community?.openPreviewPhoto(file)
         }
         view.detailCalloutAccessoryView = preview
         #endif

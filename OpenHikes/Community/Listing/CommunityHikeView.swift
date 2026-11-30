@@ -882,7 +882,7 @@ private extension CommunityHikeView {
     func photoStrip(_ detail: CommunityHikeDetail) -> some View {
         let photos = detail.galleryPhotos
         let arrivals = session.commonsArrivals
-        let owed = arrivals?.owed ?? 0..<0
+        let owed = arrivals?.owed ?? []
         return VStack(alignment: .leading, spacing: 12) {
             photoStripHeading(isLoading: arrivals != nil)
             if !photos.isEmpty || !owed.isEmpty {

@@ -48,7 +48,7 @@ struct CommonsPhotoArrivalsTests {
 
         #expect(ready.isEmpty)
         #expect(!arrivals.isSearching)
-        #expect(arrivals.owed == 0..<3)
+        #expect(arrivals.owed == [0, 1, 2])
     }
 
     @Test("a pick of none stops looking and owes nothing")
@@ -69,7 +69,7 @@ struct CommonsPhotoArrivalsTests {
         let ready = arrivals.record(.landed(slot: 0, photo: Self.photo(0)))
 
         #expect(ready == [Self.photo(0)])
-        #expect(arrivals.owed == 1..<3)
+        #expect(arrivals.owed == [1, 2])
     }
 
     @Test("a photograph landing early waits for the ones before it, then joins with them")
@@ -79,11 +79,11 @@ struct CommonsPhotoArrivalsTests {
 
         let early = arrivals.record(.landed(slot: 1, photo: Self.photo(1)))
         #expect(early.isEmpty, "the strip would have to move it when the first arrived")
-        #expect(arrivals.owed == 0..<3, "both slots still show placeholders")
+        #expect(arrivals.owed == [0, 1, 2], "both slots still show placeholders")
 
         let both = arrivals.record(.landed(slot: 0, photo: Self.photo(0)))
         #expect(both == [Self.photo(0), Self.photo(1)], "in walking order")
-        #expect(arrivals.owed == 2..<3)
+        #expect(arrivals.owed == [2])
     }
 
     @Test("a thumbnail that did not arrive takes its placeholder and holds nothing up")
@@ -94,10 +94,28 @@ struct CommonsPhotoArrivalsTests {
 
         let afterMiss = arrivals.record(.landed(slot: 0, photo: nil))
         #expect(afterMiss.isEmpty)
-        #expect(arrivals.owed == 1..<3, "the missing one's placeholder is gone")
+        #expect(arrivals.owed == [1, 2], "the missing one's placeholder is gone")
 
         let rest = arrivals.record(.landed(slot: 1, photo: Self.photo(1)))
         #expect(rest == [Self.photo(1), Self.photo(2)])
+        #expect(arrivals.owed.isEmpty)
+    }
+
+    /// The strip must not go on promising a photograph that cannot come
+    /// while the ones ahead of it are still downloading.
+    @Test("a thumbnail known not to have come takes its placeholder at once, though one ahead is still out")
+    func failureAheadOfItsTurnIsDroppedAtOnce() {
+        var arrivals = CommonsPhotoArrivals()
+        _ = arrivals.record(.picked(3))
+
+        let ready = arrivals.record(.landed(slot: 2, photo: nil))
+
+        #expect(ready.isEmpty)
+        #expect(arrivals.owed == [0, 1], "two can still come, so two placeholders")
+
+        _ = arrivals.record(.landed(slot: 0, photo: Self.photo(0)))
+        let last = arrivals.record(.landed(slot: 1, photo: Self.photo(1)))
+        #expect(last == [Self.photo(1)])
         #expect(arrivals.owed.isEmpty)
     }
 
