@@ -175,8 +175,7 @@ struct TrailDraftStoreTests {
             waypoints: Self.waypoints([Line.south, Line.north]).map(\.routeCoordinate),
             waypointNames: [],
             places: [],
-            snapsToPaths: true,
-            updatedAt: .now
+            snapsToPaths: true
         )
         context.insert(record)
         try context.save()
@@ -197,8 +196,7 @@ struct TrailDraftStoreTests {
             waypoints: Self.waypoints([Line.south, Line.north]).map(\.routeCoordinate),
             waypointNames: ["Lurdy Ház"],
             places: [],
-            snapsToPaths: true,
-            updatedAt: .now
+            snapsToPaths: true
         )
         context.insert(record)
         try context.save()

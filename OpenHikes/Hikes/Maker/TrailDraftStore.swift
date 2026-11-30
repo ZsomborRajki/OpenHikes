@@ -151,7 +151,6 @@ struct TrailDraftStore {
                 record.startIsOpen = startIsOpen
                 record.chosenLegs = chosenLegs
                 record.returnsToStart = returnsToStart
-                record.updatedAt = .now
             } else {
                 context.insert(
                     TrailDraftRecord(
@@ -159,7 +158,6 @@ struct TrailDraftStore {
                         waypointNames: names,
                         places: places,
                         snapsToPaths: snapsToPaths,
-                        updatedAt: .now,
                         travelMode: travelMode,
                         startIsOpen: startIsOpen,
                         chosenLegs: chosenLegs,

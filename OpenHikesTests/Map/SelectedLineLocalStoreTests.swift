@@ -158,8 +158,7 @@ struct SelectedLineLocalStoreTests {
             waypoints: moved,
             waypointNames: [],
             places: [],
-            snapsToPaths: true,
-            updatedAt: .now
+            snapsToPaths: true
         )
         main.insert(drawing)
         try main.save()

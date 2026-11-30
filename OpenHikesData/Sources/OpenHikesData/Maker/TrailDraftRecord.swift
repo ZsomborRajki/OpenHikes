@@ -110,16 +110,11 @@ public final class TrailDraftRecord {
     /// default. An empty inline default, like every column here.
     public var chosenLegs: [TrailLegChoice] = []
 
-    /// When this was last written, so a later phase that offers to resume a
-    /// draft has something to say about it. Read by nothing today.
-    public var updatedAt = Date.distantPast
-
     public init(
         waypoints: [RouteCoordinate],
         waypointNames: [String],
         places: [TrailPlace],
         snapsToPaths: Bool,
-        updatedAt: Date,
         travelMode: TrailTravelMode = .hiking,
         startIsOpen: Bool = false,
         chosenLegs: [TrailLegChoice] = [],
@@ -131,7 +126,6 @@ public final class TrailDraftRecord {
         self.waypointNames = waypointNames
         self.places = places
         self.snapsToPaths = snapsToPaths
-        self.updatedAt = updatedAt
         self.travelMode = travelMode
         self.startIsOpen = startIsOpen
     }
