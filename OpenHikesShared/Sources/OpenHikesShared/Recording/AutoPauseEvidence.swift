@@ -70,8 +70,6 @@ public enum AutoPauseEvidence {
         }
     }
 
-    // periphery:ignore - exercised by `OpenHikesShared/Tests`, a SwiftPM
-    // target the Xcode scheme this scan builds does not contain.
     /// The record a line holds, or `nil` for one that is not a record: a
     /// blank line, a heading, a line cut short by the process ending.
     public static func record(from line: String) -> Record? {

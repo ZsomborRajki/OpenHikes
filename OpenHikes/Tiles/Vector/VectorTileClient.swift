@@ -63,7 +63,6 @@
 //
 
 import Foundation
-import OpenHikesData
 import OrderedCollections
 import os
 import Synchronization

@@ -18,7 +18,6 @@ import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
-import OpenHikesShared
 
 nonisolated enum TrailGraphCorridor {
     /// How far apart samples along an unobserved stretch are placed.
