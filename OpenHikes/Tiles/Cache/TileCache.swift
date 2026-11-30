@@ -782,6 +782,11 @@ nonisolated extension TileCache {
         guard reserveDurableBytes(forKey: key, byteCount: byteCount) else { return false }
         let stored = mutationVersions.withLock { versions in
             guard token == Self.mutationToken(forName: name, in: versions) else { return false }
+            // Asked again under the lock: a trim or another write can hold it
+            // across file operations, and a download stopped while this call
+            // waited for it must still file nothing (#1825). The reservation
+            // is given back below, as for any write that did not happen.
+            guard !Task.isCancelled else { return false }
             cacheInMemory(fetched.image, storedAt: Date(), forKey: key)
             return writeDurable(fetched.data, forKey: key)
         }
