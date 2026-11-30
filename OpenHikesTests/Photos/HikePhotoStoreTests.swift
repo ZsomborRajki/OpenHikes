@@ -136,7 +136,7 @@ struct HikePhotoStoreTests {
         // The measure that matters: the thumbnail now costs disk of its own,
         // which is what stops the strip re-downsampling a capture per
         // appearance.
-        let bytes = await offMain { sandbox.store.byteCount(of: [photo]) }
+        let bytes = await offMain { sandbox.store.byteCount(of: [.init(photo)]) }
         let fileBytes = try Data(contentsOf: sandbox.store.url(for: photo)).count
         #expect(bytes > Int64(fileBytes))
 
@@ -179,7 +179,7 @@ struct HikePhotoStoreTests {
         await offMain { sandbox.store.remove([HikePhotoStore.PhotoFiles(photo)]) }
 
         #expect(!FileManager.default.fileExists(atPath: sandbox.store.url(for: photo).path))
-        let bytes = await offMain { sandbox.store.byteCount(of: [photo]) }
+        let bytes = await offMain { sandbox.store.byteCount(of: [.init(photo)]) }
         #expect(bytes == 0)
     }
 
@@ -192,7 +192,7 @@ struct HikePhotoStoreTests {
 
         await offMain { sandbox.store.remove([HikePhotoStore.PhotoFiles(orphan)]) }
 
-        #expect(await offMain { sandbox.store.byteCount(of: [orphan]) } == 0)
+        #expect(await offMain { sandbox.store.byteCount(of: [.init(orphan)]) } == 0)
     }
 
     @Test("a missing file decodes to nothing rather than crashing the gallery")
@@ -285,8 +285,8 @@ struct HikePhotoStoreTests {
         }
 
         #expect(removed == 2, "the orphan's full-size file and its thumbnail")
-        #expect(await offMain { sandbox.store.byteCount(of: [kept]) } > 0)
-        #expect(await offMain { sandbox.store.byteCount(of: [orphaned]) } == 0)
+        #expect(await offMain { sandbox.store.byteCount(of: [.init(kept)]) } > 0)
+        #expect(await offMain { sandbox.store.byteCount(of: [.init(orphaned)]) } == 0)
     }
 
     /// The sweep runs while imports can be in flight, and a photo is on disk
@@ -311,7 +311,7 @@ struct HikePhotoStoreTests {
         }
 
         #expect(removed == 0)
-        #expect(await offMain { sandbox.store.byteCount(of: [inFlight]) } > 0)
+        #expect(await offMain { sandbox.store.byteCount(of: [.init(inFlight)]) } > 0)
     }
 
     @Test("a sweep of a store that has never written anything is not an error")
