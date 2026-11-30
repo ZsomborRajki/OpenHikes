@@ -47,7 +47,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// work that spends them can outlive the model they were read from: a
     /// measurement taken off the main actor, and an erase that runs only once
     /// the row claiming them is gone from the store. See
-    /// `byteCount(of: [PhotoFiles])` and `remove(_:)`.
+    /// `byteCount(of:)` and `remove(_:)`.
     struct PhotoFiles: Equatable, Sendable {
         /// Carried because the thumbnail tier is keyed by photo rather than by
         /// file name, and a deleted photo's entry has to go with its files.
@@ -421,21 +421,12 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     }
 
     /// What these photos cost on disk, thumbnails included.
-    func byteCount(of photos: [HikePhoto]) -> Int64 {
-        assertOffMainThread("Photo measurement must stay off the main thread")
-        return photos.reduce(into: Int64(0)) { total, photo in
-            total += Self.fileSize(url(for: photo))
-            total += Self.fileSize(thumbnailURL(for: photo))
-        }
-    }
-
-    /// The same measurement from a snapshot of the names rather than from the
-    /// models.
     ///
-    /// ``HikePhoto`` is a SwiftData model and so cannot cross an isolation
-    /// boundary. The one screen that shows this number reads the photos on the
-    /// main actor and measures them off it, which needs something that can —
-    /// exactly what ``TileOwnership`` does for a hike's tiles.
+    /// Measured from a snapshot of the file names (``PhotoFiles``) rather than
+    /// from the hikes: the one screen that shows this number reads the photos
+    /// off its rows on the main actor and stats the files off it, so only the
+    /// names cross, and the measurement owes nothing to the rows it read them
+    /// from — what ``TileOwnership`` does for a hike's tiles.
     func byteCount(of files: [PhotoFiles]) -> Int64 {
         assertOffMainThread("Photo measurement must stay off the main thread")
         return files.reduce(into: Int64(0)) { total, file in
