@@ -653,7 +653,7 @@ extension RouteTrimSession {
         of current: [RouteCoordinate],
         by line: [RouteCoordinate]
     ) async -> [[CLLocationCoordinate2D]] {
-        let kept = Set(line.indices.dropFirst().map { Leg(line[$0 - 1], line[$0]) })
+        let kept = Set(line.adjacentPairs().map { Leg($0, $1) })
         var runs: [[CLLocationCoordinate2D]] = []
         // The legs left, by the index of the point each arrives at.
         var run: ClosedRange<Int>?
