@@ -275,6 +275,40 @@ struct GPXMultiTrackTests {
         #expect(hikes.map(\.title) == ["Thumsee"])
     }
 
+    /// A stray one-point track beside a real one, which some devices write,
+    /// leaves the file a lone track: its place off the line is kept, and so
+    /// are the file's `<metadata>` words, rather than both vanishing in a
+    /// split whose chooser is never shown (#1775).
+    @Test("a one-point track beside a real one leaves the file a lone track, its places kept")
+    func strayOnePointTrackKeepsTheLoneTrack() async throws {
+        let stray = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+            <metadata><name>Thumsee</name></metadata>
+            <wpt lat="46.0000" lon="10.0000"><name>Far viewpoint</name></wpt>
+            <trk><trkseg>
+                <trkpt lat="47.6300" lon="12.8600"/><trkpt lat="47.6320" lon="12.8600"/>
+            </trkseg></trk>
+            <trk><trkseg><trkpt lat="47.7000" lon="12.8800"/></trkseg></trk>
+        </gpx>
+        """
+        let url = try write(stray)
+        let contents = try GPXImport.loadAll(from: url)
+        #expect(contents.tracks.count == 1)
+        #expect(contents.tracks.first?.name == "Thumsee")
+        #expect(contents.unplacedWaypoints == 0)
+
+        let context = try openStore(in: url.deletingLastPathComponent())
+        let hikes = try await HikeImport.hikes(from: url, into: context) { _, _ in
+            Issue.record("a file with one track that has a line should never ask which tracks")
+            return []
+        }.hikes
+
+        try #require(hikes.count == 1)
+        #expect(hikes[0].title == "Thumsee")
+        #expect(hikes[0].places.map(\.name) == ["Far viewpoint"])
+    }
+
     @Test("several failed files are one sentence naming each")
     func severalFailuresAreOneAlert() {
         let failure = HikeImportFailure.several([
