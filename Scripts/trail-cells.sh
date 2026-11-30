@@ -257,6 +257,7 @@ tool_sources() {
         "$repository_root/OpenHikes/Recording/Squares/TrailGraphSquareFile.swift" \
         "$repository_root/OpenHikes/Recording/Squares/RoutingGraphArchive.swift" \
         "$repository_root/OpenHikes/Tiles/Squares/SquareArchive.swift" \
+        "$repository_root/OpenHikes/Tiles/Squares/DegreeGrid.swift" \
         "$repository_root/OpenHikes/Hikes/Elevation/ElevationSquareGrid.swift" \
         "$repository_root/OpenHikes/Hikes/Elevation/ElevationSquareFile.swift" \
         "$repository_root/OpenHikes/Hikes/Elevation/ElevationCredit.swift" \

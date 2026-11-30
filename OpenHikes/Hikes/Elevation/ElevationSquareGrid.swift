@@ -83,8 +83,12 @@ nonisolated enum ElevationSquareGrid {
 
     static var rowsPerSquare: Int { postsPerDegreeOfLatitude / squaresPerDegree }
 
-    static var rowCount: Int { Int(halfTurnDegrees) * squaresPerDegree }
-    static var columnCount: Int { Int(fullTurnDegrees) * squaresPerDegree }
+    /// The degree grid the squares are cut on: its counts and names only,
+    /// because these rows count south from the North Pole, after the posts.
+    static let grid = DegreeGrid(squaresPerDegree: squaresPerDegree)
+
+    static var rowCount: Int { grid.rowCount }
+    static var columnCount: Int { grid.columnCount }
 
     /// Rows of posts from pole to pole. The South Pole's own row is no tile's:
     /// the southernmost tiles stop an arc-second short of it.
@@ -230,23 +234,16 @@ nonisolated extension ElevationSquareGrid {
 
 nonisolated extension ElevationSquareGrid {
     private static var namePrefix: String { "elevation\(generation)" }
-    private static let nameSeparator: Character = "_"
-    private static let namePartCount = 3
 
     /// The square's name, by which it is asked for:
     /// `elevation1_<row>_<column>`.
     static func recordName(for square: ElevationSquare) -> String {
-        "\(namePrefix)\(nameSeparator)\(square.row)\(nameSeparator)\(square.column)"
+        DegreeGrid.name(prefix: namePrefix, square.row, square.column)
     }
 
     /// The square named `name`, or `nil` for a name that is not one of this
     /// generation's squares.
     static func square(named name: String) -> ElevationSquare? {
-        let parts = name.split(separator: nameSeparator, omittingEmptySubsequences: false)
-        guard parts.count == namePartCount, parts[0] == namePrefix,
-              let row = Int(parts[1]), let column = Int(parts[2]),
-              (0..<rowCount).contains(row), (0..<columnCount).contains(column)
-        else { return nil }
-        return ElevationSquare(row: row, column: column)
+        grid.square(named: name, prefix: namePrefix).map { ElevationSquare(row: $0.row, column: $0.column) }
     }
 }

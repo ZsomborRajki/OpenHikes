@@ -126,11 +126,13 @@ nonisolated enum TrailCellGrid {
     private static let minimumCosine = 0.01
 
     private static let halfTurnDegrees: Double = 180
-    private static let fullTurnDegrees: Double = 360
     private static let quarterTurnDegrees: Double = 90
 
-    static var rowCount: Int { Int(halfTurnDegrees) * cellsPerDegree }
-    static var columnCount: Int { Int(fullTurnDegrees) * cellsPerDegree }
+    /// The degree grid the squares are cut on.
+    static let grid = DegreeGrid(squaresPerDegree: cellsPerDegree)
+
+    static var rowCount: Int { grid.rowCount }
+    static var columnCount: Int { grid.columnCount }
 }
 
 // MARK: - Which square
@@ -141,7 +143,7 @@ nonisolated extension TrailCellGrid {
     /// Any longitude is taken, however many times it has wrapped, and the
     /// north pole itself belongs to the last row rather than to one past it.
     static func cell(containingLatitude latitude: Double, longitude: Double) -> TrailCell {
-        TrailCell(row: row(ofLatitude: latitude), column: column(ofLongitude: longitude))
+        TrailCell(row: grid.row(ofLatitude: latitude), column: grid.column(ofLongitude: longitude))
     }
 
     /// The squares that can hold a route with a point inside `box`: every
@@ -163,40 +165,12 @@ nonisolated extension TrailCellGrid {
         let poleward = max(abs(south), abs(north))
         let longitudeReach = reachMeters
             / (metersPerDegree * max(cos(poleward * .pi / halfTurnDegrees), minimumCosine))
-        let rows = row(ofLatitude: south)...row(ofLatitude: north)
-        let columns = columns(from: box.west - longitudeReach, through: box.east + longitudeReach)
-        return rows.flatMap { row in
-            columns.map { TrailCell(row: row, column: $0) }
-        }
-    }
-
-    private static func row(ofLatitude latitude: Double) -> Int {
-        let index = Int(((latitude + quarterTurnDegrees) * Double(cellsPerDegree)).rounded(.down))
-        return min(rowCount - 1, max(0, index))
-    }
-
-    private static func column(ofLongitude longitude: Double) -> Int {
-        wrapped(unwrappedColumn(ofLongitude: longitude))
-    }
-
-    /// The column a longitude falls in, counted on without wrapping, so a
-    /// span across the antimeridian is still a run of consecutive numbers.
-    private static func unwrappedColumn(ofLongitude longitude: Double) -> Int {
-        Int(((longitude + halfTurnDegrees) * Double(cellsPerDegree)).rounded(.down))
-    }
-
-    private static func wrapped(_ column: Int) -> Int {
-        let remainder = column % columnCount
-        return remainder < 0 ? remainder + columnCount : remainder
-    }
-
-    /// Every column between two longitudes, each once, wrapped into the grid.
-    private static func columns(from west: Double, through east: Double) -> [Int] {
-        let first = unwrappedColumn(ofLongitude: west)
-        let last = unwrappedColumn(ofLongitude: east)
-        // All the way round, or further: every column, and each only once.
-        guard last - first < columnCount else { return Array(0..<columnCount) }
-        return (first...last).map(wrapped)
+        return grid.squares(
+            south: south,
+            west: box.west - longitudeReach,
+            north: north,
+            east: box.east + longitudeReach
+        ) { TrailCell(row: $0, column: $1) }
     }
 }
 
@@ -204,12 +178,10 @@ nonisolated extension TrailCellGrid {
 
 nonisolated extension TrailCellGrid {
     private static var namePrefix: String { "trails\(generation)" }
-    private static let nameSeparator: Character = "_"
-    private static let namePartCount = 3
 
     /// The name of the record that says what this generation's squares cover.
     /// See ``TrailCellFetch/Manifest``.
-    static var manifestRecordName: String { "\(namePrefix)\(nameSeparator)manifest" }
+    static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
     /// The name `cell`'s record is saved under and fetched by.
     ///
@@ -218,18 +190,13 @@ nonisolated extension TrailCellGrid {
     /// far inside the 255 characters a record name may have, and it does not
     /// start with the underscore CloudKit keeps for itself.
     static func recordName(for cell: TrailCell) -> String {
-        "\(namePrefix)\(nameSeparator)\(cell.row)\(nameSeparator)\(cell.column)"
+        DegreeGrid.name(prefix: namePrefix, cell.row, cell.column)
     }
 
     /// The square a record name is for, or `nil` for a name that is not one
     /// of this generation's squares.
     static func cell(named name: String) -> TrailCell? {
-        let parts = name.split(separator: nameSeparator, omittingEmptySubsequences: false)
-        guard parts.count == namePartCount, parts[0] == namePrefix,
-              let row = Int(parts[1]), let column = Int(parts[2]),
-              (0..<rowCount).contains(row), (0..<columnCount).contains(column)
-        else { return nil }
-        return TrailCell(row: row, column: column)
+        grid.square(named: name, prefix: namePrefix).map { TrailCell(row: $0.row, column: $0.column) }
     }
 }
 

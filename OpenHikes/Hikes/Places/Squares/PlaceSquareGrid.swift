@@ -74,12 +74,11 @@ nonisolated enum PlaceSquareGrid {
     /// How many squares a degree is cut into, each way.
     static let squaresPerDegree = 1
 
-    private static let halfTurnDegrees: Double = 180
-    private static let fullTurnDegrees: Double = 360
-    private static let quarterTurnDegrees: Double = 90
+    /// The degree grid the squares are cut on.
+    static let grid = DegreeGrid(squaresPerDegree: squaresPerDegree)
 
-    static var rowCount: Int { Int(halfTurnDegrees) * squaresPerDegree }
-    static var columnCount: Int { Int(fullTurnDegrees) * squaresPerDegree }
+    static var rowCount: Int { grid.rowCount }
+    static var columnCount: Int { grid.columnCount }
 }
 
 // MARK: - Which squares
@@ -95,33 +94,9 @@ nonisolated extension PlaceSquareGrid {
     /// the north pole itself belongs to the last row rather than to one past
     /// it. Empty for a box that is not one.
     static func squares(covering box: TrailCellBounds) -> [PlaceSquare] {
-        guard box.south.isFinite, box.west.isFinite, box.north.isFinite, box.east.isFinite,
-              box.south <= box.north, box.west <= box.east
-        else { return [] }
-        let rows = row(ofLatitude: box.south)...row(ofLatitude: box.north)
-        let first = unwrappedColumn(ofLongitude: box.west)
-        let last = unwrappedColumn(ofLongitude: box.east)
-        // All the way round, or further: every column, and each only once.
-        let columns = last - first < columnCount ? (first...last).map(wrapped) : Array(0..<columnCount)
-        return rows.flatMap { row in
-            columns.map { PlaceSquare(row: row, column: $0) }
+        grid.squares(south: box.south, west: box.west, north: box.north, east: box.east) { row, column in
+            PlaceSquare(row: row, column: column)
         }
-    }
-
-    private static func row(ofLatitude latitude: Double) -> Int {
-        let index = Int(((latitude + quarterTurnDegrees) * Double(squaresPerDegree)).rounded(.down))
-        return min(rowCount - 1, max(0, index))
-    }
-
-    /// The column a longitude falls in, counted on without wrapping, so a
-    /// span across the antimeridian is still a run of consecutive numbers.
-    private static func unwrappedColumn(ofLongitude longitude: Double) -> Int {
-        Int(((longitude + halfTurnDegrees) * Double(squaresPerDegree)).rounded(.down))
-    }
-
-    private static func wrapped(_ column: Int) -> Int {
-        let remainder = column % columnCount
-        return remainder < 0 ? remainder + columnCount : remainder
     }
 }
 
@@ -129,29 +104,22 @@ nonisolated extension PlaceSquareGrid {
 
 nonisolated extension PlaceSquareGrid {
     private static var namePrefix: String { "places\(generation)" }
-    private static let nameSeparator: Character = "_"
-    private static let namePartCount = 3
 
     /// The name of the record that says what this generation's squares cover,
     /// as ``TrailCellGrid/manifestRecordName`` does for the day hikes'.
-    static var manifestRecordName: String { "\(namePrefix)\(nameSeparator)manifest" }
+    static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
     /// The name `square`'s record is saved under and fetched by.
     ///
     /// A storage contract, like every record name this app derives: the tool
     /// writes a square under it and every installed build asks for it.
     static func recordName(for square: PlaceSquare) -> String {
-        "\(namePrefix)\(nameSeparator)\(square.row)\(nameSeparator)\(square.column)"
+        DegreeGrid.name(prefix: namePrefix, square.row, square.column)
     }
 
     /// The square a record name is for, or `nil` for a name that is not one
     /// of this generation's squares.
     static func square(named name: String) -> PlaceSquare? {
-        let parts = name.split(separator: nameSeparator, omittingEmptySubsequences: false)
-        guard parts.count == namePartCount, parts[0] == namePrefix,
-              let row = Int(parts[1]), let column = Int(parts[2]),
-              (0..<rowCount).contains(row), (0..<columnCount).contains(column)
-        else { return nil }
-        return PlaceSquare(row: row, column: column)
+        grid.square(named: name, prefix: namePrefix).map { PlaceSquare(row: $0.row, column: $0.column) }
     }
 }

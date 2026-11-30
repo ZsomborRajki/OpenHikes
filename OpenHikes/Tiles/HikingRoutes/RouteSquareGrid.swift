@@ -200,16 +200,17 @@ nonisolated enum RouteSquareGrid {
     /// every record's name, for the reason ``TrailCellGrid/generation`` is.
     static let generation = 1
 
-    private static let halfTurnDegrees: Double = 180
-    private static let fullTurnDegrees: Double = 360
-    private static let quarterTurnDegrees: Double = 90
+    /// The degree grid `level`'s squares are cut on.
+    static func grid(of level: RouteSquareLevel) -> DegreeGrid {
+        DegreeGrid(sideDegrees: level.squareDegrees)
+    }
 
     static func rowCount(of level: RouteSquareLevel) -> Int {
-        Int((halfTurnDegrees / level.squareDegrees).rounded())
+        grid(of: level).rowCount
     }
 
     static func columnCount(of level: RouteSquareLevel) -> Int {
-        Int((fullTurnDegrees / level.squareDegrees).rounded())
+        grid(of: level).columnCount
     }
 }
 
@@ -220,52 +221,33 @@ nonisolated extension RouteSquareGrid {
     /// however many times it has wrapped, and the north pole belongs to the
     /// last row.
     static func square(at level: RouteSquareLevel, latitude: Double, longitude: Double) -> RouteSquare {
-        RouteSquare(level: level, row: row(of: latitude, at: level), column: column(of: longitude, at: level))
+        let grid = grid(of: level)
+        return RouteSquare(
+            level: level,
+            row: grid.row(ofLatitude: latitude),
+            column: grid.column(ofLongitude: longitude)
+        )
     }
 
     /// Every square of `level` that overlaps `box`, whose longitudes run west
     /// to east and may go on past ±180°: its columns wrap round to the squares
     /// across the antimeridian. Empty for a box that is not one.
     static func squares(at level: RouteSquareLevel, covering box: RouteSquareBounds) -> [RouteSquare] {
-        guard box.south.isFinite, box.west.isFinite, box.north.isFinite, box.east.isFinite,
-              box.south <= box.north, box.west <= box.east
-        else { return [] }
-        let rows = row(of: box.south, at: level)...row(of: box.north, at: level)
-        let first = unwrappedColumn(of: box.west, at: level)
-        let last = unwrappedColumn(of: box.east, at: level)
-        let columns = last - first < columnCount(of: level)
-            ? (first...last).map { wrapped($0, at: level) }
-            : Array(0..<columnCount(of: level))
-        return rows.flatMap { row in
-            columns.map { RouteSquare(level: level, row: row, column: $0) }
+        grid(of: level).squares(south: box.south, west: box.west, north: box.north, east: box.east) { row, column in
+            RouteSquare(level: level, row: row, column: column)
         }
     }
 
     /// The ground a square covers.
     static func bounds(of square: RouteSquare) -> RouteSquareBounds {
         let side = square.level.squareDegrees
-        let south = Double(square.row) * side - quarterTurnDegrees
-        let west = Double(square.column) * side - halfTurnDegrees
-        return RouteSquareBounds(south: south, west: west, north: south + side, east: west + side)
-    }
-
-    private static func row(of latitude: Double, at level: RouteSquareLevel) -> Int {
-        let index = Int(((latitude + quarterTurnDegrees) / level.squareDegrees).rounded(.down))
-        return min(rowCount(of: level) - 1, max(0, index))
-    }
-
-    private static func column(of longitude: Double, at level: RouteSquareLevel) -> Int {
-        wrapped(unwrappedColumn(of: longitude, at: level), at: level)
-    }
-
-    private static func unwrappedColumn(of longitude: Double, at level: RouteSquareLevel) -> Int {
-        Int(((longitude + halfTurnDegrees) / level.squareDegrees).rounded(.down))
-    }
-
-    private static func wrapped(_ column: Int, at level: RouteSquareLevel) -> Int {
-        let count = columnCount(of: level)
-        let remainder = column % count
-        return remainder < 0 ? remainder + count : remainder
+        let corner = grid(of: square.level).southWest(row: square.row, column: square.column)
+        return RouteSquareBounds(
+            south: corner.latitude,
+            west: corner.longitude,
+            north: corner.latitude + side,
+            east: corner.longitude + side
+        )
     }
 }
 
@@ -273,29 +255,23 @@ nonisolated extension RouteSquareGrid {
 
 nonisolated extension RouteSquareGrid {
     private static var namePrefix: String { "routes\(generation)" }
-    private static let nameSeparator: Character = "_"
-    private static let namePartCount = 4
 
     /// The name of the record that says what this generation's squares cover,
     /// as ``TrailCellGrid/manifestRecordName`` does for the day hikes'.
-    static var manifestRecordName: String { "\(namePrefix)\(nameSeparator)manifest" }
+    static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
     /// The name `square`'s record is saved under and fetched by — a storage
     /// contract, like every record name this app derives.
     static func recordName(for square: RouteSquare) -> String {
-        [namePrefix, square.level.nameToken, String(square.row), String(square.column)]
-            .joined(separator: String(nameSeparator))
+        DegreeGrid.name(prefix: namePrefix, tokens: [square.level.nameToken], square.row, square.column)
     }
 
     /// The square a record name is for, or `nil` for a name that is not one of
     /// this generation's squares.
     static func square(named name: String) -> RouteSquare? {
-        let parts = name.split(separator: nameSeparator, omittingEmptySubsequences: false)
-        guard parts.count == namePartCount, parts[0] == namePrefix,
-              let level = RouteSquareLevel.shallowestFirst.first(where: { $0.nameToken == parts[1] }),
-              let row = Int(parts[2]), let column = Int(parts[3]),
-              (0..<rowCount(of: level)).contains(row), (0..<columnCount(of: level)).contains(column)
-        else { return nil }
-        return RouteSquare(level: level, row: row, column: column)
+        RouteSquareLevel.shallowestFirst.lazy.compactMap { level in
+            grid(of: level).square(named: name, prefix: namePrefix, tokens: [level.nameToken])
+                .map { RouteSquare(level: level, row: $0.row, column: $0.column) }
+        }.first
     }
 }
