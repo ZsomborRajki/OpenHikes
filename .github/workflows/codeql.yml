@@ -145,9 +145,13 @@ jobs:
       #
       # At the project's own deployment floor, iOS 18.4, like every job in
       # `ci.yml`: an older SDK is no reason to analyse a different build. The
-      # one iOS 27 API the app uses, the maker's `reorderable()`, sits behind
-      # `#if compiler(>=6.4)` in `TrailStopReordering.swift`, so this build
-      # compiles the `onMove` rows that run below iOS 27 instead.
+      # app's two iOS 27.0 APIs, the maker's `reorderable()` and
+      # `reorderContainer(for:)`, sit behind `#if compiler(>=6.4)` in
+      # `TrailStopReordering.swift`, so this build compiles the `onMove` rows
+      # that run below iOS 27 instead. Its two iOS 27.1 APIs, behind
+      # `#if canImport(SwiftUI, _version: 8.0.85)` in `MapTrailingBarColumn.swift`
+      # and `HorizontalSheetToolbar.swift`, are compiled out here too, leaving
+      # the paths that run below 27.1 (*CI* in AGENTS.md lists all four).
       #
       # Not piped through xcbeautify: this build is an input to the extractor
       # rather than a report for a human, and when extraction goes wrong the

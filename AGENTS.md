@@ -1038,10 +1038,10 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   `countries/`, never over a file of the same name, and the manifest that
   promises them is written last (`OfflineCountryManifest`). The app keeps each
   file as it arrived and reads tiles out of it (`PMTilesArchive`).
-- **The tool compiles the app's format files as they stand**
-  (`PMTilesFile.swift`, `PMTilesArchive.swift`, `OfflineCountryManifest.swift`
-  and `PackedBytes.swift`), which import nothing of the app's.
-  `Scripts/run-script-tests.sh` builds it and runs its `selftest`.
+- **The tool compiles the app's format, grid and square files as they
+  stand** (`tool_sources` in `Scripts/offline-countries.sh`), which import
+  nothing of the app's. `Scripts/run-script-tests.sh` builds it and runs its
+  `selftest`.
 - **An area is drawn before the network is asked.** `TileCache` asks the
   downloaded areas (`OfflineCountryArchives`) ahead of the network policy and
   the tile server, and files the picture in the cache as any tile.
