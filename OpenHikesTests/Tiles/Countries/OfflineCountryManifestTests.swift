@@ -146,6 +146,22 @@ struct OfflineCountryManifestTests {
         #expect(OfflineCountryFixture.manifest([country]).readableCountries.isEmpty)
     }
 
+    /// A closed range from west to east traps when west is above east, and
+    /// Offline Maps and the map's drawing threads both ask an area's bounds.
+    @Test("an area listed with its west above its east, or a bound that is no number, is left off")
+    func invertedBounds() {
+        var inverted = OfflineCountryFixture.country(bytes: Data("HR".utf8), id: "HR")
+        inverted.bounds = OfflineCountryManifest.Bounds(west: 16.6, south: 45.4, east: 13.3, north: 46.9)
+        var unfinite = OfflineCountryFixture.country(bytes: Data("AT".utf8), id: "AT")
+        unfinite.bounds = OfflineCountryManifest.Bounds(west: 9.5, south: .nan, east: 17.2, north: 49.0)
+        let manifest = OfflineCountryFixture.manifest([inverted, slovenia, unfinite])
+
+        #expect(manifest.readableCountries == [slovenia])
+        #expect(!inverted.bounds.contains(longitude: 15.0, latitude: 46.0))
+        #expect(!inverted.contains(longitude: 15.0, latitude: 46.0))
+        #expect(!unfinite.bounds.contains(longitude: 13.0, latitude: 47.0))
+    }
+
     @Test("a point is inside the outline, not merely inside the bounds")
     func outlineContains() {
         var country = slovenia
