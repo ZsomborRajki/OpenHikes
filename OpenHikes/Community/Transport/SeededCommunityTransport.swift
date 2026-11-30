@@ -363,8 +363,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     }
 
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws {
+    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
+        return .complete
     }
 
     // MARK: - Contributed photographs
@@ -471,7 +472,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     }
 
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityPhotoTakedownOutcome {
+    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
         return .complete
     }

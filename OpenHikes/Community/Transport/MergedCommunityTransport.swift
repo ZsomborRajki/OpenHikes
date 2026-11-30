@@ -378,14 +378,14 @@ nonisolated extension MergedCommunityTransport {
     /// ``CommunityHikeView`` does not offer the action for a curated route;
     /// this is the guard behind that rather than instead of it.
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws {
+    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
         guard !listing.isCurated else {
             Self.logger.error(
                 "Refused to take down \(listing.id, privacy: .public): it is not a published hike."
             )
             throw CommunityFailure.notPermitted
         }
-        try await published.takeDown(listing)
+        return try await published.takeDown(listing)
     }
 
     // MARK: - Contributed photographs
@@ -488,7 +488,7 @@ nonisolated extension MergedCommunityTransport {
     }
 
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityPhotoTakedownOutcome {
+    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome {
         try await published.takeDownPhotos(contribution)
     }
 }

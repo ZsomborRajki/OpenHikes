@@ -581,14 +581,40 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws {
+    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
+        // One database for both deletes, taken here so the closure below
+        // captures a value rather than this struct.
+        let publicDatabase = database
+        return try await Self.takeDown(listing, deleting: { id in
+            _ = try await publicDatabase.deleteRecord(withID: id)
+        })
+    }
+
+    /// The two deletes behind ``takeDown(_:)``, with the delete itself passed
+    /// in — the shape ``takeDownPhotos(_:deleting:)`` has, for its reasons: a
+    /// suite can make either delete fail, or find its record already gone,
+    /// without reaching the public database. The call order is part of the
+    /// contract: the listing's id, then its submission's.
+    ///
+    /// Safe to repeat. What a retry meets after a failure past the first
+    /// delete is a listing that no longer exists, and that is where the first
+    /// delete was headed rather than a reason to stop before the submission.
+    static func takeDown(
+        _ listing: CommunityListing,
+        deleting delete: (CKRecord.ID) async throws -> Void
+    ) async throws -> CommunityTakedownOutcome {
         // The listing first. A failure between the two leaves a submission
         // nobody can reach — unlisted, unenumerable, effectively gone — where
         // the other order would leave a listing on the map pointing at nothing
         // and a preview that fails for everybody who taps it.
         do {
-            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: listing.id))
+            try await delete(CKRecord.ID(recordName: listing.id))
+        } catch let error where Self.isAlreadyGone(error) {
+            Self.logger.info(
+                "Hike \(listing.id, privacy: .public) was already unlisted; deleting its submission"
+            )
         } catch {
+            // Nothing has been removed, so this is the whole operation failing.
             throw Self.thrown(from: error, while: "taking a hike down")
         }
         // `MergedCommunityTransport.takeDown(_:)` refuses a curated listing
@@ -596,15 +622,12 @@ nonisolated extension CloudKitCommunityTransport {
         // action for one. This is the third guard, and the cheapest: a listing
         // with no submission has nothing left to delete, and the unlisting
         // above is the whole of what a takedown could mean for it.
-        guard let submissionID = listing.submissionID else { return }
+        guard let submissionID = listing.submissionID else { return .complete }
         do {
-            _ = try await database.deleteRecord(
-                withID: CKRecord.ID(recordName: submissionID)
-            )
+            try await delete(CKRecord.ID(recordName: submissionID))
+        } catch let error where Self.isAlreadyGone(error) {
+            Self.logger.info("Hike submission \(submissionID, privacy: .public) was already deleted")
         } catch {
-            // Unlisted is the part that was asked for and it has happened.
-            // What is left is a record nothing can find, which is worth a line
-            // in the log because it is the only way it will ever be found.
             Self.logger.error(
                 """
                 Unlisted a hike but could not delete its submission \
@@ -612,6 +635,14 @@ nonisolated extension CloudKitCommunityTransport {
                 \(error.localizedDescription, privacy: .public)
                 """
             )
+            // Reported rather than thrown, and rather than only logged: the
+            // hike is off the map for everybody, so a throw would say it is
+            // not, and a log line alone let the screen leave with the
+            // author's route still in the public database and nothing able to
+            // reach it again (#1800). The screen keeps its menu up for a
+            // second try instead.
+            return .unlisted(cleanupFailure: Self.failure(from: error, while: "deleting a hike submission"))
         }
+        return .complete
     }
 }

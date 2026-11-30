@@ -149,7 +149,7 @@ struct SeededCommunityReviewingTests {
         let listing = try await transport.publish(pending)
         #expect(listing.submissionID == pending.submissionID)
         try await transport.decline(pending)
-        try await transport.takeDown(listing)
+        #expect(try await transport.takeDown(listing) == .complete)
 
         let broken = Seed.transport(.failing)
         await #expect(throws: CommunityFailure.unreachable) {

@@ -215,8 +215,8 @@ private extension CommunityPhotoActions {
     ///
     /// Three ends, because the two deletes are not one claim. A throw means
     /// nothing was removed, so the screen stays and says so.
-    /// ``CommunityPhotoTakedownOutcome/complete`` leaves.
-    /// ``CommunityPhotoTakedownOutcome/unlisted(cleanupFailure:)`` is the one
+    /// ``CommunityTakedownOutcome/complete`` leaves.
+    /// ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` is the one
     /// in between: the photographs are already off the hike for everybody,
     /// which is recorded on the way through the queue, but the submission
     /// behind them is still there. The screen stays for that one too,
@@ -229,7 +229,7 @@ private extension CommunityPhotoActions {
         guard let review else { return }
         isTakingDown = true
         Task {
-            let outcome: CommunityPhotoTakedownOutcome
+            let outcome: CommunityTakedownOutcome
             do {
                 outcome = try await review.takeDown(
                     CommunityPhotoContribution(

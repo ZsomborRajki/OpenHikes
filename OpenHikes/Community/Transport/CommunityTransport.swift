@@ -555,8 +555,18 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// partway leaves a hike nobody can find rather than a listing pointing at
     /// a submission that is gone. A reader might expect the submission to be
     /// kept as evidence — it is not, for the reason ``decline(_:)`` gives.
+    ///
+    /// **Safe to repeat**, as ``takeDownPhotos(_:)`` is: a listing that is
+    /// already gone is not a reason to leave its submission behind, so a
+    /// failure after the unlisting is finished by asking again.
+    ///
+    /// - Returns: ``CommunityTakedownOutcome/complete`` when both records are
+    ///   gone, and ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` when
+    ///   the hike is unlisted but its submission could not be deleted.
+    /// - Throws: Only when nothing was removed by this call. A caller that
+    ///   sees a throw may treat the hike as still published.
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws
+    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome
 
     // MARK: - Photographs offered to a hike that already exists
 
@@ -722,8 +732,8 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// first delete — which is what lets a failure after the unlisting be
     /// finished by asking again.
     ///
-    /// - Returns: ``CommunityPhotoTakedownOutcome/complete`` when both records
-    ///   are gone, and ``CommunityPhotoTakedownOutcome/unlisted(cleanupFailure:)``
+    /// - Returns: ``CommunityTakedownOutcome/complete`` when both records
+    ///   are gone, and ``CommunityTakedownOutcome/unlisted(cleanupFailure:)``
     ///   when the photographs are off the hike but the submission could not be
     ///   deleted.
     /// - Throws: Only when nothing was removed by this call. A caller that
@@ -734,7 +744,7 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// that can be done at all — and the reason the hike's own photographs are
     /// never at risk from it.
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityPhotoTakedownOutcome
+    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome
 
     /// Openly licensed photographs from Wikimedia Commons taken along
     /// `route`, downloaded into `directory`, for a curated route — and none

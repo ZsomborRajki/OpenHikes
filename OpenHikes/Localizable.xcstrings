@@ -78125,6 +78125,70 @@
         }
       }
     },
+    "The hike no longer appears for anybody, but the copy stored with its submission couldn’t be deleted. %@ To finish, take it down again before leaving this hike — once you leave, the app can’t reach that copy." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wanderung wird für niemanden mehr angezeigt, aber die mit ihrer Einreichung gespeicherte Kopie konnte nicht gelöscht werden. %@ Entferne sie zum Abschließen erneut, bevor du diese Wanderung verlässt – danach kann die App diese Kopie nicht mehr erreichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La excursión ya no aparece para nadie, pero no se ha podido eliminar la copia guardada con su envío. %@ Para terminar, vuelve a retirarla antes de salir de esta excursión: cuando salgas, la app ya no podrá acceder a esa copia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La randonnée n’est plus visible pour personne, mais la copie conservée avec sa soumission n’a pas pu être supprimée. %@ Pour terminer, retirez-la à nouveau avant de quitter cette randonnée – ensuite, l’app ne pourra plus accéder à cette copie."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tura se više nikome ne prikazuje, ali kopija pohranjena uz njezinu prijavu nije se mogla obrisati. %@ Kako biste dovršili, ponovno je uklonite prije nego što napustite ovu turu – kad odete, aplikacija više ne može doći do te kopije."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’escursione non compare più per nessuno, ma non è stato possibile eliminare la copia conservata con il suo invio. %@ Per completare, ritirala di nuovo prima di lasciare questa escursione: dopo che l’hai lasciata, l’app non può più raggiungere quella copia."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De wandeling verschijnt voor niemand meer, maar de kopie die bij de inzending is bewaard, kon niet worden verwijderd. %@ Haal ze opnieuw offline voordat je deze wandeling verlaat om dit af te ronden – zodra je weggaat, kan de app die kopie niet meer bereiken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wędrówka nie jest już widoczna dla nikogo, ale kopii przechowywanej z wysłaną wędrówką nie udało się usunąć. %@ Aby dokończyć, wycofaj ją ponownie, zanim opuścisz tę wędrówkę – potem aplikacja nie będzie mieć dostępu do tej kopii."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drumeția nu mai apare pentru nimeni, dar copia stocată împreună cu trimiterea ei nu a putut fi ștearsă. %@ Pentru a finaliza, retrageți-o din nou înainte de a părăsi această drumeție – după ce ieșiți, aplicația nu mai poate accesa acea copie."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поход больше никому не показывается, но копию, сохраненную с его заявкой, удалить не удалось. %@ Чтобы завершить, снимите его с публикации еще раз, прежде чем закрыть этот поход, — потом приложение не сможет добраться до этой копии."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Похід більше ніхто не бачить, але копію, збережену з його заявкою, не вдалося видалити. %@ Щоб завершити, зніміть його з публікації ще раз, перш ніж закрити цей похід — щойно ви його закриєте, програма не матиме доступу до цієї копії."
+          }
+        }
+      }
+    },
     "The hike was published but the listing came back unreadable." : {
       "localizations" : {
         "de" : {
