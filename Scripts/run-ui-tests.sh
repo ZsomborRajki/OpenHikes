@@ -175,7 +175,9 @@ Options:
   --no-retry              Turn that off, so a flake fails the run
   --parallel [N]          Override the worker count (needs --all without --suite)
   --serial                Run in one simulator, the way --all used to
-  --result-bundle <path>  Write an .xcresult bundle for inspection
+  --result-bundle <path>  Write an .xcresult bundle for inspection; a parallel
+                          --all writes its pinned pass beside it, as
+                          <name>-serial.xcresult
   --derived-data <path>   Build here instead of Xcode's shared derived data
   --no-device-lock        Start even when another run holds this simulator
   --verbose               Show the full xcodebuild output
@@ -583,6 +585,21 @@ if [[ -n "$result_bundle" ]]; then
     command+=(-resultBundlePath "$result_bundle")
 fi
 
+# The pinned pass is a second xcodebuild, and it needs a bundle of its own:
+# xcodebuild refuses to write over an existing one, and without one the pinned
+# tests' screen recordings, screenshots and failure messages land only under
+# derived data's `Logs/Test`, under a generated name. Those are the tests that
+# fail first on a busy machine, and with `-collect-test-diagnostics never` the
+# bundle is the only evidence there is. So it goes beside the one named, as
+# `<name>-serial.xcresult`.
+pinned_command=("${base_command[@]}" "${pinned_testing[@]+"${pinned_testing[@]}"}")
+pinned_result_bundle=""
+if [[ -n "$result_bundle" ]] && (( ${#pinned_testing[@]} > 0 )); then
+    pinned_result_bundle="${result_bundle%/}"
+    pinned_result_bundle="${pinned_result_bundle%.xcresult}-serial.xcresult"
+    pinned_command+=(-resultBundlePath "$pinned_result_bundle")
+fi
+
 echo "Scheme: $scheme"
 echo "Simulator: $device ($device_udid)"
 if [[ -n "$derived_data" ]]; then
@@ -592,6 +609,12 @@ echo "Running: ${only_testing[*]#-only-testing:}"
 if [[ -n "$parallel_workers" ]]; then
     echo "Workers: $parallel_workers simulator clones"
 fi
+if [[ -n "$result_bundle" ]]; then
+    echo "Result bundle: $result_bundle"
+fi
+if [[ -n "$pinned_result_bundle" ]]; then
+    echo "Pinned pass result bundle: $pinned_result_bundle"
+fi
 
 if [[ "$dry_run" == true ]]; then
     printf '%q ' "${command[@]}"
@@ -599,7 +622,7 @@ if [[ "$dry_run" == true ]]; then
     # The second invocation too, because it is a second thing that will run and
     # a mode whose whole job is to say what will run must not leave it out.
     if (( ${#pinned_testing[@]} > 0 )); then
-        printf '%q ' "${base_command[@]}" "${pinned_testing[@]}"
+        printf '%q ' "${pinned_command[@]}"
         printf '\n'
     fi
     exit 0
@@ -617,6 +640,9 @@ fi
 # prints its invocation must leave the path the caller named exactly as it was.
 if [[ -n "$result_bundle" ]]; then
     rm -rf "$result_bundle"
+fi
+if [[ -n "$pinned_result_bundle" ]]; then
+    rm -rf "$pinned_result_bundle"
 fi
 
 # UI automation drives Core Location, so a location left over from
@@ -741,7 +767,7 @@ if (( ${#pinned_testing[@]} > 0 )); then
     parallel_status="$status"
     parallel_raw_log_status="$raw_log_status"
     echo "Pinned to one simulator: ${pinned_testing[*]#-only-testing:}"
-    run_xcodebuild "${base_command[@]}" "${pinned_testing[@]}"
+    run_xcodebuild "${pinned_command[@]}"
     # Both statuses keep the worse of the two passes. A green second pass must
     # not report over a red first one, and a log that landed the second time
     # does not bring back the output of the first.
