@@ -364,9 +364,13 @@ extension MapView.Coordinator {
     /// `.label` rather than a fixed grey because it is on glass, not on the
     /// map: the surface and the glyph turn over together with the appearance,
     /// so the pair stays legible whatever the tiles underneath are doing.
+    ///
+    /// The accent is the asset's, as the junction button's beside it is, so
+    /// the two glyphs that mean "on" share one source — see
+    /// ``MapView/Coordinator/accentAsset``.
     func applyTrackingTint(for mode: MKUserTrackingMode) {
         guard let trackingGlyph else { return }
-        let tint: UIColor = mode == .none ? .label : UIColor(Color.accentColor)
+        let tint: UIColor = mode == .none ? .label : Self.accentAsset
         guard trackingGlyph.tintColor != tint else { return }
         trackingGlyph.tintColor = tint
     }

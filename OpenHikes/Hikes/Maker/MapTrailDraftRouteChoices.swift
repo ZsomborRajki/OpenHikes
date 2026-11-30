@@ -88,7 +88,11 @@ final class TrailDraftTravelTimeView: TravelTimeBubbleView {
     func show(_ annotation: TrailDraftTravelTimeAnnotation) {
         self.annotation = annotation
         let isChosen = annotation.choice == nil
-        showTime(annotation.title, fill: isChosen ? UIColor(Color.accentColor) : nil)
+        // The asset rather than `Color.accentColor`, which bridges to the
+        // tint and is greyed behind a sheet — a leg routed while the stop
+        // search is still over the map would have drawn its time grey beside
+        // a green line. See ``MapView/Coordinator/trailDraftTint(on:)``.
+        showTime(annotation.title, fill: isChosen ? MapView.Coordinator.accentAsset : nil)
         // The route's own time never gives way; an alternative's always can.
         // At `.defaultHigh` the route's lost its collision with whatever
         // `.required` stood beside it — the start's pin, or the hiker's dot

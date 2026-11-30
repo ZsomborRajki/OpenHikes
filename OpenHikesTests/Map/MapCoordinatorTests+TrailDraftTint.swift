@@ -184,5 +184,35 @@ extension MapCoordinatorTests {
 
         #expect(view.layer.backgroundColor?.components == Self.accent(.light))
     }
+
+    /// A leg routed while the stop search is still over the map puts its
+    /// time up behind that sheet. `Color.accentColor` bridges to the tint,
+    /// which UIKit greys there, so the bubble came out grey beside a green
+    /// line.
+    @Test(
+        "the route's time bubble is the accent colour behind a sheet that dims the map",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func routeTimeIgnoresADimmedMap(style: UIUserInterfaceStyle) async throws {
+        let coordinator = MapView.Coordinator()
+        let (map, _, _) = try await draft(on: style, coordinator)
+        defer { detach(map) }
+        await settle(until: "the route's time to be put up") {
+            coordinator.trailDraftRouteChoices.times.contains { $0.choice == nil }
+        }
+        let time = try #require(coordinator.trailDraftRouteChoices.times.first { $0.choice == nil })
+        let bubble = try #require(coordinator.mapView(map, viewFor: time) as? TrailDraftTravelTimeView)
+        let window = UIWindow(frame: map.frame)
+        window.overrideUserInterfaceStyle = style
+        window.tintAdjustmentMode = .dimmed
+        window.addSubview(bubble)
+        defer { bubble.removeFromSuperview() }
+        // Filled again where it now stands, as MapKit fills a view it hands
+        // out while the map is already behind the sheet.
+        bubble.show(time)
+        bubble.layoutIfNeeded()
+
+        #expect(bubble.layer.backgroundColor?.components == Self.accent(style))
+    }
     #endif
 }
