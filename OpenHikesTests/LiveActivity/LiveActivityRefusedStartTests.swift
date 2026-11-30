@@ -84,6 +84,51 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject == recording)
     }
 
+    /// A followed trail is offered again only by a matched fix that clears
+    /// the tracker's publication gate, so coming to the front must ask again
+    /// by itself, with what the walk last asked to show.
+    @Test("coming to the front asks again for a refused follow with no new update")
+    func foregroundReoffersARefusedFollow() async {
+        let following = HikeActivityAttributes.Subject.following(hikeID: LiveActivityHarness.hikeID)
+        let harness = LiveActivityHarness.harness()
+        harness.presenter.refusesStarts = 1
+        harness.controller.update(LiveActivityHarness.followingRequest(distanceMeters: 640))
+        await harness.controller.settle()
+        #expect(harness.controller.activeSubject == nil)
+
+        harness.now.date = at(5)
+        harness.postDidBecomeActive()
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [following, following])
+        #expect(harness.presenter.startedStates.last?.distanceMeters == 640)
+        #expect(harness.controller.activeSubject == following)
+    }
+
+    @Test("coming to the front does not bring back a refused walk that has ended")
+    func foregroundSkipsAnEndedWalk() async {
+        let harness = await refusedFirstStart()
+
+        harness.controller.end(subject: recording)
+        harness.postDidBecomeActive()
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [recording])
+        #expect(harness.controller.activeSubject == nil)
+    }
+
+    @Test("coming to the front does not offer a refused panel that would have gone stale")
+    func foregroundSkipsAStaleRefusal() async {
+        let harness = await refusedFirstStart()
+
+        harness.now.date = at(HikeLiveActivityController.recordingStaleAfter)
+        harness.postDidBecomeActive()
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [recording])
+        #expect(harness.controller.activeSubject == nil)
+    }
+
     /// The refusal is about one walk. Another walk asks at once, and a
     /// followed trail is not held back by a recording the system refused.
     @Test("another walk is not held back by the refusal")
