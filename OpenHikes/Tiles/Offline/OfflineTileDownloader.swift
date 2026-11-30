@@ -499,7 +499,12 @@ final class OfflineTileDownloader {
     /// - A cancelled run claims nothing *further*. What its batches already
     ///   committed stays committed, because those tiles are genuinely on disk
     ///   and a resumed run should not pay for them twice. The most a cancel
-    ///   can strand is one batch.
+    ///   can strand is the batch saved since the last claim, and a tile
+    ///   whose filing had already begun when the cancel landed. The window's
+    ///   requests still on the wire run to their end, holding their gate
+    ///   slots until they do, because the map may be waiting on the same
+    ///   fetch, but `TileCache.saveTileDurably(forKey:url:)` files nothing
+    ///   for a caller that has stopped (#1825).
     private func finalize(
         savedKeys: Set<String>,
         tiles: [Tile],
