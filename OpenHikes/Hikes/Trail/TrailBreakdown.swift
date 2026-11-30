@@ -190,10 +190,39 @@ nonisolated enum TrailBreakdownAnalyzer {
             "Trail breakdown analysis must stay off the main thread"
         )
         var metersByCategory: [Category: Double] = [:]
-        try walk(categoryType, route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
-            metersByCategory[sample.category, default: 0] += sample.meters
+        try walk(route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
+            metersByCategory[sample.category(as: categoryType), default: 0] += sample.meters
         }
         return TrailBreakdown(metersByCategory: metersByCategory)
+    }
+
+    /// The surface and the difficulty breakdown of `route`, both from one
+    /// walk: each equal to what ``breakdown(of:route:graph:toleranceMeters:)``
+    /// gives for its category.
+    ///
+    /// The way under a sample, and the stickiness that carries from one
+    /// sample to the next, are the same whichever tag is read off it, so a
+    /// second walk would build the same index and pick the same ways only to
+    /// read a different tag. This reads both off each way as it is picked.
+    @concurrent
+    static func surfaceAndDifficulty(
+        route: [RouteCoordinate],
+        graph: TrailGraph,
+        toleranceMeters: Double = defaultToleranceMeters
+    ) async throws(CancellationError) -> (surface: TrailSurfaceBreakdown, difficulty: TrailDifficultyBreakdown) {
+        assertOffMainThread(
+            "Trail breakdown analysis must stay off the main thread"
+        )
+        var surfaceMeters: [TrailSurface: Double] = [:]
+        var difficultyMeters: [TrailDifficulty: Double] = [:]
+        try walk(route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
+            surfaceMeters[sample.category(as: TrailSurface.self), default: 0] += sample.meters
+            difficultyMeters[sample.category(as: TrailDifficulty.self), default: 0] += sample.meters
+        }
+        return (
+            TrailBreakdown(metersByCategory: surfaceMeters),
+            TrailBreakdown(metersByCategory: difficultyMeters)
+        )
     }
 
     /// The same measurement as ``breakdown(of:route:graph:toleranceMeters:)``,
@@ -221,15 +250,17 @@ nonisolated enum TrailBreakdownAnalyzer {
             "Trail breakdown analysis must stay off the main thread"
         )
         var builder = TrailCategoryRunBuilder<Category>()
-        try walk(categoryType, route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
-            builder.add(sample)
+        try walk(route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
+            builder.add(TrailCategorySample(sample))
         }
         return builder.finish()
     }
 
-    /// The walk both of the above are made of: every sample along `route`, in
-    /// order, with the category the way beneath it puts it in. Visits nothing
-    /// for a route or graph with nothing to measure.
+    /// The walk all of the above are made of: every sample along `route`, in
+    /// order, with the way beneath it, or none. Which way that is does not
+    /// depend on the category asked about, so the walk knows no category, and
+    /// each reader classifies the way itself. Visits nothing for a route or
+    /// graph with nothing to measure.
     ///
     /// A leg a pause opened is never sampled: only the route's
     /// ``TrailRuns/walkedLegs`` are. It is not trail (see ``RouteBoundary``):
@@ -238,12 +269,11 @@ nonisolated enum TrailBreakdownAnalyzer {
     /// distance the hike never covered (#992). The first sample after one
     /// says so, so a run ends at the pause even where the same category
     /// carries on beyond it. A lone fix has no leg, so it is part of none.
-    private static func walk<Category: TrailCategory>(
-        _: Category.Type,
+    private static func walk(
         route: [RouteCoordinate],
         graph: TrailGraph,
         toleranceMeters: Double,
-        visit: (TrailCategorySample<Category>) -> Void
+        visit: (TrailWalkSample) -> Void
     ) throws(CancellationError) {
         guard route.count > 1, !graph.isEmpty else { return }
         let index = TrailMatcherGraphIndex(graph: graph)
@@ -287,18 +317,11 @@ nonisolated enum TrailBreakdownAnalyzer {
                     within: toleranceMeters,
                     preferringWay: previousWayID
                 )
-                let category: Category
-                if let edgeIndex {
-                    let edge = index.edges[edgeIndex]
-                    category = Category(edge: edge)
-                    previousWayID = edge.id.wayID
-                } else {
-                    category = .unmapped
-                    previousWayID = nil
-                }
+                let edge = edgeIndex.map { index.edges[$0] }
+                previousWayID = edge?.id.wayID
                 visit(
-                    TrailCategorySample(
-                        category: category,
+                    TrailWalkSample(
+                        edge: edge,
                         from: from,
                         to: to,
                         step: step,
@@ -358,6 +381,25 @@ nonisolated struct TrailCategoryRun<Category: TrailCategory>: Sendable {
     let meters: ClosedRange<Double>
 }
 
+/// One sub-step of a route segment and the way beneath it, `nil` where there
+/// is none within tolerance.
+nonisolated struct TrailWalkSample {
+    let edge: TrailGraphEdge?
+    let from: CLLocationCoordinate2D
+    let to: CLLocationCoordinate2D
+    let step: Int
+    let steps: Int
+    let meters: Double
+    /// Whether a pause opened the leg before this sample's segment.
+    let resumesAfterPause: Bool
+
+    /// The category the way beneath this sample puts it in, and
+    /// ``TrailCategory/unmapped`` where there is no way.
+    func category<Category: TrailCategory>(as _: Category.Type) -> Category {
+        edge.map(Category.init(edge:)) ?? .unmapped
+    }
+}
+
 /// One sub-step of a route segment and the category it landed in. Where it
 /// starts and ends is worked out only when asked, because a breakdown never
 /// asks.
@@ -371,6 +413,16 @@ nonisolated struct TrailCategorySample<Category: TrailCategory> {
     /// Whether a pause opened the leg before this sample's segment, which
     /// ends the run before it whatever the two categories are.
     let resumesAfterPause: Bool
+
+    init(_ sample: TrailWalkSample) {
+        category = sample.category(as: Category.self)
+        from = sample.from
+        to = sample.to
+        step = sample.step
+        steps = sample.steps
+        meters = sample.meters
+        resumesAfterPause = sample.resumesAfterPause
+    }
 
     /// Whether this is the segment's last sub-step, which ends on the route's
     /// own next point.

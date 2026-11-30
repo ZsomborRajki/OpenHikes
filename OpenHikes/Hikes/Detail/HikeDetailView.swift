@@ -630,7 +630,8 @@ private extension HikeDetailView {
     /// hidden until it has something to show, and a view that isn't in the
     /// hierarchy can't run the task that would put it there. Doing it once for
     /// both breakdowns is also the cheaper arrangement: they read different
-    /// tags off the same ways, so they share one fetch and one decode.
+    /// tags off the same ways, so they share one fetch, one decode and one
+    /// walk over the graph.
     ///
     /// Failure is deliberately invisible. Nobody asked for this, so an
     /// Overpass outage, a flight-mode gap or a valley nobody has mapped leaves

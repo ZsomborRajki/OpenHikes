@@ -32,7 +32,9 @@ nonisolated enum HikeTrailAnalysis {
     ///
     /// Surface and difficulty read different tags off the same ways, so they
     /// share the fetch rather than each paying for their own — one round of
-    /// Overpass requests, and one decode of the cached regions behind them.
+    /// Overpass requests, and one decode of the cached regions behind them —
+    /// and the walk over it: one index of the graph, and one way picked per
+    /// sample, read for both tags.
     ///
     /// Never throws. A failed download, a region OpenStreetMap has nothing in,
     /// and a view torn down mid-analysis all come back as
@@ -46,19 +48,13 @@ nonisolated enum HikeTrailAnalysis {
         assertOffMainThread("Hike trail analysis must stay off the main thread")
         guard route.count > 1 else { return .empty }
         guard let graph = await graph(covering: route, provider: provider) else { return .empty }
-        let surface = try? await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        guard let measured = try? await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: route,
             graph: graph
-        )
-        let difficulty = try? await TrailBreakdownAnalyzer.breakdown(
-            of: TrailDifficulty.self,
-            route: route,
-            graph: graph
-        )
+        ) else { return .empty }
         return HikeTrailBreakdowns(
-            surface: surface.flatMap { $0.isEmpty ? nil : $0 },
-            difficulty: difficulty.flatMap { $0.isEmpty ? nil : $0 }
+            surface: measured.surface.isEmpty ? nil : measured.surface,
+            difficulty: measured.difficulty.isEmpty ? nil : measured.difficulty
         )
     }
 
