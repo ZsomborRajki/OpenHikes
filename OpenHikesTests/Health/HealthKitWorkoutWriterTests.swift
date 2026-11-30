@@ -145,8 +145,8 @@ struct HealthKitWorkoutWriterTests {
         store.refusesSharing = [Self.route]
         store.refusesDeleting = [Self.route]
 
-        await RouteEditWorkout.replace(
-            of: harness.hike.id,
+        try await RouteEditWorkout.replace(
+            harness.hike,
             with: harness.request.route,
             distanceMeters: Self.walkMeters / 2,
             through: try harness.health()
@@ -239,13 +239,16 @@ struct HealthKitWorkoutWriterTests {
             try HikeDeletion.delete([hike], workouts: writer)
         }
 
-        /// What an edit replaces this hike's workout through.
+        /// What an edit replaces this hike's workout through, with the
+        /// switch on, as a replacement needs it.
         func health() throws -> RouteEditWorkout.Health {
-            RouteEditWorkout.Health(
+            let defaults = try #require(UserDefaults(suiteName: "HealthKitWorkoutWriterTests-\(UUID().uuidString)"))
+            defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+            return RouteEditWorkout.Health(
                 writer: writer,
                 queue: HikeWorkoutQueue(),
                 container: container,
-                defaults: try #require(UserDefaults(suiteName: "HealthKitWorkoutWriterTests-\(UUID().uuidString)"))
+                defaults: defaults
             ) { .idle }
         }
     }

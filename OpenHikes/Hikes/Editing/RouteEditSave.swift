@@ -27,6 +27,9 @@
 //  - **What described the old line**: the surface and difficulty breakdowns
 //    and the cached climb, emptied so the next open measures the new one,
 //    and how a 1.6 build drew it (``Hike/drawnRouteData``), cleared.
+//  - **The workout owed to Health**, filed on the hike's sidecar in the same
+//    save, so that the hike never holds an edit its sidecar does not owe
+//    Health, or owes the line of an older one — see ``RouteEditWorkout``.
 //
 //  Places and photographs are left alone. A place stays on the hike wherever
 //  the line now ends, and a photograph taken on a stretch that was cut is in
@@ -35,17 +38,18 @@
 //  ## A refused save
 //
 //  Puts everything back in two steps: the context's rollback, then by hand
-//  whatever of the hike's columns the rollback left as the edit wrote them,
-//  and nothing else — see ``Unedited/putBack(into:)``. Which that is depends
-//  on the OS. Measured on iOS 27.0, the rollback takes all of it back
-//  itself; measured on 18.6, the iOS 18 floor takes back none of it. iOS 26
-//  was not measured, and need not be: comparing before writing is right
-//  whichever way an OS goes. The rollback has nothing else to take, because
-//  what the context already held is committed first, in a commit of its own
-//  (``commitPending(in:save:)``): this is the shared main context, and a
-//  rename waiting there for its autosave is not this edit's to roll back.
-//  ``HikeDeletion/delete(_:store:workouts:save:)`` does the same for the
-//  same reason.
+//  whatever of the hike's columns, and of the line it filed as owed, the
+//  rollback left as the edit wrote them, and nothing else — see
+//  ``Unedited/putBack(into:)`` and ``RouteEditWorkout/Unfiled/putBack()``.
+//  Which that is depends on the OS. Measured on iOS 27.0, the rollback takes
+//  all of it back itself; measured on 18.6, the iOS 18 floor takes back none
+//  of it. iOS 26 was not measured, and need not be: comparing before writing
+//  is right whichever way an OS goes. The rollback has nothing else to take,
+//  because what the context already held is committed first, in a commit of
+//  its own (``commitPending(in:save:)``): this is the shared main context,
+//  and a rename waiting there for its autosave is not this edit's to roll
+//  back. ``HikeDeletion/delete(_:store:workouts:save:)`` does the same for
+//  the same reason.
 //
 
 import Foundation
@@ -306,6 +310,9 @@ enum RouteEditSave {
     /// - Parameter line: the hike's line as the editor read it. Handed in
     ///   rather than read here, where reading it would decode all of it on
     ///   the main actor; the caller has checked it is still the hike's.
+    /// - Parameter replacingWorkout: whether the edit replaces the hike's
+    ///   workout in Health — see ``RouteEditWorkout/isOwed(for:in:)``. A
+    ///   line already owed there is replaced whatever it says.
     /// - Parameter save: the seam the commit goes through, so a suite can
     ///   refuse it, as in ``TrailDraftSave``.
     @discardableResult static func write(
@@ -313,6 +320,7 @@ enum RouteEditSave {
         to hike: Hike,
         replacing line: [RouteCoordinate],
         in context: ModelContext,
+        replacingWorkout: Bool = false,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> RouteEditOutcome {
         guard edited.route.count > 1 else { return .refused(.notSaved) }
@@ -361,18 +369,27 @@ enum RouteEditSave {
             walk.routeDistanceMeters = edited.lengthMeters
             walk.routeRevision = edited.revision
         }
-        return commit(hike, to: edited.workoutRoute, before: before, in: context, save: save)
+        return commit(
+            hike,
+            to: edited.workoutRoute,
+            before: before,
+            replacingWorkout: replacingWorkout,
+            in: context,
+            save: save
+        )
     }
 
     /// Puts back the line `hike` had before its first edit, with the figures
     /// that were its — see ``RouteEdit``.
     ///
     /// - Parameter line: the hike's line now, for the reason
-    ///   ``write(_:to:replacing:in:save:)`` takes it.
+    ///   ``write(_:to:replacing:in:replacingWorkout:save:)`` takes it.
+    /// - Parameter replacingWorkout: as that write takes it.
     @discardableResult static func revert(
         _ hike: Hike,
         from line: [RouteCoordinate],
         in context: ModelContext,
+        replacingWorkout: Bool = false,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> RouteEditOutcome {
         guard var edit = hike.routeEdit, let original = edit.original else { return .refused(.noOriginal) }
@@ -404,7 +421,14 @@ enum RouteEditSave {
         edit.editedUnderSubmissionID = hike.communitySubmissionID
         edit.lineRevision = TrailWalkRecord.routeRevision(of: originalRoute)
         hike.routeEdit = edit
-        return commit(hike, to: originalRoute, before: before, in: context, save: save)
+        return commit(
+            hike,
+            to: originalRoute,
+            before: before,
+            replacingWorkout: replacingWorkout,
+            in: context,
+            save: save
+        )
     }
 
     /// Says the hiker has looked at everything the hike asked them to, and
@@ -492,19 +516,28 @@ enum RouteEditSave {
         if before.elevationRevision != nil { hike.elevationRouteRevision = nil }
     }
 
+    /// The edit, and the line of the workout it owes Health, in one save.
     private static func commit(
         _ hike: Hike,
         to route: [RouteCoordinate],
         before: Unedited,
+        replacingWorkout: Bool,
         in context: ModelContext,
         save: (ModelContext) throws -> Void
     ) -> RouteEditOutcome {
+        let unfiled = RouteEditWorkout.file(
+            route,
+            distanceMeters: hike.distanceMeters,
+            for: hike,
+            replacing: replacingWorkout
+        )
         do {
             try save(context)
             return .saved(route)
         } catch {
             context.rollback()
             before.putBack(into: hike)
+            unfiled?.putBack()
             log(error)
             return .refused(.notSaved)
         }

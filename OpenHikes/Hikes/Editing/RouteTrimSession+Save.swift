@@ -61,16 +61,18 @@ extension RouteTrimSession {
         // an edit would only come close to them.
         if edited.route == sources.saved, edited.steps.isEmpty, edited.assembly?.isAsSaved != false,
            sources.edit?.original != nil {
-            return land(revertOutcome(in: destination, from: sources.current), in: destination)
+            return land(in: destination) { revertOutcome(in: destination, from: sources.current, replacingWorkout: $0) }
         }
-        let outcome = RouteEditSave.write(
-            edited,
-            to: destination.hike,
-            replacing: sources.current,
-            in: destination.context,
-            save: destination.save
-        )
-        return land(outcome, in: destination)
+        return land(in: destination) { replacingWorkout in
+            RouteEditSave.write(
+                edited,
+                to: destination.hike,
+                replacing: sources.current,
+                in: destination.context,
+                replacingWorkout: replacingWorkout,
+                save: destination.save
+            )
+        }
     }
 
     /// Puts the hike's original line back over the line the screen showed,
@@ -89,7 +91,7 @@ extension RouteTrimSession {
             refusal = .lineChanged
             return false
         }
-        return land(revertOutcome(in: destination, from: base), in: destination)
+        return land(in: destination) { revertOutcome(in: destination, from: base, replacingWorkout: $0) }
     }
 
     /// Says the line is right as it is: every stretch to check counts as
@@ -138,38 +140,44 @@ extension RouteTrimSession {
         return true
     }
 
-    private func revertOutcome(in destination: Destination, from base: [RouteCoordinate]) -> RouteEditOutcome {
-        RouteEditSave.revert(destination.hike, from: base, in: destination.context, save: destination.save)
+    private func revertOutcome(
+        in destination: Destination,
+        from base: [RouteCoordinate],
+        replacingWorkout: Bool
+    ) -> RouteEditOutcome {
+        RouteEditSave.revert(
+            destination.hike,
+            from: base,
+            in: destination.context,
+            replacingWorkout: replacingWorkout,
+            save: destination.save
+        )
     }
 
-    private func land(_ outcome: RouteEditOutcome, in destination: Destination) -> Bool {
-        switch outcome {
+    /// Makes `commit`, told whether it replaces the hike's workout in
+    /// Health, and fires that replacement off once the save has landed.
+    ///
+    /// The commit files the workout's line as owed in its own save — see
+    /// ``RouteEditWorkout``. Health is asked only after a save that landed,
+    /// for the reason the recorder's export is: it must never describe a
+    /// hike this app does not hold. Fired off rather than awaited, as that
+    /// export is.
+    private func land(
+        in destination: Destination,
+        _ commit: (_ replacingWorkout: Bool) -> RouteEditOutcome
+    ) -> Bool {
+        let health = destination.health
+        let replacing = health.map { RouteEditWorkout.isOwed(for: destination.hike, in: $0.defaults) } ?? false
+        switch commit(replacing) {
         case .refused(let refusal):
             self.refusal = refusal
             return false
-        case .saved(let route):
-            replaceWorkout(of: destination.hike, with: route, through: destination.health)
+        case .saved:
+            if replacing, let health {
+                workoutReplacement = RouteEditWorkout.replace(of: destination.hike.id, through: health)
+            }
             return true
         }
-    }
-
-    /// After the save, and only after one that landed, for the reason the
-    /// recorder's export is: Health must never describe a hike this app does
-    /// not hold. Fired off rather than awaited, as that export is.
-    private func replaceWorkout(
-        of hike: Hike,
-        with route: [RouteCoordinate],
-        through health: RouteEditWorkout.Health?
-    ) {
-        guard let health, RouteEditWorkout.isOwed(for: hike, in: health.defaults) else { return }
-        let hikeID = hike.id
-        let distance = hike.distanceMeters
-        workoutReplacement = RouteEditWorkout.replace(
-            of: hikeID,
-            with: route,
-            distanceMeters: distance,
-            through: health
-        )
     }
 }
 

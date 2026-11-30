@@ -73,8 +73,8 @@ struct RouteEditWorkoutTests {
         let harness = try Harness()
         let trimmed = Array(Self.route[0...6])
 
-        await RouteEditWorkout.replace(
-            of: harness.hike.id,
+        try await RouteEditWorkout.replace(
+            harness.hike,
             with: trimmed,
             distanceMeters: 660,
             through: harness.health
@@ -98,8 +98,8 @@ struct RouteEditWorkoutTests {
         let harness = try Harness()
         harness.writer.deleteFailure = .unavailable
 
-        await RouteEditWorkout.replace(
-            of: harness.hike.id,
+        try await RouteEditWorkout.replace(
+            harness.hike,
             with: Array(Self.route[0...6]),
             distanceMeters: 660,
             through: harness.health
@@ -114,8 +114,8 @@ struct RouteEditWorkoutTests {
         let harness = try Harness()
         let unstamped = Self.route.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
 
-        await RouteEditWorkout.replace(
-            of: harness.hike.id,
+        try await RouteEditWorkout.replace(
+            harness.hike,
             with: unstamped,
             distanceMeters: 660,
             through: harness.health
@@ -236,10 +236,10 @@ struct RouteEditWorkoutTests {
         let health = harness.health(writing: writer)
         let trimmed = Array(Self.route[0...6])
 
-        let trim = RouteEditWorkout.replace(of: harness.hike.id, with: trimmed, distanceMeters: 660, through: health)
+        let trim = try RouteEditWorkout.replace(harness.hike, with: trimmed, distanceMeters: 660, through: health)
         await writer.untilWriting()
-        let revert = RouteEditWorkout.replace(
-            of: harness.hike.id,
+        let revert = try RouteEditWorkout.replace(
+            harness.hike,
             with: Self.route,
             distanceMeters: 1100,
             through: health

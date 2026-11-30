@@ -100,8 +100,8 @@ public final class HikeLocalState {
     /// An edit takes the hike's workout out before it writes the new one, so
     /// a write that fails, or that this process never comes back to finish,
     /// leaves Health with neither. The line the edit was writing is filed
-    /// here before the old workout goes, and taken off once Health has the
-    /// new one, so the write can be made again. Kept rather than worked out
+    /// here in the edit's own save, and taken off once Health has the new
+    /// workout, so the write can be made again. Kept rather than worked out
     /// again from the hike, because the workout's line is not always the
     /// hike's: an edit that took the line's clock away writes the workout
     /// from the line before it (`EditedLine.workoutRoute`).
@@ -111,10 +111,14 @@ public final class HikeLocalState {
     /// writing a deleted hike back.
     @Attribute(.externalStorage) public var owedWorkoutRoute: [RouteCoordinate] = []
 
-    /// The distance that workout carries, and the mark that one is owed:
-    /// `nil` when none is. A scalar to fetch by, so finding what is owed
-    /// does not read a line.
-    public var owedWorkoutDistanceMeters: Double?
+    /// The distance that workout carries.
+    public var owedWorkoutDistanceMeters: Double = 0
+
+    /// Which edit's line is owed, and the mark that one is: `nil` when none
+    /// is. A scalar to fetch by, so finding what is owed does not read a
+    /// line, and new at every filing, so a write of one line never takes a
+    /// newer one off.
+    public var owedWorkoutFiling: UUID?
 
     /// The watch recording this hike was imported from, or `nil` for a hike
     /// that came from anywhere else.
