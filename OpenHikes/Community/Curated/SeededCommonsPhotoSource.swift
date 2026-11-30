@@ -79,9 +79,10 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     ) async throws -> [CommonsPhoto] {
         // Shares of the rectangle on screen, or of the circle for an area
         // that carries none, which no pill hands over.
-        let halfHeight = area.visibleSpan.map { $0.latitudeDelta / 2 } ?? area.radiusMeters / Self.metersPerDegree
+        let halfHeight = area.visibleSpan.map { $0.latitudeDelta / 2 }
+            ?? area.radiusMeters / RouteGeometry.metersPerDegreeLatitude
         let halfWidth = area.visibleSpan.map { $0.longitudeDelta / 2 }
-            ?? area.radiusMeters / Self.metersPerDegree / cos(area.latitude * .pi / 180)
+            ?? area.radiusMeters / RouteGeometry.metersPerDegreeLongitude(atLatitude: area.latitude)
         let spots: [CLLocationCoordinate2D] = zip(Self.areaNorths, Self.areaEasts).map { north, east in
             CLLocationCoordinate2D(
                 latitude: area.latitude + north * halfHeight,
@@ -91,8 +92,8 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
         let third = spots[spots.count - 1]
         let beside = Self.besideThird.map { north, east in
             CLLocationCoordinate2D(
-                latitude: third.latitude + north / Self.metersPerDegree,
-                longitude: third.longitude + east / Self.metersPerDegree / cos(third.latitude * .pi / 180)
+                latitude: third.latitude + north / RouteGeometry.metersPerDegreeLatitude,
+                longitude: third.longitude + east / RouteGeometry.metersPerDegreeLongitude(atLatitude: third.latitude)
             )
         }
         return try await Self.photos(at: spots + beside, downloadingInto: directory)
@@ -110,7 +111,6 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     /// Where the two beside the third stand from it, in metres north and
     /// east: close enough that no zoom a test searches at draws them apart.
     private static let besideThird: [(north: Double, east: Double)] = [(12, 0), (0, 12)]
-    private static let metersPerDegree = 111_320.0
 
     /// One photograph per spot that has one, each its own Commons page so
     /// that a viewer and a save can tell them apart.

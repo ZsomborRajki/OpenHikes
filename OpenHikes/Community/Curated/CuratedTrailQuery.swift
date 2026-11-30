@@ -225,10 +225,9 @@ nonisolated extension CuratedTrailQuery {
         // a circumscribing box is exactly the buffer that constant is
         // for, and a second spelling of it is a second thing to keep
         // right.
-        let metersPerDegreeLatitude = RouteGeometry.metersPerDegreeLatitude
-        let latitudeSpan = area.radiusMeters / metersPerDegreeLatitude
+        let latitudeSpan = area.radiusMeters / RouteGeometry.metersPerDegreeLatitude
         let longitudeSpan = area.radiusMeters
-            / (metersPerDegreeLatitude * cos(latitude * .pi / 180))
+            / RouteGeometry.metersPerDegreeLongitude(atLatitude: latitude)
         guard latitudeSpan.isFinite, longitudeSpan.isFinite, area.longitude.isFinite else { return nil }
 
         // Brought into −180...180 before the span is applied rather than
@@ -281,9 +280,8 @@ nonisolated extension CuratedTrailQuery {
     /// which rectangles are too wide.
     static func reachMeters(of area: CommunitySearchArea) -> Double {
         guard let span = area.visibleSpan else { return area.radiusMeters }
-        let metersPerDegree = RouteGeometry.metersPerDegreeLatitude
-        let halfHeight = span.latitudeDelta / 2 * metersPerDegree
-        let halfWidth = span.longitudeDelta / 2 * metersPerDegree * cos(area.latitude * .pi / 180)
+        let halfHeight = span.latitudeDelta / 2 * RouteGeometry.metersPerDegreeLatitude
+        let halfWidth = span.longitudeDelta / 2 * RouteGeometry.metersPerDegreeLongitude(atLatitude: area.latitude)
         return max(halfHeight, halfWidth)
     }
 
@@ -372,10 +370,9 @@ nonisolated extension CuratedTrailQuery {
     /// of a road. Read off a box ``searchBoxes(for:)`` has already split, whose
     /// `east` is never west of its `west`.
     static func areaSquareMeters(of box: BoundingBox) -> Double {
-        let metersPerDegree = RouteGeometry.metersPerDegreeLatitude
         let middle = (box.south + box.north) / 2
-        let height = (box.north - box.south) * metersPerDegree
-        let width = (box.east - box.west) * metersPerDegree * cos(middle * .pi / 180)
+        let height = (box.north - box.south) * RouteGeometry.metersPerDegreeLatitude
+        let width = (box.east - box.west) * RouteGeometry.metersPerDegreeLongitude(atLatitude: middle)
         return height * width
     }
 

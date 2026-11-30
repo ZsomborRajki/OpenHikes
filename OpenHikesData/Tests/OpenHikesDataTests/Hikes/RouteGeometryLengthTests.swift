@@ -8,12 +8,14 @@
 //  review section's used to be summed by six private copies of the same loop,
 //  and ``CommunityImport`` could only promise in a comment that its sum was
 //  ``GPXImport``'s. Now both read ``RouteGeometry/lengthMeters(of:)``, and
-//  what it adds up is pinned here.
+//  what it adds up is pinned here, beside the one length of a degree of
+//  longitude that every buffer is sized with.
 //
 
 import CoreLocation
 import Foundation
 @testable import OpenHikesData
+import RealModule
 import Testing
 
 @Suite("Route length")
@@ -52,5 +54,20 @@ struct RouteGeometryLengthTests {
 
         #expect(route.lengthMeters == RouteGeometry.lengthMeters(of: [Self.start, Self.middle, Self.end]))
         #expect(paused.lengthMeters == RouteGeometry.lengthMeters(of: [Self.start, Self.middle]))
+    }
+
+    /// Every buffer, search box and padded region reads a degree of
+    /// longitude from ``RouteGeometry/metersPerDegreeLongitude(atLatitude:)``,
+    /// so it has to be the latitude's figure at the equator and shrink by the
+    /// cosine away from it, the same north and south.
+    @Test("a degree of longitude is a degree of latitude at the equator, and half one at 60°")
+    func degreeOfLongitude() {
+        let degree = RouteGeometry.metersPerDegreeLatitude
+
+        #expect(RouteGeometry.metersPerDegreeLongitude(atLatitude: 0) == degree)
+        #expect(RouteGeometry.metersPerDegreeLongitude(atLatitude: 60)
+            .isApproximatelyEqual(to: degree / 2, absoluteTolerance: 1e-6))
+        #expect(RouteGeometry.metersPerDegreeLongitude(atLatitude: -60)
+            .isApproximatelyEqual(to: degree / 2, absoluteTolerance: 1e-6))
     }
 }
