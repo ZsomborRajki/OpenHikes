@@ -68,13 +68,19 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     /// The server refused a reviewer's action because this account is not in
     /// the `reviewer` role.
     ///
-    /// Only reachable from the review screen, and only by somebody who had a
-    /// queue to act on in the first place — so in practice it means the role
-    /// was taken away between the list arriving and the tap, or that the
-    /// account is in the role in one environment and not the other. See
-    /// ``CommunityTransporting/reviewQueue()``, which turns the same refusal
-    /// into an empty queue rather than an error, because there it is an answer
-    /// and here it is a failure.
+    /// ``CommunityTransporting/reviewQueue()`` throws it for everybody who is
+    /// not a reviewer, rather than flattening the refusal into an empty queue,
+    /// because *not a reviewer* and *a reviewer with nothing to review* are
+    /// different facts. ``CommunityReviewQueue`` catches it there and keeps it
+    /// quiet, since for almost every hiker it is the ordinary answer. Thrown
+    /// by a reviewer's action instead, it is a failure: the role was taken
+    /// away between the queue arriving and the tap, or the account is in the
+    /// role in one environment and not the other.
+    ///
+    /// It also comes from the guard in
+    /// ``MergedCommunityTransport/takeDown(_:)``, which refuses a curated
+    /// listing: a route from OpenStreetMap has no submission to delete, and no
+    /// review screen reaches it.
     case notPermitted
     /// No Apple Account on the device, or iCloud is switched off for it.
     ///
