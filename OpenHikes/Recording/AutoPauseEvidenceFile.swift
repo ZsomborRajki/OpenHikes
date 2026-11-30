@@ -113,20 +113,26 @@ nonisolated final class AutoPauseEvidenceFile: Sendable {
     }
 
     /// Deletes every evidence file but the newest ``keptEarlierFiles``, by
-    /// the launch time in its name, leaving `current` alone.
+    /// the launch time in its name, leaving `current` alone. Only a regular
+    /// file is one: a directory under such a name would otherwise take a
+    /// kept file's place, or be deleted with everything in it.
     private static func pruneEarlierFiles(in directory: URL, keeping current: URL) {
-        let names: [String]
+        let entries: [URL]
         do {
-            names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            entries = try FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: [.isRegularFileKey]
+            )
         } catch {
             return
         }
-        let earlier = names
-            .filter { $0 != current.lastPathComponent }
-            .compactMap { name in launchTime(ofFileNamed: name).map { (name: name, time: $0) } }
+        let earlier = entries
+            .filter { $0.lastPathComponent != current.lastPathComponent }
+            .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+            .compactMap { entry in launchTime(ofFileNamed: entry.lastPathComponent).map { (url: entry, time: $0) } }
             .sorted { $0.time > $1.time }
         for old in earlier.dropFirst(keptEarlierFiles) {
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(old.name))
+            try? FileManager.default.removeItem(at: old.url)
         }
     }
 
