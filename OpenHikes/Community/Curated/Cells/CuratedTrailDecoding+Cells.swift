@@ -236,34 +236,16 @@ nonisolated private struct CellArea {
     }
 
     /// Whether the straight step between two points outside the box passes
-    /// through it: Liang–Barsky, which narrows the stretch of the step that
-    /// is inside each edge in turn and answers no as soon as none is left.
+    /// through it (``SquareStepClip``). A step longer than half a turn has
+    /// crossed the date line, and is refused.
     private func crosses(from start: TrailCellFile.Point, to end: TrailCellFile.Point) -> Bool {
         let startLatitude = Double(start.latitude)
         let startLongitude = Double(start.longitude)
-        let latitudeStep = Double(end.latitude) - startLatitude
         let longitudeStep = Double(end.longitude) - startLongitude
         guard abs(longitudeStep) < halfTurn else { return false }
-        var entry = 0.0
-        var exit = 1.0
-        let edges = [
-            (step: -longitudeStep, room: startLongitude - west),
-            (step: longitudeStep, room: east - startLongitude),
-            (step: -latitudeStep, room: startLatitude - south),
-            (step: latitudeStep, room: north - startLatitude),
-        ]
-        for edge in edges {
-            if edge.step == 0 {
-                // Running along this edge's direction: inside it all the way,
-                // or outside it all the way.
-                if edge.room < 0 { return false }
-            } else if edge.step < 0 {
-                entry = max(entry, edge.room / edge.step)
-            } else {
-                exit = min(exit, edge.room / edge.step)
-            }
-            if entry > exit { return false }
-        }
-        return true
+        return SquareStepClip(west: west, south: south, east: east, north: north).touches(
+            from: (x: startLongitude, y: startLatitude),
+            step: (x: longitudeStep, y: Double(end.latitude) - startLatitude)
+        )
     }
 }

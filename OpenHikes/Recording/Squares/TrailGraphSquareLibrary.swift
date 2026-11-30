@@ -463,36 +463,14 @@ nonisolated extension TrailGraphSquareLibrary {
     }
 
     /// Whether the segment that runs `deltaX` east and `deltaY` north from
-    /// `start` touches `bounds`.
+    /// `start` touches `bounds` (``SquareStepClip``).
     private static func clips(
         from start: CLLocationCoordinate2D,
         deltaX: Double,
         deltaY: Double,
         _ bounds: Bounds
     ) -> Bool {
-        // Liang–Barsky: clip the segment's parameter to each of the box's
-        // four sides in turn, and it crosses when something is left.
-        let sides = [
-            (-deltaX, start.longitude - bounds.west),
-            (deltaX, bounds.east - start.longitude),
-            (-deltaY, start.latitude - bounds.south),
-            (deltaY, bounds.north - start.latitude),
-        ]
-        var entering = 0.0
-        var leaving = 1.0
-        for (direction, distance) in sides {
-            if direction == 0 {
-                guard distance >= 0 else { return false }
-                continue
-            }
-            let crossing = distance / direction
-            if direction < 0 {
-                entering = max(entering, crossing)
-            } else {
-                leaving = min(leaving, crossing)
-            }
-            guard entering <= leaving else { return false }
-        }
-        return true
+        SquareStepClip(west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north)
+            .touches(from: (x: start.longitude, y: start.latitude), step: (x: deltaX, y: deltaY))
     }
 }
