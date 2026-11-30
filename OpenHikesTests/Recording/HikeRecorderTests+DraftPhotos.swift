@@ -108,6 +108,9 @@ extension HikeRecorderTests {
         // meaningless: the row would come back with nothing behind it.
         let remaining = try context.fetch(FetchDescriptor<Hike>())
         #expect(remaining.map(\.id) == [draftID])
+        // The erase is fire-and-forget, with no handle and nothing ordered
+        // after it, so there is no effect to wait on: this gives one the turns
+        // it would take, and is best effort only.
         await settleDelegateHop()
         #expect(
             Photos.fileCount(in: sandbox.store.directory) == 1,

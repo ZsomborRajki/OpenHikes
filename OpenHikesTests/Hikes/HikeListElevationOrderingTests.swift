@@ -104,6 +104,8 @@ struct HikeListElevationOrderingTests {
         await settleDelegateHop(until: "the tint is looked at, with no token yet") {
             watching.looks.completed == 2
         }
+        // No later effect yet to order this behind; the last assertion,
+        // `measuredSinceFirstPass`, holds it again behind every save after it.
         await settleDelegateHop()
         #expect(watching.measurements.calls.count == 1, "a look with no token reads only imports")
         try await SelectedLineStoreWatchTests.saveElsewhere(stage.hikes[2].id, in: stage.container) { hike in
@@ -125,6 +127,9 @@ struct HikeListElevationOrderingTests {
         try stage.container.mainContext.save()
         let localStore = try #require(stage.hikes[4].localState?.persistentModelID.storeIdentifier)
         await settleDelegateHop(until: "the device-local save's change is delivered") { changes.posted(localStore) }
+        // The task drops this change where it is posted, so it leaves no
+        // effect to name; this orders the assertions behind the hop that
+        // delivered it.
         await settleDelegateHop()
 
         #expect(watching.measuredSinceFirstPass == [[stage.hikes[2].id], [stage.hikes[3].id]])
@@ -164,6 +169,8 @@ struct HikeListElevationOrderingTests {
         try await write(HikeListElevationStage.line(2, climb: 400), on: stage.hikes[2], .elsewhere, in: stage)
         let hikesStore = try #require(edited.persistentModelID.storeIdentifier)
         await settleDelegateHop(until: "the next save's change is delivered") { changes.posted(hikesStore) }
+        // The task has ended (awaited above), so nothing can follow this
+        // save in it to wait on; this orders the assertions behind its hop.
         await settleDelegateHop()
 
         #expect(watching.measurements.calls.count == measured)
@@ -297,6 +304,9 @@ struct HikeListElevationOrderingTests {
             hike.title = "Renamed elsewhere"
         }
         await settleDelegateHop(until: "the next save's look has landed") { watching.looks.completed == 4 }
+        // A fifth look would be indistinguishable from the fourth by the
+        // count alone, so these round trips give one the chance to arrive
+        // before counting, and are best effort only.
         await settleDelegateHop()
 
         #expect(watching.looks.arrived == 4, "a look for each save, and one more for the first failure")

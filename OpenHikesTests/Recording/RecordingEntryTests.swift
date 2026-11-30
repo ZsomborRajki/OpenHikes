@@ -19,19 +19,20 @@ struct RecordingEntryTests {
     @Test("with nothing recording, a tap starts one and then asks for its screen")
     func startsThenOpens() async {
         let requests = HikeOpenRequests()
-        let sent = FeedReader(requests.links())
+        let sent = MarkedFeedReader<URL> { requests.links(into: $0) { .message($0) } }
         var live = false
         var starts = 0
         // How many requests had been sent when the recording started — the
-        // order is the claim, not only that both happened. Read after letting
-        // the reader catch up: requests arrive on its task, so a count taken
-        // straight away would read 0 even if the request had gone first.
+        // order is the claim, not only that both happened. Read once a marker
+        // put in at the start has been read: requests arrive on the reader's
+        // task, so a count taken straight away would read 0 even if the
+        // request had gone first.
         var requestsAtStart: Int?
         let entry = RecordingEntry(
             isLive: { live },
             start: { _ in
                 starts += 1
-                await settleDelegateHop()
+                await sent.drain()
                 requestsAtStart = sent.received.count
                 live = true
             },

@@ -107,21 +107,18 @@ struct TrailDraftControllerTests {
 
     // MARK: Opening
 
-    /// Proved against a request that *is* sent afterwards. The two carry
-    /// nothing to tell them apart and a reader takes one per turn, so the
-    /// first arriving says nothing on its own: it is given the turns to take
-    /// a second before counting.
+    /// Proved against a marker put in after both taps: once it has been
+    /// read, so has anything the refused tap sent.
     @Test("a request to open is refused while the pill isn't offered")
     func openIsRefusedWhileWithdrawn() async {
         let maker = TrailDraftController()
-        let opens = FeedReader(maker.openRequests())
+        let opens = MarkedFeedReader<Void> { maker.openRequests(into: $0, as: .message(())) }
         maker.setHostScreenPresent(true)
 
         maker.requestOpen()
         maker.setHostScreenPresent(false)
         maker.requestOpen()
-        await settleDelegateHop(until: "the offered request to arrive") { !opens.received.isEmpty }
-        await settleDelegateHop()
+        await opens.drain()
 
         #expect(opens.received.count == 1)
     }
@@ -280,10 +277,13 @@ struct TrailDraftControllerTests {
         )
         maker.searchNearbyPlaces()
         #expect(maker.finder.isSearching)
+        let search = try #require(maker.finder.task)
 
         maker.discard()
         open.finish()
-        await settleDelegateHop()
+        // The search has run to its end, so its places have been added or
+        // dropped by now.
+        await search.value
 
         #expect(maker.draft.isEmpty)
         #expect(store.load().isEmpty)

@@ -316,6 +316,8 @@ struct HikePlaceRowsTests {
         await settleDelegateHop(until: "the added place's answer lands") {
             rows.revision >= 2 && tally.finished == tally.calls
         }
+        // And the round trips after it, so a landing queued behind that
+        // answer has run before the revision is counted.
         await settleDelegateHop()
 
         #expect(tally.calls == 2, "the unchanged reads asked nothing")

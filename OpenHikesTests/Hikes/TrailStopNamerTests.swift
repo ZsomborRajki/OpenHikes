@@ -147,11 +147,14 @@ struct TrailStopNamerTests {
         namer.nameUnnamed(in: [
             TrailWaypoint(coordinate: Self.coordinate(Ridge.south), name: "Lurdy Ház"),
         ])
-        // Best effort only — there is no positive effect to wait on when the
-        // right answer is that nothing happens.
-        await settleDelegateHop()
+        // A point with no name, put after it. The reader asks in order, so
+        // once it is asking about this one, a question about the named point
+        // would already have been asked.
+        namer.nameUnnamed(in: Self.waypoints([Ridge.north]))
+        await settleAsked(stub, 1)
 
-        #expect(stub.asked.isEmpty)
+        #expect(stub.asked.map(\.latitude) == [Ridge.north], "only the point with no name")
+        stub.answer()
     }
 
     /// The burst this queue exists to prevent.
@@ -200,11 +203,17 @@ struct TrailStopNamerTests {
         await settleAsked(stub, 2)
         stub.answer()
         await settleReturned(stub, 2)
-        // A duplicate would be the reader's next question; give it the chance
-        // to be asked before saying it was not.
-        await settleDelegateHop()
+        // A duplicate would be the reader's next question, so a third point
+        // asked after them is asked only once any duplicate has been.
+        namer.nameUnnamed(in: Self.waypoints([Ridge.north]))
+        await settleAsked(stub, 3)
 
-        #expect(stub.asked.count == 2, "two points are two questions, however often it is asked")
+        #expect(
+            stub.asked.map(\.latitude) == [Ridge.south, Ridge.middle, Ridge.north],
+            "two points are two questions, however often it is asked"
+        )
+        stub.answer()
+        await settleReturned(stub, 3)
         #expect(!stub.answer(), "and nothing is left open")
     }
 
@@ -314,8 +323,10 @@ struct TrailStopNamerTests {
         await settleReturned(stub, 1)
         namer.nameUnnamed(in: Self.waypoints([Ridge.north]))
         // The live reader is parked inside the second question, so the only
-        // way the third is asked now is by a second reader — give one the
-        // chance to start before saying none did.
+        // way the third is asked now is by a second reader. Nothing has to
+        // follow a second reader starting, so there is no effect to wait on:
+        // this gives one the chance to start before saying none did, and is
+        // best effort only.
         await settleDelegateHop()
 
         #expect(stub.asked.count == 2, "the third must wait for the second")

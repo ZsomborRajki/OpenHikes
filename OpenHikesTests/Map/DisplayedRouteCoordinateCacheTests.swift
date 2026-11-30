@@ -131,6 +131,9 @@ struct DisplayedRouteCoordinateCacheTests {
 
         hike.tintHex = "#FF0000FF"
         hike.routeWidth = 9
+        // An appearance write that projected leaves only a revision to
+        // compare, so this is best effort; the build count below, read
+        // behind the replaced line's projection, holds it for certain.
         await settleDelegateHop()
         #expect(cache.drawnRoute(for: hike)?.revision == first.revision, "an appearance write is not a new line")
 

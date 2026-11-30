@@ -244,6 +244,8 @@ extension MapCoordinatorTests {
 
         #expect(trailMaker.selection == nil, "the card closed")
         #expect(trailMaker.droppedPin != nil, "the pin did not")
+        // No effect to name: a pin taken down leaves nothing behind. This
+        // orders the assertions behind anything the tap queued.
         await settleDelegateHop()
         #expect(coordinator.trailDraftDroppedPin === pin)
         #expect(map.annotations.contains { $0 === pin })

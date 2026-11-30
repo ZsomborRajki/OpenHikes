@@ -161,6 +161,9 @@ final class ShownLineTests {
         window.rootViewController = UIHostingController(rootView: HikesListStandIn().modelContainer(container))
         window.isHidden = false
         window.layoutIfNeeded()
+        // Ordering only: the window's first pass leaves no effect of its own
+        // to name, so this lets what it queued run before the test goes on,
+        // and the test waits on what it asserts by name.
         await settleDelegateHop()
         return window
     }
@@ -220,6 +223,10 @@ final class ShownLineTests {
         try await checked(selection) {
             try await RemoteChangeLog.save(self.container.mainContext, settling: hike)
         }
+        // No effect to name: the screen's hop after a save
+        // (`ShownLine.watchSaves(of:)`) has no handle, and one that starts no
+        // read leaves nothing behind. This orders the landing awaited below
+        // after it.
         await settleDelegateHop()
         await shown.landing?.value
 
@@ -250,6 +257,10 @@ final class ShownLineTests {
         try write(Self.movedRoute, to: hike)
         await landed(on: Self.movedRoute, shown, "the written line is shown")
         await selection.lines.refreshing?.value
+        // No effect to name: the screen's hop after a save
+        // (`ShownLine.watchSaves(of:)`) has no handle, and one that starts no
+        // read leaves nothing behind. This orders the landing awaited below
+        // after it.
         await settleDelegateHop()
 
         #expect(shown.revision == 1)
@@ -364,6 +375,9 @@ final class ShownLineTests {
         let revision = shown.revision
         late.open()
         _ = await held.route
+        // No effect to name: a late read that is dropped leaves nothing
+        // behind, and nothing has to follow it. This lets its landing run
+        // before the line is read, and is best effort only.
         await settleDelegateHop()
         await shown.landing?.value
 
@@ -387,6 +401,10 @@ final class ShownLineTests {
         try write(Self.furtherRoute, to: hike)
         await landed(on: Self.furtherRoute, shown, "the second line is shown")
         await selection.lines.refreshing?.value
+        // No effect to name: the screen's hop after a save
+        // (`ShownLine.watchSaves(of:)`) has no handle, and one that starts no
+        // read leaves nothing behind. This orders the landing awaited below
+        // after it.
         await settleDelegateHop()
         await shown.landing?.value
 
@@ -411,6 +429,9 @@ final class ShownLineTests {
         await landed(on: Self.movedRoute, shown, "the second hike's line is shown")
         late.open()
         _ = await held.route
+        // No effect to name: a late read that is dropped leaves nothing
+        // behind, and nothing has to follow it. This lets its landing run
+        // before the line is read, and is best effort only.
         await settleDelegateHop()
 
         #expect(shown.current?.route == Self.movedRoute)

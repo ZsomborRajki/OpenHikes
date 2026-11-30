@@ -109,6 +109,9 @@ extension HikeDeletionTests {
         #expect(remaining.map(\.id) == [hike.id])
         #expect(hike.isAttached)
         #expect(hike.photos.count == 2)
+        // The erase is fire-and-forget, with no handle and nothing ordered
+        // after it, so there is no effect to wait on: this gives one the turns
+        // it would take, and is best effort only.
         await settleDelegateHop()
         #expect(
             Photos.fileCount(in: sandbox.store.directory) == 2,

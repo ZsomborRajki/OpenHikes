@@ -101,6 +101,8 @@ struct SelectedHikeStoreFollowTests {
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: probe.container) { stored in
             stored.replaceRoute(with: loop)
         }
+        // One trip behind that queued hop: a hop let go of leaves nothing to
+        // name, and this runs after it whatever the load.
         await settleDelegateHop()
 
         #expect(model.selectedLineStoreWatch.deliveredChanges == delivered, "let go with the selection")

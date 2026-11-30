@@ -247,17 +247,21 @@ struct SelectedLineStoreWatchTests {
         let hikesStore = try #require(stage.hike.persistentModelID.storeIdentifier)
         #expect(localStore != hikesStore, "precondition: two stores")
         await settleDelegateHop(until: "the local store's change is delivered") { changes.posted(localStore) }
-        await settleDelegateHop()
+        // A change that got past the filter would hop here behind the post,
+        // and a check it started would leave the watch unsettled.
+        await settleDelegateHop(until: "the watch to stand settled with no check of its own") {
+            stage.watch.isSettled && stage.watch.completedChecks == stage.checked
+        }
         #expect(stage.watch.deliveredChanges == 0, "dropped on the thread that posted it")
-        #expect(stage.watch.completedChecks == stage.checked)
 
         // And the followed hike's own store, once it is not followed.
         stage.watch.stopFollowing()
         try await Self.saveElsewhere(stage.hike.id, in: stage.container) { $0.replaceRoute(with: moved) }
         await settleDelegateHop(until: "the hike store's change is delivered") { changes.posted(hikesStore) }
-        await settleDelegateHop()
+        await settleDelegateHop(until: "the watch to stand settled with no check of its own") {
+            stage.watch.isSettled && stage.watch.completedChecks == stage.checked
+        }
         #expect(stage.watch.deliveredChanges == 0)
-        #expect(stage.watch.completedChecks == stage.checked)
         #expect(stage.looks.count == 0)
     }
 
