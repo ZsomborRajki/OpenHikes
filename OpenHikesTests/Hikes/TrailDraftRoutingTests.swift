@@ -58,6 +58,20 @@ struct TrailDraftRoutingTests {
         for latitude in latitudes { maker.appendWaypoint(at: coordinate(latitude)) }
     }
 
+    /// Puts one more point down at `coordinate` and waits for the leg it ends
+    /// to be answered.
+    ///
+    /// The effect a claim that *nothing was asked* waits on: every question
+    /// goes through the one reader, in order, so by the time this leg is
+    /// answered any question asked before it has reached the router, and the
+    /// count can be read.
+    static func routeAFollowingLeg(to coordinate: CLLocationCoordinate2D, on maker: TrailDraftController) async {
+        maker.appendWaypoint(at: coordinate)
+        await settleDelegateHop(until: "the following leg to be answered") {
+            maker.draft.legs.allSatisfy { $0.snap == .snapped }
+        }
+    }
+
     // MARK: Asking
 
     @Test("a leg is routed as soon as its second point goes down")
@@ -266,14 +280,15 @@ struct TrailDraftRoutingTests {
     /// No trail graph, no switch. A control that cannot change the line is
     /// worse than none.
     @Test("a maker with no router draws straight lines and offers no switch")
-    func noRouterMeansNoSwitch() async {
+    func noRouterMeansNoSwitch() {
         let maker = TrailDraftController()
         maker.setEditing(true)
 
         Self.draw([Line.south, Line.north], on: maker)
 
         #expect(!maker.canSnapToPaths)
-        await settleDelegateHop()
+        // No router, so no reader: there is nothing in flight to wait for.
+        #expect(maker.routingReader == nil)
         #expect(maker.draft.legs.first?.snap == .freehand)
         #expect(!maker.draft.isRouting)
     }
@@ -295,24 +310,30 @@ struct TrailDraftRoutingTests {
         maker.appendWaypoint(at: Self.coordinate(Line.south))
         maker.appendWaypoint(at: Self.coordinate(Line.north))
 
-        await settleDelegateHop()
-        #expect(await router.askedCount() == 0)
+        maker.setEditing(true)
+        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        await Self.routeAFollowingLeg(to: Self.coordinate(Line.middle), on: maker)
+        #expect(await router.askedCount() == 1, "only the leg drawn once it was open")
     }
 
     /// Closing leaves nothing dashed behind, so a draft picked up later does
     /// not come back mid-question.
     @Test("closing the maker settles whatever was still being asked about")
-    func closingSettlesTheLine() async {
+    func closingSettlesTheLine() async throws {
         let router = StubTrailLegRouter(answering: .snapped, holding: true)
         let maker = Self.maker(router)
         Self.draw([Line.south, Line.north], on: maker)
         #expect(maker.draft.isRouting)
 
+        let reader = try #require(maker.routingReader)
+
         maker.setEditing(false)
 
         #expect(!maker.draft.isRouting)
         await router.release()
-        await settleDelegateHop()
+        // The reader the answer was owed to has run to its end, so the answer
+        // has been taken or dropped by now.
+        await reader.value
         #expect(
             maker.draft.legs.first?.snap == .freehand,
             "an answer nobody is waiting for is dropped"
@@ -362,7 +383,9 @@ struct TrailDraftRoutingTests {
         maker.setEditing(true)
 
         #expect(!maker.draft.snapsToPaths)
-        await settleDelegateHop()
+        // Nothing was handed to a reader, the router's only caller, so there
+        // is no question in flight to wait for.
+        #expect(maker.routingReader == nil)
         #expect(await router.askedCount() == 0)
     }
 

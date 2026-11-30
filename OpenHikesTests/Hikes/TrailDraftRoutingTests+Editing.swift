@@ -144,10 +144,10 @@ extension TrailDraftRoutingTests {
 
         maker.addStop(at: Self.place(Trail.second), preferringLeg: Self.ends(Trail.first, Trail.third))
 
-        await settleDelegateHop()
-        #expect(await router.askedCount() == beforeRestoring)
         #expect(maker.draft.legs.count == 2)
         #expect(maker.draft.legs.allSatisfy { $0.snap == .snapped })
+        await Self.routeAFollowingLeg(to: Self.place(Trail.fourth), on: maker)
+        #expect(await router.askedCount() == beforeRestoring + 1, "only the leg drawn after it")
     }
 
     /// A leg whose question is still out can be taken away by one edit and
@@ -199,12 +199,17 @@ extension TrailDraftRoutingTests {
             maker.dragWaypoint(to: Self.place(latitude))
         }
 
-        await settleDelegateHop()
-        #expect(await router.askedCount() == 2, "the line as it was, and nothing more")
         #expect(
             maker.draft.waypoints[1].latitude == Trail.second,
             "the list does not move until the finger lifts"
         )
+        // Letting go asks about the point's two legs, through the one reader
+        // and behind anything the frames asked.
+        #expect(maker.endDrag())
+        await settleDelegateHop(until: "the two moved legs to settle") {
+            maker.draft.legs.allSatisfy { $0.snap == .snapped }
+        }
+        #expect(await router.askedCount() == 4, "the line as it was and the drop, and nothing per frame")
     }
 
     @Test("letting go asks about the two legs the point is an end of")
@@ -239,9 +244,9 @@ extension TrailDraftRoutingTests {
         #expect(maker.beginDrag(ofWaypointAt: 1))
         #expect(!maker.endDrag())
 
-        await settleDelegateHop()
-        #expect(await router.askedCount() == 1)
         #expect(maker.draft.waypoints.map(\.latitude) == [Trail.first, Trail.second])
+        await Self.routeAFollowingLeg(to: Self.place(Trail.third), on: maker)
+        #expect(await router.askedCount() == 2, "the line as it was and the leg after it")
     }
 
     @Test("a cancelled drag puts the point back and asks nothing")
@@ -253,10 +258,10 @@ extension TrailDraftRoutingTests {
         maker.dragWaypoint(to: Self.place(Trail.elsewhere))
         maker.cancelDrag()
 
-        await settleDelegateHop()
         #expect(maker.draft.drag == nil)
         #expect(maker.draft.waypoints[1].latitude == Trail.second)
-        #expect(await router.askedCount() == 1)
+        await Self.routeAFollowingLeg(to: Self.place(Trail.third), on: maker)
+        #expect(await router.askedCount() == 2, "the line as it was and the leg after it")
     }
 
     /// The screen going away takes the finger with it — a drag left held would

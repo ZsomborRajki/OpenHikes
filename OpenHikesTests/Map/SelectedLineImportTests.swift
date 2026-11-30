@@ -180,6 +180,9 @@ final class SelectedLineImportTests {
         window.rootViewController = UIHostingController(rootView: HikesListStandIn().modelContainer(container))
         window.isHidden = false
         window.layoutIfNeeded()
+        // Ordering only: the window's first pass leaves no effect of its own
+        // to name, so this lets what it queued run before the test goes on,
+        // and the test waits on what it asserts by name.
         await settleDelegateHop()
         return window
     }
@@ -237,6 +240,8 @@ final class SelectedLineImportTests {
             selection.watch.completedChecks > checked + 1 && selection.watch.isSettled
         }
         await selection.lines.refreshing?.value
+        // Ordering only, behind the hops the checks above queued: a refresh
+        // that drew or measured nothing leaves no effect to name.
         await settleDelegateHop()
 
         #expect(selection.cache.drawnRoute(for: hike)?.revision == drawn.revision, "projected nothing again")
@@ -342,6 +347,8 @@ final class SelectedLineImportTests {
             Self.isOnMovedRoute(selection.cache.drawnRoute(for: next)?.coordinates.first)
         }
         await selection.lines.refreshing?.value
+        // Ordering only, behind the hops the checks above queued: a refresh
+        // that drew or measured nothing leaves no effect to name.
         await settleDelegateHop()
         selection.autoSave.sceneDidBecomeActive()
         await selection.autoSave.waitForActivation()

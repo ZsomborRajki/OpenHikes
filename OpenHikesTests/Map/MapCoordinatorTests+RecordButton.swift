@@ -92,15 +92,15 @@ extension MapCoordinatorTests {
         let pill = try #require(coordinator.trailDraftControls)
         let record = try #require(pill.recordButton)
         let sent = FeedReader(openRequests.links())
-        let makerOpens = FeedReader(trailMaker.openRequests())
+        let makerOpens = MarkedFeedReader<Void> { trailMaker.openRequests(into: $0, as: .message(())) }
 
         record.sendActions(for: .primaryActionTriggered)
 
         await settle(until: "the request to arrive") { sent.received.count == 1 }
         #expect(sent.received.last == TrailWidgetDeepLink.recordingURL())
-        // The maker's request, had there been one, was sent at the tap — before
-        // the recording's — so a drained reader would already hold it.
-        await settleDelegateHop()
+        // The maker's request, had there been one, was sent at the tap, so a
+        // marker put in after it is read only once that request has been.
+        await makerOpens.drain()
         #expect(makerOpens.received.isEmpty, "the tap reached the maker as well")
         #endif
     }

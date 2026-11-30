@@ -233,6 +233,9 @@ final class HikeListElevationStage {
         try await RemoteChangeLog.save(main, settling: library[0])
         hikes = library
         window = hostingTheList ? try Self.host(HikesList().modelContainer(container)) : nil
+        // Ordering only: the window's first pass leaves no effect of its own
+        // to name, so this lets what it queued run before the test goes on,
+        // and the test waits on what it asserts by name.
         await settleDelegateHop()
     }
 
@@ -305,6 +308,9 @@ final class HikeListElevationStage {
         try container.mainContext.save()
         let localStore = try #require(planted.first?.localState?.persistentModelID.storeIdentifier)
         await settleDelegateHop(until: "the device-local save's change is delivered") { changes.posted(localStore) }
+        // The watch drops this change where it is posted, so it leaves no
+        // effect to name; this orders the caller behind the hop that
+        // delivered it.
         await settleDelegateHop()
     }
 

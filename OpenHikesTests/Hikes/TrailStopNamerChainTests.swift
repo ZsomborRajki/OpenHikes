@@ -74,6 +74,28 @@ struct TrailStopNamerChainTests {
         return (namer, described)
     }
 
+    /// The height `measureAFollowingStop` is answered with.
+    private static let followingHeight: Double = 2000
+
+    /// Asks the height of a named stop further along, and waits for it to
+    /// land.
+    ///
+    /// The effect a claim that *nothing was asked* waits on: the reader asks
+    /// one thing at a time, oldest first, so once this answer has landed
+    /// every ask queued before it has been made. Named, so it asks the ground
+    /// for a height and for nothing else.
+    private static func measureAFollowingStop(
+        _ namer: TrailStopNamer,
+        _ ground: StubTrailStopGround,
+        _ described: Described
+    ) async {
+        ground.setHeight(followingHeight, atLatitude: Ridge.far)
+        namer.nameUnnamed(in: [TrailWaypoint(coordinate: coordinate(Ridge.far), name: "Further along")])
+        await settleDelegateHop(until: "the following stop's height to land") {
+            described.heights.last == followingHeight
+        }
+    }
+
     // MARK: - The order
 
     /// A neighbour names a spot on a hillside better than an address a
@@ -140,9 +162,9 @@ struct TrailStopNamerChainTests {
 
         namer.nameUnnamed(in: [stop])
 
-        await settleDelegateHop()
-        #expect(described.heights.isEmpty)
-        #expect(ground.heightAsks == 0)
+        await Self.measureAFollowingStop(namer, ground, described)
+        #expect(described.heights == [Self.followingHeight], "only the stop after it")
+        #expect(ground.heightAsks == 1)
     }
 
     /// A stop that moves loses its height, because the height was of where it
@@ -168,8 +190,8 @@ struct TrailStopNamerChainTests {
         namer.nameUnnamed(in: [stop(Ridge.south)])
 
         #expect(described.heights == [1420, 604, 1420], "handed over in the same turn, with nothing to wait for")
-        await settleDelegateHop()
-        #expect(ground.heightAsks == 2, "the spot was asked about once")
+        await Self.measureAFollowingStop(namer, ground, described)
+        #expect(ground.heightAsks == 3, "the spot was asked about once, and the stop after it once")
     }
 
     // MARK: - The second look at the path
@@ -192,7 +214,7 @@ struct TrailStopNamerChainTests {
         #expect(described.names == ["Rinnkendlsteig"])
 
         namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
-        await settleDelegateHop()
+        await Self.measureAFollowingStop(namer, ground, described)
         #expect(ground.trailAsks == 2, "a graph that has answered is not asked again")
     }
 
@@ -221,14 +243,14 @@ struct TrailStopNamerChainTests {
     @Test("a leg that lands elsewhere asks nothing of a stop it does not end at")
     func aLegElsewhereAsksNothing() async {
         let ground = StubTrailStopGround(trail: .unread)
-        let (namer, _) = Self.namer(ground)
+        let (namer, described) = Self.namer(ground)
         let stops = [TrailWaypoint(coordinate: Self.spot)]
         namer.nameUnnamed(in: stops)
         await settleDelegateHop(until: "the first look to find no graph") { ground.trailAsks == 1 }
 
         namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.north, Ridge.far))
 
-        await settleDelegateHop()
+        await Self.measureAFollowingStop(namer, ground, described)
         #expect(ground.trailAsks == 1)
     }
 
@@ -245,7 +267,7 @@ struct TrailStopNamerChainTests {
         ground.setTrail(.named("Rinnkendlsteig"))
         namer.lookAgainForTrails(in: stops, at: Self.leg(Ridge.south, Ridge.north))
 
-        await settleDelegateHop()
+        await Self.measureAFollowingStop(namer, ground, described)
         #expect(ground.trailAsks == 1)
         #expect(described.names.isEmpty)
     }

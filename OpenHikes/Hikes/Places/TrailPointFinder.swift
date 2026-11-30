@@ -149,7 +149,9 @@ final class TrailPointFinder {
     /// ``OpenHikesModel/placeSource`` — so every place search in the app goes
     /// through one ``OverpassConversation`` and its rate-limit gate.
     @ObservationIgnored let source: (any TrailPointSourcing)?
-    @ObservationIgnored private var task: Task<Void, Never>?
+    /// The search in flight. Readable as a test seam, so a suite can wait for
+    /// a dropped search to have run to its end before saying it added nothing.
+    @ObservationIgnored private(set) var task: Task<Void, Never>?
     @ObservationIgnored private var deliver: (([TrailPlace]) -> Void)?
 
     init(source: (any TrailPointSourcing)? = nil, filter: TrailPlaceFilter = TrailPlaceFilter(defaults: nil)) {

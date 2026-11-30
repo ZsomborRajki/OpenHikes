@@ -25,14 +25,13 @@ struct PhotoCaptureControllerPlaceTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let controller = PhotoCaptureController()
-        let places = FeedReader(controller.placeRequests())
+        let places = MarkedFeedReader<Void> { controller.placeRequests(into: $0, as: .message(())) }
 
         controller.attach(to: hike) { _ in nil }
         controller.requestPlace()
-        // Nothing can be sent afterwards to prove the absence against — this
-        // screen has nowhere to put a place — so the reader is given the turns
-        // it would have needed to drain a request that had gone.
-        await settleDelegateHop()
+        // A marker after the tap: once it is read, so is a request the tap
+        // sent.
+        await places.drain()
 
         #expect(controller.isAvailable)
         #expect(controller.canAddPlace == false)
@@ -47,15 +46,15 @@ struct PhotoCaptureControllerPlaceTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let controller = PhotoCaptureController()
-        let places = FeedReader(controller.placeRequests())
+        let places = MarkedFeedReader<Void> { controller.placeRequests(into: $0, as: .message(())) }
         var asked = 0
 
         controller.attach(to: hike, placeRequest: { asked += 1 }, anchor: { _ in nil })
         #expect(controller.canAddPlace)
         controller.requestPlace()
-        // Nothing is sent to the feed to prove the absence against, so the
-        // reader is given the turns it would have needed to drain one.
-        await settleDelegateHop()
+        // A marker after the tap: once it is read, so is a request the tap
+        // sent.
+        await places.drain()
 
         #expect(asked == 1)
         #expect(places.received.isEmpty, "the root view must not push the form as well")
@@ -89,7 +88,7 @@ struct PhotoCaptureControllerPlaceTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let controller = PhotoCaptureController()
-        let places = FeedReader(controller.placeRequests())
+        let places = MarkedFeedReader<Void> { controller.placeRequests(into: $0, as: .message(())) }
         let detail = controller.attach(to: hike, placeAnchor: { nil }, anchor: { _ in nil })
 
         controller.setHostScreenPresent(false)
@@ -97,12 +96,10 @@ struct PhotoCaptureControllerPlaceTests {
         controller.requestPlace()
         controller.setHostScreenPresent(true)
         #expect(controller.canAddPlace)
-        // Proved against a request that does go. The two carry nothing to tell
-        // them apart and a reader takes one per turn, so it is given the turns
-        // to take a second before counting.
+        // Beside a request that does go, and counted once a marker put in
+        // after both taps has been read.
         controller.requestPlace()
-        await settleDelegateHop(until: "the offered request to arrive") { !places.received.isEmpty }
-        await settleDelegateHop()
+        await places.drain()
         #expect(places.received.count == 1)
 
         // A place's screen claims the pill for its photographs only.

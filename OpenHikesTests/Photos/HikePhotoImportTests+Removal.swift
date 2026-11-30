@@ -109,6 +109,9 @@ extension HikePhotoImportTests {
         // file survived would show it again at the next launch, having undone
         // the removal by itself and said nothing about it.
         #expect(hike.photos.map(\.id) == [photo.id])
+        // The erase is fire-and-forget, with no handle and nothing ordered
+        // after it, so there is no effect to wait on: this gives one the turns
+        // it would take, and is best effort only.
         await settleDelegateHop()
         #expect(
             Self.fileCount(in: sandbox.store.directory) == 1,
