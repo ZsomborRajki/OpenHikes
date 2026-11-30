@@ -108,7 +108,7 @@ nonisolated struct TrailWaypoint: Identifiable, Hashable, Sendable {
 /// calling it both ends would be two words for one pin.
 /// The cases are in alphabetical order rather than in route order, which reads
 /// oddly and is the linter's `sorted_enum_cases` rather than a statement: the
-/// order a route is walked in is ``of(waypointAt:in:)`` below.
+/// order a route is walked in is ``of(waypointAt:in:returnsToStart:)`` below.
 nonisolated enum TrailStopRole: Hashable, Sendable {
     case end
     case start

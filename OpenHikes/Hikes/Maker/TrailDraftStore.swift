@@ -7,8 +7,8 @@
 //  Its own type rather than three calls spread through the controller,
 //  because "there is exactly one draft row" is a rule and a rule wants one
 //  place to live. Every write goes through
-//  ``save(waypoints:places:snapsToPaths:travelMode:startIsOpen:)``, which updates the row that is
-//  there rather than inserting beside it.
+//  ``save(waypoints:places:snapsToPaths:travelMode:startIsOpen:chosenLegs:returnsToStart:)``,
+//  which updates the row that is there rather than inserting beside it.
 //
 //  A failed read or write is logged and swallowed, deliberately. What is at
 //  stake is a convenience — coming back to a half-drawn line — and there is
@@ -19,8 +19,9 @@
 //
 //  Swallowed is not the same as ignored. A read that threw is answered as a
 //  failure rather than as an empty store, because the two differ by exactly
-//  one thing: whether ``save(waypoints:places:snapsToPaths:travelMode:startIsOpen:)`` writes a second
-//  row beside the first. See the note on it.
+//  one thing: whether
+//  ``save(waypoints:places:snapsToPaths:travelMode:startIsOpen:chosenLegs:returnsToStart:)``
+//  writes a second row beside the first. See the note on it.
 //
 
 import Foundation
@@ -199,7 +200,7 @@ struct TrailDraftStore {
     /// Throwing rather than answering `nil`, because "the fetch failed" and
     /// "there is no draft" are the same word to a caller that cannot tell them
     /// apart, and one of the three callers writes a row on the second — see
-    /// ``save(waypoints:places:snapsToPaths:travelMode:startIsOpen:)``.
+    /// ``save(waypoints:places:snapsToPaths:travelMode:startIsOpen:chosenLegs:returnsToStart:)``.
     private func existingRecord() throws -> TrailDraftRecord? {
         var descriptor = FetchDescriptor<TrailDraftRecord>()
         descriptor.fetchLimit = 1

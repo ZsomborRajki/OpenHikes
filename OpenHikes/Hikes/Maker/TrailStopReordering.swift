@@ -24,7 +24,7 @@
 //    an `if` moves the row on screen and never calls the container.
 //  - **Row modifiers after `reorderable()`.** A row's own `listRowInsets`
 //    and `listRowSeparator` are dropped, so ``TrailDraftView`` puts them on
-//    what ``trailStopsReorderable()`` returns.
+//    what ``SwiftUI/DynamicViewContent/trailStopsReorderable(_:move:)`` returns.
 //  - **Every drop changes the data.** Neither `.moveDisabled` nor the
 //    container's `isEnabled:` stops a row being lifted, and a drop the closure
 //    ignores leaves the list drawing the rows where the finger left them. So
