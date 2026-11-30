@@ -22,13 +22,14 @@ updates:
   # OpenHikes.xcodeproj/project.pbxproj and updates the nested
   # project.xcworkspace/xcshareddata/swiftpm/Package.resolved, which is where
   # this repository's five pinned dependencies actually are.
-  # `/OpenHikesShared` covers the shared package. It declares no external
-  # dependency today and so produces nothing; it is listed so that the first
-  # one added is covered without anybody remembering to come back here.
-  # `/OpenHikesData` does declare two — swift-collections and swift-algorithms
-  # — and its own Package.resolved pins them to the versions the project
-  # resolves, which only holds while a bump reaches both lockfiles — so it is
-  # listed here, or the app's would move on and this one would not.
+  # `/OpenHikesShared` covers the shared package. Its library has no
+  # dependency, deliberately, but its test target links swift-numerics, and
+  # its own Package.resolved pins that. `/OpenHikesData` declares three —
+  # swift-collections and swift-algorithms for the library, and swift-numerics
+  # for its tests alone — and its Package.resolved pins them too. Each
+  # package's pins match the versions the project resolves only while a bump
+  # reaches every lockfile, so both are listed here, or the app's would move on
+  # and theirs would not.
   #
   # A bump here has to keep the `Verify resolved packages` step in ci.yml green,
   # which fails if `xcodebuild -resolvePackageDependencies` would rewrite

@@ -169,7 +169,7 @@ Options:
   --suite <name>          Test class to run (default: $default_suite)
   --test <name>           Test method to run (default: $default_test)
   --all                   Run every functional test in every class
-  --retry                 Re-run a failing test once (on by default for --all)
+  --retry                 Re-run a failing test once (on by default for a bare --all)
   --no-retry              Turn that off, so a flake fails the run
   --parallel [N]          Override the worker count (needs --all without --suite)
   --serial                Run in one simulator, the way --all used to
@@ -433,9 +433,11 @@ fi
 #
 # It costs nothing on a green run: `-retry-tests-on-failure` re-runs failures
 # and only failures. What it costs on a red one is one extra go at a genuinely
-# broken test, which `--no-retry` turns off. Narrower runs are left alone —
-# nothing is contending for anything, so a retry there would only make a real
-# failure take twice as long to report.
+# broken test, which `--no-retry` turns off. Every other run is left alone,
+# `--suite X --all` and `--all --serial` included: it runs on one simulator, so
+# nothing is contending for anything, and a retry there would only make a real
+# failure take twice as long to report. Such a run that wants one passes
+# `--retry` itself, as CI's accessibility steps do.
 if [[ "$retry_set" != true && "$run_all" == true && -z "$suite" && "$serial" != true ]]; then
     retry=true
 fi
