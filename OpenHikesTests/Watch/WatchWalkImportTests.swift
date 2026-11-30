@@ -145,12 +145,15 @@ struct WatchWalkImportTests {
         #expect(first == .refused(.notSaved))
         #expect(!first.deservesReceipt)
         #expect(try Fixture.hikeCount(in: container) == 0)
+        // Nor its recorded walk, which goes in the same save or not at all.
+        #expect(try Fixture.walks(in: container).isEmpty)
 
         let second = await WatchWalkImport.store(walk, in: container)
         let hikeID = try #require(second.importedHikeID)
         let third = await WatchWalkImport.store(walk, in: container)
         #expect(third == .alreadyImported(hikeID))
         #expect(try Fixture.hikeCount(in: container) == 1)
+        #expect(try Fixture.walks(in: container).map(\.hikeID) == [hikeID])
     }
 
     @Test("the ground a pause covered is marked, and is not counted as walked")
