@@ -96,6 +96,15 @@
             ]
           }
         },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile bugün ne kadar yürüdüm",
+              "Bugünkü ${applicationName} mesafem"
+            ]
+          }
+        },
         "uk" : {
           "stringSet" : {
             "state" : "translated",
@@ -200,6 +209,15 @@
               "Сколько я уже прошел в ${applicationName}",
               "Сколько я уже прошла в ${applicationName}",
               "Как идет мой поход в ${applicationName}"
+            ]
+          }
+        },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile ne kadar yürüdüm",
+              "${applicationName} yürüyüşüm nasıl gidiyor"
             ]
           }
         },
@@ -315,6 +333,16 @@
               "Сколько длился мой поход в ${applicationName}",
               "Какой длины был мой поход в ${applicationName}",
               "Подведи итоги похода в ${applicationName}"
+            ]
+          }
+        },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile yürüyüşüm ne kadar sürdü",
+              "${applicationName} ile yürüyüşüm ne kadar uzundu",
+              "${applicationName} ile bir yürüyüşü özetle"
             ]
           }
         },
@@ -443,6 +471,17 @@
             ]
           }
         },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile bir yürüyüş aç",
+              "${applicationName} ile bir yürüyüş göster",
+              "${applicationName} ile ${hike} yürüyüşünü aç",
+              "${applicationName} ile bana ${hike} yürüyüşünü göster"
+            ]
+          }
+        },
         "uk" : {
           "stringSet" : {
             "state" : "translated",
@@ -546,6 +585,15 @@
             "values" : [
               "Приостанови мой поход в ${applicationName}",
               "Поставь на паузу запись в ${applicationName}"
+            ]
+          }
+        },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile yürüyüşümü duraklat",
+              "${applicationName} kaydımı duraklat"
             ]
           }
         },
@@ -663,6 +711,16 @@
             ]
           }
         },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile bir parkur boyunca kayıt yap",
+              "${applicationName} ile ${hike} boyunca kayda başla",
+              "${applicationName} ile ${hike} parkurunu yürü"
+            ]
+          }
+        },
         "uk" : {
           "stringSet" : {
             "state" : "translated",
@@ -765,6 +823,15 @@
             "values" : [
               "Возобнови мой поход в ${applicationName}",
               "Возобнови запись в ${applicationName}"
+            ]
+          }
+        },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile yürüyüşümü sürdür",
+              "${applicationName} kaydımı sürdür"
             ]
           }
         },
@@ -879,6 +946,16 @@
               "Начни поход в ${applicationName}",
               "Начни запись похода в ${applicationName}",
               "Запиши поход в ${applicationName}"
+            ]
+          }
+        },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile yürüyüş başlat",
+              "${applicationName} ile yürüyüş kaydı başlat",
+              "${applicationName} ile yürüyüş kaydet"
             ]
           }
         },
@@ -997,6 +1074,16 @@
             ]
           }
         },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile yürüyüşümü durdur",
+              "${applicationName} ile yürüyüşümü bitir",
+              "${applicationName} ile yürüyüşümü kaydet"
+            ]
+          }
+        },
         "uk" : {
           "stringSet" : {
             "state" : "translated",
@@ -1099,6 +1186,15 @@
             "values" : [
               "Какой был мой последний поход в ${applicationName}",
               "Покажи мой последний поход в ${applicationName}"
+            ]
+          }
+        },
+        "tr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} ile son yürüyüşüm neydi",
+              "${applicationName} ile son yürüyüşümü göster"
             ]
           }
         },

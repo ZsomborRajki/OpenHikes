@@ -58,6 +58,12 @@
             "value" : "Отменить"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vazgeç"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -121,6 +127,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Готово"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitti"
           }
         },
         "uk" : {
@@ -188,6 +200,12 @@
             "value" : "Поход"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüş"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -247,6 +265,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -317,6 +341,12 @@
             "value" : "Чтобы записать поход, приложению OpenHikes нужна ваша геопозиция."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes’ın bir yürüyüş kaydedebilmesi için konumunuz gerekir."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -380,6 +410,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Приостановить поход"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşü Duraklat"
           }
         },
         "uk" : {
@@ -446,6 +482,12 @@
             "value" : "На паузе"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatıldı"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -508,6 +550,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На паузе, %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatıldı, %@"
           }
         },
         "uk" : {
@@ -575,6 +623,12 @@
             "value" : "Приостанавливает запись похода с ее панели на экране блокировки."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilen yürüyüşü Kilitli Ekran panelinden duraklatır."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -639,6 +693,12 @@
             "value" : "Идет запись"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -701,6 +761,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Идет запись, %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt, %@"
           }
         },
         "uk" : {
@@ -768,6 +834,12 @@
             "value" : "Возобновить поход"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşü Sürdür"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -831,6 +903,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновляет приостановленный поход с его панели на экране блокировки."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatılan yürüyüşü Kilitli Ekran panelinden sürdürür."
           }
         },
         "uk" : {
@@ -898,6 +976,12 @@
             "value" : "Показывает тропу на ваш выбор, выбранную в приложении тропу или поход, который сейчас записывается."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçtiğiniz bir parkuru, seçili parkurunuzu ya da şu anda kaydedilen bir yürüyüşü gösterir."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -962,6 +1046,12 @@
             "value" : "Начните запись или посмотрите ту, что уже идет."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir kayıt başlatın ya da süren kaydı görün."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1024,6 +1114,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Коснитесь, чтобы записать поход"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüş kaydetmek için dokunun"
           }
         },
         "uk" : {
@@ -1091,6 +1187,12 @@
             "value" : "Начать или остановить запись похода"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüş Kaydını Aç/Kapat"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1154,6 +1256,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тропа"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkur"
           }
         },
         "uk" : {

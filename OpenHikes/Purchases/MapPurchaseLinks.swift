@@ -15,8 +15,8 @@
 //  ## In the language the app speaks
 //
 //  Those two are published in English, German, French, Spanish, Italian,
-//  Russian, Polish, Ukrainian, Romanian, Dutch and Croatian, and the app
-//  opens the copy in its own language (``PageLanguage``).
+//  Russian, Polish, Ukrainian, Romanian, Dutch, Croatian and Turkish, and
+//  the app opens the copy in its own language (``PageLanguage``).
 //  A German screen that says *Datenschutzerklärung* and opens an English page
 //  fails the reader the policy is written for: the GDPR asks for information
 //  its audience can understand, and the transparency guidelines the EDPB
@@ -55,6 +55,10 @@
 //  potrošača, čl. 60. st. 9.), so the Croatian app opens Croatian pages. Its
 //  Croatian is the one iOS speaks, and the only one of its family iOS has,
 //  so it is also what a Serbian, Bosnian or Montenegrin reader sees.
+//  Turkey's distance-contract regulation asks that what a consumer is told
+//  before a contract is made be put in an understandable language, plainly
+//  and readably (Mesafeli Sözleşmeler Yönetmeliği, md. 6/1), so the Turkish
+//  app opens Turkish pages.
 //
 //  Apple's EULA stays one URL, because it is Apple's text and not this app's
 //  to translate.
@@ -75,9 +79,9 @@ enum MapPurchaseLinks {
     /// for its language, page for page: German is `docs/de/`, French
     /// `docs/fr/`, Spanish `docs/es/`, Italian `docs/it/`, Russian `docs/ru/`,
     /// Polish `docs/pl/`, Ukrainian `docs/uk/`, Romanian `docs/ro/`, Dutch
-    /// `docs/nl/` and Croatian `docs/hr/`, so `docs/hr/privacy/index.html`
-    /// translates `docs/privacy/index.html`, and `docs/hr/terms/index.html`
-    /// translates `docs/terms/index.html`. Each
+    /// `docs/nl/`, Croatian `docs/hr/` and Turkish `docs/tr/`, so
+    /// `docs/tr/privacy/index.html` translates `docs/privacy/index.html`, and
+    /// `docs/tr/terms/index.html` translates `docs/terms/index.html`. Each
     /// translation carries its original's effective date, so an English change
     /// that bumps the date fails `Scripts/check-legal-pages.sh` until every
     /// translation says the same. That script finds the pages by reading the
@@ -95,6 +99,7 @@ enum MapPurchaseLinks {
         case romanian = "ro"
         case russian = "ru"
         case spanish = "es"
+        case turkish = "tr"
         case ukrainian = "uk"
 
         /// The language the app is running in: the localization the bundle
@@ -110,8 +115,8 @@ enum MapPurchaseLinks {
         /// `fr-CH` the French ones, `es-MX` and `es-419` the Spanish ones,
         /// `it-CH` the Italian ones, `ru-KZ` and `ru-BY` the Russian ones,
         /// `pl-PL` the Polish ones, `uk-UA` the Ukrainian ones, `ro-MD` the
-        /// Romanian ones, `nl-BE` the Dutch ones and `hr-BA` the Croatian
-        /// ones.
+        /// Romanian ones, `nl-BE` the Dutch ones, `hr-BA` the Croatian ones
+        /// and `tr-CY` the Turkish ones.
         init(localization: String?) {
             let code = localization.flatMap { Locale.Language(identifier: $0).languageCode?.identifier }
             self = code.flatMap(Self.init(rawValue:)) ?? .english
@@ -129,6 +134,7 @@ enum MapPurchaseLinks {
             case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/privacy/")!
             case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/privacy/")!
             case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/privacy/")!
+            case .turkish: URL(string: "https://zsomborrajki.github.io/OpenHikes/tr/privacy/")!
             case .ukrainian: URL(string: "https://zsomborrajki.github.io/OpenHikes/uk/privacy/")!
             }
         }
@@ -145,6 +151,7 @@ enum MapPurchaseLinks {
             case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/terms/")!
             case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/terms/")!
             case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/terms/")!
+            case .turkish: URL(string: "https://zsomborrajki.github.io/OpenHikes/tr/terms/")!
             case .ukrainian: URL(string: "https://zsomborrajki.github.io/OpenHikes/uk/terms/")!
             }
         }

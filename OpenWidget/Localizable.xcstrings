@@ -73,6 +73,12 @@
             "value" : "%1$@ · осталось %2$@"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ kaldı"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -135,6 +141,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пройдено %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yüründü"
           }
         },
         "uk" : {
@@ -201,6 +213,12 @@
             "value" : "Длина %@"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ uzunluğunda"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -263,6 +281,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завершено %@ %%"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yüzde %@ tamamlandı"
           }
         },
         "uk" : {
@@ -329,6 +353,12 @@
             "value" : "Пройдено %@ %%"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yüzde %@ yüründü"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -391,6 +421,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "осталось %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kaldı"
           }
         },
         "uk" : {
@@ -461,6 +497,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@ · осталось %3$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · %3$@ kaldı"
           }
         },
         "uk" : {
@@ -707,6 +749,24 @@
             }
           }
         },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nk"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nk"
+                }
+              }
+            }
+          }
+        },
         "uk" : {
           "variations" : {
             "plural" : {
@@ -795,6 +855,12 @@
             "value" : "Подъем"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkış"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -857,6 +923,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Средняя скорость"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ortalama hız"
           }
         },
         "uk" : {
@@ -924,6 +996,12 @@
             "value" : "Отменить"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vazgeç"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -988,6 +1066,12 @@
             "value" : "Завершено"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamamlandı"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1050,6 +1134,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Расстояние"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesafe"
           }
         },
         "uk" : {
@@ -1117,6 +1207,12 @@
             "value" : "Готово"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitti"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1179,6 +1275,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Прошло"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçen"
           }
         },
         "uk" : {
@@ -1245,6 +1347,12 @@
             "value" : "Высота"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükseklik"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1307,6 +1415,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завершено"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitirildi"
           }
         },
         "uk" : {
@@ -1374,6 +1488,12 @@
             "value" : "Поход"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüş"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1436,6 +1556,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись похода"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüş Kaydı"
           }
         },
         "uk" : {
@@ -1502,6 +1628,12 @@
             "value" : "Пройдено"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürünen"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1564,6 +1696,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Длина"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uzunluk"
           }
         },
         "uk" : {
@@ -1630,6 +1768,12 @@
             "value" : "Вне тропы"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkur dışında"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1689,6 +1833,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -1758,6 +1908,12 @@
             "value" : "Не удалось выполнить это действие."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes bunu yapamadı."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1823,6 +1979,12 @@
             "value" : "Чтобы записать поход, приложению OpenHikes нужна ваша геопозиция."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes’ın bir yürüyüş kaydedebilmesi için konumunuz gerekir."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1885,6 +2047,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пауза"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklat"
           }
         },
         "uk" : {
@@ -1952,6 +2120,12 @@
             "value" : "Приостановить поход"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşü Duraklat"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2016,6 +2190,12 @@
             "value" : "На паузе"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatıldı"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2078,6 +2258,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На паузе · "
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatıldı · "
           }
         },
         "uk" : {
@@ -2145,6 +2331,12 @@
             "value" : "Приостанавливает запись похода с ее панели на экране блокировки."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilen yürüyüşü Kilitli Ekran panelinden duraklatır."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2208,6 +2400,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt"
           }
         },
         "uk" : {
@@ -2274,6 +2472,12 @@
             "value" : "Идет запись похода"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüş Kaydediliyor"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2336,6 +2540,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись на паузе"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt Duraklatıldı"
           }
         },
         "uk" : {
@@ -2402,6 +2612,12 @@
             "value" : "Осталось"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalan"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2464,6 +2680,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновить"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürdür"
           }
         },
         "uk" : {
@@ -2531,6 +2753,12 @@
             "value" : "Возобновить поход"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşü Sürdür"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2594,6 +2822,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновляет приостановленный поход с его панели на экране блокировки."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duraklatılan yürüyüşü Kilitli Ekran panelinden sürdürür."
           }
         },
         "uk" : {
@@ -2660,6 +2894,12 @@
             "value" : "Выберите тропу"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir parkur seçin"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2722,6 +2962,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите тропу в OpenHikes"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes’ta bir parkur seçin"
           }
         },
         "uk" : {
@@ -2789,6 +3035,12 @@
             "value" : "Показывает тропу на ваш выбор, выбранную в приложении тропу или поход, который сейчас записывается."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçtiğiniz bir parkuru, seçili parkurunuzu ya da şu anda kaydedilen bir yürüyüşü gösterir."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2851,6 +3103,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывает выбранную тропу или поход, который сейчас записывается."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili parkurunuzu ya da şu anda kaydedilen bir yürüyüşü gösterir."
           }
         },
         "uk" : {
@@ -2917,6 +3175,12 @@
             "value" : "Начать поход"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşü Başlat"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2979,6 +3243,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Начните или остановите запись похода."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir yürüyüş kaydını başlatın ya da durdurun."
           }
         },
         "uk" : {
@@ -3045,6 +3315,12 @@
             "value" : "Остановить"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durdur"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3107,6 +3383,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завершить поход"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüşü Durdur"
           }
         },
         "uk" : {
@@ -3173,6 +3455,12 @@
             "value" : "Этот поход больше не записывается."
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yürüyüş artık kaydedilmiyor."
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3235,6 +3523,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Осталось времени"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalan süre"
           }
         },
         "uk" : {
@@ -3302,6 +3596,12 @@
             "value" : "Начать или остановить запись похода"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yürüyüş Kaydını Aç/Kapat"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3364,6 +3664,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Точки трека"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İz noktaları"
           }
         },
         "uk" : {
@@ -3430,6 +3736,12 @@
             "value" : "Тропа"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkur"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3494,6 +3806,12 @@
             "value" : "Длина тропы"
           }
         },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkur uzunluğu"
+          }
+        },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3556,6 +3874,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чтобы продолжить, включите параметр «Точная геопозиция» в Настройках."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devam etmek için Ayarlar’da Tam Konum’u açın."
           }
         },
         "uk" : {
@@ -3627,6 +3951,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пройдено %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yüründü"
           }
         },
         "uk" : {
