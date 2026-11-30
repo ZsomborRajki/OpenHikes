@@ -373,16 +373,16 @@ nonisolated private extension TrailCellLibrary {
         return .cells(cells)
     }
 
-    /// The record names of every square within reach of `boxes`, each once.
+    /// The record names of every square within reach of `boxes`, each once, in
+    /// the order the boxes first reach them.
     static func recordNames(reaching boxes: [CuratedTrailQuery.BoundingBox]) -> [String] {
-        var seen: Set<TrailCell> = []
-        var names: [String] = []
-        for box in boxes {
-            let bounds = TrailCellBounds(south: box.south, west: box.west, north: box.north, east: box.east)
-            for cell in TrailCellGrid.cells(reaching: bounds) where seen.insert(cell).inserted {
-                names.append(TrailCellGrid.recordName(for: cell))
+        boxes.lazy
+            .flatMap { box in
+                TrailCellGrid.cells(
+                    reaching: TrailCellBounds(south: box.south, west: box.west, north: box.north, east: box.east)
+                )
             }
-        }
-        return names
+            .uniqued()
+            .map(TrailCellGrid.recordName(for:))
     }
 }
