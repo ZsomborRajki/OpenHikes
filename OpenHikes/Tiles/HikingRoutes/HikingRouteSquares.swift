@@ -57,9 +57,11 @@ nonisolated final class HikingRouteSquares: Sendable {
     private static let logger = Logger(subsystem: "OpenHikes", category: "HikingRoutes")
 
     /// How many points are held in memory, across every square: tens of
-    /// megabytes of map points, which is a region's every level several times
-    /// over. Past it the squares drawn longest ago are let go.
-    static let maximumHeldPoints = 3_000_000
+    /// megabytes, which is a region's every level several times over. Past it
+    /// the squares drawn longest ago are let go. A point is 24 bytes, its map
+    /// point and how far along its line it is (``DrawnRouteSquare/Line``), so
+    /// this holds the 48 MB that three million bare map points did.
+    static let maximumHeldPoints = 2_000_000
     /// How many squares are held, however few points they have: a sea of
     /// squares with no routes is still a square each.
     static let maximumHeldSquares = 400
