@@ -137,6 +137,38 @@ struct MapboxVectorTileTests {
         }
     }
 
+    /// Ten groups of seven bits hold a 64-bit number with one bit to spare in
+    /// the tenth. A tenth group past it used to be shifted out of the number,
+    /// so a length of 2⁶⁴ + n read as n and the layer after it as whole.
+    @Test("a layer length past 64 bits is refused, not read as the smaller number it wraps to")
+    func overflowingLengthThrows() throws {
+        let data = VectorTileFixture.data([
+            .init(name: "roads", features: [
+                .init(type: .line, properties: [:], geometry: VectorTileFixture.line([(0, 0), (9, 9)])),
+            ]),
+        ])
+        let bytes = [UInt8](data)
+        // One layer field, its length in one byte, then the layer itself.
+        try #require(bytes.count >= 2 && bytes[0] == 0x1A && Int(bytes[1]) == bytes.count - 2)
+        let layer = Array(bytes.dropFirst(2))
+        let pastSixtyFourBits = { (low: UInt8) in [0x80 | low] + Array(repeating: 0x80, count: 8) + [0x02] }
+
+        #expect(throws: MapboxVectorTile.DecodingError.malformed, "2⁶⁴ plus the layer's own length") {
+            try MapboxVectorTile(
+                data: Data([0x1A] + pastSixtyFourBits(bytes[1]) + layer),
+                layerNames: ["roads"],
+                propertyKeys: []
+            )
+        }
+        #expect(throws: MapboxVectorTile.DecodingError.malformed, "2⁶⁴ + 1") {
+            try MapboxVectorTile(
+                data: Data([0x1A] + pastSixtyFourBits(0x01) + layer),
+                layerNames: ["roads"],
+                propertyKeys: []
+            )
+        }
+    }
+
     /// Steps are zigzag deltas from a cursor that carries across the parts of
     /// a feature, so a step back left or up must come out negative.
     @Test("geometry reads back to the points it was written from, steps back included")

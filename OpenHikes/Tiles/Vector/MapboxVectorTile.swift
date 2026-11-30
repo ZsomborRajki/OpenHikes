@@ -203,7 +203,7 @@ nonisolated struct MapboxVectorTile: Sendable {
             case (3, .fixed64): value = .number(Double(bitPattern: try reader.fixed64()))
             case (4, .varint): value = .number(Double(Int64(bitPattern: try reader.varint())))
             case (5, .varint): value = .number(Double(try reader.varint()))
-            case (6, .varint): value = .number(Double(ProtobufReader.zigZag(try reader.varint())))
+            case (6, .varint): value = .number(Double(PackedVarint.zigZag(try reader.varint())))
             case (7, .varint): value = .bool(try reader.varint() != 0)
             default: try reader.skip(field.wireType)
             }
@@ -237,12 +237,6 @@ nonisolated struct ProtobufReader {
 
     /// A field key's low bits name its wire type, and the rest its number.
     private static let wireTypeBits: UInt64 = 3
-    /// Each byte of a varint carries seven bits, and says in its eighth
-    /// whether another follows.
-    private static let varintPayload: UInt8 = 0x7F
-    private static let varintContinues: UInt8 = 0x80
-    private static let varintBitsPerByte: UInt64 = 7
-    private static let maximumVarintBits: UInt64 = 64
 
     /// A reader over a nested message, sharing these bytes.
     func reader(for range: Range<Int>) -> Self {
@@ -257,17 +251,17 @@ nonisolated struct ProtobufReader {
         return (key >> Self.wireTypeBits, wireType)
     }
 
+    /// A varint, read by the squares' checked decoder: one that stops short
+    /// is truncated, and one whose groups spell a number past `UInt64.max`
+    /// is malformed, never read as the smaller number the shift would leave.
     mutating func varint() throws -> UInt64 {
-        var value: UInt64 = 0
-        var shift: UInt64 = 0
-        while position < end, shift < Self.maximumVarintBits {
-            let byte = bytes[position]
-            position += 1
-            value |= UInt64(byte & Self.varintPayload) << shift
-            if byte & Self.varintContinues == 0 { return value }
-            shift += Self.varintBitsPerByte
+        do {
+            return try PackedVarint.decode(bytes, at: &position, end: end)
+        } catch .truncated {
+            throw MapboxVectorTile.DecodingError.truncated
+        } catch .overflow {
+            throw MapboxVectorTile.DecodingError.malformed
         }
-        throw MapboxVectorTile.DecodingError.truncated
     }
 
     mutating func lengthDelimited() throws -> Range<Int> {
@@ -315,10 +309,6 @@ nonisolated struct ProtobufReader {
         case .lengthDelimited: _ = try lengthDelimited()
         case .fixed32: _ = try littleEndian(byteCount: 4)
         }
-    }
-
-    static func zigZag(_ value: UInt64) -> Int64 {
-        Int64(bitPattern: value >> 1) ^ -Int64(bitPattern: value & 1)
     }
 
     private mutating func littleEndian(byteCount: Int) throws -> UInt64 {

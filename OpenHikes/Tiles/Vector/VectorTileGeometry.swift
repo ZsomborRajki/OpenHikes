@@ -127,6 +127,6 @@ nonisolated struct VectorTileGeometry {
     }
 
     private static func zigZag(_ value: UInt32) -> Int {
-        Int(value >> 1) ^ -Int(value & 1)
+        Int(PackedVarint.zigZag(UInt64(value)))
     }
 }

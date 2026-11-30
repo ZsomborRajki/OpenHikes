@@ -108,6 +108,43 @@ nonisolated enum PackedVarint {
         bytes.append(UInt8(remaining))
         return bytes
     }
+
+    /// Why the bytes at a position are not an unsigned integer.
+    enum DecodeFailure: Error, Equatable {
+        /// The groups spell a number past `UInt64.max`, or go on past ten.
+        case overflow
+        /// The bytes stop while a group still says another follows.
+        case truncated
+    }
+
+    /// The unsigned integer at `position` in `bytes`, read no further than
+    /// `end`, with `position` moved past it.
+    ///
+    /// A 64-bit number has one bit left for the tenth group, and the shift
+    /// that puts a group in place drops the rest without a word: a number no
+    /// writer wrote would read as a smaller one, which every later check
+    /// passes. So a group with bits past the top is refused, as is an
+    /// eleventh. Both readers, ``PackedReader`` and the vector tiles'
+    /// protobuf reader, decode through here.
+    static func decode(_ bytes: [UInt8], at position: inout Int, end: Int) throws(DecodeFailure) -> UInt64 {
+        var value: UInt64 = 0
+        for index in 0..<maximumBytes {
+            guard position < end else { throw .truncated }
+            let byte = bytes[position]
+            position += 1
+            let payload = UInt64(byte) & payloadMask
+            let shift = UInt64(index * payloadBits)
+            guard payload <= UInt64.max >> shift else { throw .overflow }
+            value |= payload << shift
+            if byte & continuation == 0 { return value }
+        }
+        throw .overflow
+    }
+
+    /// A zigzag-encoded signed number: 0, 1, 2, 3 … are 0, −1, 1, −2 …
+    static func zigZag(_ value: UInt64) -> Int64 {
+        Int64(bitPattern: value >> 1) ^ -Int64(bitPattern: value & 1)
+    }
 }
 
 nonisolated struct PackedWriter {
@@ -171,26 +208,19 @@ nonisolated struct PackedReader {
     }
 
     /// An unsigned integer, refused when its groups spell a number past
-    /// `UInt64.max`. A 64-bit number has one bit left for the tenth group,
-    /// and the shift that puts the group in place drops the rest without a
-    /// word: a number no writer wrote would read as a smaller one, which
-    /// every later check passes.
+    /// `UInt64.max` (``PackedVarint/decode(_:at:end:)``).
     mutating func readVarint() throws -> UInt64 {
-        var value: UInt64 = 0
-        for index in 0..<PackedVarint.maximumBytes {
-            let byte = try readByte()
-            let payload = UInt64(byte) & PackedVarint.payloadMask
-            let shift = UInt64(index * PackedVarint.payloadBits)
-            guard payload <= UInt64.max >> shift else { throw PackedFileError.corrupt }
-            value |= payload << shift
-            if byte & PackedVarint.continuation == 0 { return value }
+        do {
+            return try PackedVarint.decode(bytes, at: &offset, end: bytes.count)
+        } catch .truncated {
+            throw PackedFileError.truncated
+        } catch .overflow {
+            throw PackedFileError.corrupt
         }
-        throw PackedFileError.corrupt
     }
 
     mutating func readStep() throws -> Int64 {
-        let zigzag = try readVarint()
-        return Int64(bitPattern: zigzag >> 1) ^ -Int64(bitPattern: zigzag & 1)
+        PackedVarint.zigZag(try readVarint())
     }
 
     /// A count of things that follow, each of which is at least one byte —
