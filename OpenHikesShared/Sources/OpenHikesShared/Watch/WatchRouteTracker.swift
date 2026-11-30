@@ -225,11 +225,7 @@ public struct WatchRouteTracker: Sendable, Equatable {
         // `Hike.distanceMeters`, which is measured from the route — but it
         // must not make every reading below collapse to zero, which is what
         // clamping to a zero total would do. The line's own length is what
-        // "as measured" means, and the scale is then 1. Either way it is
-        // never below 0, nor NaN, which the readings below rely on: they are
-        // clamped to `0...` it, and a range whose top is below its bottom
-        // traps. Each leg's distance is clamped to a number, so even a point
-        // that is not one adds 0 to `running` rather than NaN.
+        // "as measured" means, and the scale is then 1.
         totalDistanceMeters = package.totalDistanceMeters > 0
             ? package.totalDistanceMeters
             : running
@@ -261,7 +257,7 @@ public struct WatchRouteTracker: Sendable, Equatable {
             longitude: end.longitude
         )
         let along = lineDistances[leg] + (lineDistances[leg + 1] - lineDistances[leg]) * projection.fraction
-        return (along * scale).clamped(to: 0...totalDistanceMeters)
+        return min(max(along * scale, 0), totalDistanceMeters)
     }
 
     /// Whether this tracker has a line to match against at all.
@@ -311,13 +307,12 @@ public struct WatchRouteTracker: Sendable, Equatable {
         if isOnTrail, anchorLineDistance != nil || Self.isCourse(courseDegrees) {
             anchorLineDistance = match.lineDistance
         }
-        let alongTrail = (match.lineDistance * scale).clamped(to: 0...totalDistanceMeters)
+        let alongTrail = min(max(match.lineDistance * scale, 0), totalDistanceMeters)
         return Position(
             distanceAlongRouteMeters: alongTrail,
-            remainingMeters: max(0, totalDistanceMeters - alongTrail),
-            fractionComplete: totalDistanceMeters > 0
-                ? (alongTrail / totalDistanceMeters).clamped(to: 0...1)
-                : 0,
+            remainingMeters: RouteProgress.remaining(along: alongTrail, of: totalDistanceMeters),
+            // A position always carries a fraction: 0 on a trail of no length.
+            fractionComplete: RouteProgress.fraction(along: alongTrail, of: totalDistanceMeters) ?? 0,
             offRouteMeters: match.offRouteMeters,
             trailElevationMeters: match.elevationMeters,
             trailCoordinate: match.coordinate,

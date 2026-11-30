@@ -191,13 +191,17 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
     /// otherwise to the route's stored end.
     public var remainingDistanceMeters: Double? {
         guard let liveFix else { return nil }
-        return walk?.metersLeft ?? max(0, totalDistanceMeters - liveFix.distanceAlongRouteMeters)
+        return walk?.metersLeft ?? RouteProgress.remaining(
+            along: liveFix.distanceAlongRouteMeters,
+            of: totalDistanceMeters
+        )
     }
 
-    /// Fraction of the route completed so far, 0...1, if there's a live fix.
+    /// Fraction of the route completed so far, 0...1, if there's a live fix
+    /// and a route length to measure it against (``RouteProgress``).
     public var fractionComplete: Double? {
-        guard let liveFix, totalDistanceMeters > 0 else { return nil }
-        return (liveFix.distanceAlongRouteMeters / totalDistanceMeters).clamped(to: 0...1)
+        guard let liveFix else { return nil }
+        return RouteProgress.fraction(along: liveFix.distanceAlongRouteMeters, of: totalDistanceMeters)
     }
 
     /// The fraction the progress bar should draw: the walk's coverage while
