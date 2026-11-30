@@ -177,14 +177,3 @@ struct R2Signer: Sendable {
         bytes.map { String(format: "%02x", $0) }.joined()
     }
 }
-
-/// The SHA-256 of a whole file, read a few megabytes at a time.
-func sha256(of url: URL) throws -> String {
-    let handle = try FileHandle(forReadingFrom: url)
-    defer { try? handle.close() }
-    var hasher = SHA256()
-    while let chunk = try handle.read(upToCount: 8 * 1024 * 1024), !chunk.isEmpty {
-        hasher.update(data: chunk)
-    }
-    return R2Signer.hex(hasher.finalize())
-}

@@ -228,7 +228,7 @@ extension Tool {
                     role: role,
                     path: "countries/\(name)",
                     byteCount: Int64(written.bytes),
-                    sha256: try sha256(of: url),
+                    sha256: try OfflineCountryDigest.sha256(of: url),
                     minimumZoom: zooms.lowerBound,
                     maximumZoom: zooms.upperBound
                 )
