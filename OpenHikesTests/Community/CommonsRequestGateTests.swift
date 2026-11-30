@@ -4,7 +4,8 @@
 //
 //  One Commons Action API request at a time, from the whole app: a request
 //  waits for the one in flight, in the order they came; a failure lets the
-//  next one through; and two different Commons callers built on one gate
+//  next one through; a gate of two lets two through and queues the rest in
+//  order; and two different Commons callers built on one gate
 //  wait for each other. See ``CommonsRequestGate``.
 //
 
@@ -65,7 +66,7 @@ struct CommonsRequestGateTests {
     }
 
     @Test("a request waits for the one in flight, and they go in the order they came")
-    func requestsGoOneAtATime() async throws {
+    func requestsGoOneAtATime() async {
         let gate = CommonsRequestGate()
         let hold = Hold()
         let events = Events()
@@ -81,9 +82,47 @@ struct CommonsRequestGateTests {
         async let third: Void = gate.run { events.note("third") }
         await Self.waitUntil(gate, holds: 2)
         hold.release()
-        _ = try await (first, second, third)
+        _ = await (first, second, third)
 
         #expect(events.all == ["first starts", "first ends", "second", "third"])
+    }
+
+    @Test("a gate of two permits lets two requests through and queues the third, in order")
+    func twoPermitsAdmitTwo() async throws {
+        let gate = CommonsRequestGate(permits: 2)
+        let firstHold = Hold()
+        let secondHold = Hold()
+        let events = Events()
+
+        async let first: Void = gate.run {
+            events.note("first starts")
+            await firstHold.wait()
+            events.note("first ends")
+        }
+        async let second: Void = gate.run {
+            events.note("second starts")
+            await secondHold.wait()
+            events.note("second ends")
+        }
+        await settleDelegateHop(until: "both requests are out") { firstHold.isHolding && secondHold.isHolding }
+        #expect(await gate.waitingCount == 0)
+        async let third: Void = gate.run { events.note("third") }
+        await Self.waitUntil(gate, holds: 1)
+        async let fourth: Void = gate.run { events.note("fourth") }
+        await Self.waitUntil(gate, holds: 2)
+        #expect(!events.all.contains("third"), "the third waits while two are out")
+
+        secondHold.release()
+        _ = await (second, third, fourth)
+        #expect(!events.all.contains("first ends"), "the third and fourth went in the freed permit")
+        firstHold.release()
+        _ = await first
+
+        let all = events.all
+        let thirdAt = try #require(all.firstIndex(of: "third"))
+        let fourthAt = try #require(all.firstIndex(of: "fourth"))
+        #expect(thirdAt < fourthAt)
+        #expect(all.firstIndex(of: "second ends").map { $0 < thirdAt } == true)
     }
 
     @Test("a request that fails lets the next one through")
@@ -93,7 +132,7 @@ struct CommonsRequestGateTests {
         await #expect(throws: Refused.self) {
             try await gate.run { throw Refused() }
         }
-        #expect(try await gate.run { "answered" } == "answered")
+        #expect(await gate.run { "answered" } == "answered")
     }
 
     @Test("a saved copy downloaded again and an area's photographs wait for each other")

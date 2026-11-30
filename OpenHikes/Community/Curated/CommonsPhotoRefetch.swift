@@ -174,13 +174,14 @@ actor CommonsPhotoRefetch {
     /// Thumbnails on their way, so two views showing one picture fetch it
     /// once.
     private var downloading: [URL: Task<CommonsPictureAnswer, Never>] = [:]
-    /// How many thumbnails are coming down now, and who waits for a turn:
+    /// The turns thumbnails take to come down:
     /// ``WikimediaCommonsSource/parallelDownloads`` at a time, the limit a
     /// preview's downloads keep to on the same image servers. A strip flicked
     /// past a few dozen missing copies would otherwise ask for all of them
-    /// at once, because no download stops when its tile scrolls away.
-    private var downloadsUnderway = 0
-    private var downloadTurns: Deque<CheckedContinuation<Void, Never>> = []
+    /// at once, because no download stops when its tile scrolls away. The
+    /// image servers are not the Action API, so this is a gate of its own,
+    /// never ``gate``.
+    private let downloadTurns = CommonsRequestGate(permits: WikimediaCommonsSource.parallelDownloads)
 
     /// - Parameter gate: The app's own when `nil` and this reaches the
     ///   network, and one of its own for a suite's transport — see
@@ -214,7 +215,9 @@ actor CommonsPhotoRefetch {
 
     /// How many thumbnails are waiting for a turn to come down: what a suite
     /// waits on before it lets the ones coming down now arrive.
-    var downloadsWaitingForTurn: Int { downloadTurns.count }
+    var downloadsWaitingForTurn: Int {
+        get async { await downloadTurns.waitingCount }
+    }
 }
 
 // MARK: - The questions
@@ -333,22 +336,11 @@ private extension CommonsPhotoRefetch {
         return answer
     }
 
-    /// The thumbnail at `url`, once a turn is free — see ``downloadsUnderway``.
+    /// The thumbnail at `url`, once a turn is free — see ``downloadTurns``.
     func downloadInTurn(_ url: URL) async -> CommonsPictureAnswer {
-        if downloadsUnderway < WikimediaCommonsSource.parallelDownloads {
-            downloadsUnderway += 1
-        } else {
-            await withCheckedContinuation { downloadTurns.append($0) }
+        await downloadTurns.run { [transport] in
+            await Self.fetch(url, using: transport)
         }
-        let answer = await Self.fetch(url, using: transport)
-        // Handed straight to the next download waiting, so none can take a
-        // turn that one is owed.
-        if downloadTurns.isEmpty {
-            downloadsUnderway -= 1
-        } else {
-            downloadTurns.removeFirst().resume()
-        }
-        return answer
     }
 
     /// The bytes at `url`, if they are an image.
