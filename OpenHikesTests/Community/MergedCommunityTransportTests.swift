@@ -448,6 +448,24 @@ extension MergedCommunityTransportTests {
         }
     }
 
+    /// A search a newer one superseded is cancelled in both halves, and the
+    /// published half's cancellation is not an outage. Mapped, it became
+    /// `.unavailable`, and with nothing else to show the merge threw that, so
+    /// a browser whose task was still current drew *These are the hikes from
+    /// the last search that worked* over a search nobody failed.
+    @Test("a cancelled published half with nothing beside it throws a cancellation, not an outage")
+    func aCancelledPublishedHalfStaysACancellation() async {
+        let merged = Self.merged()
+        merged.cloudKit.listingsCancelled = true
+
+        await #expect(throws: CancellationError.self) {
+            try await Self.nearby(merged)
+        }
+        await #expect(throws: CancellationError.self) {
+            try await merged.transport.listings(matching: "Wimbach", limit: Self.page, excluding: [])
+        }
+    }
+
     /// The case an over-eager version of the rule above would break: two
     /// halves that both succeeded and both had nothing is a real answer
     /// meaning *nowhere near there*, and drawing a failure over it would tell

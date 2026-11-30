@@ -165,7 +165,7 @@ final class CommunityCommonsPhotos {
             do {
                 found = try await source.photos(in: area, avoiding: [], downloadingInto: target)
             } catch {
-                if !(error is CancellationError) {
+                if !RequestCancellation.covers(error) {
                     Self.logger.info(
                         "An area's photo search found nothing: \(error.localizedDescription, privacy: .public)"
                     )
