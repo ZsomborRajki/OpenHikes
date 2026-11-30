@@ -100,7 +100,7 @@ struct PMTilesArchiveUnpackTests {
             let unpack = HeldTileUnpack(holding: Array("held".utf8))
             let archive = try PMTilesArchive(contentsOf: url, unpackingTilesWith: unpack.unpacked)
 
-            let heldRead = Task.detached { try archive.tile(z: 0, x: 0, y: 0) }
+            let heldRead = Task { try await Self.readOnAThreadOfItsOwn(archive) }
             await settleDelegateHop(until: "the first read to reach its unpack") { unpack.hasEntered }
 
             let beside = try await Self.askBeside(archive)
@@ -110,6 +110,20 @@ struct PMTilesArchiveUnpackTests {
             #expect(beside.tile == Data("beside".utf8))
             #expect(try await heldRead.value == Data("held".utf8))
             #expect(!unpack.outlastedItsHold, "the read beside it waited until the held unpack gave up its hold")
+        }
+    }
+
+    /// The held tile, read on a thread of its own rather than one of Swift's
+    /// cooperative threads. The read parks in its unpack until the suite lets
+    /// it through, and parked on the pool it could take the only thread left
+    /// to ask the question beside it, which would then wait out the hold with
+    /// the archive's lock free, and fail as a lock held through the unpack
+    /// does.
+    nonisolated private static func readOnAThreadOfItsOwn(_ archive: PMTilesArchive) async throws -> Data? {
+        try await withCheckedThrowingContinuation { continuation in
+            Thread.detachNewThread {
+                continuation.resume(with: Result { try archive.tile(z: 0, x: 0, y: 0) })
+            }
         }
     }
 
