@@ -238,29 +238,35 @@ struct SelectedLineStoreWatchTests {
         let changes = RemoteChangeLog()
         changes.start()
         defer { changes.stop() }
+        let hikesStore = try #require(stage.hike.persistentModelID.storeIdentifier)
+        let hikesHandled = stage.watch.handledChanges(of: hikesStore)
 
         // A device-local field: its row lives in the unmirrored store, which
         // this save creates.
         stage.hike.autoSavedTileKeys = ["osm/1/0/0"]
         try stage.container.mainContext.save()
         let localStore = try #require(stage.hike.localState?.persistentModelID.storeIdentifier)
-        let hikesStore = try #require(stage.hike.persistentModelID.storeIdentifier)
         #expect(localStore != hikesStore, "precondition: two stores")
         await settleDelegateHop(until: "the local store's change is delivered") { changes.posted(localStore) }
-        // A change that got past the filter would hop here behind the post,
-        // and a check it started would leave the watch unsettled.
-        await settleDelegateHop(until: "the watch to stand settled with no check of its own") {
-            stage.watch.isSettled && stage.watch.completedChecks == stage.checked
+        // The watch's own word that it is done with each of them, dropped or
+        // delivered: another observer of the same post can hear it first,
+        // while the watch's observer is still to run on the posting thread.
+        // The local store is written for the first time here, so every change
+        // of it the watch has handled is one the log heard.
+        await settleDelegateHop(until: "the watch has handled the local store's change") {
+            stage.watch.handledChanges(of: localStore) >= changes.postCount(localStore)
         }
+        #expect(stage.watch.isSettled && stage.watch.completedChecks == stage.checked, "no check of its own")
         #expect(stage.watch.deliveredChanges == 0, "dropped on the thread that posted it")
 
         // And the followed hike's own store, once it is not followed.
         stage.watch.stopFollowing()
         try await Self.saveElsewhere(stage.hike.id, in: stage.container) { $0.replaceRoute(with: moved) }
         await settleDelegateHop(until: "the hike store's change is delivered") { changes.posted(hikesStore) }
-        await settleDelegateHop(until: "the watch to stand settled with no check of its own") {
-            stage.watch.isSettled && stage.watch.completedChecks == stage.checked
+        await settleDelegateHop(until: "the watch has handled every change of the hike store") {
+            stage.watch.handledChanges(of: hikesStore) - hikesHandled >= changes.postCount(hikesStore)
         }
+        #expect(stage.watch.isSettled && stage.watch.completedChecks == stage.checked, "no check of its own")
         #expect(stage.watch.deliveredChanges == 0)
         #expect(stage.looks.count == 0)
     }
@@ -490,6 +496,8 @@ final class RemoteChangeLog {
         func append(_ id: String) { ids.withLock { $0.append(id) } }
 
         func contains(_ id: String) -> Bool { ids.withLock { $0.contains(id) } }
+
+        func count(_ id: String) -> Int { ids.withLock { $0.count { $0 == id } } }
     }
 
     private let stores = Stores()
@@ -512,6 +520,9 @@ final class RemoteChangeLog {
     }
 
     func posted(_ store: String) -> Bool { stores.contains(store) }
+
+    /// How many remote changes of `store` were posted since ``start()``.
+    func postCount(_ store: String) -> Int { stores.count(store) }
 
     /// Saves `context`, and waits until the remote change that save posts
     /// for `hike`'s store has been delivered. The store posts a main
