@@ -231,15 +231,8 @@ nonisolated extension TileCache {
         assertOffMainThread(
             "reclaimableDurableBytes enumerates the durable tile directory — call it off the main thread"
         )
-        let scope = Self.providerIDs(sharingCeilingWith: providerID)
-        let protectedNames = Set(protectedKeys.map(diskName(for:)))
-        var total: Int64 = 0
-        for file in allTileFiles(in: durableDirectory)
-        where Self.providerID(forDiskName: file.lastPathComponent).map(scope.contains) == true
-            && !protectedNames.contains(file.lastPathComponent) {
-            total += fileSize(file)
-        }
-        return total
+        return reclaimCandidates(forProviderID: providerID, protecting: protectedKeys)
+            .reduce(Int64(0)) { $0 + $1.size }
     }
 
     /// Frees at least `byteCount` of the durable tiles under `providerID`'s
@@ -272,43 +265,14 @@ nonisolated extension TileCache {
             "reclaimDurableBytes stats and deletes tile files synchronously — call it off the main thread"
         )
         guard byteCount > 0 else { return 0 }
-        let scope = Self.providerIDs(sharingCeilingWith: providerID)
-        let protectedNames = Set(protectedKeys.map(diskName(for:)))
-
-        var candidates: [(url: URL, size: Int64, modified: Date)] = []
-        for file in allTileFiles(in: durableDirectory)
-        where Self.providerID(forDiskName: file.lastPathComponent).map(scope.contains) == true
-            && !protectedNames.contains(file.lastPathComponent) {
-            let values = try? file.resourceValues(
-                forKeys: [.fileSizeKey, .contentModificationDateKey]
-            )
-            candidates.append((
-                file,
-                Int64(values?.fileSize ?? 0),
-                values?.contentModificationDate ?? .distantPast
-            ))
-        }
-
-        var freed: Int64 = 0
-        for tile in candidates.sorted(by: { $0.modified < $1.modified }) {
-            guard freed < byteCount else { break }
-            // A reclaim runs while the map is being browsed, which is the
-            // case ``removeTileInvalidatingToken(at:operation:)`` is shaped
-            // around.
-            let removed = removeTileInvalidatingToken(
-                at: tile.url,
-                operation: "reclaim durable tile for a confirmed download"
-            )
-            guard removed else { continue }
-            freed += tile.size
-        }
-
-        if let quota = Self.durableQuota(forProviderID: providerID) {
-            durableQuotaBytes.withLock { bytes in
-                guard let current = bytes[quota.id] else { return }
-                bytes[quota.id] = max(0, current - freed)
-            }
-        }
+        // A reclaim runs while the map is being browsed, which is the case
+        // ``removeTileInvalidatingToken(at:operation:)`` is shaped around.
+        let freed = removeOldestFirst(
+            reclaimCandidates(forProviderID: providerID, protecting: protectedKeys),
+            freeing: byteCount,
+            operation: "reclaim durable tile for a confirmed download"
+        )
+        adjustDurableBytes(forProviderID: providerID, by: -freed)
         return freed
     }
 
@@ -404,18 +368,10 @@ nonisolated extension TileCache {
     /// Deletes the oldest durable tiles under `quota` until its total is under
     /// `limit` with headroom. No-op when it already is.
     private func trimDurableTiles(for quota: DurableTileQuota, limit: Int64) -> Int64 {
-        var tiles: [(url: URL, size: Int64, modified: Date)] = []
-        var total: Int64 = 0
-
-        for file in allTileFiles(in: durableDirectory)
-        where Self.diskName(file.lastPathComponent, countsAgainst: quota) {
-            let values = try? file.resourceValues(
-                forKeys: [.fileSizeKey, .contentModificationDateKey]
-            )
-            let size = Int64(values?.fileSize ?? 0)
-            tiles.append((file, size, values?.contentModificationDate ?? .distantPast))
-            total += size
+        let tiles = agedTileFiles(in: [durableDirectory]) { name in
+            Self.diskName(name, countsAgainst: quota)
         }
+        let total = tiles.reduce(Int64(0)) { $0 + $1.size }
 
         guard total > limit else {
             // Nothing to do, but the walk above is the same one the lazy
@@ -430,21 +386,15 @@ nonisolated extension TileCache {
             return 0
         }
 
+        // This one runs at launch, alongside the first draw pass's fetches, so
+        // the per-row bump ``removeTileInvalidatingToken(at:operation:)``
+        // makes matters here for the same reason it does during browsing.
         let target = Int64(Double(limit) * Self.durableTrimTargetFraction)
-        var freed: Int64 = 0
-        for tile in tiles.sorted(by: { $0.modified < $1.modified }) {
-            guard total - freed > target else { break }
-            // This one runs at launch, alongside the first draw pass's
-            // fetches, so the per-row bump
-            // ``removeTileInvalidatingToken(at:operation:)`` makes matters
-            // here for the same reason it does during browsing.
-            let removed = removeTileInvalidatingToken(
-                at: tile.url,
-                operation: "trim durable tile over license limit"
-            )
-            guard removed else { continue }
-            freed += tile.size
-        }
+        let freed = removeOldestFirst(
+            tiles,
+            freeing: total - target,
+            operation: "trim durable tile over license limit"
+        )
 
         // Apply the trim as a relative delta, matching
         // ``reclaimDurableBytes(forProviderID:protecting:byteCount:)``: a tile

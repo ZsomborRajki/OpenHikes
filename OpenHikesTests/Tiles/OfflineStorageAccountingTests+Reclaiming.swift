@@ -101,6 +101,41 @@ extension StorageAccountingTests {
         #expect(controller.isSaving(for: second), "and the hike selected by then is saved for once it is done")
     }
 
+    /// What a download over the ceiling is told it can free is what the
+    /// reclaim then frees. The two read one walk, so a scope fixed in one is
+    /// fixed in both; asked for everything, the reclaim takes exactly the
+    /// tiles the prediction counted: both Stadia styles, never the download's
+    /// own and never another provider's.
+    @Test("a reclaim asked for everything frees exactly what was predicted")
+    func reclaimFreesWhatWasPredicted() async throws {
+        let outdoors = TileProvider.stadiaOutdoors.id
+        let terrain = TileProvider.stamenTerrain.id
+        let other = TileProvider.openStreetMap.id
+        let protected = "\(outdoors)/14/8100/5000@2x"
+        let candidates = [
+            "\(outdoors)/14/8101/5000@2x",
+            "\(outdoors)/14/8102/5000@2x",
+            "\(terrain)/14/8103/5000@2x",
+        ]
+        let elsewhere = "\(other)/14/8104/5000@2x"
+        for key in candidates + [protected, elsewhere] { try sandbox.save(key: key) }
+        try sandbox.age(key: candidates[0], byDays: 30)
+
+        let cache = sandbox.cache
+        let predicted = await offMain {
+            cache.reclaimableDurableBytes(forProviderID: terrain, protecting: [protected])
+        }
+        let freed = await offMain {
+            cache.reclaimDurableBytes(forProviderID: terrain, protecting: [protected], byteCount: .max)
+        }
+
+        #expect(predicted == TileStore.tileByteCount * Int64(candidates.count))
+        #expect(freed == predicted, "the reclaim frees what its prediction promised")
+        #expect(candidates.allSatisfy { !sandbox.isSaved($0) })
+        #expect(sandbox.isSaved(protected), "the download being made is never taken")
+        #expect(sandbox.isSaved(elsewhere), "nor another license's tiles")
+    }
+
     // MARK: - Bounding the cache
 
     /// The map cache is the one thing here that grows without anyone asking:
