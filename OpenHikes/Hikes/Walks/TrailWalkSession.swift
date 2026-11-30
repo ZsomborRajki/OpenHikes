@@ -431,7 +431,26 @@ final class TrailWalkSession {
             && !hike.belongsToActiveRecording(currentHikeID: activeRecordingHikeID())
     }
 
+    /// Makes `walk` this session's walk and takes it up: what
+    /// ``restore(_:hike:)`` sets, then the reminder its phase asks for and
+    /// the news that a walk is on.
     private func adopt(_ walk: TrailWalkRecord, hike: Hike) {
+        restore(walk, hike: hike)
+        // A walk adopted from the sidecar was paused on a previous launch as
+        // often as it was started on this one, and the pause a background
+        // relaunch inherits is exactly the one a hiker forgets: the phone has
+        // been in a pocket since.
+        updateReminder(for: walk)
+        walkDidStart()
+    }
+
+    /// Makes `walk` this session's walk and nothing more, for a walk about to
+    /// be closed: the launch's abandoned one is restored only so that
+    /// ``finish(reason:at:)`` has a record and a hike to close. Taking it up
+    /// would arm a paused walk's reminder, and with it a permission prompt
+    /// that runs after the walk is closed, and would tell the recorder to let
+    /// go of a walk that never starts.
+    private func restore(_ walk: TrailWalkRecord, hike: Hike) {
         // A record from before revisions were kept is taken to be along the
         // line it finds, which is the best evidence there is. Stamped in
         // memory; the next write carries it. One that names its line keeps
@@ -446,12 +465,6 @@ final class TrailWalkSession {
         phase = walk.phase
         coveredFraction = walk.coveredFraction
         metersLeft = Self.metersLeft(of: walk)
-        // A walk adopted from the sidecar was paused on a previous launch as
-        // often as it was started on this one, and the pause a background
-        // relaunch inherits is exactly the one a hiker forgets: the phone has
-        // been in a pocket since.
-        updateReminder(for: walk)
-        walkDidStart()
     }
 
     // MARK: Pause and resume
@@ -666,7 +679,7 @@ final class TrailWalkSession {
                 clearOrphanedWalk(on: state)
                 return
             }
-            adopt(stale, hike: hike)
+            restore(stale, hike: hike)
             finish(reason: .abandoned, at: now)
         case let .resume(state, open):
             guard let hike = fetchHike(open.hikeID) else {
