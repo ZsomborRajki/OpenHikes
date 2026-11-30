@@ -26,9 +26,12 @@ extension OpenHikesModel {
         let routing: OverpassTrailGraphProvider
     }
 
+    /// The recorder's trail graph and the maker's, reading one library of
+    /// squares.
     ///
     /// Two providers, and still one address to Overpass, so a `429` either
-    /// earns stops both: they share its deadline (``OverpassRetryDeadline``).
+    /// provider earns stops both: they share its deadline
+    /// (``OverpassRetryDeadline``).
     static func makeTrailGraphProviders() -> TrailGraphProviders {
         let retryDeadline = OverpassRetryDeadline()
         // One library, so a region both ask for is one request.
