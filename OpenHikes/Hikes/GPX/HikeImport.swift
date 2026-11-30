@@ -371,8 +371,10 @@ enum HikeImport {
         }
         // Policy rather than a parse failure, which is why the parser hands
         // such a track back and the import is what refuses it. See
-        // ``GPXImport/ImportFailure/tooShort``. In a file of several, a
-        // one-point track is left out and the others go on.
+        // ``GPXImport/ImportFailure/tooShort``. The parse already leaves out
+        // a one-point track beside one with a line, before it chooses
+        // between a lone track and a split, so what is left here is a file
+        // whose every track is a single point.
         contents.tracks.removeAll { $0.points.count < 2 }
         guard !contents.tracks.isEmpty else { throw .file(.tooShort) }
         return contents

@@ -260,23 +260,33 @@ nonisolated enum GPXImport {
         // Grouped on the segments that survived, so a `<trk>` holding only
         // unprojectable points — or none at all, which plenty of exporters
         // leave behind — neither becomes a hike nor stops the others.
-        let containers = usable.chunked(on: \.container)
+        let grouped: [(container: Int, segments: [[Point]])] = usable.chunked(on: \.container)
+            .map { container, segments in (container, segments.map(\.points)) }
+        // The file's shape is decided on the tracks that will be kept: a
+        // `<trk>` of fewer than two points is left out whenever another has
+        // a line. The import refuses such a track anyway (``HikeImport``),
+        // but only after this choice between a lone track and a split.
+        // Counted here, a stray one-point track beside a real one, which
+        // some devices write, made the file a split: its waypoints off the
+        // line were dropped as on no track, and with one track left the
+        // chooser that says so was never shown, so they vanished unannounced
+        // along with the file's `<metadata>` words (#1775). A file whose
+        // every track is a single point keeps them all, so the import still
+        // refuses it as too short.
+        let isLine = { (segments: [[Point]]) in segments.reduce(0) { $0 + $1.count } >= 2 }
+        let containers = grouped.contains { isLine($0.segments) } ? grouped.filter { isLine($0.segments) } : grouped
         guard containers.count <= limits.maximumTrackCount else { throw .tooLarge }
         guard containers.count > 1 else {
-            let segments = usable.map(\.points)
+            let only = containers[0]
             let track = singleTrack(
                 from: document,
-                words: words.of(usable[0].container),
-                segments: segments,
+                words: words.of(only.container),
+                segments: only.segments,
                 hasGeometryOfItsOwn: hasGeometryOfItsOwn
             )
             return Contents(tracks: [track])
         }
-        return splitTracks(
-            from: document,
-            words: words,
-            containers: containers.map { container, segments in (container, segments.map(\.points)) }
-        )
+        return splitTracks(from: document, words: words, containers: containers)
     }
 
     /// The one hike a single-track file becomes: the file's own name, notes
