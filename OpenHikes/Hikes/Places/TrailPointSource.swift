@@ -115,7 +115,7 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
     /// `nil` for a source that has none, which is every suite's unless it
     /// passes one, and then every search is Overpass's as it always was. The
     /// composition root hands the real one over: see
-    /// ``OpenHikesModel/makeTrailPointSource()``.
+    /// ``OpenHikesModel/makeTrailPointSource(squares:)``.
     private let squares: PlaceSquareLibrary?
 
     /// - Parameters:

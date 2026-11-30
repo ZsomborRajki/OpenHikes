@@ -229,16 +229,19 @@ extension OpenHikesModel {
         defaults: UserDefaults
     ) -> TrailDraftController {
         let directions = Self.makeDirectionsRouters()
+        // One places library for the search and the stops' ground: see
+        // ``makeMakerPlaceSquares()``.
+        let placeSquares = Self.makeMakerPlaceSquares()
         return TrailDraftController(
             store: TrailDraftStore(context: container.mainContext),
             router: trailGraphProvider.map { provider in
                 OverpassTrailLegRouter(provider: provider, fallback: directions[.walking])
             },
             graph: trailGraphProvider,
-            placeSource: Self.makeTrailPointSource(),
+            placeSource: Self.makeTrailPointSource(squares: placeSquares),
             elevationSource: Self.makeTrailElevationSource(),
             naming: Self.makeTrailStopNaming(),
-            ground: Self.makeTrailStopGround(graph: trailGraphProvider),
+            ground: Self.makeTrailStopGround(graph: trailGraphProvider, places: placeSquares),
             travelRouters: directions,
             // The model's own defaults, so a UI-testing launch keeps its
             // recents in the scratch domain rather than the developer's.
@@ -290,7 +293,7 @@ extension OpenHikesModel {
     /// must not ask.
     ///
     /// The elevation squares on the tile server (``ElevationSquareLibrary``),
-    /// behind the guard ``makeTrailPointSource()`` makes, because no suite
+    /// behind the guard ``makeTrailPointSource(squares:)`` makes, because no suite
     /// reaches the tile server (*The trail squares* in the repository
     /// instructions).
     ///

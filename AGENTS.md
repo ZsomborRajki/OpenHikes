@@ -1565,7 +1565,7 @@ packed and read on the same terms.
   `OPERATIONS.md`.
 - **No suite reaches any of the squares.** Each set's source is `nil` under
   `isRunningTests`: `makeCommunityTransport()`,
-  `HikingRouteSquares.forThisLaunch()`, `makeTrailPointSource()`,
+  `HikingRouteSquares.forThisLaunch()`, `makeTrailPointSource(squares:)`,
   `TrailGraphSquareLibrary.forThisLaunch()` and
   `makeTrailElevationSource()`.
 
