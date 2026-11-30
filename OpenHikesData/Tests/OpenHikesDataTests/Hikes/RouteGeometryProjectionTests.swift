@@ -89,6 +89,28 @@ struct RouteGeometryProjectionTests {
         }
     }
 
+    /// A bearing is a compass bearing, `0..<360`, whichever way it is read:
+    /// due west is 270°, never −90°, so a segment's bearing and one between
+    /// two points can be compared directly (#1845).
+    @Test("a segment running due west, seen from the far side, bears 270°")
+    func dueWestBearsTwoSeventy() {
+        let west = CLLocationCoordinate2D(latitude: 0, longitude: 179.9)
+        let east = CLLocationCoordinate2D(latitude: 0, longitude: -179.9)
+        for fix in [
+            CLLocationCoordinate2D(latitude: 0, longitude: 180),
+            CLLocationCoordinate2D(latitude: 0, longitude: 0),
+        ] {
+            let projection = RouteGeometry.project(fix, onSegmentFrom: east, to: west)
+
+            #expect(
+                projection.bearingDegrees.isApproximatelyEqual(to: 270, absoluteTolerance: 1e-6),
+                "seen from \(fix.longitude)°"
+            )
+        }
+        #expect(RouteGeometry.bearing(from: east, to: west).isApproximatelyEqual(to: 270, absoluteTolerance: 1e-6))
+        #expect(RouteGeometry.bearing(from: west, to: east).isApproximatelyEqual(to: 90, absoluteTolerance: 1e-6))
+    }
+
     /// What the projection is for: the whole-route search that following a
     /// trail starts from, which must not put a hiker half a world away on it.
     @Test("a trail across the antimeridian does not match a fix at Greenwich")
