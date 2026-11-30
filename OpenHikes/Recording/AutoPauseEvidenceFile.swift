@@ -13,20 +13,39 @@
 //  app's container can be downloaded from Xcode's Devices window; nothing
 //  sends it anywhere, and a release build has none.
 //
+//  The file is opened at the first record and kept open until the process
+//  ends, because a record comes with every fix for the whole of a walk, and
+//  opening, seeking and closing for each one was four file-system calls
+//  where one write does. Each launch that records starts a file of its own,
+//  so a launch keeps only the newest few before it (`keptEarlierFiles`): a
+//  development phone carried for a season would otherwise keep every walk's,
+//  in its backups too.
+//
 
 #if DEBUG
 import Foundation
 import OpenHikesShared
 import os
+import Synchronization
 
 nonisolated final class AutoPauseEvidenceFile: Sendable {
     private static let logger = Logger(subsystem: "OpenHikes", category: "AutoPauseEvidence")
     private static let directoryName = "AutoPauseEvidence"
+    private static let namePrefix = "evidence-"
+    private static let nameSuffix = ".csv"
+    /// How many earlier launches' files a launch leaves in place. Enough for
+    /// the last few walks to be downloaded after the fact, and few enough
+    /// that a season of them never piles up.
+    static let keptEarlierFiles = 4
 
-    private let url: URL
+    let url: URL
     /// Appends in the order the records were handed over, off the main
     /// thread: the recorder calls from its fix path.
     private let queue = SerialAsyncQueue()
+    /// The file, open from the first record until the process ends. Touched
+    /// only by operations on ``queue``, which run one at a time; the lock is
+    /// what lets a `Sendable` class hold it.
+    private let handle = Mutex<FileHandle?>(nil)
 
     /// One file a launch, named for when the launch began. `nil` when the
     /// directory cannot be made, which costs a debug build its evidence and
@@ -46,27 +65,76 @@ nonisolated final class AutoPauseEvidenceFile: Sendable {
             return nil
         }
         let name = Int(now.timeIntervalSince1970)
-        url = directory.appendingPathComponent("evidence-\(name).csv")
+        let file = directory.appendingPathComponent("\(Self.namePrefix)\(name)\(Self.nameSuffix)")
+        url = file
+        // First on the queue, so it is done before this launch's file exists
+        // and never counts it among the earlier ones; off the main thread,
+        // because it lists a directory.
+        queue.enqueue {
+            Self.pruneEarlierFiles(in: directory, keeping: file)
+        }
     }
 
     func append(_ record: AutoPauseEvidence.Record) {
         let line = AutoPauseEvidence.line(for: record) + "\n"
-        let file = url
-        queue.enqueue {
-            do {
-                if !FileManager.default.fileExists(atPath: file.path) {
-                    try Data().write(to: file)
-                }
-                let handle = try FileHandle(forWritingTo: file)
-                defer { try? handle.close() }
-                try handle.seekToEnd()
-                try handle.write(contentsOf: Data(line.utf8))
-            } catch {
-                Self.logger.error(
-                    "Auto-pause evidence could not be written: \(error.localizedDescription, privacy: .public)"
-                )
-            }
+        queue.enqueue { [self] in
+            write(Data(line.utf8))
         }
+    }
+
+    /// Waits until every record handed over so far is written.
+    func flush() async {
+        await queue.drain()
+    }
+
+    private func write(_ data: Data) {
+        do {
+            let target = try handle.withLock { held in
+                if let held { return held }
+                let opened = try Self.openForAppending(url)
+                held = opened
+                return opened
+            }
+            try target.write(contentsOf: data)
+        } catch {
+            Self.logger.error(
+                "Auto-pause evidence could not be written: \(error.localizedDescription, privacy: .public)"
+            )
+        }
+    }
+
+    private static func openForAppending(_ file: URL) throws -> FileHandle {
+        if !FileManager.default.fileExists(atPath: file.path) {
+            try Data().write(to: file)
+        }
+        let opened = try FileHandle(forWritingTo: file)
+        try opened.seekToEnd()
+        return opened
+    }
+
+    /// Deletes every evidence file but the newest ``keptEarlierFiles``, by
+    /// the launch time in its name, leaving `current` alone.
+    private static func pruneEarlierFiles(in directory: URL, keeping current: URL) {
+        let names: [String]
+        do {
+            names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        } catch {
+            return
+        }
+        let earlier = names
+            .filter { $0 != current.lastPathComponent }
+            .compactMap { name in launchTime(ofFileNamed: name).map { (name: name, time: $0) } }
+            .sorted { $0.time > $1.time }
+        for old in earlier.dropFirst(keptEarlierFiles) {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(old.name))
+        }
+    }
+
+    /// The seconds an evidence file is named for, or `nil` for a file that
+    /// is not one, which is left alone.
+    private static func launchTime(ofFileNamed name: String) -> Int? {
+        guard name.hasPrefix(namePrefix), name.hasSuffix(nameSuffix) else { return nil }
+        return Int(name.dropFirst(namePrefix.count).dropLast(nameSuffix.count))
     }
 }
 #endif
