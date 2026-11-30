@@ -255,22 +255,19 @@ nonisolated extension MergedCommunityTransport {
         // request's own when it asked about nothing else, because an empty
         // answer would read as *these pins have no line* and
         // ``CommunityBrowser`` would not ask about them again; and logged
-        // beside the published lines when there are some to draw.
+        // beside the published lines when there are some to draw. *Some* is
+        // known only once the published half has answered: a hike shared
+        // before outlines were can answer with no line at all, and then the
+        // refusal is still the request's.
         var outlines: [String: [RouteCoordinate]] = [:]
         let drawable = curatedListings.filter { $0.drawnDistanceMeters != nil }
         var trails: [Int64: CuratedTrail] = [:]
-        var curatedFailed = false
+        var curatedFailure: (any Error)?
         do {
             trails = try await curated.trails(of: drawable.compactMap(\.relationID))
         } catch {
-            curatedFailed = true
             guard !publishedListings.isEmpty else { throw error }
-            Self.logger.error(
-                """
-                Curated outlines unavailable, drawing the published lines: \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
+            curatedFailure = error
         }
         for listing in drawable {
             guard let relationID = listing.relationID,
@@ -293,11 +290,20 @@ nonisolated extension MergedCommunityTransport {
             // arrived. A request that asked only about published hikes has
             // nothing left, and there the failure is the request's — as it is
             // when the curated lookup failed too.
-            guard !curatedListings.isEmpty, !curatedFailed else { throw error }
+            guard !curatedListings.isEmpty, curatedFailure == nil else { throw error }
             Self.logger.error(
                 """
                 Published outlines unavailable, drawing \(outlines.count, privacy: .public) \
                 curated lines: \(error.localizedDescription, privacy: .public)
+                """
+            )
+        }
+        if let curatedFailure {
+            guard !outlines.isEmpty else { throw curatedFailure }
+            Self.logger.error(
+                """
+                Curated outlines unavailable, drawing \(outlines.count, privacy: .public) \
+                published lines: \(curatedFailure.localizedDescription, privacy: .public)
                 """
             )
         }

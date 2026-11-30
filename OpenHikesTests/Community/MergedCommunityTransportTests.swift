@@ -741,6 +741,24 @@ extension MergedCommunityTransportTests {
         #expect(Set(outlines.keys) == ["listing-a"])
     }
 
+    /// A published hike shared before outlines were answers with no line, so a
+    /// published half that succeeded can still leave nothing to draw, and then
+    /// the curated refusal is the request's, or the browser would keep the
+    /// refused pins as answered.
+    @Test("a refused curated lookup fails a request whose published half drew nothing")
+    func aRefusedCuratedLookupFailsWhenThePublishedHalfDrewNothing() async throws {
+        let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
+        let publishedListing = Self.published("listing-a", metersNorth: Offset.nearest)
+        let curatedListing = CommunityListing(curated: trail, editedAt: .now)
+        let merged = Self.merged(published: [publishedListing], curated: [trail])
+        merged.overpass.lookupError = TrailGraphProviderError.rateLimited(retryAfter: 60)
+        merged.cloudKit.outlinesResult = .success([:])
+
+        await #expect(throws: TrailGraphProviderError.rateLimited(retryAfter: 60)) {
+            try await merged.transport.outlines(for: [publishedListing, curatedListing])
+        }
+    }
+
     /// Both halves failing leaves nothing to be partial about, so the request
     /// fails rather than answering an empty dictionary that reads as no lines.
     @Test("both halves failing fails the request")
