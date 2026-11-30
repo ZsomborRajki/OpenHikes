@@ -197,58 +197,30 @@ nonisolated extension TileCache {
             "trimCache(claimedBy:) stats and deletes tile files synchronously — call it off the main thread"
         )
         let claimedNames = Set(keys.map(diskName(for:)))
-
-        var unclaimed: [(url: URL, size: Int64, modified: Date)] = []
-        var total: Int64 = 0
-        var freed: Int64 = 0
-        for file in allTileFiles(in: directory) + allTileFiles(in: durableDirectory)
-        where !claimedNames.contains(file.lastPathComponent) {
-            let values: URLResourceValues?
-            do {
-                values = try file.resourceValues(
-                    forKeys: [
-                        .fileSizeKey,
-                        .contentModificationDateKey,
-                    ]
-                )
-            } catch {
-                logFileError(
-                    error,
-                    operation: "read tile metadata",
-                    url: file
-                )
-                values = nil
-            }
-            let size = Int64(values?.fileSize ?? 0)
-            unclaimed.append((file, size, values?.contentModificationDate ?? .distantPast))
-            total += size
+        let unclaimed = agedTileFiles(in: [directory, durableDirectory]) { name in
+            !claimedNames.contains(name)
         }
+        let total = unclaimed.reduce(Int64(0)) { $0 + $1.size }
 
         guard total > limit else { return 0 }
 
         // Disk only, for the same reason as `removeExpiredTiles()`: this also
         // runs at launch, and dropping the memory tier would throw away the
         // tiles currently on screen to reclaim space on disk they aren't using.
-        // A trimmed tile still in memory draws until it's evicted normally,
-        // which is strictly better than refetching it from the provider.
+        //
+        // Reaching the interleaving
+        // ``removeTileInvalidatingToken(at:operation:)`` forbids through
+        // *this* path needs a tile promoted after the claim snapshot to sort
+        // early in an oldest-first order it cannot — a promoted tile keeps its
+        // fetch-time mtime — so the safety here was already arithmetic. The
+        // lock is what makes it an invariant instead, and what keeps
+        // `trimTargetFraction` a tunable rather than a load-bearing one.
         let target = Int64(Double(limit) * Self.trimTargetFraction)
-        for tile in unclaimed.sorted(by: { $0.modified < $1.modified }) {
-            guard total - freed > target else { break }
-            // Reaching the interleaving
-            // ``removeTileInvalidatingToken(at:operation:)`` forbids through
-            // *this* path needs a tile promoted after the claim snapshot to
-            // sort early in an oldest-first order it cannot — a promoted tile
-            // keeps its fetch-time mtime — so the safety here was already
-            // arithmetic. The lock is what makes it an invariant instead, and
-            // what keeps `trimTargetFraction` a tunable rather than a
-            // load-bearing one.
-            let removed = removeTileInvalidatingToken(
-                at: tile.url,
-                operation: "trim cached tile"
-            )
-            guard removed else { continue }
-            freed += tile.size
-        }
+        let freed = removeOldestFirst(
+            unclaimed,
+            freeing: total - target,
+            operation: "trim cached tile"
+        )
         #if DEBUG
         let freedStr = "Trimmed \(freed) bytes unclaimed (was \(total))"
         Self.logger.debug("\(freedStr, privacy: .public)")
