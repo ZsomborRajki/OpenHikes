@@ -127,7 +127,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
             let saved = try await writer.save(record)
             submissionID = saved.recordID.recordName
         } catch {
-            throw Self.failure(from: error, while: "submitting a hike")
+            throw Self.hikerWriteFailure(from: error, while: "submitting a hike")
         }
 
         // A submission nobody is told about waits for nobody, so this is
@@ -771,10 +771,12 @@ nonisolated extension CloudKitCommunityTransport {
         // reads this as — and the same answer as an unknown item, since
         // both mean the record the caller named does not exist.
         case .unknownItem, .referenceViolation: .noLongerAvailable
-        // The server saying no to a reviewer's action, which is the review
-        // path's own failure and reaches no other caller: every other method
-        // here reads a type `_world` may read or writes one `_icloud` may
-        // create. See ``CommunityFailure/notPermitted``.
+        // The server saying no to the review queue's read or a reviewer's
+        // action, which is the review path's own failure. Every other read
+        // here is of a type `_world` may read, and a hiker's own saves (a
+        // submission and its notice) map a refusal through
+        // ``hikerWriteFailure(from:while:)`` instead, so this never reaches
+        // the share form. See ``CommunityFailure/notPermitted``.
         case .permissionFailure: .notPermitted
         default: .unavailable(ckError.localizedDescription)
         }

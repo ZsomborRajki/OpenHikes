@@ -155,21 +155,23 @@ nonisolated extension CloudKitCommunityTransport {
                 can be queued by hand from this name: \(submissionID, privacy: .public)
                 """
             )
-            throw Self.noticeFailure(from: error, while: reason)
+            throw Self.hikerWriteFailure(from: error, while: reason)
         }
     }
 
-    /// ``failure(from:while:)`` for a notice, which differs in one answer.
+    /// ``failure(from:while:)`` for a hiker's own save, which differs in one
+    /// answer: the submission a share uploads, and the notice that queues it.
     ///
     /// A refused save is ``CommunityFailure/notPermitted`` to the generic
     /// mapping, and that case says *this account can’t review submissions* —
     /// a sentence about the reviewer’s screen, which is the only place it was
-    /// ever meant to reach. A hiker finishing their own upload who read it
+    /// ever meant to reach. A hiker sharing a hike or photographs who read it
     /// would be told they lack a role they never needed. What happened to them
-    /// is that the queue would not take the notice, and the honest thing to
-    /// say about that is what is said about every other refusal they can do
-    /// nothing about: try again.
-    static func noticeFailure(from error: any Error, while reason: String) -> CommunityFailure {
+    /// is that the public database would not take the record — a promote that
+    /// downgraded a create grant, say (*The community feature* in `AGENTS.md`)
+    /// — and the honest thing to say about that is what is said about every
+    /// other refusal they can do nothing about: try again.
+    static func hikerWriteFailure(from error: any Error, while reason: String) -> CommunityFailure {
         let mapped = Self.failure(from: error, while: reason)
         guard mapped == .notPermitted else { return mapped }
         return .unavailable(error.localizedDescription)

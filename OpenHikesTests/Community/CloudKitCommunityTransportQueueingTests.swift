@@ -167,6 +167,48 @@ struct CloudKitCommunityTransportQueueingTests {
         #expect(writer.saved.map(\.recordType) == [CommunitySchema.submissionType])
     }
 
+    /// A promote can downgrade a create grant, and then the server refuses the
+    /// submission itself. The hiker never needed the reviewer role, so they are
+    /// told to try again, as a refused notice tells them, rather than that
+    /// their account can't review submissions.
+    @Test("a refused hike submission is an outage, not a claim about who may review")
+    func refusedRouteSubmissionIsNotTheReviewerSentence() async throws {
+        let scratch = try Scratch()
+        defer { scratch.remove() }
+        let draft = routeDraft(in: scratch)
+        let writer = ScriptedRecordWriter(script: [CKError(.permissionFailure)])
+        let transport = CloudKitCommunityTransport(writer: writer)
+
+        let failure = await #expect(throws: CommunityFailure.self) {
+            try await transport.submit(draft)
+        }
+
+        guard case .unavailable? = failure else {
+            Issue.record("expected .unavailable, got \(String(describing: failure))")
+            return
+        }
+        #expect(writer.saved.map(\.recordType) == [CommunitySchema.submissionType])
+    }
+
+    @Test("a refused photo submission is an outage, not a claim about who may review")
+    func refusedPhotoSubmissionIsNotTheReviewerSentence() async throws {
+        let scratch = try Scratch()
+        defer { scratch.remove() }
+        let draft = try photoDraft(in: scratch)
+        let writer = ScriptedRecordWriter(script: [CKError(.permissionFailure)])
+        let transport = CloudKitCommunityTransport(writer: writer)
+
+        let failure = await #expect(throws: CommunityFailure.self) {
+            try await transport.submitPhotos(draft)
+        }
+
+        guard case .unavailable? = failure else {
+            Issue.record("expected .unavailable, got \(String(describing: failure))")
+            return
+        }
+        #expect(writer.saved.map(\.recordType) == [CommunitySchema.photoSubmissionType])
+    }
+
     @Test("a signed-out upload saves nothing")
     func signedOutSavesNothing() async throws {
         let scratch = try Scratch()
