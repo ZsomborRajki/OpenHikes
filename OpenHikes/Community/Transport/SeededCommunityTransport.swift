@@ -5,7 +5,7 @@
 //  A public database with three hikes in it that nobody published.
 //
 //  Community is the newest feature in the app and the only one no test drives
-//  end to end. ``OpenHikesModel/makeCommunityTransport()`` hands back `nil` for
+//  end to end. ``OpenHikesModel/makeCommunityTransport(retryDeadline:)`` hands back `nil` for
 //  every launch that is running tests, which removes the picker, the list and
 //  the share button outright — so the UI and accessibility suites could be
 //  entirely green while the whole feature was untouched, and they were.
@@ -147,7 +147,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         /// Three scenarios, and behind the same door as the rest: a launch
         /// that names none of them gets no curated source at all, so no suite
         /// reaches Overpass by default any more than it reaches CloudKit. See
-        /// ``OpenHikesModel/makeCommunityTransport()``.
+        /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
         var servesCuratedTrails: Bool { self == .curated || self == .showcase || self == .commons }
 
         /// Whether a reviewer's queue has anything in it. One scenario, for

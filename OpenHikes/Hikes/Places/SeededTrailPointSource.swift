@@ -4,7 +4,7 @@
 //
 //  Four places on and near the Thumsee loop that nobody asked Overpass for.
 //
-//  ``OpenHikesModel/makeTrailPointSource(squares:)`` hands back `nil` for every launch
+//  ``OpenHikesModel/makeTrailPointSource(squares:retryDeadline:)`` hands back `nil` for every launch
 //  running tests, and rightly: the real source reaches a volunteer-run public
 //  API. But that `nil` also removes *Places Around Trail* from a saved
 //  hike and *Mapped Here* from the recording screen's *Add Place*, so neither

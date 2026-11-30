@@ -21,7 +21,7 @@ extension OpenHikesModel {
     /// Where the maker's *Search this area* asks for photographs, or `nil`
     /// for a launch that must not ask.
     ///
-    /// The guard ``makeTrailPointSource(squares:)`` makes, on its terms:
+    /// The guard ``makeTrailPointSource(squares:retryDeadline:)`` makes, on its terms:
     /// Wikimedia's API is run for everybody on donations, and a suite that
     /// fell into it would be spending its patience on a stub's worth of
     /// pictures. The one way past it is the same scenario name, so a launch

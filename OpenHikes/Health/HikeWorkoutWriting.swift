@@ -10,7 +10,7 @@
 //  `StoreKitTest` are — see *Settled decisions* in `AGENTS.md`. So everything
 //  worth asserting is arranged to sit *above* this protocol, and
 //  ``OpenHikesModel/makeWorkoutWriter()`` returns `nil` under
-//  `isRunningTests`, matching `makeCommunityTransport()` and
+//  `isRunningTests`, matching `makeCommunityTransport(retryDeadline:)` and
 //  `makeLiveActivityController(defaults:)`. What the writer itself decides —
 //  the tag, what a failure takes back, what a locked finish counts as — sits
 //  above a second, narrower seam under it, ``HealthWorkoutStore``.

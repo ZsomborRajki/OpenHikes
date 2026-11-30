@@ -30,10 +30,9 @@ extension OpenHikesModel {
     /// squares.
     ///
     /// Two providers, and still one address to Overpass, so a `429` either
-    /// provider earns stops both: they share its deadline
-    /// (``OverpassRetryDeadline``).
-    static func makeTrailGraphProviders() -> TrailGraphProviders {
-        let retryDeadline = OverpassRetryDeadline()
+    /// earns stops both, and the searches too: they share the launch's
+    /// deadline (``OverpassRetryDeadline``).
+    static func makeTrailGraphProviders(retryDeadline: OverpassRetryDeadline) -> TrailGraphProviders {
         // One library, so a region both ask for is one request.
         let squares = TrailGraphSquareLibrary.forThisLaunch()
         return TrailGraphProviders(
@@ -53,7 +52,7 @@ extension OpenHikesModel {
     /// must not ask anything.
     ///
     /// Guarded on ``AppLaunchEnvironment/isRunningTests`` exactly as
-    /// ``makeCommunityTransport()`` is, and for the harder half of the same
+    /// ``makeCommunityTransport(retryDeadline:)`` is, and for the harder half of the same
     /// reason: this one reaches a **volunteer-run** public API that hands out
     /// a handful of slots per address, so a suite that fell into it would be
     /// spending a real hiker's quota to assert on a stub's worth of rows.
@@ -65,18 +64,24 @@ extension OpenHikesModel {
     ///
     /// The one way past the guard is ``SeededTrailPointSource``, which a
     /// scenario has to ask for by name — the exception
-    /// ``makeCommunityTransport()`` makes, and on the same terms.
+    /// ``makeCommunityTransport(retryDeadline:)`` makes, and on the same terms.
     ///
-    /// - Parameter squares: the maker's places' squares, from
-    ///   ``makeMakerPlaceSquares()``, which the stop's ground reads too.
-    static func makeTrailPointSource(squares: PlaceSquareLibrary?) -> (any TrailPointSourcing)? {
+    /// - Parameters:
+    ///   - squares: the maker's places' squares, from
+    ///     ``makeMakerPlaceSquares()``, which the stop's ground reads too.
+    ///   - retryDeadline: the launch's one, so a `429` the Community search or
+    ///     the trail graph earned keeps this from asking too.
+    static func makeTrailPointSource(
+        squares: PlaceSquareLibrary?,
+        retryDeadline: OverpassRetryDeadline
+    ) -> (any TrailPointSourcing)? {
         #if DEBUG
         if let scenario = SeededTrailPointSource.Scenario(argument: AppLaunchEnvironment.trailPointScenarioName) {
             return SeededTrailPointSource(scenario: scenario)
         }
         #endif
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
-        return TrailPointSource(squares: squares)
+        return TrailPointSource(squares: squares, retryDeadline: retryDeadline)
     }
 
     /// The places' squares on the tile server (see ``PlaceSquareGrid``) for
@@ -85,7 +90,7 @@ extension OpenHikesModel {
     ///
     /// One library, so the maker reads the server's manifest once, and a
     /// stop's name and *Search this area* never answer from two builds of the
-    /// places archive while it moves, as ``makeTrailGraphProviders()`` keeps
+    /// places archive while it moves, as ``makeTrailGraphProviders(retryDeadline:)`` keeps
     /// one for the trail graph. Built whenever either reader asks: the place
     /// search reads it only outside tests, and the ground also for the App
     /// Store frames (``AppLaunchEnvironment/asksLiveMakerServices``), so this

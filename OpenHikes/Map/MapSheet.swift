@@ -359,7 +359,7 @@ struct MapSheet: View {
     }
 
     /// Somebody else's hike, or nothing at all on a launch that must not reach
-    /// CloudKit — see ``OpenHikesModel/makeCommunityTransport()``.
+    /// CloudKit — see ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
     ///
     /// Its own method rather than a case body: it is the only destination that
     /// takes two closures, and folding them into the switch pushed the

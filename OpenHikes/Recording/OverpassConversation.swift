@@ -30,6 +30,12 @@
 //  downloader into a per-request policy object to save them would be the tail
 //  wagging the dog.
 //
+//  **The deadline is not the conversation's own.** Overpass sees one address
+//  behind every caller, so a `429` the Community search earns has to stop the
+//  place search and the trail graph too. Each conversation reads and writes
+//  the launch's one ``OverpassRetryDeadline``, the providers' as well, and
+//  the rule that the later deadline wins is written there, once.
+//
 //  ## The decode is inside the retry, and has to be
 //
 //  Half of what *busy* looks like arrives as an HTTP 200 carrying a `remark`
@@ -77,8 +83,10 @@ actor OverpassConversation {
     /// else.
     private let subject: String
 
-    /// When Overpass will accept another request, if it has told us to wait.
-    private var retryAfter: Date?
+    /// When Overpass will accept another request, if it has told us to wait:
+    /// shared with every other caller the launch hands it, because a `429`
+    /// is about the address, not the feature. See ``OverpassRetryDeadline``.
+    private let retryDeadline: OverpassRetryDeadline
 
     init(
         subject: String,
@@ -87,9 +95,11 @@ actor OverpassConversation {
         pause: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
             try await Task.sleep(for: .seconds(seconds))
         },
+        retryDeadline: OverpassRetryDeadline = OverpassRetryDeadline(),
         transport: Transport? = nil
     ) {
         self.subject = subject
+        self.retryDeadline = retryDeadline
         self.endpoint = endpoint
         self.clock = clock
         self.pause = pause
@@ -105,10 +115,8 @@ actor OverpassConversation {
     /// because one of the callers has a loop to get out of rather than a
     /// request to make — see ``CuratedTrailSource``'s `gather`.
     func checkRateLimit() throws {
-        guard let retryAfter, retryAfter > clock() else { return }
-        throw TrailGraphProviderError.rateLimited(
-            retryAfter: retryAfter.timeIntervalSince(clock())
-        )
+        guard let delay = retryDeadline.delay(at: clock()) else { return }
+        throw TrailGraphProviderError.rateLimited(retryAfter: delay)
     }
 
     /// Runs one pass: the gate, the request, the caller's own decode, and one
@@ -178,10 +186,10 @@ actor OverpassConversation {
             return try OverpassRequest.body(of: response)
         } catch let error as TrailGraphProviderError {
             if case .rateLimited(let delay) = error {
-                // `max` rather than assignment: two requests can be refused at
-                // once, and the later deadline is the one that holds.
-                let candidate = clock().addingTimeInterval(delay)
-                retryAfter = max(retryAfter ?? .distantPast, candidate)
+                // Kept unless an earlier refusal asked for longer: two
+                // requests can be refused at once, and the later deadline is
+                // the one that holds.
+                retryDeadline.refuse(for: delay, at: clock())
                 // Read into a local first: an interpolation inside
                 // `Logger`'s autoclosure is a capture, so naming the property
                 // there needs an explicit `self` — which is the one thing

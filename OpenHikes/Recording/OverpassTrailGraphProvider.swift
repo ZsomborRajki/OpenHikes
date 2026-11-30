@@ -10,7 +10,7 @@
 //  Both of a launch's providers are handed the same squares, the graph's
 //  archive on the tile server (``RoutingGraphArchive``), which holds what an
 //  Overpass answer holds, trails and the roads that join them: see
-//  `OpenHikesModel.makeTrailGraphProviders()`.
+//  `OpenHikesModel.makeTrailGraphProviders(retryDeadline:)`.
 //
 
 import Algorithms
