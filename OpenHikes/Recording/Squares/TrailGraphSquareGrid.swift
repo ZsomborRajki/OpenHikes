@@ -252,28 +252,29 @@ nonisolated extension TrailGraphSquareGrid {
 
 nonisolated extension TrailGraphSquareGrid {
     private static var namePrefix: String { "graph\(generation)" }
-    private static let nameSeparator: Character = "_"
-    private static let namePartCount = 4
+    private static var zoomToken: String { "z\(squareZoom)" }
 
     /// The name of the record that says what this generation's squares cover,
     /// as ``TrailCellGrid/manifestRecordName`` does for the day hikes'.
-    static var manifestRecordName: String { "\(namePrefix)\(nameSeparator)manifest" }
+    static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
     /// The name `square`'s record is saved under and fetched by — a storage
     /// contract, like every record name this app derives.
     static func recordName(for square: TrailGraphSquare) -> String {
-        [namePrefix, "z\(squareZoom)", String(square.x), String(square.y)]
-            .joined(separator: String(nameSeparator))
+        DegreeGrid.name(prefix: namePrefix, tokens: [zoomToken], square.x, square.y)
     }
 
     /// The square a record name is for, or `nil` for a name that is not one
-    /// of this generation's squares.
+    /// of this generation's squares. A slippy-map tile rather than a square
+    /// of degrees, but named in the same shape, so read by the same reader.
     static func square(named name: String) -> TrailGraphSquare? {
-        let parts = name.split(separator: nameSeparator, omittingEmptySubsequences: false)
-        guard parts.count == namePartCount, parts[0] == namePrefix, parts[1] == "z\(squareZoom)",
-              let x = Int(parts[2]), let y = Int(parts[3]),
-              (0..<tilesPerSide()).contains(x), (0..<tilesPerSide()).contains(y)
-        else { return nil }
-        return TrailGraphSquare(x: x, y: y)
+        let numbers = DegreeGrid.numbers(
+            named: name,
+            prefix: namePrefix,
+            tokens: [zoomToken],
+            firstIn: 0..<tilesPerSide(),
+            secondIn: 0..<tilesPerSide()
+        )
+        return numbers.map { TrailGraphSquare(x: $0.0, y: $0.1) }
     }
 }

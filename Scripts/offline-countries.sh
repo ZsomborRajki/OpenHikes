@@ -168,6 +168,7 @@ tool_sources() {
         "$repository_root/OpenHikes/Tiles/Countries/PMTilesArchive.swift" \
         "$repository_root/OpenHikes/Tiles/Countries/OfflineCountryManifest.swift" \
         "$repository_root/OpenHikes/Tiles/Squares/SquareArchive.swift" \
+        "$repository_root/OpenHikes/Tiles/Squares/DegreeGrid.swift" \
         "$repository_root/OpenHikes/Community/Curated/Cells/TrailCellGrid.swift" \
         "$repository_root/OpenHikes/Community/Curated/Cells/TrailCellFile.swift" \
         "$repository_root/OpenHikes/Tiles/HikingRoutes/RouteSquareGrid.swift" \
