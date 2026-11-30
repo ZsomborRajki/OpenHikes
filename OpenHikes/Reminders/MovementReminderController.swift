@@ -177,6 +177,11 @@ final class MovementReminderController {
     /// spell out here.
     private let preferenceObservation = PreferenceObservation()
 
+    /// The switch as ``reconcileWithPreferences()`` last saw it, read at
+    /// init, so the sweep that turning it off owes runs once, on the write
+    /// that moved it, and not again on every later write to the suite.
+    private var wasEnabled = true
+
     init(
         notifier: any MovementReminderNotifying,
         defaults: UserDefaults = .standard,
@@ -187,6 +192,7 @@ final class MovementReminderController {
         self.defaults = defaults
         self.lifecycleCenter = lifecycleCenter
         self.clock = clock
+        wasEnabled = isEnabled
         observePreferences()
     }
 
@@ -527,11 +533,16 @@ extension MovementReminderController {
     /// fixes that no longer decide anything — the worst version of this
     /// feature, since the hiker has just said they do not want it.
     ///
-    /// Idempotent and cheap on purpose, exactly as
-    /// `HikeLiveActivityController.reconcileWithPreferences()` is:
+    /// Idempotent and cheap on purpose, like
+    /// `HikeLiveActivityController.reconcileWithPreferences()`:
     /// `UserDefaults.didChangeNotification` fires for every key in the suite
     /// and for same-value rewrites, so this runs far more often than the
-    /// switch moves, and when the feature is on it is one boolean read.
+    /// switch moves. A walk writes the suite on every matched fix
+    /// (`BackgroundTrailTracker`'s `lastMatchedDistance`), so the sweep runs
+    /// only when the switch goes from on to off, and every other call is one
+    /// boolean read and a comparison. Withdrawing every kind again while it
+    /// stays off would take down nothing the first pass left up, at a chained
+    /// task and two notification-centre calls a kind, per fix.
     ///
     /// The reverse is deliberately not symmetric. Turning reminders back on
     /// mid-pause does not start a watch: there is no anchor — the pause it
@@ -539,7 +550,9 @@ extension MovementReminderController {
     /// watch armed at the hiker's *current* position would quietly measure
     /// the wrong thing. The next pause is watched normally.
     func reconcileWithPreferences() {
-        guard !isEnabled else { return }
+        let isEnabled = isEnabled
+        defer { wasEnabled = isEnabled }
+        guard wasEnabled, !isEnabled else { return }
         let wasWatching = pausedRecording != nil
         pausedRecording = nil
         pausedWalk = nil
