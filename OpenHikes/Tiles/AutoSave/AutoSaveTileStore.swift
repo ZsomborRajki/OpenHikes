@@ -57,6 +57,14 @@ nonisolated final class AutoSaveTileStore: Sendable {
         /// when the hike takes claims again after a suspension, which turns
         /// down whatever the worker reaches meanwhile.
         var offeredFromMemory: Set<String> = []
+
+        /// Runs `body` on this hike where it is. Called through the store's
+        /// optional (`state?.change { … }`), it changes the hike in place
+        /// rather than a copy that shares its sets; see
+        /// ``AutoSaveTileStore/mutate(_:ifID:_:)``.
+        mutating func change<Result>(_ body: (inout Self) -> Result) -> Result {
+            body(&self)
+        }
     }
 
     /// A tile the draw pass drew out of memory, waiting to be offered.
@@ -153,9 +161,7 @@ nonisolated final class AutoSaveTileStore: Sendable {
     /// Applies a prepared corridor only if the same hike is still active.
     func updateCorridor(_ corridor: TileCorridor, for hikeID: UUID) {
         state.withLock { state in
-            guard var hike = state, hike.id == hikeID else { return }
-            hike.corridor = corridor
-            state = hike
+            Self.mutate(&state, ifID: hikeID) { $0.corridor = corridor }
         }
     }
 
@@ -191,18 +197,22 @@ nonisolated final class AutoSaveTileStore: Sendable {
         // Claim the tile up front so two threads drawing it at once don't both
         // try to move it; `releaseClaim` undoes that if the bytes never land.
         let claim = state.withLock { state -> PersistenceClaim? in
-            guard var hike = state, hike.acceptsNewClaims else { return nil }
-            let isNewKey = !hike.knownKeys.contains(key)
-            guard
-                !isNewKey || hike.knownKeys.count < Self.tileCap,
-                hike.corridor.overlaps(z: z, x: x, y: y)
-            else { return nil }
-            if isNewKey {
-                hike.knownKeys.insert(key)
-                hike.pendingKeys.insert(key)
+            // `change` answers the claim or its refusal; the chain's own
+            // `nil` is no hike at all, and both refuse.
+            let answer = state?.change { hike -> PersistenceClaim? in
+                guard hike.acceptsNewClaims else { return nil }
+                let isNewKey = !hike.knownKeys.contains(key)
+                guard
+                    !isNewKey || hike.knownKeys.count < Self.tileCap,
+                    hike.corridor.overlaps(z: z, x: x, y: y)
+                else { return nil }
+                if isNewKey {
+                    hike.knownKeys.insert(key)
+                    hike.pendingKeys.insert(key)
+                }
+                return PersistenceClaim(hikeID: hike.id, isNewKey: isNewKey)
             }
-            state = hike
-            return PersistenceClaim(hikeID: hike.id, isNewKey: isNewKey)
+            return answer.flatMap(\.self)
         }
         guard let claim else { return }
 
@@ -351,10 +361,10 @@ nonisolated final class AutoSaveTileStore: Sendable {
     /// doesn't punch a hole in the new hike's manifest.
     private func releaseClaim(on key: String, by hikeID: UUID) {
         state.withLock { state in
-            guard var hike = state, hike.id == hikeID else { return }
-            hike.knownKeys.remove(key)
-            hike.pendingKeys.remove(key)
-            state = hike
+            Self.mutate(&state, ifID: hikeID) { hike in
+                hike.knownKeys.remove(key)
+                hike.pendingKeys.remove(key)
+            }
         }
     }
 
@@ -363,11 +373,11 @@ nonisolated final class AutoSaveTileStore: Sendable {
     /// hike's SwiftData manifest.
     func drainPendingKeys(for hikeID: UUID) -> Set<String> {
         state.withLock { state -> Set<String> in
-            guard var hike = state, hike.id == hikeID else { return [] }
-            let drained = hike.pendingKeys
-            hike.pendingKeys.removeAll()
-            state = hike
-            return drained
+            Self.mutate(&state, ifID: hikeID) { hike in
+                let drained = hike.pendingKeys
+                hike.pendingKeys = []
+                return drained
+            } ?? []
         }
     }
 
@@ -376,10 +386,10 @@ nonisolated final class AutoSaveTileStore: Sendable {
     /// their manifest update was saved.
     func suspendAndSnapshotPendingKeys(for hikeID: UUID) -> Set<String> {
         state.withLock { state -> Set<String> in
-            guard var hike = state, hike.id == hikeID else { return [] }
-            hike.acceptsNewClaims = false
-            state = hike
-            return hike.pendingKeys
+            Self.mutate(&state, ifID: hikeID) { hike in
+                hike.acceptsNewClaims = false
+                return hike.pendingKeys
+            } ?? []
         }
     }
 
@@ -387,18 +397,33 @@ nonisolated final class AutoSaveTileStore: Sendable {
     /// added after a normal foreground snapshot remain pending for a later pass.
     func acknowledgePendingKeys(_ keys: Set<String>, for hikeID: UUID) {
         state.withLock { state in
-            guard var hike = state, hike.id == hikeID else { return }
-            hike.pendingKeys.subtract(keys)
-            state = hike
+            Self.mutate(&state, ifID: hikeID) { $0.pendingKeys.subtract(keys) }
         }
     }
 
     func resumePersisting(for hikeID: UUID) {
         state.withLock { state in
-            guard var hike = state, hike.id == hikeID else { return }
-            hike.acceptsNewClaims = true
-            hike.offeredFromMemory.removeAll()
-            state = hike
+            Self.mutate(&state, ifID: hikeID) { hike in
+                hike.acceptsNewClaims = true
+                hike.offeredFromMemory.removeAll()
+            }
         }
+    }
+
+    /// Runs `body` on the active hike in place when it is `hikeID`'s, and
+    /// answers `nil` otherwise. A `var` copy of the hike written back after
+    /// would hold a second reference to each of its sets while it was
+    /// changed, so the first insert or removal into one copied it whole,
+    /// up to ``tileCap`` keys, inside the lock the draw pass takes for every
+    /// tile it draws from memory. The optional chain changes the wrapped
+    /// value where it is, as the one in
+    /// ``offerTileDrawnFromMemory(z:x:y:key:)`` does.
+    private static func mutate<Result>(
+        _ state: inout ActiveHike?,
+        ifID hikeID: UUID,
+        _ body: (inout ActiveHike) -> Result
+    ) -> Result? {
+        guard state?.id == hikeID else { return nil }
+        return state?.change(body)
     }
 }
