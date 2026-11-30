@@ -28,17 +28,17 @@ import Foundation
 /// row kept one flag for "under way" and one slot for a failure across every
 /// event: the first of two to end settled the row while the other was still
 /// running, and a failure one of them raised kept the other's success from
-/// being counted. ``CloudSyncStatus`` matches them by this.
+/// being counted. ``CloudSyncStatus`` matches them by ``CloudSyncPass``.
 ///
 /// Read from what an event carries, not watched: the Simulator gets no
 /// CloudKit pushes, and no device has been run with mirroring's diagnostics
 /// on to see two events overlap.
 nonisolated struct CloudSyncEvent: Equatable, Sendable {
-    let id: UUID
+    let pass: CloudSyncPass
     let outcome: CloudSyncOutcome
 
-    init(id: UUID, outcome: CloudSyncOutcome) {
-        self.id = id
+    init(pass: CloudSyncPass, outcome: CloudSyncOutcome) {
+        self.pass = pass
         self.outcome = outcome
     }
 
@@ -54,7 +54,7 @@ nonisolated struct CloudSyncEvent: Equatable, Sendable {
 
     init(event: NSPersistentCloudKitContainer.Event) {
         self.init(
-            id: event.identifier,
+            pass: CloudSyncPass(id: event.identifier, startDate: event.startDate),
             outcome: CloudSyncOutcome(
                 type: event.type,
                 hasEnded: event.endDate != nil,
@@ -62,6 +62,18 @@ nonisolated struct CloudSyncEvent: Equatable, Sendable {
             )
         )
     }
+}
+
+/// Which mirroring event a post is about: the identifier its beginning and
+/// its end are both posted under, and when it began.
+///
+/// The date places an end whose beginning was never heard, such as the end
+/// of the setup a launch was already running when the observer was attached.
+/// One that began before the last round ended ran beside that round, and one
+/// that began after it is a later attempt (``CloudSyncStatus``).
+nonisolated struct CloudSyncPass: Equatable, Sendable {
+    let id: UUID
+    let startDate: Date
 }
 
 nonisolated enum CloudSyncOutcome: Equatable, Sendable {
