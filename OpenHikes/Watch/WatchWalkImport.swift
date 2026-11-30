@@ -186,6 +186,9 @@ nonisolated enum WatchWalkImport {
             route: route
         )
         context.insert(hike)
+        // The walk that drew the line, in the same save, as a recording on
+        // the phone writes its own — see ``insertRecordedWalk(of:for:route:length:in:)``.
+        insertRecordedWalk(of: walk, for: hike, route: route, length: measured, in: context)
         do {
             // Through the sidecar's throwing lookup rather than the
             // passthrough, which drops a write whose lookup fails: a walk
@@ -270,5 +273,35 @@ nonisolated enum WatchWalkImport {
                 return try context.fetchCount(descriptor) > 0
             }
         )
+    }
+
+    /// Inserts the hike's own `.recorded` walk beside it, in its context, so
+    /// its History leads with the walk that drew it, as a recording saved on
+    /// the phone does. Inserted rather than saved, so the hike and its walk
+    /// land in one `save` or neither does.
+    ///
+    /// Measured from the saved line rather than from the watch's totals, for
+    /// the reason in this file's header: its length is the hike's distance,
+    /// and its active time is ``RouteTrim/recordedSeconds(of:)``, the figure
+    /// a recording's own walk is measured by. A line of no length writes
+    /// none, as on the phone.
+    private static func insertRecordedWalk(
+        of walk: WatchRecordedWalk,
+        for hike: Hike,
+        route: [RouteCoordinate],
+        length: Double,
+        in context: ModelContext
+    ) {
+        let recorded = HikeWalk.recorded(
+            hikeID: hike.id,
+            startedAt: walk.startedAt,
+            endedAt: walk.endedAt,
+            activeSeconds: RouteTrim.recordedSeconds(of: route),
+            routeLengthMeters: length,
+            route: route
+        )
+        guard let recorded else { return }
+        context.insert(recorded)
+        recorded.hike = hike
     }
 }

@@ -52,9 +52,7 @@ extension HikeWalk {
         // The route's own length rather than the hike's distance: see
         // ``PreparedRecording/routeLengthMeters`` for why the two differ and
         // why coverage has to be written on this one.
-        let routeLength = prepared.routeLengthMeters
-        guard routeLength > 0 else { return nil }
-        return HikeWalk(
+        return recorded(
             hikeID: metadata.sessionID,
             startedAt: prepared.startedAt,
             endedAt: endedAt,
@@ -63,6 +61,32 @@ extension HikeWalk {
             // active time is measured from — see
             // ``PreparedRecording/recordedSeconds``.
             activeSeconds: prepared.recordedSeconds,
+            routeLengthMeters: prepared.routeLengthMeters,
+            route: prepared.route
+        )
+    }
+
+    /// The row a recording leaves in its own History, from figures already
+    /// measured: by the recorder at Stop, or by ``WatchWalkImport`` from the
+    /// line a watch recorded.
+    ///
+    /// `nil` for a route of no length, which gives coverage nothing to be a
+    /// fraction *of*, so a recording from either device writes its walk on
+    /// the same terms.
+    nonisolated static func recorded(
+        hikeID: UUID,
+        startedAt: Date,
+        endedAt: Date,
+        activeSeconds: TimeInterval,
+        routeLengthMeters routeLength: Double,
+        route: [RouteCoordinate]
+    ) -> HikeWalk? {
+        guard routeLength > 0 else { return nil }
+        return HikeWalk(
+            hikeID: hikeID,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            activeSeconds: activeSeconds,
             // One interval covering the whole route, which is the union a
             // walk along this line could ever have reached — written low to
             // high, because a recording's route is stored the way it was
@@ -73,7 +97,7 @@ extension HikeWalk {
             endReason: .recorded,
             // The line the hike is saved with, so the History can tell this
             // walk's stretches from an edit made to it later.
-            routeRevision: TrailWalkRecord.routeRevision(of: prepared.route)
+            routeRevision: TrailWalkRecord.routeRevision(of: route)
         )
     }
 }
