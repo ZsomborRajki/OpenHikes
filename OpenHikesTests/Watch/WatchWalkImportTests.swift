@@ -9,6 +9,7 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import OpenHikesShared
+import RealModule
 import SwiftData
 import Testing
 
@@ -32,6 +33,21 @@ struct WatchWalkImportTests {
         // seconds apart.
         #expect(hike.durationSeconds == 32)
         #expect(outcome.deservesReceipt)
+
+        // Its own recorded walk, in the same save, as a recording on the
+        // phone leaves (#1780): the whole line, measured from it.
+        let walks = try Fixture.walks(in: container)
+        #expect(walks.count == 1)
+        let recorded = try #require(walks.first)
+        #expect(recorded.hikeID == hikeID)
+        #expect(recorded.endReason == .recorded)
+        #expect(recorded.hike?.id == hikeID)
+        #expect(recorded.routeDistanceMeters.isApproximatelyEqual(to: hike.distanceMeters, absoluteTolerance: 1e-9))
+        #expect(recorded.coveredFraction.isApproximatelyEqual(to: 1, absoluteTolerance: 1e-9))
+        #expect(recorded.activeSeconds == 32)
+        #expect(recorded.startedAt == walk.startedAt)
+        #expect(recorded.endedAt == walk.endedAt)
+        #expect(recorded.isAlong(revision: TrailWalkRecord.routeRevision(of: hike.route)))
     }
 
     @Test("the same walk arriving twice is recognised rather than duplicated")
@@ -50,6 +66,7 @@ struct WatchWalkImportTests {
         // forever.
         #expect(second.deservesReceipt)
         #expect(try Fixture.hikeCount(in: container) == 1)
+        #expect(try Fixture.walks(in: container).count == 1)
     }
 
     @Test("a walk with one fix is a place rather than a walk, and is refused")
@@ -79,6 +96,7 @@ struct WatchWalkImportTests {
         // The whole point of the failure: the watch is never told to let go.
         #expect(!outcome.deservesReceipt)
         #expect(try Fixture.hikeCount(in: container) == 0)
+        #expect(try Fixture.walks(in: container).isEmpty)
     }
 
     @Test(
@@ -274,6 +292,10 @@ struct WatchWalkImportTests {
 
         static func hikeCount(in container: ModelContainer) throws -> Int {
             try ModelContext(container).fetchCount(FetchDescriptor<Hike>())
+        }
+
+        static func walks(in container: ModelContainer) throws -> [HikeWalk] {
+            try ModelContext(container).fetch(FetchDescriptor<HikeWalk>())
         }
     }
 }
