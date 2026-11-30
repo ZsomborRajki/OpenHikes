@@ -109,13 +109,40 @@ extension PhotoDiscoveryControllerTests {
         #expect(controller.phase == .empty)
     }
 
-    /// A walk of the whole fixture route, from its first point to its last.
-    private static func addWalk(to hike: Hike, in context: ModelContext) {
+    /// Two walks a long way apart are two windows, and a reader may answer
+    /// the same photograph for both. It is offered once, or the user would
+    /// import it twice.
+    @Test("a photograph two windows answer is offered once")
+    func photographAnsweredTwiceIsOfferedOnce() async throws {
+        let library = StubPhotoLibraryFixture(
+            assets: [PhotoDiscoveryFixture.asset("a", atStep: 4.5)],
+            answersEveryWindow: true
+        )
+        let controller = PhotoDiscoveryController(reader: library)
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.unstampedRoute)
+        Self.addWalk(to: hike, in: context)
+        Self.addWalk(to: hike, in: context, startingAtStep: 100)
+
+        await controller.search(in: hike)
+
+        #expect(library.calls.withLock(\.fetches) == 2)
+        #expect(controller.phase == .results)
+        #expect(controller.matches.map(\.id) == ["a"])
+    }
+
+    /// A walk of the whole fixture route, from its first point to its last,
+    /// begun `start` route points after the route's own start.
+    private static func addWalk(
+        to hike: Hike,
+        in context: ModelContext,
+        startingAtStep start: Double = 0
+    ) {
         let profile = RouteProfile(route: PhotoDiscoveryFixture.unstampedRoute)
         let walk = PhotoDiscoveryFixture.walk(
             hikeID: hike.id,
-            fromStep: 0,
-            toStep: 9,
+            fromStep: start,
+            toStep: start + 9,
             covering: 0...profile.totalDistanceMeters,
             routeDistanceMeters: profile.totalDistanceMeters
         )
