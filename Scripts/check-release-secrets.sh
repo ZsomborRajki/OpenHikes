@@ -37,6 +37,7 @@
 # Exit status:
 #   0  every key-gated provider has a real key
 #   1  the file is missing, unreadable, or a key is absent, empty or a placeholder
+#   2  usage error: an unknown option, or --plist without a value
 
 set -euo pipefail
 

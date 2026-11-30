@@ -352,7 +352,8 @@ a change to recording, the map, the sheet or the render path; the PR template,
 ### Lint and tools
 
 - **`Scripts/lint.sh`** runs strict SwiftLint at the pinned version. It exits
-  0 when clean, 2 on violations, and 1 when it could not lint at all.
+  0 when clean, 2 on violations, 1 when it could not lint at all, and 64
+  on a usage error.
   - The version is the SwiftLintPlugins pin in the app's `Package.resolved`,
     so Dependabot's bump of the plugin moves the CLI too. CI's install step
     then fails until the `SwiftLint.pkg` checksum beside it in `ci.yml` is
