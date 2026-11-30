@@ -134,12 +134,20 @@ nonisolated final class MapModesUITests: XCTestCase {
             "the dark map's card should open the paywall without Pro"
         )
         // The paywall's row, told apart from the card behind it by its value.
+        // Waited for, because Restore Purchases is not a sign the rows are
+        // there: it stands in the paywall's bottom bar from the first frame,
+        // while `SubscriptionStoreView` says "Loading Subscription" and draws
+        // its marketing content only once StoreKit has handed it the product,
+        // which on a loaded machine is seconds later.
         let row = app.descendants(matching: .any).matching(NSPredicate(
             format: "label == %@ AND value BEGINSWITH %@",
             "OpenHikes Dark",
             "The OpenHikes map in dark colors"
         )).firstMatch
-        XCTAssertTrue(row.exists, "the paywall should list the dark map among what Pro unlocks")
+        XCTAssertTrue(
+            row.waitForExistence(timeout: UITestTimeout.existence),
+            "the paywall should list the dark map among what Pro unlocks"
+        )
     }
 
     /// A sheet stays a sheet with the phone on its side, where one left to
