@@ -35650,6 +35650,70 @@
         }
       }
     },
+    "It was edited in a newer version of OpenHikes. Update the app here to edit it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wurde in einer neueren Version von OpenHikes bearbeitet. Aktualisiere die App auf diesem Gerät, um sie zu bearbeiten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se editó con una versión más reciente de OpenHikes. Actualiza la app en este dispositivo para editarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il a été modifié avec une version plus récente d’OpenHikes. Mettez à jour l’app sur cet appareil pour le modifier."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uređena je u novijoj verziji OpenHikesa. Ažurirajte aplikaciju na ovom uređaju da biste je mogli uređivati."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È stato modificato con una versione più recente di OpenHikes. Aggiorna l’app su questo dispositivo per modificarlo."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze is gewijzigd in een nieuwere versie van OpenHikes. Werk de app op dit apparaat bij om ze te wijzigen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Została edytowana w nowszej wersji OpenHikes. Zaktualizuj aplikację na tym urządzeniu, aby ją edytować."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fost editată într-o versiune mai nouă a OpenHikes. Actualizați aplicația pe acest dispozitiv pentru a o edita."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Его изменили в более новой версии OpenHikes. Обновите приложение на этом устройстве, чтобы изменить его."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Його змінили в новішій версії OpenHikes. Оновіть програму на цьому пристрої, щоб змінити його."
+          }
+        }
+      }
+    },
     "It’ll appear for other hikers once it’s been checked." : {
       "localizations" : {
         "de" : {

@@ -245,6 +245,11 @@ enum RouteEditRefusal: LocalizedError, Equatable, Sendable {
     /// The hike's line is no longer the one the edit was made to: it was
     /// edited on the hiker's other device while the editor was open.
     case lineChanged
+    /// *Edit Route* found an edit record that does not read: a later build
+    /// wrote it on the hiker's other device — see
+    /// ``Hike/hasUnreadableRouteEdit``. The record has arrived, so no sync
+    /// will make it read; only updating the app on this device will.
+    case newerVersion
     /// *Follow Trails* found no mapped path between the two ends of the
     /// stretch — see ``RouteReroute``.
     case noMappedWay
@@ -254,8 +259,7 @@ enum RouteEditRefusal: LocalizedError, Equatable, Sendable {
     /// *Edit Route* found the same on its way in, of the original or of the
     /// recorded trace a section's answer is drawn from. The hike's cuts and
     /// its sections are measured on those, so nothing can be edited until
-    /// they have come. Or it found an edit record that does not read, which
-    /// a later build wrote — see ``Hike/hasUnreadableRouteEdit``.
+    /// they have come.
     case notHereYet
     /// The store refused to keep it. No diagnostic, for the reason
     /// ``TrailDraftRefusal/notSaved`` carries none.
@@ -268,7 +272,7 @@ enum RouteEditRefusal: LocalizedError, Equatable, Sendable {
         switch self {
         case .lineChanged, .notSaved: String(localized: "This route couldn’t be saved.")
         case .noOriginal: String(localized: "The original route couldn’t be restored.")
-        case .notHereYet: String(localized: "This route can’t be edited yet.")
+        case .notHereYet, .newerVersion: String(localized: "This route can’t be edited yet.")
         case .noMappedWay: String(localized: "No trail was found between these points.")
         case .tooMuchToKeep: String(localized: "This stretch is too long to redraw.")
         }
@@ -280,6 +284,8 @@ enum RouteEditRefusal: LocalizedError, Equatable, Sendable {
             String(localized: "The route changed while you were editing it. Check it, then try again.")
         case .noOriginal, .notHereYet:
             String(localized: "It isn’t on this device yet. Try again once iCloud has caught up.")
+        case .newerVersion:
+            String(localized: "It was edited in a newer version of OpenHikes. Update the app here to edit it.")
         case .notSaved:
             String(localized: "Your hike wasn’t changed. Check that the device has storage available, then try again.")
         case .noMappedWay:
@@ -326,7 +332,7 @@ enum RouteEditSave {
         guard edited.route.count > 1 else { return .refused(.notSaved) }
         // A record that is there and does not read is not a hike never
         // edited, whose first edit writes the original.
-        guard !hike.hasUnreadableRouteEdit else { return .refused(.notHereYet) }
+        guard !hike.hasUnreadableRouteEdit else { return .refused(.newerVersion) }
         guard commitPending(in: context, save: save) else { return .refused(.notSaved) }
         // A record that no longer describes the line starts over from it, so
         // this edit keeps the line it replaces as the original — see

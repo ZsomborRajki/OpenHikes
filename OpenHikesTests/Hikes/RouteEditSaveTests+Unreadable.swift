@@ -64,7 +64,7 @@ extension RouteEditSaveTests {
 
         let outcome = RouteEditSave.write(edited, to: hike, replacing: line, in: context)
 
-        #expect(outcome == .refused(.notHereYet))
+        #expect(outcome == .refused(.newerVersion))
         #expect(hike.originalRoute == Unreadable.line, "the original is not the edited line")
         #expect(hike.routeEditData == Unreadable.record)
         #expect(hike.route == line)
@@ -81,7 +81,11 @@ extension RouteEditSaveTests {
 
         #expect(sources.isUnreadable)
         #expect(session.line == nil)
-        #expect(session.refusal == .notHereYet)
+        #expect(session.refusal == .newerVersion)
+        #expect(
+            RouteEditRefusal.newerVersion.recoverySuggestion
+                == "It was edited in a newer version of OpenHikes. Update the app here to edit it."
+        )
     }
 
     @Test("a record holding a figure that is not a number is still written")
