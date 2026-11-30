@@ -125,12 +125,15 @@ struct TotalsDistanceHighlightTests {
     }
 
     /// 5% of the longer year, either way round. 960 m against 1000 m is one
-    /// short hike's difference; 940 m is past it.
+    /// short hike's difference, 950 m is the edge and still level, and 940 m
+    /// is past it.
     @Test("two years within a twentieth of each other are level, whichever is the longer")
     func level() throws {
         #expect(try TotalsDistanceHighlight(totals: Self.totals(thisYear: 1000, byNow: 960))?.standing == .level)
         #expect(try TotalsDistanceHighlight(totals: Self.totals(thisYear: 960, byNow: 1000))?.standing == .level)
         #expect(try TotalsDistanceHighlight(totals: Self.totals(thisYear: 1000, byNow: 1000))?.standing == .level)
+        #expect(try TotalsDistanceHighlight(totals: Self.totals(thisYear: 1000, byNow: 950))?.standing == .level)
+        #expect(try TotalsDistanceHighlight(totals: Self.totals(thisYear: 950, byNow: 1000))?.standing == .level)
         #expect(try TotalsDistanceHighlight(totals: Self.totals(thisYear: 1000, byNow: 940))?.standing == .ahead)
         #expect(try TotalsDistanceHighlight(totals: Self.totals(thisYear: 940, byNow: 1000))?.standing == .behind)
     }
