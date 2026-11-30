@@ -262,10 +262,16 @@ jobs:
             -scheme OpenHikes \
             -skipPackagePluginValidation \
             -quiet
+          # The package suites above resolved against the packages' own
+          # lockfiles, and `swift test` rewrites one whose pin the manifest no
+          # longer allows, so a rewrite there fails the step as the app's does:
+          # the lockfile committed is the one the pins below are checked in.
           git diff --exit-code -- \
-            OpenHikes.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-          # The package suites above ran against the packages' own lockfiles,
-          # so they speak for the app only while those pin what the app's pins.
+            OpenHikes.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved \
+            OpenHikesData/Package.resolved \
+            OpenHikesShared/Package.resolved
+          # The package suites speak for the app only while the packages'
+          # lockfiles pin what the app's pins.
           Scripts/check-resolved-pins.sh
 
   unit-tests:
