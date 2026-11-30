@@ -32,7 +32,8 @@ extension OpenHikesModel {
 
 // MARK: - Claims
 
-/// What authorizes the two launch sweeps to delete anything.
+/// What authorizes the two claim-based launch sweeps, `trimTileCache`
+/// and `reclaimOrphanedPhotos`, to delete anything.
 ///
 /// These `throw` rather than returning an empty set: the distinction between
 /// "nothing is claimed" and "the claims could not be read" is in the type, so

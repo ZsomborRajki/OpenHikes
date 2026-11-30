@@ -11,10 +11,19 @@
 //
 //  - `OpenHikesModel+Composition.swift` — how a launch assembles one, and which
 //    store it opens.
+//  - `OpenHikesModel+AutoPause.swift` — where a debug build keeps Auto-Pause's
+//    evidence, and how long a stop takes under UI automation.
+//  - `OpenHikesModel+TrailSources.swift` — the trail graphs and the place
+//    search a launch reads.
+//  - `OpenHikesModel+TrailPhotos.swift` — the trail maker's and the community
+//    map's photo source, and the maker's copy into a saved hike.
+//  - `OpenHikesModel+Wikidata.swift` — where the place cards ask Wikipedia.
 //  - `OpenHikesModel+SceneLifecycle.swift` — leaving the foreground and coming
 //    back.
 //  - `OpenHikesModel+Weather.swift` — the polling loop.
-//  - `OpenHikesModel+LaunchSweeps.swift` — the two deletions that run at launch.
+//  - `OpenHikesModel+LaunchSweeps.swift` — what a launch cleans up: deleting
+//    the tiles, photos and device-local rows nothing claims, removing retired
+//    device reports, and reopening or closing the walk left in progress.
 //
 
 import Foundation
