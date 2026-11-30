@@ -133,6 +133,14 @@ final class TrailStopSearchRun {
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
+    /// Makes the search a tapped suggestion runs. `MKLocalSearch` outside a
+    /// suite, which may not reach MapKit — see `LocalSearchRun.swift`.
+    @ObservationIgnored private let makeSearch: (MKLocalSearch.Request) -> any LocalSearching
+
+    init(makeSearch: @escaping (MKLocalSearch.Request) -> any LocalSearching = { MKLocalSearch(request: $0) }) {
+        self.makeSearch = makeSearch
+    }
+
     /// Points the sheet at a row, with what its field opens holding.
     func begin(_ target: TrailStopSearchTarget, prefill: String = "") {
         cancel()
@@ -171,8 +179,11 @@ final class TrailStopSearchRun {
             request.region = region
             request.regionPriority = .default
         }
+        let search = makeSearch(request)
         task = Task { [weak self] in
-            let response = try? await MKLocalSearch(request: request).start()
+            // Cancelling this task cancels MapKit's request too, so a closed
+            // sheet or a second tap leaves no search running to the end.
+            let response = try? await search.startCancellingWithTask()
             guard let self, !Task.isCancelled else { return }
             resolving = nil
             guard let response,

@@ -773,7 +773,8 @@ private func performSearch() {
     startSearch(request: request, fallbackName: query)
 }
 
-/// Cancels and invalidates the previous request before starting another.
+/// Cancels and invalidates the previous request before starting another, and
+/// cancelling the task cancels MapKit's request with it (`LocalSearchRun.swift`).
 /// The explicit cancellation check also protects against a MapKit request
 /// that finishes after cancellation rather than throwing immediately.
 ///
@@ -785,7 +786,7 @@ private func startSearch(request: MKLocalSearch.Request, fallbackName: String) {
     searchTask = Task {
         let response: MKLocalSearch.Response
         do {
-            response = try await MKLocalSearch(request: request).start()
+            response = try await MKLocalSearch(request: request).startCancellingWithTask()
         } catch {
             guard !Task.isCancelled else { return }
             onSearchFailed(SearchFailure(underlying: error))
