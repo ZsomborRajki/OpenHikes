@@ -113,6 +113,14 @@ struct TrailBasemapTests {
         #expect(trailCoverage.framed(toAspectRatio: 0) == trailCoverage)
     }
 
+    /// The window's top is clamped to a range whose upper bound is computed,
+    /// `1 - height`, and a range whose top is below its bottom, or NaN, traps.
+    @Test("a padding that is not a number frames without trapping")
+    func framedNaNPadding() {
+        let framed = Self.coverage.framed(toAspectRatio: 1, padding: .nan)
+        #expect(framed.originY == 0)
+    }
+
     // MARK: Registration
 
     /// Stands in for `MKMapSnapshotter.Snapshot.point(for:)`: renders

@@ -23,6 +23,27 @@ struct WatchRouteTrackerTests {
         #expect(halfway.fractionComplete.isApproximatelyEqual(to: 0.5, absoluteTolerance: 0.01))
     }
 
+    /// Every reading is clamped to `0...` the trail's length, a range that
+    /// traps when its top is NaN. A leg to a point that is not a number
+    /// measures 0, the clamp's answer for NaN, so the length stays one.
+    @Test("A line with a point that is not a number reads without trapping")
+    func notANumberPointDoesNotTrap() {
+        var tracker = WatchRouteTracker(WatchTrailPackage(
+            hikeID: UUID(),
+            title: "Broken",
+            tintHex: "#1B7F3B",
+            totalDistanceMeters: 0,
+            points: [
+                WatchTrailPoint(latitude: Fixture.latitude, longitude: 12.9),
+                WatchTrailPoint(latitude: .nan, longitude: 12.91),
+            ]
+        ))
+        #expect(tracker.trailLengthMeters == 0)
+        // What it answers is not the point; that it answers at all is.
+        _ = tracker.advance(latitude: Fixture.latitude, longitude: 12.9)
+        _ = tracker.trailDistance(latitude: Fixture.latitude, longitude: 12.9, onLeg: 0)
+    }
+
     @Test("Progress is reported on the trail's scale, not the decimated line's")
     func distanceIsRescaledToTheTrail() throws {
         // The line the watch was sent is short by construction: two points

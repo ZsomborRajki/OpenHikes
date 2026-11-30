@@ -26,6 +26,7 @@
 //
 
 import Foundation
+import OpenHikesShared
 
 nonisolated enum WatchLaunchEnvironment {
     /// Which screen a launch asked to open on.
@@ -128,7 +129,7 @@ nonisolated enum WatchLaunchEnvironment {
             // be a default written out six times.
             let requestedTrails = Self.value(of: Self.seedTrailsPrefix, in: arguments)
                 .flatMap(Int.init)
-            seededTrailCount = min(max(requestedTrails ?? 6, 0), Self.maximumSeededTrails)
+            seededTrailCount = (requestedTrails ?? 6).clamped(to: 0...Self.maximumSeededTrails)
             // A map or a figures frame is a trail already fetched, and they
             // are the only two screens that draw one — so the flag has to be
             // an opt-*out*. An opt-in could never reach the screen it exists
@@ -138,14 +139,14 @@ nonisolated enum WatchLaunchEnvironment {
                 && !arguments.contains(Self.withholdTrailArgument)
             followFraction = Self.value(of: Self.followPrefix, in: arguments)
                 .flatMap(Double.init)
-                .map { min(max($0, 0), 1) }
+                .map { $0.clamped(to: 0...1) }
             watchRecording = Self.value(of: Self.recordingPrefix, in: arguments)
                 .flatMap(RecordingState.init(rawValue:))
             phoneRecording = Self.value(of: Self.phoneRecordingPrefix, in: arguments)
                 .flatMap(RecordingState.init(rawValue:))
             let requestedWalks = Self.value(of: Self.queuedWalksPrefix, in: arguments)
                 .flatMap(Int.init)
-            queuedWalkCount = min(max(requestedWalks ?? 0, 0), Self.maximumQueuedWalks)
+            queuedWalkCount = (requestedWalks ?? 0).clamped(to: 0...Self.maximumQueuedWalks)
         }
 
         /// The text after a `--flag=` prefix, or `nil` when no argument

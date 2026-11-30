@@ -77,7 +77,7 @@ public enum Mercator {
     /// domain boundary rather than a wrap point — beyond it the projection
     /// has no answer to give.
     public static func unitY(latitude: Double) -> Double {
-        let clampedLatitude = min(max(latitude, -latitudeLimit), latitudeLimit)
+        let clampedLatitude = latitude.clamped(to: -latitudeLimit...latitudeLimit)
         let sinLatitude = sin(clampedLatitude * .pi / 180)
         // Equivalent to the textbook `(1 - ln(tan φ + sec φ) / π) / 2`, via
         // ln(tan φ + sec φ) == ½·ln((1 + sin φ)/(1 - sin φ)) — the sine form
@@ -87,7 +87,7 @@ public enum Mercator {
         // unit square (-7.8e-16 rather than 0), which `floor` at deep zoom
         // turns into tile row -1. Immaterial to anything drawn, but the
         // world being 0...1 is a promise this type makes, so keep it.
-        return min(max(y, 0), 1)
+        return y.clamped(to: 0...1)
     }
 
     public static func unitPoint(latitude: Double, longitude: Double) -> (x: Double, y: Double) {
@@ -110,7 +110,7 @@ public enum Mercator {
     /// for both axes — which is what lets a minimum span be expressed in
     /// meters and then applied to a unit rect on either axis.
     public static func metersPerUnit(atLatitude latitude: Double) -> Double {
-        let clampedLatitude = min(max(latitude, -latitudeLimit), latitudeLimit)
+        let clampedLatitude = latitude.clamped(to: -latitudeLimit...latitudeLimit)
         return equatorialCircumferenceMeters * cos(clampedLatitude * .pi / 180)
     }
 
