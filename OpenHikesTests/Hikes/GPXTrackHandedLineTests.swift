@@ -75,8 +75,13 @@ struct GPXTrackHandedLineTests {
         #expect(handed.route.map(\.boundary) == [nil, nil, .paused, nil])
         #expect(handed.distanceMeters == drawn.distanceMeters)
         #expect(handed.points.count == line.count)
-        // The same storage, so the file's lines are held once.
-        #expect(handed.route.withUnsafeBufferPointer(\.baseAddress) == line.withUnsafeBufferPointer(\.baseAddress))
+        // The same storage, so the file's lines are held once. A buffer's
+        // address is valid only inside the call that lends it, so the two are
+        // compared inside both calls, never after either has returned.
+        let sharesStorage = handed.route.withUnsafeBufferPointer { handedBuffer in
+            line.withUnsafeBufferPointer { lineBuffer in handedBuffer.baseAddress == lineBuffer.baseAddress }
+        }
+        #expect(sharesStorage)
     }
 
     /// Each track of a file of several, given a place and a photograph to
