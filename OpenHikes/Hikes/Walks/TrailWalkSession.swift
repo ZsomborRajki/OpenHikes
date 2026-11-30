@@ -661,31 +661,36 @@ final class TrailWalkSession {
     /// Adopts a walk left open by the previous launch, or closes it as
     /// abandoned when it is too old to be the same walk — see
     /// ``OpenHikesModel/openWalkAtLaunch(now:fetchingLocalStates:)`` for the
-    /// rule and for why a fetch that fails closes nothing.
+    /// rule and for why a fetch that fails closes nothing. The walked hike's
+    /// own fetch keeps the same promise: one that throws leaves the sidecar
+    /// as it was found, and only a fetch that answered with no hike clears
+    /// the walk.
     ///
     /// Called from the model's own init rather than from the root view's
     /// launch task, unlike the other sweeps: a background relaunch never
     /// shows a view, and a fix that arrives in one has to find the walk it
     /// belongs to.
-    func restoreAtLaunch(now launch: Date? = nil) {
+    ///
+    /// - Parameter fetchingHike: how the walked hike is read, by its id.
+    ///   `nil` reads it from the session's context; a suite hands in one that
+    ///   throws, because nothing makes a `ModelContext` throw on demand.
+    func restoreAtLaunch(
+        now launch: Date? = nil,
+        fetchingHike override: ((UUID) throws -> Hike?)? = nil
+    ) {
         let now = launch ?? clock()
+        let fetch = override ?? fetchHike
         switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: {
             try context.fetch(FetchDescriptor<HikeLocalState>())
         }) {
         case .absent, .unreadable:
             return
         case let .abandon(state, stale):
-            guard let hike = fetchHike(stale.hikeID) else {
-                clearOrphanedWalk(on: state)
-                return
-            }
+            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state, fetch: fetch) else { return }
             restore(stale, hike: hike)
             finish(reason: .abandoned, at: now)
         case let .resume(state, open):
-            guard let hike = fetchHike(open.hikeID) else {
-                clearOrphanedWalk(on: state)
-                return
-            }
+            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state, fetch: fetch) else { return }
             adopt(open, hike: hike)
             tracker?.walkDidStart(hikeID: hike.id)
             // Edited on the other device while this one was not running, so
@@ -697,23 +702,8 @@ final class TrailWalkSession {
         }
     }
 
-    /// Clears a walk whose hike is no longer in the store, on either branch
-    /// above: a hike deleted on the hiker's other device takes the mirrored
-    /// row and cannot touch this sidecar, so the column outlives it.
-    ///
-    /// Left uncleared it is picked again at every launch — it is the newest
-    /// open walk, and ``OpenHikesModel/openWalkAtLaunch(now:fetchingLocalStates:)``
-    /// returns exactly one — so a genuine open walk on another hike is never
-    /// adopted. The row itself is not deleted here:
-    /// ``OpenHikesModel/reclaimOrphanedLocalStates(in:)`` owns that, and this
-    /// runs in background relaunches where no sweep ever gets to.
-    private func clearOrphanedWalk(on state: HikeLocalState) {
-        state.walkInProgress = nil
-        save(reason: "clearing an orphaned walk")
-    }
-
-    private func fetchHike(_ id: UUID) -> Hike? {
-        try? context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
+    private func fetchHike(_ id: UUID) throws -> Hike? {
+        try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
     }
 
     private static func payload(
@@ -1081,5 +1071,24 @@ private extension TrailWalkSession {
                 ?? walk.coverage.furthestDistanceMeters,
             on: walk.phaseChangedAt
         )
+    }
+}
+
+// MARK: - Launch
+
+extension TrailWalkSession {
+    /// Clears a walk whose hike is no longer in the store, on either branch
+    /// of the restore: a hike deleted on the hiker's other device takes the
+    /// mirrored row and cannot touch this sidecar, so the column outlives it.
+    ///
+    /// Left uncleared it is picked again at every launch — it is the newest
+    /// open walk, and ``OpenHikesModel/openWalkAtLaunch(now:fetchingLocalStates:)``
+    /// returns exactly one — so a genuine open walk on another hike is never
+    /// adopted. The row itself is not deleted here:
+    /// ``OpenHikesModel/reclaimOrphanedLocalStates(in:)`` owns that, and this
+    /// runs in background relaunches where no sweep ever gets to.
+    func clearOrphanedWalk(on state: HikeLocalState) {
+        state.walkInProgress = nil
+        save(reason: "clearing an orphaned walk")
     }
 }
