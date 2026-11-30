@@ -175,8 +175,20 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         var east: Double
         var north: Double
 
+        /// Plain comparisons, never a range: a closed range whose lower bound
+        /// is above its upper one, or is NaN, traps, and bounds kept in the
+        /// device's index were never checked by ``isOrdered``. Bounds that
+        /// are not in order hold no point.
         func contains(longitude: Double, latitude: Double) -> Bool {
-            (west...east).contains(longitude) && (south...north).contains(latitude)
+            west <= longitude && longitude <= east && south <= latitude && latitude <= north
+        }
+
+        /// Whether every edge is a finite number and lies on its own side of
+        /// the opposite one. The list arrives off the network, so an area
+        /// whose box is not is one this app cannot place, and is left off
+        /// (``OfflineCountryManifest/Country/isReadable``).
+        var isOrdered: Bool {
+            [west, south, east, north].allSatisfy(\.isFinite) && west <= east && south <= north
         }
     }
 }
@@ -284,6 +296,7 @@ nonisolated extension OfflineCountryManifest.Country {
         schema == OfflineCountryManifest.readableSchema
             && (1...OfflineCountryManifest.readableExtrasGeneration).contains(extrasGeneration ?? 1)
             && hasAreaCode
+            && bounds.isOrdered
             && files.contains { $0.role == .basemap }
             && files.allSatisfy { $0.hasSafeName && $0.fileName.hasPrefix(id + "-") }
     }
