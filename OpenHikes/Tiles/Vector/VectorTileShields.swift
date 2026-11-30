@@ -245,12 +245,12 @@ nonisolated extension VectorTileShields {
             for line in lines {
                 let colors = line.road.colors
                 let palette = fonts.palette
-                let rows = line.numbers.map { number in
+                let rows = InkedLines(line.numbers.map { number in
                     InkedText(number, font: font, color: colors.ink, unit: unit, haloWidth: 0, palette: palette)
-                }
+                })
                 let size = CGSize(
-                    width: (rows.map(\.width).max() ?? 0) + 2 * padding.width * unit,
-                    height: rows.reduce(0) { $0 + $1.ascent + $1.descent } + 2 * padding.height * unit
+                    width: rows.size.width + 2 * padding.width * unit,
+                    height: rows.size.height + 2 * padding.height * unit
                 )
                 let path = MeasuredPath(line.points)
                 let slides: [CGFloat] = [0, 1, -1, 2, -2].map { $0 * size.width / 2 }
@@ -302,11 +302,10 @@ nonisolated extension VectorTileShields {
                 context.setStrokeColor(plate.edge)
                 context.setLineWidth(edge)
                 context.strokePath()
-                var top = plate.frame.minY + padding.height * unit
-                for row in plate.rows {
-                    row.drawInk(at: CGPoint(x: plate.frame.midX - row.width / 2, y: top + row.ascent), context: context)
-                    top += row.ascent + row.descent
-                }
+                plate.rows.draw(
+                    in: plate.frame.insetBy(dx: padding.width * unit, dy: padding.height * unit),
+                    context: context
+                )
             }
             context.restoreGState()
         }
@@ -314,7 +313,7 @@ nonisolated extension VectorTileShields {
 
     private struct Plate {
         let frame: CGRect
-        let rows: [InkedText]
+        let rows: InkedLines
         let fill: CGColor
         let edge: CGColor
     }
