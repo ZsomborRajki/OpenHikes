@@ -30,6 +30,8 @@ updates:
   # package's pins match the versions the project resolves only while a bump
   # reaches every lockfile, so both are listed here, or the app's would move on
   # and theirs would not.
+  # Scripts/check-resolved-pins.sh, in ci.yml's `Verify resolved packages`,
+  # fails a pull request that leaves a package's lockfile apart from the app's.
   #
   # A bump here has to keep the `Verify resolved packages` step in ci.yml green,
   # which fails if `xcodebuild -resolvePackageDependencies` would rewrite

@@ -241,7 +241,7 @@ jobs:
       # simulator. Unlike `OpenHikesShared`, whose one dependency is test-only,
       # its library has external dependencies — swift-collections and
       # swift-algorithms, pinned by its own Package.resolved to the versions
-      # the app resolves.
+      # the app resolves, which `Verify resolved packages` holds it to.
       - name: Test data package
         run: |
           set -o pipefail
@@ -264,6 +264,9 @@ jobs:
             -quiet
           git diff --exit-code -- \
             OpenHikes.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          # The package suites above ran against the packages' own lockfiles,
+          # so they speak for the app only while those pin what the app's pins.
+          Scripts/check-resolved-pins.sh
 
   unit-tests:
     name: App and widget tests
