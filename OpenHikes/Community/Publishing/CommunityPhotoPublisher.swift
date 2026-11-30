@@ -76,7 +76,7 @@ nonisolated enum CommunityPhotoPublisher {
     /// Offers `hike`'s photographs to the hike `target` names, waiting for
     /// CloudKit to accept them.
     ///
-    /// Two saves, as ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:save:)``
+    /// Two saves, as ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``
     /// is: when only the one that queues the set for review fails, the answer
     /// is ``CommunitySendOutcome/uploadedNotQueued(_:)``, the set's name is
     /// kept, and ``finishQueueing(_:transport:save:)`` sends the missing entry.

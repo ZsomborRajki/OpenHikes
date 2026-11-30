@@ -84,7 +84,7 @@ nonisolated enum MapEntitlementState: Sendable, Equatable {
 /// the subscription is a question about the *feature*, and a name that said
 /// `map` would have to be renamed rather than reused the next time something
 /// else goes behind it. Publishing a hike was behind it once and is not any
-/// more — see ``CommunityPublisher/share(_:authorName:transport:store:save:)``.
+/// more — see ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``.
 nonisolated enum PaidFeatureTap: Equatable {
     /// Do the thing: persist the tapped provider.
     case allow

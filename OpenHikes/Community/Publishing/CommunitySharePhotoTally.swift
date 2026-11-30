@@ -45,7 +45,7 @@
 //  rather than simply shorten the upload, which is the difference between
 //  choosing a full ``CommunityPublisher/maximumPhotos`` and getting one fewer
 //  than that. See
-//  ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:save:)``,
+//  ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``,
 //  which applies it the same way on the other side.
 //
 
