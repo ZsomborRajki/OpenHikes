@@ -26,6 +26,12 @@
 # of the privacy policy and a merge.
 # Scripts/check-resolved-pins.sh is the only thing that notices a package
 # suite testing a dependency version the app no longer ships.
+# Scripts/ci-changed-code.sh decides whether such a pull request is docs-only,
+# and every job it skips reports success, so a pattern too wide is a code
+# change that is green without having run. Scripts/run-sanitized-tests.sh
+# decides which failed TSan run is the machine and may run again, and
+# Scripts/check-archive.sh is all that stands between a release and a product
+# shipped without one of its languages.
 # Scripts/check-release-secrets.sh is the archive checklist's second step, and
 # the mistake it catches is the silent one: a template copied into place and
 # not filled in parses, resolves to nothing, and reads exactly like a working
@@ -1518,6 +1524,308 @@ fi
 run_script "check-resolved-pins holds the repository's own lockfiles together" \
     "$pins_gate"
 if expect_status 0; then
+    pass
+fi
+
+echo "CI change filter"
+
+# Every build and test job skips on `code=false`, and a skipped job reports
+# success, so a pattern one character too wide is a code pull request that is
+# green without having run anything. The allow-list has to fail towards code.
+changed_code="$repository_root/Scripts/ci-changed-code.sh"
+filter_work="$work/change-filter"
+mkdir -p "$filter_work"
+
+run_filter() {
+    local description="$1" paths="$2"
+    printf '%s' "$paths" > "$filter_work/paths.txt"
+    : > "$filter_work/summary.md"
+    run_script "$description" env GITHUB_STEP_SUMMARY="$filter_work/summary.md" \
+        "$changed_code" < "$filter_work/paths.txt"
+}
+
+run_filter "ci-changed-code reads prose and the published site as documentation" \
+    $'README.md\ndocs/x.html\nLICENSE\n'
+if expect_status 0 \
+    && expect_contains "$output" "code=false" "the answer" \
+    && expect_contains "$(cat "$filter_work/summary.md")" "Documentation only" "the job summary"; then
+    pass
+fi
+
+run_filter "ci-changed-code reads a script beside prose as code, and names it" \
+    $'README.md\nScripts/a.sh\ndocs/x.html\n'
+if expect_status 0 \
+    && expect_contains "$output" "code=true" "the answer" \
+    && expect_contains "$output" "code: Scripts/a.sh" "the log" \
+    && expect_absent "$output" "code: README.md" "the log" \
+    && expect_absent "$(cat "$filter_work/summary.md")" "Documentation only" "the job summary"; then
+    pass
+fi
+
+# A pattern that matched by prefix would let these through.
+run_filter "ci-changed-code reads a path that only starts like documentation as code" \
+    $'docs.swift\ndocsite/a.swift\nLICENSE.swift\nREADME.md.orig'
+if expect_status 0 \
+    && expect_contains "$output" "code=true" "the answer" \
+    && expect_contains "$output" "code: docs.swift" "the log" \
+    && expect_contains "$output" "code: docsite/a.swift" "the log" \
+    && expect_contains "$output" "code: LICENSE.swift" "the log" \
+    && expect_contains "$output" "code: README.md.orig" "the log"; then
+    pass
+fi
+
+# An answer with no files in it is a fetch that went wrong.
+run_filter "ci-changed-code builds everything when no file is listed" $'\n'
+if expect_status 0 \
+    && expect_contains "$output" "code=true" "the answer" \
+    && expect_contains "$output" "No changed files reported" "the warning"; then
+    pass
+fi
+
+echo "Thread sanitizer attempts"
+
+# Only a run that never reached its first test is the machine. A race is the
+# finding the job exists for, and a failed test is a result, so neither may be
+# retried into a green job.
+sanitized_runner="$repository_root/Scripts/run-sanitized-tests.sh"
+tsan_work="$work/tsan"
+
+# Stands in for `xcodebuild test`: attempt n prints attempt-n.out and exits
+# with attempt-n.status, records its arguments, and says so if the result
+# bundle of the attempt before it was left in its way.
+cat > "$work/fake-sanitized-run" <<'STUB'
+#!/usr/bin/env bash
+count=$(( $(cat "$FAKE_TSAN_DIR/count" 2>/dev/null || echo 0) + 1 ))
+echo "$count" > "$FAKE_TSAN_DIR/count"
+printf '%s\n' "$*" >> "$FAKE_TSAN_DIR/arguments"
+if [[ -e "$FAKE_TSAN_BUNDLE" ]]; then
+    echo "stale result bundle"
+fi
+mkdir -p "$FAKE_TSAN_BUNDLE"
+cat "$FAKE_TSAN_DIR/attempt-$count.out"
+exit "$(cat "$FAKE_TSAN_DIR/attempt-$count.status")"
+STUB
+chmod +x "$work/fake-sanitized-run"
+
+# Each argument after the description is one attempt, as `<status>:<output>`.
+run_sanitized() {
+    local description="$1" attempt=0 spec
+    shift
+    rm -rf "$tsan_work"
+    mkdir -p "$tsan_work/fake"
+    for spec in "$@"; do
+        attempt=$(( attempt + 1 ))
+        printf '%s\n' "${spec#*:}" > "$tsan_work/fake/attempt-$attempt.out"
+        printf '%s\n' "${spec%%:*}" > "$tsan_work/fake/attempt-$attempt.status"
+    done
+    run_script "$description" env \
+        FAKE_TSAN_DIR="$tsan_work/fake" FAKE_TSAN_BUNDLE="$tsan_work/logs/Sanitized.xcresult" \
+        "$sanitized_runner" --logs "$tsan_work/logs" \
+        --result-bundle "$tsan_work/logs/Sanitized.xcresult" \
+        -- "$work/fake-sanitized-run" test -only-testing:OpenHikesTests/TileCacheTests
+    ran="$(cat "$tsan_work/fake/count" 2>/dev/null || echo 0)"
+}
+
+expect_attempts() {
+    if [[ "$ran" != "$1" ]]; then
+        fail "ran $ran attempt(s), expected $1" "$output"
+        return 1
+    fi
+}
+
+run_sanitized "run-sanitized-tests passes a run that passes, once" \
+    "0:Test Suite 'All tests' passed"
+if expect_status 0 && expect_attempts 1 \
+    && expect_contains "$(cat "$tsan_work/fake/arguments")" "test -only-testing:OpenHikesTests/TileCacheTests" "the command" \
+    && expect_contains "$(cat "$tsan_work/logs/tsan-attempt-1.log")" "passed" "the attempt's log"; then
+    pass
+fi
+
+run_sanitized "run-sanitized-tests fails a data race without a retry" \
+    $'65:WARNING: ThreadSanitizer: data race (pid=4242)\n** TEST FAILED **' \
+    "0:Test Suite 'All tests' passed"
+if expect_status 1 && expect_attempts 1 \
+    && expect_contains "$output" "ThreadSanitizer reported a data race" "the annotation"; then
+    pass
+fi
+
+run_sanitized "run-sanitized-tests fails a test failure without a retry" \
+    $'65:Test Case \'-[TileCacheTests testTrim]\' failed\n** TEST FAILED **' \
+    "0:Test Suite 'All tests' passed"
+if expect_status 1 && expect_attempts 1 \
+    && expect_contains "$output" "failed with tests having started" "the annotation"; then
+    pass
+fi
+
+# A race in a run that also never bootstrapped is still a race.
+run_sanitized "run-sanitized-tests reads a race before a bootstrap failure" \
+    $'65:WARNING: ThreadSanitizer: data race\nEarly unexpected exit, operation never finished bootstrapping' \
+    "0:Test Suite 'All tests' passed"
+if expect_status 1 && expect_attempts 1 \
+    && expect_contains "$output" "data race" "the annotation"; then
+    pass
+fi
+
+run_sanitized "run-sanitized-tests retries a run that never bootstrapped, on a fresh bundle" \
+    $'65:ThreadSanitizer: SEGV\nEarly unexpected exit, operation never finished bootstrapping' \
+    "0:Test Suite 'All tests' passed"
+if expect_status 0 && expect_attempts 2 \
+    && expect_contains "$output" "Attempt 1 died before running a test" "the warning" \
+    && expect_absent "$output" "stale result bundle" "the second attempt" \
+    && [[ -f "$tsan_work/logs/tsan-attempt-2.log" ]]; then
+    pass
+fi
+
+run_sanitized "run-sanitized-tests gives up after two runs that never bootstrapped" \
+    "65:Early unexpected exit, operation never finished bootstrapping" \
+    "65:Testing failed while preparing to run tests" \
+    "0:Test Suite 'All tests' passed"
+if expect_status 1 && expect_attempts 2 \
+    && expect_contains "$output" "never finished bootstrapping under TSan in 2 attempts" "the annotation"; then
+    pass
+fi
+
+run_script "run-sanitized-tests refuses a call with no command" \
+    "$sanitized_runner" --logs "$work/tsan-unused"
+if expect_status 2; then
+    pass
+fi
+
+echo "Archive contents"
+
+# The archive job's one check of what ships. Its languages are read from the
+# project, so these cases run it against a project of their own, with two
+# languages besides English, and an archive built to match.
+archive_gate="$repository_root/Scripts/check-archive.sh"
+archive_root="$work/archive-repo"
+mkdir -p "$archive_root/OpenHikes.xcodeproj" "$archive_root/OpenHikes/SimulatedLocations"
+cat > "$archive_root/OpenHikes.xcodeproj/project.pbxproj" <<'FIXTURE'
+		A85E85452FE3EBF500558639 /* Project object */ = {
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				de,
+				"hr",
+			);
+			mainGroup = A85E85442FE3EBF500558639;
+		};
+FIXTURE
+echo '<gpx/>' > "$archive_root/OpenHikes/SimulatedLocations/ThumseeLoop.gpx"
+: > "$archive_root/OpenHikes/SimulatedLocations/.DS_Store"
+
+cat > "$stub_bin/lipo" <<'STUB'
+#!/usr/bin/env bash
+printf 'lipo %s\n' "$*" >> "$STUB_CALL_LOG"
+printf '%s\n' "${STUB_LIPO_ARCHS-arm64}"
+STUB
+cat > "$stub_bin/nm" <<'STUB'
+#!/usr/bin/env bash
+printf 'nm %s\n' "$*" >> "$STUB_CALL_LOG"
+printf '%s\n' "${STUB_NM_IMPORTS-_\$s5UIKit26LayoutRegionV3bar6onEdge6extentFZ}"
+STUB
+chmod +x "$stub_bin/lipo" "$stub_bin/nm"
+
+# A whole archive: the four products, each with both languages, and the dSYMs.
+make_archive() {
+    local archive="$1" product language
+    rm -rf "$archive"
+    local app="$archive/Products/Applications/OpenHikes.app"
+    for product in "$app" "$app/PlugIns/OpenWidgetExtension.appex" \
+        "$app/Watch/OpenHikesWatch.app" \
+        "$app/Watch/OpenHikesWatch.app/PlugIns/OpenHikesWatchWidgets.appex"; do
+        for language in de hr; do
+            mkdir -p "$product/$language.lproj"
+        done
+    done
+    : > "$app/OpenHikes"
+    mkdir -p "$archive/dSYMs/OpenHikes.app.dSYM" "$archive/dSYMs/OpenWidgetExtension.appex.dSYM"
+}
+
+archive="$work/OpenHikes.xcarchive"
+archived_app="$archive/Products/Applications/OpenHikes.app"
+watch_widgets="$archived_app/Watch/OpenHikesWatch.app/PlugIns/OpenHikesWatchWidgets.appex"
+
+run_archive() {
+    run_script "$1" env OPENHIKES_REPOSITORY_ROOT="$archive_root" "$archive_gate" "$archive"
+}
+
+make_archive "$archive"
+run_archive "check-archive passes an archive that carries every product's languages"
+if expect_status 0 \
+    && expect_contains "$output" "ok      $watch_widgets/hr.lproj" "the checks" \
+    && expect_contains "$output" "ok      the bar layout region is compiled in" "the checks" \
+    && expect_contains "$output" "no StoreKit configuration or UI-test fixture" "the checks" \
+    && expect_absent "$output" "en.lproj" "the checks" \
+    && expect_absent "$output" "Base.lproj" "the checks"; then
+    pass
+fi
+
+make_archive "$archive"
+rm -rf "$watch_widgets/hr.lproj"
+run_archive "check-archive fails an archive missing one product's hr.lproj"
+if expect_status 1 \
+    && expect_contains "$output" "::error::The archive is missing $watch_widgets/hr.lproj" "the annotation" \
+    && expect_contains "$output" "ok      $watch_widgets/de.lproj" "the checks"; then
+    pass
+fi
+
+make_archive "$archive"
+rm -rf "$archive/dSYMs/OpenWidgetExtension.appex.dSYM"
+run_archive "check-archive fails an archive without the widget's dSYM"
+if expect_status 1 \
+    && expect_contains "$output" "missing $archive/dSYMs/OpenWidgetExtension.appex.dSYM" "the annotation"; then
+    pass
+fi
+
+make_archive "$archive"
+STUB_LIPO_ARCHS="x86_64" run_archive "check-archive fails a binary with no device slice"
+if expect_status 1 && expect_contains "$output" "no arm64 slice" "the annotation"; then
+    pass
+fi
+
+make_archive "$archive"
+STUB_NM_IMPORTS="_objc_msgSend" run_archive "check-archive fails an app built without the newer SDK's bar layout"
+if expect_status 1 && expect_contains "$output" "never asks UIKit for a bar's layout region" "the annotation"; then
+    pass
+fi
+
+make_archive "$archive"
+echo '<gpx/>' > "$archived_app/ThumseeLoop.gpx"
+mkdir -p "$archived_app/Configuration"
+: > "$archived_app/Configuration/OpenHikes.storekit"
+run_archive "check-archive fails an app carrying a UI-test fixture and a StoreKit configuration"
+if expect_status 1 \
+    && expect_contains "$output" "UI-test fixture in the archived app: ThumseeLoop.gpx" "the annotation" \
+    && expect_contains "$output" "StoreKit configuration in the archived app: Configuration/OpenHikes.storekit" "the annotation" \
+    && expect_absent "$output" "fixture in the archived app: .DS_Store" "the annotation"; then
+    pass
+fi
+
+# A project read as having no languages but English is a check of nothing.
+english_root="$work/archive-repo-english"
+mkdir -p "$english_root/OpenHikes.xcodeproj"
+cp -R "$archive_root/OpenHikes" "$english_root/"
+printf '\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t);\n' \
+    > "$english_root/OpenHikes.xcodeproj/project.pbxproj"
+make_archive "$archive"
+run_script "check-archive refuses a project with no language but English" \
+    env OPENHIKES_REPOSITORY_ROOT="$english_root" "$archive_gate" "$archive"
+if expect_status 1 && expect_contains "$output" "Found no languages but English" "the annotation"; then
+    pass
+fi
+
+# And the project itself: every language it knows is looked for, so a new one
+# is checked from the change that adds it.
+rm -rf "$archive"
+mkdir -p "$archive"
+run_script "check-archive looks for every language the real project knows" "$archive_gate" "$archive"
+if expect_status 1 \
+    && expect_contains "$output" "missing $watch_widgets/de.lproj" "the checks" \
+    && expect_contains "$output" "missing $watch_widgets/hr.lproj" "the checks" \
+    && expect_absent "$output" "en.lproj" "the checks" \
+    && expect_absent "$output" "Base.lproj" "the checks"; then
     pass
 fi
 
