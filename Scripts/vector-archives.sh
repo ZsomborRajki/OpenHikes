@@ -88,15 +88,13 @@ SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/vector-archives.XXXXXX")"
 
 # shellcheck source=lib/r2.sh
 source "$REPO_ROOT/Scripts/lib/r2.sh"
+# shellcheck source=lib/args.sh
+source "$REPO_ROOT/Scripts/lib/args.sh"
+die_prefix="vector-archives"
 
 usage() {
   sed -n '/^# Usage:/,/^#$/p' "${BASH_SOURCE[0]}" | sed '1d;$d' | sed 's/^#  /usage:/' >&2
   exit 2
-}
-
-die() {
-  echo "vector-archives: $*" >&2
-  exit 1
 }
 
 trap 'rm -rf "$SCRATCH"' EXIT

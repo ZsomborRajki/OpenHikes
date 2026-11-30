@@ -3867,6 +3867,16 @@ if expect_status 1 \
     pass
 fi
 
+# The next option is not the owner's name: the pool once took `--keep-data`
+# for it, and handed a device to an owner nobody would release.
+run_script "sim-pool needs a value with --owner" \
+    "$sim_pool" acquire --owner --keep-data
+if expect_status 2 \
+    && expect_contains "$output" "Missing value for --owner" "the error" \
+    && expect_absent "$calls" "simctl" "the recorded calls"; then
+    pass
+fi
+
 run_script "sim-pool release gives the device back" \
     "$sim_pool" release --owner alpha
 if expect_status 0 \
@@ -4429,7 +4439,7 @@ fi
 run_script "cancel-branch-runs needs a value with --spare-workflow" \
     "$cancel_runs" --branch "$cancel_branch" --spare-workflow
 if expect_status 2 \
-    && expect_contains "$output" "missing value" "the error" \
+    && expect_contains "$output" "Missing value" "the error" \
     && expect_absent "$calls" "gh" "the recorded calls"; then
     pass
 fi
@@ -4538,7 +4548,7 @@ fi
 
 run_script "cancel-branch-runs needs a value with --branch" "$cancel_runs" --branch
 if expect_status 2 \
-    && expect_contains "$output" "missing value" "the error" \
+    && expect_contains "$output" "Missing value" "the error" \
     && expect_absent "$calls" "gh" "the recorded calls"; then
     pass
 fi

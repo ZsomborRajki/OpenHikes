@@ -3,6 +3,8 @@
 set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=lib/args.sh
+source "$repository_root/Scripts/lib/args.sh"
 default_route="$repository_root/OpenHikes/SimulatedLocations/ThumseeLoopFast.gpx"
 
 action="start"
@@ -38,16 +40,6 @@ Examples:
   Scripts/simulate-hike.sh start --full --speed 4
   Scripts/simulate-hike.sh stop
 EOF
-}
-
-require_value() {
-    local option="$1"
-    local value="${2:-}"
-    if [[ -z "$value" || "$value" == --* ]]; then
-        echo "Missing value for $option." >&2
-        usage >&2
-        exit 2
-    fi
 }
 
 if [[ $# -gt 0 && "$1" != --* && "$1" != "-h" ]]; then

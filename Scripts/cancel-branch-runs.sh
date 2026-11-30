@@ -57,6 +57,9 @@
 
 set -euo pipefail
 
+# shellcheck source=lib/args.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/args.sh"
+
 usage() {
     cat <<'EOF'
 Usage: Scripts/cancel-branch-runs.sh --branch <name> [options]
@@ -80,16 +83,6 @@ Options:
   --dry-run         Print what would be cancelled and cancel nothing
   -h, --help        Show this help
 EOF
-}
-
-require_value() {
-    local option="$1"
-    local value="${2:-}"
-    if [[ -z "$value" || "$value" == --* ]]; then
-        echo "error: missing value for $option." >&2
-        usage >&2
-        exit 2
-    fi
 }
 
 branch=""

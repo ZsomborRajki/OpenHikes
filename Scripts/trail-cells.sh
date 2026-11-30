@@ -216,6 +216,10 @@ tool="$build_dir/trail-cells"
 
 # shellcheck source=lib/r2.sh
 source "$repository_root/Scripts/lib/r2.sh"
+# shellcheck source=lib/args.sh
+source "$repository_root/Scripts/lib/args.sh"
+# shellcheck source=lib/swift-tool.sh
+source "$repository_root/Scripts/lib/swift-tool.sh"
 
 # The edges of the bands of longitude build-routing puts positions on one at a
 # time, west to east: osmium's index of a band's node positions is what has to
@@ -227,11 +231,6 @@ routing_band_edges=(-180 -100 -85 -30 5 12 25 60 105 180)
 
 usage() {
     sed -n '/^# Usage:/,/^# Exit status:/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
-}
-
-die() {
-    echo "error: $1" >&2
-    exit 1
 }
 
 usage_error() {
@@ -266,23 +265,10 @@ tool_sources() {
         "$repository_root/OpenHikes/Community/Transport/CommunitySchema.swift"
 }
 
-# Compiles the tool when it is missing or older than one of its sources.
-# Compiled rather than interpreted because a planet's ways are gigabytes of
-# text, read a byte at a time.
-prepare_tool() {
-    local sources=() source stale=false
-    while IFS= read -r source; do
-        sources+=("$source")
-        [[ -f "$source" ]] || die "missing $source"
-        if [[ ! -x "$tool" || "$source" -nt "$tool" ]]; then
-            stale=true
-        fi
-    done < <(tool_sources)
-    [[ "$stale" == true ]] || return 0
-    mkdir -p "$build_dir"
-    swiftc -O -swift-version 6 -warnings-as-errors -o "$tool" "${sources[@]}" \
-        || die "the trail-cells tool did not compile."
-}
+# How prepare_tool (Scripts/lib/swift-tool.sh) compiles the tool. Compiled
+# rather than interpreted because a planet's ways are gigabytes of text, read
+# a byte at a time.
+tool_flags=(-O -swift-version 6 -warnings-as-errors)
 
 # The container the app itself names, read out of the app rather than spelled
 # a second time here.
@@ -330,7 +316,7 @@ build() {
     command -v osmium >/dev/null 2>&1 \
         || die "osmium is not installed. It reads the extract: brew install osmium-tool"
 
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     local work="$out.work"
     mkdir -p "$work"
 
@@ -443,7 +429,7 @@ build_routing() {
     routing_output_is_replaceable "$out" || die "$out holds files and no routing-build.json, so it is not an \
 earlier routing build to replace. Name an empty directory, or a previous build's."
 
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     local work="$out.work"
     mkdir -p "$work"
 
@@ -568,7 +554,7 @@ pack() {
     [[ -n "$build" ]] || usage_error "pack needs the directory a build wrote."
     [[ -d "$build" ]] || die "there is no build at $build."
     [[ -n "$out" ]] || out="${build%/}.archive"
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     local arguments=(pack "$build" --out "$out")
     [[ -z "$name" ]] || arguments+=(--name "$name")
     "$tool" "${arguments[@]}"
@@ -597,7 +583,7 @@ build_elevation() {
                 ;;
         esac
     done
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     "$tool" build-elevation --out "$out" ${arguments[@]+"${arguments[@]}"}
     echo "Next, Scripts/trail-cells.sh upload-archive $out"
 }
@@ -742,7 +728,7 @@ with_database() {
             arguments+=(--key-file "$key_file")
         fi
     fi
-    prepare_tool
+    prepare_tool "$tool" "${tool_flags[@]}"
     "$tool" "${arguments[@]}"
 }
 
@@ -785,7 +771,7 @@ case "$command" in
         build_elevation "$@"
         ;;
     inspect|cell|sign|routing-tile|archive-tile|copernicus-tile|elevation-height|copernicus-fixture)
-        prepare_tool
+        prepare_tool "$tool" "${tool_flags[@]}"
         "$tool" "$command" "$@"
         ;;
     -h|--help|help)

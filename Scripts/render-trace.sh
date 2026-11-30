@@ -45,6 +45,8 @@ set -euo pipefail
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=lib/simulator.sh
 source "$repository_root/Scripts/lib/simulator.sh"
+# shellcheck source=lib/args.sh
+source "$repository_root/Scripts/lib/args.sh"
 
 device="${OPENHIKES_SIMULATOR_NAME:-iPhone 18 Pro}"
 derived_data="${OPENHIKES_DERIVED_DATA:-}"
@@ -90,16 +92,6 @@ Examples:
   Scripts/render-trace.sh --report TestResults/render-trace/branch \
     --baseline TestResults/render-trace/main/bodies.tsv
 EOF
-}
-
-require_value() {
-    local option="$1"
-    local value="${2:-}"
-    if [[ -z "$value" || "$value" == --* ]]; then
-        echo "Missing value for $option." >&2
-        usage >&2
-        exit 2
-    fi
 }
 
 while [[ $# -gt 0 ]]; do

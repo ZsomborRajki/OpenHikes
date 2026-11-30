@@ -62,11 +62,9 @@ usage() {
 
 # shellcheck source=lib/r2.sh
 source "$REPO_ROOT/Scripts/lib/r2.sh"
-
-die() {
-  echo "vector-extras: $*" >&2
-  exit 1
-}
+# shellcheck source=lib/args.sh
+source "$REPO_ROOT/Scripts/lib/args.sh"
+die_prefix="vector-extras"
 
 # The extras passed the 5 GiB R2 takes in one request with extras-20261119-18,
 # so they go up in parts of 256 MiB: some sixty for 16 GB, eight of them on
