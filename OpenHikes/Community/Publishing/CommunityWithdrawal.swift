@@ -7,18 +7,16 @@
 //
 //  ## Why this exists
 //
-//  Both published pages promise the same thing, in the same words:
-//
-//  > **Removal.** To have a hike you shared taken down, email
-//  > zsombor.rajki@gmail.com with enough detail to identify it. Removing the
-//  > hike from your own device does not withdraw a submission you have
-//  > already sent.
-//
-//  — `docs/privacy/index.html`, and again in `docs/terms/index.html`. The app
-//  gave a hiker nothing to keep that promise with. Guideline 1.2's reporting
-//  and blocking halves were both built and both reachable; this is the third
-//  thing the terms commit to, and the one a reviewer can check against the app
-//  in a minute.
+//  Both published pages promise a hiker a way to have a hike they shared
+//  taken down: see the *Removal* paragraph of `docs/privacy/index.html` and
+//  of `docs/terms/index.html`. Each tells the hiker to tap the hike's
+//  community button and choose *Ask for Removal*, which is the message this
+//  type composes, and offers email to the same address as an alternative.
+//  Deleting the hike on the device withdraws nothing already sent, which is
+//  why deleting a shared hike offers *Ask for Removal First*. Guideline 1.2's
+//  reporting and blocking halves were built first; this is the third thing
+//  the terms commit to, and the one a reviewer can check against the app in
+//  a minute.
 //
 //  ## Why it is ``CommunityReport``'s sibling rather than a new idea
 //
@@ -30,7 +28,7 @@
 //  - **The record names go in the body.** A takedown is a reviewer's delete
 //    and a delete needs a record ID. Which is the whole point here: the two
 //    names live only on the `Hike` row, so deleting the hike is what destroys
-//    the one thing "enough detail to identify it" could mean.
+//    the one thing that identifies it to a reviewer.
 //  - **Nothing claims a takedown happened.** The same distinction the share
 //    sheet and the report sheet already keep between *sent* and *published*.
 //
@@ -48,7 +46,7 @@
 //
 //  ``Subject`` is why this type takes a `kind` rather than being copied. A
 //  hiker who contributed photographs to somebody else's trail has published
-//  something, so the promise quoted above covers it word for word — and the
+//  something, so the pages' *Removal* promise covers it word for word — and the
 //  request is the same request against a different pair of record types. What
 //  changes is the two type names in the body and the sentence explaining what
 //  deleting each one does; what does not change is anything at all about the
