@@ -42,7 +42,7 @@ struct TrailDraftElevationTests {
     /// ``CuratedElevationTests``' own stub is one: the call arrives off the
     /// main actor and an actor would turn every read below into a suspension
     /// point.
-    nonisolated private final class StubHeightSource: CuratedElevationSourcing, @unchecked Sendable {
+    nonisolated final class StubHeightSource: CuratedElevationSourcing, @unchecked Sendable {
         private struct State {
             var askedCounts: [Int] = []
             var heights: [Double] = []
