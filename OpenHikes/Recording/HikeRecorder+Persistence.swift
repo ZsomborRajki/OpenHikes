@@ -441,16 +441,37 @@ extension HikeRecorder {
         if endsActivity { endRecordingActivity(.abandoned) }
     }
 
+    /// Ends whatever session there is, and every request waiting to make or
+    /// resume one, and leaves the recorder idle.
     func resetSession() {
-        cancelTrailGraphPrefetches()
+        clearSessionScopedState()
         phase = .idle
-        recoveryState = .absent
         sessionStartedAt = nil
         fixWindow = nil
         currentHike = nil
-        pendingPreparedSave = nil
         sessionID = nil
         sessionUptimeBase = nil
+        startRequested = false
+        activationID = nil
+        resumeID = nil
+        carriedSeed = nil
+    }
+
+    /// Lets go of everything a recording session owns, so the next session
+    /// begins with none of the last one's: its figures and trace, its fixes,
+    /// its live matching, the trail names, start place and title it would
+    /// offer, its tasks and its widget throttle.
+    ///
+    /// The one list of it, for both ``resetSession()`` and
+    /// ``initializeSessionState(id:startedAt:)``, so a start that some day
+    /// skipped the reset would still not carry the last walk's names into the
+    /// next, and a new field is cleared by adding it here alone (#1757). Each
+    /// of the two keeps only what is its own: the phase, the sensors, the
+    /// session's ids and the requests waiting on one.
+    func clearSessionScopedState() {
+        cancelTrailGraphPrefetches()
+        recoveryState = .absent
+        pendingPreparedSave = nil
         lastAcceptedPoint = nil
         recentFixes.removeAll()
         accumulator = RecordingDistanceAccumulator()
@@ -459,21 +480,13 @@ extension HikeRecorder {
         resetAutoPause()
         autoPause.refresh?.cancel()
         autoPause.refresh = nil
-        startRequested = false
-        activationID = nil
-        resumeID = nil
-        carriedSeed = nil
         pendingResumeFlag = false
         acceptedFixRevision = 0
-        liveMatchWindow = []
+        cancelLiveMatching(clearWindow: true)
         trailNames = RecordingTrailNames()
         startPlaceName = nil
         hasAskedForStartPlace = false
         offeredTitle = nil
-        liveMatchingTask?.cancel()
-        liveMatchingTask = nil
-        liveMatchingTaskID = nil
-        liveMatchNeedsRun = false
         journalFlushTask?.cancel()
         journalFlushTask = nil
         pendingFixMergeTask?.cancel()
@@ -520,24 +533,12 @@ extension HikeRecorder {
     }
 
     func initializeSessionState(id: UUID, startedAt: Date) {
-        cancelTrailGraphPrefetches()
+        clearSessionScopedState()
         unclaimedSeed = nil
         sessionID = id
         sessionStartedAt = startedAt
         fixWindow = RecordingFixWindow(opensAt: startedAt)
         sessionUptimeBase = uptime()
-        cancelLiveMatching(clearWindow: true)
-        stats.reset()
-        trace.reset()
-        accumulator = RecordingDistanceAccumulator()
-        elevationFilter.reset()
-        latestMotionState = .unknown
-        resetAutoPause()
-        lastAcceptedPoint = nil
-        recentFixes.removeAll()
-        pendingPreparedSave = nil
-        pendingResumeFlag = false
-        recoveryState = .absent
         startElevationUpdates()
         startMotionUpdates()
         source.startRecordingUpdates(profile: resolvedEnergyProfile())
