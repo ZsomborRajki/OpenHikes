@@ -291,9 +291,9 @@ nonisolated enum TileStore {
 /// This is the seam the suites used to do without. `TileCache.shared` writes
 /// into the host app's real `Caches`/`Application Support` pair and
 /// `AutoSaveTileStore.shared` has exactly one active hike, so every suite that
-/// touched either was mutating state its neighbours could see — and Swift
-/// Testing runs top-level suites in parallel. A sandbox per suite makes that
-/// impossible to get wrong: there is nothing shared left to corrupt.
+/// touched either left state behind for the next suite in the same process
+/// to find. A sandbox per suite makes that impossible to get wrong: there is
+/// nothing shared left to corrupt.
 ///
 /// `TileCache` keeps the directory names private, so they're restated here
 /// along with the key→filename mapping; a change to either belongs in this
@@ -421,13 +421,6 @@ nonisolated final class TileSandbox: Sendable {
     }
 }
 
-/// Whether this process can reach the App Group container the widget payload
-/// lives in. Present in the real app (and in a test host that
-/// inherits its entitlements), absent if the capability is ever dropped — in
-/// which case the feed suites skip rather than fail for the wrong reason.
-///
-/// Whether a skip is acceptable is `SuitePrecondition`'s question, not this
-/// one's.
 /// Counts the redraws a production call site actually asked the widget-reload
 /// seam for.
 ///
@@ -450,6 +443,13 @@ nonisolated final class WidgetReloadSpy: Sendable {
     var count: Int { granted.withLock { $0 } }
 }
 
+/// Whether this process can reach the App Group container the widget payload
+/// lives in. Present in the real app (and in a test host that
+/// inherits its entitlements), absent if the capability is ever dropped — in
+/// which case the feed suites skip rather than fail for the wrong reason.
+///
+/// Whether a skip is acceptable is `SuitePrecondition`'s question, not this
+/// one's.
 nonisolated enum SharedStoreProbe {
     static var isAvailable: Bool {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedStore.appGroupID) != nil
