@@ -83566,6 +83566,70 @@
         }
       }
     },
+    "To replace it, ask for its removal, then share the corrected walk once it’s been taken down." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um sie zu ersetzen, fordere ihre Entfernung an und teile die korrigierte Wanderung, sobald sie entfernt wurde."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para sustituirla, pide su retirada y comparte la excursión corregida cuando se haya retirado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour la remplacer, demandez son retrait, puis partagez la randonnée corrigée une fois qu’elle aura été retirée."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kako biste je zamijenili, zatražite njezino uklanjanje, a zatim podijelite ispravljenu turu kada bude uklonjena."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per sostituirla, chiedine la rimozione, poi condividi l’escursione corretta quando sarà stata rimossa."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraag om verwijdering om haar te vervangen en deel de gecorrigeerde wandeling zodra ze offline is gehaald."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aby ją zastąpić, poproś o jej usunięcie, a potem udostępnij poprawioną wędrówkę, gdy zostanie wycofana."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pentru a o înlocui, solicitați retragerea ei, apoi partajați drumeția corectată după ce a fost retrasă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы заменить его, запросите удаление, а затем поделитесь исправленным походом, когда публикацию снимут."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щоб замінити його, попросіть його видалити, а потім поширте виправлений похід, коли його знімуть із публікації."
+          }
+        }
+      }
+    },
     "today" : {
       "localizations" : {
         "de" : {
@@ -91837,66 +91901,66 @@
         }
       }
     },
-    "You’ve already shared this hike. Sending it again adds a second copy rather than replacing the first. To remove the first, report it." : {
+    "You’ve already shared this hike." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du hast diese Wanderung bereits geteilt. Erneutes Senden fügt eine zweite Kopie hinzu, statt die erste zu ersetzen. Um die erste zu entfernen, melde sie."
+            "value" : "Du hast diese Wanderung bereits geteilt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya has compartido esta excursión. Si la vuelves a enviar, se añade una segunda copia en vez de sustituir la primera. Para retirar la primera, denúnciala."
+            "value" : "Ya has compartido esta excursión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous avez déjà partagé cette randonnée. La renvoyer ajoute une deuxième copie au lieu de remplacer la première. Pour retirer la première, signalez-la."
+            "value" : "Vous avez déjà partagé cette randonnée."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ovu ste turu već podijelili. Ponovnim slanjem dodaje se druga kopija umjesto zamjene prve. Kako biste uklonili prvu, prijavite je."
+            "value" : "Ovu ste turu već podijelili."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hai già condiviso questa escursione. Inviandola di nuovo aggiungi una seconda copia invece di sostituire la prima. Per rimuovere la prima, segnalala."
+            "value" : "Hai già condiviso questa escursione."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je hebt deze wandeling al gedeeld. Opnieuw versturen voegt een tweede kopie toe in plaats van de eerste te vervangen. Meld de eerste om haar te laten verwijderen."
+            "value" : "Je hebt deze wandeling al gedeeld."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta wędrówka została już przez Ciebie udostępniona. Ponowne wysłanie doda drugą kopię, zamiast zastąpić pierwszą. Aby usunąć pierwszą, zgłoś ją."
+            "value" : "Ta wędrówka została już przez Ciebie udostępniona."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ați partajat deja această drumeție. O nouă trimitere adaugă o a doua copie, în loc să o înlocuiască pe prima. Pentru a o elimina pe prima, raportați-o."
+            "value" : "Ați partajat deja această drumeție."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вы уже поделились этим походом. Повторная отправка добавит вторую копию, а не заменит первую. Чтобы убрать первую, пожалуйтесь на нее."
+            "value" : "Вы уже поделились этим походом."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ви вже поширили цей похід. Повторне надсилання додасть другу копію, а не замінить першу. Щоб вилучити першу, поскаржтеся на неї."
+            "value" : "Ви вже поширили цей похід."
           }
         }
       }
