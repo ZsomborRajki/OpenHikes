@@ -181,7 +181,7 @@ struct TrailPlaceCard: Equatable {
     }
 
     private static func line(_ coordinates: [CLLocationCoordinate2D]) -> [RouteCoordinate] {
-        coordinates.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        coordinates.map(RouteCoordinate.init)
     }
 
     /// What a place says under its name: its kind, and how far along the

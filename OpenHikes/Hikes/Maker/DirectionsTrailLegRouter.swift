@@ -94,10 +94,7 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
     }
 
     private static func distance(_ from: RouteCoordinate, _ to: RouteCoordinate) -> Double {
-        RouteGeometry.distanceMeters(
-            from: CLLocationCoordinate2D(latitude: from.latitude, longitude: from.longitude),
-            to: CLLocationCoordinate2D(latitude: to.latitude, longitude: to.longitude)
-        )
+        RouteGeometry.distanceMeters(from: from.clCoordinate, to: to.clCoordinate)
     }
 }
 
@@ -110,12 +107,8 @@ nonisolated extension DirectionsTrailLegRouter {
 
     static func request(for ends: TrailLegEnds, mode: TrailTravelMode) -> MKDirections.Request {
         let request = MKDirections.Request()
-        request.source = .standing(
-            at: CLLocationCoordinate2D(latitude: ends.start.latitude, longitude: ends.start.longitude)
-        )
-        request.destination = .standing(
-            at: CLLocationCoordinate2D(latitude: ends.end.latitude, longitude: ends.end.longitude)
-        )
+        request.source = .standing(at: ends.start.clCoordinate)
+        request.destination = .standing(at: ends.end.clCoordinate)
         request.requestsAlternateRoutes = true
         switch mode {
         case .walking: request.transportType = .walking
@@ -144,7 +137,7 @@ nonisolated extension DirectionsTrailLegRouter {
                 )
                 line.getCoordinates(&coordinates, range: NSRange(location: 0, length: line.pointCount))
                 return Answer(
-                    coordinates: coordinates.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) },
+                    coordinates: coordinates.map(RouteCoordinate.init),
                     travelTime: route.expectedTravelTime
                 )
             }

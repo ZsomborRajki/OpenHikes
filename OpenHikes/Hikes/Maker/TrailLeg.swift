@@ -62,11 +62,11 @@ nonisolated struct TrailLegEnds: Hashable, Sendable {
     }
 
     var startCoordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: start.latitude, longitude: start.longitude)
+        start.clCoordinate
     }
 
     var endCoordinate: CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: end.latitude, longitude: end.longitude)
+        end.clCoordinate
     }
 
     /// The straight line between them, which is what every leg falls back to.

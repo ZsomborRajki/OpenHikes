@@ -399,7 +399,7 @@ nonisolated private extension OverpassTrailLegRouter {
     static func route(along shapes: [[CLLocationCoordinate2D]]) -> TrailLegRoute {
         let paths = shapes.map { shape in
             TrailLegPath(
-                coordinates: shape.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) },
+                coordinates: shape.map(RouteCoordinate.init),
                 // Measured along the drawn shape rather than reported by the
                 // router, so the number in the header is the length of the
                 // line on the screen.
