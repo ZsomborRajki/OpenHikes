@@ -111,6 +111,30 @@ struct WatchWalkImportTests {
         #expect(try Fixture.hikeCount(in: container) == 1)
     }
 
+    @Test("a walk whose session cannot be written down is refused rather than saved without it")
+    func aFailedSessionWriteKeepsTheWalkOnTheWatch() async throws {
+        let container = try Fixture.modelContainer()
+        let walk = Fixture.walk()
+
+        let first = await HikeLocalState.$lookupFault.withValue(.init(Fixture.RefusedSave())) {
+            // The ledger's reads fetch for themselves and pass the fault, so
+            // it reaches only the write of the session.
+            await WatchWalkImport.store(walk, in: container)
+        }
+
+        // Saved without its session, the walk would earn a receipt that, if
+        // lost, brings it back as a second hike. Refused, it stays queued.
+        #expect(first == .refused(.notSaved))
+        #expect(!first.deservesReceipt)
+        #expect(try Fixture.hikeCount(in: container) == 0)
+
+        let second = await WatchWalkImport.store(walk, in: container)
+        let hikeID = try #require(second.importedHikeID)
+        let third = await WatchWalkImport.store(walk, in: container)
+        #expect(third == .alreadyImported(hikeID))
+        #expect(try Fixture.hikeCount(in: container) == 1)
+    }
+
     @Test("the ground a pause covered is marked, and is not counted as walked")
     func aPauseIsNotWalked() async throws {
         let container = try Fixture.modelContainer()

@@ -186,11 +186,12 @@ nonisolated enum WatchWalkImport {
             route: route
         )
         context.insert(hike)
-        // Written *after* the insert, because a device-local passthrough is a
-        // silent no-op on a row with no `modelContext` — the same trap
-        // `Fixture.hike(in:configure:)` is shaped around.
-        hike.watchSessionID = walk.sessionID
         do {
+            // Through the sidecar's throwing lookup rather than the
+            // passthrough, which drops a write whose lookup fails: a walk
+            // saved without its session is one a lost receipt brings back as
+            // a second hike, so a failed lookup refuses the walk instead.
+            try HikeLocalState.forHike(hike.id, in: context).watchSessionID = walk.sessionID
             try save(context)
         } catch {
             logger.error(
