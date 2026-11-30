@@ -144,11 +144,19 @@ nonisolated extension TileCache {
     /// Forgets every measured total, so the next reservation re-measures.
     ///
     /// Invalidation rather than per-file decrements: durable tiles are deleted
-    /// by four different paths (the unclaimed sweep, the cache trim, a keyed
-    /// removal, a full clear), and a decrement missed by any one of them would
-    /// leave the total drifting permanently upward until it refused every
-    /// write. Re-measuring costs one directory walk on the next durable write,
-    /// and deletions are rare next to writes.
+    /// by four paths that use this (the unclaimed sweep, the cache trim, a
+    /// keyed removal, a full clear), and a decrement missed by any one of them
+    /// would leave the total drifting permanently upward until it refused
+    /// every write. Re-measuring costs one directory walk on the next durable
+    /// write, and deletions are rare next to writes.
+    ///
+    /// Two more paths delete durable tiles and decrement instead:
+    /// ``reclaimDurableBytes(forProviderID:protecting:byteCount:)`` and
+    /// ``trimDurableTiles(for:limit:)``. Each sums the size of every file it
+    /// actually removed, so it knows exactly what it freed, and applies that
+    /// under the lock as a relative delta, which keeps any reservation made
+    /// while it walked. A new deletion path takes this invalidation unless it
+    /// can say the same.
     ///
     /// Age is not one of those paths. A durable tile past its TTL is refreshed
     /// in place rather than deleted — see
