@@ -85,7 +85,7 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
         /// Bigger is earlier. `nil` for a figure nothing has worked out, which
         /// sorts last.
         public let figure: Double?
-        /// Folded for comparison — see ``HikeListSort/key(for:)``.
+        /// Folded for comparison — see ``HikeListSort/key(for:verticalMeters:)``.
         public let name: String
         /// The order underneath every other one.
         public let date: Date
