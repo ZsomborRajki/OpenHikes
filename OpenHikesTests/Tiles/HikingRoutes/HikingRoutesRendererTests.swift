@@ -70,7 +70,8 @@ struct HikingRoutesRendererTests {
     func degenerateScale() {
         #expect(HikingRoutesDrawing.zoom(for: 0) == 0)
         #expect(HikingRoutesDrawing.zoom(for: -1) == 0)
-        #expect(HikingRoutesDrawing.zoom(for: .infinity) == 0)
+        // The map's own tiles' guards: an infinite scale is the deepest level.
+        #expect(HikingRoutesDrawing.zoom(for: .infinity) == SlippyTileMath.maximumZoom)
         #expect(HikingRoutesDrawing.neededSquares(for: .world, zoomScale: 0).isEmpty)
     }
 

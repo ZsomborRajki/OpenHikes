@@ -32,9 +32,6 @@ import Foundation
 import MapKit
 
 nonisolated enum HikingRoutesDrawing {
-    /// A map point's width in tile pixels at zoom 0 is 2⁻²⁰: the world is
-    /// 2²⁸ map points across and 256 pixels at that zoom.
-    private static let zoomOfUnitScale: Double = 20
     /// How far apart two vertices have to be, in tile pixels, for both to be
     /// stroked.
     private static let minimumStep: CGFloat = 0.5
@@ -43,11 +40,10 @@ nonisolated enum HikingRoutesDrawing {
     /// it — a number of about eight characters.
     static let signReach: CGFloat = 24
 
-    /// The map zoom a tile at `zoomScale` is drawn for.
+    /// The map zoom a tile at `zoomScale` is drawn for: the level the map's
+    /// own tiles are drawn at (``SlippyTileMath/zoom(forScale:tileWidth:)``).
     static func zoom(for zoomScale: MKZoomScale) -> Int {
-        // `Int(_:)` traps on a scale no map has, and MapKit owes nobody one.
-        guard zoomScale > 0, zoomScale.isFinite else { return 0 }
-        return Int((log2(Double(zoomScale)) + zoomOfUnitScale).rounded())
+        SlippyTileMath.zoom(forScale: Double(zoomScale))
     }
 
     /// The squares a tile needs: every square of its zoom's level that the

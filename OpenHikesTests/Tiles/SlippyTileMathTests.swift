@@ -15,7 +15,9 @@
 //
 
 import Foundation
+import MapKit
 @testable import OpenHikes
+import RealModule
 import Testing
 
 @Suite("Slippy tile math")
@@ -137,5 +139,21 @@ struct SlippyTileMathTests {
         let z = 19
         let y = SlippyTileMath.tileY(latitude, z: z)
         #expect((0..<(1 << z)).contains(SlippyTileMath.clamp(y, to: 1 << z)))
+    }
+
+    /// The ground a tile covers starts at the corner the index functions put
+    /// it at: its north-west corner is the tile's own west edge and north
+    /// edge, and the point just inside it indexes back to the same tile.
+    @Test("a tile's map rect is the ground its index names", arguments: [(0, 0, 0), (5, 17, 11), (14, 8712, 5741)])
+    func mapRect(z: Int, x: Int, y: Int) {
+        let rect = SlippyTileMath.mapRect(z: z, x: x, y: y)
+        let corner = MKMapPoint(x: rect.minX, y: rect.minY).coordinate
+        #expect(corner.longitude.isApproximatelyEqual(to: SlippyTileMath.lon(x: x, z: z), absoluteTolerance: 1e-7))
+        #expect(corner.latitude.isApproximatelyEqual(to: SlippyTileMath.lat(y: y, z: z), absoluteTolerance: 1e-7))
+        #expect(rect.width.isApproximatelyEqual(to: MKMapSize.world.width / Double(1 << z), absoluteTolerance: 1e-9))
+        let middle = SlippyTileMath.center(z: z, x: x, y: y)
+        #expect(SlippyTileMath.tileX(middle.longitude, z: z) == x)
+        #expect(SlippyTileMath.tileY(middle.latitude, z: z) == y)
+        #expect(rect.contains(MKMapPoint(middle)))
     }
 }

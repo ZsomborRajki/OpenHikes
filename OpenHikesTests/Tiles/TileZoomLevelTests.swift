@@ -140,6 +140,25 @@ struct TileZoomLevelTests {
         #expect(doubled == zoomCase.level + 1)
     }
 
+    /// The hiking-routes layer is drawn over the map's own tiles, so it has to
+    /// be drawn for the level they are at every scale, the half levels
+    /// included, where two formulas would part if either rounded another way.
+    /// Each half level from z0 to z22 is checked a hair below it, on it and a
+    /// hair above.
+    @Test("the hiking-routes layer draws the level the map's tiles are drawn at", arguments: 0...22)
+    func hikingRoutesAgree(_ level: Int) {
+        let halfLevel = pow(2.0, Double(level) - 0.5 - SlippyTileMath.zoomOfUnitScale)
+        for scale in [halfLevel * (1 - 1e-9), halfLevel, halfLevel * (1 + 1e-9)] {
+            let tiles = CachingTileOverlayRenderer.zoomLevel(for: MKZoomScale(scale), tileWidth: 256)
+            #expect(HikingRoutesDrawing.zoom(for: MKZoomScale(scale)) == tiles, "scale \(scale)")
+        }
+        let upperHalf = pow(2.0, Double(level) + 0.5 - SlippyTileMath.zoomOfUnitScale)
+        for scale in [upperHalf * (1 - 1e-9), upperHalf * (1 + 1e-9)] {
+            let tiles = CachingTileOverlayRenderer.zoomLevel(for: MKZoomScale(scale), tileWidth: 256)
+            #expect(HikingRoutesDrawing.zoom(for: MKZoomScale(scale)) == tiles, "scale \(scale)")
+        }
+    }
+
     /// Zoomed further out than a single world tile, there is no shallower
     /// answer to give.
     @Test("scales below the whole world clamp to z0", arguments: [1e-9, 1e-12, 1e-30, Double.leastNormalMagnitude])
