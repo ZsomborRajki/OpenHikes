@@ -138,17 +138,12 @@ nonisolated extension TrailGraphProviding {
         return result
     }
 
-    /// The centre of a slippy tile, taken in unit-Mercator space so it is the
-    /// tile's own middle rather than the midpoint of its corner latitudes.
+    /// The centre of a region's slippy tile (``SlippyTileMath/center(z:x:y:)``).
     static func regionCenter(
         zoom: Int,
         x: Int,
         y: Int
     ) -> CLLocationCoordinate2D {
-        let side = Double(1 << zoom)
-        return CLLocationCoordinate2D(
-            latitude: Mercator.latitude(unitY: (Double(y) + 0.5) / side),
-            longitude: Mercator.longitude(unitX: (Double(x) + 0.5) / side)
-        )
+        SlippyTileMath.center(z: zoom, x: x, y: y)
     }
 }

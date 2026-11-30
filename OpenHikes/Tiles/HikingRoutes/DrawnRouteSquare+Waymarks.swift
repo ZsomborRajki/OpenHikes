@@ -96,8 +96,6 @@ nonisolated private struct WaymarkPlacer {
     /// A cell's side: wide enough that a sign and the room around it touch
     /// a handful of cells.
     private static let cellSide: Double = 128
-    /// A map point's width in tile pixels at zoom 0 is 2⁻²⁰.
-    private static let zoomOfUnitScale: Double = 20
 
     /// How far a sign is moved along its line from where the spacing puts
     /// it, nearest first.
@@ -119,7 +117,7 @@ nonisolated private struct WaymarkPlacer {
     init(_ square: DrawnRouteSquare, zoom: Int) {
         self.square = square
         rule = HikingRoutesStyle.waymarkRule(atZoom: zoom)
-        scale = pow(2, Double(zoom) - Self.zoomOfUnitScale)
+        scale = pow(2, Double(zoom) - SlippyTileMath.zoomOfUnitScale)
     }
 
     mutating func place() -> [PlacedWaymark] {

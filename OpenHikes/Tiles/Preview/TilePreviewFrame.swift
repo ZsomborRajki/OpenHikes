@@ -97,8 +97,8 @@ nonisolated struct TilePreviewFrame: Hashable, Sendable {
     /// map rect rather than by tile. Its width may run past 1 at the
     /// antimeridian, which `MKMapRect` reads as a rect spanning it.
     var unitRect: (originX: Double, originY: Double, side: Double) {
-        let count = Double(1 << z)
-        return (Double(x) / count, Double(y) / count, Double(Self.tilesPerSide) / count)
+        let corner = SlippyTileMath.unitRect(z: z, x: x, y: y)
+        return (corner.originX, corner.originY, corner.side * Double(Self.tilesPerSide))
     }
 }
 

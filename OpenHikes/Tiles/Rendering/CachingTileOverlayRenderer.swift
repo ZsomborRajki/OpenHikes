@@ -277,8 +277,10 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         let overlay = tileOverlay
         let overlayRect = overlay.boundingMapRect
-        let tileMapSize = Double(overlay.tileSize.width) / Double(zoomScale)
         let zoom = Self.zoomLevel(for: zoomScale, tileWidth: overlay.tileSize.width)
+        // A tile's side at the level drawn, so the columns and rows walked
+        // below are on the grid each path names.
+        let tileMapSize = SlippyTileMath.mapRect(z: zoom, x: 0, y: 0).width
         // Nothing at all when zoomed out past the overlay's floor — no
         // fallback, no fetch. Every base map leaves `minimumZ` at
         // MKTileOverlay's zero today; the floor is for an overlay whose tiles
@@ -300,12 +302,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
 
         for x in columns {
             for y in rows {
-                let tileRect = MKMapRect(
-                    x: Double(x) * tileMapSize,
-                    y: Double(y) * tileMapSize,
-                    width: tileMapSize,
-                    height: tileMapSize
-                )
+                let tileRect = SlippyTileMath.mapRect(z: zoom, x: x, y: y)
                 // MapKit can hand out columns/rows outside the valid tile grid
                 // while panning/scrolling continuously around the world (or
                 // near the poles) — an unnormalized path produces an invalid
@@ -646,43 +643,18 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
         }
     }
 
-    /// The deepest level ``zoomLevel(for:tileWidth:)`` will report.
-    ///
-    /// Eight levels past the deepest `maximumZ` any provider here declares, so
-    /// it cannot shorten a real map, and far enough below the width of an
-    /// `Int` that `1 << zoom` in `draw` stays a positive tile count. That
-    /// second part is the one that matters: at 64 the shift yields zero, and
-    /// `SlippyTileMath.wrap(_:to:)` divides by it.
-    static let maximumZoomLevel = 30
+    /// The deepest level ``zoomLevel(for:tileWidth:)`` will report
+    /// (``SlippyTileMath/maximumZoom``).
+    static let maximumZoomLevel = SlippyTileMath.maximumZoom
 
-    /// Approximates a tile zoom level from a zoomScale (no public API for this).
-    ///
-    /// The level is `log2` of how many tiles span the world at this scale,
-    /// rounded half *up* — so the scale exactly halfway between two levels
-    /// draws the deeper one, and a level covers scales in
-    /// `[2^(k-0.5), 2^(k+0.5))`. Doubling the scale adds exactly one level;
-    /// doubling the tile width takes one away, which is the only way a
-    /// display scale enters — this reads no `contentScaleFactor`, because a
-    /// retina screen is served the same level as an `@2x` asset rather than a
-    /// deeper level.
+    /// The tile zoom level drawn at `zoomScale`:
+    /// ``SlippyTileMath/zoom(forScale:tileWidth:)``, which the hiking-routes
+    /// layer reads too.
     ///
     /// `static` and not `private` for the same reason ``fetchPath`` is: it
-    /// reads nothing but its arguments, and a wrong answer here is invisible —
-    /// the map is uniformly blurry or fetches four times the tiles it needs,
-    /// and nothing throws, logs or crashes.
+    /// reads nothing but its arguments, and a wrong answer here is invisible.
     static func zoomLevel(for zoomScale: MKZoomScale, tileWidth: CGFloat) -> Int {
-        let tilesAcrossWorld = MKMapSize.world.width / Double(tileWidth)
-        let level = log2(tilesAcrossWorld) + floor(log2(Double(zoomScale)) + 0.5)
-        // `Int(_:)` traps on a non-finite `Double`, and every degenerate input
-        // reaches it as one: a zero, negative or NaN scale (or tile width)
-        // makes `log2` return -infinity or NaN, and an infinite scale or a
-        // zero width makes it +infinity. MapKit passes neither today, so this
-        // is a guard against a future caller rather than a live crash — but
-        // the trap it replaces is unconditional, and answering it with the
-        // whole world (or the deepest level) is the only interpretation that
-        // still draws something.
-        guard level.isFinite else { return level > 0 ? Self.maximumZoomLevel : 0 }
-        return min(Self.maximumZoomLevel, max(0, Int(level)))
+        SlippyTileMath.zoom(forScale: Double(zoomScale), tileWidth: Double(tileWidth))
     }
 }
 
