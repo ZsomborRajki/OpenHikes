@@ -46,6 +46,12 @@ struct MapSheet: View {
     /// text the way it always did — clearing it on a tapped hike, filling it
     /// from a tapped completion — and `nonmutating` because the storage is a
     /// reference this struct merely points at.
+    ///
+    /// Never read in ``body``, nor in anything inlined into it: a read there
+    /// would make every keystroke a pass of the navigation stack. The field
+    /// and the hikes list read it in views of their own, ``MapSearchField``
+    /// and ``MapSearchQuery``; this is for the actions, which read it when
+    /// they run.
     private var searchText: String {
         get { presentation.searchText }
         nonmutating set { presentation.searchText = newValue }
@@ -128,35 +134,39 @@ struct MapSheet: View {
         NavigationStack(path: presentation.pathBinding) {
             VStack(spacing: 0) {
                 searchChrome
-                MapSheetHikes(
-                    searchText: searchText,
-                    isSearchFocused: searchFocused,
-                    isCompact: presentation.isCompact,
-                    completer: completer,
-                    recorder: hikeRecorder,
-                    walkSession: appModel.walkSession,
-                    community: appModel.community,
-                    review: appModel.communityReview,
-                    settings: appModel.storedSettings,
-                    selectedHike: selectedHike,
-                    onOpen: open,
-                    onSelectResult: select,
-                    onSelectCompletion: select,
-                    onSubmitQuery: performSearch,
-                    onSelectListing: select,
-                    onSelectPending: { presentation.path.append(.pendingSubmission($0)) },
-                    onSelectPendingPhotos: { presentation.path.append(.pendingPhotos($0)) },
-                    onOpenTotals: { presentation.path.append(.totals) },
-                    onDelete: delete,
-                    onWithdraw: { withdrawingHike = $0 },
-                    onImport: presentImporter
-                )
-                    // The list of every hike, rebuilt only when one of the
-                    // values above actually differs. Without this it is rebuilt
-                    // whenever this body runs, because the action closures are
-                    // new objects every pass — which made a photo tap three
-                    // screens away redraw every row on the map screen.
-                    .equatable()
+                // The query is read in a view of its own, so a keystroke is
+                // never an input of this body — see ``MapSearchQuery``.
+                MapSearchQuery(presentation: presentation) { query in
+                    MapSheetHikes(
+                        searchText: query,
+                        isSearchFocused: searchFocused,
+                        isCompact: presentation.isCompact,
+                        completer: completer,
+                        recorder: hikeRecorder,
+                        walkSession: appModel.walkSession,
+                        community: appModel.community,
+                        review: appModel.communityReview,
+                        settings: appModel.storedSettings,
+                        selectedHike: selectedHike,
+                        onOpen: open,
+                        onSelectResult: select,
+                        onSelectCompletion: select,
+                        onSubmitQuery: performSearch,
+                        onSelectListing: select,
+                        onSelectPending: { presentation.path.append(.pendingSubmission($0)) },
+                        onSelectPendingPhotos: { presentation.path.append(.pendingPhotos($0)) },
+                        onOpenTotals: { presentation.path.append(.totals) },
+                        onDelete: delete,
+                        onWithdraw: { withdrawingHike = $0 },
+                        onImport: presentImporter
+                    )
+                        // The list of every hike, rebuilt only when one of the
+                        // values above actually differs. Without this it is rebuilt
+                        // whenever this body runs, because the action closures are
+                        // new objects every pass — which made a photo tap three
+                        // screens away redraw every row on the map screen.
+                        .equatable()
+                }
             }
             // The root on the panel's glass too. A sheet's root is clear
             // without asking, but ``MapSidePanel`` is no presentation, so
@@ -268,47 +278,23 @@ struct MapSheet: View {
             .padding(.top, Self.topPadding)
     }
 
+    /// The field itself is a view of its own, so typing re-runs it and not
+    /// this body — see ``MapSearchField``.
     private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+        MapSearchField(
+            presentation: presentation,
+            completer: completer,
+            community: appModel.community,
+            isFocused: $searchFocused,
+            onSubmit: performSearch,
+            onClear: clearSearch
+        )
+    }
 
-            TextField("Search Maps", text: presentation.searchTextBinding)
-                .accessibilityIdentifier("map-search")
-                .focused($searchFocused)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .onSubmit(performSearch)
-                .onChange(of: searchText) { _, value in
-                    completer.update(query: value)
-                    // The same fragment, asked of the community. Gated by its
-                    // own trimming rather than the completer's policy: the two
-                    // answer different questions and a place suggestion the
-                    // hiker has already committed to is still a trail name
-                    // worth looking up.
-                    appModel.community.prepareTitleSearch(matching: value)
-                }
-                .task(id: CommunityBrowser.normalizedTitle(searchText)) {
-                    await appModel.community.searchAfterQuietPeriod(matching: searchText)
-                }
-                #if os(iOS)
-                .textInputAutocapitalization(.words)
-                #endif
-
-            if !searchText.isEmpty {
-                ClearFieldButton(identifier: "clear-search-button") {
-                    searchTask?.cancel()
-                    searchTask = nil
-                    searchText = ""
-                }
-            }
-        }
-        .padding(10)
-        // A capsule rather than a 12pt rounded rectangle: a search field is a
-        // capsule everywhere in iOS 26, and it is what lets the circular
-        // settings button beside it read as the same family of control.
-        .glassSurface(.regular, in: .capsule)
+    private func clearSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        searchText = ""
     }
 
     /// Profile/settings entry point, sitting to the right of the search field —
