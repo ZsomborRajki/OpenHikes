@@ -1156,8 +1156,8 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     `xcodebuild` into neither, so an edited purpose string or phrase means
     editing its catalog in every language by hand.
   - A new language joins `StringCatalogTests.translations`, `knownRegions` in
-    the project, `MapPurchaseLinks.PageLanguage` with its pages under `docs/`,
-    and the archive job's `.lproj` list in `ci.yml`.
+    the project (which `Scripts/check-archive.sh` reads), and
+    `MapPurchaseLinks.PageLanguage` with its pages under `docs/`.
   - **The privacy policy, the terms and the support page are published in
     every language**, the translations under `docs/<language>/`. An edit to
     an English page edits its ten copies in the same change, and the legal
