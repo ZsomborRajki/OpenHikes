@@ -117,8 +117,11 @@ nonisolated struct TrailCellLibrary: Sendable {
     /// broadband connection. That was `curl` sending the requests this
     /// sends, not the app, and nothing has been measured over a cellular
     /// connection, where each round trip is longer. An empty square is kept
-    /// like any other (``TrailCellStore``), so a search there in the next
-    /// thirty days asks for none of them again. What a search pays for
+    /// like any other (``TrailCellStore``), so a search there asks for none
+    /// of them again while their files are still on disk and unexpired: for
+    /// thirty days at most, and less once other searches push them out of
+    /// that store's ``TrailCellStore/maximumFiles``, least recently used
+    /// first, or the system takes back `Caches`. What a search pays for
     /// beyond that is the squares that hold routes, a file each: see
     /// ``maximumCellsPerRequest`` for what those measured.
     static let maximumCellsPerSearch = 480
