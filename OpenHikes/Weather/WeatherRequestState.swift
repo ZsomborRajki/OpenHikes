@@ -237,12 +237,6 @@ nonisolated struct WeatherRequestState: Sendable {
         // seen before is appended by `updateValue`, so the move that follows
         // finds it already last and does nothing.
         entries.updateValue(forKey: key, default: Entry(), with: change)
-        entries.move(keys: CollectionOfOne(key), to: entries.count)
-        if let inFront, inFront != key, entries[inFront] != nil {
-            entries.move(keys: CollectionOfOne(inFront), to: entries.count)
-        }
-        if entries.count > Self.trackedSubjectLimit {
-            entries.removeFirst()
-        }
+        entries.touch(key, keepingInFront: inFront, limit: Self.trackedSubjectLimit)
     }
 }
