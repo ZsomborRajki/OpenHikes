@@ -105,7 +105,7 @@ nonisolated extension CloudKitCommunityTransport {
         do {
             submissionID = try await writer.save(record).recordID.recordName
         } catch {
-            throw Self.failure(from: error, while: "contributing photos")
+            throw Self.hikerWriteFailure(from: error, while: "contributing photos")
         }
 
         // A contribution nobody is told about waits for nobody — and sharper
