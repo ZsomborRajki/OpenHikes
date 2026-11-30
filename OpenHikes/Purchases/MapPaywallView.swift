@@ -3,9 +3,9 @@
 //  OpenHikes
 //
 //  The one screen that sells anything. Reached only from a locked map card on
-//  *Map Modes* and from *OpenHikes Pro* under *About* — never presented on its
-//  own: a hiking app that opens on a price is not the app this is trying to
-//  be.
+//  *Map Modes* and from Settings' *OpenHikes Pro* row — never presented on
+//  its own: a hiking app that opens on a price is not the app this is trying
+//  to be.
 //
 //  It is honest about what the money is for, because the honest answer is also
 //  the persuasive one: Stadia and Thunderforest charge OpenHikes per map view,

@@ -1180,7 +1180,8 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     together.
   - Everything else is free, the community and the elevation squares
     included.
-  - The paywall stays reachable from About even when no keys are bundled.
+  - The paywall stays reachable from Settings' *OpenHikes Pro* row
+    (`SettingsProRow`) even when no keys are bundled.
 - **Remember only the negative entitlement answer.** `MapEntitlementStore` starts
   as `.notEntitled` if that was the last answer, and as `.unknown` otherwise.
   `.unknown` is already permissive, so a subscriber's map never flickers locked,

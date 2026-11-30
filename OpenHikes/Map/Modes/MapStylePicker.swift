@@ -115,8 +115,9 @@ struct MapStylePicker: View {
     private static func hint(for tap: PaidFeatureTap) -> Text {
         switch tap {
         case .allow: Text(verbatim: "")
-        // "Subscription screen", as the About row's hint names it: "unlock
-        // screen" is a word away from the Lock Screen when it is heard.
+        // "Subscription screen", as the hint on Settings' OpenHikes Pro row
+        // names it: "unlock screen" is a word away from the Lock Screen when
+        // it is heard.
         case .unlock: Text("Requires OpenHikes Pro. Opens the subscription screen.")
         case .wait: Text("Checking your subscription.")
         }

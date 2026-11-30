@@ -34,7 +34,7 @@ extension AccessibilityUITests {
     /// restore button, and the subscription disclosure — and the screen most
     /// likely to be read by App Review.
     ///
-    /// Reached through *OpenHikes Pro* in the About section rather than
+    /// Reached through Settings' *OpenHikes Pro* row rather than
     /// through a locked card on *Map Modes*, for the reason
     /// `SettingsUITests.testProIsReachableWithoutMapModes` exists:
     /// that is the entry point which reads no entitlement, no product and no
