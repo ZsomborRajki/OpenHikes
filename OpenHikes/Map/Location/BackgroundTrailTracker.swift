@@ -1012,7 +1012,7 @@ extension BackgroundTrailTracker {
     /// The second handle is the one that is easy to leave out. A selection
     /// publication writes the whole trail, so a fix landing before it would
     /// simply be overwritten by that trail's own snapshot, which carries none.
-    /// ``publishLiveFix(hike:profile:match:walk:)`` refuses outright while one
+    /// ``publishLiveFix(hike:profile:match:line:walk:)`` refuses outright while one
     /// is in flight; the background feed cannot refuse, so it queues behind it
     /// instead.
     ///
