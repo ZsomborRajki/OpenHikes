@@ -502,8 +502,9 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
 // MARK: - Reading the library
 
 nonisolated enum LibraryTotalsSweep {
-    /// The two fetches the sweep makes. The app only ever uses ``store``; the
-    /// seam is there so a test can make either one fail.
+    /// The two fetches the sweep makes. The app only ever makes ``store``'s;
+    /// the seam is there so a test can make either one fail, and so *Totals*
+    /// can note the rows they returned (`ShownTotals.sum`).
     ///
     /// The intents' read of the finished hikes makes the first of them through
     /// here too — see `HikeIntentCoordinator.finishedHikes()` — so a failing
