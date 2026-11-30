@@ -174,26 +174,8 @@ nonisolated extension TrailMatcherGraphIndex {
             point.horizontalAccuracy * Self.candidateSearchAccuracyFactor
         )
         var closest = Heap<TrailMatcherCandidate>()
-        grid.forEachEdge(near: point.coordinate, within: radius) { edgeIndex in
-            let ep = edgeEndpoints[edgeIndex]
-            let projection = RouteGeometry.project(
-                point.coordinate,
-                onSegmentFrom: ep.start,
-                to: ep.end
-            )
-            guard projection.offRouteMeters <= radius else { return }
-            closest.insert(
-                TrailMatcherCandidate(
-                    edgeIndex: edgeIndex,
-                    projectedCoordinate: RouteGeometry.interpolate(
-                        from: ep.start,
-                        to: ep.end,
-                        fraction: projection.fraction
-                    ),
-                    offsetMeters: edges[edgeIndex].lengthMeters * projection.fraction,
-                    offRouteMeters: projection.offRouteMeters
-                )
-            )
+        forEachProjection(of: point.coordinate, within: radius) { candidate in
+            closest.insert(candidate)
             if closest.count > TrailMatcher.maximumCandidatesPerFix {
                 closest.removeMax()
             }
@@ -268,20 +250,8 @@ nonisolated extension TrailMatcherGraphIndex {
         endEdge: TrailGraphEdge,
         parameters: TrailMatcherTransitionParameters
     ) -> [PathOption] {
-        let startEndpoints = [
-            Endpoint(nodeID: startEdge.fromNodeID, cost: start.offsetMeters),
-            Endpoint(
-                nodeID: startEdge.toNodeID,
-                cost: startEdge.lengthMeters - start.offsetMeters
-            ),
-        ]
-        let endEndpoints = [
-            Endpoint(nodeID: endEdge.fromNodeID, cost: end.offsetMeters),
-            Endpoint(
-                nodeID: endEdge.toNodeID,
-                cost: endEdge.lengthMeters - end.offsetMeters
-            ),
-        ]
+        let startEndpoints = endpoints(ofEdge: start.edgeIndex, atOffset: start.offsetMeters)
+        let endEndpoints = endpoints(ofEdge: end.edgeIndex, atOffset: end.offsetMeters)
         let optionLimit = parameters.isSparse ? 5 : 1
         var options: [PathOption] = []
         for startEndpoint in startEndpoints {

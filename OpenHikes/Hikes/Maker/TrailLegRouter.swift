@@ -568,18 +568,7 @@ nonisolated private extension OverpassTrailLegRouter {
         of point: SnapPoint,
         in index: TrailMatcherGraphIndex
     ) -> [TrailMatcherGraphIndex.Endpoint] {
-        let edge = index.edges[point.edgeIndex]
-        let weight = index.edgeWeights[point.edgeIndex]
-        return [
-            TrailMatcherGraphIndex.Endpoint(
-                nodeID: edge.fromNodeID,
-                cost: point.offsetMeters * weight
-            ),
-            TrailMatcherGraphIndex.Endpoint(
-                nodeID: edge.toNodeID,
-                cost: max(0, edge.lengthMeters - point.offsetMeters) * weight
-            ),
-        ]
+        index.endpoints(ofEdge: point.edgeIndex, atOffset: point.offsetMeters, weighted: true)
     }
 
     /// The nearest mapped path to `coordinate`, or `nil` when nothing is
@@ -592,28 +581,17 @@ nonisolated private extension OverpassTrailLegRouter {
         for coordinate: CLLocationCoordinate2D,
         in index: TrailMatcherGraphIndex
     ) -> SnapPoint? {
-        var best: SnapPoint?
-        var bestOffRoute = Double.infinity
-        index.grid.forEachEdge(near: coordinate, within: snapRadiusMeters) { edgeIndex in
-            let endpoints = index.edgeEndpoints[edgeIndex]
-            let projection = RouteGeometry.project(
-                coordinate,
-                onSegmentFrom: endpoints.start,
-                to: endpoints.end
-            )
-            guard projection.offRouteMeters <= snapRadiusMeters,
-                  projection.offRouteMeters < bestOffRoute else { return }
-            bestOffRoute = projection.offRouteMeters
-            best = SnapPoint(
-                edgeIndex: edgeIndex,
-                coordinate: RouteGeometry.interpolate(
-                    from: endpoints.start,
-                    to: endpoints.end,
-                    fraction: projection.fraction
-                ),
-                offsetMeters: index.edges[edgeIndex].lengthMeters * projection.fraction
+        var best: TrailMatcherGraphIndex.EdgeProjection?
+        index.forEachProjection(of: coordinate, within: snapRadiusMeters) { projection in
+            guard projection.offRouteMeters < best?.offRouteMeters ?? .infinity else { return }
+            best = projection
+        }
+        return best.map { projection in
+            SnapPoint(
+                edgeIndex: projection.edgeIndex,
+                coordinate: projection.projectedCoordinate,
+                offsetMeters: projection.offsetMeters
             )
         }
-        return best
     }
 }
