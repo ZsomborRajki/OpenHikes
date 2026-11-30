@@ -107,11 +107,20 @@ nonisolated struct TrailCellLibrary: Sendable {
     /// answer: Overpass is asked instead where the search is one it may be
     /// asked about, and a wider one fails.
     ///
-    /// The count is not the cost. A square with no record costs nothing to
-    /// be told of, and the far north is nearly all such squares: measured on
-    /// 2026-11-14 against development, 369 of them were answered in 0.35
-    /// seconds. What a search pays for is the squares that hold routes, a
-    /// file each: see ``maximumCellsPerRequest`` for what those measured.
+    /// The count is not the whole cost. The far north is nearly all squares
+    /// with nothing on them, and on the tile server each is a request of its
+    /// own, answered with a `204`, ``SquareArchiveServer/concurrentRequests``
+    /// at a time, so a first search there is hundreds of round trips. As
+    /// many as the map panned north of Longyearbyen needs, 378 empty squares
+    /// of `trails-20261124-16` around 79°N, asked for eight at a time over
+    /// one connection, took 1.1 to 1.5 seconds on 2026-11-30 over a home
+    /// broadband connection. That was `curl` sending the requests this
+    /// sends, not the app, and nothing has been measured over a cellular
+    /// connection, where each round trip is longer. An empty square is kept
+    /// like any other (``TrailCellStore``), so a search there in the next
+    /// thirty days asks for none of them again. What a search pays for
+    /// beyond that is the squares that hold routes, a file each: see
+    /// ``maximumCellsPerRequest`` for what those measured.
     static let maximumCellsPerSearch = 480
 
     /// The most squares one request names.

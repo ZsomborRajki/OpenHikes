@@ -2,10 +2,10 @@
 //  CuratedTrailSource.swift
 //  OpenHikes
 //
-//  Where the curated hikes come from: the pre-built squares in the public
-//  database where they reach, Overpass where they do not — one request for
-//  the map most searches cover and two for a wide one — and a memory of what
-//  either answered.
+//  Where the curated hikes come from: the pre-built squares on the OpenHikes
+//  tile server (``SquareArchiveServer``) where they reach, Overpass where
+//  they do not — one request for the map most searches cover and two for a
+//  wide one — and a memory of what either answered.
 //
 //  **The squares are asked first, because Overpass's answer is a wait.** See
 //  ``TrailCellGrid`` for the measurement and ``TrailCellLibrary`` for what the
