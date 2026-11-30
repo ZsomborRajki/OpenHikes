@@ -30,6 +30,12 @@
 //  A place, and a recording's draft until it is finished, cost a listing and
 //  no sum.
 //
+//  The rows the figures were summed from are the ones the sum read, never
+//  the listing that decided to sum. The sum reads the store in a context of
+//  its own, after the listing: a hike saved between the two, then deleted
+//  before the next pass lists, is in neither listing, yet the figures
+//  counted it, and only the sum's own rows say so.
+//
 //  Wakes that come while a pass runs are gathered into one, so a burst of
 //  saves, an import of many hikes, costs a sum or two. A sum shows the
 //  library as it read it, and a save made meanwhile is answered by the next
@@ -42,9 +48,8 @@
 //  before it: nothing is summed from half a read, and figures from an
 //  earlier read are not left up as if they were this one's. It is owed, so
 //  the next wake sums again, whatever it was for. A listing that fails
-//  cannot say nothing changed, so that pass sums, and so does the next.
-//  Neither asks for a pass of its own: a failure that holds costs nothing
-//  between saves.
+//  cannot say nothing changed, so that pass sums. Neither asks for a pass of
+//  its own: a failure that holds costs nothing between saves.
 //
 
 import Foundation
@@ -52,14 +57,22 @@ import Observation
 import OpenHikesData
 import os
 import SwiftData
+import Synchronization
 
 /// The figures *Totals* shows — see the file header.
 @MainActor
 @Observable
 final class ShownTotals {
+    /// The figures, with the rows they were summed from, named as
+    /// ``listRows(in:)`` names them.
+    nonisolated struct Sum: Sendable {
+        let totals: LibraryTotals
+        let rows: Set<PersistentIdentifier>
+    }
+
     /// How the library is summed: ``sum(_:asOf:calendar:)``, or a stand-in a
     /// suite counts or fails.
-    typealias Summing = @concurrent @Sendable (ModelContainer, Date, Calendar) async throws -> LibraryTotals
+    typealias Summing = @concurrent @Sendable (ModelContainer, Date, Calendar) async throws -> Sum
     /// How the rows the figures are summed from are listed: ``listRows(in:)``.
     typealias Listing = @concurrent @Sendable (ModelContainer) async throws -> Set<PersistentIdentifier>
 
@@ -108,9 +121,9 @@ final class ShownTotals {
         let savedHere = RowsSavedHere(by: container.mainContext, of: [Hike.self, HikeWalk.self], waking: saves)
         currentSaves = saves
         defer { if currentSaves === saves { currentSaves = nil } }
-        // The rows the figures on screen were summed from, and whether the
-        // next pass sums whatever it finds: the first does, and so does any
-        // after a sum or a listing that failed.
+        // The rows the figures on screen were summed from, as the sum read
+        // them (see the file header), and whether the next pass sums whatever
+        // it finds: the first does, and so does any after a sum that failed.
         var summed: Set<PersistentIdentifier> = []
         var isOwed = true
         for await _ in saves.changes {
@@ -131,33 +144,33 @@ final class ShownTotals {
             saved.formUnion(await saves.savedRows(among: listed))
             guard !Task.isCancelled else { return }
             if isOwed || !isListed || listed != summed || !saved.isDisjoint(with: listed) {
-                let didSum = await showSum(of: container, calendar: calendar, using: summing)
+                let sum = await showSum(of: container, calendar: calendar, using: summing)
                 guard !Task.isCancelled else { return }
-                summed = listed
-                isOwed = !didSum || !isListed
+                summed = sum?.rows ?? []
+                isOwed = sum == nil
             }
             answeredWakes = woken
         }
     }
 
     /// Replaces the figures with a fresh sum, or with the failure. Answers
-    /// whether the figures are this sum's.
-    private func showSum(of container: ModelContainer, calendar: Calendar, using summing: Summing) async -> Bool {
+    /// the sum, or `nil` when the figures are not this sum's.
+    private func showSum(of container: ModelContainer, calendar: Calendar, using summing: Summing) async -> Sum? {
         sums += 1
         couldNotRead = false
         do {
-            let summed = try await summing(container, .now, calendar)
+            let sum = try await summing(container, .now, calendar)
             try Task.checkCancellation()
-            totals = summed
-            return true
+            totals = sum.totals
+            return sum
         } catch {
-            guard !Task.isCancelled else { return false }
+            guard !Task.isCancelled else { return nil }
             Self.logger.error(
                 "The library could not be read for its totals: \(error.localizedDescription, privacy: .public)"
             )
             totals = nil
             couldNotRead = true
-            return false
+            return nil
         }
     }
 }
@@ -166,10 +179,18 @@ final class ShownTotals {
 
 nonisolated extension ShownTotals {
     /// The library's figures as of `date`, read and counted off the main
-    /// actor — see ``LibraryTotalsSweep/totals(from:asOf:calendar:using:)``.
+    /// actor — see ``LibraryTotalsSweep/totals(from:asOf:calendar:using:)`` —
+    /// with the rows its fetches returned.
     @concurrent
-    static func sum(_ container: ModelContainer, asOf date: Date, calendar: Calendar) async throws -> LibraryTotals {
-        try await LibraryTotalsSweep.totals(from: container, asOf: date, calendar: calendar)
+    static func sum(_ container: ModelContainer, asOf date: Date, calendar: Calendar) async throws -> Sum {
+        let read = RowsRead()
+        let totals = try await LibraryTotalsSweep.totals(
+            from: container,
+            asOf: date,
+            calendar: calendar,
+            using: read.noting(.store)
+        )
+        return Sum(totals: totals, rows: read.rows)
     }
 
     /// Every row the figures are summed from: every finished hike, and every
@@ -182,5 +203,34 @@ nonisolated extension ShownTotals {
         let hikes = try context.fetchIdentifiers(FetchDescriptor<Hike>(predicate: #Predicate { !$0.isRecording }))
         let walks = try context.fetchIdentifiers(FetchDescriptor<HikeWalk>())
         return Set(hikes).union(walks)
+    }
+}
+
+/// The rows a sum's fetches returned, noted as the sweep makes them.
+nonisolated private final class RowsRead: Sendable {
+    private let noted = Mutex<Set<PersistentIdentifier>>([])
+
+    var rows: Set<PersistentIdentifier> { noted.withLock { $0 } }
+
+    /// `reads`, noting what each returns as ``ShownTotals/listRows(in:)``
+    /// would list it: every walk, and every hike but a recording's draft,
+    /// which the sum leaves out too.
+    func noting(_ reads: LibraryTotalsSweep.Reads) -> LibraryTotalsSweep.Reads {
+        LibraryTotalsSweep.Reads(
+            hikes: { [self] context in
+                let hikes = try reads.hikes(context)
+                note(hikes.filter { !$0.isRecording }.map(\.persistentModelID))
+                return hikes
+            },
+            walks: { [self] context in
+                let walks = try reads.walks(context)
+                note(walks.map(\.persistentModelID))
+                return walks
+            }
+        )
+    }
+
+    private func note(_ ids: [PersistentIdentifier]) {
+        noted.withLock { $0.formUnion(ids) }
     }
 }

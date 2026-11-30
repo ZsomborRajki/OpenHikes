@@ -93,6 +93,24 @@ struct ShownTotalsTests {
         #expect(stage.shown.sums == summed + 1)
     }
 
+    /// The sum reads the store after the listing that decided to sum, so a
+    /// hike can be saved between the two and deleted before the next pass
+    /// lists: in neither listing, but in the figures, which only the rows the
+    /// sum read can say.
+    @Test("a hike the sum read and that was deleted before the next listing leaves the figures")
+    func aHikeOnlyTheSumReadLeaves() async throws {
+        let passing = PassingHike()
+        let stage = try ShownTotalsStage(summing: passing.sum, listing: passing.list)
+        let kept = Fixture.hike(in: stage.main, title: "Kept")
+        try stage.main.save()
+        stage.start()
+        defer { stage.stop() }
+        await settleDelegateHop(until: "the passing hike has been saved and deleted") { passing.isGone }
+        await stage.settle()
+        #expect(stage.shown.totals?.allTime.outings == 1)
+        #expect(stage.shown.totals?.longest?.hikeID == kept.id, "a record does not open a hike that is gone")
+    }
+
     /// The owed sum is made by whatever wakes the screen next, here a draft's
     /// save, which would otherwise sum nothing.
     @Test("a sum that failed shows the failure, and the next save sums again")
@@ -175,11 +193,16 @@ final class ShownTotalsStage {
     let container: ModelContainer
     let shown = ShownTotals()
     private let summing: ShownTotals.Summing
+    private let listing: ShownTotals.Listing
     private var task: Task<Void, Never>?
 
     var main: ModelContext { container.mainContext }
 
-    init(onDisk: Bool = false, summing: @escaping ShownTotals.Summing = ShownTotals.sum) throws {
+    init(
+        onDisk: Bool = false,
+        summing: @escaping ShownTotals.Summing = ShownTotals.sum,
+        listing: @escaping ShownTotals.Listing = ShownTotals.listRows
+    ) throws {
         if onDisk {
             let directory = Self.sandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -192,11 +215,12 @@ final class ShownTotalsStage {
         }
         container.mainContext.autosaveEnabled = false
         self.summing = summing
+        self.listing = listing
     }
 
     func start() {
-        task = Task { [shown, container, summing] in
-            await shown.follow(in: container, calendar: .current, summing: summing)
+        task = Task { [shown, container, summing, listing] in
+            await shown.follow(in: container, calendar: .current, summing: summing, listing: listing)
         }
     }
 
@@ -226,12 +250,61 @@ nonisolated final class FailingSums: Sendable {
     }
 
     @concurrent
-    func sum(_ container: ModelContainer, asOf date: Date, calendar: Calendar) async throws -> LibraryTotals {
+    func sum(_ container: ModelContainer, asOf date: Date, calendar: Calendar) async throws -> ShownTotals.Sum {
         let fails = remaining.withLock { remaining in
             defer { remaining = max(0, remaining - 1) }
             return remaining > 0
         }
         if fails { throw SumFailure() }
         return try await ShownTotals.sum(container, asOf: date, calendar: calendar)
+    }
+}
+
+/// A long hike saved as the first sum begins, after the first pass has
+/// listed the library without it, and deleted as the second pass begins to
+/// list, before that pass reads anything. Both saves go through the main
+/// context, so each wakes the screen.
+nonisolated final class PassingHike: Sendable {
+    private static let title = "Passing"
+    /// Longer than a ridge walk, so the hike is the library's longest.
+    private static let longMeters = 5000.0
+
+    private let listings = Mutex(0)
+    private let sums = Mutex(0)
+    private let deleted = Mutex(false)
+
+    /// Whether the hike has been deleted, and its save has woken the screen.
+    var isGone: Bool { deleted.withLock { $0 } }
+
+    @concurrent
+    func list(_ container: ModelContainer) async throws -> Set<PersistentIdentifier> {
+        if listings.withLock({ $0 += 1; return $0 }) == 2 {
+            try await MainActor.run { try Self.delete(in: container.mainContext) }
+            deleted.withLock { $0 = true }
+        }
+        return try await ShownTotals.listRows(in: container)
+    }
+
+    @concurrent
+    func sum(_ container: ModelContainer, asOf date: Date, calendar: Calendar) async throws -> ShownTotals.Sum {
+        if sums.withLock({ $0 += 1; return $0 }) == 1 {
+            try await MainActor.run { try Self.save(in: container.mainContext) }
+        }
+        return try await ShownTotals.sum(container, asOf: date, calendar: calendar)
+    }
+
+    @MainActor
+    private static func save(in context: ModelContext) throws {
+        _ = Fixture.hike(in: context, title: title) { $0.distanceMeters = longMeters }
+        try context.save()
+    }
+
+    @MainActor
+    private static func delete(in context: ModelContext) throws {
+        let passing = title
+        for hike in try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.title == passing })) {
+            context.delete(hike)
+        }
+        try context.save()
     }
 }
