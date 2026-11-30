@@ -60,9 +60,9 @@ nonisolated enum NearbyPlaceSuggestions {
         around coordinate: CLLocationCoordinate2D,
         excluding held: [TrailPlace]
     ) -> [TrailPlace] {
-        let heldElements = Set(held.compactMap(\.osm).map(key))
+        let heldElements = Set(held.compactMap(\.osm?.element))
         return found.lazy
-            .compactMap { place in place.osm.map { (place: place, element: key($0)) } }
+            .compactMap { place in place.osm.map { (place: place, element: $0.element) } }
             .filter { !heldElements.contains($0.element) }
             .uniqued(on: \.element)
             .compactMap { candidate -> (place: TrailPlace, distance: Double)? in
@@ -72,14 +72,6 @@ nonisolated enum NearbyPlaceSuggestions {
             }
             .min(count: maximumSuggestions) { $0.distance < $1.distance }
             .map(\.place)
-    }
-
-    /// The element, as ``TrailPlaceOSM/isSameElement(as:)`` has it: its type
-    /// and number. Not the whole ``TrailPlaceOSM``, whose `Hashable` counts its
-    /// facts: the walk's copy of the hut was read when it was marked, and
-    /// today's answer may say more about the same hut.
-    private static func key(_ osm: TrailPlaceOSM) -> String {
-        "\(osm.elementType)/\(osm.elementID)"
     }
 }
 

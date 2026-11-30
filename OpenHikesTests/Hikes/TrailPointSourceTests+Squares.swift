@@ -135,6 +135,30 @@ extension TrailPointSourceTests {
         #expect(await overpass.requestCount == 1)
         #expect(cached.compactMap(\.osm?.elementID).sorted() == [1, 2, 9])
     }
+
+    /// One of each is one of each *element*: two places that are none (the
+    /// hiker's own) are two places, not two copies of `nil`, while the same
+    /// element from a square and from the store is offered once, from its
+    /// square, whatever facts each copy carries.
+    @Test("places with no element are each kept, and an element is kept once")
+    func cachedPlacesKeepEveryPlaceWithNoElement() {
+        let hut = TrailPlaceOSM(elementType: "node", elementID: 7)
+        let fromSquare = TrailPlace(latitude: 47.60, longitude: 12.88, name: "Hut", osm: hut)
+        let fee = TrailPlaceFact(kind: .fee, value: "no")
+        let toldMore = TrailPlaceOSM(elementType: "node", elementID: 7, facts: [fee])
+        let fromStore = TrailPlace(latitude: 47.60, longitude: 12.88, name: "Hut", osm: toldMore)
+        let bench = TrailPlace(latitude: 47.61, longitude: 12.89, name: "Bench")
+        let view = TrailPlace(latitude: 47.62, longitude: 12.90, name: "View")
+
+        let cached = TrailPointSource.merged(
+            kept: [fromSquare, bench],
+            stored: [fromStore, view],
+            around: Squares.area.coordinate,
+            limit: 10
+        )
+
+        #expect(Set(cached.map(\.id)) == [fromSquare.id, bench.id, view.id])
+    }
 }
 
 // swiftlint:enable no_magic_numbers

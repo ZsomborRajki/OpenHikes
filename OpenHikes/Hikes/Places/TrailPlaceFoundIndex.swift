@@ -33,12 +33,6 @@ import Foundation
 import OpenHikesData
 
 struct TrailPlaceFoundIndex {
-    /// An OpenStreetMap element, without the facts it carries.
-    nonisolated struct Element: Hashable, Sendable {
-        let type: String
-        let id: Int64
-    }
-
     /// What one answer brings: the rows to append, in the order given, and
     /// the ids that now stand for every row given.
     struct Merge {
@@ -48,13 +42,13 @@ struct TrailPlaceFoundIndex {
 
     /// Reads a place's element. Injected so that a suite can count how often
     /// a merge has to read one.
-    typealias ElementOf = (TrailPlace) -> Element?
+    typealias ElementOf = (TrailPlace) -> TrailPlaceOSM.Element?
 
     private let element: ElementOf
     /// Where each id first appears in the list.
     private var positions: [UUID: Int] = [:]
     /// Where each element appears in the list, and the id of the row there.
-    private var elements: [Element: (position: Int, id: UUID)] = [:]
+    private var elements: [TrailPlaceOSM.Element: (position: Int, id: UUID)] = [:]
     /// How many rows the list holds.
     private var count = 0
 
@@ -62,8 +56,8 @@ struct TrailPlaceFoundIndex {
         self.element = element
     }
 
-    nonisolated static func element(_ place: TrailPlace) -> Element? {
-        place.osm.map { Element(type: $0.elementType, id: $0.elementID) }
+    nonisolated static func element(_ place: TrailPlace) -> TrailPlaceOSM.Element? {
+        place.osm?.element
     }
 
     /// Where the first row with `id` sits in the list.
@@ -75,8 +69,8 @@ struct TrailPlaceFoundIndex {
     /// caller appends ``Merge/added`` to its list.
     mutating func merge(_ rows: [TrailPlaceRow]) -> Merge {
         var merge = Merge()
-        var addedElements: [Element?] = []
-        var seen: Set<Element> = []
+        var addedElements: [TrailPlaceOSM.Element?] = []
+        var seen: Set<TrailPlaceOSM.Element> = []
         for row in rows {
             let key = element(row.place)
             if let existing = existing(row.id, key) {
@@ -96,7 +90,7 @@ struct TrailPlaceFoundIndex {
     }
 
     /// The id of the first found row with `id` or of `key`, if there is one.
-    private func existing(_ id: UUID, _ key: Element?) -> UUID? {
+    private func existing(_ id: UUID, _ key: TrailPlaceOSM.Element?) -> UUID? {
         let byID = positions[id]
         guard let key, let byElement = elements[key] else { return byID.map { _ in id } }
         guard let byID, byID < byElement.position else { return byElement.id }

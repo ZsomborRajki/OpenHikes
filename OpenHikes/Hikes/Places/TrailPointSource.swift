@@ -42,6 +42,7 @@
 //
 
 import Algorithms
+import CoreLocation
 import Foundation
 import OpenHikesData
 
@@ -191,13 +192,19 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
         let kept = await squares?.keptPlaces(near: area, limit: limit) ?? []
         let stored = store?.places(near: area, limit: limit) ?? []
         guard !kept.isEmpty else { return stored }
-        let center = area.coordinate
-        var seen: Set<String> = []
-        return (kept + stored)
-            .filter { place in
-                guard let osm = place.osm else { return true }
-                return seen.insert("\(osm.elementType)/\(osm.elementID)").inserted
-            }
+        return Self.merged(kept: kept, stored: stored, around: area.coordinate, limit: limit)
+    }
+
+    /// The `limit` places of `kept` and `stored` nearest `center`, each
+    /// element once and from its square, and every place that is no element.
+    nonisolated static func merged(
+        kept: [TrailPlace],
+        stored: [TrailPlace],
+        around center: CLLocationCoordinate2D,
+        limit: Int
+    ) -> [TrailPlace] {
+        (kept + stored)
+            .oneOfEachElement()
             .map { (place: $0, distance: RouteGeometry.distanceMeters(from: center, to: $0.clCoordinate)) }
             .min(count: limit) { $0.distance < $1.distance }
             .map(\.place)
