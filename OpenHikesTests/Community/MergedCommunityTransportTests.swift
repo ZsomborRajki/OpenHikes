@@ -704,6 +704,58 @@ extension MergedCommunityTransportTests {
         #expect(outlines["listing-a"] == nil)
         #expect(outlines[curatedListing.id]?.count == trail.route.count)
     }
+
+    /// The lookup throws only when it found nothing and Overpass refused, and
+    /// answering that with an empty dictionary told the browser these pins
+    /// have no line, so it never asked about them again until the next
+    /// search. A refusal has to arrive as one, for the browser to free them.
+    @Test("a refused curated lookup is the failure of a curated-only request")
+    func aRefusedCuratedLookupFailsACuratedOnlyRequest() async throws {
+        let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.nearest)
+        let merged = Self.merged(curated: [trail])
+        merged.overpass.lookupError = TrailGraphProviderError.rateLimited(retryAfter: 60)
+        let listing = CommunityListing(curated: trail, editedAt: .now)
+
+        await #expect(throws: TrailGraphProviderError.rateLimited(retryAfter: 60)) {
+            try await merged.transport.outlines(for: [listing])
+        }
+    }
+
+    /// The mirror of the case above: a published line in hand is still drawn.
+    @Test("a refused curated lookup costs its own lines and not the published ones")
+    func aRefusedCuratedLookupLeavesThePublishedLines() async throws {
+        let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
+        let publishedListing = Self.published("listing-a", metersNorth: Offset.nearest)
+        let curatedListing = CommunityListing(curated: trail, editedAt: .now)
+        let merged = Self.merged(published: [publishedListing], curated: [trail])
+        merged.overpass.lookupError = TrailGraphProviderError.rateLimited(retryAfter: 60)
+        merged.cloudKit.outlinesResult = .success([
+            "listing-a": [
+                RouteCoordinate(latitude: Self.center.latitude, longitude: Self.center.longitude),
+                RouteCoordinate(latitude: Self.center.latitude, longitude: Self.center.longitude),
+            ],
+        ])
+
+        let outlines = try await merged.transport.outlines(for: [publishedListing, curatedListing])
+
+        #expect(Set(outlines.keys) == ["listing-a"])
+    }
+
+    /// Both halves failing leaves nothing to be partial about, so the request
+    /// fails rather than answering an empty dictionary that reads as no lines.
+    @Test("both halves failing fails the request")
+    func bothHalvesFailingFailsTheRequest() async throws {
+        let trail = Self.trail(Relation.wimbach, named: "Wimbachweg", metersNorth: Offset.near)
+        let publishedListing = Self.published("listing-a", metersNorth: Offset.nearest)
+        let curatedListing = CommunityListing(curated: trail, editedAt: .now)
+        let merged = Self.merged(published: [publishedListing], curated: [trail])
+        merged.overpass.lookupError = TrailGraphProviderError.rateLimited(retryAfter: 60)
+        merged.cloudKit.outlinesResult = .failure(.unreachable)
+
+        await #expect(throws: (any Error).self) {
+            try await merged.transport.outlines(for: [publishedListing, curatedListing])
+        }
+    }
 }
 
 // MARK: - Everything only a published hike has
