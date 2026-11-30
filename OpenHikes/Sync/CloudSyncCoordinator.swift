@@ -25,6 +25,14 @@
 //  `AGENTS.md`, and `CloudSyncRecordingTests` for the
 //  case that decided it.
 //
+//  The account is the one thing here that is asked rather than told, and an
+//  answer of "could not tell" is not one: nothing posts `CKAccountChanged`
+//  after a read that threw or came back `.couldNotDetermine`, and the row
+//  answers from the account ahead of the activity. So a mirroring launch that
+//  hears `.unknown` asks again on its own, a few times and further apart
+//  (``accountRetryDelays``), until it hears something definite, the switch
+//  goes off or a later refresh starts the questions over (#1785).
+//
 
 import CloudKit
 import CoreData
@@ -84,20 +92,43 @@ final class CloudSyncCoordinator {
     @ObservationIgnored private let storageIsDurable: Bool
     /// What the container was actually built with — see ``pendingRelaunch``.
     @ObservationIgnored private let isSyncingThisLaunch: Bool
-    /// Builds the `CKContainer` the account check asks about.
+    /// Asks about the account: in the app, builds the `CKContainer` the
+    /// account check asks about and asks it.
     ///
-    /// Held as a closure and never called from here, because calling it is not
-    /// the cheap value-type construction it looks like: the first
+    /// The container is held inside a closure and never built from here,
+    /// because building it is not the cheap value-type construction it looks
+    /// like: the first
     /// `CKContainer(identifier:)` in a process loads CloudKit and shakes hands
     /// with its daemon, synchronously, and on a fresh install that is seconds
     /// rather than milliseconds. See ``accountStatus(making:)`` for where it is
     /// allowed to run; it was measured on the launch path before it was moved
     /// off the stored default it used to be.
-    @ObservationIgnored private let makeCloudContainer: @Sendable () -> CKContainer
+    @ObservationIgnored private let readAccount: @Sendable () async -> CloudAccountStatus
+    /// Whether ``readAccount`` was handed in rather than built on CloudKit,
+    /// which is the one way a hosted suite gets an account check at all: an
+    /// injected read reaches no daemon, so ``canReadAccount`` lets it past
+    /// the guard that keeps the real one away from the test host (*Deliberate
+    /// test seams* in `AGENTS.md`).
+    @ObservationIgnored private let accountReadIsInjected: Bool
+    /// How the coordinator waits before asking about the account again.
+    /// `Task.sleep` in the app; a clock the suite moves by hand under test.
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let settings: SyncedSettingsMirror
     @ObservationIgnored private var eventObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var accountObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var accountTask: Task<Void, Never>?
+    /// The wait before the next question about an `.unknown` account, if one
+    /// is owed. Cancelled by every refresh, which asks afresh.
+    @ObservationIgnored private var accountRetry: Task<Void, Never>?
+    /// Which account check is the latest. Only the latest may schedule a
+    /// retry: an earlier one that ends after a refresh was asked for is
+    /// answered by the check queued behind it.
+    @ObservationIgnored private var accountCheck = 0
+
+    /// How long a mirroring launch waits before asking about an account that
+    /// came back `.unknown`, one wait a question, after which only a
+    /// foregrounding or an account change asks again.
+    static let accountRetryDelays: [Duration] = [.seconds(5), .seconds(30), .seconds(120)]
 
     /// Whether the user's setting says sync should be on, for the call site
     /// that has to decide before there is a coordinator to ask: the container
@@ -114,6 +145,10 @@ final class CloudSyncCoordinator {
     /// - Parameter storageIsDurable: False when ``OpenHikesModel`` fell back to
     ///   its in-memory container because the persistent store would not open.
     ///   That container never mirrors, whatever the switch says.
+    /// - Parameter accountStatus: Reads the account in place of CloudKit, for
+    ///   a suite: a `CKContainer` cannot be faked. `nil` asks CloudKit.
+    /// - Parameter clock: What the waits between questions about an
+    ///   `.unknown` account are measured on.
     init(
         defaults: UserDefaults,
         isSyncingThisLaunch: Bool,
@@ -122,14 +157,18 @@ final class CloudSyncCoordinator {
         status: CloudSyncStatus = CloudSyncStatus(),
         cloudContainer: @autoclosure @escaping @Sendable () -> CKContainer = CKContainer(
             identifier: CloudSyncCoordinator.containerIdentifier
-        )
+        ),
+        accountStatus: (@Sendable () async -> CloudAccountStatus)? = nil,
+        clock: some Clock<Duration> = ContinuousClock()
     ) {
         self.defaults = defaults
         self.isSyncingThisLaunch = isSyncingThisLaunch && storageIsDurable
         self.storageIsDurable = storageIsDurable
         self.status = status
         self.settings = settings ?? SyncedSettingsMirror(defaults: defaults)
-        makeCloudContainer = cloudContainer
+        accountReadIsInjected = accountStatus != nil
+        readAccount = accountStatus ?? { await Self.accountStatus(making: cloudContainer) }
+        sleep = { try await clock.sleep(for: $0) }
         isEnabled = Self.isEnabled(in: defaults)
         status.pendingRelaunch = isEnabled != self.isSyncingThisLaunch
     }
@@ -184,6 +223,12 @@ final class CloudSyncCoordinator {
     /// do with the user's switch.
     private var canSync: Bool {
         storageIsDurable && !AppLaunchEnvironment.isRunningTests
+    }
+
+    /// Whether the account may be asked about: wherever mirroring can run,
+    /// and under a suite that handed in its own read.
+    private var canReadAccount: Bool {
+        canSync || (storageIsDurable && accountReadIsInjected)
     }
 
     // MARK: - Observation
@@ -270,29 +315,70 @@ final class CloudSyncCoordinator {
     /// two overlapping round-trips — a foregrounding and an account change
     /// arriving together — cannot land out of order and leave the row
     /// describing the older of the two.
+    ///
+    /// Each refresh starts the questions over: it cancels a retry that was
+    /// waiting, and owes a full set of them again only while the switch is
+    /// on, so turning it off ends them.
     private func refreshStatus() {
+        accountRetry?.cancel()
+        accountRetry = nil
         status.pendingRelaunch = pendingRelaunch
         // Nothing to ask iCloud about: this launch's store does not mirror,
         // whatever the account would have said. Saying so outright is what
         // keeps the row off "Checking iCloud…" for the rest of the session —
         // the account check below is the only thing that ever resolves it,
         // and it is precisely what this branch skips.
-        guard canSync, isSyncingThisLaunch else {
+        guard canReadAccount, isSyncingThisLaunch else {
             status.disabled()
             return
         }
+        checkAccount(isRetry: false, thenWaiting: isEnabled ? Self.accountRetryDelays[...] : [])
+    }
+
+    /// Asks about the account behind whatever check is already in flight,
+    /// and, if the answer is `.unknown` and this is still the latest check,
+    /// waits the first of `delays` and asks again with the rest.
+    private func checkAccount(isRetry: Bool, thenWaiting delays: ArraySlice<Duration>) {
+        accountCheck += 1
+        let check = accountCheck
         let previous = accountTask
-        let makeContainer = makeCloudContainer
+        let read = readAccount
         accountTask = Task { [weak self] in
             await previous?.value
-            let account = await Self.accountStatus(making: makeContainer)
+            let account = await read()
             guard let self else { return }
-            status.account = account
-            // A usable account is the last thing standing between a mirroring
-            // store and a truthful row: mirroring posts no event on a launch
-            // with nothing to carry, so waiting for one left the row reading
-            // "Sync Off" over a store that was syncing all along.
-            if account.isUsable { status.ready() } else { status.paused() }
+            // A retry that still cannot tell has learned nothing: the row
+            // already says it is checking, and pausing again would forget a
+            // round mirroring is in the middle of.
+            if !(isRetry && account == .unknown && status.account == .unknown) {
+                status.account = account
+                // A usable account is the last thing standing between a
+                // mirroring store and a truthful row: mirroring posts no event
+                // on a launch with nothing to carry, so waiting for one left
+                // the row reading "Sync Off" over a store that was syncing all
+                // along.
+                if account.isUsable { status.ready() } else { status.paused() }
+            }
+            guard check == accountCheck, account == .unknown, let delay = delays.first else { return }
+            scheduleAccountRetry(after: delay, thenWaiting: delays.dropFirst())
+        }
+    }
+
+    /// Whether a question about an `.unknown` account is owed, for a suite to
+    /// tell a retry that is waiting from one that was never scheduled.
+    var isWaitingToAskAboutTheAccount: Bool { accountRetry != nil }
+
+    /// Waits for the latest account check to land, the barrier a suite waits
+    /// on instead of a count of yields.
+    func accountCheckLanded() async {
+        await accountTask?.value
+    }
+
+    private func scheduleAccountRetry(after delay: Duration, thenWaiting delays: ArraySlice<Duration>) {
+        accountRetry = Task { [weak self, sleep] in
+            guard (try? await sleep(delay)) != nil, !Task.isCancelled, let self else { return }
+            accountRetry = nil
+            checkAccount(isRetry: true, thenWaiting: delays)
         }
     }
 
@@ -308,6 +394,8 @@ final class CloudSyncCoordinator {
     /// sheet and an app that did not respond, on the very first launch. Making
     /// the container `lazy` did not help: it moved *when* the handshake ran,
     /// not *where*.
+    ///
+    /// What ``readAccount`` is in the app.
     ///
     /// Not cached, deliberately. `CKContainer(identifier:)` hands back the
     /// same instance for an identifier it has already seen, so the cost this
