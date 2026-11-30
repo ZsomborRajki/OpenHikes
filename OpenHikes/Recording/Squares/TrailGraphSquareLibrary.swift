@@ -430,13 +430,7 @@ nonisolated extension TrailGraphSquareLibrary {
                 ))
             }
         }
-        return TrailGraph(
-            nodes: nodes.values.sorted { $0.id < $1.id },
-            edges: edges.sorted { lhs, rhs in
-                if lhs.id.wayID == rhs.id.wayID { return lhs.id.segmentIndex < rhs.id.segmentIndex }
-                return lhs.id.wayID < rhs.id.wayID
-            }
-        )
+        return TrailGraph(sorting: nodes.values, edges: edges)
     }
 
     /// Whether the segment from `start` to `end` touches `bounds`, edges

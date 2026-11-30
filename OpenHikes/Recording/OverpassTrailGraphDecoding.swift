@@ -35,13 +35,7 @@ extension OverpassTrailGraphProvider {
             hikingRouteNames: hikingRouteNames
         )
 
-        return TrailGraph(
-            nodes: graphNodes.values.sorted { lhs, rhs in lhs.id < rhs.id },
-            edges: edges.sorted { lhs, rhs in
-                if lhs.id.wayID == rhs.id.wayID { return lhs.id.segmentIndex < rhs.id.segmentIndex }
-                return lhs.id.wayID < rhs.id.wayID
-            }
-        )
+        return TrailGraph(sorting: graphNodes.values, edges: edges)
     }
 
     /// The `highway` values kept: trails, and the roads that join them. Which
