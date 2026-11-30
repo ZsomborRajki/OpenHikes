@@ -110,7 +110,7 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
     /// The seam a suite replaces — the shape ``CuratedTrailSource/Transport``
     /// takes, and for the same reason: nothing here may reach the network
     /// from a test.
-    typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+    typealias Transport = WikimediaSession.Transport
     /// How a busy answer is waited out, replaced in a suite so the retry costs
     /// no wall-clock time.
     typealias Pause = @Sendable (Duration) async throws -> Void
@@ -138,17 +138,6 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
 
-    /// Ephemeral, uncached and refused over Low Data Mode — see this file's
-    /// header. The User-Agent goes on every request too, but a header the
-    /// session adds on its own is the one a redirect cannot lose.
-    private static let session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.allowsConstrainedNetworkAccess = false
-        configuration.urlCache = nil
-        configuration.httpAdditionalHeaders = ["User-Agent": TileCache.userAgent]
-        return URLSession(configuration: configuration)
-    }()
-
     private let transport: Transport
     private let pause: Pause
     /// What earlier searches learned about each file, or `nil` to keep
@@ -171,10 +160,7 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         gate: CommonsRequestGate? = nil
     ) {
         self.gate = gate ?? .forSource(reachingNetwork: transport == nil)
-        self.transport = transport ?? { request in
-            let (data, response) = try await Self.session.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
-        }
+        self.transport = transport ?? WikimediaSession.transport
         self.pause = pause ?? { try await Task.sleep(for: $0) }
         self.store = store
     }

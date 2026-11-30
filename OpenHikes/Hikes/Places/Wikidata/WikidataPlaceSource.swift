@@ -48,26 +48,15 @@ import os
 
 /// Wikidata, Wikipedia and Commons, through their public APIs.
 nonisolated struct WikidataPlaceSource: WikidataPlaceSourcing {
-    /// The seam a suite replaces — ``WikimediaCommonsSource/Transport``'s
-    /// shape, and for the same reason: nothing here may reach the network
+    /// The seam a suite replaces — ``WikimediaSession/Transport``, kept
+    /// for the same reason: nothing here may reach the network
     /// from a test.
-    typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+    typealias Transport = WikimediaSession.Transport
 
     /// What an article that does not exist is answered with.
     private static let notFound = 404
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "Places")
-
-    /// Ephemeral, uncached and refused over Low Data Mode — see this file's
-    /// header. The session ``WikimediaCommonsSource`` uses has the same
-    /// configuration, for the same services.
-    private static let session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.allowsConstrainedNetworkAccess = false
-        configuration.urlCache = nil
-        configuration.httpAdditionalHeaders = ["User-Agent": TileCache.userAgent]
-        return URLSession(configuration: configuration)
-    }()
 
     /// The Wikipedias asked, in the order an article is chosen from — see
     /// ``WikidataQuery/languages(preferring:)``.
@@ -85,10 +74,7 @@ nonisolated struct WikidataPlaceSource: WikidataPlaceSourcing {
     ) {
         self.languages = languages
         self.gate = gate ?? .forSource(reachingNetwork: transport == nil)
-        self.transport = transport ?? { request in
-            let (data, response) = try await Self.session.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
-        }
+        self.transport = transport ?? WikimediaSession.transport
     }
 
     @concurrent
