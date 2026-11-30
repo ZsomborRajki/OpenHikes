@@ -50,8 +50,13 @@ nonisolated struct DrawnRouteSquare: Sendable {
         let points: [MKMapPoint]
         /// The points' box, past the world's edge with them.
         let bounds: MKMapRect
+        /// How far along the line each of its points is, in map points:
+        /// measured once, as the square is read, because every sign placed
+        /// along the line at every zoom reads it.
+        let distances: [Double]
+
         /// The line's length, in map points.
-        let length: Double
+        var length: Double { distances.last ?? 0 }
     }
 
     /// How many signs of the regional routes and up one line carries, and
@@ -104,7 +109,7 @@ nonisolated struct DrawnRouteSquare: Sendable {
                     signs: shown,
                     points: points,
                     bounds: Self.bounds(of: points),
-                    length: Self.length(of: points)
+                    distances: Self.distances(along: points)
                 ))
             }
         }
@@ -203,9 +208,10 @@ nonisolated private extension DrawnRouteSquare {
         return MKMapRect(x: across.min, y: down.min, width: across.max - across.min, height: down.max - down.min)
     }
 
-    static func length(of points: [MKMapPoint]) -> Double {
-        points.adjacentPairs().reduce(0) { length, step in
-            length + hypot(step.1.x - step.0.x, step.1.y - step.0.y)
+    /// How far along `points` each of them is, the first at 0.
+    static func distances(along points: [MKMapPoint]) -> [Double] {
+        points.adjacentPairs().reductions(0) { distance, step in
+            distance + hypot(step.1.x - step.0.x, step.1.y - step.0.y)
         }
     }
 

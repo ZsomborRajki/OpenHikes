@@ -146,7 +146,6 @@ nonisolated private struct WaymarkPlacer {
     private mutating func place(_ sign: Int, along line: DrawnRouteSquare.Line) {
         let length = line.length * scale
         let count = max(1, Int(length / rule.spacing))
-        let distances = Self.distances(along: line.points)
         for position in 0..<count {
             let wanted = (Double(position) + 0.5) * length / Double(count)
             for shift in Self.shifts {
@@ -155,7 +154,7 @@ nonisolated private struct WaymarkPlacer {
                 // On the world's own copy, which the square's ground is on: a
                 // line across the antimeridian runs off its edge.
                 let point = DrawnRouteSquare.onTheWorld(
-                    Self.point(at: along / scale, on: line.points, distances: distances)
+                    Self.point(at: along / scale, on: line.points, distances: line.distances)
                 )
                 if let ground = square.ground, !ground.contains(point) { continue }
                 if take(sign, at: point) { break }
@@ -194,13 +193,6 @@ nonisolated private struct WaymarkPlacer {
         let columns = Int((rect.minX / cellSide).rounded(.down))...Int((rect.maxX / cellSide).rounded(.down))
         let rows = Int((rect.minY / cellSide).rounded(.down))...Int((rect.maxY / cellSide).rounded(.down))
         return product(columns, rows).map { Cell(column: $0, row: $1) }
-    }
-
-    /// How far along the line each of its points is, in map points.
-    private static func distances(along points: [MKMapPoint]) -> [Double] {
-        points.adjacentPairs().reductions(0) { distance, step in
-            distance + hypot(step.1.x - step.0.x, step.1.y - step.0.y)
-        }
     }
 
     /// The point `distance` along the line.
