@@ -115,8 +115,7 @@ final class CommunityBlockList {
     /// gap: nobody published it, so there is nobody it could be hidden on
     /// behalf of. See ``CommunityOrigin``.
     func isBlocked(_ listing: CommunityListing) -> Bool {
-        guard let authorID = listing.blockableAuthorID else { return false }
-        return authorsByID.keys.contains(authorID)
+        listing.isHidden(by: authorsByID.keys.contains)
     }
 
     /// `listings` without anything from a blocked author.
@@ -126,10 +125,7 @@ final class CommunityBlockList {
     /// rather than a pass over every row of every draw.
     func excludingBlocked(_ listings: [CommunityListing]) -> [CommunityListing] {
         guard !authorsByID.isEmpty else { return listings }
-        return listings.filter { listing in
-            guard let authorID = listing.blockableAuthorID else { return true }
-            return !authorsByID.keys.contains(authorID)
-        }
+        return listings.filter { !$0.isHidden(by: authorsByID.keys.contains) }
     }
 
     // MARK: - Changing
