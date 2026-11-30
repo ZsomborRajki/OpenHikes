@@ -50,7 +50,7 @@ nonisolated final class PMTilesArchive: Sendable {
         var leaves = KeptLeaves()
     }
 
-    /// The leaf directories read, by where each starts in the file, each
+    /// The leaf directories read, by where each starts in their section, each
     /// stamped with how many were read before it. One table holds both the
     /// leaves and their order, so a miss writes one entry, and the leaf to
     /// go is the one with the lowest stamp. Swift Collections'
@@ -117,7 +117,7 @@ nonisolated final class PMTilesArchive: Sendable {
         // swiftlint:disable:next discouraged_optional_collection
         let stored = try state.withLock { state throws(PMTilesError) -> [UInt8]? in
             guard let entry = try entry(z: z, x: x, y: y, in: &state) else { return nil }
-            return try bytes(at: header.tileDataOffset, entry, in: &state)
+            return try bytes(at: header.tileDataOffset, within: header.tileDataLength, entry, in: &state)
         }
         guard let stored else { return nil }
         return Data(try unpackTile(stored, header.tileCompression))
@@ -143,29 +143,32 @@ nonisolated final class PMTilesArchive: Sendable {
         for _ in 0..<Self.maximumDirectoryDepth {
             guard let entry = PMTilesDirectory.entry(holding: id, in: entries) else { return nil }
             guard entry.isLeaf else { return entry }
-            entries = try leaf(at: header.leafDirectoryOffset, entry, in: &state)
+            entries = try leaf(entry, in: &state)
         }
         throw .tooDeep
     }
 
-    private func leaf(at base: UInt64, _ entry: PMTilesEntry, in state: inout State) throws(PMTilesError)
-        -> [PMTilesEntry] {
-        let offset = base + entry.offset
-        if let kept = state.leaves[offset] { return kept }
-        let bytes = try bytes(at: base, entry, in: &state)
+    private func leaf(_ entry: PMTilesEntry, in state: inout State) throws(PMTilesError) -> [PMTilesEntry] {
+        if let kept = state.leaves[entry.offset] { return kept }
+        let bytes = try bytes(at: header.leafDirectoryOffset, within: header.leafDirectoryLength, entry, in: &state)
         let entries = try PMTilesDirectory.entries(
             from: PMTilesGzip.unpacked(bytes, compression: header.internalCompression)
         )
-        state.leaves.keep(entries, at: offset)
+        state.leaves.keep(entries, at: entry.offset)
         return entries
     }
 
-    /// The bytes `entry` points at, from `base`, checked against the section
-    /// the header gives them before anything is read.
-    private func bytes(at base: UInt64, _ entry: PMTilesEntry, in state: inout State) throws(PMTilesError)
-        -> [UInt8] {
+    /// The bytes `entry` points at in the section that starts at `base` and
+    /// runs for `sectionLength`, checked against that section before
+    /// anything is read: an entry whose end passes it is `.corrupt`, never
+    /// read out of whatever section follows.
+    private func bytes(
+        at base: UInt64, within sectionLength: UInt64, _ entry: PMTilesEntry, in state: inout State
+    ) throws(PMTilesError) -> [UInt8] {
         let (offset, overflow) = base.addingReportingOverflow(entry.offset)
-        guard !overflow, entry.length <= UInt64(PackedEnvelope.maximumBodyBytes) else { throw .corrupt }
+        guard !overflow, Self.fits(entry.offset, entry.length, in: sectionLength),
+              entry.length <= UInt64(PackedEnvelope.maximumBodyBytes)
+        else { throw .corrupt }
         do {
             return try Self.read(offset, entry.length, from: state.handle, size: fileSize)
         } catch let error as PMTilesError {

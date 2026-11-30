@@ -4,8 +4,10 @@
 //
 //  A downloaded country read where it lies: a tile out of the root
 //  directory, one behind a leaf, none where the archive has none, the leaf
-//  directories kept up to their limit with the oldest going first, and a
-//  damaged file refused when it is opened rather than drawn wrong.
+//  directories kept up to their limit with the oldest going first, a
+//  damaged file refused when it is opened rather than drawn wrong, and an
+//  entry that runs past its section refused rather than read out of the
+//  next one.
 //
 
 import Foundation
@@ -118,6 +120,35 @@ struct PMTilesArchiveTests {
             try whole.prefix(whole.count - 10).write(to: url)
 
             #expect(throws: PMTilesError.truncated) { try PMTilesArchive(contentsOf: url) }
+        }
+    }
+
+    /// An uncompressed archive whose one tile entry runs past the end of its
+    /// tile data into the metadata that follows it, bytes still in the file:
+    /// only the section's end can refuse it.
+    @Test("a tile entry that runs past the tile data is refused, never read out of the next section")
+    func tilePastItsSection() async throws {
+        let data = Array("tile".utf8)
+        let metadata = Array("{}  ".utf8)
+        let root = PMTilesDirectory.bytes(of: [
+            PMTilesEntry(tileID: 0, offset: 0, length: UInt64(data.count + metadata.count), runLength: 1),
+        ])
+        var header = PMTilesHeader()
+        header.tileType = 1
+        header.rootDirectoryOffset = UInt64(PMTilesHeader.byteCount)
+        header.rootDirectoryLength = UInt64(root.count)
+        header.tileDataOffset = header.rootDirectoryOffset + header.rootDirectoryLength
+        header.tileDataLength = UInt64(data.count)
+        header.metadataOffset = header.tileDataOffset + header.tileDataLength
+        header.metadataLength = UInt64(metadata.count)
+        header.leafDirectoryOffset = header.metadataOffset + header.metadataLength
+
+        try await OfflineCountryFixture.withDirectory { directory in
+            let url = directory.appending(path: "overrun.pmtiles")
+            try Data(header.bytes + root + data + metadata).write(to: url)
+            let archive = try PMTilesArchive(contentsOf: url)
+
+            #expect(throws: PMTilesError.corrupt) { try archive.tile(z: 0, x: 0, y: 0) }
         }
     }
 
