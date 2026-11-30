@@ -110,7 +110,7 @@ nonisolated extension CloudKitCommunityTransport {
                     slots: Self.queueLimit - batch.count,
                     in: database
                 )
-            } catch where page > 1 {
+            } catch where page > 1 && !(error is CancellationError) {
                 // The first page answers whether this account may read the
                 // queue at all, and its failure is thrown — see
                 // ``queuePage(of:after:slots:in:)``. A later one fails after
@@ -150,13 +150,16 @@ nonisolated extension CloudKitCommunityTransport {
         let notices: [CKRecord]
         let next: Database.Cursor?
         do {
-            let (matches, following) = if let cursor {
-                try await database.records(continuingMatchFrom: cursor, resultsLimit: slots)
-            } else {
-                try await database.records(matching: query, resultsLimit: slots)
-            }
+            let (matches, following) = try await page(
+                of: query,
+                after: cursor,
+                resultsLimit: slots,
+                in: database
+            )
             notices = matches.compactMap { try? $0.1.get() }
             next = following
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             // A refusal is reported rather than swallowed, and that is a
             // deliberate change of mind worth the comment. Turning it into an

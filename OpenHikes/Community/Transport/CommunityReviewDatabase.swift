@@ -20,10 +20,12 @@
 //
 //  Narrow for the reason ``CommunityRecordWriting`` is narrow: the five calls
 //  the reviewer's path makes, spelled as CloudKit spells them, and nothing a
-//  suite would have to guess at. Only the queue read and the two publications
-//  go through it. Declining, taking down and editing a submission's
-//  photographs still reach the database directly, so a suite that calls one
-//  of those calls the real public database.
+//  suite would have to guess at. The queue read and the two publications go
+//  through it, and so does every paged browse query, the contributed
+//  photographs' included (`CloudKitCommunityTransport+Paging.swift`).
+//  Declining, taking down and editing a submission's photographs still reach
+//  the database directly, so a suite that calls one of those calls the real
+//  public database.
 //
 //  The cursor is the one thing that is not CloudKit's own type, because a
 //  `CKQueryOperation.Cursor` has no initializer a suite could call. In the app

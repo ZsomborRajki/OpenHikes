@@ -198,6 +198,8 @@ nonisolated extension CloudKitCommunityTransport {
             // be applied for a block to mean anything about a stranger's
             // pictures: the download is the cost. See ``sets(matching:excluding:)``.
             published = Self.withinBudget(try await sets(matching: query, excluding: excluding))
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw Self.thrown(from: error, while: "reading a hike's contributed photos")
         }
@@ -248,33 +250,14 @@ nonisolated extension CloudKitCommunityTransport {
         matching query: CKQuery,
         excluding: Set<String>
     ) async throws -> [ContributionRecord] {
-        var budget = CommunityPageBudget<ContributionRecord>(
+        try await Self.collect(
+            query,
             limit: Self.maximumContributions,
-            excluding: excluding
+            excluding: excluding,
+            in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier),
+            reason: "reading a hike's contributed photos",
+            decoding: ContributionRecord.init(record:)
         )
-        var cursor: CKQueryOperation.Cursor?
-        var wantsMore = true
-        while wantsMore {
-            let (matches, next) = if let cursor {
-                try await database.records(
-                    continuingMatchFrom: cursor,
-                    resultsLimit: Self.maximumContributions
-                )
-            } else {
-                try await database.records(
-                    matching: query,
-                    resultsLimit: Self.maximumContributions
-                )
-            }
-            cursor = next
-            wantsMore = budget.accept(
-                matches
-                    .compactMap { try? $0.1.get() }
-                    .compactMap(ContributionRecord.init(record:)),
-                hasMore: next != nil
-            )
-        }
-        return budget.results
     }
 
     /// One published set, with its photographs copied somewhere this app
