@@ -2,7 +2,8 @@
 //  CommonsPhotoSource.swift
 //  OpenHikes
 //
-//  Wikimedia Commons, asked for the photographs taken along a curated route.
+//  Wikimedia Commons, asked for the photographs taken along a curated route,
+//  or along a hike of the hiker's own that has none.
 //
 //  ## Asked on open, never for a list
 //
@@ -11,7 +12,10 @@
 //  opens one. So nothing here runs until a curated hike's preview has its
 //  route, and the answer goes with the screen — see
 //  ``CommunityHikeView/loadCommonsPhotos(along:)``. A hiker who saves the
-//  trail keeps copies, credited, under the licences they came with.
+//  trail keeps copies, credited, under the licences they came with. A hike
+//  in the library with no photographs asks the same question the first time
+//  its screen is opened, once, and keeps what it finds — see
+//  ``HikeCommonsPhotos``.
 //
 //  ## One question at a time
 //
@@ -26,12 +30,14 @@
 //
 //  ## What is sent
 //
-//  The middle and the radius of each stretch of a public OpenStreetMap route,
-//  a list of page ids, and the app's User-Agent. Not the hiker's position, not
-//  who they are: a route in Bavaria is asked about identically from Munich and
-//  from Sydney. Over Low Data Mode nothing is sent at all — a dozen photographs
-//  are megabytes a hiker who turned that on did not ask to spend — and the
-//  preview draws the route without them, as it does for any failure here.
+//  The middle and the radius of each stretch of the route, a list of page
+//  ids, and the app's User-Agent. Never who the hiker is. For a public
+//  OpenStreetMap route, not where they are either: a route in Bavaria is
+//  asked about identically from Munich and from Sydney. A hike of their own
+//  is different, because its line is where they walked, or mean to, and the
+//  privacy policy says so. Over Low Data Mode nothing is sent at all — a
+//  dozen photographs are megabytes a hiker who turned that on did not ask to
+//  spend — and the screen goes without them, as it does for any failure here.
 //
 
 import Foundation
@@ -49,6 +55,11 @@ nonisolated protocol CommonsPhotoSourcing: Sendable {
     /// The caller owns `directory` and is what eventually deletes it. A
     /// cancellation stops the downloads before another file is written into
     /// it, which is the guard the preview's discard depends on.
+    ///
+    /// None is an answer only when Commons was asked about the whole route
+    /// and said so. Finding nothing where it could not be asked throws
+    /// ``CommonsRouteFailure/unanswered``, which a hike's screen needs to
+    /// tell apart from an answer — see ``HikeCommonsPhotos``.
     @concurrent
     func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto]
 
@@ -111,6 +122,18 @@ nonisolated extension CommonsPhotoSourcing {
     func download(_ photo: CommonsPhoto, into directory: URL) async -> CommonsPhoto? {
         nil
     }
+}
+
+/// Why a route's question has no answer, as opposed to an answer of none.
+///
+/// The curated preview treats the two alike: neither draws anything. A hike's
+/// screen does not, because an answer of none is written down and never asked
+/// again, and a route Commons could not be asked about must be asked again —
+/// see ``HikeCommonsPhotos``.
+nonisolated enum CommonsRouteFailure: Error, Equatable {
+    /// Nothing was found, and part of the route could not be asked about, or
+    /// every photograph picked failed to arrive.
+    case unanswered
 }
 
 /// A source that answers nothing, for every launch that has not opted in.
@@ -210,10 +233,14 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         let profile = RouteProfile(route: route)
         var found: [CommonsPhotoCandidate] = []
         var unreachable = 0
+        // Whether every stretch was answered by Commons: what decides whether
+        // finding nothing is an answer — see ``CommonsRouteFailure``.
+        var everyStretchAnswered = true
         for area in CommonsTrailPhotos.areas(along: route) {
             try Task.checkCancellation()
             let search = try await candidates(around: area)
             found += search.files
+            if !search.reachedCommons { everyStretchAnswered = false }
             unreachable = search.reachedCommons ? 0 : unreachable + 1
             if unreachable >= Self.unreachableLimit {
                 Self.logger.info("Commons is unreachable, the remaining stretches are not asked")
@@ -230,7 +257,10 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
             limit: CommonsPhotoQuery.imageInfoBatch,
             over: length
         )
-        guard !shortlist.isEmpty else { return [] }
+        guard !shortlist.isEmpty else {
+            guard everyStretchAnswered else { throw CommonsRouteFailure.unanswered }
+            return []
+        }
         try Task.checkCancellation()
         // Asked about by where the camera stood rather than the pin on the
         // line, which is what ``CommonsPhotoStore`` files a page under.
@@ -242,7 +272,11 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
             limit: CommonsTrailPhotos.photoLimit,
             over: length
         )
-        return try await download(chosen.map(\.spot), described: files, into: directory, progress: progress)
+        let landed = try await download(chosen.map(\.spot), described: files, into: directory, progress: progress)
+        // Photographs picked and none arrived, or none left to pick from a
+        // route not all of which was asked: neither is an answer.
+        if landed.isEmpty, !chosen.isEmpty || !everyStretchAnswered { throw CommonsRouteFailure.unanswered }
+        return landed
     }
 
     /// One geosearch over the area rather than one per stretch, because the

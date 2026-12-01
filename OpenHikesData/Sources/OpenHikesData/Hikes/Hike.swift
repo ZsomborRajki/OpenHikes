@@ -352,6 +352,17 @@ public final class Hike {
     /// it.
     public var photos: [HikePhoto] = []
 
+    /// Whether Wikimedia Commons has answered for this hike's line: the
+    /// search a hike with no photographs makes the first time its screen is
+    /// opened, which copies what it finds into ``photos``. Set only once
+    /// Commons has answered, finding photographs or none, so a first open
+    /// without a signal asks again at the next.
+    ///
+    /// Mirrored rather than device-local, so a hike is asked about once
+    /// across every device it reaches, and a reinstall does not bring back
+    /// photographs the hiker deleted. See the app's `HikeCommonsPhotos`.
+    public var commonsPhotosAsked: Bool = false
+
     // swiftlint:disable discouraged_optional_collection
     /// Every finished walk along this trail — see ``HikeWalk`` for why a walk
     /// is a row of its own rather than a value here like ``photos``.

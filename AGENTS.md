@@ -1486,8 +1486,15 @@ is world-readable, because browsing needs no account.
   Community search, the place search and both trail graphs.
 - **A curated route's heights are read when it is opened, never for a
   list**, from the elevation squares (*The elevation squares*).
-- **Commons photographs** fill a curated route's strip and the area search
-  (`CommonsPhotoSourcing`, live only from the composition root).
+- **Commons photographs** fill a curated route's strip, the area search and
+  a hike that has none (`CommonsPhotoSourcing`, live only from the
+  composition root).
+  - **A hike in the library with no photographs is given Commons' along its
+    line the first time it is opened**, kept as *Add to My Hikes* keeps a
+    curated route's, by the owner's decision (`HikeCommonsPhotos`). Once
+    across every device, because `Hike.commonsPhotosAsked` is mirrored, and
+    written only once Commons has answered: finding nothing where it could
+    not ask is `CommonsRouteFailure.unanswered`, never an answer of none.
   - Keep only CC BY, CC0 or public-domain files, credited with
     `PhotoLicenseCredit`.
   - Fetch over HTTPS from the two hosts the privacy policy names

@@ -244,13 +244,8 @@ final class TrailDraftPhotos {
 
 /// The photographs a saved trail passes, on their way into the hike.
 ///
-/// The ``CommunityImport`` half that applies here, written again rather than
-/// reached into: that one is about a listing and its three sets, and this is
-/// one set with no listing. What each copy is stamped with is the same and is
-/// owed by the licence rather than chosen — the author on
-/// ``HikePhoto/importedAuthorName``, the licence and its links on
-/// ``HikePhoto/license`` (which alone keeps it from ever being published), and
-/// ``PhotoMatchEvidence/place`` for a pin worked out from the camera.
+/// Each is copied, and credited, as a hike's first open copies the ones it
+/// finds — see ``CommonsPhotoImport``.
 nonisolated struct TrailDraftPhotoHandOff: Sendable {
     let photos: [CommonsPhoto]
     /// Where their files are, deleted once they are copied or let go.
@@ -293,32 +288,17 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Self? {
         var missed: [CommonsPhoto] = []
+        // Each picture asks whether the hike is still there: it can be
+        // deleted while a dozen are being copied.
         for photo in photos {
-            // Re-checked every picture: the hike can be deleted while a dozen
-            // are being copied, and writing to a detached row keeps nothing.
-            guard hike.isAttached,
-                  !hike.photos.contains(where: { $0.license?.sourceURL == photo.credit.license.sourceURL })
-            else { continue }
-            guard let data = await Self.read(photo.fileURL) else {
-                missed.append(photo)
-                continue
-            }
-            guard hike.isAttached else { continue }
-            let stored = await HikePhotoImport.add(
-                data,
+            let copied = await CommonsPhotoImport.add(
+                photo,
                 to: hike,
-                coordinate: photo.pin.coordinate,
-                // Never the hiker's setting: it is somebody else's picture.
-                savesToPhotoLibrary: false,
-                capturedAt: photo.pin.capturedAt,
-                matchEvidence: .place,
-                importedAuthorName: photo.credit.author,
-                license: photo.credit.license,
                 store: store,
                 libraryWriter: libraryWriter,
                 save: save
             )
-            if stored == nil { missed.append(photo) }
+            if !copied { missed.append(photo) }
         }
         // A hike deleted part way has nowhere for a retry to put anything.
         guard hike.isAttached, !missed.isEmpty else {
@@ -333,12 +313,5 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
     /// missing photographs go.
     func discard() {
         StagedFiles.remove(directory)
-    }
-
-    /// Reads a downloaded file off the main actor — see
-    /// ``CommunityImport``'s own `readFile(at:)`.
-    @concurrent
-    private static func read(_ url: URL) async -> Data? {
-        try? Data(contentsOf: url, options: .mappedIfSafe)
     }
 }

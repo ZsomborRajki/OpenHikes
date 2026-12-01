@@ -42,6 +42,24 @@ extension OpenHikesModel {
         return makeLiveCommonsSource()
     }
 
+    /// Where a hike with no photographs asks for Commons' along its line the
+    /// first time it is opened, or `nil` for a launch that must not ask — see
+    /// ``HikeCommonsPhotos``.
+    ///
+    /// Not ``makeTrailPhotoSource()``'s scenarios: those launches open hikes
+    /// whose photo strips their suites count, and a seeded photograph on
+    /// each would be one nobody asked for. A launch gets the seeded
+    /// photographs here only by naming `--ui-test-hike-commons`.
+    static func makeHikeCommonsPhotoSource() -> (any CommonsPhotoSourcing)? {
+        #if DEBUG
+        if AppLaunchEnvironment.seedsHikeCommonsPhotos {
+            return SeededCommonsPhotoSource()
+        }
+        #endif
+        guard !AppLaunchEnvironment.isRunningTests else { return nil }
+        return makeLiveCommonsSource()
+    }
+
     /// Wikimedia Commons, with what it said about each file kept in `Caches`
     /// for every launch that asks it — see ``CommonsPhotoStore``.
     static func makeLiveCommonsSource() -> WikimediaCommonsSource {

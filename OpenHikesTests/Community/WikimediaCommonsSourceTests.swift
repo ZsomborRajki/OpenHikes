@@ -79,6 +79,7 @@ struct WikimediaCommonsSourceTests {
             var missingThumbnails: Set<Int> = []
             var holdsDownloads = false
             var isUnreachable = false
+            var findsNothing = false
             var cancelsGeosearches = false
             /// Kept so each held download's stream stays open until its task
             /// is cancelled, rather than finishing when nothing references it.
@@ -98,6 +99,9 @@ struct WikimediaCommonsSourceTests {
 
         /// Every request fails the way a timeout does, before any answer.
         func goUnreachable() { state.withLock { $0.isUnreachable = true } }
+
+        /// Every geosearch answers, with no file anywhere near.
+        func findNothing() { state.withLock { $0.findsNothing = true } }
 
         /// Every geosearch fails the way `URLSession` fails a request whose
         /// task was cancelled on the wire, which is what a pan produces.
@@ -128,15 +132,18 @@ struct WikimediaCommonsSourceTests {
 
         private func answer(_ request: URLRequest) async -> (Data, Int) {
             let url = request.url?.absoluteString ?? ""
-            let (busy, missing, holds) = state.withLock { current in
+            let (busy, missing, holds, nothing) = state.withLock { current in
                 let busy = url.contains("list=geosearch") && current.busyGeosearches > 0
                 if busy { current.busyGeosearches -= 1 }
-                return (busy, current.missingThumbnails, current.holdsDownloads)
+                return (busy, current.missingThumbnails, current.holdsDownloads, current.findsNothing)
             }
             if busy {
                 return (Data(#"{"error":{"code":"cirrussearch-too-busy-error","info":"busy"}}"#.utf8), 200)
             }
-            if url.contains("list=geosearch") { return (Answers.geosearch, 200) }
+            if url.contains("list=geosearch") {
+                let none = Data(#"{"batchcomplete":true,"query":{"geosearch":[]}}"#.utf8)
+                return (nothing ? none : Answers.geosearch, 200)
+            }
             if url.contains("prop=imageinfo") { return (Answers.imageInfo, 200) }
             if holds { await held() }
             let isMissing = missing.contains { url.contains("/thumb/\($0)/") }
@@ -250,17 +257,41 @@ struct WikimediaCommonsSourceTests {
         }
     }
 
-    @Test("a route that cannot reach Commons gives up after two stretches instead of paying for all of them")
+    /// And says it has no answer rather than none: a hike's screen writes an
+    /// answer of none down and never asks again — see ``HikeCommonsPhotos``.
+    @Test("a route that cannot reach Commons gives up after two stretches, and has no answer")
     func unreachableCommonsStopsTheSearch() async throws {
         let commons = StubCommons()
         commons.goUnreachable()
         let downloads = Downloads()
         #expect(CommonsTrailPhotos.areas(along: Self.longRoute).count > WikimediaCommonsSource.unreachableLimit)
 
-        let photos = try await Self.source(commons).photos(along: Self.longRoute, downloadingInto: downloads.directory)
+        await #expect(throws: CommonsRouteFailure.unanswered) {
+            try await Self.source(commons).photos(along: Self.longRoute, downloadingInto: downloads.directory)
+        }
+        #expect(commons.requests.count == WikimediaCommonsSource.unreachableLimit)
+    }
+
+    @Test("a route Commons was asked about whole and has nothing along is an answer of none")
+    func nothingAlongIsAnAnswer() async throws {
+        let commons = StubCommons()
+        commons.findNothing()
+        let downloads = Downloads()
+
+        let photos = try await Self.source(commons).photos(along: Self.route, downloadingInto: downloads.directory)
 
         #expect(photos.isEmpty)
-        #expect(commons.requests.count == WikimediaCommonsSource.unreachableLimit)
+    }
+
+    @Test("photographs picked of which none arrives are no answer")
+    func everyThumbnailLostIsNoAnswer() async throws {
+        let commons = StubCommons()
+        for photo in Self.photographed { commons.lose(photo.id) }
+        let downloads = Downloads()
+
+        await #expect(throws: CommonsRouteFailure.unanswered) {
+            try await Self.source(commons).photos(along: Self.route, downloadingInto: downloads.directory)
+        }
     }
 
     @Test("a busy answer is Commons answering, so it never trips the breaker")
