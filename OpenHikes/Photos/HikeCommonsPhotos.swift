@@ -17,29 +17,42 @@
 //  ``Hike/commonsPhotosAsked`` is mirrored. Kept on the device instead, a
 //  second device opening the hike, or this one after a reinstall, would ask
 //  again and bring back the photographs the hiker had deleted. It is set when
-//  Commons has answered: when the first photograph is copied, or when the
-//  whole line was asked about and none was found. A question Commons could
-//  not answer is not an answer (``CommonsRouteFailure``), so a hike opened
-//  without a signal is asked about again the next time it is opened. Two
-//  devices opening the same hike before either's answer has synced can both
-//  copy the same photographs; each copy is credited, and the gallery deletes
-//  either.
+//  Commons has answered: when a photograph is copied, or when the whole line
+//  was asked about and none was found. A question Commons could not answer is
+//  not an answer (``CommonsRouteFailure``), and neither is one whose every
+//  photograph failed to be kept, so a hike opened without a signal is asked
+//  about again the next time it is opened. Two devices opening the same hike
+//  before either's answer has synced can both copy the same photographs;
+//  each copy is credited, and the gallery deletes either.
 //
-//  ## Once per opening
+//  ## Once per opening, and per line
 //
 //  Held by the hike's ``HikeDetailInteraction``, which lives as long as the
 //  hike's screens are on the sheet's stack, rather than by the photo section,
 //  which a turn of the phone builds again in the other host. So a turn does
 //  not start the dozen geosearches again, and a question that failed is not
-//  asked again until the hike is opened again. Popping the hike's screen
-//  cancels it: what landed by then stays.
+//  asked again until the hike is opened again.
+//
+//  A question is about the line it was asked along. An edit, or a line synced
+//  in from another device, withdraws it, and what it finds after that is
+//  kept nowhere: a photograph pinned to a stretch the edit took away, or an
+//  answer of none about a line it never searched, would be wrong about the
+//  hike. The new line is asked about instead, if the hike is still owed it.
+//
+//  The hike's screens leaving the stack end the question
+//  (``SheetPresentation`` calls ``end()``): it would otherwise go on sending
+//  the hiker's line to Wikimedia for a screen nobody has open, because a
+//  pop keeps the interaction aside until the next change of path — see
+//  ``SheetRetained``. What landed by then stays.
 //
 //  ## As each one lands
 //
 //  The source reports each photograph as it lands (``CommonsRouteProgress``),
 //  and each is copied onto the hike then, so the strip and the map's pins fill
-//  in walking order's slots one by one, the way the curated preview's do. The
-//  heading carries the same spinner while the question is out.
+//  in one by one, the way the curated preview's do. The heading carries the
+//  same spinner while the question is out. A photograph the hiker deletes
+//  while the rest are landing stays deleted: the answer, which holds every
+//  photograph again, copies only those not dealt with as they landed.
 //
 //  ## What it sends
 //
@@ -76,13 +89,45 @@ final class HikeCommonsPhotos {
         }
     }
 
+    /// The line a question is about.
+    struct Line {
+        let route: [RouteCoordinate]
+        /// Which of the screen's lines this is — see ``ShownLine/revision``.
+        let revision: Int
+        /// Whether the screen still shows this line, asked before each
+        /// photograph is kept and before an answer is written down.
+        let holds: @MainActor () -> Bool
+
+        init(route: [RouteCoordinate], revision: Int, holds: @escaping @MainActor () -> Bool) {
+            self.route = route
+            self.revision = revision
+            self.holds = holds
+        }
+
+        /// The line `shown` has on screen, or `nil` before one has landed.
+        /// It holds while it is still the line on screen and no edit to it
+        /// has been heard — see ``ShownLine/isSettled``.
+        init?(shown: ShownLine) {
+            guard let current = shown.current else { return nil }
+            let landed = shown.revision
+            self.init(route: current.route, revision: landed) {
+                shown.revision == landed && shown.isSettled
+            }
+        }
+    }
+
     /// Whether a question is out, which the photo section's heading shows.
     private(set) var isSearching = false
 
     /// The question out, if any. Readable so a suite can wait on it.
     @ObservationIgnored private(set) var task: Task<Void, Never>?
-    /// Whether this opening of the hike has asked, answered or not.
-    @ObservationIgnored private var hasAsked = false
+    /// Which line this opening last asked about, answered or not.
+    @ObservationIgnored private var askedRevision: Int?
+    /// Counts the questions, so one withdrawn does not take down the spinner
+    /// of the one asked after it.
+    @ObservationIgnored private var questions = 0
+    /// Whether the hike's screens have left the stack — see ``end()``.
+    @ObservationIgnored private var hasEnded = false
     /// Where a question asks, resolved when one is asked rather than when the
     /// hike's screen is built, which happens far more often.
     @ObservationIgnored private let makeSource: @MainActor () -> (any CommonsPhotoSourcing)?
@@ -112,9 +157,8 @@ final class HikeCommonsPhotos {
         self.save = save
     }
 
-    /// Cancels a question still out, so popping the hike's screen ends it.
-    /// The task holds the hike and not this object, which is what lets this
-    /// run.
+    /// Cancels a question still out. The task holds the hike and not this
+    /// object, which is what lets this run.
     isolated deinit {
         task?.cancel()
     }
@@ -132,54 +176,105 @@ final class HikeCommonsPhotos {
         hike.isAttached && !hike.isRecording && !hike.commonsPhotosAsked && route.count > 1 && hike.photos.isEmpty
     }
 
-    /// Asks Commons for the photographs along `route`, `hike`'s line as its
+    /// Asks Commons for the photographs along `line`, `hike`'s line as its
     /// screen read it, and copies each onto the hike as it lands — if the
     /// hike is owed the question, this launch may ask, and this opening has
-    /// not asked yet.
+    /// not asked about this line yet. A question about another line is
+    /// withdrawn first, owed or not.
     ///
     /// - Returns: The question, for a suite to wait on, or `nil` when none
     ///   was asked.
-    @discardableResult func searchIfOwed(_ hike: Hike, along route: [RouteCoordinate]) -> Task<Void, Never>? {
-        guard !hasAsked, Self.isOwed(hike, along: route), let source = makeSource() else { return nil }
-        hasAsked = true
+    @discardableResult func searchIfOwed(_ hike: Hike, along line: Line) -> Task<Void, Never>? {
+        withdraw(unlessAbout: line.revision)
+        guard !hasEnded, askedRevision != line.revision, Self.isOwed(hike, along: line.route),
+              let source = makeSource()
+        else { return nil }
+        askedRevision = line.revision
+        questions += 1
+        let number = questions
         isSearching = true
         let directory = StagedFiles.freshDirectory(in: root)
         if root == Self.defaultRoot, !Self.sweptDefaultRoot {
             Self.sweptDefaultRoot = true
             StagedFiles.sweep(root, keeping: directory)
         }
-        let copier = Copier(store: store, libraryWriter: libraryWriter, save: save)
+        let copier = Copier(hike: hike, line: line, store: store, libraryWriter: libraryWriter, save: save)
         let question = Task { [weak self] in
-            await copier.copy(along: route, from: source, into: directory, onto: hike)
+            await copier.copy(from: source, into: directory)
             StagedFiles.remove(directory)
-            self?.isSearching = false
+            self?.finished(number)
         }
         task = question
         return question
+    }
+
+    /// Withdraws the question out, if it was asked about a line other than
+    /// the one at `revision`: the screen's line has changed, and what it
+    /// finds would be about the old one.
+    func withdraw(unlessAbout revision: Int) {
+        guard isSearching, askedRevision != revision else { return }
+        stop()
+    }
+
+    /// The hike's screens have left the sheet's stack: withdraws the question
+    /// out, and asks nothing more. Called when ``SheetPresentation`` lets go
+    /// of the hike's ``HikeDetailInteraction`` — see this file's header.
+    func end() {
+        hasEnded = true
+        stop()
+    }
+
+    private func stop() {
+        task?.cancel()
+        task = nil
+        if isSearching { isSearching = false }
+    }
+
+    private func finished(_ question: Int) {
+        guard question == questions, isSearching else { return }
+        isSearching = false
     }
 }
 
 // MARK: - The question
 
 private extension HikeCommonsPhotos {
-    /// The question's work, apart from the object that started it so the task
+    /// One question's work, apart from the object that asked it so the task
     /// holds no reference to that — see the deinit.
-    struct Copier {
-        let store: HikePhotoStore
-        let libraryWriter: any PhotoLibraryWriting
-        let save: @MainActor (ModelContext) throws -> Void
+    @MainActor
+    final class Copier {
+        private let hike: Hike
+        private let line: Line
+        private let store: HikePhotoStore
+        private let libraryWriter: any PhotoLibraryWriting
+        private let save: @MainActor (ModelContext) throws -> Void
+        /// The Commons pages dealt with so far, so a photograph is copied
+        /// once at most — and one the hiker deleted after it landed is not
+        /// copied again from the answer.
+        private var handled: Set<URL> = []
 
-        func copy(
-            along route: [RouteCoordinate],
-            from source: any CommonsPhotoSourcing,
-            into directory: URL,
-            onto hike: Hike
-        ) async {
+        init(
+            hike: Hike,
+            line: Line,
+            store: HikePhotoStore,
+            libraryWriter: any PhotoLibraryWriting,
+            save: @escaping @MainActor (ModelContext) throws -> Void
+        ) {
+            self.hike = hike
+            self.line = line
+            self.store = store
+            self.libraryWriter = libraryWriter
+            self.save = save
+        }
+
+        nonisolated deinit { /* intentionally empty */ }
+
+        func copy(from source: any CommonsPhotoSourcing, into directory: URL) async {
             let found: [CommonsPhoto]
             do {
-                found = try await source.photos(along: route, downloadingInto: directory) { @MainActor progress in
-                    guard case .landed(_, let photo?) = progress, !Task.isCancelled else { return }
-                    await add(photo, to: hike)
+                found = try await source.photos(along: line.route, downloadingInto: directory) { @MainActor progress in
+                    guard case .landed(_, let photo?) = progress else { return }
+                    await self.add(photo)
                 }
             } catch {
                 if !RequestCancellation.covers(error) {
@@ -189,36 +284,43 @@ private extension HikeCommonsPhotos {
                 }
                 return
             }
-            guard !Task.isCancelled else { return }
-            // Each one again, for a source that reports nothing as it goes;
-            // those already copied are held, and copy nothing.
+            // Each one again, for a source that reports nothing as it goes.
             for photo in found {
-                guard !Task.isCancelled else { return }
-                await add(photo, to: hike)
+                await add(photo)
             }
-            // Asked about whole, and none found: an answer too.
-            guard !Task.isCancelled else { return }
-            markAsked(hike)
+            // Asked about whole, and none found: an answer too. Photographs
+            // found are one only once one of them is on the hike.
+            if found.isEmpty { markAsked() }
         }
 
-        /// Copies `photo` onto `hike`, and counts Commons as having answered
-        /// once the first is on it.
-        private func add(_ photo: CommonsPhoto, to hike: Hike) async {
+        /// Whether what this question finds is still about the hike: it has
+        /// not been withdrawn, and the line on screen is the one it asked
+        /// along.
+        private var isCurrent: Bool { !Task.isCancelled && line.holds() }
+
+        /// Copies `photo` onto the hike, unless it was dealt with already, and
+        /// counts Commons as having answered once it is on it.
+        private func add(_ photo: CommonsPhoto) async {
+            guard isCurrent, handled.insert(photo.credit.license.sourceURL).inserted else { return }
             let copied = await CommonsPhotoImport.add(
                 photo,
                 to: hike,
+                // The pin was worked out from the line asked along, and an
+                // edit can land while the file is written.
+                pinStillHolds: { self.isCurrent },
                 store: store,
                 libraryWriter: libraryWriter,
-                save: { try save($0) }
+                save: { try self.save($0) }
             )
-            if copied { markAsked(hike) }
+            if copied { markAsked() }
         }
 
-        /// Writes down that Commons has answered for `hike`, unless it already
-        /// has or the hike has gone. A refused save puts it back, so the next
+        /// Writes down that Commons has answered for the hike, unless it
+        /// already has, the hike has gone, or the answer is about a line the
+        /// screen no longer shows. A refused save puts it back, so the next
         /// opening asks again.
-        private func markAsked(_ hike: Hike) {
-            guard hike.isAttached, !hike.commonsPhotosAsked, let context = hike.modelContext else { return }
+        private func markAsked() {
+            guard isCurrent, hike.isAttached, !hike.commonsPhotosAsked, let context = hike.modelContext else { return }
             hike.commonsPhotosAsked = true
             do {
                 try save(context)

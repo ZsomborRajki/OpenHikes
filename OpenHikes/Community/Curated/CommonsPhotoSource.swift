@@ -131,7 +131,8 @@ nonisolated extension CommonsPhotoSourcing {
 /// again, and a route Commons could not be asked about must be asked again —
 /// see ``HikeCommonsPhotos``.
 nonisolated enum CommonsRouteFailure: Error, Equatable {
-    /// Nothing was found, and part of the route could not be asked about, or
+    /// Nothing was found, and a stretch's geosearch or a shortlisted file's
+    /// details went unanswered — busy, refused, garbled or unreachable — or
     /// every photograph picked failed to arrive.
     case unanswered
 }
@@ -233,14 +234,16 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         let profile = RouteProfile(route: route)
         var found: [CommonsPhotoCandidate] = []
         var unreachable = 0
-        // Whether every stretch was answered by Commons: what decides whether
-        // finding nothing is an answer — see ``CommonsRouteFailure``.
+        // Whether Commons answered every stretch's geosearch: what decides
+        // whether finding nothing is an answer — see ``CommonsRouteFailure``.
+        // Not whether it was reached, which is the breaker's: a busy, refused
+        // or garbled answer reached it and answered nothing.
         var everyStretchAnswered = true
         for area in CommonsTrailPhotos.areas(along: route) {
             try Task.checkCancellation()
             let search = try await candidates(around: area)
             found += search.files
-            if !search.reachedCommons { everyStretchAnswered = false }
+            if !search.answered { everyStretchAnswered = false }
             unreachable = search.reachedCommons ? 0 : unreachable + 1
             if unreachable >= Self.unreachableLimit {
                 Self.logger.info("Commons is unreachable, the remaining stretches are not asked")
@@ -265,7 +268,8 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         // Asked about by where the camera stood rather than the pin on the
         // line, which is what ``CommonsPhotoStore`` files a page under.
         let cameras = Dictionary(found.map { ($0.pageID, $0) }) { first, _ in first }
-        let files = try await files(for: shortlist.compactMap { cameras[$0.pageID] })
+        let described = try await files(for: shortlist.compactMap { cameras[$0.pageID] })
+        let files = described.files
         let chosen = CommonsTrailPhotos.chosen(
             shortlist.filter { files[$0.pageID] != nil },
             authors: files.compactMapValues(\.credit.author),
@@ -274,8 +278,11 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         )
         let landed = try await download(chosen.map(\.spot), described: files, into: directory, progress: progress)
         // Photographs picked and none arrived, or none left to pick from a
-        // route not all of which was asked: neither is an answer.
-        if landed.isEmpty, !chosen.isEmpty || !everyStretchAnswered { throw CommonsRouteFailure.unanswered }
+        // route or a shortlist not all of which was answered: none is an
+        // answer only when everything asked about was.
+        if landed.isEmpty, !chosen.isEmpty || !everyStretchAnswered || !described.isComplete {
+            throw CommonsRouteFailure.unanswered
+        }
         return landed
     }
 
@@ -300,7 +307,7 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         // than before it: the page is what names a photograph, and the
         // geosearch knows only page ids. So a second tap over the same valley
         // offers the next photographs along rather than the same ones again.
-        let files = try await files(for: shortlist)
+        let files = try await files(for: shortlist).files
             .filter { !shown.contains($0.value.credit.license.sourceURL) }
         let chosen = CommonsAreaPhotos.chosen(
             shortlist.filter { files[$0.pageID] != nil },
@@ -336,15 +343,16 @@ nonisolated private extension WikimediaCommonsSource {
     ///
     /// `reachedCommons` is `false` only when the request itself failed — a
     /// timeout, no route — and not for a busy or refused answer, which came
-    /// from Commons.
+    /// from Commons. `answered` is `true` only when the geosearch itself
+    /// answered: the files are what Commons has there, not what was kept.
     func candidates(
         around area: CommunitySearchArea
-    ) async throws -> (files: [CommonsPhotoCandidate], reachedCommons: Bool) {
+    ) async throws -> (files: [CommonsPhotoCandidate], reachedCommons: Bool, answered: Bool) {
         do {
             let files = try await answer(CommonsPhotoQuery.geosearch(around: area)) { data in
                 try CommonsPhotoQuery.candidates(from: data)
             }
-            return (files, true)
+            return (files, true, true)
         } catch let error where !RequestCancellation.covers(error) {
             let known = store?.pages(near: area, limit: CommonsPhotoQuery.geosearchLimit) ?? []
             Self.logger.info(
@@ -353,7 +361,7 @@ nonisolated private extension WikimediaCommonsSource {
                 \(error.localizedDescription, privacy: .public)
                 """
             )
-            return (known.map(\.candidate), !(error is URLError))
+            return (known.map(\.candidate), !(error is URLError), false)
         }
     }
 
@@ -366,7 +374,14 @@ nonisolated private extension WikimediaCommonsSource {
     /// ``CommonsImageInfo``. A request that fails costs the unknown pages and keeps
     /// the known ones; it is thrown only when nothing was known, which is how
     /// it behaved before anything was kept.
-    func files(for candidates: [CommonsPhotoCandidate]) async throws -> [Int: CommonsFile] {
+    ///
+    /// `isComplete` says whether every page has an answer, kept or fresh: a
+    /// page answered with a `thumberror`, or one the answer was silent
+    /// about, has none, and a route whose only candidates were such pages
+    /// has not been answered — see ``CommonsRouteFailure``.
+    func files(
+        for candidates: [CommonsPhotoCandidate]
+    ) async throws -> (files: [Int: CommonsFile], isComplete: Bool) {
         var known: [Int: CommonsFile] = [:]
         var unknown: [CommonsPhotoCandidate] = []
         for candidate in candidates {
@@ -376,7 +391,7 @@ nonisolated private extension WikimediaCommonsSource {
                 unknown.append(candidate)
             }
         }
-        guard !unknown.isEmpty else { return known }
+        guard !unknown.isEmpty else { return (known, true) }
         let fetched: CommonsImageInfo
         do {
             fetched = try await answer(CommonsPhotoQuery.imageInfo(of: unknown.map(\.pageID))) { data in
@@ -386,7 +401,7 @@ nonisolated private extension WikimediaCommonsSource {
             Self.logger.info(
                 "Commons file details failed, showing known files: \(error.localizedDescription, privacy: .public)"
             )
-            return known
+            return (known, false)
         }
         let answered = Dictionary(fetched.files.map { ($0.pageID, $0) }) { first, _ in first }
         // Only the pages the answer spoke about. One past the batch
@@ -394,7 +409,7 @@ nonisolated private extension WikimediaCommonsSource {
         // silent about was asked and not answered — neither is a *no*.
         let spoken = unknown.filter { fetched.answered.contains($0.pageID) }
         store?.save(spoken.map { CommonsPage($0, file: answered[$0.pageID]) })
-        return known.merging(answered) { first, _ in first }
+        return (known.merging(answered) { first, _ in first }, spoken.count == unknown.count)
     }
 
     /// Each of `chosen`'s thumbnails, written into `directory`, in the order

@@ -106,12 +106,14 @@ struct HikePhotoSection: View {
             }
         }
         // Keyed on the line turning out to be owed the question, and on the
-        // line itself. The question is the session's and not this task's, so
-        // a turn that ends this task leaves it running — see
-        // ``HikeCommonsPhotos``.
+        // line itself, so a new line withdraws a question about the old one
+        // whether or not it is owed one of its own. The question is the
+        // session's and not this task's, so a turn that ends this task leaves
+        // it running — see ``HikeCommonsPhotos``.
         .task(id: commonsRequest) {
-            guard commonsRequest.isOwed, let route = line.current?.route else { return }
-            commons.searchIfOwed(hike, along: route)
+            commons.withdraw(unlessAbout: commonsRequest.lineRevision)
+            guard commonsRequest.isOwed, let shown = HikeCommonsPhotos.Line(shown: line) else { return }
+            commons.searchIfOwed(hike, along: shown)
         }
         // Inside the sheet, like every other modal this app presents: the
         // bottom sheet is never taken down, and a view can only have one
