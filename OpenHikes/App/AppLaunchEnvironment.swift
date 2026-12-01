@@ -69,6 +69,9 @@ nonisolated enum AppLaunchEnvironment {
         /// Whether UI automation asked for the first-run tips — see
         /// ``AppLaunchEnvironment/showsTips``.
         let showsTips: Bool
+        /// Whether a hike's first open finds the seeded Commons photographs —
+        /// see ``AppLaunchEnvironment/seedsHikeCommonsPhotos``.
+        let seedsHikeCommonsPhotos: Bool
 
         /// A coordinate, as plain numbers so the configuration stays
         /// `Equatable`, which `CLLocationCoordinate2D` is not.
@@ -116,6 +119,7 @@ nonisolated enum AppLaunchEnvironment {
             asksLiveMakerServices = false
             stubbedLibraryPhotoCount = nil
             showsTips = false
+            seedsHikeCommonsPhotos = false
         }
 
         #if DEBUG
@@ -145,6 +149,7 @@ nonisolated enum AppLaunchEnvironment {
         private static let liveMakerArgument = "--ui-test-live-maker"
         private static let photoLibraryPrefix = "--ui-test-photo-library="
         private static let tipsArgument = "--ui-test-tips"
+        private static let hikeCommonsArgument = "--ui-test-hike-commons"
         /// Enough to fill the review grid and force it to scroll.
         private static let maximumStubbedLibraryPhotos = 24
         /// Enough to fill the strip and force it to scroll, and few enough
@@ -224,6 +229,7 @@ nonisolated enum AppLaunchEnvironment {
                 isUITesting: isUITesting
             )
             showsTips = isUITesting && arguments.contains(Self.tipsArgument)
+            seedsHikeCommonsPhotos = isUITesting && arguments.contains(Self.hikeCommonsArgument)
         }
 
         /// How many photos to put in the stand-in library, or `nil` to read
@@ -554,6 +560,14 @@ nonisolated enum AppLaunchEnvironment {
     /// an empty store of their own (see ``tipDatastoreDirectory()``), so the
     /// scenario sees what a first launch does. See ``TipLaunch``.
     static let showsTips = configuration.showsTips
+
+    /// Whether this UI-testing launch's hikes find the seeded Commons
+    /// photographs the first time each is opened.
+    ///
+    /// Every other launch, UI tests included, asks Commons about no hike, so
+    /// a suite about the photo strip never finds photographs it did not put
+    /// there. See ``OpenHikesModel/makeHikeCommonsPhotoSource()``.
+    static let seedsHikeCommonsPhotos = configuration.seedsHikeCommonsPhotos
 
     /// Gives UI automation fresh settings without erasing the normal
     /// simulator app's preferences.

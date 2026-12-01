@@ -81,7 +81,9 @@ Both hold the same build of all four sets of squares, from OpenStreetMap as of
 (checked 2026-11-18): `trails1_manifest`, `routes1_manifest`,
 `places1_manifest` and `graph1_manifest`. Builds v1.5-1 to v1.7-1 read them,
 and nothing later does (*The public database's copies of the squares*). Both
-have a column for every attribute in `MirroredCloudKitSchema.recordTypes`.
+have a column for every attribute in `MirroredCloudKitSchema.recordTypes`
+except `Hike.commonsPhotosAsked`, which neither has yet: it is promoted before
+the first upload of a build that writes it.
 The only live columns the contract does not name are SwiftData's own
 `CD_entityName`, the to-one reference columns that the contract lists as
 relationships, and the `CD_route_ckAsset`, `CD_rawRoute_ckAsset` and

@@ -310,6 +310,13 @@
     ]
   },
   {
+    "path": "OpenHikes/Photos/HikeCommonsPhotos.swift",
+    "reason": "A device-local staging directory name.",
+    "literals": [
+      "\"HikeCommonsPhotos\""
+    ]
+  },
+  {
     "path": "OpenHikes/Photos/HikePhotoStore.swift",
     "reason": "Device-local photo and thumbnail directory names.",
     "literals": [

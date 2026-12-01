@@ -25,6 +25,12 @@
 //  is already on disk arrives within a frame or two and a spinner that appears
 //  and vanishes reads as a glitch.
 //
+//  A hike with no photographs at all asks Wikimedia Commons for what it has
+//  along the line the first time it is opened, and keeps it — see
+//  ``HikeCommonsPhotos``. The heading carries a spinner while that question
+//  is out, as the curated preview's does, and the strip fills as each
+//  photograph lands. A line under the strip says whose they are.
+//
 //  A tile that never will finish is a different placeholder. Photo files stay
 //  on the device the photo was added on — see *Settled decisions* in the
 //  repository instructions — so on a second device the whole strip is photos
@@ -52,6 +58,12 @@ struct HikePhotoSection: View {
     /// ``PhotoDiscoveryController`` says why nothing of one presentation
     /// reaches the next.
     @Bindable var discovery: PhotoDiscoverySession
+    /// Commons' photographs along a hike that has none, asked for the first
+    /// time it is opened. Kept by the hike's ``HikeDetailInteraction`` for
+    /// the reason ``discovery`` is: a turn builds this section again, and
+    /// must not ask again. Its `isSearching` is read here, and so redraws
+    /// this section and nothing above it.
+    let commons: HikeCommonsPhotos
     var store: HikePhotoStore = .shared
     /// Opens the viewer at a photo.
     var onOpen: (HikePhoto) -> Void
@@ -69,11 +81,19 @@ struct HikePhotoSection: View {
         // from both the strip and the caption below would sort twice for one
         // pass.
         let photos = hike.orderedPhotos
+        let isSearchingCommons = commons.isSearching
+        let commonsRequest = HikeCommonsPhotos.Request(hike: hike, line: line)
         return VStack(alignment: .leading, spacing: 12) {
-            heading
+            heading(isSearchingCommons: isSearchingCommons)
 
             if !photos.isEmpty {
                 gallery(photos)
+            } else if isSearchingCommons {
+                commonsSearchCaption
+            }
+
+            if photos.contains(where: { $0.license != nil }) {
+                commonsAttribution
             }
 
             // Once the line has landed: until then there is no telling
@@ -84,6 +104,14 @@ struct HikePhotoSection: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
+        }
+        // Keyed on the line turning out to be owed the question, and on the
+        // line itself. The question is the session's and not this task's, so
+        // a turn that ends this task leaves it running — see
+        // ``HikeCommonsPhotos``.
+        .task(id: commonsRequest) {
+            guard commonsRequest.isOwed, let route = line.current?.route else { return }
+            commons.searchIfOwed(hike, along: route)
         }
         // Inside the sheet, like every other modal this app presents: the
         // bottom sheet is never taken down, and a view can only have one
@@ -107,25 +135,58 @@ struct HikePhotoSection: View {
     /// as headings, content and buttons in turn. Under the heading where the
     /// two do not fit one line: a larger text size, or a language whose words
     /// for the offer are longer.
-    private var heading: some View {
+    private func heading(isSearchingCommons: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                title
+                title(isLoading: isSearchingCommons)
                 Spacer(minLength: 0)
                 discoverButton
             }
             VStack(alignment: .leading, spacing: 4) {
-                title
+                title(isLoading: isSearchingCommons)
                 discoverButton
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var title: some View {
-        Text("Photos")
-            .font(.headline)
-            .accessibilityAddTraits(.isHeader)
+    /// The heading, with a small spinner beside it while Commons is asked:
+    /// the curated preview's heading, and the shape Settings gives a list it
+    /// is still filling. The heading says what the spinner shows, as its
+    /// value, and the spinner is hidden.
+    private func title(isLoading: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text("Photos")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityValue(isLoading ? String(localized: "Loading") : "")
+            if isLoading {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// What the section says while Commons is asked and nothing has landed:
+    /// that it is looking, and nothing about how many there will be, which
+    /// can still be none.
+    private var commonsSearchCaption: some View {
+        Text("Looking for photos along the trail…")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("hike-commons-searching")
+    }
+
+    /// Whose photographs these are, under the strip, once any of them came
+    /// with a licence: the curated preview's sentence, because each
+    /// picture's own credit is on its page in the viewer, and a strip of
+    /// tiles has no room for a dozen of them.
+    private var commonsAttribution: some View {
+        Text("Photos from Wikimedia Commons, each under its own license. Open one to see who took it.")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("hike-commons-attribution")
     }
 
     /// The offer to go and find photographs of this walk, on every hike and in

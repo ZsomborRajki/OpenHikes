@@ -16,4 +16,8 @@ final class HikeDetailInteraction {
     /// behind it, here so a turn of the phone keeps both — see
     /// ``PhotoDiscoverySession``.
     let photoDiscovery = PhotoDiscoverySession()
+    /// Wikimedia Commons' photographs, asked for once per opening of a hike
+    /// that has none, here so a turn of the phone does not ask again — see
+    /// ``HikeCommonsPhotos``.
+    let commonsPhotos = HikeCommonsPhotos()
 }
