@@ -606,6 +606,7 @@ private extension HikeDetailView {
             line: line,
             discovery: interaction.photoDiscovery,
             commons: interaction.commonsPhotos,
+            settings: settings,
             onOpen: onOpenPhoto
         )
     }

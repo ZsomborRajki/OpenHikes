@@ -1491,7 +1491,9 @@ is world-readable, because browsing needs no account.
   composition root).
   - **A hike in the library with no photographs is given Commons' along its
     line the first time it is opened**, kept as *Add to My Hikes* keeps a
-    curated route's, by the owner's decision (`HikeCommonsPhotos`). Once
+    curated route's, by the owner's decision (`HikeCommonsPhotos`), while
+    *Add Photos from Wikimedia Commons* is on: on until the hiker turns it
+    off, and synced (`SettingsKey.commonsPhotosEnabled`). Once
     across every device, because `Hike.commonsPhotosAsked` is mirrored, and
     written only once Commons has answered: finding nothing where it could
     not ask is `CommonsRouteFailure.unanswered`, never an answer of none.

@@ -139,6 +139,7 @@ struct SyncedSettingsMergeTests {
             SettingsKey.tileProviderID,
             SettingsKey.showsHikingRoutes,
             SettingsKey.savePhotosToLibrary,
+            SettingsKey.commonsPhotosEnabled,
         ])
         #expect(!keys.contains(SettingsKey.backgroundTrackingEnabled))
         #expect(!keys.contains(SettingsKey.lastSelectedHikeID))

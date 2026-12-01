@@ -45,6 +45,16 @@
 //  pop keeps the interaction aside until the next change of path — see
 //  ``SheetRetained``. What landed by then stays.
 //
+//  ## Unless the hiker turns it off
+//
+//  *Add Photos from Wikimedia Commons*, on the Photos settings page, is on
+//  until the hiker turns it off (``SettingsKey/commonsPhotosEnabled``).
+//  Off, nothing is asked, and a question already out is withdrawn: the photo
+//  section withdraws it when it hears of the switch, and until then nothing
+//  it finds is kept. The hike is not written down as answered, so turning
+//  the switch on again gives it the question: at once, if this opening had
+//  not asked yet, and otherwise at the next.
+//
 //  ## As each one lands
 //
 //  The source reports each photograph as it lands (``CommonsRouteProgress``),
@@ -79,13 +89,17 @@ final class HikeCommonsPhotos {
     struct Request: Equatable {
         /// The ``ShownLine/revision`` of the line on screen.
         let lineRevision: Int
-        /// Whether that line's hike is owed the question. False until the
-        /// line has landed.
+        /// Whether the hiker's switch is on — see
+        /// ``SettingsKey/commonsPhotosEnabled``.
+        let isEnabled: Bool
+        /// Whether that line's hike is owed the question, with the switch on.
+        /// False until the line has landed.
         let isOwed: Bool
 
-        init(hike: Hike, line: ShownLine) {
+        init(hike: Hike, line: ShownLine, isEnabled: Bool) {
             lineRevision = line.revision
-            isOwed = line.current.map { HikeCommonsPhotos.isOwed(hike, along: $0.route) } ?? false
+            self.isEnabled = isEnabled
+            isOwed = isEnabled && (line.current.map { HikeCommonsPhotos.isOwed(hike, along: $0.route) } ?? false)
         }
     }
 
@@ -178,15 +192,23 @@ final class HikeCommonsPhotos {
 
     /// Asks Commons for the photographs along `line`, `hike`'s line as its
     /// screen read it, and copies each onto the hike as it lands — if the
-    /// hike is owed the question, this launch may ask, and this opening has
-    /// not asked about this line yet. A question about another line is
-    /// withdrawn first, owed or not.
+    /// hike is owed the question, the switch is on, this launch may ask, and
+    /// this opening has not asked about this line yet. A question about
+    /// another line is withdrawn first, owed or not.
     ///
+    /// - Parameter isOn: The hiker's switch, read when the question is asked
+    ///   and again before each photograph is kept — see
+    ///   ``SettingsKey/commonsPhotosEnabled``. A suite about something else
+    ///   leaves it out.
     /// - Returns: The question, for a suite to wait on, or `nil` when none
     ///   was asked.
-    @discardableResult func searchIfOwed(_ hike: Hike, along line: Line) -> Task<Void, Never>? {
+    @discardableResult func searchIfOwed(
+        _ hike: Hike,
+        along line: Line,
+        while isOn: @escaping @MainActor () -> Bool = { true }
+    ) -> Task<Void, Never>? {
         withdraw(unlessAbout: line.revision)
-        guard !hasEnded, askedRevision != line.revision, Self.isOwed(hike, along: line.route),
+        guard !hasEnded, isOn(), askedRevision != line.revision, Self.isOwed(hike, along: line.route),
               let source = makeSource()
         else { return nil }
         askedRevision = line.revision
@@ -198,7 +220,14 @@ final class HikeCommonsPhotos {
             Self.sweptDefaultRoot = true
             StagedFiles.sweep(root, keeping: directory)
         }
-        let copier = Copier(hike: hike, line: line, store: store, libraryWriter: libraryWriter, save: save)
+        let copier = Copier(
+            hike: hike,
+            line: line,
+            isOn: isOn,
+            store: store,
+            libraryWriter: libraryWriter,
+            save: save
+        )
         let question = Task { [weak self] in
             await copier.copy(from: source, into: directory)
             StagedFiles.remove(directory)
@@ -213,6 +242,14 @@ final class HikeCommonsPhotos {
     /// finds would be about the old one.
     func withdraw(unlessAbout revision: Int) {
         guard isSearching, askedRevision != revision else { return }
+        stop()
+    }
+
+    /// Withdraws the question out, whatever it is about: the hiker turned the
+    /// switch off. The hike is not written down as answered. This opening
+    /// does not ask the withdrawn question again; one it never asked, it asks
+    /// if the switch comes back on while the hike is up.
+    func withdraw() {
         stop()
     }
 
@@ -245,6 +282,7 @@ private extension HikeCommonsPhotos {
     final class Copier {
         private let hike: Hike
         private let line: Line
+        private let isOn: @MainActor () -> Bool
         private let store: HikePhotoStore
         private let libraryWriter: any PhotoLibraryWriting
         private let save: @MainActor (ModelContext) throws -> Void
@@ -256,12 +294,14 @@ private extension HikeCommonsPhotos {
         init(
             hike: Hike,
             line: Line,
+            isOn: @escaping @MainActor () -> Bool,
             store: HikePhotoStore,
             libraryWriter: any PhotoLibraryWriting,
             save: @escaping @MainActor (ModelContext) throws -> Void
         ) {
             self.hike = hike
             self.line = line
+            self.isOn = isOn
             self.store = store
             self.libraryWriter = libraryWriter
             self.save = save
@@ -293,10 +333,10 @@ private extension HikeCommonsPhotos {
             if found.isEmpty { markAsked() }
         }
 
-        /// Whether what this question finds is still about the hike: it has
-        /// not been withdrawn, and the line on screen is the one it asked
-        /// along.
-        private var isCurrent: Bool { !Task.isCancelled && line.holds() }
+        /// Whether what this question finds may still be kept: it has not
+        /// been withdrawn, the switch is still on, and the line on screen is
+        /// the one it asked along.
+        private var isCurrent: Bool { !Task.isCancelled && isOn() && line.holds() }
 
         /// Copies `photo` onto the hike, unless it was dealt with already, and
         /// counts Commons as having answered once it is on it.
