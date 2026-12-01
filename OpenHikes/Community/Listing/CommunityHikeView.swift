@@ -882,7 +882,7 @@ private extension CommunityHikeView {
     func photoStrip(_ detail: CommunityHikeDetail) -> some View {
         let photos = detail.galleryPhotos
         let arrivals = session.commonsArrivals
-        let owed = arrivals?.owed ?? []
+        let owed = arrivals?.owedPlaceholders ?? []
         return VStack(alignment: .leading, spacing: 12) {
             photoStripHeading(isLoading: arrivals != nil)
             if !photos.isEmpty || !owed.isEmpty {
@@ -908,8 +908,10 @@ private extension CommunityHikeView {
                         }
                         // After every photograph shown, because the Commons
                         // ones come last and join at the end — see
-                        // ``CommonsPhotoArrivals``.
-                        ForEach(owed, id: \.self) { _ in
+                        // ``CommonsPhotoArrivals``. Keyed apart from the
+                        // photographs, which share this stack — see
+                        // ``CommonsPhotoArrivals/owedPlaceholders``.
+                        ForEach(owed) { _ in
                             CommunityPhotoTile.Placeholder(size: Self.photoTileSize)
                         }
                     }

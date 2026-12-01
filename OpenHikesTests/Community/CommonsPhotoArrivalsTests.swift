@@ -130,4 +130,26 @@ struct CommonsPhotoArrivalsTests {
         #expect(arrivals.record(.landed(slot: 1, photo: Self.photo(1))).isEmpty)
         #expect(arrivals.owed.isEmpty)
     }
+
+    /// The strip keys its photographs by gallery index and its placeholders
+    /// by ``CommonsPhotoArrivals/Placeholder``, in one lazy stack. On a route
+    /// with no contributed photographs, the photograph from slot 0 lands at
+    /// gallery index 0, where slot 0's placeholder stood. With equal
+    /// identities the stack took the one for the other, and the photograph's
+    /// tile never decoded its picture.
+    @Test("a placeholder never shares its identity with the photograph that takes its place")
+    func placeholdersAreKeyedApartFromPhotographs() {
+        var arrivals = CommonsPhotoArrivals()
+        _ = arrivals.record(.picked(3))
+        let placeholders = Set(arrivals.owedPlaceholders.map { AnyHashable($0.id) })
+        let photographs = (0..<3).map { index in
+            CommunityGalleryPhoto(index: index, fileURL: URL(filePath: "/commons-\(index).jpeg"))
+        }
+
+        #expect(arrivals.owedPlaceholders.map(\.slot) == arrivals.owed)
+        #expect(
+            placeholders.isDisjoint(with: photographs.map { AnyHashable($0.id) }),
+            "a placeholder keyed by its slot is the same item to the strip as the photograph at that index"
+        )
+    }
 }
