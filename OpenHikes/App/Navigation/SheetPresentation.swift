@@ -763,9 +763,15 @@ final class SheetPresentation {
         let isOnPath = { (route: SheetRoute) in stack.contains(route) }
         // A hike's screens going take *Find Photos of This Hike* with them,
         // sheet and import, which their going does not, since it writes no
-        // flag back — see ``PhotoDiscoverySession/end()``.
+        // flag back — see ``PhotoDiscoverySession/end()``. And the question
+        // to Wikimedia Commons along its line, which would otherwise run on
+        // for as long as the interaction is kept aside for the pop — see
+        // ``HikeCommonsPhotos/end()``.
         let leftHikes = hikeInteractions.release { id in stack.contains { $0.shows(hikeID: id) } }
-        for interaction in leftHikes { interaction.photoDiscovery.end() }
+        for interaction in leftHikes {
+            interaction.photoDiscovery.end()
+            interaction.commonsPhotos.end()
+        }
         photoSelections.release(keeping: isOnPath)
         communityPhotoSelections.release(keeping: isOnPath)
         walkShares.release(keeping: isOnPath)

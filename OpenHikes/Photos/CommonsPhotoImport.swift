@@ -27,13 +27,19 @@ enum CommonsPhotoImport {
     /// *Already holds* is by Commons page, so a trail saved again, or a
     /// search that lands a photograph twice, never gains a second copy.
     ///
-    /// - Returns: `false` only for a photograph worth trying again: its
-    ///   downloaded file could not be read, or the store or the save refused
-    ///   it. One already held, and a hike that has gone, are `true`, because
-    ///   there is nothing more to do for either.
+    /// - Parameter pinStillHolds: Asked once the file is written and before
+    ///   the photograph is attached, whether its pin, worked out from the
+    ///   line, still describes the hike — see ``HikePhotoImport``. `false`
+    ///   takes the attempt back.
+    /// - Returns: `false` only for a photograph not copied for a reason of
+    ///   its own: its downloaded file could not be read, `pinStillHolds` said
+    ///   no, or the store or the save refused it. One already held, and a
+    ///   hike that has gone, are `true`, because there is nothing more to do
+    ///   for either.
     @discardableResult static func add(
         _ photo: CommonsPhoto,
         to hike: Hike,
+        pinStillHolds: @MainActor () async -> Bool = { true },
         store: HikePhotoStore = .shared,
         libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: (ModelContext) throws -> Void = { try $0.save() }
@@ -53,6 +59,7 @@ enum CommonsPhotoImport {
             matchEvidence: .place,
             importedAuthorName: photo.credit.author,
             license: photo.credit.license,
+            pinStillHolds: pinStillHolds,
             store: store,
             libraryWriter: libraryWriter,
             save: save
