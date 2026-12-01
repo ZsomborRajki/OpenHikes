@@ -63,6 +63,27 @@ nonisolated struct CommonsPhotoArrivals: Equatable, Sendable {
         }
     }
 
+    /// The placeholders for ``owed``, each with an identity of its own.
+    ///
+    /// Not the slot number itself. The strip draws the placeholders in the
+    /// same lazy stack as the photographs, which are keyed by their gallery
+    /// index, and a slot and an index are both small integers. On a route
+    /// with no contributed photographs, or before its contributed set has
+    /// landed, the photograph from slot 0 *is* gallery index 0. The stack
+    /// took it for the placeholder it replaced, at the same place under the
+    /// same identity, so the tile never appeared: its `.task` never decoded
+    /// the picture, it stayed a placeholder for good, and a screen reader
+    /// found the placeholder's symbol where the button to open the photograph
+    /// should have been.
+    var owedPlaceholders: [Placeholder] { owed.map(Placeholder.init) }
+
+    /// Where one owed photograph is drawn in the strip, told apart by its
+    /// type from every photograph's gallery index. See ``owedPlaceholders``.
+    struct Placeholder: Hashable, Identifiable, Sendable {
+        let slot: Int
+        var id: Self { self }
+    }
+
     /// Takes in one report, and answers the photographs that may join the
     /// strip now, in walking order, after every one already answered.
     mutating func record(_ progress: CommonsRouteProgress) -> [CommonsPhoto] {
