@@ -47,6 +47,23 @@ nonisolated struct SyncedSetting: Equatable, Sendable {
 
     let key: String
     let kind: Kind
+    /// Whether this device's `false` outranks iCloud's `true` when the two
+    /// are first compared — see ``SyncedSettingsMerge/adopting(local:remote:)``.
+    ///
+    /// For a switch whose `true` sends something somewhere the hiker may
+    /// have opted out of. Turned off while sync was off, or on a device
+    /// restored with it off, it is not turned back on by another device's
+    /// older `true` the moment sync resumes: the opt-out is sent instead. The
+    /// cost is the other way round, a later `true` made elsewhere while this
+    /// device was off sync, which the hiker turns on again here; the switch
+    /// that sends nothing is the safe one to keep.
+    let keepsOptOut: Bool
+
+    init(key: String, kind: Kind, keepsOptOut: Bool = false) {
+        self.key = key
+        self.kind = kind
+        self.keepsOptOut = keepsOptOut
+    }
 
     /// The allowlist. Spelled with ``SettingsKey``'s own constants rather than
     /// with copies of their strings: these are the same storage contract, and
@@ -55,7 +72,9 @@ nonisolated struct SyncedSetting: Equatable, Sendable {
         Self(key: SettingsKey.tileProviderID, kind: .text),
         Self(key: SettingsKey.showsHikingRoutes, kind: .boolean),
         Self(key: SettingsKey.savePhotosToLibrary, kind: .boolean),
-        Self(key: SettingsKey.commonsPhotosEnabled, kind: .boolean),
+        // Its `true` sends a hike's line to Wikimedia — see
+        // ``HikeCommonsPhotos``.
+        Self(key: SettingsKey.commonsPhotosEnabled, kind: .boolean, keepsOptOut: true),
     ]
 }
 
@@ -73,6 +92,10 @@ nonisolated enum SyncedSettingsMerge {
     /// Preferring the local value here would mean a new phone quietly resetting
     /// a choice made on the old one — and then, worse, pushing that reset back
     /// up.
+    ///
+    /// Except for an opt-out: where a setting ``SyncedSetting/keepsOptOut``,
+    /// this device's `false` is kept over iCloud's `true`, and sent. A device
+    /// that has never written the key has no opinion, and adopts iCloud's.
     static func adopting(
         local: [String: SyncedSettingValue],
         remote: [String: SyncedSettingValue]
@@ -83,6 +106,8 @@ nonisolated enum SyncedSettingsMerge {
             let localValue = local[setting.key]
             let remoteValue = remote[setting.key]
             switch (localValue, remoteValue) {
+            case (.some(.boolean(false)), .some(.boolean(true))) where setting.keepsOptOut:
+                push[setting.key] = .boolean(false)
             case (_, .some(let value)) where localValue != remoteValue:
                 pull[setting.key] = value
             case (.some(let value), .none):

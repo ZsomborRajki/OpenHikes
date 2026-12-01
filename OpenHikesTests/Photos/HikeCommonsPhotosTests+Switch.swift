@@ -8,21 +8,25 @@
 //
 
 import Foundation
+import Observation
 @testable import OpenHikes
 import OpenHikesData
 import Testing
 
-extension HikeCommonsPhotosTests {
-    /// The hiker's switch, as the Photos settings page writes it.
-    @MainActor
-    private final class Switch {
-        var isOn: Bool
+/// The hiker's switch, as the Photos settings page writes it, and as
+/// observable as ``StoredSettings`` makes it. At file scope, because the
+/// macro's conformance cannot reach a type private to an extension.
+@MainActor
+@Observable
+private final class Switch {
+    var isOn: Bool
 
-        init(isOn: Bool) {
-            self.isOn = isOn
-        }
+    init(isOn: Bool) {
+        self.isOn = isOn
     }
+}
 
+extension HikeCommonsPhotosTests {
     @Test("with the switch off, Commons is asked nothing and the hike stays owed")
     func switchedOffAsksNothing() throws {
         let context = try Fixture.modelContext()
@@ -56,6 +60,34 @@ extension HikeCommonsPhotosTests {
 
         #expect(hike.photos.isEmpty)
         #expect(!hike.commonsPhotosAsked, "turned on again, the next opening asks")
+    }
+
+    /// Nobody calls `withdraw()` here: the photo section is covered, by
+    /// *Places Around Trail* say, and the switch is turned off on another
+    /// device. The question hears of it itself.
+    @Test("the switch turned off with nothing on screen to hear it withdraws the question")
+    func switchedOffUnseenWithdraws() async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let commons = HikeCommonsStub(.photos(2), hold: .beforeAnswering)
+        let opening = HikeCommonsOpening()
+        let photos = opening.photos(asking: commons)
+        let toggle = Switch(isOn: true)
+
+        let question = try #require(
+            photos.searchIfOwed(hike, along: HikeCommonsOpening.line(of: hike)) { toggle.isOn }
+        )
+        await settleDelegateHop(until: "the question was asked") { commons.calls == 1 }
+        toggle.isOn = false
+        await settleDelegateHop(until: "the question withdrew itself") { !photos.isSearching }
+        // Released whatever happened, so a question that went on asking
+        // fails here rather than holding the suite.
+        commons.release()
+        await question.value
+
+        #expect(question.isCancelled)
+        #expect(hike.photos.isEmpty)
+        #expect(!hike.commonsPhotosAsked)
     }
 
     @Test("the switch turned off withdraws the question out, and this opening asks no more")

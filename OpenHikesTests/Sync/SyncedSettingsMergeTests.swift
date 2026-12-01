@@ -131,6 +131,21 @@ struct SyncedSettingsMergeTests {
         #expect(result.push == [SettingsKey.savePhotosToLibrary: .boolean(true)])
     }
 
+    @Test("At adoption, an opt-out held here outranks iCloud's true; no opinion here adopts it")
+    func optOutOutranksRemoteAtAdoption() {
+        let key = SettingsKey.commonsPhotosEnabled
+        #expect(SyncedSetting.all.contains { $0.key == key && $0.keepsOptOut })
+
+        let held = SyncedSettingsMerge.adopting(local: [key: .boolean(false)], remote: [key: .boolean(true)])
+        let none = SyncedSettingsMerge.adopting(local: [:], remote: [key: .boolean(true)])
+        let backOn = SyncedSettingsMerge.adopting(local: [key: .boolean(true)], remote: [key: .boolean(false)])
+
+        #expect(held.pull.isEmpty)
+        #expect(held.push == [key: .boolean(false)])
+        #expect(none.pull == [key: .boolean(true)])
+        #expect(backOn.pull == [key: .boolean(false)], "an opt-out made elsewhere is adopted as before")
+    }
+
     @Test("The allowlist holds exactly the device-independent preferences")
     func allowlistContents() {
         let keys = Set(SyncedSetting.all.map(\.key))
