@@ -12704,6 +12704,76 @@
         }
       }
     },
+    "Add Photos from Wikimedia Commons" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos aus Wikimedia Commons hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir fotos de Wikimedia Commons"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des photos de Wikimedia Commons"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodaj fotografije s Wikimedia Commonsa"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi foto da Wikimedia Commons"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg foto’s van Wikimedia Commons toe"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodawaj zdjęcia z Wikimedia Commons"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adăugare poze de pe Wikimedia Commons"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавлять фото из Wikimedia Commons"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wikimedia Commons’tan Fotoğraf Ekle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Додавати фото з Wikimedia Commons"
+          }
+        }
+      }
+    },
     "Add photos to this hike first. Photos added on another device can only be shared from that device." : {
       "localizations" : {
         "de" : {
@@ -84897,6 +84967,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Файл не змінено. Переконайтеся, що на пристрої є вільне місце, а потім імпортуйте його ще раз."
+          }
+        }
+      }
+    },
+    "The first time you open a hike with no photos, OpenHikes adds openly licensed photos taken along its route." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du eine Wanderung ohne Fotos zum ersten Mal öffnest, fügt OpenHikes frei lizenzierte Fotos hinzu, die entlang ihrer Route aufgenommen wurden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La primera vez que abres una excursión sin fotos, OpenHikes añade fotos con licencia abierta tomadas a lo largo de su ruta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La première fois que vous ouvrez une randonnée sans photos, OpenHikes ajoute des photos sous licence libre prises le long de son itinéraire."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kad prvi put otvorite turu bez fotografija, OpenHikes dodaje fotografije pod otvorenom licencom snimljene duž njezine rute."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La prima volta che apri un’escursione senza foto, OpenHikes aggiunge foto con licenza libera scattate lungo il suo percorso."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De eerste keer dat je een wandeling zonder foto’s opent, voegt OpenHikes foto’s met een open licentie toe die langs de route zijn gemaakt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy po raz pierwszy otworzysz wędrówkę bez zdjęć, OpenHikes doda zdjęcia na otwartych licencjach zrobione wzdłuż jej trasy."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima dată când deschideți o drumeție fără poze, OpenHikes adaugă poze cu licență liberă făcute de-a lungul traseului ei."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда вы впервые открываете поход без фото, OpenHikes добавляет фото со свободной лицензией, снятые вдоль его маршрута."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğrafı olmayan bir yürüyüşü ilk açtığınızda OpenHikes, rotası boyunca çekilmiş açık lisanslı fotoğrafları ekler."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коли ви вперше відкриваєте похід без фото, OpenHikes додає фото з відкритою ліцензією, зняті вздовж його маршруту."
           }
         }
       }

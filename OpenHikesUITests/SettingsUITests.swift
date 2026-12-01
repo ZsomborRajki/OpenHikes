@@ -363,45 +363,4 @@ nonisolated final class SettingsUITests: XCTestCase {
             )
         }
     }
-
-    /// The switch itself rather than the row it sits in.
-    ///
-    /// SwiftUI pushes a `Form` row's identifier down onto the cell as well as
-    /// onto the control, and an untyped lookup finds the cell first — which
-    /// has no on/off value to read and, tapped, reports nothing back.
-    @MainActor
-    private func toggle(
-        _ identifier: String,
-        in app: XCUIApplication
-    ) -> XCUIElement {
-        app.switches.matching(identifier: identifier).firstMatch
-    }
-
-    /// Taps the switch rather than the row's label.
-    ///
-    /// The element carrying the identifier spans the whole row — label
-    /// included — and `tap()` lands in the middle of it, which for a SwiftUI
-    /// `Toggle` in a `Form` is inert: only the control itself flips. So the
-    /// tap is aimed at the trailing edge, where the control is.
-    @MainActor
-    private func flip(_ toggle: XCUIElement) {
-        toggle
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
-            .tap()
-    }
-
-    /// A SwiftUI `Toggle` reports its state as the string "0" or "1".
-    @MainActor
-    private func toggleIsOn(_ toggle: XCUIElement) -> Bool {
-        (toggle.value as? String) == "1"
-    }
-
-    @MainActor
-    private func waitUntilToggle(
-        _ toggle: XCUIElement,
-        is expected: Bool,
-        timeout: TimeInterval = UITestTimeout.navigation
-    ) -> Bool {
-        waitUntil(timeout: timeout) { toggleIsOn(toggle) == expected }
-    }
 }

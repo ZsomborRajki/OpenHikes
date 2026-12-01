@@ -50,6 +50,10 @@ final class StoredSettings {
     /// see ``SettingsKey/autoSaveTilesEnabled``. Read by the hike screen's
     /// note about its saved map, and by nothing above it.
     private(set) var autoSavesTiles: Bool
+    /// Whether a hike with no photographs is given Wikimedia Commons' the
+    /// first time it is opened — see ``SettingsKey/commonsPhotosEnabled``.
+    /// Read by the hike's photo section, and by nothing above it.
+    private(set) var addsCommonsPhotos: Bool
 
     @ObservationIgnored private let defaults: UserDefaults
     /// Holds the suite's change notification, and takes it down with this —
@@ -64,6 +68,7 @@ final class StoredSettings {
         hikeListSort = Self.hikeListSort(in: defaults)
         savesPhotosToLibrary = Self.savesPhotosToLibrary(in: defaults)
         autoSavesTiles = Self.autoSavesTiles(in: defaults)
+        addsCommonsPhotos = Self.addsCommonsPhotos(in: defaults)
         // Scoped to this suite, never the process-wide notification. A write
         // made on the main thread is delivered before it returns, so an
         // `@AppStorage` binding on *Map Modes* and the screens reading this move
@@ -105,6 +110,8 @@ final class StoredSettings {
         if photos != savesPhotosToLibrary { savesPhotosToLibrary = photos }
         let autoSave = Self.autoSavesTiles(in: defaults)
         if autoSave != autoSavesTiles { autoSavesTiles = autoSave }
+        let commons = Self.addsCommonsPhotos(in: defaults)
+        if commons != addsCommonsPhotos { addsCommonsPhotos = commons }
     }
 
     // Each falls back to what the `@AppStorage` it replaced declared, so a key
@@ -128,5 +135,9 @@ final class StoredSettings {
 
     private static func autoSavesTiles(in defaults: UserDefaults) -> Bool {
         AutoSaveController.isSwitchedOn(in: defaults)
+    }
+
+    private static func addsCommonsPhotos(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: SettingsKey.commonsPhotosEnabled) as? Bool ?? SettingsDefault.commonsPhotosEnabled
     }
 }

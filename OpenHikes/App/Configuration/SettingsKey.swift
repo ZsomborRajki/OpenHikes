@@ -73,6 +73,12 @@ nonisolated enum SettingsKey {
     /// Photos* independently requests read/write access through
     /// ``PhotosLibraryReader/requestAccess()`` when the hiker asks to scan.
     static let savePhotosToLibrary = "settings.savePhotosToLibrary"
+    /// Whether a hike with no photographs is given Wikimedia Commons'
+    /// along its line the first time it is opened — see
+    /// ``HikeCommonsPhotos``. Read by the hike's photo section through
+    /// ``StoredSettings``, which withdraws a question already out when it is
+    /// turned off, and synced, because the hikes it adds to are.
+    static let commonsPhotosEnabled = "settings.commonsPhotosEnabled"
     /// Whether hikes and their photos are mirrored through the user's private
     /// iCloud database. Read by ``CloudSyncCoordinator`` at launch, and the
     /// only one of the three reasons sync might be idle that the app decides
@@ -239,6 +245,11 @@ nonisolated enum SettingsDefault {
     /// the add-only access described on ``SettingsKey/savePhotosToLibrary``.
     /// The app's own copy is the one the hike depends on either way.
     static let savePhotosToLibrary = false
+    /// On, by the owner's decision (#1955). A hike with nothing on its strip
+    /// gains openly licensed pictures of the ground it crosses, each credited
+    /// and deletable. A hiker who would rather not send a hike's line to
+    /// Wikimedia, or keep strangers' pictures on their walks, turns it off.
+    static let commonsPhotosEnabled = true
     /// On. Unlike the photo-library switch this costs the user nothing they
     /// did not already have — it is their own private iCloud storage, holding
     /// data they created, readable by nobody else — and the failure it

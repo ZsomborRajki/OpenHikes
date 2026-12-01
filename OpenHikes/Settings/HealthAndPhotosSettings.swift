@@ -11,8 +11,14 @@
 //  of its switch, and each footer says that the app keeps its own copy either
 //  way.
 //
-//  On a Mac the page is *Photos* and holds that switch alone: a Mac has no
-//  Health (*The Mac* in AGENTS.md), and its camera opens the same picker.
+//  The third switch goes the other way: photographs somebody else took,
+//  from Wikimedia Commons, added to a hike that has none. It is on until the
+//  hiker turns it off, by the owner's decision — see
+//  ``SettingsKey/commonsPhotosEnabled``.
+//
+//  On a Mac the page is *Photos* and holds the photo switches alone: a Mac
+//  has no Health (*The Mac* in AGENTS.md), and its camera opens the same
+//  picker.
 //
 
 import SwiftUI
@@ -20,6 +26,7 @@ import SwiftUI
 struct HealthAndPhotosSettings: View {
     @AppStorage(SettingsKey.savesHikesToHealth) private var savesHikesToHealth = SettingsDefault.savesHikesToHealth
     @AppStorage(SettingsKey.savePhotosToLibrary) private var savePhotosToLibrary = SettingsDefault.savePhotosToLibrary
+    @AppStorage(SettingsKey.commonsPhotosEnabled) private var addsCommonsPhotos = SettingsDefault.commonsPhotosEnabled
 
     private static var showsHealth: Bool { !ProcessInfo.processInfo.isiOSAppOnMac }
 
@@ -35,6 +42,7 @@ struct HealthAndPhotosSettings: View {
                 healthSection
             }
             photosSection
+            commonsSection
         }
         .navigationTitle(Self.title)
         #if os(iOS)
@@ -83,6 +91,24 @@ struct HealthAndPhotosSettings: View {
             Text("""
             Photos you take on a hike are always kept with the hike. Turn this on to also \
             save a copy to your photo library.
+            """)
+        }
+    }
+
+    /// The switch behind ``HikeCommonsPhotos``: Wikimedia Commons' photographs
+    /// along a hike that has none, the first time it is opened.
+    ///
+    /// On by default — see ``SettingsDefault/commonsPhotosEnabled``. The
+    /// footer says what it adds and when. That the line goes to Wikimedia to
+    /// find them, and what Commons keeps, is the privacy policy's to say.
+    private var commonsSection: some View {
+        Section {
+            Toggle("Add Photos from Wikimedia Commons", isOn: $addsCommonsPhotos)
+                .accessibilityIdentifier("commons-photos-toggle")
+        } footer: {
+            Text("""
+            The first time you open a hike with no photos, OpenHikes adds openly licensed photos \
+            taken along its route.
             """)
         }
     }

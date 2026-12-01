@@ -64,6 +64,10 @@ struct HikePhotoSection: View {
     /// must not ask again. Its `isSearching` is read here, and so redraws
     /// this section and nothing above it.
     let commons: HikeCommonsPhotos
+    /// Where the hiker's switch for ``commons`` is read — see
+    /// ``SettingsKey/commonsPhotosEnabled``. Read in this body, so turning
+    /// it off redraws this section and nothing above it.
+    let settings: StoredSettings
     var store: HikePhotoStore = .shared
     /// Opens the viewer at a photo.
     var onOpen: (HikePhoto) -> Void
@@ -82,7 +86,7 @@ struct HikePhotoSection: View {
         // pass.
         let photos = hike.orderedPhotos
         let isSearchingCommons = commons.isSearching
-        let commonsRequest = HikeCommonsPhotos.Request(hike: hike, line: line)
+        let commonsRequest = HikeCommonsPhotos.Request(hike: hike, line: line, isEnabled: settings.addsCommonsPhotos)
         return VStack(alignment: .leading, spacing: 12) {
             heading(isSearchingCommons: isSearchingCommons)
 
@@ -105,15 +109,20 @@ struct HikePhotoSection: View {
                     .foregroundStyle(.secondary)
             }
         }
-        // Keyed on the line turning out to be owed the question, and on the
-        // line itself, so a new line withdraws a question about the old one
-        // whether or not it is owed one of its own. The question is the
-        // session's and not this task's, so a turn that ends this task leaves
-        // it running — see ``HikeCommonsPhotos``.
+        // Keyed on the line turning out to be owed the question, on the line
+        // itself and on the hiker's switch, so a new line withdraws a question
+        // about the old one whether or not it is owed one of its own, and the
+        // switch turned off withdraws any. The question is the session's and
+        // not this task's, so a turn that ends this task leaves it running —
+        // see ``HikeCommonsPhotos``.
         .task(id: commonsRequest) {
+            guard commonsRequest.isEnabled else {
+                commons.withdraw()
+                return
+            }
             commons.withdraw(unlessAbout: commonsRequest.lineRevision)
             guard commonsRequest.isOwed, let shown = HikeCommonsPhotos.Line(shown: line) else { return }
-            commons.searchIfOwed(hike, along: shown)
+            commons.searchIfOwed(hike, along: shown) { [settings] in settings.addsCommonsPhotos }
         }
         // Inside the sheet, like every other modal this app presents: the
         // bottom sheet is never taken down, and a view can only have one

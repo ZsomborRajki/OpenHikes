@@ -55,6 +55,7 @@ nonisolated struct SyncedSetting: Equatable, Sendable {
         Self(key: SettingsKey.tileProviderID, kind: .text),
         Self(key: SettingsKey.showsHikingRoutes, kind: .boolean),
         Self(key: SettingsKey.savePhotosToLibrary, kind: .boolean),
+        Self(key: SettingsKey.commonsPhotosEnabled, kind: .boolean),
     ]
 }
 
