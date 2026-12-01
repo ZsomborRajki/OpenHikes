@@ -49,9 +49,12 @@
 //
 //  *Add Photos from Wikimedia Commons*, on the Photos settings page, is on
 //  until the hiker turns it off (``SettingsKey/commonsPhotosEnabled``).
-//  Off, nothing is asked, and a question already out is withdrawn: the photo
-//  section withdraws it when it hears of the switch, and until then nothing
-//  it finds is kept. The hike is not written down as answered, so turning
+//  Off, nothing is asked, and a question already out is withdrawn. The
+//  question watches the switch itself for as long as it is out, rather than
+//  leaving that to the photo section: the section may be covered by a screen
+//  pushed over it, *Places Around Trail* say, while the switch is turned off
+//  on another device, and every stretch still to be asked about would go to
+//  Wikimedia. Nothing it finds after the switch goes off is kept either. The hike is not written down as answered, so turning
 //  the switch on again gives it the question: at once, if this opening had
 //  not asked yet, and otherwise at the next.
 //
@@ -135,6 +138,9 @@ final class HikeCommonsPhotos {
 
     /// The question out, if any. Readable so a suite can wait on it.
     @ObservationIgnored private(set) var task: Task<Void, Never>?
+    /// What watches the hiker's switch while the question is out, and
+    /// withdraws it the moment the switch reads off.
+    @ObservationIgnored private var switchWatch: Task<Void, Never>?
     /// Which line this opening last asked about, answered or not.
     @ObservationIgnored private var askedRevision: Int?
     /// Counts the questions, so one withdrawn does not take down the spinner
@@ -175,6 +181,7 @@ final class HikeCommonsPhotos {
     /// object, which is what lets this run.
     isolated deinit {
         task?.cancel()
+        switchWatch?.cancel()
     }
 
     private static var defaultRoot: URL {
@@ -196,16 +203,17 @@ final class HikeCommonsPhotos {
     /// this opening has not asked about this line yet. A question about
     /// another line is withdrawn first, owed or not.
     ///
-    /// - Parameter isOn: The hiker's switch, read when the question is asked
-    ///   and again before each photograph is kept — see
-    ///   ``SettingsKey/commonsPhotosEnabled``. A suite about something else
+    /// - Parameter isOn: The hiker's switch, read when the question is asked,
+    ///   watched while it is out, and read again before each photograph is
+    ///   kept — see ``SettingsKey/commonsPhotosEnabled``. It is watched as
+    ///   `@Observable` state, so it reads one. A suite about something else
     ///   leaves it out.
     /// - Returns: The question, for a suite to wait on, or `nil` when none
     ///   was asked.
     @discardableResult func searchIfOwed(
         _ hike: Hike,
         along line: Line,
-        while isOn: @escaping @MainActor () -> Bool = { true }
+        while isOn: @escaping @MainActor @Sendable () -> Bool = { true }
     ) -> Task<Void, Never>? {
         withdraw(unlessAbout: line.revision)
         guard !hasEnded, isOn(), askedRevision != line.revision, Self.isOwed(hike, along: line.route),
@@ -234,6 +242,12 @@ final class HikeCommonsPhotos {
             self?.finished(number)
         }
         task = question
+        switchWatch = Task { [weak self] in
+            for await isStillOn in observedValues(isOn) where !isStillOn {
+                self?.switchedOff(number)
+                return
+            }
+        }
         return question
     }
 
@@ -264,12 +278,23 @@ final class HikeCommonsPhotos {
     private func stop() {
         task?.cancel()
         task = nil
+        switchWatch?.cancel()
+        switchWatch = nil
         if isSearching { isSearching = false }
     }
 
     private func finished(_ question: Int) {
         guard question == questions, isSearching else { return }
+        switchWatch?.cancel()
+        switchWatch = nil
         isSearching = false
+    }
+
+    /// The switch read off while `question` was out: withdraws it, unless
+    /// another has been asked since.
+    private func switchedOff(_ question: Int) {
+        guard question == questions, isSearching else { return }
+        stop()
     }
 }
 

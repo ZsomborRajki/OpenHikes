@@ -183,6 +183,29 @@ struct SyncedSettingsMirrorOrderingTests {
         #expect(harness.defaults.bool(forKey: SettingsKey.savePhotosToLibrary))
     }
 
+    /// iCloud holds `true`, and the hiker turns Commons photographs off here
+    /// while sync is off. Sync back on, the opt-out stands and goes up,
+    /// rather than iCloud's older `true` turning it back on.
+    @Test("An opt-out made while sync was off survives sync resuming, and is sent")
+    func optOutSurvivesResume() throws {
+        let harness = try Self.harness(agreeingOn: [
+            SettingsKey.commonsPhotosEnabled: true,
+            SettingsKey.savePhotosToLibrary: true,
+        ])
+
+        harness.mirror.stop()
+        harness.defaults.set(false, forKey: SettingsKey.commonsPhotosEnabled)
+        harness.defaults.set(false, forKey: SettingsKey.savePhotosToLibrary)
+        harness.mirror.start()
+
+        #expect(harness.defaults.object(forKey: SettingsKey.commonsPhotosEnabled) as? Bool == false)
+        #expect(harness.store.object(forKey: SettingsKey.commonsPhotosEnabled) as? Bool == false)
+        #expect(
+            harness.defaults.object(forKey: SettingsKey.savePhotosToLibrary) as? Bool == true,
+            "a setting that keeps no opt-out still adopts iCloud's"
+        )
+    }
+
     /// A new account, or the first download after joining one, is the
     /// restored-device case again: iCloud wins wherever it has a value, and
     /// this device's choices fill in only where it has none.
