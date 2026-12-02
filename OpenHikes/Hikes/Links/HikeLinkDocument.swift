@@ -249,14 +249,17 @@ nonisolated extension HikeLinkDocument {
     /// long recording fits in a few encodings rather than one per point
     /// dropped.
     private static func fitted(_ document: inout Self, route: [RouteCoordinate]) throws(HikeLinkFailure) -> Data {
-        var stride = max(1, Int((Double(route.count) / Double(maximumPoints)).rounded(.up)))
+        // Every `stride`th point and the last: the fewest strides whose count
+        // is within the reader's limit, which a plain quotient misses by the
+        // last point.
+        var stride = max(1, Int((Double(route.count - 1) / Double(maximumPoints - 1)).rounded(.up)))
         while true {
             if stride > 1 {
                 let thinned = HikeLinkLine.thinned(route, keepingEvery: stride)
                 document.line = HikeLinkLine(route: thinned, kind: document.kind)
             }
             guard let data = try? document.encoded() else { throw .unavailable }
-            if data.count <= maximumBytes { return data }
+            if data.count <= maximumBytes, document.line.pointCount <= maximumPoints { return data }
             // Two points are as thin as a line gets. A document still over
             // budget then is over it for its places, which are capped.
             guard document.line.pointCount > 2 else { throw .unavailable }
