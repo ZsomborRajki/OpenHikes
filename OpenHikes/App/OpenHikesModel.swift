@@ -202,6 +202,9 @@ final class OpenHikesModel {
     /// ``makeCommunityTransport(retryDeadline:)``. Held so the share sheet and the preview
     /// screen use the same one the browser does.
     let communityTransport: (any CommunityTransporting)?
+    /// Where *Share Link* saves a link's record, or `nil` for a launch that
+    /// must not reach the public database — see ``makeHikeLinkPublisher()``.
+    let hikeLinkPublisher: (any HikeLinkPublishing)? = OpenHikesModel.makeHikeLinkPublisher()
     /// Where the hiking-routes layer's squares come from, or `nil` for a
     /// launch that must not reach CloudKit — a suite's, a UI test's or a
     /// preview's; see ``HikingRouteSquares/forThisLaunch()``.
