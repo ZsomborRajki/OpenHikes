@@ -126,6 +126,18 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
         cache.retryDeadline(forKey: cacheKey(for: path), url: url(forTilePath: path))
     }
 
+    /// Tells the cache which tiles a draw call painted, or would have had
+    /// they been in memory, so the memory tier is sized to hold them all
+    /// (``TileCache/noteDrawn(_:at:)``).
+    ///
+    /// A path past ``maximumZ`` is painted from its ancestor there, and that
+    /// is the tile held for it, so that is the one counted: sixteen screen
+    /// tiles cropped from one are one tile in memory.
+    func noteDrawn(_ paths: [MKTileOverlayPath]) {
+        let maximumZ = maximumZ
+        cache.noteDrawn(paths.map { cacheKey(for: $0.z > maximumZ ? $0.ancestor(atZoom: maximumZ) : $0) })
+    }
+
     /// Provider-namespaced cache key, so switching providers doesn't reuse tiles.
     ///
     /// Reads no `contentScaleFactor`: see ``TileCacheKey`` for why a tile's

@@ -70,8 +70,35 @@ nonisolated extension TileCache {
         servedStaleAt: Date? = nil
     ) {
         let tile = MemoryTile(image: image, storedAt: storedAt, servedStaleAt: servedStaleAt)
+        // Priced before it goes in, so a larger tile than any before raises
+        // the ceiling ahead of the insert that would otherwise evict for it.
+        memoryBudget.withLock { budget in
+            if let limit = budget.noteAdmitted(cost: tile.byteCost) { memory.totalCostLimit = limit }
+        }
         // swiftlint:disable:next legacy_objc_type
         memory.setObject(tile, forKey: key as NSString, cost: tile.byteCost)
+    }
+
+    /// The most the memory tier may hold however much the map draws: an
+    /// eighth of the device's memory, and never less than
+    /// ``memoryByteLimit``. That is 384 MB on a 3 GB phone, and 2 GB on a
+    /// 16 GB Mac, several times the largest tilted view measured.
+    static var memoryCeiling: Int {
+        max(memoryByteLimit, Int(clamping: ProcessInfo.processInfo.physicalMemory / 8))
+    }
+
+    /// Records the tiles one of the map's draw calls painted, or would have
+    /// had they been in memory, each named by the key it is held under, and
+    /// fits the memory tier's ceiling to them.
+    ///
+    /// Called from MapKit's drawing threads, once a call, so it is one lock
+    /// and a set insert a tile. The limit is set under the lock, so two
+    /// threads cannot leave the older of their answers standing.
+    func noteDrawn(_ keys: [String], at now: ContinuousClock.Instant = .now) {
+        guard !keys.isEmpty else { return }
+        memoryBudget.withLock { budget in
+            if let limit = budget.noteDrawn(keys, at: now) { memory.totalCostLimit = limit }
+        }
     }
 
     /// Holds stale saved coverage in the memory tier so the map can draw it,

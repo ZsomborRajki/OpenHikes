@@ -909,6 +909,11 @@ is promoted, and stamps the version at build time: the tags, not
   (`TileCacheKey`).
 - **Never turn a render miss into synchronous disk or network work**, and never
   measure storage in a body. Delete durable tiles through `TileOwnership`.
+- **The memory tier holds every tile the map is drawing**, on top of a fixed
+  headroom (`TileMemoryBudget`), so a draw pass reports each tile it paints
+  (`TileOverlay.noteDrawn(_:)`). A tier smaller than the view evicts tiles on
+  screen to load the ones it missed, and a tilted map in a big window then
+  reloads without end.
 - **OpenStreetMap is drawn from our own vector tiles, with the OSMF's raster
   tiles behind them** (#1481). The style's `vectorSource` names a PMTiles
   archive on `tiles.openhikes.app`. `VectorTileClient` fetches each tile and
