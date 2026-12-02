@@ -3,8 +3,9 @@
 //  OpenHikesTests
 //
 //  The translations, German, French, Spanish, Italian, Russian, Polish,
-//  Ukrainian, Romanian, Dutch, Croatian, Turkish and the Portuguese of Brazil
-//  and of Portugal, read out of the source tree like the rest of this suite.
+//  Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek and the Portuguese of
+//  Brazil and of Portugal, read out of the source tree like the rest of this
+//  suite.
 //  A key with no translation falls back to English without a word, and a
 //  translated value that drops or retypes a placeholder formats the wrong
 //  argument. Neither shows anywhere else, because the hosted tests run in
@@ -26,7 +27,7 @@ import Testing
 extension StringCatalogTests {
     /// The languages the app ships besides English, its development language.
     nonisolated static let translations = [
-        "de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "pt-BR", "pt-PT",
+        "de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "el", "pt-BR", "pt-PT",
     ]
 
     /// The languages whose `one` form is handed more than 1. French and
