@@ -133,27 +133,34 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// ``loadTileResult(forKey:url:purpose:)``.
     static let tileExpirationInterval: TimeInterval = 7 * 24 * 60 * 60
 
-    /// Ceiling on the decoded bytes held in the memory tier.
+    /// The decoded bytes the memory tier holds on top of the tiles the map is
+    /// drawing (``memoryBudget``), and all it holds before the map draws.
     ///
     /// 512 tiles, at the 256 KB every raster provider actually serves, or 128
-    /// of the 1 MB tiles drawn from vector tiles. A screenful is eight or so
-    /// tiles on a phone, so this is deep pan and zoom headroom: the level
-    /// either side of the one being read stays resident for the zoom back,
-    /// and the lower-zoom ancestors the overzoom fallback draws while
+    /// of the 1 MB tiles drawn from vector tiles. That was the whole ceiling
+    /// once, argued from a phone held flat, where a screenful is eight or so
+    /// tiles; a tilted map in a big window draws more than it, and a tier
+    /// below what the map draws reloads tiles without end (see
+    /// `TileMemoryBudget.swift`). As headroom it keeps what it was for: the
+    /// level either side of the one being read stays resident for the zoom
+    /// back, and the lower-zoom ancestors the overzoom fallback draws while
     /// children load are never the thing evicted.
     ///
-    /// Deliberately left at 128 MB rather than trimmed to the working set.
-    /// This is a ceiling, not a reservation — a session reaches it only after
+    /// A ceiling, not a reservation — a session reaches it only after
     /// sustained browsing, and `NSCache` evicts under memory pressure before
     /// the app is the one killed for it. What the ceiling buys on the way
     /// there is refetches not made over a connection a hiker may not have.
     ///
     /// The tier was previously bounded only by `countLimit = 1_024`, an
-    /// effective ceiling of 256 MB — twice this, and expressed in a unit that
-    /// says nothing about the resource being spent. That count limit survives
-    /// as a backstop for pathologically small tiles; at any real tile size the
-    /// byte limit is the one that binds.
+    /// effective ceiling of 256 MB, in a unit that says nothing about the
+    /// resource being spent. That count limit survives as a backstop for
+    /// pathologically small tiles; at any real tile size the byte limit is
+    /// the one that binds.
     static let memoryByteLimit = 64 * 2 * 1024 * 1024
+
+    /// The memory tier's ceiling, fitted to the tiles the map is drawing. See
+    /// ``noteDrawn(_:at:)`` and `TileMemoryBudget.swift`.
+    let memoryBudget = Mutex(TileMemoryBudget(headroom: TileCache.memoryByteLimit, ceiling: TileCache.memoryCeiling))
 
     // swiftlint:disable:next legacy_objc_type
     let memory = NSCache<NSString, MemoryTile>()

@@ -299,6 +299,8 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
         )
         // Column/row count at this zoom — used to keep tile indices in range.
         let tileCount = 1 << zoom
+        var drawn: [MKTileOverlayPath] = []
+        drawn.reserveCapacity(columns.count * rows.count)
 
         for x in columns {
             for y in rows {
@@ -315,6 +317,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
                     contentScaleFactor: contentScaleFactor
                 )
                 let drawRect = rect(for: tileRect)
+                drawn.append(path)
 
                 if let image = overlay.cachedImage(at: path) {
                     drawImage(image, in: drawRect, context: context)
@@ -338,6 +341,12 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
                 }
             }
         }
+
+        // Missed or not, every tile here is one the memory tier has to hold
+        // for this view: a tier smaller than the view evicts tiles on screen
+        // to load the ones it missed, and their redraws miss again, without
+        // end. See `TileMemoryBudget.swift`.
+        overlay.noteDrawn(drawn)
 
         // Every exit from `loadTileIfNeeded` above can leave a tile waiting on
         // a deadline with no wake-up behind it — a tile skipped for still
