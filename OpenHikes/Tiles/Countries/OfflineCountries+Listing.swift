@@ -135,21 +135,29 @@ extension OfflineCountries {
 
     // MARK: - Names
 
-    /// An area's name in `language`: a country's from the device, a
-    /// region's from the manifest, in English where it has none in that.
-    nonisolated static func name(of country: Country, language: String = VectorTileLabels.appLanguage) -> String {
+    /// An area's name in `language`, a localization such as `de` or
+    /// `pt-PT`: a country's from the device, in that localization's own
+    /// spelling, and a region's from the manifest, which names it by language
+    /// alone, in English where it has none in that.
+    nonisolated static func name(of country: Country, language: String = VectorTileLabels.appLocalization) -> String {
         guard !country.names.isEmpty else { return name(ofCountry: country.id, language: language) }
-        return country.names[language] ?? country.names["en"] ?? country.id
+        return country.names[VectorTileLabels.mapLanguage(of: language)] ?? country.names["en"] ?? country.id
     }
 
     /// A country's name in `language`, from its ISO code.
-    nonisolated static func name(ofCountry code: String, language: String = VectorTileLabels.appLanguage) -> String {
+    nonisolated static func name(
+        ofCountry code: String,
+        language: String = VectorTileLabels.appLocalization
+    ) -> String {
         Locale(identifier: language).localizedString(forRegionCode: code) ?? code
     }
 
     /// An area's name, and for a region its country's after it, for a list
     /// that does not have it under its country: *Colorado, United States*.
-    nonisolated static func fullName(of country: Country, language: String = VectorTileLabels.appLanguage) -> String {
+    nonisolated static func fullName(
+        of country: Country,
+        language: String = VectorTileLabels.appLocalization
+    ) -> String {
         let area = name(of: country, language: language)
         guard let group = country.group else { return area }
         return String(localized: "\(area), \(name(ofCountry: group, language: language))")

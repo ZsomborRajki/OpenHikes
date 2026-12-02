@@ -23,15 +23,17 @@ struct OfflineCountriesListingTests {
     private static func region(
         _ id: String,
         _ english: String,
-        german: String? = nil
+        german: String? = nil,
+        portuguese: String? = nil
     ) -> OfflineCountryManifest.Country {
         var names = ["en": english]
         if let german { names["de"] = german }
+        if let portuguese { names["pt"] = portuguese }
         return OfflineCountryFixture.country(bytes: Data(id.utf8), id: id, group: String(id.prefix(2)), names: names)
     }
 
     private let colorado = region("US-CO", "Colorado")
-    private let california = region("US-CA", "California", german: "Kalifornien")
+    private let california = region("US-CA", "California", german: "Kalifornien", portuguese: "Califórnia")
     private let slovenia = OfflineCountryFixture.country(bytes: Data("SI".utf8))
 
     private func listing(
@@ -189,6 +191,17 @@ struct OfflineCountriesListingTests {
         #expect(OfflineCountries.fullName(of: colorado, language: "en") == "Colorado, United States")
         #expect(OfflineCountries.name(of: slovenia, language: "de") == "Slowenien")
         #expect(OfflineCountries.fullName(of: slovenia, language: "en") == "Slovenia")
+    }
+
+    /// The app is localized for Brazil's Portuguese and Portugal's apart,
+    /// and the manifest names a region in one `pt`. A country is named by
+    /// the device, which spells it as each country does.
+    @Test("a Portuguese app reads a region's one Portuguese name, and a country's in its own spelling")
+    func portugueseNames() {
+        #expect(OfflineCountries.name(of: california, language: "pt-BR") == "Califórnia")
+        #expect(OfflineCountries.name(of: california, language: "pt-PT") == "Califórnia")
+        #expect(OfflineCountries.name(of: slovenia, language: "pt-BR") == "Eslovênia")
+        #expect(OfflineCountries.name(of: slovenia, language: "pt-PT") == "Eslovénia")
     }
 }
 

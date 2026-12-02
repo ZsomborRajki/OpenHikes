@@ -23,8 +23,19 @@ import CoreText
 import Foundation
 
 nonisolated enum VectorTileLabels {
+    /// The localization the app is showing, such as `de` or `pt-PT`.
+    static var appLocalization: String { Bundle.main.preferredLocalizations.first ?? "en" }
+
     /// The language the app is showing, whose names the map prefers.
-    static var appLanguage: String { Bundle.main.preferredLocalizations.first ?? "en" }
+    static var appLanguage: String { mapLanguage(of: appLocalization) }
+
+    /// The language `localization`'s names are tagged in: its language
+    /// without the region. The app is localized for Brazil's Portuguese and
+    /// Portugal's apart, as `pt-BR` and `pt-PT`, and OpenStreetMap names
+    /// either in one `name:pt`, as Natural Earth's areas carry one `pt`.
+    static func mapLanguage(of localization: String) -> String {
+        Locale.Language(identifier: localization).languageCode?.identifier ?? localization
+    }
 
     /// The property keys the names are read from.
     static func propertyKeys(language: String) -> Set<String> {
