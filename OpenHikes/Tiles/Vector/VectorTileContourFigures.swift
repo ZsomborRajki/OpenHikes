@@ -86,6 +86,9 @@ nonisolated enum VectorTileContourFigures {
         let isIndex: Bool
         /// A closed line's first point again as its last.
         let points: [CGPoint]
+
+        /// Whether it comes back to where it began.
+        var isClosed: Bool { points.count > 2 && points.first == points.last }
     }
 
     /// The lines among `runs` that may carry their heights on `tile`, moved
@@ -133,20 +136,43 @@ nonisolated enum VectorTileContourFigures {
         (tile.x + tile.y).isMultiple(of: 2)
     }
 
-    // swiftlint:disable no_magic_numbers
     /// Two shares of one, 0 up to 1, that a tile's place in the world
-    /// gives it and no neighbor shares: its zoom, column and row stirred
-    /// together (SplitMix64's last step), which is the same at every
-    /// launch where a `Hasher` is not.
+    /// gives it and no neighbor shares: its address (``seed(of:)``) stirred
+    /// (``stirred(_:)``), which is the same at every launch where a
+    /// `Hasher` is not, and cut into two fractions of ``shareBits`` bits.
     static func scatter(of tile: VectorTileAddress) -> (across: CGFloat, down: CGFloat) {
-        var bits = UInt64(truncatingIfNeeded: tile.z) << 58
-            ^ UInt64(truncatingIfNeeded: tile.x) << 29
-            ^ UInt64(truncatingIfNeeded: tile.y)
+        let bits = stirred(seed(of: tile))
+        let whole: UInt64 = 1 << shareBits
+        let share = { (bits: UInt64) in CGFloat(bits & (whole - 1)) / CGFloat(whole) }
+        return (share(bits), share(bits >> shareBits))
+    }
+
+    // swiftlint:disable no_magic_numbers
+    /// The bits a column or a row is packed into: every tile to zoom 29,
+    /// far deeper than the map is drawn.
+    static let coordinateBits = 29
+    /// The bits each share is read from.
+    static let shareBits = 24
+    // swiftlint:enable no_magic_numbers
+
+    /// A tile's address in one word, its fields side by side: the zoom in
+    /// the top six bits, then the column, then the row, each in
+    /// ``coordinateBits``.
+    static func seed(of tile: VectorTileAddress) -> UInt64 {
+        UInt64(truncatingIfNeeded: tile.z) << (2 * coordinateBits)
+            | UInt64(truncatingIfNeeded: tile.x) << coordinateBits
+            | UInt64(truncatingIfNeeded: tile.y)
+    }
+
+    // swiftlint:disable no_magic_numbers
+    /// SplitMix64's finalizer, its shifts and multipliers as published:
+    /// every bit of `bits` stirred into every bit of the answer, so tiles
+    /// side by side, whose seeds differ in a bit or two, land apart.
+    static func stirred(_ bits: UInt64) -> UInt64 {
+        var bits = bits
         bits = (bits ^ (bits >> 30)) &* 0xBF58_476D_1CE4_E5B9
         bits = (bits ^ (bits >> 27)) &* 0x94D0_49BB_1331_11EB
-        bits ^= bits >> 31
-        let share = { (bits: UInt64) in CGFloat(bits & 0xFF_FFFF) / CGFloat(0x100_0000) }
-        return (share(bits), share(bits >> 24))
+        return bits ^ (bits >> 31)
     }
     // swiftlint:enable no_magic_numbers
 
@@ -219,15 +245,20 @@ nonisolated extension VectorTileContourFigures {
                     palette: fonts.palette,
                     haloWidth: haloWidth
                 )
-                let forward = MeasuredPath(line.points)
-                let backward = MeasuredPath(line.points.reversed())
+                // A closed line's two ends are one place, which a figure
+                // may stand across: it is measured from the far side.
+                let (points, along) = line.isClosed
+                    ? opened(line.points, opposite: candidate.along)
+                    : (line.points, candidate.along)
+                let forward = MeasuredPath(points)
+                let backward = MeasuredPath(points.reversed())
                 let step = max(text.width / 2, spacing)
                 for slide in VectorTileLineLabels.slides(by: step, upTo: reach * unit) {
                     let letters = VectorTileLineLabels.letters(
                         along: forward,
                         reversed: backward,
                         advances: text.advances,
-                        centeredAt: candidate.along + slide,
+                        centeredAt: along + slide,
                         maximumBend: VectorTileLabelStyle.lineNameBend
                     )
                     let boxes = text.boxes(for: letters)
@@ -277,7 +308,25 @@ nonisolated extension VectorTileContourFigures {
                     rank: nearest.away - (line.isIndex ? indexLead * unit : 0)
                 )
             }
-            return Array(candidates.sorted { ($0.rank, $0.line) < ($1.rank, $1.line) }.prefix(mostTried))
+            return candidates.min(count: mostTried) { ($0.rank, $0.line) < ($1.rank, $1.line) }
         }
+    }
+
+    /// A closed line, its first point again as its last, begun again at
+    /// the point of it furthest round from `along`, give or take a step;
+    /// and how far along the line so begun `along` is, about half its
+    /// length. A figure set about it then has the whole line either side,
+    /// and never meets the ends, which on the line as it was begun could be
+    /// where it stands.
+    static func opened(_ points: [CGPoint], opposite along: CGFloat) -> (points: [CGPoint], along: CGFloat) {
+        let measured = MeasuredPath(points)
+        let length = measured.length
+        guard length > 0 else { return (points, along) }
+        var ring = Array(points.dropLast())
+        let far = (along + length / 2).truncatingRemainder(dividingBy: length)
+        let start = measured.distances.prefix(ring.count).partitioningIndex { $0 >= far } % ring.count
+        ring.rotate(toStartAt: start)
+        let moved = (along - measured.distances[start] + length).truncatingRemainder(dividingBy: length)
+        return (ring + ring.prefix(1), moved)
     }
 }

@@ -22,6 +22,10 @@ struct VectorTileContourDrawingTests {
     private static let marked = VectorTileAddress(z: 15, x: 17_782, y: 11_500)
     private static let unmarked = VectorTileAddress(z: 15, x: 17_783, y: 11_500)
     private static let street = VectorTileAddress(z: 16, x: 35_200, y: 22_800)
+    /// A zoom 13 tile with a mark, where only the heavier lines carry
+    /// figures, and the one beside it.
+    private static let markedAt13 = VectorTileAddress(z: 13, x: 4400, y: 2800)
+    private static let unmarkedAt13 = VectorTileAddress(z: 13, x: 4401, y: 2800)
 
     private static let land = VectorTileFixture.Layer(name: "earth", features: [
         .init(
@@ -115,9 +119,13 @@ struct VectorTileContourDrawingTests {
         )
     }
 
-    /// What covers the ground of a street-level tile drawn from `layers`.
-    private static func cover(of layers: [VectorTileFixture.Layer]) throws -> VectorTileGroundCover {
-        let painter = try painter(layers, at: street)
+    /// What covers the ground of `tile`, a street-level one unless said,
+    /// drawn from `layers`.
+    private static func cover(
+        of layers: [VectorTileFixture.Layer],
+        at tile: VectorTileAddress = street
+    ) throws -> VectorTileGroundCover {
+        let painter = try painter(layers, at: tile)
         return try #require(painter.groundCover())
     }
 
@@ -179,36 +187,66 @@ struct VectorTileContourDrawingTests {
 
     @Test("a road along the line nearest the mark sends the figure to open ground")
     func figureKeepsOffARoad() throws {
-        let bounds = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
-        let mark = try #require(VectorTileContourFigures.mark(of: Self.marked, in: bounds))
-        let plain = Self.difference(try Self.picture(of: Self.marked), try Self.picture(of: Self.unmarked))
-        // A road across the tile, right through where the figure stood.
-        let row = Int(plain.box.midY) * Self.grid / Self.side
-        let road = VectorTileFixture.Layer(name: "roads", features: [
+        try Self.expectFigureMoves(
+            off: ["kind": .string("major_road"), "kind_detail": .string("secondary")],
+            on: Self.marked,
+            beside: Self.unmarked
+        )
+    }
+
+    /// Carto draws a bridleway at zoom 13 broken and see-through, and less
+    /// than a pixel of the picture wide.
+    @Test("so does a bridleway at zoom 13, however faint it is drawn")
+    func figureKeepsOffAFaintPath() throws {
+        try Self.expectFigureMoves(
+            off: ["kind": .string("path"), "kind_detail": .string("bridleway")],
+            on: Self.markedAt13,
+            beside: Self.unmarkedAt13
+        )
+    }
+
+    /// Draws `tile` and `beside` with a way of `properties` across them,
+    /// right through where `tile`'s figure stands without it, and expects
+    /// the figure on another line.
+    private static func expectFigureMoves(
+        off properties: [String: VectorTileFixture.Value],
+        on tile: VectorTileAddress,
+        beside: VectorTileAddress,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        let mark = try #require(VectorTileContourFigures.mark(of: tile, in: bounds), sourceLocation: sourceLocation)
+        let plain = difference(try picture(of: tile), try picture(of: beside))
+        try #require(plain.count > 100, "a figure to move", sourceLocation: sourceLocation)
+        let row = Int(plain.box.midY) * grid / side
+        let way = VectorTileFixture.Layer(name: "roads", features: [
             .init(
                 type: .line,
-                properties: ["kind": .string("major_road"), "kind_detail": .string("secondary")],
-                geometry: VectorTileFixture.line([(-Self.grid / 4, row), (Self.grid + Self.grid / 4, row)])
+                properties: properties,
+                geometry: VectorTileFixture.line([(-grid / 4, row), (grid + grid / 4, row)])
             ),
         ])
 
-        let moved = Self.difference(
-            try Self.picture(of: Self.marked, layers: [Self.land, road]),
-            try Self.picture(of: Self.unmarked, layers: [Self.land, road])
+        let moved = difference(
+            try picture(of: tile, layers: [land, way]),
+            try picture(of: beside, layers: [land, way])
         )
 
-        #expect(moved.count > 100, "still written")
-        #expect(!moved.box.intersects(plain.box), "on another line")
-        #expect(abs(moved.box.midY - mark.y) < 120)
+        #expect(moved.count > 100, "still written", sourceLocation: sourceLocation)
+        #expect(!moved.box.intersects(plain.box), "on another line", sourceLocation: sourceLocation)
+        let unit = CGFloat(side) / VectorTileRasterizer.styleTileSize
+        let reach = (VectorTileContourFigures.farthest + VectorTileContourFigures.reach) * unit
+        #expect(hypot(moved.box.midX - mark.x, moved.box.midY - mark.y) <= reach, sourceLocation: sourceLocation)
     }
 
     // MARK: What covers the ground
 
-    @Test("a road, a path and a railway cover the ground they are drawn on, and a tunnel none")
+    @Test("a road, a path, a path's bridge and a railway cover the ground they are drawn on")
     func waysCoverTheGround() throws {
         let ways: [[String: VectorTileFixture.Value]] = [
             ["kind": .string("minor_road"), "kind_detail": .string("residential")],
             ["kind": .string("path"), "kind_detail": .string("footway")],
+            ["kind": .string("path"), "kind_detail": .string("footway"), "is_bridge": .bool(true)],
             ["kind": .string("rail"), "kind_detail": .string("rail")],
         ]
         for properties in ways {
@@ -216,10 +254,37 @@ struct VectorTileContourDrawingTests {
             #expect(cover.covers(Self.acrossTheMiddle), "\(properties)")
             #expect(!cover.covers(Self.aboveTheMiddle))
         }
-        var tunnel = ways[0]
-        tunnel["is_tunnel"] = .bool(true)
-        let under = try Self.cover(of: [Self.land, Self.way(tunnel)])
-        #expect(!under.covers(Self.acrossTheMiddle))
+    }
+
+    /// The way runs along the edge between two rows of the picture's
+    /// pixels, so a line drawn less than a pixel wide covers less than half
+    /// of either.
+    @Test("a path drawn broken, see-through and less than a pixel wide covers the ground as a solid one")
+    func faintPathCoversTheGround() throws {
+        let bridleway = Self.way(["kind": .string("path"), "kind_detail": .string("bridleway")])
+
+        let cover = try Self.cover(of: [Self.land, bridleway], at: Self.markedAt13)
+
+        #expect(cover.covers(Self.acrossTheMiddle))
+        #expect(!cover.covers(Self.aboveTheMiddle))
+    }
+
+    /// A tunnel is drawn faint, as ground with a way under it. A path's
+    /// tunnel is drawn with a solid casing all the same, and two tunnels
+    /// drawn one over the other are no fainter than a road.
+    @Test("no tunnel covers the ground: not a road's, not a path's, and not two drawn one over the other")
+    func tunnelsCoverNothing() throws {
+        let road = Self.way([
+            "kind": .string("minor_road"), "kind_detail": .string("residential"), "is_tunnel": .bool(true),
+        ])
+        let path = Self.way(["kind": .string("path"), "kind_detail": .string("footway"), "is_tunnel": .bool(true)])
+        let twice = VectorTileFixture.Layer(name: "roads", features: road.features + road.features)
+
+        for layer in [road, path, twice] {
+            let cover = try Self.cover(of: [Self.land, layer])
+            #expect(!cover.covers(Self.acrossTheMiddle))
+            #expect(cover.coverage.allSatisfy { $0 == 0 })
+        }
     }
 
     @Test("water and a building cover the ground, and the ground and what grows on it cover nothing")
