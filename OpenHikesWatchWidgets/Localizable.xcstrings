@@ -46,6 +46,18 @@
             "value" : "Anuluj"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -115,6 +127,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gotowe"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         },
         "ro" : {
@@ -188,6 +212,18 @@
             "value" : "Wędrówka"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -253,6 +289,18 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -329,6 +377,18 @@
             "value" : "OpenHikes potrzebuje Twojego położenia, zanim będzie można nagrać wędrówkę."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes precisa da sua localização antes de gravar uma trilha."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes precisa da sua localização antes de gravar uma caminhada."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -398,6 +458,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wstrzymaj wędrówkę"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar caminhada"
           }
         },
         "ro" : {
@@ -470,6 +542,18 @@
             "value" : "Wstrzymano"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausada"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em pausa"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -538,6 +622,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wstrzymano, %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausada, %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em pausa, %@"
           }
         },
         "ro" : {
@@ -611,6 +707,18 @@
             "value" : "Wstrzymuje nagrywaną wędrówkę z jej panelu na ekranie blokady."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa a trilha que está sendo gravada, a partir do painel da Tela Bloqueada."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa a caminhada que está a ser gravada, a partir do painel do ecrã bloqueado."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -681,6 +789,18 @@
             "value" : "Trwa nagrywanie"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravando"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gravar"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -749,6 +869,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trwa nagrywanie, %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravando, %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gravar, %@"
           }
         },
         "ro" : {
@@ -822,6 +954,18 @@
             "value" : "Wznów wędrówkę"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomar Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomar caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -891,6 +1035,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wznawia wstrzymaną wędrówkę z jej panelu na ekranie blokady."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retoma a trilha pausada, a partir do painel da Tela Bloqueada."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retoma a caminhada em pausa, a partir do painel do ecrã bloqueado."
           }
         },
         "ro" : {
@@ -964,6 +1120,18 @@
             "value" : "Pokazuje szlak, który wskażesz, szlak wybrany w aplikacji albo wędrówkę, która jest właśnie nagrywana."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra uma trilha que você escolher, a trilha selecionada ou uma trilha sendo gravada no momento."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra um trilho que escolher, o trilho selecionado ou uma caminhada a ser gravada neste momento."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1034,6 +1202,18 @@
             "value" : "Rozpocznij nagrywanie albo zobacz to, które trwa."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie uma gravação ou veja a que está em andamento."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie uma gravação ou veja a que está em curso."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1102,6 +1282,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stuknij, aby nagrać wędrówkę"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque para gravar uma trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque para gravar uma caminhada"
           }
         },
         "ro" : {
@@ -1175,6 +1367,18 @@
             "value" : "Przełącz nagrywanie wędrówki"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar/Desativar Gravação de Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar/desativar gravação de caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1244,6 +1448,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Szlak"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilho"
           }
         },
         "ro" : {
