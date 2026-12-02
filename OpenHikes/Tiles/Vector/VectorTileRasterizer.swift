@@ -193,7 +193,7 @@ nonisolated struct VectorTilePainter {
         context.fill(bounds)
         paintGround()
         paintCutlines()
-        paintRelief()
+        let contours = paintRelief()
         paintWater()
         paintAreaSymbols()
         paintWaterStructures()
@@ -206,10 +206,10 @@ nonisolated struct VectorTilePainter {
         paintPowerLines()
         paintProtectedAreas()
         paintTrees()
-        paintLabels()
+        paintLabels(contours: contours)
     }
 
-    private func paintBuildings() {
+    func paintBuildings() {
         guard z >= VectorTileStyle.buildingZ else { return }
         let outlined = z >= VectorTileStyle.outlinedBuildingZ
         for (feature, geometry) in features(in: "buildings", type: .polygon)

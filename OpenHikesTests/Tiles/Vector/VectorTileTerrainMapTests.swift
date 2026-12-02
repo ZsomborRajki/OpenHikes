@@ -21,13 +21,16 @@ import UIKit
 struct VectorTileTerrainMapTests {
     private static let light = TileProvider.openStreetMap.id
     private static let terrain = TileProvider.openHikesTerrain.id
-    private static let tile = VectorTileAddress(z: 14, x: 8800, y: 5700)
+    /// A tile with no mark for a height along one of its lines
+    /// (``VectorTileContourFigures``), whose halo would be the palest thing
+    /// on a hillside in shadow.
+    private static let tile = VectorTileAddress(z: 14, x: 8800, y: 5701)
     /// The terrain map's land, as its palette has it, and Carto's.
     private static let ownLand = "#F4F3EC"
     private static let cartoLand = "#F2EFE9"
     private let vectorHost = "vector.example.invalid"
     // swiftlint:disable force_unwrapping
-    private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5700.png")!
+    private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5701.png")!
     private var sources: [String: VectorTileSource] {
         let planet = VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
         return [Self.light: planet, Self.terrain: planet]

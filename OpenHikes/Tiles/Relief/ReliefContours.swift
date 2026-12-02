@@ -19,7 +19,15 @@
 //  few samples is noise in level ground, and is left out
 //  (``shortestLoop``).
 //
+//  A run keeps the height it was traced at, which is what a map writes
+//  along the line (`VectorTileContourFigures`): the figure is the line's
+//  own, never read back off the ground. And every run is handed over the
+//  same way round and in the same order whenever the same ground is
+//  traced, the higher ground on its left, so whatever is placed along the
+//  runs is placed alike at every drawing.
+//
 
+import Algorithms
 import CoreGraphics
 import Foundation
 
@@ -72,6 +80,30 @@ nonisolated enum ReliefContours {
     /// near half would be.
     static let overlap = shortestLoop / 2
 
+    /// One line's course through a tile's cells.
+    struct Run: Equatable, Sendable {
+        /// The height the line is at, in metres.
+        let height: Double
+        /// Whether it is one of the heavier lines.
+        let isIndex: Bool
+        /// Where it runs, in samples as the paths are, with the higher
+        /// ground on its left as it goes on a picture whose rows run down.
+        let points: [CGPoint]
+        /// Whether it comes back to its first point, which is then not
+        /// repeated as its last.
+        let isClosed: Bool
+    }
+
+    /// A tile's lines: the two paths they are stroked from, and each line
+    /// by itself.
+    struct Lines {
+        let plain: CGPath
+        let index: CGPath
+        /// Every line the paths hold, the lowest first, and those of one
+        /// height from the north-west.
+        let runs: [Run]
+    }
+
     /// The lines of `heights`, in samples: a sample's own place is its
     /// column and row, the first of the margin's being 0. Lines every
     /// `every` metres, each `indexEvery`-th of them in `index` and the rest
@@ -80,7 +112,7 @@ nonisolated enum ReliefContours {
         of heights: ReliefHeights,
         every: Double,
         indexEvery: Int
-    ) -> (plain: CGPath, index: CGPath) {
+    ) -> Lines {
         let plain = CGMutablePath()
         let index = CGMutablePath()
         var crossings: [Int: Crossings] = [:]
@@ -107,10 +139,25 @@ nonisolated enum ReliefContours {
                 }
             }
         }
-        for (level, found) in crossings {
-            found.add(to: level.isMultiple(of: indexEvery) ? index : plain)
+        var runs: [Run] = []
+        // A dictionary hands its keys over in an order of its own at each
+        // launch.
+        for level in crossings.keys.sorted() {
+            let isIndex = level.isMultiple(of: indexEvery)
+            for run in crossings[level]?.runs() ?? [] {
+                let points = run.places.map(\.point)
+                let path = isIndex ? index : plain
+                path.addLines(between: points)
+                if run.isClosed { path.closeSubpath() }
+                runs.append(Run(
+                    height: Double(level) * every,
+                    isIndex: isIndex,
+                    points: points,
+                    isClosed: run.isClosed
+                ))
+            }
         }
-        return (plain, index)
+        return Lines(plain: plain, index: index, runs: runs)
     }
 }
 
@@ -170,15 +217,31 @@ nonisolated private extension ReliefContours {
         /// grid of the cells' sides: see ``Crossings/Place``.
         private func point(on side: Side, at height: Float) -> Crossings.Place {
             switch side {
-            case .north:
-                Crossings.Place(column, row, isAcross: true, along: Self.share(northWest, northEast, height))
-            case .south:
-                Crossings.Place(column, row + 1, isAcross: true, along: Self.share(southWest, southEast, height))
-            case .west:
-                Crossings.Place(column, row, isAcross: false, along: Self.share(northWest, southWest, height))
-            case .east:
-                Crossings.Place(column + 1, row, isAcross: false, along: Self.share(northEast, southEast, height))
+            case .north: place(column, row, isAcross: true, from: northWest, to: northEast, at: height)
+            case .south: place(column, row + 1, isAcross: true, from: southWest, to: southEast, at: height)
+            case .west: place(column, row, isAcross: false, from: northWest, to: southWest, at: height)
+            case .east: place(column + 1, row, isAcross: false, from: northEast, to: southEast, at: height)
             }
+        }
+
+        /// The crossing of the side that begins at `sideColumn` and
+        /// `sideRow`, between the samples `from` at its western or northern
+        /// end and `to` at its other.
+        private func place(
+            _ sideColumn: Int,
+            _ sideRow: Int,
+            isAcross: Bool,
+            from: Float,
+            to: Float,
+            at height: Float
+        ) -> Crossings.Place {
+            Crossings.Place(
+                sideColumn,
+                sideRow,
+                isAcross: isAcross,
+                along: Self.share(from, to, height),
+                risesToStart: from >= height
+            )
         }
 
         /// How far from `from` to `to` the ground is at `height`.
@@ -204,7 +267,7 @@ nonisolated private extension ReliefContours {
         /// A crossing, named by the side it is on, which the two cells
         /// either side of it share: so the stretch through one cell and the
         /// stretch through the next meet at one key.
-        struct Place: Hashable {
+        struct Place: Hashable, Comparable {
             /// The side's western or northern end.
             let column: Int
             let row: Int
@@ -213,12 +276,17 @@ nonisolated private extension ReliefContours {
             /// How far along the side, 0 to 1. Not part of what it is: two
             /// cells work out the same figure for one side.
             let along: Float
+            /// Whether the ground is at the line's height or above it at
+            /// the side's western or northern end, and below it at the
+            /// other. Not part of what it is either.
+            let risesToStart: Bool
 
-            init(_ column: Int, _ row: Int, isAcross: Bool, along: Float) {
+            init(_ column: Int, _ row: Int, isAcross: Bool, along: Float, risesToStart: Bool) {
                 self.column = column
                 self.row = row
                 self.isAcross = isAcross
                 self.along = along
+                self.risesToStart = risesToStart
             }
 
             static func == (lhs: Self, rhs: Self) -> Bool {
@@ -236,6 +304,24 @@ nonisolated private extension ReliefContours {
                     ? CGPoint(x: CGFloat(column) + CGFloat(along), y: CGFloat(row))
                     : CGPoint(x: CGFloat(column), y: CGFloat(row) + CGFloat(along))
             }
+
+            /// Along the side, from its lower end to its higher.
+            var uphill: CGVector {
+                let step: CGFloat = risesToStart ? -1 : 1
+                return isAcross ? CGVector(dx: step, dy: 0) : CGVector(dx: 0, dy: step)
+            }
+
+            /// The sides read from the north, and along a row from the
+            /// west: the order the runs of one height are handed over in.
+            static func < (lhs: Self, rhs: Self) -> Bool {
+                (lhs.row, lhs.column, lhs.isAcross ? 0 : 1) < (rhs.row, rhs.column, rhs.isAcross ? 0 : 1)
+            }
+        }
+
+        /// A run of joined crossings: a line's course through the cells.
+        struct Joined {
+            var places: [Place]
+            let isClosed: Bool
         }
 
         /// For each crossing, the one or two it is joined to.
@@ -247,25 +333,37 @@ nonisolated private extension ReliefContours {
             neighbors[to, default: []].append(from)
         }
 
-        /// Every run of joined crossings, as a line of `path`: the open
-        /// ones from an end, then the closed ones, less those too short to
-        /// be anything but noise.
-        func add(to path: CGMutablePath) {
+        /// Every run of joined crossings: the open ones, then the closed
+        /// ones, less those too short to be anything but noise. Each has
+        /// the higher ground on its left as it goes, and they come in one
+        /// order however the crossings were kept: an open run by the
+        /// further north of its ends, a closed one from the first side it
+        /// crosses, as the sides are read from the north-west.
+        func runs() -> [Joined] {
             var visited: Set<Place> = []
-            let ends = neighbors.filter { $0.value.count == 1 }.map(\.key)
-            for start in ends where !visited.contains(start) {
-                let run = run(from: start, visited: &visited)
-                if run.count > 1 { path.addLines(between: run.map(\.point)) }
+            var open: [Joined] = []
+            for start in neighbors.filter({ $0.value.count == 1 }).map(\.key).sorted()
+            where !visited.contains(start) {
+                let places = places(from: start, visited: &visited)
+                if places.count > 1 { open.append(Joined(places: Self.uphillOnLeft(places), isClosed: false)) }
             }
+            var closed: [Joined] = []
             for start in neighbors.keys where !visited.contains(start) {
-                let run = run(from: start, visited: &visited)
-                guard run.count >= ReliefContours.shortestLoop else { continue }
-                path.addLines(between: run.map(\.point))
-                path.closeSubpath()
+                let places = places(from: start, visited: &visited)
+                guard places.count >= ReliefContours.shortestLoop,
+                      let first = places.indices.min(by: { places[$0] < places[$1] }) else { continue }
+                // Round from the first side it crosses, wherever the
+                // dictionary began it.
+                let round = Array(places[first...] + places[..<first])
+                closed.append(Joined(places: Self.uphillOnLeft(round, isClosed: true), isClosed: true))
+            }
+            return open + closed.sorted { lhs, rhs in
+                guard let left = lhs.places.first, let right = rhs.places.first else { return false }
+                return left < right
             }
         }
 
-        private func run(from start: Place, visited: inout Set<Place>) -> [Place] {
+        private func places(from start: Place, visited: inout Set<Place>) -> [Place] {
             var run = [start]
             visited.insert(start)
             var current = start
@@ -275,6 +373,26 @@ nonisolated private extension ReliefContours {
                 current = next
             }
             return run
+        }
+
+        /// `places` in the order that keeps the higher ground on the left
+        /// of the way they run, on a picture whose rows run down: as they
+        /// are, or turned round, a closed run about its first.
+        ///
+        /// A crossing's side runs from lower ground to higher, and a line
+        /// passes every side it crosses the same way, so each step's turn
+        /// from its way to the uphill has one sign all along the run. They
+        /// are added up because a step along a side's own line has none.
+        private static func uphillOnLeft(_ places: [Place], isClosed: Bool = false) -> [Place] {
+            var turn: CGFloat = 0
+            for (from, to) in places.adjacentPairs() {
+                let step = CGVector(dx: to.point.x - from.point.x, dy: to.point.y - from.point.y)
+                for uphill in [from.uphill, to.uphill] {
+                    turn += step.dx * uphill.dy - step.dy * uphill.dx
+                }
+            }
+            guard turn > 0 else { return places }
+            return isClosed ? Array(places.prefix(1) + places.dropFirst().reversed()) : places.reversed()
         }
     }
 }

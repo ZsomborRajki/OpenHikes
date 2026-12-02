@@ -145,7 +145,7 @@ nonisolated enum VectorTileLineLabels {
 
     /// ``letters(along:advances:centeredAt:maximumBend:)`` on a line measured
     /// once, both ways, for the many spots tried along it.
-    private static func letters(
+    static func letters(
         along path: MeasuredPath,
         reversed: MeasuredPath,
         advances: [CGFloat],
@@ -362,7 +362,8 @@ nonisolated extension VectorTileLineLabels {
                 guard line.length > CGFloat(line.name.count) * size * Self.narrowestLetter else { continue }
                 let key = "\(line.category)/\(line.name)"
                 let font = fonts.font(size: size, face: look.face)
-                let text = texts[key] ?? SetText(line.name, font: font, look: look, unit: unit, palette: palette)
+                let text = texts[key]
+                    ?? SetText(line.name, font: font, color: look.color, unit: unit, palette: palette)
                 texts[key] = text
                 let repeatDistance = look.repeatDistance * unit
                 // A name written beside its line is set along the line that
@@ -477,65 +478,72 @@ nonisolated private struct Room {
     }
 }
 
-/// A name broken into its characters, in the order they stand on the page,
-/// each set on its own so it can be turned to the line under it. Kerning is
-/// given up for that; at a map's sizes it does not show.
-nonisolated private struct SetText {
-    let characters: [InkedText]
-    let height: CGFloat
-    /// From a letter's centre down to its baseline, so the letters sit
-    /// centred on the line.
-    let baselineDrop: CGFloat
+nonisolated extension VectorTileLineLabels {
+    /// A name broken into its characters, in the order they stand on the
+    /// page, each set on its own so it can be turned to the line under it.
+    /// Kerning is given up for that; at a map's sizes it does not show.
+    struct SetText {
+        let characters: [InkedText]
+        let height: CGFloat
+        /// From a letter's centre down to its baseline, so the letters sit
+        /// centred on the line.
+        let baselineDrop: CGFloat
 
-    var advances: [CGFloat] { characters.map(\.width) }
-    var width: CGFloat { advances.reduce(0, +) }
+        var advances: [CGFloat] { characters.map(\.width) }
+        var width: CGFloat { advances.reduce(0, +) }
 
-    init(
-        _ text: String,
-        font: CTFont,
-        look: VectorTileLabelStyle.LineLook,
-        unit: CGFloat,
-        palette: VectorTilePalette
-    ) {
-        characters = VectorTileLineLabels.visualOrder(of: text).map { character in
-            InkedText(character, font: font, color: look.color, unit: unit, palette: palette)
-        }
-        let rise = characters.map(\.ascent).max() ?? 0
-        let fall = characters.map(\.descent).max() ?? 0
-        height = rise + fall
-        baselineDrop = (rise - fall) / 2
-    }
-
-    /// Each letter's box on the picture, as wide as its advance and as tall
-    /// as the line of text, turned with the line and boxed again.
-    func boxes(for letters: [VectorTileLineLabels.Letter]) -> [CGRect] {
-        zip(characters, letters).map { character, letter in
-            CGRect(x: -character.width / 2, y: -height / 2, width: character.width, height: height)
-                .applying(
-                    CGAffineTransform(translationX: letter.center.x, y: letter.center.y).rotated(by: letter.angle)
-                )
-        }
-    }
-}
-
-/// A name set along a line.
-nonisolated private struct SetName {
-    let text: SetText
-    let letters: [VectorTileLineLabels.Letter]
-
-    func draw(into context: CGContext, halo: Bool) {
-        for (character, letter) in zip(text.characters, letters) {
-            context.saveGState()
-            context.translateBy(x: letter.center.x, y: letter.center.y)
-            context.rotate(by: letter.angle)
-            context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-            let baseline = CGPoint(x: -character.width / 2, y: text.baselineDrop)
-            if halo {
-                character.drawHalo(at: baseline, context: context)
-            } else {
-                character.drawInk(at: baseline, context: context)
+        /// - Parameters:
+        ///   - color: the letters' color, as the style has it.
+        ///   - haloWidth: how far the halo reaches past the letters, in the
+        ///     pixels of the style's 256-pixel tile.
+        init(
+            _ text: String,
+            font: CTFont,
+            color: CGColor,
+            unit: CGFloat,
+            palette: VectorTilePalette,
+            haloWidth: CGFloat = VectorTileLabelStyle.haloWidth
+        ) {
+            characters = VectorTileLineLabels.visualOrder(of: text).map { character in
+                InkedText(character, font: font, color: color, unit: unit, haloWidth: haloWidth, palette: palette)
             }
-            context.restoreGState()
+            let rise = characters.map(\.ascent).max() ?? 0
+            let fall = characters.map(\.descent).max() ?? 0
+            height = rise + fall
+            baselineDrop = (rise - fall) / 2
+        }
+
+        /// Each letter's box on the picture, as wide as its advance and as
+        /// tall as the line of text, turned with the line and boxed again.
+        func boxes(for letters: [VectorTileLineLabels.Letter]) -> [CGRect] {
+            zip(characters, letters).map { character, letter in
+                CGRect(x: -character.width / 2, y: -height / 2, width: character.width, height: height)
+                    .applying(
+                        CGAffineTransform(translationX: letter.center.x, y: letter.center.y).rotated(by: letter.angle)
+                    )
+            }
+        }
+    }
+
+    /// A name set along a line.
+    struct SetName {
+        let text: SetText
+        let letters: [VectorTileLineLabels.Letter]
+
+        func draw(into context: CGContext, halo: Bool) {
+            for (character, letter) in zip(text.characters, letters) {
+                context.saveGState()
+                context.translateBy(x: letter.center.x, y: letter.center.y)
+                context.rotate(by: letter.angle)
+                context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+                let baseline = CGPoint(x: -character.width / 2, y: text.baselineDrop)
+                if halo {
+                    character.drawHalo(at: baseline, context: context)
+                } else {
+                    character.drawInk(at: baseline, context: context)
+                }
+                context.restoreGState()
+            }
         }
     }
 }
