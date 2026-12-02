@@ -61,6 +61,15 @@ struct VectorTileLabelsTests {
         #expect(try candidates(layers, language: "fr").map(\.name) == ["Wien"], "no French name, so the local one")
     }
 
+    /// OpenStreetMap tags one `name:pt` for Brazil's Portuguese and
+    /// Portugal's, and the app is localized for the two apart.
+    @Test("a localization's names are read by its language alone", arguments: [
+        ("pt-BR", "pt"), ("pt-PT", "pt"), ("pt", "pt"), ("de", "de"), ("en", "en"),
+    ])
+    func mapLanguageDropsTheRegion(localization: String, language: String) {
+        #expect(VectorTileLabels.mapLanguage(of: localization) == language)
+    }
+
     /// Summits, huts and every other point are drawn with their icons, and
     /// named under them, by `VectorTilePoints`.
     @Test("places, lakes and glaciers are named here; summits, huts and cafés are left to the points")
