@@ -164,6 +164,43 @@ struct ReliefContoursTests {
         #expect(zip(mine, theirs).allSatisfy { $0.isApproximatelyEqual(to: $1, absoluteTolerance: 0.01) })
     }
 
+    /// The 50th parallel runs through the upper of these two tiles, so
+    /// their middles are in different bands of Copernicus' posts
+    /// (`ReliefHeightsTests`): smoothed by the tile's middle rather than by
+    /// the row, the two traced lines that stopped at their shared edge.
+    @Test("two tiles one above the other, in different bands of posts, trace a line to the same place on their edge")
+    func neighborsMeetAcrossAChangeOfBand() throws {
+        let ridge: (Double, Double) -> Double = { latitude, longitude in
+            1200 + 500 * cos(longitude * 1500) + 80 * sin(latitude * 2000)
+        }
+        let north = VectorTileAddress(z: 14, x: 9056, y: 5556)
+        let south = VectorTileAddress(z: 14, x: 9056, y: 5557)
+        let above = ReliefFixture.squares(under: north, height: ridge)
+        let below = ReliefFixture.squares(under: south, height: ridge)
+        let upper = try #require(ReliefHeights(tile: north, squares: above))
+        let lower = try #require(ReliefHeights(tile: south, squares: below))
+        // Where the lines cross the row of samples just inside the upper
+        // tile's south edge, which is the row just outside the lower tile's
+        // north edge, in each tile's own columns.
+        let mine = Self.crossings(of: upper, atRow: upper.margin + upper.side - 1).map { $0 - CGFloat(upper.margin) }
+        let theirs = Self.crossings(of: lower, atRow: lower.margin - 1).map { $0 - CGFloat(lower.margin) }
+
+        #expect(mine.count > 10)
+        #expect(mine.count == theirs.count)
+        #expect(zip(mine, theirs).allSatisfy { $0.isApproximatelyEqual(to: $1, absoluteTolerance: 0.01) })
+    }
+
+    /// The columns at which the lines of `heights` cross the row of samples
+    /// `row`, least first.
+    private static func crossings(of heights: ReliefHeights, atRow row: Int) -> [CGFloat] {
+        let lines = ReliefContours.lines(of: heights, every: 50, indexEvery: 5)
+        return (runs(of: lines.plain) + runs(of: lines.index))
+            .flatMap(\.points)
+            .filter { $0.y == CGFloat(row) }
+            .map(\.x)
+            .sorted()
+    }
+
     /// The rows at which the lines of `heights` cross the column of samples
     /// `column`, least first.
     private static func crossings(of heights: ReliefHeights, atColumn column: Int) -> [CGFloat] {

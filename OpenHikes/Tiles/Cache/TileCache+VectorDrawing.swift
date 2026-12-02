@@ -85,11 +85,13 @@ nonisolated extension TileCache {
     /// deleted while it was drawn.
     ///
     /// A map that shades its relief needs the heights of the tile's ground
-    /// too. Where the device does not hold them and a tile somebody is
+    /// too. Where the device does not hold them all and a tile somebody is
     /// looking at may be fetched, this is `nil` as well, and the load goes
-    /// on to fetch them (``countryTileWithFetchedHeights(forKey:)``). Where
-    /// it may not, the tile is drawn without its relief and kept in no
-    /// tier, as a tile without its extras is.
+    /// on to fetch them (``countryTileWithFetchedHeights(forKey:)``); the
+    /// map has drawn the country's tile by then, ahead of them
+    /// (``countryTileAheadOfItsHeights(forKey:token:)``). Where it may not,
+    /// the tile is drawn with the relief of the squares there are and kept
+    /// in no tier, as a tile without its extras is.
     func countryTile(forKey key: String, wasDurable: Bool, token: MutationToken) -> TileLoadResult? {
         let mayFetch = networkDecision(for: .interactive).isAllowed
         switch countryTiles?.answer(forKey: key, mayFetch: mayFetch) {
@@ -104,6 +106,26 @@ nonisolated extension TileCache {
         case .awaitsHeights, nil:
             return nil
         }
+    }
+
+    /// The tile `key` names as a downloaded country draws it before the
+    /// heights its relief is waiting for have been fetched, published to the
+    /// memory tier as saved coverage ahead of its refresh is, or `nil` where
+    /// that is not what the key is: no country holds it, its map draws no
+    /// relief, the device holds every square of its ground, or a fetch is
+    /// not allowed, each of which the load itself answers at once.
+    ///
+    /// What the map draws while a slow elevation request is out: the
+    /// country's map is on the disk, and a hiker who downloaded it is not
+    /// to look at an empty square for as long as the heights take. The
+    /// refresh the map asks for next is the load that fetches them.
+    func countryTileAheadOfItsHeights(forKey key: String, token: MutationToken) -> TileLoadResult? {
+        guard networkDecision(for: .interactive).isAllowed,
+              let drawn = countryTiles?.aheadOfItsHeights(forKey: key),
+              let image = TileImage(data: drawn),
+              publishStaleCoverage(image, forKey: key, token: token)
+        else { return nil }
+        return .stale(image)
     }
 
     /// The tile `key` names, drawn out of a downloaded country with the

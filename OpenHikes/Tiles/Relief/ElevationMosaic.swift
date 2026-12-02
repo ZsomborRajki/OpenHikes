@@ -71,6 +71,23 @@ nonisolated struct ElevationMosaic: Sendable {
         }
     }
 
+    /// What `squares` holds for one square of the span.
+    private enum Square: Equatable {
+        case file(ElevationSquareFile)
+        /// The archive has no tile there: sea, at sea level.
+        case sea
+        /// Not among the squares handed in.
+        case missing
+
+        init(_ square: ElevationSquareFile??) {
+            switch square {
+            case let .some(.some(file)): self = .file(file)
+            case .some(.none): self = .sea
+            case .none: self = .missing
+            }
+        }
+    }
+
     private struct Row {
         let perDegree: Int
         let firstColumn: Int
@@ -91,8 +108,13 @@ nonisolated struct ElevationMosaic: Sendable {
     }
 
     /// The posts of `span`, read out of `squares`; `nil` when one of the
-    /// squares that hold them is not there.
-    init?(_ span: Span, squares: [ElevationSquare: ElevationSquareFile?]) {
+    /// squares that hold them is not there, unless `leavingMissingUnknown`,
+    /// which reads such a square's posts as ground with no height.
+    init?(
+        _ span: Span,
+        squares: [ElevationSquare: ElevationSquareFile?],
+        leavingMissingUnknown: Bool = false
+    ) {
         var lines: [Row] = []
         var heights: [Float] = []
         let perSquare = ElevationSquareGrid.rowsPerSquare
@@ -107,17 +129,24 @@ nonisolated struct ElevationMosaic: Sendable {
                 count: columns.range.count,
                 offset: heights.count
             ))
-            var held: (column: Int, file: ElevationSquareFile?)?
+            var held: (column: Int, square: Square)?
             for column in columns.range {
                 let wrapped = Self.wrapped(column, to: around)
                 let squareColumn = wrapped / width
                 if held?.column != squareColumn {
-                    guard let file = squares[ElevationSquare(row: squareRow, column: squareColumn)] else { return nil }
-                    held = (squareColumn, file)
+                    let square = Square(squares[ElevationSquare(row: squareRow, column: squareColumn)])
+                    guard square != .missing || leavingMissingUnknown else { return nil }
+                    held = (squareColumn, square)
                 }
-                // No file is sea, at sea level.
-                guard let file = held?.file else {
+                let file: ElevationSquareFile
+                switch held?.square {
+                case let .file(read):
+                    file = read
+                case .sea:
                     heights.append(0)
+                    continue
+                case .missing, nil:
+                    heights.append(.nan)
                     continue
                 }
                 let height = file.heights[(row % perSquare) * width + wrapped % width]

@@ -23,9 +23,11 @@
 //  Between four posts a height is the plane ``ElevationSquareGrid`` reads,
 //  whose slope changes at every post: shaded as it is, a hillside is a
 //  quilt of facets, each a post wide. So the samples are smoothed over
-//  about a post (``smoothing(samplesPerPost:zoom:)``), which leaves the
-//  slope continuous, and, where a tile shows whole ranges, over a little
-//  more, so the shading draws the mountain rather than every gully on it.
+//  about a post (``smoothing(ofRow:in:)``), which leaves the slope
+//  continuous, and, where a tile shows whole ranges, over a little more, so
+//  the shading draws the mountain rather than every gully on it. How far is
+//  each row's own, by its latitude, so the rows two tiles share are
+//  smoothed alike whichever tile asks.
 //  Where a sample is wider than a post, several are taken and averaged, so
 //  a ridge between two samples is not missed.
 //
@@ -120,13 +122,30 @@ nonisolated extension ReliefHeights {
     /// The samples a tile at `tile` takes, with room in the margin for the
     /// smoothing, the slope read off the smoothed surface, and the scaling
     /// of the picture made from it.
+    ///
+    /// The smoothing is each row's own (``smoothing(ofRow:in:)``), and a
+    /// wider margin takes in rows nearer the pole, which are smoothed
+    /// further, so the margin is worked out again until it holds the
+    /// smoothing of every row it takes in.
     static func frame(of tile: VectorTileAddress) -> Frame {
         let side = side(atZoom: tile.z)
-        let bare = Frame(tile: tile, side: side, margin: 0)
-        let sigma = smoothing(in: bare)
-        let reach = ReliefSmoothing.reach(sigma: max(sigma.across, sigma.down))
-        return Frame(tile: tile, side: side, margin: reach + ReliefSmoothing.broadReach + pictureMargin)
+        var frame = Frame(tile: tile, side: side, margin: 0)
+        for _ in 0..<marginPasses {
+            let reach = (0..<frame.width).reduce(0) { widest, row in
+                let sigma = smoothing(ofRow: row, in: frame)
+                return max(widest, ReliefSmoothing.reach(sigma: max(sigma.across, sigma.down)))
+            }
+            let margin = reach + ReliefSmoothing.broadReach + pictureMargin
+            guard margin > frame.margin else { break }
+            frame = Frame(tile: tile, side: side, margin: margin)
+        }
+        return frame
     }
+
+    /// How many times the margin is worked out at the most. The second
+    /// settles it everywhere but beside the pole, where a wider margin's
+    /// rows are smoothed further still.
+    private static let marginPasses = 4
 
     /// Samples kept beyond the smoothings' reach, the fine one's and the
     /// broad one's after it: one for the slope, and three for the picture's
@@ -134,23 +153,28 @@ nonisolated extension ReliefHeights {
     /// same ground, smoothed both ways, along their edge.
     static let pictureMargin = 4
 
-    /// How far the samples are smoothed, in samples, across and down: about
-    /// half a post, so the planes between posts become one surface, and at
-    /// least the zoom's own generalization.
-    static func smoothing(in frame: Frame) -> (across: Double, down: Double) {
-        let middle = frame.margin + frame.side / 2
-        let sample = frame.metersPerSample(atRow: middle)
-        let latitude = frame.latitude(ofRow: middle)
+    /// How far the samples of row `row` are smoothed, in samples, across
+    /// and down: about half a post each way, so the planes between posts
+    /// become one surface, and at least the zoom's own generalization.
+    ///
+    /// By the row's own latitude, never the tile's: a post is as many
+    /// samples deep as the row is far from the equator, and as many across
+    /// as its band of latitude spaces its posts, which changes by half
+    /// again from one row to the next across the 50th parallel. Two tiles
+    /// either side of that parallel smooth the rows they share alike only
+    /// because each row says for itself how far.
+    static func smoothing(ofRow row: Int, in frame: Frame) -> (across: Double, down: Double) {
+        let latitude = frame.latitude(ofRow: row)
         let tileSouth = Int(latitude.rounded(.down))
         let postsPerDegree = Double(ElevationSquareGrid.postsPerDegreeOfLongitude(tileSouth: tileSouth))
-        let degree = Mercator.equatorialCircumferenceMeters / fullTurnDegrees
-        let postDown = degree / Double(ElevationSquareGrid.postsPerDegreeOfLatitude)
-        let postAcross = degree * cos(latitude * .pi / (fullTurnDegrees / 2)) / postsPerDegree
+        // A post's width in samples. The cosine of the latitude is in the
+        // post's metres and in the sample's, and so in neither's share.
+        let postAcross = frame.worldSamples / (fullTurnDegrees * postsPerDegree)
+        let postDown = frame.worldSamples
+            / (fullTurnDegrees * Double(ElevationSquareGrid.postsPerDegreeOfLatitude))
+            / cos(latitude * .pi / (fullTurnDegrees / 2))
         let least = generalization(atZoom: frame.tile.z)
-        return (
-            max(postAcross / sample * postShare, least),
-            max(postDown / sample * postShare, least)
-        )
+        return (max(postAcross * postShare, least), max(postDown * postShare, least))
     }
 
     /// The share of a post the samples are smoothed over.
@@ -178,11 +202,22 @@ nonisolated extension ReliefHeights {
 nonisolated extension ReliefHeights {
     /// The heights under `tile`, sampled from `squares`: each a file, or
     /// `nil` for a square at sea level, which the archive holds as none.
-    /// `nil` when a square the tile needs is missing from `squares`.
-    init?(tile: VectorTileAddress, squares: [ElevationSquare: ElevationSquareFile?]) {
+    /// `nil` when a square the tile needs is missing from `squares`, unless
+    /// `leavingMissingUnknown`: the ground of such a square then has no
+    /// height, and the tile has the relief of the rest.
+    init?(
+        tile: VectorTileAddress,
+        squares: [ElevationSquare: ElevationSquareFile?],
+        leavingMissingUnknown: Bool = false
+    ) {
         let frame = Self.frame(of: tile)
-        guard let mosaic = ElevationMosaic(ElevationMosaic.Span(frame), squares: squares) else { return nil }
-        self.init(frame: frame, mosaic: mosaic)
+        let posts = ElevationMosaic(
+            ElevationMosaic.Span(frame),
+            squares: squares,
+            leavingMissingUnknown: leavingMissingUnknown
+        )
+        guard let posts else { return nil }
+        self.init(frame: frame, mosaic: posts)
     }
 
     init(frame: Frame, mosaic: ElevationMosaic) {
@@ -206,8 +241,8 @@ nonisolated extension ReliefHeights {
                 }
             }
         }
-        let sigma = Self.smoothing(in: frame)
-        let smoothed = ReliefSmoothing.smoothed(sampled, width: width, across: sigma.across, down: sigma.down)
+        let sigmas = (0..<width).map { Self.smoothing(ofRow: $0, in: frame) }
+        let smoothed = ReliefSmoothing.smoothed(sampled, width: width, sigmas: sigmas)
         tile = frame.tile
         side = frame.side
         margin = frame.margin

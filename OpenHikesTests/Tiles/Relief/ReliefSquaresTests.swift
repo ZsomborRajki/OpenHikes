@@ -11,6 +11,7 @@
 
 import Foundation
 @testable import OpenHikes
+import RealModule
 import Testing
 
 @Suite("Relief squares")
@@ -28,6 +29,23 @@ struct ReliefSquaresTests {
         guard case let .heights(heights) = answer else { return nil }
         return heights
     }
+
+    /// What an answer short of a square holds of the tile's ground: `nil`
+    /// for an answer that is not short of one, and for one with no ground.
+    private static func partial(of answer: ReliefSquares.Answer) -> ReliefHeights? {
+        guard case let .unavailable(partial) = answer else { return nil }
+        return partial
+    }
+
+    /// Whether an answer is short of every square: no ground at all.
+    private static func holdsNoGround(_ answer: ReliefSquares.Answer) -> Bool {
+        guard case .unavailable(partial: nil) = answer else { return false }
+        return true
+    }
+
+    /// A tile across the meridian of 13° east, which is a square's edge, so
+    /// its ground is in at least two squares.
+    private static let acrossAnEdge = VectorTileAddress(z: 13, x: 4391, y: 2857)
 
     @Test("a tile's heights are sampled from its squares, each asked for once")
     func heightsAreFetched() async throws {
@@ -66,14 +84,17 @@ struct ReliefSquaresTests {
     func heldSquaresAnswer() async {
         let (library, database) = ReliefFixture.library(holding: Self.ground())
         let squares = ReliefSquares(library: library)
-        #expect(squares.heldHeights(under: Self.tile) == nil, "nothing is held before the first answer")
+        #expect(Self.holdsNoGround(squares.heldHeights(under: Self.tile)), "nothing is held at first")
+        #expect(!squares.holdsSquares(under: Self.tile))
+        #expect(database.requests.isEmpty, "and asking what is held asks nobody")
 
         _ = await squares.heights(under: Self.tile)
         let asked = database.requests.count
         let again = await squares.heights(under: Self.tile)
         let held = squares.heldHeights(under: Self.tile)
 
-        #expect(Self.heights(of: again) != nil && held != nil)
+        #expect(Self.heights(of: again) != nil && Self.heights(of: held) != nil)
+        #expect(squares.holdsSquares(under: Self.tile))
         #expect(database.requests.count == asked)
     }
 
@@ -86,7 +107,8 @@ struct ReliefSquaresTests {
         // Another holder over the same library has nothing decoded, and
         // reads what the library kept.
         let later = ReliefSquares(library: library)
-        #expect(later.heldHeights(under: Self.tile) != nil)
+        #expect(later.holdsSquares(under: Self.tile))
+        #expect(Self.heights(of: later.heldHeights(under: Self.tile)) != nil)
         #expect(database.requests.count == asked)
     }
 
@@ -109,13 +131,59 @@ struct ReliefSquaresTests {
             Issue.record("a tile short of a square has no heights")
             return
         }
-        #expect(squares.heldHeights(under: Self.tile) == nil)
+        #expect(!squares.holdsSquares(under: Self.tile))
+        #expect(Self.heights(of: squares.heldHeights(under: Self.tile)) == nil)
 
         // The server gives it after all: the failure was not kept.
         if case let .some(.some(file)) = ground[withheld] {
             database.hold(.found(file.encoded()), as: ElevationSquareGrid.recordName(for: withheld))
         }
         #expect(Self.heights(of: await squares.heights(under: Self.tile)) != nil)
+    }
+
+    /// A tile on the edge of what the device holds: a wide tile on a
+    /// downloaded country's border, whose ground reaches past the heights
+    /// the country brought. What is held is still the country's relief.
+    @Test("a tile short of a square has the ground of the squares that came, and none where the square is")
+    func oneMissingSquareLeavesTheRest() async throws {
+        let edge = Self.acrossAnEdge
+        let level = ReliefFixture.squares(under: edge) { _, _ in 900 }
+        #expect(level.count > 1)
+        let (library, database) = ReliefFixture.library(holding: level)
+        let east = try #require(level.keys.max { $0.column < $1.column })
+        for square in level.keys where square.column == east.column {
+            database.hold(.failed, as: ElevationSquareGrid.recordName(for: square))
+        }
+        let squares = ReliefSquares(library: library)
+
+        let fetched = try #require(Self.partial(of: await squares.heights(under: edge)))
+        let held = try #require(Self.partial(of: squares.heldHeights(under: edge)))
+
+        for partial in [fetched, held] {
+            let row = partial.heights[(partial.width / 2 * partial.width)..<((partial.width / 2 + 1) * partial.width)]
+            #expect(row.first?.isApproximatelyEqual(to: 900, absoluteTolerance: 0.01) == true, "west of the meridian")
+            #expect(row.last?.isNaN == true, "and none east of it")
+        }
+        #expect(!squares.holdsSquares(under: edge))
+    }
+
+    @Test("a tile's squares are asked for on the map's timeouts, in a session that refuses Low Data Mode")
+    func sessionRefusesLowDataMode() {
+        let relief = ReliefSquares.sessionConfiguration
+        #expect(!relief.allowsConstrainedNetworkAccess, "as the tile cache's own session refuses it")
+        #expect(relief.allowsExpensiveNetworkAccess, "a tile somebody is looking at still loads over cellular")
+        #expect(relief.timeoutIntervalForRequest == VectorTileClient.requestTimeout)
+        #expect(relief.timeoutIntervalForResource == ReliefSquares.resourceTimeout)
+        #expect(relief.urlCache == nil)
+        #expect(ReliefSquares.resourceTimeout < ElevationSquareLibrary.resourceTimeout, "shorter than a line's")
+        #expect(!TileCache.tileSessionConfiguration().allowsConstrainedNetworkAccess)
+
+        // The squares' other readers answer a search or a line the hiker
+        // asked for, and keep the session they had.
+        let others = SquareArchiveServer.sessionConfiguration(requestTimeout: 15, resourceTimeout: 30)
+        #expect(others.allowsConstrainedNetworkAccess)
+        #expect(others.timeoutIntervalForRequest == 15 && others.timeoutIntervalForResource == 30)
+        #expect(others.urlCache == nil)
     }
 
     @Test("a server that cannot be reached leaves the tile with no heights")
@@ -135,11 +203,11 @@ struct ReliefSquaresTests {
         let squares = ReliefSquares(library: library)
         let wide = VectorTileAddress(z: 10, x: 548, y: 357)
 
-        guard case .unshaded = await squares.heights(under: wide) else {
+        guard case .unshaded = await squares.heights(under: wide), case .unshaded = squares.heldHeights(under: wide)
+        else {
             Issue.record("zoom 10 is drawn without relief")
             return
         }
-        #expect(squares.heldHeights(under: wide) == nil)
         #expect(database.requests.isEmpty)
         #expect(!ReliefSquares.shades(wide) && ReliefSquares.shades(Self.tile))
     }
