@@ -50,6 +50,8 @@
 <p>OpenHikes nema račun ni prijavu. Ono što snimite ostaje na vašem uređaju &ndash; vašem iPhoneu i vašem Apple Watchu ako koristite aplikaciju za sat &ndash; i, ako ostavite sinkronizaciju s iCloudom uključenom, sinkronizira se samo u vašu privatnu iCloud pohranu, koju Pružatelj usluge ne može čitati. Aplikacija ne sadrži analitiku, oglašavanje ni praćenje bilo koje vrste.</p>
 <p>Postoji jedna iznimka i događa se samo kad je zatražite: <strong>dijeljenje ture sa zajednicom</strong> ili dodavanje vaših fotografija stazi koja je već navedena u Aplikaciji. Odluka o dijeljenju objavljuje tu turu &ndash; njezinu rutu, naziv i bilješke, mjesta označena uz nju, njezine fotografije i ime koje upišete &ndash; u zajedničku bazu podataka kojom upravlja Pružatelj usluge, kako bi je drugi korisnici Aplikacije mogli pronaći. Ništa se ne dijeli ako na određenoj turi ne dodirnete <em>Dijeli sa zajednicom</em> ili <em>Dodajte svoje fotografije ovoj stazi</em> i potvrdite. Sve ostalo u ovim pravilima opisuje Aplikaciju koja Pružatelju usluge ne šalje ništa osim zahtjeva za kvadratima karte i za njegovim kopijama podataka OpenStreetMapa, koji ne nose nikakav račun, ime ni identifikator (vidi <em>Pločice karte</em>), i to ostaje tako ako nikad ne podijelite turu. Vidi <a href="#community">Dijeljenje ture sa zajednicom</a> i <a href="#contributed-photos">Dodavanje vaših fotografija stazi koja već postoji</a>.</p>
 
+<p>Dijeljenje ture <strong>putem poveznice</strong> ista je vrsta iznimke i također se događa samo kad to zatražite: odabirom <em>Dijeli poveznicu</em> na turi njezina ruta, naslov, podaci i mjesta šalju se u istu bazu podataka kako bi je svatko tko ima poveznicu mogao vidjeti na <code>openhikes.app</code>. Pogledajte <a href="#links">Dijeljenje ture putem poveznice</a>.</p>
+
 <h2>Koje podatke Aplikacija prikuplja i kako se koriste?</h2>
 <p>Aplikacija ne zahtijeva registraciju. Osim ture koju izričito odlučite podijeliti, ne prikuplja nikakve osobne podatke u ime Pružatelja usluge. Kako bi radila, ona ipak stvara i pohranjuje podatke na vašem uređaju:</p>
 <ul>
@@ -118,6 +120,18 @@
 <p><strong>Prijava i blokiranje odnose se na fotografiju.</strong> Fotografije koje je netko dodao prikazuju se uz vlastite fotografije staze, svaka s imenom osobe koja ju je dodala. Otvaranjem jedne nudi se <em>Prijavi fotografiju</em> i <em>Blokiraj</em>, a oboje se odnosi na tu osobu, a ne na onoga tko je objavio stazu: prijavom se traži uklanjanje tih fotografija, a staza ostaje netaknuta, dok blokiranje skriva fotografije te osobe posvuda u Aplikaciji na tom uređaju. Vrijedi ista obveza od 24 sata.</p>
 <p><strong>Molimo dodajte samo fotografije koje ste sami snimili, na toj stazi.</strong> Fotografija snimljena kod vaše kuće otkriva gdje živite, a fotografije osoba koje se mogu prepoznati ne bi se smjele objavljivati bez njihova pristanka.</p>
 
+<h2 id="links">Dijeljenje ture putem poveznice</h2>
+<p>Aplikacija može izraditi poveznicu na jednu od vaših tura kako bi je netko bez Aplikacije ili za računalom mogao vidjeti na <code>openhikes.app</code>. To nije obavezno i nikad se ne događa automatski: poveznica se izrađuje samo kad na određenoj turi odaberete <em>Dijeli poveznicu</em>. Poveznica se zatim kopira i otvara se izbornik za dijeljenje kako biste je mogli poslati kome god želite.</p>
+<p><strong>Što poveznica sadrži:</strong></p>
+<ul>
+<li>Rutu: njezine koordinate, visine i mjesta na kojima je pauzirana te, za turu s vremenima, koliko je sekundi nakon početka dosegnuta svaka točka – iz čega se vidi i koliko je trajala i kojom je brzinom prijeđena. Šalje se datum, ali ne i doba dana.</li>
+<li>Naslov i boju ture, je li je snimila Aplikacija te podatke Aplikacije o njoj: udaljenost, uspon i spust, najvišu i najnižu točku te trajanje i vrijeme kretanja ili predviđeno vrijeme hoda.</li>
+<li>Svako mjesto označeno uz rutu: njegov položaj, naziv, vrstu i svaku bilješku koju ste o njemu napisali.</li>
+</ul>
+<p>Fotografije i bilješke ture, vaše ime ni bilo koji identifikator ture ne šalju se.</p>
+<p><strong>Što to znači:</strong> tura se sprema u javnu bazu podataka kojom Pružatelj usluge upravlja putem Appleove usluge CloudKit, a Apple bilježi koji ju je Apple račun spremio, pa je za izradu poveznice potreban Apple račun prijavljen na iCloud. Poveznica se <em>ne</em> pregledava, ne navodi ni u kakvom popisu i ne može se pretraživati: svatko tko je ima može vidjeti turu, a bez nje je nitko ne može pronaći. Stranica na <code>openhikes.app</code> radi na Cloudflareu, koji čita turu iz CloudKita i nekoliko minuta čuva njezinu kopiju kako se često otvarana poveznica ne bi svaki put iznova čitala.</p>
+<p><strong>Prestanak dijeljenja poveznice:</strong> na turi odaberite <em>Prestani dijeliti poveznicu</em>, na bilo kojem svojem uređaju. Svaka poveznica izrađena za tu turu briše se i prestaje raditi u roku od nekoliko minuta. Tura koju promijenite dobiva novu poveznicu kad je sljedeći put podijelite, a njezine ranije poveznice rade dok ne prestanete dijeliti. Brisanje ture ili deinstaliranje Aplikacije ne briše njezine poveznice, pa najprije prestanite dijeliti. Možete i pisati na zsombor.rajki@gmail.com kako bi se poveznica uklonila.</p>
+
 <h2>Vide li treće strane podatke koje Aplikacija prikuplja i/ili imaju li im pristup?</h2>
 <p>Osim ture koju odlučite podijeliti, Pružatelj usluge ne dijeli vaše podatke, jer ih ne prima: jedini zahtjevi koji dolaze do Pružatelja usluge oni su na koje odgovara njegov poslužitelj pločica, za kvadrate karte i za njegove kopije podataka OpenStreetMapa, opisani pod <em>Pločice karte</em> i u nastavku. Neke značajke ipak zahtijevaju da Aplikacija s vašeg uređaja izravno kontaktira usluge trećih strana, a ti zahtjevi nužno otkrivaju nešto o području koje gledate &ndash; i, kad pretražujete, riječi koje ste upisali. Osim kod podijeljene ture, ne šalje se nikakav račun, ime ni identifikator.</p>
 <ul>
@@ -156,7 +170,7 @@
 <h2>Izmjene</h2>
 <p>Pružatelj usluge može povremeno ažurirati ova Pravila privatnosti. O bitnim izmjenama Pružatelj usluge obavijestit će vas objavom ažuriranih Pravila privatnosti s datumom stupanja na snagu. Ondje gdje to zakon zahtijeva, Pružatelj usluge zatražit će vašu privolu za bitne izmjene prije nego što stupe na snagu.</p>
 <p>Prethodne verzije ovih Pravila privatnosti čuvaju se i dostupne su na zahtjev upućen Pružatelju usluge na zsombor.rajki@gmail.com.</p>
-<p>Ova pravila privatnosti na snazi su od <time datetime="2026-12-01">1. prosinca 2026.</time></p>
+<p>Ova pravila privatnosti na snazi su od <time datetime="2026-12-02">2. prosinca 2026.</time></p>
 
 <h2>Vaša privola</h2>
 <p>Ako dobrovoljno pružite podatke Pružatelju usluge, a obrada se temelji na privoli, tu privolu možete u bilo kojem trenutku povući, što ne utječe na obradu provedenu prije povlačenja.</p>
