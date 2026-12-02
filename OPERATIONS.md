@@ -77,8 +77,11 @@ list is read again after every change (*A new field arrives indexed* in
 before a build that writes them reaches production:
 
 - `CD_HikeShareLink`, the mirrored rows that name a hike's links
-  (`MirroredCloudKitSchema.recordTypes`). A development build creates it at
-  its first share, which is the shape to promote.
+  (`MirroredCloudKitSchema.recordTypes`): `CD_createdAt TIMESTAMP`,
+  `CD_digest`, `CD_hikeID` and `CD_linkID` as `STRING QUERYABLE SEARCHABLE
+  SORTABLE`, `CD_isConfirmed INT64`, and SwiftData's `CD_entityName`, with
+  the grants of `CD_TrailPoint`. No relationship column: the rows join on
+  `CD_hikeID`.
 - The `HikeLink` type, in development before a debug build first shares,
   because a first save would create it with every index. It is added to
   the export as it is below. Its fields carry
@@ -107,22 +110,25 @@ CloudKit API token for the same environment, kept as the Worker's secret.
 
 ### CloudKit deployment state
 
-Checked 2026-12-02. Development and production both export
+Checked 2026-12-02. Development exports
+`md5 85c02434532b8c76e572d91624c8ec33`, and production
 `md5 c57516a39b2a643a4f1455aa07b0942f`. Both have the `HikeLink` type, with
 no index and its four grants, imported into development by `cktool` and
-promoted that day, and neither has `CD_HikeShareLink` yet (*The links'
-record type*). Both also carry `CD_shareLinks` on `CD_Hike`, promoted the
-same day for an earlier shape of the links, which nothing writes and a
-production field cannot be deleted.
+promoted that day. Development is ahead by exactly `CD_HikeShareLink`
+(*The links' record type*), declared by hand and imported by `cktool` that
+day, not yet saved by a build or promoted. Both also carry `CD_shareLinks`
+on `CD_Hike`, promoted the same day for an earlier shape of the links,
+which nothing writes and a production field cannot be deleted.
 Both have the two trail-square record
 types, `CuratedTrailCell` and `CuratedTrailManifest`, neither with an index.
 Both hold the same build of all four sets of squares, from OpenStreetMap as of
 2026-11-17 23:00 UTC, each marked as the whole world under its own manifest
 (checked 2026-11-18): `trails1_manifest`, `routes1_manifest`,
 `places1_manifest` and `graph1_manifest`. Builds v1.5-1 to v1.7-1 read them,
-and nothing later does (*The public database's copies of the squares*). Both
-have a column for every attribute in `MirroredCloudKitSchema.recordTypes`
-but those of `HikeShareLink`.
+and nothing later does (*The public database's copies of the squares*).
+Development has a column for every attribute in
+`MirroredCloudKitSchema.recordTypes`, and production every one but those of
+`HikeShareLink`.
 The only live columns the contract does not name are SwiftData's own
 `CD_entityName`, the to-one reference columns that the contract lists as
 relationships, and the `CD_route_ckAsset`, `CD_rawRoute_ckAsset` and
