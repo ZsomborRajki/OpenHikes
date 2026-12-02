@@ -86,7 +86,9 @@ nonisolated extension VectorTilePainter {
     /// that run along them, and its areas out of the lakes, each in a layer
     /// of its own so that nothing under the water goes with them, nor a
     /// river a seasonal stream crosses.
-    func paintWater() {
+    /// - Parameter culverts: whether the stretches in culverts are drawn:
+    ///   not into ``VectorTileGroundCover``, where a tunnel covers nothing.
+    func paintWater(culverts drawsCulverts: Bool = true) {
         let seasonal = features(in: VectorTileRasterizer.intermittentLayer, type: .line)
         let seasonalStretches = stretches(
             along: seasonal,
@@ -132,7 +134,7 @@ nonisolated extension VectorTilePainter {
         strokeWaterways(perennial, glow: false)
         // The tunnels after the open water, as Carto orders them, so the
         // pale line covers where the open stretch beside one ends.
-        for tunnel in tunnels {
+        for tunnel in tunnels where drawsCulverts {
             strokePixels(tunnel.path, VectorTileStyle.waterTunnelFill, width: tunnel.outer, as: .fill)
             strokePixels(
                 tunnel.path,

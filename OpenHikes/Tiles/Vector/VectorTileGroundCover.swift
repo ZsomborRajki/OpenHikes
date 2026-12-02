@@ -3,20 +3,28 @@
 //  OpenHikes
 //
 //  Where a drawn tile's ground is no longer seen: under the water, what
-//  stands in it, the buildings, and the roads, railways and paths. A height
-//  written along a line of the relief stands on the ground the line is
-//  drawn on (``VectorTileContourFigures``), and one set down on a road, or
-//  afloat on a lake over a line the water hides, reads as the road's or
-//  the lake's.
+//  stands in it, the buildings, the roads, railways and paths, and every
+//  line and mark drawn over the ground: cliffs and ridges, fences, walls
+//  and hedges, power lines, borders and trees. A height written along a
+//  line of the relief stands on the ground the line is drawn on
+//  (``VectorTileContourFigures``), and one set down on a road, or afloat on
+//  a lake over a line the water hides, reads as the road's or the lake's,
+//  while its halo rubs out a stretch of a cliff's teeth or a fence.
 //
-//  The painter draws the water and the buildings once more, into a picture
-//  that keeps only how much of each pixel they cover, so whatever the
-//  style draws a river or a house as is what the figure keeps off. The
-//  ways are drawn into it solid, each as wide as the style draws it at the
-//  zoom (``VectorTilePainter/paintWayCover()``), because their own strokes
-//  are no measure of where they are: a path is drawn broken and
-//  see-through, and a tunnel, drawn faint as ground with a way under it,
-//  is drawn with a solid casing. A tunnel covers nothing.
+//  An area is ground, whatever the style tints or patterns it with, the
+//  band along a park's or a military area's edge included: a figure may
+//  stand in a wood as on a meadow.
+//
+//  The painter draws the water, the buildings and the lines and marks over
+//  the ground once more, into a picture that keeps only how much of each
+//  pixel they cover, so whatever the style draws a river or a cliff as is
+//  what the figure keeps off. The ways are drawn into it solid, each as
+//  wide as the style draws it at the zoom
+//  (``VectorTilePainter/paintWayCover()``), because their own strokes are
+//  no measure of where they are: a path is drawn broken and see-through,
+//  and a tunnel, drawn faint as ground with a way under it, is drawn with
+//  a solid casing. No tunnel covers anything, a stream's culvert
+//  included.
 //
 //  A pixel any of which is covered is covered: a bridleway at zoom 13 is
 //  drawn less than a pixel of the picture wide, and along the edge between
@@ -82,10 +90,15 @@ nonisolated extension VectorTilePainter {
             points: points,
             palette: palette
         )
-        painter.paintWater()
+        painter.paintWater(culverts: false)
         painter.paintWaterStructures()
+        painter.paintBarriers()
         painter.paintBuildings()
+        painter.paintCliffs()
         painter.paintWayCover()
+        painter.paintBoundaries()
+        painter.paintPowerLines()
+        painter.paintTrees()
         guard let data = mask.data else { return nil }
         let bytes = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: side * side)
         return VectorTileGroundCover(side: side, coverage: Array(bytes))

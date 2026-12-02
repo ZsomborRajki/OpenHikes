@@ -99,8 +99,9 @@ nonisolated enum ReliefContours {
     struct Lines {
         let plain: CGPath
         let index: CGPath
-        /// Every line the paths hold, the lowest first, and those of one
-        /// height from the north-west.
+        /// Every line the paths hold, the lowest first, and of those of
+        /// one height the open ones and then the closed ones, each from
+        /// the north-west.
         let runs: [Run]
     }
 
