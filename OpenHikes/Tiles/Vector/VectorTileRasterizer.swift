@@ -225,7 +225,7 @@ nonisolated struct VectorTilePainter {
         }
     }
 
-    private func paintBoundaries() {
+    func paintBoundaries() {
         for (feature, geometry) in features(in: "boundaries", type: .line) {
             guard let kind = feature.string("kind"),
                   let line = VectorTileStyle.boundary(kind: kind, disputed: feature.flag("disputed"))
@@ -237,7 +237,7 @@ nonisolated struct VectorTilePainter {
     /// Power lines over the roads they cross, where Carto draws them, and
     /// then the towers and poles they hang from: a gray square each, a
     /// tower's with Carto's white eye.
-    private func paintPowerLines() {
+    func paintPowerLines() {
         for (feature, geometry) in features(in: VectorTileRasterizer.powerLayer, type: .line) {
             stroke(geometry.path(of: feature), VectorTileStyle.powerLine(kind: feature.string("kind")), cap: .butt)
         }

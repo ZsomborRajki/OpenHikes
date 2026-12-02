@@ -12,6 +12,7 @@
 import CoreGraphics
 import Foundation
 @testable import OpenHikes
+import RealModule
 import Testing
 
 @Suite("Vector tile contour drawing")
@@ -130,9 +131,12 @@ struct VectorTileContourDrawingTests {
     }
 
     /// A way through the middle of the tile, from beyond its left edge to
-    /// beyond its right.
-    private static func way(_ properties: [String: VectorTileFixture.Value]) -> VectorTileFixture.Layer {
-        .init(name: "roads", features: [
+    /// beyond its right: a road unless said.
+    private static func way(
+        _ properties: [String: VectorTileFixture.Value],
+        in layer: String = "roads"
+    ) -> VectorTileFixture.Layer {
+        .init(name: layer, features: [
             .init(
                 type: .line,
                 properties: properties,
@@ -171,8 +175,8 @@ struct VectorTileContourDrawingTests {
 
         // The lines run across, a heavier one every fifty metres: sixteen
         // or seventeen samples, four pixels each.
-        #expect(abs(figure.box.midX - mark.x) < 4)
-        #expect(abs(figure.box.midY - mark.y) < 40)
+        #expect(figure.box.midX.isApproximatelyEqual(to: mark.x, absoluteTolerance: 4))
+        #expect(figure.box.midY.isApproximatelyEqual(to: mark.y, absoluteTolerance: 40))
     }
 
     @Test("no height is written below zoom 13, where a tile is a whole valley")
@@ -285,6 +289,64 @@ struct VectorTileContourDrawingTests {
             #expect(!cover.covers(Self.acrossTheMiddle))
             #expect(cover.coverage.allSatisfy { $0 == 0 })
         }
+    }
+
+    @Test("a cliff, a ridge, a fence, a power line and a border cover the ground they are drawn over")
+    func linesOverTheGroundCoverIt() throws {
+        let lines = [
+            Self.way(["kind": .string("cliff")], in: VectorTileRasterizer.cliffsLayer),
+            Self.way(["kind": .string("ridge")], in: VectorTileRasterizer.ridgesLayer),
+            Self.way(["kind": .string("fence")], in: "barriers"),
+            Self.way(["kind": .string("line")], in: VectorTileRasterizer.powerLayer),
+            Self.way(["kind": .string("country")], in: "boundaries"),
+        ]
+
+        for line in lines {
+            let cover = try Self.cover(of: [Self.land, line])
+            #expect(cover.covers(Self.acrossTheMiddle), "\(line.name)")
+            #expect(!cover.covers(Self.aboveTheMiddle), "\(line.name)")
+        }
+    }
+
+    @Test("a tree covers the ground under its crown")
+    func treeCoversTheGround() throws {
+        let tree = VectorTileFixture.Layer(name: VectorTileRasterizer.treesLayer, features: [
+            .init(
+                type: .point,
+                properties: ["kind": .string("tree")],
+                geometry: VectorTileFixture.points([(Self.grid / 2, Self.grid / 2)])
+            ),
+        ])
+        let middle = CGFloat(Self.side) / 2
+
+        let cover = try Self.cover(of: [Self.land, tree])
+
+        #expect(cover.covers(CGRect(x: middle - 1, y: middle - 1, width: 2, height: 2)))
+        #expect(!cover.covers(Self.aboveTheMiddle))
+    }
+
+    /// A culvert is drawn as a tunnel is, pale, as ground with the stream
+    /// under it.
+    @Test("a river covers the ground it runs over, and not where it runs through a culvert")
+    func culvertCoversNothing() throws {
+        let river = Self.way(["kind": .string("river")], in: "water")
+        let culvert = VectorTileFixture.Layer(name: VectorTileRasterizer.culvertsLayer, features: [
+            .init(
+                type: .line,
+                properties: ["kind": .string("river")],
+                geometry: VectorTileFixture.line([
+                    (Self.grid * 3 / 8, Self.grid / 2), (Self.grid * 5 / 8, Self.grid / 2),
+                ])
+            ),
+        ])
+        let open = CGRect(x: 40, y: CGFloat(Self.side) / 2 - 2, width: 100, height: 4)
+        let piped = CGRect(x: 230, y: CGFloat(Self.side) / 2 - 2, width: 50, height: 4)
+
+        let cover = try Self.cover(of: [Self.land, river, culvert])
+
+        #expect(cover.covers(open))
+        #expect(!cover.covers(piped))
+        #expect(try Self.cover(of: [Self.land, river]).covers(piped), "where nothing pipes it")
     }
 
     @Test("water and a building cover the ground, and the ground and what grows on it cover nothing")

@@ -36,8 +36,8 @@
 //  bend more: it slides along its line (``reach``), and then the next
 //  nearest line is tried. It is placed after every name and icon of the
 //  tile and clear of them all, so no figure takes a name's room, and only
-//  on open ground (``VectorTileGroundCover``): never on a road, a house or
-//  water.
+//  on open ground (``VectorTileGroundCover``): never on a road, a house,
+//  water, a cliff or a fence.
 //
 
 import Algorithms
@@ -56,9 +56,12 @@ nonisolated enum VectorTileContourFigures {
     /// a 256-pixel tile.
     static let indexLead: CGFloat = 32
     /// How far from its mark a line may pass and still carry the tile's
-    /// figure, in the pixels of a 256-pixel tile: half a tile. A line
-    /// further off is left to the tiles it passes nearer, so two tiles
-    /// that meet at a corner do not each write a line's height beside it.
+    /// figure, in the pixels of a 256-pixel tile: half a tile, so a figure
+    /// stands about its own tile's middle and a line further off is left
+    /// to a tile it passes nearer. It keeps the figures of two tiles apart
+    /// only mostly: two marked tiles that meet at a corner, their marks
+    /// both scattered toward it, can each write the height of a line that
+    /// bends round between them.
     static let farthest: CGFloat = 128
     /// How far along its line a figure may slide from where the line
     /// passes nearest the mark, in the pixels of a 256-pixel tile.
@@ -212,14 +215,17 @@ nonisolated extension VectorTileContourFigures {
         /// everything that took room before it, and on open ground, with
         /// `unit` pixels for each pixel of the style's tile.
         /// - Parameter cover: what covers the tile's ground, asked for
-        ///   once, and only when a figure has found its room.
+        ///   once, and only when a figure has found its room. A tile whose
+        ///   cover could not be made carries no figure, because nothing
+        ///   can say the figure would not stand on a road or a lake, and
+        ///   the tile is kept as it is drawn.
         init(
             _ lines: [Line],
             target: VectorTileAddress,
             unit: CGFloat,
             room: inout VectorTilePoints.Room,
             fonts: inout LabelFonts,
-            cover: () -> VectorTileGroundCover? = { nil }
+            cover: () -> VectorTileGroundCover?
         ) {
             guard !lines.isEmpty, let mark = mark(of: target, in: room.bounds) else { return }
             let spacing = VectorTileLabelStyle.spacing * unit
@@ -230,7 +236,7 @@ nonisolated extension VectorTileContourFigures {
                     ground = cover()
                     isGroundRead = true
                 }
-                guard let ground else { return true }
+                guard let ground else { return false }
                 return !boxes.contains { ground.covers($0.insetBy(dx: -spacing, dy: -spacing)) }
             }
             let font = fonts.font(size: size.value(at: target.z) * unit, face: .regular)

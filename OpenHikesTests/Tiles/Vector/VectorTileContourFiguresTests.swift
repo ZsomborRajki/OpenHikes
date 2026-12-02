@@ -41,7 +41,7 @@ struct VectorTileContourFiguresTests {
         _ lines: [Figures.Line],
         on tile: VectorTileAddress = tile,
         taken: [CGRect] = [],
-        cover: () -> VectorTileGroundCover? = { nil }
+        cover: () -> VectorTileGroundCover? = { open }
     ) -> Figures.Layout {
         var room = VectorTilePoints.Room(bounds: frame, taken: taken)
         var fonts = LabelFonts(language: "en")
@@ -53,6 +53,9 @@ struct VectorTileContourFiguresTests {
         let first = try #require(layout.frames.first)
         return layout.frames.dropFirst().reduce(first) { $0.union($1) }
     }
+
+    /// Ground nothing covers.
+    private static let open = cover(rows: 0..<0)
 
     /// Ground covered between two rows of the picture, and open elsewhere.
     private static func cover(rows: Range<Int>) -> VectorTileGroundCover {
@@ -221,7 +224,10 @@ struct VectorTileContourFiguresTests {
         #expect(slid.placed == [near])
         let box = try Self.box(of: slid)
         #expect(!box.insetBy(dx: -2 * Self.unit, dy: -2 * Self.unit).intersects(name))
-        #expect(abs(box.midX - mark.x) <= Figures.reach * Self.unit + 1, "no further than it may slide")
+        #expect(
+            box.midX.isApproximatelyEqual(to: mark.x, absoluteTolerance: Figures.reach * Self.unit + 1),
+            "no further than it may slide"
+        )
         #expect(moved.placed == [far])
         #expect(crowded.placed.isEmpty)
     }
@@ -236,7 +242,8 @@ struct VectorTileContourFiguresTests {
             target: Self.tile,
             unit: Self.unit,
             room: &room,
-            fonts: &fonts
+            fonts: &fonts,
+            cover: { Self.open }
         )
 
         #expect(!layout.frames.isEmpty)
@@ -290,7 +297,7 @@ struct VectorTileContourFiguresTests {
         let place = try Self.box(of: Self.layout([begunElsewhere]))
         let cover = Self.cover(except: place.insetBy(dx: -2 * Self.unit - 1, dy: -2 * Self.unit - 1))
 
-        #expect(abs(place.midX - mark.x) < 1, "where the line passes the mark")
+        #expect(place.midX.isApproximatelyEqual(to: mark.x, absoluteTolerance: 1), "where the line passes the mark")
         #expect(Self.layout([begunElsewhere]) { cover }.placed == [begunElsewhere])
         let across = Self.layout([begunAtTheMark]) { cover }
         #expect(across.placed == [begunAtTheMark])
@@ -319,7 +326,7 @@ struct VectorTileContourFiguresTests {
             #expect(reopened.length.isApproximatelyEqual(to: measured.length, absoluteTolerance: 1e-9))
             #expect(found.x.isApproximatelyEqual(to: place.x, absoluteTolerance: 1e-9), "at \(along)")
             #expect(found.y.isApproximatelyEqual(to: place.y, absoluteTolerance: 1e-9), "at \(along)")
-            #expect(abs(opened.along - measured.length / 2) <= step, "at \(along)")
+            #expect(opened.along.isApproximatelyEqual(to: measured.length / 2, absoluteTolerance: step), "at \(along)")
         }
     }
 
@@ -334,7 +341,7 @@ struct VectorTileContourFiguresTests {
 
         #expect(Self.layout([near, far]) { road }.placed == [far])
         #expect(Self.layout([near, far]) { Self.cover(rows: 0..<0) }.placed == [near])
-        #expect(Self.layout([near, far]) { nil }.placed == [near], "a cover that could not be made hides nothing")
+        #expect(Self.layout([near, far]) { nil }.placed.isEmpty, "nor anywhere, where the cover could not be made")
     }
 
     /// The cover is a second drawing of the tile's water, buildings and
