@@ -214,16 +214,25 @@ struct VectorTileTerrainMapTests {
         #expect(database.requests.isEmpty)
     }
 
-    @Test("a server that fails draws nothing for the terrain map, and the raster template is not asked")
-    func noRasterBehindTheTerrainMap() async {
-        let (library, _) = ReliefFixture.library(holding: Self.hillside())
+    /// A square is a hundred kilobytes and nothing stops one once it is
+    /// asked for, so the heights are asked for only once there is a basemap
+    /// to draw them into: not for a tile the archive has nothing at, and
+    /// not while the tile server is failing.
+    @Test(
+        "a tile the server cannot give draws nothing for the terrain map, and asks for no heights or raster tile",
+        arguments: [503, 404, 204]
+    )
+    func noHeightsForATileThatIsNotDrawn(status: Int) async {
+        let (library, database) = ReliefFixture.library(holding: Self.hillside())
         let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         let host = vectorHost
-        StubTileProtocol.respond { url in url.host() == host ? .status(503) : .tile() }
+        StubTileProtocol.respond { url in url.host() == host ? .status(status) : .tile() }
 
         #expect(await stub.cache.loadTile(forKey: Self.key(Self.terrain), url: rasterURL) == nil)
         #expect(StubTileProtocol.requests.allSatisfy { $0.url?.host() == host })
         #expect(!stub.isBrowsed(Self.key(Self.terrain)))
+        // The heights were never begun, so there is no request to wait out.
+        #expect(database.requests.isEmpty, "no square was asked for")
     }
 }

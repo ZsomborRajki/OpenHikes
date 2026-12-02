@@ -70,11 +70,20 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
     /// anybody could read anyway.
     static let maximumSquaresPerRequest = 64
 
-    /// How many squares are kept: four of the longest answers, some 35 MB of
+    /// How many squares are kept: eight of the longest answers, some 70 MB of
     /// files at the Alps' hundred kilobytes and a third more once each is a
-    /// file here. In `Caches`, where the system takes the lot back when it
-    /// wants the room.
-    static let maximumFiles = 256
+    /// file here, and a quarter of that on a plain. In `Caches`, where the
+    /// system takes the lot back when it wants the room.
+    ///
+    /// Twice what a line's heights alone were given, because the folder has
+    /// a second reader: the map that shades its relief (``ReliefSquares``)
+    /// reads through a library of its own into the same folder, on purpose,
+    /// so a square fetched to shade a valley is there for the trail drawn in
+    /// it. A screen of that map is a handful of squares and an afternoon's
+    /// panning a few hundred, and at the old figure they pushed out the
+    /// squares a line had kept. Every library on the folder prunes it to
+    /// this one figure.
+    static let maximumFiles = 512
 
     /// How long one square's request may go quiet, and how long one answer
     /// may take in all: the day hikes' quiet, and twice their whole, since a

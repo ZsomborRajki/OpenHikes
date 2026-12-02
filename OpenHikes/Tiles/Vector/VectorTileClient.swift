@@ -216,10 +216,6 @@ nonisolated final class VectorTileClient: Sendable {
         if basemap.mayBeATile, let archive = source.extras?.archiveURL, let url = source.extrasURL(of: dataTile) {
             extras = (url, lookUp(url, in: archive))
         }
-        // The heights too, where the provider shades its relief: read while
-        // the tiles are on their way, and waited on only once there is a
-        // basemap to draw them into.
-        let heights = basemap.mayBeATile ? heights(under: target, providerID: named.providerID) : nil
         switch await Self.result(of: basemap) {
         case let .tile(bytes):
             // Read before the extras are waited on: an unreadable basemap
@@ -231,6 +227,13 @@ nonisolated final class VectorTileClient: Sendable {
                 forget(served)
                 return .fallBack
             }
+            // The heights, where the provider shades its relief: asked for
+            // only now that there is a basemap to draw them into, and read
+            // while the extras are waited on. Nothing stops a square once it
+            // is asked for, and each is a hundred kilobytes, so a tile the
+            // archive has nothing at, or a server that is failing, is not to
+            // cost any.
+            let heights = heights(under: target, providerID: named.providerID)
             // Whatever became of the extras, the basemap is drawn.
             let added = await extrasTile(extras)
             if added.isRetired, await archives.moved(from: source, for: named.providerID) {
