@@ -86,6 +86,8 @@ nonisolated enum VectorTileRasterizer {
     ///   - height: a summit's height in meters as the reader reads one.
     ///   - points: what the points are drawn with.
     ///   - palette: the colors it is drawn in: Carto's own, or the dark map's.
+    ///   - relief: the heights of `target`'s ground and how they are lit, for
+    ///     a map that shades its relief.
     static func png(
         of tile: MapboxVectorTile,
         from source: VectorTileAddress,
@@ -93,7 +95,8 @@ nonisolated enum VectorTileRasterizer {
         language: String,
         height: @escaping (Double) -> String,
         points: VectorTilePointSet = .standard,
-        palette: VectorTilePalette = .carto
+        palette: VectorTilePalette = .carto,
+        relief: VectorTileRelief? = nil
     ) -> Data? {
         let image = image(
             of: tile,
@@ -102,7 +105,8 @@ nonisolated enum VectorTileRasterizer {
             language: language,
             height: height,
             points: points,
-            palette: palette
+            palette: palette,
+            relief: relief
         )
         guard let image else { return nil }
         let data = CFDataCreateMutable(nil, 0)
@@ -121,7 +125,8 @@ nonisolated enum VectorTileRasterizer {
         language: String,
         height: @escaping (Double) -> String,
         points: VectorTilePointSet = .standard,
-        palette: VectorTilePalette = .carto
+        palette: VectorTilePalette = .carto,
+        relief: VectorTileRelief? = nil
     ) -> CGImage? {
         guard target.z >= source.z,
               let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -147,7 +152,8 @@ nonisolated enum VectorTileRasterizer {
             language: language,
             height: height,
             points: points,
-            palette: palette
+            palette: palette,
+            relief: relief
         )
         .paint()
         return context.makeImage()
@@ -168,6 +174,9 @@ nonisolated struct VectorTilePainter {
     /// What each of the style's colors is on this picture. Every color goes
     /// through it on its way to the context, by what it is put down as.
     let palette: VectorTilePalette
+    /// The heights of the tile's ground and how they are lit, on a map that
+    /// shades its relief (`VectorTilePainter+Relief.swift`).
+    var relief: VectorTileRelief?
     /// Pixels per pixel of a 256-pixel tile, the unit the style's widths are in.
     let unit = CGFloat(VectorTileRasterizer.pixelSize) / VectorTileRasterizer.styleTileSize
 
@@ -184,6 +193,7 @@ nonisolated struct VectorTilePainter {
         context.fill(bounds)
         paintGround()
         paintCutlines()
+        paintRelief()
         paintWater()
         paintAreaSymbols()
         paintWaterStructures()

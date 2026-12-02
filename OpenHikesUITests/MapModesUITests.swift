@@ -115,6 +115,57 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
+    /// OpenHikes Terrain is the third card, between the dark map and
+    /// Apple's, and free: choosing it opens no paywall, the summary is its
+    /// own, and the map behind credits the heights its relief is shaded
+    /// from beside OpenStreetMap.
+    ///
+    /// As with the dark map, a launch for UI tests reaches no tile server,
+    /// so neither the card nor the map draws a tile. What is held here is
+    /// the choice and the credit.
+    @MainActor
+    func testTheTerrainMapIsTheThirdCardAndFree() {
+        let app = launchApp()
+        openMapModes(in: app)
+        let dark = element("provider-row-osm_dark", in: app)
+        let terrain = element("provider-row-osm_terrain", in: app)
+        let apple = element("provider-row-apple_maps", in: app)
+        XCTAssertTrue(
+            terrain.waitForExistence(timeout: UITestTimeout.navigation),
+            "Map Modes should offer the terrain map"
+        )
+        XCTAssertEqual(terrain.label, "OpenHikes Terrain")
+        XCTAssertTrue(
+            dark.frame.maxX <= terrain.frame.minX && terrain.frame.maxX <= apple.frame.minX,
+            "the terrain map should stand between the dark map and Apple's — \(dark.frame), \(terrain.frame), "
+                + "\(apple.frame)"
+        )
+
+        terrain.tap()
+        XCTAssertTrue(waitUntilSelected(terrain), "a free map should become the selected one, with no paywall")
+        let summary = element("map-style-summary", in: app)
+        XCTAssertTrue(
+            waitUntil { summary.label.contains("shaded hills") },
+            "the summary under the row should be the terrain map's — \(summary.label)"
+        )
+
+        closeMapModes(in: app)
+        let credit = element("map-attribution", in: app)
+        XCTAssertTrue(
+            credit.waitForExistence(timeout: UITestTimeout.navigation),
+            "the terrain map is drawn from OpenStreetMap's data, and credits it on the map"
+        )
+        XCTAssertTrue(
+            waitUntil { credit.label.contains("Copernicus") },
+            "the heights its relief is shaded from should be credited on the map — \(credit.label)"
+        )
+        openMapModes(in: app)
+        XCTAssertTrue(
+            element("provider-row-osm_terrain", in: app).isSelected,
+            "the choice should hold once the sheet has been closed and opened again"
+        )
+    }
+
     /// Without OpenHikes Pro the dark map's card opens the paywall, which
     /// lists it. It needs no API key, so unlike
     /// `testALockedMapOpensThePaywall` this holds in a build without

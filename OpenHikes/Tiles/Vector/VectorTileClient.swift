@@ -84,6 +84,9 @@ nonisolated final class VectorTileClient: Sendable {
     /// What each provider is drawn from, which the tile server's manifest
     /// moves.
     let archives: VectorTileArchives
+    /// Where the heights of a tile's ground are read, for the providers
+    /// that draw their relief, or `nil` for a client that draws none.
+    private let relief: ReliefSquares?
     private let session: URLSession
     private let language: String
     private let now: @Sendable () -> ContinuousClock.Instant
@@ -105,7 +108,8 @@ nonisolated final class VectorTileClient: Sendable {
         /// The tile, drawn, as PNG bytes.
         case png(Data)
         /// The tile drawn without the extras the server failed to give, or
-        /// gave unreadable: drawn, and not to be kept as the tile.
+        /// gave unreadable, or without the relief whose heights could not
+        /// be had: drawn, and not to be kept as the tile.
         case provisional(Data)
         /// Not drawn: the provider's raster template is asked instead.
         case fallBack
@@ -169,6 +173,7 @@ nonisolated final class VectorTileClient: Sendable {
     ///     drawn from.
     ///   - session: the cache's own, so the tile server is told who is asking
     ///     as every tile server is.
+    ///   - relief: where the heights of a tile's ground are read.
     ///   - now: the clock ``failurePause`` is measured on, injected for tests.
     ///
     /// The names are drawn in the archives' language, which is what the
@@ -176,9 +181,11 @@ nonisolated final class VectorTileClient: Sendable {
     init(
         archives: VectorTileArchives,
         session: URLSession,
+        relief: ReliefSquares? = nil,
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now }
     ) {
         self.archives = archives
+        self.relief = relief
         self.session = session
         language = archives.language
         self.now = now
@@ -209,6 +216,10 @@ nonisolated final class VectorTileClient: Sendable {
         if basemap.mayBeATile, let archive = source.extras?.archiveURL, let url = source.extrasURL(of: dataTile) {
             extras = (url, lookUp(url, in: archive))
         }
+        // The heights too, where the provider shades its relief: read while
+        // the tiles are on their way, and waited on only once there is a
+        // basemap to draw them into.
+        let heights = basemap.mayBeATile ? heights(under: target, providerID: named.providerID) : nil
         switch await Self.result(of: basemap) {
         case let .tile(bytes):
             // Read before the extras are waited on: an unreadable basemap
@@ -225,13 +236,12 @@ nonisolated final class VectorTileClient: Sendable {
             if added.isRetired, await archives.moved(from: source, for: named.providerID) {
                 return await drawing(forKey: key)
             }
-            return draw(
+            return await draw(
                 (tile, served),
                 extras: added,
+                heights: heights?.value,
                 from: dataTile,
-                as: target,
-                key: key,
-                providerID: named.providerID
+                as: Target(tile: target, key: key, providerID: named.providerID)
             )
         case .offline:
             return .offline
@@ -292,36 +302,65 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
+    /// The read of the heights under `target`, begun, for a provider that
+    /// draws its relief: `nil` for one that draws none, for a client with
+    /// nowhere to read them, and for a tile too wide to be shaded.
+    private func heights(
+        under target: VectorTileAddress,
+        providerID: String
+    ) -> Task<ReliefSquares.Answer, Never>? {
+        guard let relief, TileProvider.relief(forProviderID: providerID) != nil, ReliefSquares.shades(target)
+        else { return nil }
+        return Task { await relief.heights(under: target) }
+    }
+
+    /// The tile a drawing is of: its address, the key it is filed under and
+    /// the provider whose map it is.
+    private struct Target {
+        let tile: VectorTileAddress
+        let key: String
+        let providerID: String
+    }
+
     /// The basemap's tile, read from the bytes served, with the extras'
     /// merged into it, drawn as `target` by
-    /// ``VectorTileRasterizer/png(basemap:extras:from:drawing:language:providerID:)``.
+    /// ``VectorTileRasterizer/png(basemap:extras:from:drawing:language:providerID:heights:)``.
     /// Extras it could not read are forgotten: an HTML page served as a
     /// tile, say, which the server may not send twice. They leave the
-    /// drawing provisional.
+    /// drawing provisional, and so do heights that could not be had: the
+    /// tile is drawn without its relief, and not kept as the tile.
     private func draw(
         _ basemap: (tile: MapboxVectorTile, served: Served),
         extras: (served: Served?, isComplete: Bool, isRetired: Bool),
+        heights: ReliefSquares.Answer?,
         from dataTile: VectorTileAddress,
-        as target: VectorTileAddress,
-        key: String,
-        providerID: String
+        as target: Target
     ) -> Drawing {
+        var ground: ReliefHeights?
+        var hasItsRelief = true
+        switch heights {
+        case let .heights(read): ground = read
+        case .unavailable: hasItsRelief = false
+        case .unshaded, nil: break
+        }
         let drawn = VectorTileRasterizer.png(
             basemap: basemap.tile,
             extras: extras.served?.archiveBytes,
             from: dataTile,
-            drawing: target,
+            drawing: target.tile,
             language: language,
-            providerID: providerID
+            providerID: target.providerID,
+            heights: ground
         )
         if drawn.extrasUnreadable, let served = extras.served { forget(served) }
         #if DEBUG
         let size = drawn.png?.count ?? 0
         let url = basemap.served.url
+        let key = target.key
         Self.logger.debug("Drew tile \(key, privacy: .public) from \(url, privacy: .public) (\(size) bytes)")
         #endif
         guard let png = drawn.png else { return .fallBack }
-        return extras.isComplete && !drawn.extrasUnreadable ? .png(png) : .provisional(png)
+        return extras.isComplete && !drawn.extrasUnreadable && hasItsRelief ? .png(png) : .provisional(png)
     }
 
     /// Whether `archive` is being passed over after a failure.

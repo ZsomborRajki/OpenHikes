@@ -49,7 +49,10 @@ nonisolated final class TileCache: @unchecked Sendable {
         vectorArchives: VectorTileArchives.forThisLaunch(),
         // The downloaded countries, which the countries' model opens into
         // this. A suite's cache has none, as it has no vector source.
-        countryArchives: AppLaunchEnvironment.isRunningTests ? nil : .shared
+        countryArchives: AppLaunchEnvironment.isRunningTests ? nil : .shared,
+        // The heights a map that shades its relief is drawn with, which no
+        // suite reaches either.
+        relief: ReliefSquares.forThisLaunch()
     )
 
     static let logger = Logger(subsystem: "OpenHikes", category: "TileRequests")
@@ -310,6 +313,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     ///   - countryArchives: the downloaded countries those providers' tiles
     ///     are drawn from before any server is asked. `nil` — the default —
     ///     draws nothing from them.
+    ///   - relief: where the heights are read for the providers that shade
+    ///     their relief. `nil` — the default — draws them without it.
     ///   - durableByteLimitScale: shrinks every provider's durable ceiling by
     ///     this factor. `1` — the app — enforces the real figure the terms
     ///     set; a test passes something tiny so it can reach the ceiling with
@@ -323,6 +328,7 @@ nonisolated final class TileCache: @unchecked Sendable {
         mutationKeyLimit: Int = TileCache.mutationKeyVersionLimit,
         vectorArchives: VectorTileArchives? = nil,
         countryArchives: OfflineCountryArchives? = nil,
+        relief: ReliefSquares? = nil,
         durableByteLimitScale: Double = 1,
         readPower: @escaping @Sendable () -> PowerState = { .current }
     ) {
@@ -341,7 +347,7 @@ nonisolated final class TileCache: @unchecked Sendable {
 
         let config = Self.tileSessionConfiguration(from: sessionConfiguration)
         session = URLSession(configuration: config)
-        (vectorTiles, countryTiles) = Self.vectorDrawing(vectorArchives, session, countryArchives)
+        (vectorTiles, countryTiles) = Self.vectorDrawing(vectorArchives, session, countryArchives, relief: relief)
 
         memory.totalCostLimit = Self.memoryByteLimit
         // A secondary backstop, kept for the pathological case of very small
@@ -688,7 +694,11 @@ nonisolated extension TileCache {
             if let existing = tasks[key] { return existing }
             let task = Task { [weak self] () -> FetchedTile? in
                 guard let self else { return nil }
-                let fetched = await fetchTile(forKey: key, url: url)
+                // A downloaded country may hold the tile and have been
+                // waiting only for the heights its relief is drawn from: see
+                // `TileCache+VectorDrawing.swift`.
+                var fetched = await countryTileWithFetchedHeights(forKey: key)
+                if fetched == nil { fetched = await fetchTile(forKey: key, url: url) }
                 inFlightFetches.withLock { $0[key] = nil }
                 return fetched
             }

@@ -292,11 +292,28 @@ nonisolated final class OfflineCountryArchives: Sendable {
 nonisolated final class OfflineCountryDrawing: Sendable {
     private let sources: VectorTileArchives
     private let archives: OfflineCountryArchives
+    /// Where the heights of a tile's ground are read, for the providers
+    /// that draw their relief, or `nil` to draw none.
+    private let relief: ReliefSquares?
     private let language: String
 
-    init(sources: VectorTileArchives, archives: OfflineCountryArchives) {
+    /// What the countries make of a tile.
+    enum Answer: Sendable, Equatable {
+        /// The tile, drawn, as PNG bytes.
+        case png(Data)
+        /// The tile drawn without the relief its provider draws, because
+        /// the heights are not on this device and may not be fetched: shown,
+        /// and not kept as the tile.
+        case provisional(Data)
+        /// A country holds the tile, and the heights its relief is drawn
+        /// from are to be fetched first: ``fetched(forKey:)`` draws it.
+        case awaitsHeights
+    }
+
+    init(sources: VectorTileArchives, archives: OfflineCountryArchives, relief: ReliefSquares? = nil) {
         self.sources = sources
         self.archives = archives
+        self.relief = relief
         language = sources.language
     }
 
@@ -323,28 +340,78 @@ nonisolated final class OfflineCountryDrawing: Sendable {
         return archives.holds(VectorTileAddress(z: named.z, x: named.x, y: named.y), deepest: source.maximumZ)
     }
 
-    /// The tile `key` names, drawn out of a downloaded country as PNG bytes,
-    /// or `nil` when the provider draws no vector tiles, no country holds the
-    /// tile, or it could not be drawn.
-    func png(forKey key: String) -> Data? {
+    /// The tile `key` names, drawn out of a downloaded country, or `nil`
+    /// when the provider draws no vector tiles, no country holds the tile,
+    /// or it could not be drawn.
+    ///
+    /// A provider that draws its relief is drawn with the heights this
+    /// device holds, which a country downloaded with its elevation always
+    /// are. Where it holds too few, the tile waits for them
+    /// (``Answer/awaitsHeights``) if `mayFetch`, and is otherwise drawn
+    /// without its relief and not kept: with no signal a country still
+    /// draws its map, and the relief comes with the heights.
+    func answer(forKey key: String, mayFetch: Bool) -> Answer? {
+        guard let held = held(forKey: key) else { return nil }
+        guard let relief, shadesRelief(of: held) else { return png(of: held, heights: nil).map(Answer.png) }
+        if let heights = relief.heldHeights(under: held.target) {
+            return png(of: held, heights: heights).map(Answer.png)
+        }
+        return mayFetch ? .awaitsHeights : png(of: held, heights: nil).map(Answer.provisional)
+    }
+
+    /// The tile `key` names, drawn out of a downloaded country once the
+    /// heights its relief is drawn from have been fetched; without it, and
+    /// not to be kept, where they could not be. `nil` for a tile no country
+    /// holds and for a provider that draws no relief, which
+    /// ``answer(forKey:mayFetch:)`` has already drawn.
+    @concurrent
+    func fetched(forKey key: String) async -> Answer? {
+        guard let relief,
+              let providerID = TileCacheKey.named(key)?.providerID,
+              TileProvider.relief(forProviderID: providerID) != nil,
+              let held = held(forKey: key),
+              shadesRelief(of: held)
+        else { return nil }
+        switch await relief.heights(under: held.target) {
+        case let .heights(heights): return png(of: held, heights: heights).map(Answer.png)
+        case .unshaded: return png(of: held, heights: nil).map(Answer.png)
+        case .unavailable: return png(of: held, heights: nil).map(Answer.provisional)
+        }
+    }
+
+    /// A tile a country holds: what it is drawn as, and from.
+    private struct Held {
+        let providerID: String
+        let target: VectorTileAddress
+        let found: OfflineCountryArchives.Found
+    }
+
+    private func held(forKey key: String) -> Held? {
         guard !archives.isEmpty,
               let named = TileCacheKey.named(key),
               let source = sources.source(for: named.providerID)
         else { return nil }
         let target = VectorTileAddress(z: named.z, x: named.x, y: named.y)
-        guard let found = archives.tile(
-            for: target,
-            deepest: source.maximumZ,
-            extrasFrom: source.extras?.minimumZ
-        ) else { return nil }
+        return archives.tile(for: target, deepest: source.maximumZ, extrasFrom: source.extras?.minimumZ)
+            .map { Held(providerID: named.providerID, target: target, found: $0) }
+    }
+
+    /// Whether `held` is a tile its provider shades the relief of.
+    private func shadesRelief(of held: Held) -> Bool {
+        TileProvider.relief(forProviderID: held.providerID) != nil && ReliefSquares.shades(held.target)
+    }
+
+    private func png(of held: Held, heights: ReliefHeights?) -> Data? {
+        let found = held.found
         let origin = "country tile \(found.dataTile.z)/\(found.dataTile.x)/\(found.dataTile.y)"
         return VectorTileRasterizer.png(
             basemap: .init(data: found.basemap, origin: origin),
             extras: found.extras.map { .init(data: $0, origin: origin) },
             from: found.dataTile,
-            drawing: target,
+            drawing: held.target,
             language: language,
-            providerID: named.providerID
+            providerID: held.providerID,
+            heights: heights
         ).png
     }
 }

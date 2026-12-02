@@ -43,16 +43,16 @@ struct PreviewAttributionTests {
         #expect(leading.map(\.compactTitle) == drawn.credits.map(\.compactTitle))
     }
 
-    /// Five raster maps and the routes' pictures credit OpenStreetMap
+    /// Six raster maps and the routes' pictures credit OpenStreetMap
     /// between them, and both Apple entries credit Apple; named once each,
-    /// with the landcover OpenStreetMap's own map draws, the line is the
-    /// seven parties.
+    /// with the landcover OpenStreetMap's own map draws and the heights the
+    /// terrain map's card is shaded from, the line is the eight parties.
     @Test("over OpenStreetMap, each party is named once")
     func eachPartyOnce() {
         let footer = Self.footer(selected: .openStreetMap)
         #expect(footer.credits.map(\.title) == [
-            "OpenStreetMap contributors", "ESA WorldCover", "Apple", "Stadia Maps", "OpenMapTiles", "Stamen Design",
-            "Thunderforest",
+            "OpenStreetMap contributors", "ESA WorldCover", "Copernicus DEM", "Apple", "Stadia Maps", "OpenMapTiles",
+            "Stamen Design", "Thunderforest",
         ])
     }
 

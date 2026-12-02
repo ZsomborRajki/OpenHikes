@@ -330,6 +330,8 @@ nonisolated final class TileSandbox: Sendable {
     ///     ceilings so a quota test can reach one with a handful of tiles.
     ///   - countryArchives: the downloaded countries the vector providers'
     ///     tiles are drawn from before any server. None by default.
+    ///   - relief: where the heights are read for the providers that shade
+    ///     their relief. None by default, which draws them without it.
     init(
         reachable: Bool = true,
         sessionConfiguration: URLSessionConfiguration? = nil,
@@ -338,7 +340,8 @@ nonisolated final class TileSandbox: Sendable {
         vectorArchives: VectorTileArchives? = nil,
         power: PowerState = PowerState(),
         durableByteLimitScale: Double = 1,
-        countryArchives: OfflineCountryArchives? = nil
+        countryArchives: OfflineCountryArchives? = nil,
+        relief: ReliefSquares? = nil
     ) {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("tilesandbox-\(UUID().uuidString)", isDirectory: true)
@@ -350,6 +353,7 @@ nonisolated final class TileSandbox: Sendable {
             vectorArchives: vectorArchives
                 ?? (vectorSources.isEmpty ? nil : VectorTileArchives(sources: vectorSources)),
             countryArchives: countryArchives,
+            relief: relief,
             durableByteLimitScale: durableByteLimitScale
         ) { power }
         store = AutoSaveTileStore(tileCache: cache)

@@ -228,6 +228,18 @@ nonisolated extension TileAttribution.Credit {
         url: URL(string: "https://creativecommons.org/licenses/by/4.0/")!
     )
 
+    /// The heights a map's relief is shaded from are the Copernicus DEM's,
+    /// whose licence asks for a notice wherever the data is given on, worded
+    /// as its own (``ElevationCredit/notice``). The line on the map has room
+    /// for a name, linked to the product's page; *About* has the notice
+    /// whole.
+    static let copernicus = Self(
+        title: ElevationCredit.sourceName,
+        prefix: "©",
+        url: ElevationCredit.productPage,
+        compactTitle: "Copernicus"
+    )
+
     // swiftlint:enable force_unwrapping
 
     static let apple = Self(title: "Apple", prefix: "Map data ©", url: nil)

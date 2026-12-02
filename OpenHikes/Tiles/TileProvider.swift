@@ -82,6 +82,10 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     /// here: the data is fetched and kept once, and each draws its own
     /// pictures of it under its own id.
     var vectorPalette: VectorTilePalette = .carto
+    /// How a provider with a ``vectorSource`` draws the relief of its
+    /// ground, from the elevation squares (`ReliefSquares`), or `nil` for a
+    /// map that draws none.
+    var relief: VectorTileRelief.Style?
 
     /// Whether this entry draws MapKit's own base map instead of raster tiles.
     var usesSystemBaseMap: Bool { systemStyle != nil }
@@ -275,6 +279,47 @@ nonisolated extension TileProvider {
         vectorPalette: .dark
     )
 
+    /// The OpenHikes map with its relief: the same vector tiles, off the
+    /// tile server or out of a downloaded country, with the light and
+    /// shadow of the ground drawn into them and the lines of equal height
+    /// over that, both worked out on the device from the elevation squares
+    /// (`ReliefShading`, `ReliefContours`), in a palette whose ground is
+    /// pale enough to show them (``VectorTilePalette/terrain``).
+    ///
+    /// The map to tilt: MapKit drapes a tile over its terrain and lights
+    /// nothing on it (`MapCoordinator+TerrainUnderTiles.swift`), so a
+    /// mountain reads as one only where its shading is in the tile.
+    ///
+    /// Free, as the map it is a drawing of and the heights it is shaded
+    /// from are.
+    ///
+    /// An id of its own, and no raster tiles behind it, for the reasons
+    /// ``openHikesDark`` has both. Its heights are credited beside the map's
+    /// data, in the licensor's words wherever there is room for them
+    /// (`ElevationCredit`).
+    static let openHikesTerrain = TileProvider(
+        id: "osm_terrain",
+        name: String(
+            localized: "OpenHikes Terrain",
+            comment: "The name of a map style on Map Modes: the OpenHikes map, with shaded relief and contour lines"
+        ),
+        summary: String(localized: """
+            The OpenHikes map with shaded hills and contour lines. Countries you download are \
+            drawn on it too.
+            """),
+        urlTemplate: "https://tiles.openhikes.app/terrain/{z}/{x}/{y}.png",
+        maximumZ: osmMaximumZ,
+        attribution: TileAttribution([.openStreetMap, .esaWorldCover, .copernicus]),
+        supportsBulkDownload: false,
+        durableQuota: nil,
+        requiresPaidAccess: false,
+        apiKeyPlistKey: nil,
+        systemStyle: nil,
+        vectorSource: .openHikesPlanet,
+        vectorPalette: .terrain,
+        relief: .light
+    )
+
     /// MapKit's own base map: no raster tiles, and therefore no tile pipeline.
     ///
     /// Ahead of the commercial maps rather than last because it is the
@@ -414,8 +459,8 @@ nonisolated extension TileProvider {
 
     /// All selectable providers, in display order.
     static let all: [TileProvider] = [
-        openStreetMap, openHikesDark, appleMaps, appleSatellite, openStreetMapRaster, stadiaOutdoors,
-        stamenTerrain, thunderforestOutdoors,
+        openStreetMap, openHikesDark, openHikesTerrain, appleMaps, appleSatellite, openStreetMapRaster,
+        stadiaOutdoors, stamenTerrain, thunderforestOutdoors,
     ]
 
     /// The entries that actually fetch raster tiles — ``all`` minus both
@@ -446,6 +491,18 @@ nonisolated extension TileProvider {
     /// drawing asks with the id out of a tile's key.
     static func vectorPalette(forProviderID id: String) -> VectorTilePalette {
         ownPalettes[id] ?? .carto
+    }
+
+    /// How every provider that draws its relief draws it, by provider id.
+    private static let reliefStyles: [String: VectorTileRelief.Style] = Dictionary(
+        uniqueKeysWithValues: all.compactMap { provider in provider.relief.map { (provider.id, $0) } }
+    )
+
+    /// How the provider with `id` draws the relief of its ground, or `nil`
+    /// for one that draws none. What a drawing asks with the id out of a
+    /// tile's key.
+    static func relief(forProviderID id: String) -> VectorTileRelief.Style? {
+        reliefStyles[id]
     }
 
     /// Whether the tile `key` names may be asked of its provider's raster
