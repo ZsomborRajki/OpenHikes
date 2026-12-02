@@ -19,6 +19,12 @@
             "value" : "%1$@ · noch %2$@"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ ακόμη"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -107,6 +113,12 @@
             "value" : "%@ gewandert"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διανύθηκε %@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -187,6 +199,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ lang"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μήκος %@"
           }
         },
         "es" : {
@@ -271,6 +289,12 @@
             "value" : "%@ Prozent abgeschlossen"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ολοκληρώθηκε κατά %@ τοις εκατό"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -351,6 +375,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Prozent gewandert"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διανύθηκε το %@ τοις εκατό"
           }
         },
         "es" : {
@@ -435,6 +465,12 @@
             "value" : "noch %@"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ακόμη"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -515,6 +551,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@ · noch %3$@"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · %3$@ ακόμη"
           }
         },
         "en" : {
@@ -612,6 +654,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Pkt."
+                }
+              }
+            }
+          }
+        },
+        "el" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld σημ."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld σημ."
                 }
               }
             }
@@ -939,6 +999,12 @@
             "value" : "Aufstieg"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ανάβαση"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1019,6 +1085,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Durchschnittsgeschwindigkeit"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μέση ταχύτητα"
           }
         },
         "es" : {
@@ -1104,6 +1176,12 @@
             "value" : "Abbrechen"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ακύρωση"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1186,6 +1264,12 @@
             "value" : "Abgeschlossen"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ολοκληρώθηκε"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1266,6 +1350,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Distanz"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Απόσταση"
           }
         },
         "es" : {
@@ -1351,6 +1441,12 @@
             "value" : "Fertig"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Τέλος"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1431,6 +1527,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verstrichen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διάρκεια"
           }
         },
         "es" : {
@@ -1515,6 +1617,12 @@
             "value" : "Höhe"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Υψόμετρο"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1595,6 +1703,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beendet"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ολοκληρώθηκε"
           }
         },
         "es" : {
@@ -1680,6 +1794,12 @@
             "value" : "Wanderung"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πεζοπορία"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1760,6 +1880,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wanderaufzeichnung"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εγγραφή πεζοπορίας"
           }
         },
         "es" : {
@@ -1844,6 +1970,12 @@
             "value" : "Gewandert"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διανύθηκε"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1924,6 +2056,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Länge"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μήκος"
           }
         },
         "es" : {
@@ -2008,6 +2146,12 @@
             "value" : "Abseits des Weges"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εκτός μονοπατιού"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2085,6 +2229,12 @@
     "OpenHikes" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "el" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -2172,6 +2322,12 @@
             "value" : "OpenHikes konnte das nicht ausführen."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes δεν μπόρεσε να το κάνει αυτό."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2255,6 +2411,12 @@
             "value" : "OpenHikes braucht deinen Standort, bevor es eine Wanderung aufzeichnen kann."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρειάζεται την τοποθεσία σας για να μπορέσει να καταγράψει μια πεζοπορία."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2335,6 +2497,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausieren"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Παύση"
           }
         },
         "es" : {
@@ -2420,6 +2588,12 @@
             "value" : "Wanderung pausieren"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Παύση πεζοπορίας"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2502,6 +2676,12 @@
             "value" : "Pausiert"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σε παύση"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2582,6 +2762,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausiert · "
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σε παύση · "
           }
         },
         "es" : {
@@ -2667,6 +2853,12 @@
             "value" : "Pausiert die aufgezeichnete Wanderung über ihre Anzeige auf dem Sperrbildschirm."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Θέτει σε παύση την πεζοπορία που καταγράφεται, από το πλαίσιό της στην οθόνη κλειδώματος."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2748,6 +2940,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aufzeichnung"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εγγραφή"
           }
         },
         "es" : {
@@ -2832,6 +3030,12 @@
             "value" : "Wanderung wird aufgezeichnet"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εγγραφή πεζοπορίας σε εξέλιξη"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2912,6 +3116,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aufzeichnung pausiert"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εγγραφή σε παύση"
           }
         },
         "es" : {
@@ -2996,6 +3206,12 @@
             "value" : "Verbleibend"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Απομένουν"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3076,6 +3292,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fortsetzen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συνέχιση"
           }
         },
         "es" : {
@@ -3161,6 +3383,12 @@
             "value" : "Wanderung fortsetzen"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συνέχιση πεζοπορίας"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3242,6 +3470,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Setzt die pausierte Wanderung über ihre Anzeige auf dem Sperrbildschirm fort."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συνεχίζει την πεζοπορία σε παύση, από το πλαίσιό της στην οθόνη κλειδώματος."
           }
         },
         "es" : {
@@ -3326,6 +3560,12 @@
             "value" : "Wähle einen Weg"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε μονοπάτι"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3406,6 +3646,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle einen Weg in OpenHikes"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επιλέξτε μονοπάτι στο OpenHikes"
           }
         },
         "es" : {
@@ -3491,6 +3737,12 @@
             "value" : "Zeigt einen Weg deiner Wahl, deinen ausgewählten Weg oder eine Wanderung, die gerade aufgezeichnet wird."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δείχνει ένα μονοπάτι που επιλέγετε, το επιλεγμένο μονοπάτι σας ή μια πεζοπορία που καταγράφεται αυτήν τη στιγμή."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3571,6 +3823,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zeigt deinen ausgewählten Weg oder eine Wanderung, die gerade aufgezeichnet wird."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δείχνει το επιλεγμένο μονοπάτι σας ή μια πεζοπορία που καταγράφεται αυτήν τη στιγμή."
           }
         },
         "es" : {
@@ -3655,6 +3913,12 @@
             "value" : "Wanderung starten"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έναρξη πεζοπορίας"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3735,6 +3999,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Starte oder beende die Aufzeichnung einer Wanderung."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έναρξη ή διακοπή εγγραφής πεζοπορίας."
           }
         },
         "es" : {
@@ -3819,6 +4089,12 @@
             "value" : "Beenden"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διακοπή"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3899,6 +4175,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wanderung beenden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διακοπή πεζοπορίας"
           }
         },
         "es" : {
@@ -3983,6 +4265,12 @@
             "value" : "Diese Wanderung wird nicht mehr aufgezeichnet."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αυτή η πεζοπορία δεν καταγράφεται πλέον."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4063,6 +4351,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verbleibende Zeit"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Υπολειπόμενος χρόνος"
           }
         },
         "es" : {
@@ -4148,6 +4442,12 @@
             "value" : "Wanderaufzeichnung umschalten"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εναλλαγή εγγραφής πεζοπορίας"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4228,6 +4528,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trackpunkte"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σημεία ίχνους"
           }
         },
         "es" : {
@@ -4312,6 +4618,12 @@
             "value" : "Weg"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μονοπάτι"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4392,6 +4704,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weglänge"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μήκος μονοπατιού"
           }
         },
         "es" : {
@@ -4476,6 +4794,12 @@
             "value" : "Aktiviere „Genauer Standort“ in den Einstellungen, um fortzufahren."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ενεργοποιήστε την Ακριβή τοποθεσία στις Ρυθμίσεις για να συνεχίσετε."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4557,6 +4881,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ gewandert"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Διανύθηκε %@"
           }
         },
         "en" : {

@@ -10,6 +10,12 @@
             "value" : "Abbrechen"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ακύρωση"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -91,6 +97,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fertig"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Τέλος"
           }
         },
         "es" : {
@@ -176,6 +188,12 @@
             "value" : "Wanderung"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πεζοπορία"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -253,6 +271,12 @@
     "OpenHikes" : {
       "localizations" : {
         "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "el" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -341,6 +365,12 @@
             "value" : "OpenHikes braucht deinen Standort, bevor es eine Wanderung aufzeichnen kann."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρειάζεται την τοποθεσία σας για να μπορέσει να καταγράψει μια πεζοπορία."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -422,6 +452,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wanderung pausieren"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Παύση πεζοπορίας"
           }
         },
         "es" : {
@@ -506,6 +542,12 @@
             "value" : "Pausiert"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σε παύση"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -586,6 +628,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausiert, %@"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σε παύση, %@"
           }
         },
         "es" : {
@@ -671,6 +719,12 @@
             "value" : "Pausiert die aufgezeichnete Wanderung über ihre Anzeige auf dem Sperrbildschirm."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Θέτει σε παύση την πεζοπορία που καταγράφεται, από το πλαίσιό της στην οθόνη κλειδώματος."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -753,6 +807,12 @@
             "value" : "Aufzeichnung"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εγγραφή"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -833,6 +893,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aufzeichnung, %@"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εγγραφή, %@"
           }
         },
         "es" : {
@@ -918,6 +984,12 @@
             "value" : "Wanderung fortsetzen"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συνέχιση πεζοπορίας"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -999,6 +1071,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Setzt die pausierte Wanderung über ihre Anzeige auf dem Sperrbildschirm fort."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συνεχίζει την πεζοπορία σε παύση, από το πλαίσιό της στην οθόνη κλειδώματος."
           }
         },
         "es" : {
@@ -1084,6 +1162,12 @@
             "value" : "Zeigt einen Weg deiner Wahl, deinen ausgewählten Weg oder eine Wanderung, die gerade aufgezeichnet wird."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δείχνει ένα μονοπάτι που επιλέγετε, το επιλεγμένο μονοπάτι σας ή μια πεζοπορία που καταγράφεται αυτήν τη στιγμή."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1166,6 +1250,12 @@
             "value" : "Starte eine Aufzeichnung oder sieh dir die laufende an."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ξεκινήστε μια εγγραφή ή δείτε αυτήν που είναι σε εξέλιξη."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1246,6 +1336,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tippen, um eine Wanderung aufzuzeichnen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πατήστε για εγγραφή πεζοπορίας"
           }
         },
         "es" : {
@@ -1331,6 +1427,12 @@
             "value" : "Wanderaufzeichnung umschalten"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εναλλαγή εγγραφής πεζοπορίας"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1412,6 +1514,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weg"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μονοπάτι"
           }
         },
         "es" : {
