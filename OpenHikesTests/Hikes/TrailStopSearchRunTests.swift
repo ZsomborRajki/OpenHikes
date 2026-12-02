@@ -69,6 +69,23 @@ struct TrailStopSearchRunTests {
         #expect(run.target == nil)
         #expect(run.resolving == nil)
     }
+
+    /// Through MapKit's own `start()`, which is the one that resumed off the
+    /// main thread in 1.7.4, and the delivery edits the drawing.
+    @available(iOS 26.0, *)
+    @Test("A found stop is delivered on the main actor")
+    func foundStopIsDeliveredOnTheMainActor() async {
+        let place = MKMapItem(location: CLLocation(latitude: 47.63, longitude: 12.86), address: nil)
+        place.name = "Kehlsteinhaus"
+        let run = TrailStopSearchRun { _ in AnsweringLocalSearch(items: [place]) }
+        var deliveredOnMain: [Bool] = []
+
+        run.resolve(MKLocalSearchCompletion(), near: nil) { _ in deliveredOnMain.append(pthread_main_np() != 0) }
+        await settleDelegateHop(until: "the stop was delivered") { !deliveredOnMain.isEmpty }
+
+        #expect(deliveredOnMain == [true])
+        #expect(run.resolving == nil)
+    }
 }
 
 /// Every search a run made, in order, each counted once it has started.
@@ -99,6 +116,7 @@ nonisolated private final class HeldLocalSearch: LocalSearching, @unchecked Send
     var hasStarted: Bool { state.withLock(\.hasStarted) }
     var wasCancelled: Bool { state.withLock(\.wasCancelled) }
 
+    @concurrent
     func start() async throws -> MKLocalSearch.Response {
         try await withCheckedThrowingContinuation { continuation in
             let cancelledFirst = state.withLock { state in
