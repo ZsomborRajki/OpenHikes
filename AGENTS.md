@@ -967,9 +967,10 @@ is promoted, and stamps the version at build time: the tags, not
   - **A line's height is written last, and only on open ground**
     (`VectorTileContourFigures`): one figure to a tile of every other one,
     whole inside it, after every name and icon has its room. A layer newly
-    drawn over the ground joins `VectorTilePainter.groundCover()`, or a
-    figure can stand on it. The figure is the height the line was traced
-    at, in metres whatever the reader measures in.
+    drawn over the ground joins `VectorTilePainter.groundCover()`, and a
+    layer of ways `paintWayCover()`, or a figure can stand on it. The
+    figure is the height the line was traced at, in metres whatever the
+    reader measures in.
 - **The extras fill in what the basemap leaves out**
   (`VectorTileSource.Extras`): a second archive that
   `Scripts/vector-extras.sh` builds from the planet, with its layers named as

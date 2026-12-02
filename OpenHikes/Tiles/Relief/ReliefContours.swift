@@ -349,13 +349,13 @@ nonisolated private extension ReliefContours {
             }
             var closed: [Joined] = []
             for start in neighbors.keys where !visited.contains(start) {
-                let places = places(from: start, visited: &visited)
+                var places = places(from: start, visited: &visited)
                 guard places.count >= ReliefContours.shortestLoop,
                       let first = places.indices.min(by: { places[$0] < places[$1] }) else { continue }
                 // Round from the first side it crosses, wherever the
                 // dictionary began it.
-                let round = Array(places[first...] + places[..<first])
-                closed.append(Joined(places: Self.uphillOnLeft(round, isClosed: true), isClosed: true))
+                places.rotate(toStartAt: first)
+                closed.append(Joined(places: Self.uphillOnLeft(places, isClosed: true), isClosed: true))
             }
             return open + closed.sorted { lhs, rhs in
                 guard let left = lhs.places.first, let right = rhs.places.first else { return false }

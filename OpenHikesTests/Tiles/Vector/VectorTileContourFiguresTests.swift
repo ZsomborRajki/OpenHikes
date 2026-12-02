@@ -3,10 +3,11 @@
 //  OpenHikesTests
 //
 //  The heights written along a relief map's lines: which lines may carry
-//  one at which zoom, where a tile tries its figure, which line gets it,
-//  and what it gives way to. The lines are written straight onto a tile's
-//  picture, so a case states where each runs; the drawing of a whole tile
-//  with its figure is `VectorTileContourDrawingTests`.
+//  one at which zoom, which line gets a tile's figure, and what it gives
+//  way to. The lines are written straight onto a tile's picture, so a case
+//  states where each runs. Where a tile tries its figure is
+//  `VectorTileContourMarkTests`, and the drawing of a whole tile with its
+//  figure `VectorTileContourDrawingTests`.
 //
 
 import CoreGraphics
@@ -63,6 +64,19 @@ struct VectorTileContourFiguresTests {
         return VectorTileGroundCover(side: pixels, coverage: coverage)
     }
 
+    /// Ground covered everywhere but the pixels whose middles are inside
+    /// `open`.
+    private static func cover(except open: CGRect) -> VectorTileGroundCover {
+        let pixels = VectorTileRasterizer.pixelSize
+        var coverage = [UInt8](repeating: .max, count: pixels * pixels)
+        for row in 0..<pixels {
+            for column in 0..<pixels where open.contains(CGPoint(x: Double(column) + 0.5, y: Double(row) + 0.5)) {
+                coverage[row * pixels + column] = 0
+            }
+        }
+        return VectorTileGroundCover(side: pixels, coverage: coverage)
+    }
+
     // MARK: Which lines
 
     @Test("a height is written in whole metres, with no unit and nothing between its thousands")
@@ -105,51 +119,6 @@ struct VectorTileContourFiguresTests {
 
         let moved = [CGPoint(x: 12, y: 22), CGPoint(x: 16, y: 22), CGPoint(x: 16, y: 26)]
         #expect(lines.map(\.points) == [moved + [moved[0]], moved])
-    }
-
-    // MARK: The mark
-
-    @Test("every other tile has a mark, so no two tiles side by side each carry a figure")
-    func everyOtherTileIsMarked() {
-        for row in 0..<6 {
-            for column in 0..<6 {
-                let address = VectorTileAddress(z: 15, x: 17_780 + column, y: 11_500 + row)
-                let isMarked = Figures.mark(of: address, in: Self.frame) != nil
-                #expect(isMarked == (column + row).isMultiple(of: 2))
-            }
-        }
-    }
-
-    @Test("a tile's mark is about its middle, its own, and where it was at the last drawing")
-    func markIsScattered() throws {
-        let middle = Self.frame.insetBy(dx: Self.side / 4, dy: Self.side / 4)
-        var marks: Set<[Int]> = []
-        for row in 0..<8 {
-            for column in 0..<8 where (column + row).isMultiple(of: 2) {
-                let address = VectorTileAddress(z: 14, x: 8890 + column, y: 5750 + row)
-                let mark = try #require(Figures.mark(of: address, in: Self.frame))
-                #expect(middle.contains(mark))
-                #expect(Figures.mark(of: address, in: Self.frame) == mark)
-                marks.insert([Int(mark.x), Int(mark.y)])
-            }
-        }
-        #expect(marks.count == 32, "no two of them in one place")
-        // Across the middle, not gathered in a corner of it.
-        #expect(marks.contains { CGFloat($0[0]) < Self.side / 2 } && marks.contains { CGFloat($0[0]) > Self.side / 2 })
-        #expect(marks.contains { CGFloat($0[1]) < Self.side / 2 } && marks.contains { CGFloat($0[1]) > Self.side / 2 })
-    }
-
-    /// A `Hasher` is seeded anew at each launch, and a mark worked out with
-    /// one would move every figure of the map at every launch, off the
-    /// copies of the tiles beside it that the cache still holds.
-    @Test("the scatter is the same at every launch")
-    func scatterIsPinned() {
-        let scatter = Figures.scatter(of: VectorTileAddress(z: 16, x: 35_566, y: 23_004))
-        let beside = Figures.scatter(of: VectorTileAddress(z: 16, x: 35_567, y: 23_005))
-
-        #expect(scatter.across.isApproximatelyEqual(to: 0.354851842, absoluteTolerance: 1e-8))
-        #expect(scatter.down.isApproximatelyEqual(to: 0.022039413, absoluteTolerance: 1e-8))
-        #expect(beside.across != scatter.across && beside.down != scatter.down)
     }
 
     @Test("a line passes nearest a mark at the foot of the mark's perpendicular, or at an end")
@@ -295,6 +264,65 @@ struct VectorTileContourFiguresTests {
         #expect(hypot(box.midX - corner.x, box.midY - corner.y) <= Figures.reach * Self.unit)
     }
 
+    /// A closed line's first point is its last, so measured from there the
+    /// line has two ends in one place, however smoothly it runs on through
+    /// it, and a figure that stood across that place would run off one.
+    /// Room is left for the figure just where the line passes the mark, so
+    /// it stands there or nowhere.
+    @Test("a figure stands across the place a closed line begins and ends as anywhere else along it")
+    func figureStandsAcrossAClosedLinesStart() throws {
+        let mark = try #require(Figures.mark(of: Self.tile, in: Self.frame))
+        // A ring whose top runs straight through the mark.
+        let left = CGPoint(x: mark.x - 120, y: mark.y)
+        let right = CGPoint(x: mark.x + 120, y: mark.y)
+        let lowerRight = CGPoint(x: mark.x + 120, y: mark.y + 160)
+        let lowerLeft = CGPoint(x: mark.x - 120, y: mark.y + 160)
+        let begunElsewhere = Figures.Line(
+            figure: "800",
+            isIndex: true,
+            points: [lowerRight, lowerLeft, left, mark, right, lowerRight]
+        )
+        let begunAtTheMark = Figures.Line(
+            figure: "800",
+            isIndex: true,
+            points: [mark, right, lowerRight, lowerLeft, left, mark]
+        )
+        let place = try Self.box(of: Self.layout([begunElsewhere]))
+        let cover = Self.cover(except: place.insetBy(dx: -2 * Self.unit - 1, dy: -2 * Self.unit - 1))
+
+        #expect(abs(place.midX - mark.x) < 1, "where the line passes the mark")
+        #expect(Self.layout([begunElsewhere]) { cover }.placed == [begunElsewhere])
+        let across = Self.layout([begunAtTheMark]) { cover }
+        #expect(across.placed == [begunAtTheMark])
+        let box = try Self.box(of: across)
+        #expect(box.midX.isApproximatelyEqual(to: place.midX, absoluteTolerance: 0.01))
+        #expect(box.midY.isApproximatelyEqual(to: place.midY, absoluteTolerance: 0.01))
+    }
+
+    @Test("a closed line is begun again across from a place on it, which keeps its place and stands halfway round")
+    func closedLineIsBegunAcrossFromAPlace() throws {
+        // Thirty-six points ten degrees apart, the first again as the last.
+        let ring = (0...36).map { step in
+            let angle = Double(step % 36) * .pi / 18
+            return CGPoint(x: 100 + 50 * cos(angle), y: 100 + 50 * sin(angle))
+        }
+        let measured = MeasuredPath(ring)
+        let step = try #require(measured.distances.dropFirst().first)
+
+        for along in stride(from: 0, through: measured.length, by: measured.length / 7) {
+            let opened = Figures.opened(ring, opposite: along)
+            let reopened = MeasuredPath(opened.points)
+            let place = measured.point(at: along)
+            let found = reopened.point(at: opened.along)
+
+            #expect(opened.points.count == ring.count && opened.points.first == opened.points.last)
+            #expect(reopened.length.isApproximatelyEqual(to: measured.length, absoluteTolerance: 1e-9))
+            #expect(found.x.isApproximatelyEqual(to: place.x, absoluteTolerance: 1e-9), "at \(along)")
+            #expect(found.y.isApproximatelyEqual(to: place.y, absoluteTolerance: 1e-9), "at \(along)")
+            #expect(abs(opened.along - measured.length / 2) <= step, "at \(along)")
+        }
+    }
+
     // MARK: Open ground
 
     @Test("a figure stands on open ground: off a road that runs along its line, on the next line")
@@ -331,18 +359,19 @@ struct VectorTileContourFiguresTests {
         #expect(asked == 0)
     }
 
-    @Test("ground is covered where more than half a pixel is, and nowhere beyond the picture")
+    @Test("ground is covered wherever any of a pixel is, and nowhere beyond the picture")
     func coverReadsItsPixels() {
         let pixels = VectorTileRasterizer.pixelSize
         var coverage = [UInt8](repeating: 0, count: pixels * pixels)
         coverage[10 * pixels + 20] = 200
-        coverage[30 * pixels + 40] = 100
+        coverage[30 * pixels + 40] = 1
         let cover = VectorTileGroundCover(side: pixels, coverage: coverage)
 
         #expect(cover.covers(CGRect(x: 18, y: 8, width: 4, height: 4)))
         #expect(cover.covers(CGRect(x: 20.2, y: 10.2, width: 0.5, height: 0.5)), "any part of a covered pixel")
         #expect(!cover.covers(CGRect(x: 21, y: 8, width: 4, height: 4)))
-        #expect(!cover.covers(CGRect(x: 38, y: 28, width: 4, height: 4)), "a faint pixel is a tunnel or an edge")
+        #expect(cover.covers(CGRect(x: 38, y: 28, width: 4, height: 4)), "the edge of a path less than a pixel wide")
+        #expect(!cover.covers(CGRect(x: 41, y: 31, width: 4, height: 4)))
         #expect(!cover.covers(CGRect(x: -50, y: -50, width: 40, height: 40)))
         #expect(!cover.covers(CGRect(x: CGFloat(pixels) + 5, y: 5, width: 40, height: 40)))
         #expect(cover.covers(CGRect(x: -50, y: -50, width: 80, height: 80)), "cut to the picture, and read")

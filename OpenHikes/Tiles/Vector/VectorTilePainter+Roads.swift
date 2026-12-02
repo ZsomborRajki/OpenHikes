@@ -71,6 +71,51 @@ nonisolated extension VectorTilePainter {
         }
     }
 
+    /// What the tile's ways cover of its ground, for
+    /// ``VectorTileGroundCover``: each road, railway, path and road being
+    /// built on the ground or over it, solid and as wide as it is drawn at
+    /// this zoom, its casing or band included. Not the strokes
+    /// ``paintRoads()`` draws, which leave a path broken and see-through, a
+    /// bridleway at zoom 13 less than a pixel of the picture, and stroke a
+    /// tunnel's casing solid; and no tunnel, which is drawn faint, as ground
+    /// with a way under it, however many of them run over one another.
+    func paintWayCover() {
+        for road in styledRoads() where road.level != .tunnel {
+            let line = road.road.line(at: z)
+            let width = line.width.value(at: z)
+            guard width > 0 else { continue }
+            let casing = line.casing == nil ? 0 : max(VectorTileStyle.casingWidth.value(at: z), 0)
+            strokeCover(road.outline, width: width + 2 * casing)
+        }
+        for path in styledPaths() where path.level != .tunnel {
+            let isCased = path.level == .bridge && z >= VectorTileStyle.pathBridgeZ
+            let band = isCased || z >= VectorTileStyle.pathBandZ ? path.look.bandWidth : 0
+            strokeCover(path.outline, width: max(path.look.width, band, isCased ? path.look.bridgeCasingWidth : 0))
+        }
+        for (feature, geometry) in features(in: VectorTileRasterizer.constructionLayer, type: .line) {
+            guard let line = VectorTileStyle.construction(
+                kind: feature.string("kind"),
+                z: z,
+                service: feature.string("service")
+            )
+            else { continue }
+            strokeCover(geometry.path(of: feature), width: line.width.value(at: z))
+        }
+    }
+
+    /// `path` stroked solid, `width` pixels of a 256-pixel tile wide.
+    private func strokeCover(_ path: CGPath, width: CGFloat) {
+        guard width > 0 else { return }
+        context.saveGState()
+        context.addPath(path)
+        context.setStrokeColor(gray: 0, alpha: 1)
+        context.setLineWidth(width * unit)
+        context.setLineJoin(.round)
+        context.setLineCap(.round)
+        context.strokePath()
+        context.restoreGState()
+    }
+
     // MARK: Roads
 
     /// The basemap's roads, with the extras' service roads in place of its

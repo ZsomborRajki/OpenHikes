@@ -9,13 +9,21 @@
 //  afloat on a lake over a line the water hides, reads as the road's or
 //  the lake's.
 //
-//  The painter draws those layers once more, into a picture that keeps
-//  only how much of each pixel they cover, so whatever the style draws a
-//  road or a river as, however wide at whatever zoom, is what the figure
-//  keeps off: nothing here knows a width. A tunnel is drawn faint, as
-//  ground with a road under it, and covers nothing.
+//  The painter draws the water and the buildings once more, into a picture
+//  that keeps only how much of each pixel they cover, so whatever the
+//  style draws a river or a house as is what the figure keeps off. The
+//  ways are drawn into it solid, each as wide as the style draws it at the
+//  zoom (``VectorTilePainter/paintWayCover()``), because their own strokes
+//  are no measure of where they are: a path is drawn broken and
+//  see-through, and a tunnel, drawn faint as ground with a way under it,
+//  is drawn with a solid casing. A tunnel covers nothing.
+//
+//  A pixel any of which is covered is covered: a bridleway at zoom 13 is
+//  drawn less than a pixel of the picture wide, and along the edge between
+//  two rows of pixels covers less than half of either.
 //
 
+import Algorithms
 import CoreGraphics
 import Foundation
 
@@ -26,20 +34,15 @@ nonisolated struct VectorTileGroundCover: Sendable {
     /// picture's top.
     let coverage: [UInt8]
 
-    /// A pixel covered by more than this is not ground: over half, so the
-    /// soft edge of a line is not the line, nor a tunnel a road.
-    static let threshold: UInt8 = 127
-
     /// Whether anything covers the ground inside `frame`, in the picture's
-    /// pixels. Nothing does beyond the picture's edges.
+    /// pixels: any of any pixel it touches. Nothing does beyond the
+    /// picture's edges.
     func covers(_ frame: CGRect) -> Bool {
         guard let columns = pixels(from: frame.minX, to: frame.maxX),
               let rows = pixels(from: frame.minY, to: frame.maxY)
         else { return false }
         return coverage.withUnsafeBufferPointer { coverage in
-            rows.contains { row in
-                columns.contains { coverage[row * side + $0] > Self.threshold }
-            }
+            product(rows, columns).contains { row, column in coverage[row * side + column] > 0 }
         }
     }
 
@@ -82,7 +85,7 @@ nonisolated extension VectorTilePainter {
         painter.paintWater()
         painter.paintWaterStructures()
         painter.paintBuildings()
-        painter.paintRoads()
+        painter.paintWayCover()
         guard let data = mask.data else { return nil }
         let bytes = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: side * side)
         return VectorTileGroundCover(side: side, coverage: Array(bytes))
