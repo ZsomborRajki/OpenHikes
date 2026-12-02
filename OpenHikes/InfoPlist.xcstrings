@@ -22,6 +22,12 @@
             "value" : "GPX-Datei"
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αρχείο GPS Exchange"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
@@ -104,6 +110,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes verwendet die Kamera, damit du unterwegs Fotos deiner Wanderung aufnehmen kannst. Fotos werden bei dieser Wanderung aufbewahrt und an der Stelle des Weges verortet, die du ausgewählt hattest."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρησιμοποιεί την κάμερα για να μπορείτε να φωτογραφίζετε μια πεζοπορία ενώ βρίσκεστε σε αυτήν. Οι φωτογραφίες φυλάσσονται με εκείνη την πεζοπορία και καρφιτσώνονται στο σημείο του μονοπατιού που είχατε επιλέξει."
           }
         },
         "en" : {
@@ -196,6 +208,12 @@
             "value" : "OpenHikes verbindet sich mit Health, um deine abgeschlossenen Wanderungen als Trainings zu speichern, einschließlich Distanz und Route, wenn du „Wanderungen in Health speichern“ aktivierst. OpenHikes liest auf deinem iPhone nichts aus Health."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes συνδέεται με την Υγεία για να αποθηκεύει τις ολοκληρωμένες πεζοπορίες σας ως προπονήσεις, μαζί με την απόσταση και τη διαδρομή τους, όταν ενεργοποιείτε την «Αποθήκευση πεζοποριών στην Υγεία». Το OpenHikes δεν διαβάζει τίποτα από την Υγεία στο iPhone σας."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -284,6 +302,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes speichert deine abgeschlossenen Wanderungen als Wandertrainings in Health, mit Distanz und Route, wenn du „Wanderungen in Health speichern“ aktivierst. OpenHikes liest auf deinem iPhone nichts aus Health."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes αποθηκεύει τις ολοκληρωμένες πεζοπορίες σας στην Υγεία ως προπονήσεις πεζοπορίας, με την απόσταση και τη διαδρομή τους, όταν ενεργοποιείτε την «Αποθήκευση πεζοποριών στην Υγεία». Το OpenHikes δεν διαβάζει τίποτα από την Υγεία στο iPhone σας."
           }
         },
         "en" : {
@@ -376,6 +400,12 @@
             "value" : "OpenHikes verwendet den Standortzugriff „Immer“ nur, wenn du in den Einstellungen „Wegverfolgung im Hintergrund“ aktivierst, damit dein Home-Bildschirm-Widget und deine Live-Aktivität deinen Fortschritt entlang des Weges anzeigen, während die App nicht geöffnet ist."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρησιμοποιεί την τοποθεσία «Πάντα», μόνο όταν ενεργοποιείτε την Παρακολούθηση μονοπατιού στο παρασκήνιο στις Ρυθμίσεις, για να κρατά το widget της οθόνης Αφετηρίας και τη Ζωντανή δραστηριότητα ενήμερα για την πρόοδό σας στο μονοπάτι όσο η εφαρμογή δεν είναι ανοιχτή."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -464,6 +494,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes verwendet deinen Standort, um zu zeigen, wo du auf der Karte bist, um Wanderungen aufzuzeichnen, die du startest, und um dir mit eingeschalteten Abzweigungshinweisen an jeder Abzweigung eines Wegs, dem du folgst, zu sagen, wohin es geht."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρησιμοποιεί την τοποθεσία σας για να δείχνει πού βρίσκεστε στον χάρτη, να καταγράφει τις πεζοπορίες που επιλέγετε να ξεκινήσετε και, με ενεργές τις προειδοποιήσεις διασταυρώσεων, να λέει ποια κατεύθυνση να ακολουθήσετε σε κάθε διασταύρωση ενός μονοπατιού που ακολουθείτε."
           }
         },
         "en" : {
@@ -556,6 +592,12 @@
             "value" : "OpenHikes verwendet die Bewegungssensoren, um die aufgezeichnete Höhe zu verbessern, den gewanderten Weg über GPS-Lücken hinweg zu erschließen und eine Aufzeichnung anzuhalten, wenn du stehen bleibst."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρησιμοποιεί τους αισθητήρες κίνησης για να βελτιώνει το καταγεγραμμένο υψόμετρο, να συμπεραίνει το μονοπάτι που διανύσατε όταν υπάρχουν κενά στο GPS και να θέτει σε παύση μια εγγραφή όταν σταματάτε."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -644,6 +686,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aktiviere „Auch in Fotos speichern“, um eine Kopie jedes Wanderfotos in deiner Mediathek abzulegen, versehen mit Zeit und Ort der Aufnahme."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ενεργοποιήστε την «Αποθήκευση και στις Φωτογραφίες» για να κρατάτε ένα αντίγραφο κάθε φωτογραφίας πεζοπορίας στη βιβλιοθήκη φωτογραφιών σας, με το πότε και πού τραβήχτηκε."
           }
         },
         "en" : {
@@ -736,6 +784,12 @@
             "value" : "OpenHikes durchsucht deine Mediathek nach Bildern, die du während einer Wanderung aufgenommen hast, um jedes an der Stelle des Weges zu verorten, an der du gestanden hast. Es liest nur Fotos, die während dieser Wanderung aufgenommen wurden."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes αναζητά στη βιβλιοθήκη φωτογραφιών σας εικόνες που τραβήξατε κατά τη διάρκεια μιας πεζοπορίας, ώστε να καρφιτσώσει την καθεμία στο σημείο του μονοπατιού όπου βρισκόσασταν. Διαβάζει μόνο φωτογραφίες που τραβήχτηκαν κατά τη διάρκεια εκείνης της πεζοπορίας."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -824,6 +878,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes braucht deinen genauen Standort, um den Weg aufzuzeichnen, den du wanderst."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρειάζεται την ακριβή τοποθεσία σας για να καταγράφει το μονοπάτι που διανύετε."
           }
         },
         "en" : {

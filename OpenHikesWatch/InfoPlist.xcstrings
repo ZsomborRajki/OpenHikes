@@ -37,6 +37,12 @@
             "value" : "OpenHikes liest deine Herzfrequenz aus Health, während du eine Wanderung aufzeichnest, damit die Watch sie beim Wandern anzeigen kann. Sonst wird nichts aus Health gelesen."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes διαβάζει τους καρδιακούς παλμούς σας από την Υγεία όσο καταγράφετε μια πεζοπορία, ώστε να τους δείχνει το ρολόι καθώς περπατάτε. Δεν διαβάζεται τίποτα άλλο από την Υγεία."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -125,6 +131,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes startet ein Wandertraining in Health, während du auf deiner Watch aufzeichnest – nur so läuft die Aufzeichnung bei ausgeschaltetem Bildschirm weiter. Das Training selbst wird nicht gespeichert – dein iPhone speichert die abgeschlossene Wanderung."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes ξεκινά μια προπόνηση πεζοπορίας στην Υγεία όσο καταγράφετε στο ρολόι σας, κάτι που κρατά την εγγραφή σε λειτουργία με την οθόνη σβηστή. Η ίδια η προπόνηση δεν αποθηκεύεται – το iPhone σας αποθηκεύει την ολοκληρωμένη πεζοπορία."
           }
         },
         "en" : {
@@ -217,6 +229,12 @@
             "value" : "OpenHikes verwendet deinen Standort, um zu zeigen, wo du dich auf dem Weg befindest, dem du folgst, und um deine Wanderung aufzuzeichnen."
           }
         },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρησιμοποιεί την τοποθεσία σας για να δείχνει πού βρίσκεστε στο μονοπάτι που ακολουθείτε και για να καταγράφει την πεζοπορία σας."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
@@ -305,6 +323,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes verwendet die Bewegungssensoren, um die auf deiner Wanderung aufgezeichnete Höhe zu verbessern."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes χρησιμοποιεί τους αισθητήρες κίνησης για να βελτιώνει το υψόμετρο που καταγράφεται στην πεζοπορία σας."
           }
         },
         "en" : {

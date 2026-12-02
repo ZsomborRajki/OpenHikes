@@ -15,9 +15,9 @@
 //  ## In the language the app speaks
 //
 //  Those two are published in English, German, French, Spanish, Italian,
-//  Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish and the
-//  Portuguese of Brazil and of Portugal, and the app opens the copy in its
-//  own language (``PageLanguage``).
+//  Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek and
+//  the Portuguese of Brazil and of Portugal, and the app opens the copy in
+//  its own language (``PageLanguage``).
 //  A German screen that says *Datenschutzerklärung* and opens an English page
 //  fails the reader the policy is written for: the GDPR asks for information
 //  its audience can understand, and the transparency guidelines the EDPB
@@ -65,6 +65,9 @@
 //  everything a consumer is told (Lei n.º 24/96, art. 7.º, n.º 3), so the
 //  Portuguese app opens Portuguese pages. The two are separate pages, as they
 //  are separate localizations: each reads as its own country writes.
+//  Greece's consumer law asks that the standard terms of a contract made
+//  there be written in Greek (Ν. 2251/1994, άρθρο 2 παρ. 2), so the Greek
+//  app opens Greek pages.
 //
 //  Apple's EULA stays one URL, because it is Apple's text and not this app's
 //  to translate.
@@ -85,8 +88,8 @@ enum MapPurchaseLinks {
     /// for its language, page for page: German is `docs/de/`, French
     /// `docs/fr/`, Spanish `docs/es/`, Italian `docs/it/`, Russian `docs/ru/`,
     /// Polish `docs/pl/`, Ukrainian `docs/uk/`, Romanian `docs/ro/`, Dutch
-    /// `docs/nl/`, Croatian `docs/hr/`, Turkish `docs/tr/`, Brazil's
-    /// Portuguese `docs/pt-BR/` and Portugal's `docs/pt-PT/`, so
+    /// `docs/nl/`, Croatian `docs/hr/`, Turkish `docs/tr/`, Greek `docs/el/`,
+    /// Brazil's Portuguese `docs/pt-BR/` and Portugal's `docs/pt-PT/`, so
     /// `docs/tr/privacy/index.html` translates `docs/privacy/index.html`, and
     /// `docs/tr/terms/index.html` translates `docs/terms/index.html`. Each
     /// translation carries its original's effective date, so an English change
@@ -101,6 +104,7 @@ enum MapPurchaseLinks {
         case english = "en"
         case french = "fr"
         case german = "de"
+        case greek = "el"
         case italian = "it"
         case polish = "pl"
         case portugueseBrazil = "pt-BR"
@@ -124,8 +128,8 @@ enum MapPurchaseLinks {
         /// `fr-CH` the French ones, `es-MX` and `es-419` the Spanish ones,
         /// `it-CH` the Italian ones, `ru-KZ` and `ru-BY` the Russian ones,
         /// `pl-PL` the Polish ones, `uk-UA` the Ukrainian ones, `ro-MD` the
-        /// Romanian ones, `nl-BE` the Dutch ones, `hr-BA` the Croatian ones
-        /// and `tr-CY` the Turkish ones.
+        /// Romanian ones, `nl-BE` the Dutch ones, `hr-BA` the Croatian ones,
+        /// `tr-CY` the Turkish ones and `el-CY` the Greek ones.
         ///
         /// Portuguese is the one language with two sets of pages, so its
         /// region decides: Brazil's, and `pt` with no region, which is
@@ -152,6 +156,7 @@ enum MapPurchaseLinks {
             case .english: URL(string: "https://zsomborrajki.github.io/OpenHikes/privacy/")!
             case .french: URL(string: "https://zsomborrajki.github.io/OpenHikes/fr/privacy/")!
             case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/privacy/")!
+            case .greek: URL(string: "https://zsomborrajki.github.io/OpenHikes/el/privacy/")!
             case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/privacy/")!
             case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/privacy/")!
             case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/privacy/")!
@@ -171,6 +176,7 @@ enum MapPurchaseLinks {
             case .english: URL(string: "https://zsomborrajki.github.io/OpenHikes/terms/")!
             case .french: URL(string: "https://zsomborrajki.github.io/OpenHikes/fr/terms/")!
             case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/terms/")!
+            case .greek: URL(string: "https://zsomborrajki.github.io/OpenHikes/el/terms/")!
             case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/terms/")!
             case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/terms/")!
             case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/terms/")!
