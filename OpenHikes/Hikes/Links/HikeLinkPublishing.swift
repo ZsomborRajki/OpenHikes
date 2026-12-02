@@ -18,6 +18,12 @@ import Security
 ///
 /// Off the main actor by contract: every call is a network round trip.
 nonisolated protocol HikeLinkPublishing: Sendable {
+    /// Whether this phone may save a link: asked before a link is named, so
+    /// that nothing stands between a row being written and its save starting,
+    /// which is what bounds when the save can land.
+    @concurrent
+    func checkAccount() async throws(HikeLinkFailure)
+
     /// Saves `document` as the record named `linkID`.
     ///
     /// A record already under that name is one this app made — the name is
@@ -105,6 +111,9 @@ nonisolated enum HikeLinkFailure: LocalizedError, Equatable, Sendable {
     case nothingToShare
     /// No Apple Account on the phone, or one that may not use iCloud.
     case notSignedIn
+    /// A stop deleted every record, but a link of the hike may still be on
+    /// its way, and its name is kept to be stopped again.
+    case stillSaving
     /// Anything else. Logged where it happened.
     case unavailable
     /// The network, or iCloud asking for a moment.
@@ -114,6 +123,7 @@ nonisolated enum HikeLinkFailure: LocalizedError, Equatable, Sendable {
         switch self {
         case .nothingToShare: String(localized: "This hike has no route to share.")
         case .notSignedIn: String(localized: "Sharing a hike needs an Apple Account.")
+        case .stillSaving: String(localized: "Not every link is stopped yet.")
         case .unreachable: String(localized: "Couldn’t reach iCloud.")
         case .unavailable: String(localized: "Something went wrong.")
         }
@@ -123,6 +133,7 @@ nonisolated enum HikeLinkFailure: LocalizedError, Equatable, Sendable {
         switch self {
         case .nothingToShare: String(localized: "Record or import a route first.")
         case .notSignedIn: String(localized: "Sign in to iCloud in Settings, then try again.")
+        case .stillSaving: String(localized: "A link to this hike may still be on its way. Try again in a few minutes.")
         case .unreachable: String(localized: "Check your connection and try again.")
         case .unavailable: String(localized: "Try again in a moment.")
         }
@@ -133,9 +144,6 @@ nonisolated enum HikeLinkFailure: LocalizedError, Equatable, Sendable {
 nonisolated enum HikeLink {
     /// Where openhikes.app reads a link: the site's root, then the id.
     static let site = "https://openhikes.app/"
-    /// What the link's field shows before the link is in it: where it will
-    /// lead. Machine text, never translated.
-    static let placeholder = "openhikes.app/…"
     /// How long an id is. With 62 symbols a place, about 131 bits.
     static let idLength = 22
     /// What an id is spelled in: the reader takes nothing else.

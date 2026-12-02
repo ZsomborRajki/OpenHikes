@@ -25,15 +25,18 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
     }
 
     private let state = Mutex(State())
+    private let accountFailure: HikeLinkFailure?
     private let publishFailure: HikeLinkFailure?
     private let withdrawFailure: HikeLinkFailure?
     private let gate: HikeLinkPublishGate?
 
     init(
+        accountFailure: HikeLinkFailure? = nil,
         publishFailure: HikeLinkFailure? = nil,
         withdrawFailure: HikeLinkFailure? = nil,
         gate: HikeLinkPublishGate? = nil
     ) {
+        self.accountFailure = accountFailure
         self.publishFailure = publishFailure
         self.withdrawFailure = withdrawFailure
         self.gate = gate
@@ -61,6 +64,11 @@ nonisolated final class StubHikeLinkPublisher: HikeLinkPublishing {
     /// device would.
     func takeDown(_ linkID: String) {
         state.withLock { _ = $0.live.remove(linkID) }
+    }
+
+    @concurrent
+    func checkAccount() async throws(HikeLinkFailure) {
+        if let accountFailure { throw accountFailure }
     }
 
     @concurrent

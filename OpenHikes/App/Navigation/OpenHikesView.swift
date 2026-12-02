@@ -365,6 +365,12 @@ struct OpenHikesView: View {
                     // rows from — the ones it reads belong to hikes that are
                     // still here, and are never the ones swept.
                     appModel.reclaimOrphanedLocalStates(in: modelContext)
+                    // The links of hikes deleted here that are still to be
+                    // stopped, and unconfirmed links whose saves are over.
+                    if let hikeLinks = appModel.hikeLinks {
+                        let context = modelContext
+                        Task { await hikeLinks.sweep(in: context) }
+                    }
                 }
             }
             // Last night's reading, put back after the first frame rather

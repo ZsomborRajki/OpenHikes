@@ -4,7 +4,8 @@
 //
 //  The writes behind *Share Link* and *Stop Sharing Link*, against a stub
 //  publisher: what the hike is left naming, which links are handed out
-//  again, and that a hike's shares and stops happen in turn.
+//  again, when a name may go, and that a hike's shares and stops happen in
+//  turn.
 //
 
 import Foundation
@@ -20,7 +21,7 @@ struct HikeLinkSharingTests {
 
     private let context: ModelContext
     private let hike: Hike
-    private let clock = Clock()
+    private let clock = HikeLinkTestClock()
 
     init() throws {
         context = try Fixture.modelContext()
@@ -29,8 +30,7 @@ struct HikeLinkSharingTests {
     }
 
     private func sharing(_ publisher: StubHikeLinkPublisher) -> HikeLinkSharing {
-        let ticks = clock
-        return HikeLinkSharing(publisher: publisher, now: { ticks.now })
+        HikeLinkSharing(publisher: publisher, now: clock.reading)
     }
 
     private func source() -> HikeLinkDocument.Source {
@@ -45,6 +45,10 @@ struct HikeLinkSharingTests {
         try result.get()
     }
 
+    private func afterTheSettleWindow() {
+        clock.now = clock.now.addingTimeInterval(HikeLinkSharing.settleSeconds + 1)
+    }
+
     // MARK: Making a link
 
     @Test("a link is named on the hike, saved, and confirmed")
@@ -56,6 +60,16 @@ struct HikeLinkSharingTests {
         #expect(publisher.published == [linkID])
         #expect(try rows().map(\.linkID) == [linkID])
         #expect(try rows().first?.isConfirmed == true)
+    }
+
+    @Test("a phone that may not save a link is told so before anything is named")
+    func accountRefused() async throws {
+        let publisher = StubHikeLinkPublisher(accountFailure: .notSignedIn)
+        let result = await sharing(publisher).share(hike, source: source())
+
+        #expect(throws: HikeLinkFailure.notSignedIn) { try result.get() }
+        #expect(try rows().isEmpty)
+        #expect(publisher.events.isEmpty)
     }
 
     @Test("the unchanged hike hands out the same link while its record is there, and saves nothing")
@@ -94,22 +108,28 @@ struct HikeLinkSharingTests {
         #expect(try rows().map(\.linkID) == publisher.published)
     }
 
-    @Test("a failed save is withdrawn at once, and its name let go once it is gone")
-    func failedSaveIsWithdrawn() async throws {
+    @Test("a failed save is withdrawn at once, and its name kept, since the save can still land")
+    func failedSaveKeepsItsName() async throws {
         let publisher = StubHikeLinkPublisher(publishFailure: .unreachable)
-        let result = await sharing(publisher).share(hike, source: source())
+        let sharing = sharing(publisher)
+        let result = await sharing.share(hike, source: source())
 
         #expect(throws: HikeLinkFailure.unreachable) { try result.get() }
         #expect(publisher.withdrawn.count == 1)
+        let row = try #require(try rows().first)
+        #expect(!row.isConfirmed)
+        #expect(await sharing.stop(hike) == .stillSaving)
+        #expect(try rows().count == 1)
+
+        afterTheSettleWindow()
+        #expect(await sharing.stop(hike) == nil)
         #expect(try rows().isEmpty)
     }
 
-    @Test("a failed save that cannot be withdrawn stays named, and is never handed out")
-    func unconfirmedLinkStaysNamed() async throws {
-        let failing = StubHikeLinkPublisher(publishFailure: .unreachable, withdrawFailure: .unreachable)
-        _ = await sharing(failing).share(hike, source: source())
+    @Test("an unconfirmed name is never handed out")
+    func unconfirmedLinkIsNotReused() async throws {
+        _ = await sharing(StubHikeLinkPublisher(publishFailure: .unreachable)).share(hike, source: source())
         let unconfirmed = try #require(try rows().first)
-        #expect(!unconfirmed.isConfirmed)
 
         let working = StubHikeLinkPublisher()
         let linkID = try linkID(await sharing(working).share(hike, source: source()))
@@ -131,6 +151,24 @@ struct HikeLinkSharingTests {
 
         #expect(throws: HikeLinkFailure.unavailable) { try result.get() }
         #expect(publisher.withdrawn == [publisher.published])
+    }
+
+    @Test("a hike deleted while its link saved has the record taken back, and its name let go")
+    func hikeDeletedDuringTheSave() async throws {
+        let gate = HikeLinkPublishGate()
+        let publisher = StubHikeLinkPublisher(gate: gate)
+        let sharing = sharing(publisher)
+        let hikeID = hike.id
+        let share = Task { await sharing.share(hike, source: source()) }
+        await gate.waitForArrival()
+        context.delete(hike)
+        try context.save()
+        await gate.open()
+        let result = await share.value
+
+        #expect(throws: HikeLinkFailure.unavailable) { try result.get() }
+        #expect(publisher.withdrawn == [publisher.published])
+        #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
     }
 
     // MARK: Stopping
@@ -166,38 +204,98 @@ struct HikeLinkSharingTests {
         // one opened after it, which asks for the stop.
         let share = Task { await sharing.share(hike, source: source()) }
         await gate.waitForArrival()
-        #expect(sharing.isBusy(hike.id))
+        #expect(sharing.activity(of: hike.id) == .sharing)
         let stop = Task { await sharing.stop(hike) }
         await settleDelegateHop(until: "the stop is queued behind the save") { sharing.operations(for: hike.id) == 2 }
+        #expect(sharing.activity(of: hike.id) == .stopping)
         await gate.open()
         let linkID = try linkID(await share.value)
         _ = await stop.value
 
         #expect(publisher.events == [.published(linkID), .withdrew([linkID])])
         #expect(try rows().isEmpty)
-        #expect(!sharing.isBusy(hike.id))
+        #expect(sharing.activity(of: hike.id) == nil)
     }
 
-    @Test("a row another device may still be saving keeps its name past a stop, until its save has settled")
+    @Test("another device's row keeps its name past a stop that says so, until this device has seen it long enough")
     func unsettledRowOutlivesAStop() async throws {
         let publisher = StubHikeLinkPublisher()
         let sharing = sharing(publisher)
-        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "", createdAt: clock.now))
+        // Written by another device whose clock is far ahead: the window is
+        // measured from when this device first saw it, never from its date.
+        let ahead = clock.now.addingTimeInterval(-HikeLinkSharing.settleSeconds * 10)
+        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "", createdAt: ahead))
         try context.save()
 
-        #expect(await sharing.stop(hike) == nil)
+        #expect(await sharing.stop(hike) == .stillSaving)
         #expect(try rows().count == 1)
 
-        clock.now = clock.now.addingTimeInterval(HikeLinkSharing.settleSeconds + 1)
+        afterTheSettleWindow()
         #expect(await sharing.stop(hike) == nil)
         #expect(try rows().isEmpty)
         #expect(publisher.withdrawn.count == 2)
+    }
+
+    // MARK: Deleted hikes and the sweep
+
+    @Test("a deleted hike's links are stopped, and its tombstone goes once none is left")
+    func stopsADeletedHikesLinks() async throws {
+        let publisher = StubHikeLinkPublisher()
+        let sharing = sharing(publisher)
+        let linkID = try linkID(await sharing.share(hike, source: source()))
+        let hikeID = hike.id
+        context.insert(DeletedHikeLinks(hikeID: hikeID))
+        context.delete(hike)
+        try context.save()
+
+        await sharing.stopLinks(ofDeletedHike: hikeID, in: context)
+        #expect(publisher.withdrawn == [[linkID]])
+        #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<DeletedHikeLinks>()).isEmpty)
+    }
+
+    @Test("the sweep tries a deleted hike's links again until they are stopped")
+    func sweepRetriesADeletion() async throws {
+        _ = await sharing(StubHikeLinkPublisher()).share(hike, source: source())
+        let hikeID = hike.id
+        context.insert(DeletedHikeLinks(hikeID: hikeID))
+        context.delete(hike)
+        try context.save()
+
+        await sharing(StubHikeLinkPublisher(withdrawFailure: .unreachable)).sweep(in: context)
+        #expect(try context.fetch(FetchDescriptor<DeletedHikeLinks>()).count == 1)
+
+        await sharing(StubHikeLinkPublisher()).sweep(in: context)
+        #expect(try context.fetch(FetchDescriptor<DeletedHikeLinks>()).isEmpty)
+        #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
+    }
+
+    @Test("the sweep lets go of unconfirmed links whose saves are over, and leaves every other link alone")
+    func sweepLetsGoOfSettledUnconfirmedLinks() async throws {
+        let publisher = StubHikeLinkPublisher()
+        let sharing = sharing(publisher)
+        let live = try linkID(await sharing.share(hike, source: source()))
+        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "", createdAt: clock.now))
+        try context.save()
+
+        await sharing.sweep(in: context)
+        #expect(try rows().count == 2, "first seen now, so its save could still land")
+
+        afterTheSettleWindow()
+        await sharing.sweep(in: context)
+        #expect(try rows().map(\.linkID) == [live])
+        #expect(try context.fetch(FetchDescriptor<HikeLinkSighting>()).map(\.linkID) == [live])
     }
 }
 
 /// A clock a suite moves by hand.
 @MainActor
-private final class Clock {
+final class HikeLinkTestClock {
     private static let start: TimeInterval = 1_780_000_000
     var now = Date(timeIntervalSince1970: start)
+
+    /// The clock as `HikeLinkSharing` reads it.
+    var reading: @MainActor () -> Date {
+        { [weak self] in self?.now ?? .distantPast }
+    }
 }

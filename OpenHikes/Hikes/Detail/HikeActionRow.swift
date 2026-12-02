@@ -72,9 +72,19 @@ struct HikeActionRow<OfflineTile: View>: View {
         _links = Query(filter: HikeShareLink.sharing(hike.id))
     }
 
-    /// Whether the hike has a share or stop under way, from this screen or
-    /// one before it, which turns the *Share* tile.
-    private var isLinking: Bool { hikeLinks?.isBusy(hike.id) ?? false }
+    /// What the hike's links are doing, asked from this screen or one before
+    /// it, which turns the *Share* tile.
+    private var linkActivity: HikeLinkSharing.Activity? { hikeLinks?.activity(of: hike.id) }
+    private var isLinking: Bool { linkActivity != nil }
+
+    /// What VoiceOver says the tile is doing while it turns.
+    private var linkActivityValue: String {
+        switch linkActivity {
+        case .sharing: String(localized: "Creating Link…")
+        case .stopping: String(localized: "Stopping Link…")
+        case nil: ""
+        }
+    }
 
     private var hasRoute: Bool { line.pointCount > 1 }
 
@@ -159,7 +169,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Share hike")
-            .accessibilityValue(isLinking ? String(localized: "Creating Link…") : "")
+            .accessibilityValue(linkActivityValue)
             .accessibilityIdentifier("hike-share-menu")
             .disabled(!hasRoute || isLinking)
             // Where the share sheet points, as a popover on an iPad or a Mac.

@@ -279,8 +279,8 @@
 //  - **`_icloud` creates one, and `_creator` writes it**, which is what
 //    *Stop Sharing Link* needs: the hiker who made a link deletes it. The
 //    `reviewer` role writes it too, for a takedown. A link is never edited
-//    in place: a changed hike gets a new link, and the hike keeps every
-//    name it was given (``Hike/shareLinks``).
+//    in place: a changed hike gets a new link, and every name it was given
+//    is kept, a row each (``HikeShareLink``).
 //  - **No index at all**, `___recordID` and `___createdBy` included, for the
 //    reason ``submissionType`` has none: a link is private exactly as long
 //    as nobody can list links. Its name is the gate, so it is 22 random

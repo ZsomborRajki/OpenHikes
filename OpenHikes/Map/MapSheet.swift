@@ -644,6 +644,10 @@ private func delete(_ hike: Hike, among hikes: [Hike]) {
     // store refuses the save, which is why nothing on screen is touched until
     // it answers: a refusal leaves the sheet exactly as the user left it,
     // showing a hike that is still there.
+    // Read while the hike is still in the store: its links are stopped after
+    // the deletion lands, and the hike is gone by then.
+    let hikeID = hike.id
+    let context = hike.modelContext
     guard case let .committed(deletionPlan) = HikeDeletion.delete(
         hike,
         among: hikes,
@@ -682,6 +686,11 @@ private func delete(_ hike: Hike, among hikes: [Hike]) {
     // After the commit: the sidecar column went with the hike, and what is
     // left is the session's memory of it and the pin on the tracker.
     appModel.walkSession.discardWalk(forDeletedHike: hike.id)
+    // The deleted hike's links, stopped now, and at every launch until they
+    // are — see ``HikeLinkSharing``.
+    if let context, let hikeLinks = appModel.hikeLinks {
+        Task { await hikeLinks.stopLinks(ofDeletedHike: hikeID, in: context) }
+    }
 
     if let deletionPlan {
         // Enumerating a route's tile grid is real CPU work, per download

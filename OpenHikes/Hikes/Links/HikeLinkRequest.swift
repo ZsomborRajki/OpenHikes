@@ -7,13 +7,15 @@
 //  ``HikeLinkSharing``'s, shared by every screen of the launch.
 //
 //  The *Share* tile turns while the hike has a share or stop under way,
-//  wherever it was asked from, and takes no taps. Once a link is made, it
-//  goes on the pasteboard and the system share sheet comes up holding it,
-//  so it can be pasted anywhere or sent from the sheet
-//  (``HikeLinkPresenter``). A failure is an alert instead.
+//  wherever it was asked from, and takes no taps. Once a link is made, the
+//  system share sheet comes up holding it, and the link goes on the
+//  pasteboard as it does (``HikeLinkPresenter``), so it can be pasted
+//  anywhere or sent from the sheet. A failure is an alert instead.
 //
-//  A screen left while its link is made shows nothing when the link lands,
-//  and the link is kept on the hike all the same.
+//  The pasteboard is written only as the sheet comes up, never when the link
+//  lands: a screen left, or an app the hiker went to, while the link was made
+//  shows nothing and copies nothing, and the link is kept on the hike all the
+//  same.
 //
 
 import Foundation
@@ -102,9 +104,16 @@ final class HikeLinkRequest {
 
     private func show(_ url: String, for request: Int) {
         guard request == generation, stage == .creating else { return }
-        copy(url)
         link = url
         stage = .ready
+    }
+
+    /// Puts the link on the pasteboard and returns it, as the share sheet
+    /// holding it comes up.
+    func handOut() -> String? {
+        guard stage == .ready, let link else { return nil }
+        copy(link)
+        return link
     }
 
     private func fail(_ failure: HikeLinkFailure, for request: Int) {
