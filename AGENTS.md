@@ -744,6 +744,8 @@ is promoted, and stamps the version at build time: the tags, not
     widget kind, the tile-key shape and the deep-link format
   - `MovementReminderKind` raw values (they double as notification categories)
   - the Live Activity attributes type name
+  - the `HikeLink` record type, its `document` field, the shape of a link's
+    id and the address `https://openhikes.app/<id>` (*Links to a hike*)
   - the first-run tips' ids (`FirstRunTipsTests`) and the name of
     `AppTips.isNewHiker`, the TipKit parameter that keeps a new hiker
   - the record names of the five sets of squares, which every installed
@@ -1391,6 +1393,7 @@ is world-readable, because browsing needs no account.
 | `CommunitySubmissionNotice` (the queue; `reviewer` reads it) | any signed-in account / `reviewer` | `___recordID`, `___createTime` |
 | `CuratedTrailCell` (OpenStreetMap's day hikes, the hiking-routes layer, the places and the trail graph, by map square) | `reviewer` / `reviewer` | **none** |
 | `CuratedTrailManifest` (what the squares cover) | `reviewer` / `reviewer` | **none** |
+| `HikeLink` (a hike shared by link, for `openhikes.app`) | any signed-in account / `_creator` and `reviewer` | **none** |
 
 - **A submission is write-once.** A listing points at its submission, so an
   author who could write would be able to swap an approved route. Amending a
@@ -1467,6 +1470,40 @@ is world-readable, because browsing needs no account.
   Sending* flows change, what the Commons requests ask for or keep changes,
   or `CommunityPublisher.maximumPhotos` (36) changes. App Store Connect's own
   privacy answers are separate, and the manifest does not update them.
+
+### Links to a hike
+
+*Share Link* (`Hikes/Links/`) saves a hike as a `HikeLink` record, which the
+OpenHikes Web repository's Worker reads at `openhikes.app/<id>`. No reviewer
+stands between, and nothing lists links: the id is the gate.
+
+- **The document is the web's contract.** "openhikes.share" version 1 is
+  specified in that repository's `src/lib/hikes/share-document.ts`, and
+  `HikeLinkDocumentTests` holds `HikeLinkDocument` to its golden documents,
+  copied into `OpenHikesTests/Hikes/Links/`. A change to what a key means is
+  the next version, made on both sides; copy the goldens again when the web
+  writes new ones.
+- **An id is 22 random characters** of `[0-9A-Za-z]` from
+  `SecRandomCopyBytes` (`HikeLink.makeID()`), never derived from anything.
+  The type carries no index, `___recordID` included, and is made by
+  `cktool import-schema`, never by a first save.
+- **A link's name is on the hike before its record is saved**
+  (`HikeShareLink`), and `Hike.shareLinks` is mirrored, so every record that
+  may exist is named somewhere and any of the hiker's devices can stop it.
+  Only a confirmed link is handed out again.
+- **A link is never edited.** The same document hands out the same link; a
+  changed hike gets a new one, and *Stop Sharing Link* deletes them all.
+- **What a link sends is stated** in `docs/privacy/` and `docs/terms/`
+  (*Sharing a hike by link*), in every language, and changes with
+  `HikeLinkDocument`.
+- **No suite reaches the public database.**
+  `OpenHikesModel.makeHikeLinkPublisher()` is `nil` under `isRunningTests`,
+  which takes *Share Link* off the menu, and the one way past is
+  `--ui-test-hike-link=<seeded|slow|unreachable>` (`SeededHikeLinkTransport`).
+- **What the link ends on is UIKit's** (`HikeLinkPresenter`): the share sheet,
+  or a failure, presented once the *Share* menu has closed. A SwiftUI alert
+  attached to a `Menu` is never presented, and one asked for while the menu
+  closes is lost.
 
 ### OpenStreetMap and Wikimedia Commons
 
