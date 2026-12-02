@@ -3,10 +3,10 @@
 //  OpenHikesTests
 //
 //  A whole tile drawn with its relief and the height written along one of
-//  its lines, and the picture of what covers its ground, which the height
-//  keeps off. The figure is found by what it changes: two tiles side by
+//  its lines. The figure is found by what it changes: two tiles side by
 //  side are handed the same ground, and only one of them has a mark, so
-//  whatever differs between their pictures is the figure.
+//  whatever differs between their pictures is the figure. What covers the
+//  ground the figure keeps off is `VectorTileGroundCoverTests`.
 //
 
 import CoreGraphics
@@ -22,7 +22,6 @@ struct VectorTileContourDrawingTests {
     /// A tile with a mark, and the one beside it, which has none.
     private static let marked = VectorTileAddress(z: 15, x: 17_782, y: 11_500)
     private static let unmarked = VectorTileAddress(z: 15, x: 17_783, y: 11_500)
-    private static let street = VectorTileAddress(z: 16, x: 35_200, y: 22_800)
     /// A zoom 13 tile with a mark, where only the heavier lines carry
     /// figures, and the one beside it.
     private static let markedAt13 = VectorTileAddress(z: 13, x: 4400, y: 2800)
@@ -93,11 +92,12 @@ struct VectorTileContourDrawingTests {
 
     private static func painter(
         _ layers: [VectorTileFixture.Layer],
-        at tile: VectorTileAddress
+        at tile: VectorTileAddress,
+        relief: VectorTileRelief? = nil
     ) throws -> VectorTilePainter {
         let decoded = try VectorTileFixture.decoded(layers)
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        // Never drawn into: the cover is a picture of its own.
+        // Only the relief is drawn into it, and nothing read back.
         let context = try #require(CGContext(
             data: nil,
             width: 8,
@@ -116,37 +116,10 @@ struct VectorTileContourDrawingTests {
             language: "en",
             height: VectorTileFixture.height,
             points: .standard,
-            palette: .carto
+            palette: .carto,
+            relief: relief
         )
     }
-
-    /// What covers the ground of `tile`, a street-level one unless said,
-    /// drawn from `layers`.
-    private static func cover(
-        of layers: [VectorTileFixture.Layer],
-        at tile: VectorTileAddress = street
-    ) throws -> VectorTileGroundCover {
-        let painter = try painter(layers, at: tile)
-        return try #require(painter.groundCover())
-    }
-
-    /// A way through the middle of the tile, from beyond its left edge to
-    /// beyond its right: a road unless said.
-    private static func way(
-        _ properties: [String: VectorTileFixture.Value],
-        in layer: String = "roads"
-    ) -> VectorTileFixture.Layer {
-        .init(name: layer, features: [
-            .init(
-                type: .line,
-                properties: properties,
-                geometry: VectorTileFixture.line([(-grid / 4, grid / 2), (grid + grid / 4, grid / 2)])
-            ),
-        ])
-    }
-
-    private static let acrossTheMiddle = CGRect(x: 100, y: CGFloat(side) / 2 - 2, width: 300, height: 4)
-    private static let aboveTheMiddle = CGRect(x: 100, y: 40, width: 300, height: 100)
 
     // MARK: The figure
 
@@ -243,133 +216,25 @@ struct VectorTileContourDrawingTests {
         #expect(hypot(moved.box.midX - mark.x, moved.box.midY - mark.y) <= reach, sourceLocation: sourceLocation)
     }
 
-    // MARK: What covers the ground
+    @Test("a reader in feet has the lines counted in feet, and their heights written in feet")
+    func figuresInFeet() throws {
+        let heights = Self.hillside(under: Self.marked)
+        let terrain = TileProvider.openHikesTerrain.id
+        let american = try #require(
+            VectorTileRasterizer.relief(of: heights, providerID: terrain, locale: Locale(identifier: "en_US"))
+        )
+        let german = try #require(
+            VectorTileRasterizer.relief(of: heights, providerID: terrain, locale: Locale(identifier: "de_DE"))
+        )
 
-    @Test("a road, a path, a path's bridge and a railway cover the ground they are drawn on")
-    func waysCoverTheGround() throws {
-        let ways: [[String: VectorTileFixture.Value]] = [
-            ["kind": .string("minor_road"), "kind_detail": .string("residential")],
-            ["kind": .string("path"), "kind_detail": .string("footway")],
-            ["kind": .string("path"), "kind_detail": .string("footway"), "is_bridge": .bool(true)],
-            ["kind": .string("rail"), "kind_detail": .string("rail")],
-        ]
-        for properties in ways {
-            let cover = try Self.cover(of: [Self.land, Self.way(properties)])
-            #expect(cover.covers(Self.acrossTheMiddle), "\(properties)")
-            #expect(!cover.covers(Self.aboveTheMiddle))
-        }
-    }
+        let lines = try Self.painter([Self.land], at: Self.marked, relief: american).paintRelief()
 
-    /// The way runs along the edge between two rows of the picture's
-    /// pixels, so a line drawn less than a pixel wide covers less than half
-    /// of either.
-    @Test("a path drawn broken, see-through and less than a pixel wide covers the ground as a solid one")
-    func faintPathCoversTheGround() throws {
-        let bridleway = Self.way(["kind": .string("path"), "kind_detail": .string("bridleway")])
-
-        let cover = try Self.cover(of: [Self.land, bridleway], at: Self.markedAt13)
-
-        #expect(cover.covers(Self.acrossTheMiddle))
-        #expect(!cover.covers(Self.aboveTheMiddle))
-    }
-
-    /// A tunnel is drawn faint, as ground with a way under it. A path's
-    /// tunnel is drawn with a solid casing all the same, and two tunnels
-    /// drawn one over the other are no fainter than a road.
-    @Test("no tunnel covers the ground: not a road's, not a path's, and not two drawn one over the other")
-    func tunnelsCoverNothing() throws {
-        let road = Self.way([
-            "kind": .string("minor_road"), "kind_detail": .string("residential"), "is_tunnel": .bool(true),
-        ])
-        let path = Self.way(["kind": .string("path"), "kind_detail": .string("footway"), "is_tunnel": .bool(true)])
-        let twice = VectorTileFixture.Layer(name: "roads", features: road.features + road.features)
-
-        for layer in [road, path, twice] {
-            let cover = try Self.cover(of: [Self.land, layer])
-            #expect(!cover.covers(Self.acrossTheMiddle))
-            #expect(cover.coverage.allSatisfy { $0 == 0 })
-        }
-    }
-
-    @Test("a cliff, a ridge, a fence, a power line and a border cover the ground they are drawn over")
-    func linesOverTheGroundCoverIt() throws {
-        let lines = [
-            Self.way(["kind": .string("cliff")], in: VectorTileRasterizer.cliffsLayer),
-            Self.way(["kind": .string("ridge")], in: VectorTileRasterizer.ridgesLayer),
-            Self.way(["kind": .string("fence")], in: "barriers"),
-            Self.way(["kind": .string("line")], in: VectorTileRasterizer.powerLayer),
-            Self.way(["kind": .string("country")], in: "boundaries"),
-        ]
-
+        #expect(american.unit == .feet && german.unit == .meters)
+        // Zoom 15: the heavier lines alone, every two hundred feet.
+        #expect(!lines.isEmpty)
         for line in lines {
-            let cover = try Self.cover(of: [Self.land, line])
-            #expect(cover.covers(Self.acrossTheMiddle), "\(line.name)")
-            #expect(!cover.covers(Self.aboveTheMiddle), "\(line.name)")
+            let feet = try #require(Int(line.figure))
+            #expect(line.isIndex && feet.isMultiple(of: 200), "\(feet)")
         }
-    }
-
-    @Test("a tree covers the ground under its crown")
-    func treeCoversTheGround() throws {
-        let tree = VectorTileFixture.Layer(name: VectorTileRasterizer.treesLayer, features: [
-            .init(
-                type: .point,
-                properties: ["kind": .string("tree")],
-                geometry: VectorTileFixture.points([(Self.grid / 2, Self.grid / 2)])
-            ),
-        ])
-        let middle = CGFloat(Self.side) / 2
-
-        let cover = try Self.cover(of: [Self.land, tree])
-
-        #expect(cover.covers(CGRect(x: middle - 1, y: middle - 1, width: 2, height: 2)))
-        #expect(!cover.covers(Self.aboveTheMiddle))
-    }
-
-    /// A culvert is drawn as a tunnel is, pale, as ground with the stream
-    /// under it.
-    @Test("a river covers the ground it runs over, and not where it runs through a culvert")
-    func culvertCoversNothing() throws {
-        let river = Self.way(["kind": .string("river")], in: "water")
-        let culvert = VectorTileFixture.Layer(name: VectorTileRasterizer.culvertsLayer, features: [
-            .init(
-                type: .line,
-                properties: ["kind": .string("river")],
-                geometry: VectorTileFixture.line([
-                    (Self.grid * 3 / 8, Self.grid / 2), (Self.grid * 5 / 8, Self.grid / 2),
-                ])
-            ),
-        ])
-        let open = CGRect(x: 40, y: CGFloat(Self.side) / 2 - 2, width: 100, height: 4)
-        let piped = CGRect(x: 230, y: CGFloat(Self.side) / 2 - 2, width: 50, height: 4)
-
-        let cover = try Self.cover(of: [Self.land, river, culvert])
-
-        #expect(cover.covers(open))
-        #expect(!cover.covers(piped))
-        #expect(try Self.cover(of: [Self.land, river]).covers(piped), "where nothing pipes it")
-    }
-
-    @Test("water and a building cover the ground, and the ground and what grows on it cover nothing")
-    func areasCoverTheGround() throws {
-        let half = VectorTileFixture.rectangle(x: 0...Self.grid, y: Self.grid / 2...Self.grid)
-        let lake = VectorTileFixture.Layer(name: "water", features: [
-            .init(type: .polygon, properties: ["kind": .string("lake")], geometry: half),
-        ])
-        let house = VectorTileFixture.Layer(name: "buildings", features: [
-            .init(type: .polygon, properties: ["kind": .string("building")], geometry: half),
-        ])
-        let wood = VectorTileFixture.Layer(name: "landuse", features: [
-            .init(type: .polygon, properties: ["kind": .string("wood")], geometry: half),
-        ])
-        let below = CGRect(x: 100, y: 300, width: 300, height: 100)
-
-        for layer in [lake, house] {
-            let cover = try Self.cover(of: [Self.land, layer])
-            #expect(cover.covers(below), "\(layer.name)")
-            #expect(!cover.covers(Self.aboveTheMiddle))
-        }
-        let open = try Self.cover(of: [Self.land, wood])
-        #expect(!open.covers(below) && !open.covers(Self.aboveTheMiddle))
-        #expect(open.side == Self.side && open.coverage.count == Self.side * Self.side)
     }
 }

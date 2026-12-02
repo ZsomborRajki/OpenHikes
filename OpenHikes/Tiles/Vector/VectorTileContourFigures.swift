@@ -7,9 +7,11 @@
 //  the lines' brown, with a halo that breaks the line under it.
 //
 //  The figure is the height the line was traced at (``ReliefContours/Run``),
-//  in metres and with no unit, whatever the reader measures in: the lines
-//  are every ten, twenty, fifty or a hundred metres, and a line at 780 m
-//  is no round number of feet.
+//  in the reader's unit and with no unit written: metres, or feet where a
+//  summit's height on the map is in feet (``ReliefContours/Unit``). The
+//  lines are traced in the same unit, every ten metres or forty feet and
+//  wider, so a figure is a round number of it, where a line at 780 m
+//  would be 2559 ft.
 //
 //  ## Where a figure stands
 //
@@ -95,26 +97,33 @@ nonisolated enum VectorTileContourFigures {
     }
 
     /// The lines among `runs` that may carry their heights on `tile`, moved
-    /// by `placed` from the heights' samples to the picture's pixels: the
-    /// heavier ones from ``indexZ``, every line from ``everyLineZ``, and
-    /// none below, nor on a tile that has no mark to try a figure at.
-    static func lines(_ runs: [ReliefContours.Run], on tile: VectorTileAddress, placed: CGAffineTransform) -> [Line] {
+    /// by `placed` from the heights' samples to the picture's pixels, their
+    /// heights written in `unit`: the heavier ones from ``indexZ``, every
+    /// line from ``everyLineZ``, and none below, nor on a tile that has no
+    /// mark to try a figure at.
+    static func lines(
+        _ runs: [ReliefContours.Run],
+        on tile: VectorTileAddress,
+        placed: CGAffineTransform,
+        in unit: ReliefContours.Unit = .meters
+    ) -> [Line] {
         guard tile.z >= indexZ, isMarked(tile) else { return [] }
         return runs.lazy.filter { $0.isIndex || tile.z >= everyLineZ }.map { run in
             let points = run.points.map { $0.applying(placed) }
             return Line(
-                figure: figure(of: run.height),
+                figure: figure(of: run.height, in: unit),
                 isIndex: run.isIndex,
                 points: run.isClosed ? points + points.prefix(1) : points
             )
         }
     }
 
-    /// A height as it is written along its line: whole metres, in the
-    /// digits every map of the app's languages uses, with nothing between
-    /// the thousands, which a figure four digits long does not need.
-    static func figure(of height: Double) -> String {
-        String(Int(height.rounded()))
+    /// A height of `height` metres as it is written along its line: whole
+    /// metres or feet, in the digits every map of the app's languages
+    /// uses, with nothing between the thousands, which a figure four or
+    /// five digits long does not need.
+    static func figure(of height: Double, in unit: ReliefContours.Unit = .meters) -> String {
+        String(Int((height / unit.meters).rounded()))
     }
 
     /// Where the tile `tile`, `bounds` on its picture, tries its figure, or

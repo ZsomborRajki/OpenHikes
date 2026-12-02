@@ -970,7 +970,9 @@ is promoted, and stamps the version at build time: the tags, not
     mark newly drawn over the ground joins `VectorTilePainter.groundCover()`,
     and a layer of ways `paintWayCover()`, or a figure can stand on it; an
     area, however tinted, is ground. The figure is the height the line was
-    traced at, in metres whatever the reader measures in.
+    traced at, and the lines are traced in the unit a summit's height is
+    written in (`ReliefContours.Unit.reading(in:)`), so a reader in feet
+    reads round feet.
 - **The extras fill in what the basemap leaves out**
   (`VectorTileSource.Extras`): a second archive that
   `Scripts/vector-extras.sh` builds from the planet, with its layers named as

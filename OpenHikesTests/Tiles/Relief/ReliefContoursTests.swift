@@ -11,6 +11,7 @@
 import CoreGraphics
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import RealModule
 import Testing
 
@@ -225,5 +226,36 @@ struct ReliefContoursTests {
             #expect((interval?.index ?? 0) > 1, "some lines are heavier than the rest")
         }
         #expect(look.index.width.value(at: 14) > look.plain.width.value(at: 14))
+    }
+
+    @Test("for a reader in feet the lines are every so many feet, near the metres' steps, every fifth a round figure")
+    func intervalsInFeet() throws {
+        let look = ReliefContours.Look.light
+        let foot = ReliefContours.Unit.feet.meters
+
+        #expect(foot.isApproximatelyEqual(to: 0.3048, absoluteTolerance: 1e-12))
+        #expect(look.interval(atZoom: 11, in: .feet) == nil)
+        let steps = [(12, 400.0, 2000.0), (13, 200, 1000), (14, 80, 400), (15, 40, 200), (19, 40, 200)]
+        for (zoom, feet, heavier) in steps {
+            let interval = try #require(look.interval(atZoom: zoom, in: .feet))
+            let metric = try #require(look.interval(atZoom: zoom))
+            let heavierFeet = interval.every * Double(interval.index) / foot
+            #expect((interval.every / foot).isApproximatelyEqual(to: feet, absoluteTolerance: 1e-9), "at \(zoom)")
+            #expect(heavierFeet.isApproximatelyEqual(to: heavier, absoluteTolerance: 1e-9), "at \(zoom)")
+            #expect(interval.every / metric.every > 0.75 && interval.every / metric.every < 1.25, "at \(zoom)")
+        }
+    }
+
+    /// A summit's height on the map is written by `HikeFormat.elevation`,
+    /// in feet wherever the roads are signed in miles: Liberia counts in
+    /// US units and signs its roads in kilometres.
+    @Test("the lines are counted in the unit a summit's height beside them is written in", arguments: [
+        "en_US", "en_GB", "en_LR", "en_DE", "en_AU",
+    ])
+    func unitIsTheSummits(identifier: String) {
+        let locale = Locale(identifier: identifier)
+        let summit = HikeFormat.elevation(Measurement(value: 1000, unit: .meters), locale: locale)
+
+        #expect((ReliefContours.Unit.reading(in: locale) == .feet) == summit.contains("ft"), "\(summit)")
     }
 }
