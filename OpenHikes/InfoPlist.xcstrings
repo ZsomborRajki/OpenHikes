@@ -58,6 +58,18 @@
             "value" : "Plik GPX"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo GPX"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ficheiro GPX"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -134,6 +146,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes używa aparatu, aby można było fotografować wędrówkę w jej trakcie. Zdjęcia są przechowywane razem z tą wędrówką i przypinane do punktu na szlaku, który był wtedy zaznaczony."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa a câmera para você fotografar uma trilha enquanto a percorre. As fotos ficam com essa trilha, fixadas no ponto da trilha que você selecionou."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa a câmara para que possa fotografar uma caminhada enquanto a faz. As fotografias ficam com essa caminhada, fixadas no ponto do trilho que tinha selecionado."
           }
         },
         "ro" : {
@@ -214,6 +238,18 @@
             "value" : "OpenHikes łączy się z aplikacją Zdrowie, aby zapisywać ukończone wędrówki jako treningi, wraz z dystansem i trasą, gdy włączysz opcję „Zapisuj wędrówki w Zdrowiu”. OpenHikes niczego nie odczytuje z aplikacji Zdrowie na Twoim iPhonie."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes se conecta ao app Saúde para salvar suas trilhas concluídas como exercícios, com distância e rota, quando você ativa Salvar Trilhas no App Saúde. O OpenHikes não lê nada do app Saúde no seu iPhone."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes liga-se à aplicação Saúde para guardar as suas caminhadas concluídas como treinos, com a distância e o percurso, quando ativa Guardar caminhadas na aplicação Saúde. O OpenHikes não lê nada da aplicação Saúde no seu iPhone."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -290,6 +326,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes zapisuje ukończone wędrówki w aplikacji Zdrowie jako treningi typu Wędrówka, wraz z dystansem i trasą, gdy włączysz opcję „Zapisuj wędrówki w Zdrowiu”. OpenHikes niczego nie odczytuje z aplikacji Zdrowie na Twoim iPhonie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes salva suas trilhas concluídas no app Saúde como exercícios de trilha, com a distância e a rota, quando você ativa Salvar Trilhas no App Saúde. O OpenHikes não lê nada do app Saúde no seu iPhone."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes guarda as suas caminhadas concluídas na aplicação Saúde como treinos de caminhada, com a distância e o percurso, quando ativa Guardar caminhadas na aplicação Saúde. O OpenHikes não lê nada da aplicação Saúde no seu iPhone."
           }
         },
         "ro" : {
@@ -370,6 +418,18 @@
             "value" : "OpenHikes używa dostępu do położenia „Zawsze” tylko wtedy, gdy włączysz w ustawieniach aplikacji opcję „Śledzenie szlaku w tle”, aby widżet na ekranie głównym i wydarzenie na żywo pokazywały Twój postęp na szlaku, gdy aplikacja nie jest otwarta."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa a localização “Sempre”, apenas quando você ativa o Acompanhamento da Trilha em Segundo Plano nos Ajustes, para manter o widget da Tela de Início e a Atividade ao Vivo mostrando seu progresso na trilha enquanto o app não está aberto."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa a localização “Sempre”, apenas quando ativa o acompanhamento do trilho em segundo plano nas Definições, para manter o widget do ecrã principal e a atividade em tempo real a mostrar o seu progresso no trilho enquanto a aplicação não está aberta."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -446,6 +506,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes używa Twojego położenia, aby pokazywać, gdzie jesteś na mapie, nagrywać wędrówki, które postanowisz rozpocząć, i – gdy wskazówki na skrzyżowaniach są włączone – mówić, którędy iść na każdym skrzyżowaniu szlaku, którym idziesz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa sua localização para mostrar onde você está no mapa, gravar as trilhas que você decidir iniciar e, com os avisos de cruzamento ativados, dizer para onde ir em cada cruzamento de uma trilha que você segue."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa a sua localização para mostrar onde se encontra no mapa, gravar as caminhadas que decidir iniciar e, com os avisos de cruzamento ativados, indicar para onde ir em cada cruzamento de um trilho que segue."
           }
         },
         "ro" : {
@@ -526,6 +598,18 @@
             "value" : "OpenHikes używa czujników ruchu, aby poprawiać nagraną wysokość, odtwarzać przebyty szlak tam, gdzie zabrakło sygnału GPS, i wstrzymywać nagrywanie, gdy się zatrzymasz."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa os sensores de movimento para melhorar a elevação gravada, deduzir a trilha percorrida em falhas do GPS e pausar uma gravação quando você para."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa os sensores de movimento para melhorar a elevação gravada, deduzir o trilho percorrido em falhas do GPS e pausar uma gravação quando para."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -602,6 +686,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Włącz opcję „Zapisuj też w Zdjęciach”, aby kopia każdego zdjęcia z wędrówki trafiała do Twojej biblioteki zdjęć, z datą i miejscem wykonania."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative “Também Salvar em Fotos” para manter uma cópia de cada foto de trilha na sua fototeca, com a data e o local em que foi tirada."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative “Guardar também em Fotografias” para manter uma cópia de cada fotografia de caminhada na sua fototeca, com a data e o local em que foi tirada."
           }
         },
         "ro" : {
@@ -682,6 +778,18 @@
             "value" : "OpenHikes szuka w Twojej bibliotece zdjęć tych, które powstały podczas wędrówki, aby przypiąć każde do punktu na szlaku, w którym je zrobiono. Odczytywane są tylko zdjęcia zrobione podczas tej wędrówki."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes procura na sua fototeca as fotos que você tirou durante uma trilha, para fixar cada uma no ponto da trilha em que você estava. Ele só lê fotos tiradas durante essa trilha."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes procura na sua fototeca as fotografias que tirou durante uma caminhada, para fixar cada uma no ponto do trilho em que se encontrava. Só lê fotografias tiradas durante essa caminhada."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -758,6 +866,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes potrzebuje Twojego dokładnego położenia, aby nagrać szlak, którym idziesz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes precisa da sua localização precisa para gravar a trilha que você percorre."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes precisa da sua localização exata para gravar o trilho que percorre."
           }
         },
         "ro" : {

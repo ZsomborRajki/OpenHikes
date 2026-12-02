@@ -79,6 +79,18 @@
             "value" : "OpenHikes odczytuje Twoje tętno z aplikacji Zdrowie, gdy nagrywasz wędrówkę, aby zegarek mógł je pokazywać w trakcie marszu. Nic innego z aplikacji Zdrowie nie jest odczytywane."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes lê sua frequência cardíaca do app Saúde enquanto você grava uma trilha, para que o relógio possa mostrá-la enquanto você caminha. Nada mais do app Saúde é lido."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes lê a sua frequência cardíaca da aplicação Saúde enquanto grava uma caminhada, para que o relógio a possa mostrar enquanto caminha. Nada mais da aplicação Saúde é lido."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -155,6 +167,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gdy nagrywasz na zegarku, OpenHikes rozpoczyna w aplikacji Zdrowie trening typu Wędrówka, bo to on podtrzymuje nagrywanie przy wyłączonym ekranie. Sam trening nie jest zapisywany – ukończoną wędrówkę zapisuje Twój iPhone."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes inicia um exercício de trilha no app Saúde enquanto você grava no relógio, o que mantém a gravação em andamento com a tela apagada. O exercício em si não é salvo — seu iPhone salva a trilha concluída."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes inicia um treino de caminhada na aplicação Saúde enquanto grava no relógio, o que mantém a gravação em curso com o ecrã apagado. O treino em si não é guardado — o seu iPhone guarda a caminhada concluída."
           }
         },
         "ro" : {
@@ -235,6 +259,18 @@
             "value" : "OpenHikes używa Twojego położenia, aby pokazywać, gdzie jesteś na szlaku, którym idziesz, i nagrywać Twoją wędrówkę."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa sua localização para mostrar onde você está na trilha que está seguindo e para gravar sua trilha."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa a sua localização para mostrar onde se encontra no trilho que está a seguir e para gravar a sua caminhada."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -311,6 +347,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes używa czujników ruchu, aby poprawiać wysokość nagraną podczas wędrówki."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa os sensores de movimento para melhorar a elevação gravada na sua trilha."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes usa os sensores de movimento para melhorar a elevação gravada na sua caminhada."
           }
         },
         "ro" : {

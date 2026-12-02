@@ -15,8 +15,9 @@
 //  ## In the language the app speaks
 //
 //  Those two are published in English, German, French, Spanish, Italian,
-//  Russian, Polish, Ukrainian, Romanian, Dutch, Croatian and Turkish, and
-//  the app opens the copy in its own language (``PageLanguage``).
+//  Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish and the
+//  Portuguese of Brazil and of Portugal, and the app opens the copy in its
+//  own language (``PageLanguage``).
 //  A German screen that says *Datenschutzerklärung* and opens an English page
 //  fails the reader the policy is written for: the GDPR asks for information
 //  its audience can understand, and the transparency guidelines the EDPB
@@ -58,7 +59,12 @@
 //  Turkey's distance-contract regulation asks that what a consumer is told
 //  before a contract is made be put in an understandable language, plainly
 //  and readably (Mesafeli Sözleşmeler Yönetmeliği, md. 6/1), so the Turkish
-//  app opens Turkish pages.
+//  app opens Turkish pages. Brazil's consumer code asks that what is offered
+//  to a consumer be described in Portuguese (Código de Defesa do Consumidor,
+//  Lei nº 8.078/1990, art. 31), and Portugal's consumer law says the same of
+//  everything a consumer is told (Lei n.º 24/96, art. 7.º, n.º 3), so the
+//  Portuguese app opens Portuguese pages. The two are separate pages, as they
+//  are separate localizations: each reads as its own country writes.
 //
 //  Apple's EULA stays one URL, because it is Apple's text and not this app's
 //  to translate.
@@ -79,7 +85,8 @@ enum MapPurchaseLinks {
     /// for its language, page for page: German is `docs/de/`, French
     /// `docs/fr/`, Spanish `docs/es/`, Italian `docs/it/`, Russian `docs/ru/`,
     /// Polish `docs/pl/`, Ukrainian `docs/uk/`, Romanian `docs/ro/`, Dutch
-    /// `docs/nl/`, Croatian `docs/hr/` and Turkish `docs/tr/`, so
+    /// `docs/nl/`, Croatian `docs/hr/`, Turkish `docs/tr/`, Brazil's
+    /// Portuguese `docs/pt-BR/` and Portugal's `docs/pt-PT/`, so
     /// `docs/tr/privacy/index.html` translates `docs/privacy/index.html`, and
     /// `docs/tr/terms/index.html` translates `docs/terms/index.html`. Each
     /// translation carries its original's effective date, so an English change
@@ -96,6 +103,8 @@ enum MapPurchaseLinks {
         case german = "de"
         case italian = "it"
         case polish = "pl"
+        case portugueseBrazil = "pt-BR"
+        case portuguesePortugal = "pt-PT"
         case romanian = "ro"
         case russian = "ru"
         case spanish = "es"
@@ -117,9 +126,23 @@ enum MapPurchaseLinks {
         /// `pl-PL` the Polish ones, `uk-UA` the Ukrainian ones, `ro-MD` the
         /// Romanian ones, `nl-BE` the Dutch ones, `hr-BA` the Croatian ones
         /// and `tr-CY` the Turkish ones.
+        ///
+        /// Portuguese is the one language with two sets of pages, so its
+        /// region decides: Brazil's, and `pt` with no region, which is
+        /// Brazil's Portuguese as Apple's own `pt.lproj` was, read
+        /// `docs/pt-BR/`; every other region's, `pt-PT`, `pt-AO` or `pt-MZ`,
+        /// reads `docs/pt-PT/`, the variant iOS falls back to for them.
         init(localization: String?) {
-            let code = localization.flatMap { Locale.Language(identifier: $0).languageCode?.identifier }
-            self = code.flatMap(Self.init(rawValue:)) ?? .english
+            let language = localization.map { Locale.Language(identifier: $0) }
+            switch language?.languageCode?.identifier {
+            case "pt":
+                let region = language?.region
+                self = region == nil || region == .brazil ? .portugueseBrazil : .portuguesePortugal
+            case let code?:
+                self = Self(rawValue: code) ?? .english
+            case nil:
+                self = .english
+            }
         }
 
         var privacyPolicy: URL {
@@ -131,6 +154,8 @@ enum MapPurchaseLinks {
             case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/privacy/")!
             case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/privacy/")!
             case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/privacy/")!
+            case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/privacy/")!
+            case .portuguesePortugal: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-PT/privacy/")!
             case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/privacy/")!
             case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/privacy/")!
             case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/privacy/")!
@@ -148,6 +173,8 @@ enum MapPurchaseLinks {
             case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/terms/")!
             case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/terms/")!
             case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/terms/")!
+            case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/terms/")!
+            case .portuguesePortugal: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-PT/terms/")!
             case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/terms/")!
             case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/terms/")!
             case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/terms/")!

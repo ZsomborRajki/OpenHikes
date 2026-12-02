@@ -61,6 +61,18 @@
             "value" : "%1$@ · pozostało %2$@"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · faltam %2$@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · faltam %2$@"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -129,6 +141,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przebyto %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ percorridos"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ percorridos"
           }
         },
         "ro" : {
@@ -201,6 +225,18 @@
             "value" : "Długość: %@"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de extensão"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de extensão"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -269,6 +305,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ukończono %@ procent"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por cento concluído"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por cento concluído"
           }
         },
         "ro" : {
@@ -341,6 +389,18 @@
             "value" : "Przebyto %@ procent"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por cento percorrido"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por cento percorrido"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -409,6 +469,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "pozostało %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "faltam %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "faltam %@"
           }
         },
         "ro" : {
@@ -485,6 +557,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@ · pozostało %3$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · faltam %3$@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · faltam %3$@"
           }
         },
         "ro" : {
@@ -695,6 +779,54 @@
             }
           }
         },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pts"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pts"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pts"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pts"
+                }
+              }
+            }
+          }
+        },
         "ro" : {
           "variations" : {
             "plural" : {
@@ -843,6 +975,18 @@
             "value" : "Podejście"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subida"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subida"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -911,6 +1055,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Średnia prędkość"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade média"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade média"
           }
         },
         "ro" : {
@@ -984,6 +1140,18 @@
             "value" : "Anuluj"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1054,6 +1222,18 @@
             "value" : "Ukończono"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluída"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluída"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1122,6 +1302,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dystans"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distância"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distância"
           }
         },
         "ro" : {
@@ -1195,6 +1387,18 @@
             "value" : "Gotowe"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1263,6 +1467,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Upłynęło"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decorrido"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decorrido"
           }
         },
         "ro" : {
@@ -1335,6 +1551,18 @@
             "value" : "Wysokość"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elevação"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elevação"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1403,6 +1631,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zakończono"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluída"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminada"
           }
         },
         "ro" : {
@@ -1476,6 +1716,18 @@
             "value" : "Wędrówka"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1544,6 +1796,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nagrywanie wędrówki"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação de Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação de caminhada"
           }
         },
         "ro" : {
@@ -1616,6 +1880,18 @@
             "value" : "Przebyto"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percorrido"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percorrido"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1684,6 +1960,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Długość"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensão"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensão"
           }
         },
         "ro" : {
@@ -1756,6 +2044,18 @@
             "value" : "Poza szlakiem"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fora da trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fora do trilho"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1821,6 +2121,18 @@
           }
         },
         "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -1896,6 +2208,18 @@
             "value" : "Nie udało się tego wykonać."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes não conseguiu fazer isso."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes não conseguiu fazer isso."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1967,6 +2291,18 @@
             "value" : "OpenHikes potrzebuje Twojego położenia, zanim będzie można nagrać wędrówkę."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes precisa da sua localização antes de gravar uma trilha."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes precisa da sua localização antes de gravar uma caminhada."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2035,6 +2371,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wstrzymaj"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
           }
         },
         "ro" : {
@@ -2108,6 +2456,18 @@
             "value" : "Wstrzymaj wędrówkę"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2178,6 +2538,18 @@
             "value" : "Wstrzymano"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausada"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em pausa"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2246,6 +2618,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wstrzymano · "
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausada · "
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em pausa ·"
           }
         },
         "ro" : {
@@ -2319,6 +2703,18 @@
             "value" : "Wstrzymuje nagrywaną wędrówkę z jej panelu na ekranie blokady."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa a trilha que está sendo gravada, a partir do painel da Tela Bloqueada."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa a caminhada que está a ser gravada, a partir do painel do ecrã bloqueado."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2388,6 +2784,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nagrywanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação"
           }
         },
         "ro" : {
@@ -2460,6 +2868,18 @@
             "value" : "Trwa nagrywanie wędrówki"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravando Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gravar caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2528,6 +2948,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nagrywanie wstrzymane"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação Pausada"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravação em pausa"
           }
         },
         "ro" : {
@@ -2600,6 +3032,18 @@
             "value" : "Pozostało"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restante"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restante"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2668,6 +3112,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wznów"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomar"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomar"
           }
         },
         "ro" : {
@@ -2741,6 +3197,18 @@
             "value" : "Wznów wędrówkę"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomar Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomar caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2810,6 +3278,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wznawia wstrzymaną wędrówkę z jej panelu na ekranie blokady."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retoma a trilha pausada, a partir do painel da Tela Bloqueada."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retoma a caminhada em pausa, a partir do painel do ecrã bloqueado."
           }
         },
         "ro" : {
@@ -2882,6 +3362,18 @@
             "value" : "Wybierz szlak"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um trilho"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2950,6 +3442,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wybierz szlak w OpenHikes"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma trilha no OpenHikes"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um trilho no OpenHikes"
           }
         },
         "ro" : {
@@ -3023,6 +3527,18 @@
             "value" : "Pokazuje szlak, który wskażesz, szlak wybrany w aplikacji albo wędrówkę, która jest właśnie nagrywana."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra uma trilha que você escolher, a trilha selecionada ou uma trilha sendo gravada no momento."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra um trilho que escolher, o trilho selecionado ou uma caminhada a ser gravada neste momento."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3091,6 +3607,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pokazuje wybrany szlak albo wędrówkę, która jest właśnie nagrywana."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra a trilha selecionada ou uma trilha sendo gravada no momento."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra o trilho selecionado ou uma caminhada a ser gravada neste momento."
           }
         },
         "ro" : {
@@ -3163,6 +3691,18 @@
             "value" : "Rozpocznij wędrówkę"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3231,6 +3771,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rozpocznij lub zatrzymaj nagrywanie wędrówki."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar ou parar a gravação de uma trilha."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar ou parar a gravação de uma caminhada."
           }
         },
         "ro" : {
@@ -3303,6 +3855,18 @@
             "value" : "Zatrzymaj"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3371,6 +3935,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zakończ wędrówkę"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar caminhada"
           }
         },
         "ro" : {
@@ -3443,6 +4019,18 @@
             "value" : "Ta wędrówka nie jest już nagrywana."
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essa trilha não está mais sendo gravada."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essa caminhada já não está a ser gravada."
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3511,6 +4099,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pozostały czas"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo restante"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo restante"
           }
         },
         "ro" : {
@@ -3584,6 +4184,18 @@
             "value" : "Przełącz nagrywanie wędrówki"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar/Desativar Gravação de Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar/desativar gravação de caminhada"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3652,6 +4264,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Punkty śladu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pontos GPS"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pontos GPS"
           }
         },
         "ro" : {
@@ -3724,6 +4348,18 @@
             "value" : "Szlak"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilho"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3794,6 +4430,18 @@
             "value" : "Długość szlaku"
           }
         },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensão da trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensão do trilho"
+          }
+        },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3862,6 +4510,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aby kontynuować, włącz „Dokładne położenie” w Ustawieniach."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative a Localização Precisa nos Ajustes para continuar."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative a localização exata nas Definições para continuar."
           }
         },
         "ro" : {
@@ -3939,6 +4599,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Przebyto %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ percorrido"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ percorrido"
           }
         },
         "ro" : {

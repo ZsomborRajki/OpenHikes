@@ -77,6 +77,24 @@
             ]
           }
         },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quanto caminhei hoje no ${applicationName}",
+              "Minha distância no ${applicationName} hoje"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quanto caminhei hoje no ${applicationName}",
+              "A minha distância no ${applicationName} hoje"
+            ]
+          }
+        },
         "ro" : {
           "stringSet" : {
             "state" : "translated",
@@ -190,6 +208,24 @@
               "Ile już przeszedłem w ${applicationName}",
               "Ile już przeszłam w ${applicationName}",
               "Jak idzie moja wędrówka w ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quanto já percorri no ${applicationName}",
+              "Como está minha trilha no ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quanto já percorri no ${applicationName}",
+              "Como está a minha caminhada no ${applicationName}"
             ]
           }
         },
@@ -313,6 +349,26 @@
               "Jak długo trwała moja wędrówka w ${applicationName}",
               "Jak długa była moja wędrówka w ${applicationName}",
               "Podsumuj wędrówkę w ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quanto tempo durou minha trilha no ${applicationName}",
+              "Qual foi a distância da minha trilha no ${applicationName}",
+              "Resumir uma trilha no ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quanto tempo durou a minha caminhada no ${applicationName}",
+              "Qual foi a distância da minha caminhada no ${applicationName}",
+              "Resumir uma caminhada no ${applicationName}"
             ]
           }
         },
@@ -449,6 +505,28 @@
             ]
           }
         },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Abrir uma trilha no ${applicationName}",
+              "Mostrar uma trilha no ${applicationName}",
+              "Abrir ${hike} no ${applicationName}",
+              "Mostrar ${hike} no ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Abrir uma caminhada no ${applicationName}",
+              "Mostrar uma caminhada no ${applicationName}",
+              "Abrir ${hike} no ${applicationName}",
+              "Mostrar ${hike} no ${applicationName}"
+            ]
+          }
+        },
         "ro" : {
           "stringSet" : {
             "state" : "translated",
@@ -567,6 +645,24 @@
             "values" : [
               "Wstrzymaj moją wędrówkę w ${applicationName}",
               "Wstrzymaj moje nagrywanie w ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pausar minha trilha no ${applicationName}",
+              "Pausar minha gravação do ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pausar a minha caminhada no ${applicationName}",
+              "Pausar a minha gravação do ${applicationName}"
             ]
           }
         },
@@ -691,6 +787,26 @@
             ]
           }
         },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Gravar seguindo uma trilha no ${applicationName}",
+              "Começar a gravar seguindo ${hike} no ${applicationName}",
+              "Percorrer ${hike} com o ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Gravar a seguir um trilho no ${applicationName}",
+              "Começar a gravar a seguir ${hike} no ${applicationName}",
+              "Percorrer ${hike} com o ${applicationName}"
+            ]
+          }
+        },
         "ro" : {
           "stringSet" : {
             "state" : "translated",
@@ -805,6 +921,24 @@
             "values" : [
               "Wznów moją wędrówkę w ${applicationName}",
               "Wznów moje nagrywanie w ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Retomar minha trilha no ${applicationName}",
+              "Retomar minha gravação do ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Retomar a minha caminhada no ${applicationName}",
+              "Retomar a minha gravação do ${applicationName}"
             ]
           }
         },
@@ -926,6 +1060,26 @@
               "Rozpocznij wędrówkę w ${applicationName}",
               "Rozpocznij nagrywanie wędrówki w ${applicationName}",
               "Nagraj wędrówkę w ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Iniciar uma trilha no ${applicationName}",
+              "Começar a gravar uma trilha no ${applicationName}",
+              "Gravar uma trilha com o ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Iniciar uma caminhada no ${applicationName}",
+              "Começar a gravar uma caminhada no ${applicationName}",
+              "Gravar uma caminhada com o ${applicationName}"
             ]
           }
         },
@@ -1054,6 +1208,26 @@
             ]
           }
         },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Parar minha trilha no ${applicationName}",
+              "Encerrar minha trilha no ${applicationName}",
+              "Salvar minha trilha no ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Parar a minha caminhada no ${applicationName}",
+              "Terminar a minha caminhada no ${applicationName}",
+              "Guardar a minha caminhada no ${applicationName}"
+            ]
+          }
+        },
         "ro" : {
           "stringSet" : {
             "state" : "translated",
@@ -1168,6 +1342,24 @@
             "values" : [
               "Jaka była moja ostatnia wędrówka w ${applicationName}",
               "Pokaż moją ostatnią wędrówkę w ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Qual foi minha última trilha no ${applicationName}",
+              "Mostrar minha última trilha no ${applicationName}"
+            ]
+          }
+        },
+        "pt-PT" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Qual foi a minha última caminhada no ${applicationName}",
+              "Mostrar a minha última caminhada no ${applicationName}"
             ]
           }
         },
