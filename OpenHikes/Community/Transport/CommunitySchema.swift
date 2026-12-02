@@ -265,6 +265,31 @@
 //  ``TrailManifest/cells`` is the only record of which squares exist — what
 //  lets a refresh delete the record of a square whose last route is gone.
 //
+//  ## The fourth family: links
+//
+//  ``linkType`` holds a hike a hiker shared by link, for openhikes.app to
+//  show anybody the link reaches. No reviewer stands between: the link is
+//  the hiker's to hand out, as a GPX file is, and the page it opens is read
+//  by its address alone. One field, ``Link/document``: the JSON the site
+//  reads, at most 512 KiB, whose contract is in the OpenHikes Web
+//  repository (see ``HikeLinkDocument``).
+//
+//  - **`_world` reads it**, because the person opening the link has no
+//    account here, and openhikes.app's Worker reads it with an API token.
+//  - **`_icloud` creates one, and `_creator` writes it**, which is what
+//    *Stop Sharing Link* needs: the hiker who made a link deletes it. The
+//    `reviewer` role writes it too, for a takedown. A link is never edited
+//    in place: a changed hike gets a new link, and the hike keeps every
+//    name it was given (``Hike/shareLinks``).
+//  - **No index at all**, `___recordID` and `___createdBy` included, for the
+//    reason ``submissionType`` has none: a link is private exactly as long
+//    as nobody can list links. Its name is the gate, so it is 22 random
+//    characters and never anything derived (``HikeLink/makeID()``).
+//
+//  The type is made by `cktool import-schema`, never by a first save, which
+//  would create it with every index (*Promoting a CloudKit field* in
+//  `OPERATIONS.md`).
+//
 //  Nothing here contacts CloudKit, and nothing here is verified against a
 //  live container. See *Schema and migration policy* for the standing rule
 //  that a deployment fact is recorded in `AGENTS.md` rather than in
@@ -279,7 +304,8 @@ import Foundation
 
 /// Record type and field names for the public-database types: the two pairs
 /// — a hike and its submission, a contributed photo set and its submission —
-/// and the reviewer's notice that names whichever is waiting.
+/// the reviewer's notice that names whichever is waiting, and a hike shared
+/// by link.
 ///
 /// Spelled out as constants for the same reason
 /// ``CloudSyncCoordinator/containerIdentifier`` is: these are a storage
@@ -367,6 +393,17 @@ nonisolated enum CommunitySchema {
         static let osmTimestamp = "osmTimestamp"
         /// How many routes the squares hold between them.
         static let routeCount = "routeCount"
+    }
+
+    /// A hike shared by link: read by its name alone, and never queried.
+    ///
+    /// See *The fourth family* in this file's header.
+    static let linkType = "HikeLink"
+
+    /// Fields on ``linkType``.
+    enum Link {
+        /// The document openhikes.app reads, as a string of JSON.
+        static let document = "document"
     }
 
     /// Fields on ``submissionType``.

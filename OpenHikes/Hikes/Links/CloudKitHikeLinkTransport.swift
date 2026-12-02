@@ -1,0 +1,110 @@
+//
+//  CloudKitHikeLinkTransport.swift
+//  OpenHikes
+//
+//  A link's record in the public database: saved by the hiker who shares it,
+//  read by openhikes.app's Worker through CloudKit Web Services, and deleted
+//  by *Stop Sharing Link*.
+//
+//  The record type, its one field and its grants are in ``CommunitySchema``,
+//  beside the other public types, under *The fourth family*. The short of
+//  it: anybody may read one they can name, its creator may delete it, and
+//  no field has an index, so nothing lists links.
+//
+//  The container is built inside each call, for the reason
+//  ``CloudKitCommunityTransport`` builds its own: the first
+//  `CKContainer(identifier:)` in a process shakes hands with CloudKit's
+//  daemon synchronously.
+//
+
+import CloudKit
+import Foundation
+import os
+
+nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
+    static let logger = Logger(subsystem: "OpenHikes", category: "HikeLinks")
+
+    let containerIdentifier: String
+
+    init(containerIdentifier: String = CloudSyncCoordinator.containerIdentifier) {
+        self.containerIdentifier = containerIdentifier
+    }
+
+    @concurrent
+    func publish(_ document: Data, as linkID: String) async throws(HikeLinkFailure) {
+        let container = CKContainer(identifier: containerIdentifier)
+        do {
+            // Asked first, as the community upload asks: a signed-out phone
+            // is told so rather than shown a save that was never going to
+            // land.
+            guard try await container.accountStatus() == .available else { throw HikeLinkFailure.notSignedIn }
+            let record = CKRecord(
+                recordType: CommunitySchema.linkType,
+                recordID: CKRecord.ID(recordName: linkID)
+            )
+            // A string field, as the reader asks for it. The document is
+            // UTF-8 JSON by construction.
+            guard let text = String(bytes: document, encoding: .utf8) else { throw HikeLinkFailure.unavailable }
+            record[CommunitySchema.Link.document] = text
+            _ = try await container.publicCloudDatabase.save(record)
+        } catch let failure as HikeLinkFailure {
+            throw failure
+        } catch {
+            // The name is taken, and only this app takes names from this
+            // space: an earlier save of the same link landed and its answer
+            // did not. Assumed from the error a re-save without a change tag
+            // gets, and not yet observed against a container.
+            if Self.isAlreadySaved(error, linkID: linkID) { return }
+            throw Self.failure(from: error, while: "publishing a link")
+        }
+    }
+
+    @concurrent
+    func withdraw(_ linkIDs: [String]) async throws(HikeLinkFailure) {
+        guard !linkIDs.isEmpty else { return }
+        let database = CKContainer(identifier: containerIdentifier).publicCloudDatabase
+        do {
+            let (_, deletions) = try await database.modifyRecords(
+                saving: [],
+                deleting: linkIDs.map { CKRecord.ID(recordName: $0) }
+            )
+            for case let (_, .failure(error)) in deletions where !Self.isGone(error) {
+                throw error
+            }
+        } catch {
+            if Self.isGone(error) { return }
+            throw Self.failure(from: error, while: "stopping a link")
+        }
+    }
+
+    /// Whether `error` says a record under `linkID` already exists.
+    static func isAlreadySaved(_ error: any Error, linkID: String) -> Bool {
+        guard let ckError = error as? CKError else { return false }
+        if ckError.code == .serverRecordChanged { return true }
+        guard ckError.code == .partialFailure,
+              let inner = ckError.partialErrorsByItemID?[CKRecord.ID(recordName: linkID)] as? CKError
+        else { return false }
+        return inner.code == .serverRecordChanged
+    }
+
+    /// Whether `error` says the record is not there, which a delete wanted.
+    static func isGone(_ error: any Error) -> Bool {
+        (error as? CKError)?.code == .unknownItem
+    }
+
+    /// `error` in the hiker's terms, logged with what was being done.
+    static func failure(from error: any Error, while reason: String) -> HikeLinkFailure {
+        logger.error(
+            "Link request failed while \(reason, privacy: .public): \(error.localizedDescription, privacy: .public)"
+        )
+        guard let ckError = error as? CKError else { return .unavailable }
+        switch ckError.code {
+        case .networkFailure, .networkUnavailable, .requestRateLimited, .serviceUnavailable, .zoneBusy:
+            return .unreachable
+        case .notAuthenticated, .managedAccountRestricted:
+            return .notSignedIn
+        default:
+            return .unavailable
+        }
+    }
+}

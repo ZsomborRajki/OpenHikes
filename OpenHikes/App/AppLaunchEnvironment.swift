@@ -29,6 +29,9 @@ nonisolated enum AppLaunchEnvironment {
         /// `nil` unless a launch asked for a stand-in public database — see
         /// ``AppLaunchEnvironment/communityScenarioName``.
         let communityScenarioName: String?
+        /// `nil` unless a launch asked for a stand-in for the links' records
+        /// — see ``AppLaunchEnvironment/hikeLinkScenarioName``.
+        let hikeLinkScenarioName: String?
         /// `nil` unless a launch asked for a stand-in place search — see
         /// ``AppLaunchEnvironment/trailPointScenarioName``.
         let trailPointScenarioName: String?
@@ -99,6 +102,7 @@ nonisolated enum AppLaunchEnvironment {
             importedGPXFixtureName = nil
             trailGraphFixtureName = nil
             communityScenarioName = nil
+            hikeLinkScenarioName = nil
             trailPointScenarioName = nil
             seededPhotoCount = 0
             omitsSeededPhotoFiles = false
@@ -129,6 +133,7 @@ nonisolated enum AppLaunchEnvironment {
         private static let importGPXPrefix = "--ui-test-import-gpx="
         private static let trailGraphPrefix = "--ui-test-trail-graph="
         private static let communityPrefix = "--ui-test-community="
+        private static let hikeLinkPrefix = "--ui-test-hike-link="
         private static let trailPointsPrefix = "--ui-test-trail-points="
         private static let seedPhotosPrefix = "--ui-test-seed-photos="
         private static let omitPhotoFilesArgument = "--ui-test-omit-photo-files"
@@ -188,6 +193,9 @@ nonisolated enum AppLaunchEnvironment {
             )
             communityScenarioName = Self.fixtureName(
                 in: arguments, prefix: Self.communityPrefix, isUITesting: isUITesting
+            )
+            hikeLinkScenarioName = Self.fixtureName(
+                in: arguments, prefix: Self.hikeLinkPrefix, isUITesting: isUITesting
             )
             trailPointScenarioName = Self.fixtureName(
                 in: arguments, prefix: Self.trailPointsPrefix, isUITesting: isUITesting
@@ -378,6 +386,15 @@ nonisolated enum AppLaunchEnvironment {
     /// all — and this is the single, explicit exception a scenario has to
     /// spell out by name. See ``SeededCommunityTransport``.
     static let communityScenarioName = configuration.communityScenarioName
+
+    /// Which stand-in for the links' records this launch asked for, or `nil`
+    /// for every launch that did not.
+    ///
+    /// The same shape as ``communityScenarioName`` and for the same reason:
+    /// a link made from a test would be a record in the public database, so
+    /// a launch running tests gets no publisher and no *Share Link*, unless a
+    /// scenario names one. See ``SeededHikeLinkTransport``.
+    static let hikeLinkScenarioName = configuration.hikeLinkScenarioName
 
     /// Which stand-in OpenStreetMap place search this launch asked for, or
     /// `nil` for every launch that did not.
