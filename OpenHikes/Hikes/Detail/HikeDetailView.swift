@@ -71,6 +71,11 @@ struct HikeDetailView: View {
     /// rather than read from the environment, like everything else this screen
     /// needs, so a preview or a suite decides it outright.
     var communityTransport: (any CommunityTransporting)?
+    /// Where *Share Link* saves a link's record, or `nil` for a launch that
+    /// must not reach the public database — see
+    /// ``OpenHikesModel/makeHikeLinkPublisher()``. A dependency for the
+    /// reason ``communityTransport`` is one.
+    var hikeLinkPublisher: (any HikeLinkPublishing)?
     /// Pushes the full-space viewer for a tapped thumbnail.
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
     /// Pushes one of this hike's places. See ``HikePlaceView``.
@@ -445,7 +450,12 @@ private extension HikeDetailView {
     /// Zoom, Follow, Offline and Share, under the title — see
     /// ``HikeActionRow``.
     private var actionRow: some View {
-        HikeActionRow(hike: hike, line: line, placeRows: placePins?.placeRows) {
+        HikeActionRow(
+            hike: hike,
+            line: line,
+            placeRows: placePins?.placeRows,
+            linkPublisher: hikeLinkPublisher
+        ) {
             onZoomToRoute()
             mapController.fitToRoute()
         } offlineTile: {

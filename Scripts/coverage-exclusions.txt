@@ -451,3 +451,4 @@ OpenHikes/Settings/SettingsProRow.swift
 OpenHikes/Hikes/Detail/ElevationChartReadout.swift
 OpenHikes/Hikes/Detail/HikeActionRow+Archive.swift
 OpenHikes/Hikes/Trail/HikeTrailSection.swift
+OpenHikes/Hikes/Links/HikeLinkAlerts.swift

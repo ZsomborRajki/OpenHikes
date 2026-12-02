@@ -13,8 +13,10 @@
 //  Starting a walk is not here. That is the navigation bar's
 //  ``WalkToggleButton``, which is on screen at every detent.
 //
-//  *Share* is a menu on a hike that has photographs, and the one file a tap
-//  sends on a hike that has none — see ``shareTile``.
+//  *Share* is a menu: the route as a file, the route with its photographs
+//  where there are any, and a link to it on openhikes.app. On a launch that
+//  can make no link and a hike with no photographs, it is the one file a tap
+//  sends — see ``shareTile``.
 //
 //  The line is the screen's, read off the main actor (``ShownLine``): this
 //  row is drawn again by every save to the store, and reading `hike.route`
@@ -33,11 +35,20 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// Where the places are measured along the line, kept between passes,
     /// or `nil` where there is no map — see ``HikePlaceRows``.
     var placeRows: HikePlaceRows?
+    /// Where a link's record is saved, or `nil` for a launch that must not
+    /// reach the public database — see
+    /// ``OpenHikesModel/makeHikeLinkPublisher()``.
+    var linkPublisher: (any HikeLinkPublishing)?
     let onZoom: () -> Void
     /// ``OfflineDownloadButton``, or nothing for a map that cannot bulk
     /// download. Handed in because the download belongs to the screen, which
     /// owns the downloader and the tile source it captures.
     @ViewBuilder let offlineTile: OfflineTile
+
+    /// *Share Link* and *Stop Sharing Link*. This body reads only whether a
+    /// link is being made, which turns the *Share* tile; the rest is read by
+    /// ``HikeLinkAlerts``.
+    @State private var linkRequest = HikeLinkRequest()
 
     private var hasRoute: Bool { line.pointCount > 1 }
 
@@ -52,6 +63,12 @@ struct HikeActionRow<OfflineTile: View>: View {
                 offlineTile
                 shareTile
             }
+        }
+        // On the row rather than on the *Share* menu: an alert attached to a
+        // `Menu` is never presented.
+        .hikeLinkAlerts(linkRequest) {
+            guard let linkPublisher else { return }
+            Task { await linkRequest.stop(hike, publisher: linkPublisher) }
         }
     }
 
@@ -76,30 +93,53 @@ struct HikeActionRow<OfflineTile: View>: View {
         .disabled(!hasRoute)
     }
 
-    /// *Share*: the route as a `.gpx` file, and, for a hike with photographs,
-    /// the choice between that and the route with its photographs.
+    /// *Share*: the route as a `.gpx` file, the route with its photographs
+    /// for a hike that has some, and a link to the hike on openhikes.app.
     ///
-    /// A hike with none shares at a tap, as it always did. One with some asks
-    /// which, each choice named for what it sends: the two are different
-    /// files for different destinations, and a button that picked for the
-    /// hiker would take one of them away — see `HikeActionRow+Archive.swift`,
-    /// where the second was a row at the foot of the card, a screen away from
-    /// the button it is the other form of.
+    /// A menu, each choice named for what it sends: the two files go to
+    /// different destinations, and a button that picked for the hiker would
+    /// take one of them away — see `HikeActionRow+Archive.swift`, where the
+    /// second was a row at the foot of the card, a screen away from the
+    /// button it is the other form of. The link is for a person rather than
+    /// an app: somebody without OpenHikes, or at a computer
+    /// (``HikeLinkRequest``).
+    ///
+    /// A launch that can make no link shares a hike with no photographs at a
+    /// tap, as it always did, because the menu would hold one choice.
     @ViewBuilder private var shareTile: some View {
         let route = line.current?.route ?? []
-        if hike.hasPhotos {
+        if hike.hasPhotos || linkPublisher != nil {
             Menu {
                 gpxLink(route) {
-                    Label("Share Hike", systemImage: "square.and.arrow.up")
+                    Label("Share GPX File", systemImage: "square.and.arrow.up")
                 }
-                archiveLink(route)
+                if hike.hasPhotos {
+                    archiveLink(route)
+                }
+                if let linkPublisher {
+                    linkButtons(publisher: linkPublisher)
+                }
             } label: {
-                tile(icon: "square.and.arrow.up", title: "Share")
+                if linkRequest.isCreating {
+                    // Turning while a link is made, which takes a moment and
+                    // the network.
+                    ActionTile {
+                        ProgressView()
+                        Text("Share").font(.caption2.weight(.medium))
+                    }
+                } else {
+                    tile(icon: "square.and.arrow.up", title: "Share")
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Share hike")
+            .accessibilityValue(linkRequest.isCreating ? String(localized: "Creating Link…") : "")
             .accessibilityIdentifier("hike-share-menu")
-            .disabled(!hasRoute)
+            .disabled(!hasRoute || linkRequest.isCreating)
+            // Where the share sheet points, as a popover on an iPad or a Mac.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                linkRequest.anchor = frame
+            }
         } else {
             gpxLink(route) {
                 tile(icon: "square.and.arrow.up", title: "Share")
@@ -138,6 +178,43 @@ struct HikeActionRow<OfflineTile: View>: View {
         )
         // Named here for both of its forms: the tile says only *Share*.
         .accessibilityLabel("Share hike")
+    }
+
+    /// *Share Link*, and *Stop Sharing Link* once the hike has a link.
+    ///
+    /// The document is read from the line and places this screen holds when
+    /// the button is pressed, never in this body.
+    @ViewBuilder
+    private func linkButtons(publisher: any HikeLinkPublishing) -> some View {
+        Button {
+            let route = line.current?.route ?? []
+            let source = HikeLinkDocument.Source(
+                hike: hike,
+                route: route,
+                distanceMeters: line.current?.distanceMeters ?? hike.distanceMeters,
+                places: hike.orderedPlaces(along: route, preparedBy: placeRows).map(\.place)
+            )
+            linkRequest.share(hike, source: source, publisher: publisher)
+        } label: {
+            // Said before the tap, under the choice, because a link is the
+            // one way of sharing here that puts the hike where anybody holding
+            // its address can read it.
+            Label {
+                Text("Share Link")
+                Text("Anyone with the link can see this hike.")
+            } icon: {
+                Image(systemName: "link")
+            }
+        }
+        .accessibilityIdentifier("hike-share-link")
+        if hike.isSharedByLink {
+            Button(role: .destructive) {
+                linkRequest.askToStop()
+            } label: {
+                Label("Stop Sharing Link", systemImage: "xmark.circle")
+            }
+            .accessibilityIdentifier("hike-stop-sharing-link")
+        }
     }
 
     private var followBinding: Binding<Bool> {
