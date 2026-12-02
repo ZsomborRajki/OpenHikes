@@ -113,6 +113,26 @@ struct MapPurchaseLinksTests {
         #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/tr/terms/")
     }
 
+    /// Brazil's Portuguese, and `pt` with no region, which Apple's own
+    /// localizations long used for it.
+    @Test("a Brazilian Portuguese app opens Brazil's pages", arguments: ["pt-BR", "pt", "pt_BR"])
+    func brazilianPortugueseOpensBrazilsPages(localization: String) {
+        let language = PageLanguage(localization: localization)
+        #expect(language == .portugueseBrazil)
+        #expect(language.privacyPolicy.absoluteString == "https://zsomborrajki.github.io/OpenHikes/pt-BR/privacy/")
+        #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/pt-BR/terms/")
+    }
+
+    /// Portugal's Portuguese, and every other region's, which iOS serves
+    /// Portugal's localization.
+    @Test("a European Portuguese app opens Portugal's pages", arguments: ["pt-PT", "pt_PT", "pt-AO", "pt-MZ"])
+    func europeanPortugueseOpensPortugalsPages(localization: String) {
+        let language = PageLanguage(localization: localization)
+        #expect(language == .portuguesePortugal)
+        #expect(language.privacyPolicy.absoluteString == "https://zsomborrajki.github.io/OpenHikes/pt-PT/privacy/")
+        #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/pt-PT/terms/")
+    }
+
     /// The development language, a language the site has no pages in, the
     /// `Base` localization and a missing answer: each reads the site's root.
     @Test("anything else opens the English pages", arguments: ["en", "en-GB", "sv", "Base", nil] as [String?])
@@ -132,13 +152,15 @@ struct MapPurchaseLinksTests {
     func everyShippedLanguageHasPages() throws {
         let shipped = Bundle.main.localizations.filter { $0 != "Base" }
         try #require(
-            ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr"].allSatisfy(shipped.contains),
+            ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "pt-BR", "pt-PT"]
+                .allSatisfy(shipped.contains),
             "the bundle lists \(shipped), without every language these pages translate"
         )
+        // Each localization reads the pages named for it, so the two
+        // Portuguese ones cannot share one set.
         for localization in shipped {
-            let code = Locale.Language(identifier: localization).languageCode?.identifier
             #expect(
-                code.flatMap(PageLanguage.init(rawValue:)) != nil,
+                PageLanguage(localization: localization).rawValue == localization,
                 "OpenHikes ships \(localization), and its privacy policy and terms have no pages in it"
             )
         }
