@@ -26,11 +26,20 @@
 //  Terrain in 3D. With the tier at 512 MB the same view read its 180 tiles
 //  once and went quiet.
 //
-//  So the ceiling follows the map: the most tiles it drew within one measure,
-//  over the last thirty seconds of drawing, on top of the 128 MB, and never
-//  more than an eighth of the device's memory. `NSCache` still evicts under
-//  memory pressure, so this is a ceiling and not a reservation, as the
-//  headroom always was.
+//  So the ceiling follows the map: the most tiles it drew within one measure
+//  and the one before it, among the views of the last thirty seconds of
+//  drawing new ground, on top of the 128 MB, and never more than an eighth
+//  of the device's memory. `NSCache` still evicts under memory pressure, so
+//  this is a ceiling and not a reservation, as the headroom always was.
+//
+//  Three things are not a smaller view, and none lets the ceiling down. A
+//  view whose draw calls fall either side of a measure's end is two halves
+//  of one view, so a measure is judged with the one before it. A map
+//  standing still redraws a tile now and then as a refresh lands, all of it
+//  ground the remembered views hold, so a measure that reaches no new ground
+//  is a redraw and is not remembered. And Apple's map draws no tiles at all,
+//  so the map forgets the tiles drawn when it takes its overlay off
+//  (``TileMemoryBudget/forgetDrawnTiles()``), as it does for another map.
 //
 
 import Foundation
@@ -40,18 +49,22 @@ import Foundation
 /// A value, so a suite drives it with instants of its own. ``TileCache``
 /// holds one behind a lock, and applies each limit it answers to the tier.
 nonisolated struct TileMemoryBudget: Sendable {
-    /// How long one measure of the tiles drawn at once runs. MapKit drew a
-    /// whole tilted view inside one, on the Mac and on the iPad.
+    /// How long one measure of the tiles drawn runs. MapKit drew a whole
+    /// tilted view inside one, on the Mac and on the iPad, and a view is
+    /// judged over its measure and the one before, so a view drawn across a
+    /// measure's end is still counted whole.
     static let measureLength: Duration = .seconds(2)
 
-    /// How many finished measures the ceiling remembers: thirty seconds of
-    /// drawing.
+    /// How many views the ceiling remembers: thirty seconds of drawing new
+    /// ground.
     ///
-    /// Counted in drawing, not in time. A map standing still draws nothing,
-    /// or a tile now and then as a refresh lands, so it keeps the ceiling its
-    /// view needed rather than losing it while the tiles are on screen. A
-    /// map brought back flat and small lets the ceiling down once it has
-    /// drawn for this long.
+    /// Counted in views, not in time, and a view is remembered only when it
+    /// reaches ground the remembered ones do not hold. A map standing still
+    /// draws nothing, or a tile of its own view now and then as a refresh
+    /// lands, so it keeps the ceiling its view needed however long it
+    /// stands. A map brought back flat and small over the same ground keeps
+    /// it too, until it is panned. One panned to new ground lets the
+    /// ceiling down once it has drawn this many measures of it.
     ///
     /// Letting it down too early costs one wave of reads, not the loop: the
     /// ceiling rises in the draw call that asks for the view again, before
@@ -67,11 +80,17 @@ nonisolated struct TileMemoryBudget: Sendable {
 
     /// The tiles drawn since ``measureStart``.
     private var drawn: Set<String> = []
+    /// The tiles the measure before it drew.
+    private var drawnBefore: Set<String> = []
+    /// How many tiles ``drawn`` and ``drawnBefore`` hold between them.
+    private var liveTiles = 0
     private var measureStart: ContinuousClock.Instant?
-    /// How many tiles each remembered measure drew, oldest first.
-    private var finished: [Int] = []
-    /// The largest of ``finished``.
-    private var finishedPeak = 0
+    /// The views remembered, oldest first: each the tiles of a measure and
+    /// the one before it, kept whole so a later measure can be asked whether
+    /// it reached any ground they do not hold.
+    private var views: [Set<String>] = []
+    /// The most tiles any of ``views`` holds.
+    private var viewsPeak = 0
     /// What the largest tile admitted costs decoded. The largest rather
     /// than the latest, because the Map Modes previews admit the raster
     /// maps' 256 KB tiles beside the map's 1 MB ones.
@@ -84,7 +103,7 @@ nonisolated struct TileMemoryBudget: Sendable {
 
     /// The limit the tier is held to now.
     var byteLimit: Int {
-        let tiles = max(drawn.count, finishedPeak)
+        let tiles = max(liveTiles, viewsPeak)
         return min(ceiling, headroom + tiles * tileCost)
     }
 
@@ -93,17 +112,45 @@ nonisolated struct TileMemoryBudget: Sendable {
     mutating func noteDrawn(_ keys: some Sequence<String>, at now: ContinuousClock.Instant) -> Int? {
         let before = byteLimit
         if let start = measureStart, start.duration(to: now) >= Self.measureLength {
-            finished.append(drawn.count)
-            if finished.count > Self.rememberedMeasures { finished.removeFirst() }
-            finishedPeak = finished.max() ?? 0
-            drawn.removeAll(keepingCapacity: true)
+            finishMeasure()
             measureStart = now
         } else if measureStart == nil {
             measureStart = now
         }
-        drawn.formUnion(keys)
+        for key in keys where drawn.insert(key).inserted && !drawnBefore.contains(key) {
+            liveTiles += 1
+        }
         let after = byteLimit
         return after == before ? nil : after
+    }
+
+    /// Ends the measure under way: remembers it, with the one before it, as
+    /// a view if it reached ground no remembered view holds, and starts the
+    /// next with it as the one before.
+    private mutating func finishMeasure() {
+        let view = drawnBefore.union(drawn)
+        let reachesNewGround = view.contains { key in !views.contains { $0.contains(key) } }
+        if reachesNewGround {
+            views.append(view)
+            if views.count > Self.rememberedMeasures { views.removeFirst() }
+            viewsPeak = views.map(\.count).max() ?? 0
+        }
+        drawnBefore = drawn
+        drawn.removeAll(keepingCapacity: true)
+        liveTiles = drawnBefore.count
+    }
+
+    /// Lets go of every tile and view recorded, for a map whose tiles are no
+    /// longer drawn, and answers the limit: the headroom alone. The price of
+    /// a tile stays, because it is the cache's rather than the view's.
+    mutating func forgetDrawnTiles() -> Int {
+        drawn.removeAll()
+        drawnBefore.removeAll()
+        liveTiles = 0
+        measureStart = nil
+        views.removeAll()
+        viewsPeak = 0
+        return byteLimit
     }
 
     /// Records the decoded cost of a tile going into the tier, and answers
