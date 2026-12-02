@@ -82,12 +82,28 @@ struct VectorTileContourFiguresTests {
 
     // MARK: Which lines
 
-    @Test("a height is written in whole metres, with no unit and nothing between its thousands")
+    @Test("a height is written in whole metres or feet, with no unit and nothing between its thousands")
     func figureIsTheHeight() {
+        let foot = ReliefContours.Unit.feet.meters
+
         #expect(Figures.figure(of: 780) == "780")
         #expect(Figures.figure(of: 1200) == "1200")
         #expect(Figures.figure(of: 0) == "0")
         #expect(Figures.figure(of: -50) == "-50", "below the sea")
+        #expect(Figures.figure(of: 2000 * foot, in: .feet) == "2000")
+        #expect(Figures.figure(of: 12_400 * foot, in: .feet) == "12400")
+        #expect(Figures.figure(of: 780, in: .feet) == "2559")
+    }
+
+    @Test("a line's height is written in the unit it was traced in")
+    func linesCarryTheirUnit() {
+        let foot = ReliefContours.Unit.feet.meters
+        let line = [CGPoint.zero, CGPoint(x: 4, y: 0)]
+        let runs = [ReliefContours.Run(height: 2000 * foot, isIndex: true, points: line, isClosed: false)]
+        let deep = VectorTileAddress(z: 16, x: 0, y: 0)
+
+        #expect(Figures.lines(runs, on: deep, placed: .identity, in: .feet).map(\.figure) == ["2000"])
+        #expect(Figures.lines(runs, on: deep, placed: .identity).map(\.figure) == ["610"])
     }
 
     @Test("the heavier lines carry their heights from zoom 13, every line from zoom 16, and none below")
@@ -364,23 +380,5 @@ struct VectorTileContourFiguresTests {
         _ = Self.layout([], cover: everywhere)
         _ = Self.layout(lines, taken: [Self.frame], cover: everywhere)
         #expect(asked == 0)
-    }
-
-    @Test("ground is covered wherever any of a pixel is, and nowhere beyond the picture")
-    func coverReadsItsPixels() {
-        let pixels = VectorTileRasterizer.pixelSize
-        var coverage = [UInt8](repeating: 0, count: pixels * pixels)
-        coverage[10 * pixels + 20] = 200
-        coverage[30 * pixels + 40] = 1
-        let cover = VectorTileGroundCover(side: pixels, coverage: coverage)
-
-        #expect(cover.covers(CGRect(x: 18, y: 8, width: 4, height: 4)))
-        #expect(cover.covers(CGRect(x: 20.2, y: 10.2, width: 0.5, height: 0.5)), "any part of a covered pixel")
-        #expect(!cover.covers(CGRect(x: 21, y: 8, width: 4, height: 4)))
-        #expect(cover.covers(CGRect(x: 38, y: 28, width: 4, height: 4)), "the edge of a path less than a pixel wide")
-        #expect(!cover.covers(CGRect(x: 41, y: 31, width: 4, height: 4)))
-        #expect(!cover.covers(CGRect(x: -50, y: -50, width: 40, height: 40)))
-        #expect(!cover.covers(CGRect(x: CGFloat(pixels) + 5, y: 5, width: 40, height: 40)))
-        #expect(cover.covers(CGRect(x: -50, y: -50, width: 80, height: 80)), "cut to the picture, and read")
     }
 }

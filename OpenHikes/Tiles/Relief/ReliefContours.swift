@@ -4,7 +4,10 @@
 //
 //  The lines along which a tile's ground is at one height, traced through
 //  the same heights its relief is shaded from (``ReliefHeights``): every
-//  so many metres a line, and every few lines a heavier one.
+//  so many metres a line, and every few lines a heavier one; every so many
+//  feet for a reader who reads a summit's height in feet (``Unit``), so
+//  the heights written along the lines are round numbers of the reader's
+//  own unit, as on a map surveyed in feet.
 //
 //  Traced a cell of four samples at a time (marching squares): a line
 //  crosses the side of a cell between a sample above its height and one
@@ -30,8 +33,30 @@
 import Algorithms
 import CoreGraphics
 import Foundation
+import OpenHikesShared
 
 nonisolated enum ReliefContours {
+    /// What the lines are spaced in, and their heights written in.
+    enum Unit: Sendable, Hashable {
+        case feet
+        case meters
+
+        /// The reader's: feet wherever a summit's height on the map is in
+        /// feet (`HikeFormat.elevation`), which is wherever the roads are
+        /// signed in miles.
+        static func reading(in locale: Locale = .autoupdatingCurrent) -> Self {
+            WidgetFormat.prefersImperialRoadUnits(in: locale) ? .feet : .meters
+        }
+
+        /// How many metres one of it is.
+        var meters: Double {
+            switch self {
+            case .feet: UnitLength.feet.converter.baseUnitValue(fromValue: 1)
+            case .meters: 1
+            }
+        }
+    }
+
     // swiftlint:disable no_magic_numbers
     /// How a map's contour lines look. Every figure is named by the zoom or
     /// the property it is the value of.
@@ -41,15 +66,22 @@ nonisolated enum ReliefContours {
 
         /// How far apart in height the lines are at `zoom`, in metres, and
         /// every how many of them one is heavier; `nil` where none are
-        /// drawn.
-        func interval(atZoom zoom: Int) -> (every: Double, index: Int)? {
-            switch zoom {
-            case ..<12: nil
-            case 12: (100, 5)
-            case 13: (50, 4)
-            case 14: (20, 5)
-            default: (10, 5)
+        /// drawn. In feet, the steps a map surveyed in feet takes, each
+        /// near the metres' and every fifth line a round hundred or
+        /// thousand feet.
+        func interval(atZoom zoom: Int, in unit: Unit = .meters) -> (every: Double, index: Int)? {
+            let interval: (every: Double, index: Int)? = switch (unit, zoom) {
+            case (_, ..<12): nil
+            case (.meters, 12): (100, 5)
+            case (.meters, 13): (50, 4)
+            case (.meters, 14): (20, 5)
+            case (.meters, _): (10, 5)
+            case (.feet, 12): (400, 5)
+            case (.feet, 13): (200, 5)
+            case (.feet, 14): (80, 5)
+            case (.feet, _): (40, 5)
             }
+            return interval.map { ($0.every * unit.meters, $0.index) }
         }
 
         /// The light map's: a brown that reads over a wood and a meadow and

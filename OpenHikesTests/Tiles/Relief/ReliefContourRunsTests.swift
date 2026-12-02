@@ -11,6 +11,7 @@
 import CoreGraphics
 import Foundation
 @testable import OpenHikes
+import RealModule
 import Testing
 
 @Suite("Relief contour runs")
@@ -53,6 +54,23 @@ struct ReliefContourRunsTests {
         #expect(lines.runs.map(\.height) == [650, 700, 750, 800, 850, 900, 950, 1000])
         #expect(lines.runs.filter(\.isIndex).map(\.height) == [750, 1000], "each a fifth line from the sea")
         #expect(lines.runs.allSatisfy { !$0.isClosed })
+    }
+
+    @Test("lines traced in feet are at whole forties of feet, and the heavier ones at whole two hundreds")
+    func runsInFeet() throws {
+        let interval = try #require(ReliefContours.Look.light.interval(atZoom: 15, in: .feet))
+        let foot = ReliefContours.Unit.feet.meters
+
+        let runs = ReliefContours.lines(of: Self.hillside, every: interval.every, indexEvery: interval.index).runs
+
+        // The forty rows fall from 1,003 m to 613 m: 3,291 ft to 2,011 ft.
+        #expect(runs.count == 32)
+        for run in runs {
+            let feet = run.height / foot
+            #expect(feet.isApproximatelyEqual(to: feet.rounded(), absoluteTolerance: 1e-6))
+            #expect(Int(feet.rounded()).isMultiple(of: 40))
+            #expect(run.isIndex == Int(feet.rounded()).isMultiple(of: 200), "\(feet)")
+        }
     }
 
     @Test("the paths hold the lines the runs are, and no others")

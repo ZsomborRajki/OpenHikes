@@ -39,15 +39,24 @@ nonisolated struct VectorTileRelief: Sendable {
     let shading: ReliefShading.Look
     /// The lines of equal height drawn over the shading, or `nil` for none.
     let contours: ReliefContours.Look?
+    /// What the lines are spaced in and their heights written in: the
+    /// reader's, as a summit's height on the map is.
+    let unit: ReliefContours.Unit
 
-    init(heights: ReliefHeights, shading: ReliefShading.Look, contours: ReliefContours.Look?) {
+    init(
+        heights: ReliefHeights,
+        shading: ReliefShading.Look,
+        contours: ReliefContours.Look?,
+        unit: ReliefContours.Unit = .meters
+    ) {
         self.heights = heights
         self.shading = shading
         self.contours = contours
+        self.unit = unit
     }
 
-    init(heights: ReliefHeights, style: Style) {
-        self.init(heights: heights, shading: style.shading, contours: style.contours)
+    init(heights: ReliefHeights, style: Style, unit: ReliefContours.Unit = .meters) {
+        self.init(heights: heights, shading: style.shading, contours: style.contours, unit: unit)
     }
 }
 
@@ -72,15 +81,16 @@ nonisolated extension VectorTilePainter {
             context.restoreGState()
         }
         guard let look = relief.contours else { return [] }
-        return paintContours(of: relief.heights, look: look, scale: scale)
+        return paintContours(of: relief.heights, look: look, counted: relief.unit, scale: scale)
     }
 
     private func paintContours(
         of heights: ReliefHeights,
         look: ReliefContours.Look,
+        counted heightUnit: ReliefContours.Unit,
         scale: CGFloat
     ) -> [VectorTileContourFigures.Line] {
-        guard let interval = look.interval(atZoom: z) else { return [] }
+        guard let interval = look.interval(atZoom: z, in: heightUnit) else { return [] }
         let lines = ReliefContours.lines(of: heights, every: interval.every, indexEvery: interval.index)
         // A sample's middle is half a sample into it, and the first of the
         // tile's own is the margin's width in.
@@ -98,6 +108,6 @@ nonisolated extension VectorTilePainter {
             context.strokePath()
             context.restoreGState()
         }
-        return VectorTileContourFigures.lines(lines.runs, on: target, placed: transform)
+        return VectorTileContourFigures.lines(lines.runs, on: target, placed: transform, in: heightUnit)
     }
 }

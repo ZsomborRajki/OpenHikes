@@ -105,10 +105,16 @@ nonisolated extension VectorTileRasterizer {
     }
 
     /// `heights` as the provider `providerID` names draws its relief: `nil`
-    /// for a provider that draws none, and where there are no heights.
-    static func relief(of heights: ReliefHeights?, providerID: String) -> VectorTileRelief? {
+    /// for a provider that draws none, and where there are no heights. Its
+    /// lines are counted in the unit a summit's height beside them is
+    /// written in, `locale`'s.
+    static func relief(
+        of heights: ReliefHeights?,
+        providerID: String,
+        locale: Locale = .autoupdatingCurrent
+    ) -> VectorTileRelief? {
         guard let heights, let style = TileProvider.relief(forProviderID: providerID) else { return nil }
-        return VectorTileRelief(heights: heights, style: style)
+        return VectorTileRelief(heights: heights, style: style, unit: .reading(in: locale))
     }
 
     /// Which archive a tile's bytes came from, for the log.
