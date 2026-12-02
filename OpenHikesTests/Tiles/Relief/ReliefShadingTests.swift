@@ -1,0 +1,152 @@
+//
+//  ReliefShadingTests.swift
+//  OpenHikesTests
+//
+//  The light and shadow a tile's ground is drawn with. What the suite holds
+//  is what the map is read by: level ground is left as it was drawn, a slope
+//  facing the north-west is lighter and one facing away darker, more so the
+//  steeper, and never so dark that what is drawn on it is lost.
+//
+
+import CoreGraphics
+import Foundation
+@testable import OpenHikes
+import RealModule
+import Testing
+
+@Suite("Relief shading")
+struct ReliefShadingTests {
+    private static let look = ReliefShading.Look.light
+
+    /// Ground rising `east` metres a sample eastward and `south` southward.
+    private static func slope(east: Float = 0, south: Float = 0) -> ReliefHeights {
+        ReliefFixture.heights { column, row in 1000 + Float(column) * east + Float(row) * south }
+    }
+
+    /// The middle sample's pixel: red, green, blue and opacity, 0 to 255,
+    /// the colors multiplied by the opacity as the picture holds them.
+    private static func middlePixel(of heights: ReliefHeights, look: ReliefShading.Look = look) throws -> [UInt8] {
+        let picture = try #require(ReliefShading.picture(of: heights, look: look))
+        #expect(picture.width == heights.width && picture.height == heights.width)
+        let data = try #require(picture.dataProvider?.data as Data?)
+        let offset = (heights.width / 2 * heights.width + heights.width / 2) * 4
+        return Array(data[offset..<offset + 4])
+    }
+
+    private static func middle(of heights: ReliefHeights) -> (shade: Float, steep: Float) {
+        ReliefShading.light(of: heights, look: look)[heights.width / 2 * heights.width + heights.width / 2]
+    }
+
+    @Test("level ground takes no tint at all")
+    func levelGroundIsUntouched() throws {
+        let level = ReliefFixture.heights { _, _ in 640 }
+        let picture = try #require(ReliefShading.picture(of: level, look: Self.look))
+        let data = try #require(picture.dataProvider?.data as Data?)
+
+        #expect(data.allSatisfy { $0 == 0 }, "see-through everywhere")
+        #expect(Self.middle(of: level).shade == 0)
+        #expect(Self.middle(of: level).steep == 0)
+    }
+
+    @Test("a slope facing the north-west is lit, and one facing the south-east is in shadow")
+    func lightComesFromTheNorthWest() throws {
+        // Rising to the south-east, the ground faces the north-west.
+        let lit = Self.slope(east: 8, south: 8)
+        let shaded = Self.slope(east: -8, south: -8)
+
+        #expect(Self.middle(of: lit).shade > 0.3)
+        #expect(Self.middle(of: shaded).shade < -0.3)
+
+        let light = try Self.middlePixel(of: lit)
+        let shadow = try Self.middlePixel(of: shaded)
+        #expect(light[3] > 40 && shadow[3] > 40, "both are laid on")
+        #expect(light[0] > 200 * Int(light[3]) / 255, "the light is nearly white")
+        #expect(Int(shadow[0]) < 60 * Int(shadow[3]) / 255, "the shadow is dark")
+    }
+
+    @Test("a slope across the light is neither")
+    func slopeAcrossTheLight() {
+        // Facing the south-west: as far from the light as level ground is,
+        // less what its tilt takes off.
+        let across = Self.middle(of: Self.slope(east: 8, south: -8))
+        #expect(across.shade < 0 && across.shade > -0.35)
+    }
+
+    @Test("the steeper a slope away from the light, the darker, up to the look's own limit")
+    func shadowDeepensToALimit() throws {
+        let rises: [Float] = [1, 3, 8, 20, 80]
+        let opacities = try rises.map { rise in
+            try Self.middlePixel(of: Self.slope(east: -rise, south: -rise))[3]
+        }
+        #expect(opacities == opacities.sorted(), "never lighter for being steeper")
+        #expect(opacities[0] < opacities[2] && opacities[2] < opacities[4])
+        let limit = (Self.look.shadow.strength + Self.look.steepness) * 255
+        #expect(Double(opacities[4]) <= limit + 1, "a wall is no darker than the look allows")
+        #expect(Self.look.shadow.strength <= 0.4, "and a name on it still reads")
+    }
+
+    @Test("a gentle slope is shaded more than in proportion, so low hills still stand out")
+    func gentleSlopesStandOut() throws {
+        let gentle = try Self.middlePixel(of: Self.slope(east: -3, south: -3))[3]
+        var proportional = Self.look
+        proportional.knee = 0
+        let plain = try Self.middlePixel(of: Self.slope(east: -3, south: -3), look: proportional)[3]
+        #expect(gentle > plain)
+    }
+
+    @Test("the ground is lit as steeper than it is, more the wider the tile")
+    func exaggerationByZoom() {
+        let light = Self.look
+        #expect(light.exaggeration(atZoom: 11) > light.exaggeration(atZoom: 13))
+        #expect(light.exaggeration(atZoom: 13) > light.exaggeration(atZoom: 15))
+        #expect(light.exaggeration(atZoom: 15) == light.exaggeration(atZoom: 19), "the last figure stands")
+        #expect(light.exaggeration(atZoom: 5) == light.exaggeration(atZoom: 11))
+        #expect(light.exaggeration(atZoom: 19) >= 1)
+    }
+
+    @Test("ground with no height takes no tint, and neither do the samples that would read a slope off it")
+    func unknownGroundIsUntouched() throws {
+        let heights = ReliefFixture.heights { column, row in
+            column == 20 && row == 20 ? .nan : 1000 + Float(column) * 8
+        }
+        let light = ReliefShading.light(of: heights, look: Self.look)
+        let width = heights.width
+        #expect(light[20 * width + 20].shade.isNaN)
+        #expect(light[20 * width + 21].shade.isNaN && light[21 * width + 20].shade.isNaN)
+        #expect(!light[25 * width + 25].shade.isNaN)
+
+        let picture = try #require(ReliefShading.picture(of: heights, look: Self.look))
+        let data = try #require(picture.dataProvider?.data as Data?)
+        #expect(data[(20 * width + 20) * 4 + 3] == 0)
+    }
+
+    @Test("the outermost samples, which have no neighbor to read a slope from, are left see-through")
+    func outermostSamples() {
+        let heights = Self.slope(east: 8)
+        let light = ReliefShading.light(of: heights, look: Self.look)
+        let width = heights.width
+        #expect(light[0].shade.isNaN && light[width - 1].shade.isNaN && light[width * width - 1].shade.isNaN)
+        #expect(!light[width + 1].shade.isNaN)
+    }
+
+    @Test("two tiles side by side are lit alike where they meet")
+    func neighborsAgreeAcrossTheirEdge() throws {
+        let rugged: (Double, Double) -> Double = { latitude, longitude in
+            1500 + 600 * sin(latitude * 900) * cos(longitude * 700)
+        }
+        let west = ReliefFixture.alps
+        let east = VectorTileAddress(z: west.z, x: west.x + 1, y: west.y)
+        let left = try #require(ReliefHeights(tile: west, squares: ReliefFixture.squares(under: west, height: rugged)))
+        let right = try #require(ReliefHeights(tile: east, squares: ReliefFixture.squares(under: east, height: rugged)))
+        let mine = ReliefShading.light(of: left, look: Self.look)
+        let theirs = ReliefShading.light(of: right, look: Self.look)
+
+        for offset in -2...1 {
+            for row in stride(from: left.margin, to: left.margin + left.side, by: 16) {
+                let here = mine[row * left.width + left.margin + left.side + offset].shade
+                let there = theirs[row * right.width + right.margin + offset].shade
+                #expect(here.isApproximatelyEqual(to: there, absoluteTolerance: 0.001), "row \(row), \(offset)")
+            }
+        }
+    }
+}

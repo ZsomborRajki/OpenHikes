@@ -42,14 +42,16 @@ nonisolated extension VectorTileRasterizer {
 
     /// `basemap`, the archive tile `dataTile`, with any `extras` merged into
     /// it, drawn as the tile at `target` in `language`, in the palette of
-    /// the provider `providerID` names.
+    /// the provider `providerID` names, and with `heights` lit as that
+    /// provider lights its relief, where it draws any.
     static func png(
         basemap: ArchiveBytes,
         extras: ArchiveBytes?,
         from dataTile: VectorTileAddress,
         drawing target: VectorTileAddress,
         language: String,
-        providerID: String
+        providerID: String,
+        heights: ReliefHeights? = nil
     ) -> ArchiveDrawing {
         guard let tile = archiveTile(basemap, of: .basemap, language: language) else {
             return ArchiveDrawing(png: nil, basemapUnreadable: true, extrasUnreadable: false)
@@ -60,7 +62,8 @@ nonisolated extension VectorTileRasterizer {
             from: dataTile,
             drawing: target,
             language: language,
-            providerID: providerID
+            providerID: providerID,
+            heights: heights
         )
     }
 
@@ -77,7 +80,8 @@ nonisolated extension VectorTileRasterizer {
         from dataTile: VectorTileAddress,
         drawing target: VectorTileAddress,
         language: String,
-        providerID: String
+        providerID: String,
+        heights: ReliefHeights? = nil
     ) -> ArchiveDrawing {
         var tile = tile
         var extrasUnreadable = false
@@ -94,9 +98,17 @@ nonisolated extension VectorTileRasterizer {
             drawing: target,
             language: language,
             height: { HikeFormat.elevation(Measurement(value: $0, unit: .meters)) },
-            palette: TileProvider.vectorPalette(forProviderID: providerID)
+            palette: TileProvider.vectorPalette(forProviderID: providerID),
+            relief: relief(of: heights, providerID: providerID)
         )
         return ArchiveDrawing(png: png, basemapUnreadable: false, extrasUnreadable: extrasUnreadable)
+    }
+
+    /// `heights` as the provider `providerID` names draws its relief: `nil`
+    /// for a provider that draws none, and where there are no heights.
+    static func relief(of heights: ReliefHeights?, providerID: String) -> VectorTileRelief? {
+        guard let heights, let style = TileProvider.relief(forProviderID: providerID) else { return nil }
+        return VectorTileRelief(heights: heights, style: style)
     }
 
     /// Which archive a tile's bytes came from, for the log.

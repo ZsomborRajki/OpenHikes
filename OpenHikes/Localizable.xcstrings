@@ -71624,6 +71624,95 @@
         }
       }
     },
+    "OpenHikes Terrain" : {
+      "comment" : "The name of a map style on Map Modes: the OpenHikes map, with shaded relief and contour lines",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Gelände"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Ανάγλυφος"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relieve"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relief"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Reljef"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes rilievo"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Reliëf"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes rzeźba terenu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Relevo"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relevo"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relief"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes рельеф"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Arazi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes рельєф"
+          }
+        }
+      }
+    },
     "Opens a saved hike in OpenHikes, with its route on the map." : {
       "localizations" : {
         "de" : {
@@ -108857,6 +108946,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карта OpenHikes у темних кольорах. Викачані країни малюються й на ній."
+          }
+        }
+      }
+    },
+    "The OpenHikes map with shaded hills and contour lines. Countries you download are drawn on it too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die OpenHikes-Karte mit schattiertem Gelände und Höhenlinien. Heruntergeladene Länder werden auch auf ihr gezeichnet."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο χάρτης OpenHikes με σκίαση αναγλύφου και ισοϋψείς καμπύλες. Οι χώρες που λαμβάνετε σχεδιάζονται και σε αυτόν."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El mapa de OpenHikes con relieve sombreado y curvas de nivel. Los países que descargues también se dibujan en él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carte OpenHikes avec relief ombré et courbes de niveau. Les pays que vous téléchargez y sont dessinés aussi."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes karta sa sjenčanim reljefom i izohipsama. Na njoj se prikazuju i zemlje koje preuzmete."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mappa OpenHikes con rilievo ombreggiato e curve di livello. Anche i paesi che scarichi vengono disegnati su questa mappa."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De OpenHikes-kaart met reliëfschaduw en hoogtelijnen. Landen die je downloadt, worden er ook op getekend."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa OpenHikes z cieniowaną rzeźbą terenu i poziomicami. Pobrane kraje też są na niej rysowane."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O mapa do OpenHikes com sombreado de relevo e curvas de nível. Os países que você baixar também são desenhados nele."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O mapa do OpenHikes com sombreado de relevo e curvas de nível. Os países que descarregar também são desenhados nele."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harta OpenHikes cu relief umbrit și curbe de nivel. Țările pe care le descărcați sunt desenate și pe ea."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта OpenHikes с отмывкой рельефа и горизонталями. Загруженные страны рисуются и на ней."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gölgelendirilmiş arazi ve eş yükselti eğrileriyle OpenHikes haritası. İndirdiğiniz ülkeler de bunun üzerinde çizilir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта OpenHikes із відмивкою рельєфу й горизонталями. Викачані країни малюються й на ній."
           }
         }
       }

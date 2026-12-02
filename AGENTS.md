@@ -934,6 +934,25 @@ is promoted, and stamps the version at build time: the tags, not
   release needs no entry there to be drawn. It is drawn from the OpenHikes
   map's archives and downloaded countries, and files its pictures under its
   own id.
+- **OpenHikes Terrain is the same drawing with its relief**
+  (`TileProvider.openHikesTerrain`, `osm_terrain`): a palette whose ground
+  is pale (`VectorTileTerrainPalette.swift`), and over the ground the light
+  and shadow of its slopes and the lines of equal height, worked out on the
+  device from the elevation squares (`ReliefShading`, `ReliefContours`).
+  Free, by the owner's decision, and the map to tilt: MapKit lights nothing
+  on the terrain it drapes a tile over.
+  - **The heights are a tile's own grid** (`ReliefHeights`): the zoom's
+    samples, with a margin that holds both smoothings, so the tile beside it
+    comes to the same ground along their edge. Whatever is read off the
+    heights keeps to that grid, and level ground takes no tint.
+  - **The heights are asked for on the extras' terms**
+    (`ReliefSquares`): a tile whose squares could not be had is drawn
+    without its relief and is provisional. A downloaded area's tile waits
+    for squares the device does not hold only where a tile may be fetched,
+    and is otherwise drawn flat and kept in no tier
+    (`OfflineCountryDrawing.Answer`).
+  - **No tile wider than zoom 11 is shaded** (`ReliefHeights.minimumZoom`):
+    it would be drawn from more squares than a map should fetch.
 - **The extras fill in what the basemap leaves out**
   (`VectorTileSource.Extras`): a second archive that
   `Scripts/vector-extras.sh` builds from the planet, with its layers named as
@@ -1049,8 +1068,9 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   downloaded areas (`OfflineCountryArchives`) ahead of the network policy and
   the tile server, and files the picture in the cache as any tile.
 - **An area is every map's that is drawn from vector tiles**
-  (`OfflineCountries.areDrawn(on:)`): one download draws the OpenHikes map
-  and OpenHikes Dark, each in its own palette.
+  (`OfflineCountries.areDrawn(on:)`): one download draws the OpenHikes map,
+  OpenHikes Dark and OpenHikes Terrain, each in its own palette, and Terrain's
+  relief from the area's heights where it has them.
 - **A download is `.speculative`** (`TileNetworkPolicy`), in a background
   `URLSession`, and nothing on its path checks an entitlement. Trying again
   goes by what the server offers now (`OfflineCountries.retry`), because the
@@ -1641,8 +1661,8 @@ packed and read on the same terms.
 - **No suite reaches any of the squares.** Each set's source is `nil` under
   `isRunningTests`: `makeCommunityTransport()`,
   `HikingRouteSquares.forThisLaunch()`, `makeTrailPointSource(squares:retryDeadline:)`,
-  `TrailGraphSquareLibrary.forThisLaunch()` and
-  `makeTrailElevationSource()`.
+  `TrailGraphSquareLibrary.forThisLaunch()`,
+  `makeTrailElevationSource()` and `ReliefSquares.forThisLaunch()`.
 
 ### The hiking-routes layer
 
@@ -1736,6 +1756,8 @@ A line with no heights (a drawn trail, a curated route, a GPX file without
 `<ele>`) is given them from a fifth set of squares: the Copernicus DEM's
 30 m heights (GLO-30), filed by eighth of a degree into the `elevation`
 archive and read on the trail squares' terms (`ElevationSquareLibrary`).
+OpenHikes Terrain's relief is drawn from the same squares, through the same
+library (*Tiles*).
 `ElevationSquareGrid` argues the grid and has the measurements. They replaced
 Stadia's billed elevation service, and are free, by the owner's decision.
 Nothing asks Stadia for heights, and nothing falls back to it.

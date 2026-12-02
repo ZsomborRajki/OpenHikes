@@ -165,8 +165,9 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
 
 nonisolated extension ElevationSquareLibrary {
     /// Every square of `squares`, downloaded, kept or fetched: a file, or
-    /// `nil` for sea. Throws when any of them cannot be had.
-    private func files(of squares: [ElevationSquare]) async throws -> [ElevationSquare: ElevationSquareFile?] {
+    /// `nil` for sea. Throws when any of them cannot be had. What a line's
+    /// heights are read from, and a map tile's relief (``ReliefSquares``).
+    func files(of squares: [ElevationSquare]) async throws -> [ElevationSquare: ElevationSquareFile?] {
         var read = held(squares)
         let missing = squares.filter { read[$0] == nil }
         guard !missing.isEmpty else { return read }
@@ -228,8 +229,8 @@ nonisolated extension ElevationSquareLibrary {
 
     /// The squares of `squares` this device holds: those a download brought,
     /// then those kept from earlier answers. A square missing from the
-    /// answer is one to fetch.
-    private func held(_ squares: [ElevationSquare]) -> [ElevationSquare: ElevationSquareFile?] {
+    /// answer is one to fetch. Reads the disk and asks nobody.
+    func held(_ squares: [ElevationSquare]) -> [ElevationSquare: ElevationSquareFile?] {
         var read: [ElevationSquare: ElevationSquareFile?] = [:]
         for (square, bytes) in downloads?.elevationSquares(squares) ?? [:] {
             // One that does not read is fetched instead, as a kept one is.

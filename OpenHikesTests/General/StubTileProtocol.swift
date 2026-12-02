@@ -247,7 +247,8 @@ struct StubbedTileCache {
         vectorSources: [String: VectorTileSource] = [:],
         vectorArchives: VectorTileArchives? = nil,
         power: PowerState = PowerState(),
-        countryArchives: OfflineCountryArchives? = nil
+        countryArchives: OfflineCountryArchives? = nil,
+        relief: ReliefSquares? = nil
     ) {
         StubTileProtocol.reset()
         sandbox = TileSandbox(
@@ -257,7 +258,8 @@ struct StubbedTileCache {
             vectorSources: vectorSources,
             vectorArchives: vectorArchives,
             power: power,
-            countryArchives: countryArchives
+            countryArchives: countryArchives,
+            relief: relief
         )
     }
 

@@ -26,12 +26,13 @@ nonisolated extension TileCache {
     static func vectorDrawing(
         _ sources: VectorTileArchives?,
         _ session: URLSession,
-        _ countries: OfflineCountryArchives?
+        _ countries: OfflineCountryArchives?,
+        relief: ReliefSquares?
     ) -> (VectorTileClient?, OfflineCountryDrawing?) {
         guard let sources else { return (nil, nil) }
         return (
-            VectorTileClient(archives: sources, session: session),
-            countries.map { OfflineCountryDrawing(sources: sources, archives: $0) }
+            VectorTileClient(archives: sources, session: session, relief: relief),
+            countries.map { OfflineCountryDrawing(sources: sources, archives: $0, relief: relief) }
         )
     }
 
@@ -82,10 +83,42 @@ nonisolated extension TileCache {
     /// in the tier it was found in, as a tile off the server would be, or
     /// `nil` where no country holds it. `.failed` only when the key was
     /// deleted while it was drawn.
+    ///
+    /// A map that shades its relief needs the heights of the tile's ground
+    /// too. Where the device does not hold them and a tile somebody is
+    /// looking at may be fetched, this is `nil` as well, and the load goes
+    /// on to fetch them (``countryTileWithFetchedHeights(forKey:)``). Where
+    /// it may not, the tile is drawn without its relief and kept in no
+    /// tier, as a tile without its extras is.
     func countryTile(forKey key: String, wasDurable: Bool, token: MutationToken) -> TileLoadResult? {
-        guard let drawn = countryTiles?.png(forKey: key), let image = TileImage(data: drawn) else { return nil }
-        let fetched = FetchedTile(data: drawn, image: image)
-        let tier: StorageTier = wasDurable ? .durable : .browsing
-        return storeFetchedTile(fetched, forKey: key, in: tier, token: token) ? .loaded(image) : .failed
+        let mayFetch = networkDecision(for: .interactive).isAllowed
+        switch countryTiles?.answer(forKey: key, mayFetch: mayFetch) {
+        case let .png(drawn):
+            guard let image = TileImage(data: drawn) else { return nil }
+            let fetched = FetchedTile(data: drawn, image: image)
+            let tier: StorageTier = wasDurable ? .durable : .browsing
+            return storeFetchedTile(fetched, forKey: key, in: tier, token: token) ? .loaded(image) : .failed
+        case let .provisional(drawn):
+            guard let image = TileImage(data: drawn) else { return nil }
+            return publishProvisionalTile(image, forKey: key, token: token) ? .loaded(image) : .failed
+        case .awaitsHeights, nil:
+            return nil
+        }
+    }
+
+    /// The tile `key` names, drawn out of a downloaded country with the
+    /// heights its relief needs fetched first, or `nil` where that is not
+    /// what the key is: no country holds it, or its map draws no relief.
+    /// The half of ``countryTile(forKey:wasDurable:token:)`` that needs the
+    /// network, so asked only once the network policy has allowed the load.
+    func countryTileWithFetchedHeights(forKey key: String) async -> FetchedTile? {
+        switch await countryTiles?.fetched(forKey: key) {
+        case let .png(drawn):
+            TileImage(data: drawn).map { FetchedTile(data: drawn, image: $0) }
+        case let .provisional(drawn):
+            TileImage(data: drawn).map { FetchedTile(data: drawn, image: $0, isProvisional: true) }
+        case .awaitsHeights, nil:
+            nil
+        }
     }
 }

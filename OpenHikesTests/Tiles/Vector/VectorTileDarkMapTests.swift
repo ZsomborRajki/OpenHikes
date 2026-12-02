@@ -61,7 +61,7 @@ struct VectorTileDarkMapTests {
     @Test("the catalog's two OpenHikes maps are drawn from the same archive, each in its own colors")
     func catalog() {
         #expect(TileProvider.openHikesDark.vectorSource == TileProvider.openStreetMap.vectorSource)
-        #expect(Set(TileProvider.vectorSources.keys) == [Self.light, Self.dark])
+        #expect(Set(TileProvider.vectorSources.keys) == [Self.light, Self.dark, TileProvider.openHikesTerrain.id])
         #expect(TileProvider.vectorPalette(forProviderID: Self.light) == .carto)
         #expect(TileProvider.vectorPalette(forProviderID: Self.dark) == .dark)
         #expect(TileProvider.vectorPalette(forProviderID: "stadia_outdoors") == .carto)

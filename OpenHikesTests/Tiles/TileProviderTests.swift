@@ -36,7 +36,7 @@ struct TileProviderTests {
         #expect(raster.attribution.credits == [.openStreetMap])
         #expect(TileCache.providerID(forDiskName: "osm_raster_14_1_2_2x") == raster.id)
         #expect(TileCache.providerID(forDiskName: "osm_14_1_2_2x") == TileProvider.openStreetMap.id)
-        #expect(TileProvider.all.firstIndex(of: raster) == 4, "after Apple's maps, before the commercial ones")
+        #expect(TileProvider.all.firstIndex(of: raster) == 5, "after Apple's maps, before the commercial ones")
     }
 
     /// Every entry has to carry its attribution — it's displayed wherever the
@@ -281,13 +281,13 @@ struct TileProviderTests {
     /// The satellite map sits beside it as the other free Apple map, and a
     /// build from before it existed reads its id as the default, which is a
     /// working map rather than a blank one.
-    @Test("the system base maps follow the two OpenHikes maps, under stable ids")
+    @Test("the system base maps follow the three OpenHikes maps, under stable ids")
     func systemBaseMapPlacement() {
         #expect(TileProvider.appleMaps.id == "apple_maps")
         #expect(TileProvider.appleSatellite.id == "apple_satellite")
-        #expect(TileProvider.all.count >= 4)
-        #expect(TileProvider.all[2].id == TileProvider.appleMaps.id)
-        #expect(TileProvider.all[3].id == TileProvider.appleSatellite.id)
+        #expect(TileProvider.all.count >= 5)
+        #expect(TileProvider.all[3].id == TileProvider.appleMaps.id)
+        #expect(TileProvider.all[4].id == TileProvider.appleSatellite.id)
         #expect(TileProvider.all.first?.id == TileProvider.default.id)
         #expect(TileProvider.provider(id: "apple_satellite") == .appleSatellite)
     }
