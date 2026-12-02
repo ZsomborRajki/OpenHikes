@@ -401,6 +401,9 @@ struct MapView: MapViewRepresentable, Equatable {
         if let existing = coordinator.tileOverlay {
             mapView.removeOverlay(existing)
             coordinator.tileOverlay = nil
+            // Its view no longer needs holding: Apple's map draws no tiles to
+            // let the ceiling down, and the next overlay measures its own.
+            existing.cache.forgetDrawnTiles()
         }
 
         // Set on the map that is already there rather than by building a new

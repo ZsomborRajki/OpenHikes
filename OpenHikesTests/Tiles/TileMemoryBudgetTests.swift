@@ -79,36 +79,83 @@ struct TileMemoryBudgetTests {
         #expect(cramped.byteLimit == Self.headroom)
     }
 
+    /// MapKit draws a view in many calls, and a measure's edge can fall
+    /// between them. Both halves are one view, and the tier holds it whole.
+    @Test("a view whose draws straddle the end of a measure is counted whole")
+    func countsAViewAcrossAMeasuresEnd() {
+        var budget = Self.budget()
+        let start = ContinuousClock.now
+        _ = budget.noteDrawn(Self.keys(0..<1), at: start)
+        _ = budget.noteDrawn(Self.keys(1..<153), at: start + .milliseconds(1990))
+        _ = budget.noteDrawn(Self.keys(153..<305), at: start + .milliseconds(2010))
+
+        #expect(budget.byteLimit == Self.holding(305))
+    }
+
     /// A map left tilted draws a tile now and then: a refresh landing, a
     /// retry coming due. Each of those starts a measure of one tile, and none
-    /// of them may let the view's tiles go while they are on screen.
-    @Test("a map standing still keeps what its view needed through a redraw now and then")
+    /// of them may let the view's tiles go while they are on screen, however
+    /// many there are.
+    @Test("a map standing still keeps what its view needed through any number of redraws")
     func standingStillKeepsTheView() {
         var budget = Self.budget()
         var now = ContinuousClock.now
         _ = budget.noteDrawn(Self.keys(0..<Self.tiltedView), at: now)
 
-        for _ in 0..<TileMemoryBudget.rememberedMeasures {
+        for redraw in 0..<(TileMemoryBudget.rememberedMeasures * 3) {
             now += .seconds(600)
-            _ = budget.noteDrawn(Self.keys(0..<1), at: now)
-            #expect(budget.byteLimit == Self.holding(Self.tiltedView))
+            _ = budget.noteDrawn(Self.keys(redraw % Self.tiltedView..<(redraw % Self.tiltedView + 1)), at: now)
+            #expect(budget.byteLimit == Self.holding(Self.tiltedView), "after \(redraw + 1) redraws")
         }
     }
 
-    @Test("after thirty seconds of drawing a smaller view, the ceiling comes down to it")
-    func comesDownAfterThirtySecondsOfDrawing() {
+    /// A smaller view is one drawn over ground the remembered views do not
+    /// hold. Each measure is judged with the one before it, so a view being
+    /// panned holds two measures of tiles, and the tilted view, with the
+    /// first measure of new ground beside it, is remembered for two measures
+    /// past the fifteen.
+    @Test("after thirty seconds of drawing new ground, the ceiling comes down to it")
+    func comesDownAfterThirtySecondsOfNewGround() {
         var budget = Self.budget()
         var now = ContinuousClock.now
         _ = budget.noteDrawn(Self.keys(0..<Self.tiltedView), at: now)
 
-        // Each call is one measure later. The tilted view's measure is
-        // remembered for fifteen of them, and let go at the sixteenth.
-        for _ in 0..<TileMemoryBudget.rememberedMeasures {
+        let pan = 20
+        for measure in 1...(TileMemoryBudget.rememberedMeasures + 1) {
             now += TileMemoryBudget.measureLength
-            _ = budget.noteDrawn(Self.keys(0..<20), at: now)
-            #expect(budget.byteLimit == Self.holding(Self.tiltedView))
+            _ = budget.noteDrawn(Self.keys((1000 + measure * pan)..<(1000 + (measure + 1) * pan)), at: now)
+            #expect(budget.byteLimit >= Self.holding(Self.tiltedView), "after \(measure) measures")
         }
         now += TileMemoryBudget.measureLength
-        #expect(budget.noteDrawn(Self.keys(0..<20), at: now) == Self.holding(20))
+        _ = budget.noteDrawn(Self.keys(5000..<(5000 + pan)), at: now)
+        #expect(budget.byteLimit == Self.holding(2 * pan))
+    }
+
+    /// A map brought back flat over the ground it was tilted over draws only
+    /// tiles it already held: no new ground, so no evidence the view shrank.
+    @Test("redrawing part of the remembered view does not let it go")
+    func aPartOfTheViewIsNotASmallerView() {
+        var budget = Self.budget()
+        var now = ContinuousClock.now
+        _ = budget.noteDrawn(Self.keys(0..<Self.tiltedView), at: now)
+
+        for _ in 0..<(TileMemoryBudget.rememberedMeasures * 2) {
+            now += TileMemoryBudget.measureLength
+            _ = budget.noteDrawn(Self.keys(0..<20), at: now)
+        }
+        #expect(budget.byteLimit == Self.holding(Self.tiltedView))
+    }
+
+    /// Apple's map draws no tiles, so nothing would ever let the tiled
+    /// map's ceiling down; the map forgets it when it takes its overlay off.
+    @Test("forgetting the drawn tiles brings the tier back to the headroom")
+    func forgettingBringsBackTheHeadroom() {
+        var budget = Self.budget()
+        _ = budget.noteDrawn(Self.keys(0..<Self.tiltedView), at: .now)
+        #expect(budget.forgetDrawnTiles() == Self.headroom)
+        #expect(budget.byteLimit == Self.headroom)
+
+        // The tile's price is the cache's, not the view's, and stays.
+        #expect(budget.noteDrawn(Self.keys(0..<10), at: .now) == Self.holding(10))
     }
 }

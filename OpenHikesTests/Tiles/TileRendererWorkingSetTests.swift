@@ -24,6 +24,9 @@ struct TileRendererWorkingSetTests {
     private static let row = 360
 
     private let sandbox = TileSandbox(reachable: false)
+    /// The suite's own, so the cold loads a draw starts never queue on the
+    /// app's gate, nor outlive the suite there.
+    private let gate = TileLoadGate()
 
     private func makeOverlay(maximumZ: Int? = nil) -> TileOverlay {
         let overlay = TileOverlay(
@@ -89,7 +92,7 @@ struct TileRendererWorkingSetTests {
         #expect(keys.count * cost > TileCache.memoryByteLimit)
 
         let overlay = makeOverlay()
-        let renderer = CachingTileOverlayRenderer(overlay: overlay)
+        let renderer = CachingTileOverlayRenderer(overlay: overlay, gate: gate)
         try draw(overlay, with: renderer, zoom: Self.zoom, columns: columns, rows: rows)
         #expect(sandbox.cache.memoryLimits.bytes == TileCache.memoryByteLimit)
 
@@ -111,7 +114,7 @@ struct TileRendererWorkingSetTests {
         sandbox.cache.cacheInMemory(tile, storedAt: Date(), forKey: Self.key(z: Self.zoom, x: Self.column, y: Self.row))
 
         let overlay = makeOverlay(maximumZ: Self.zoom)
-        let renderer = CachingTileOverlayRenderer(overlay: overlay)
+        let renderer = CachingTileOverlayRenderer(overlay: overlay, gate: gate)
         // The four by four tiles two levels down that the ancestor holds.
         try draw(
             overlay,
@@ -122,5 +125,25 @@ struct TileRendererWorkingSetTests {
         )
 
         #expect(sandbox.cache.memoryLimits.bytes == TileCache.memoryByteLimit + cost)
+    }
+
+    /// What the map does when it takes its tile overlay off, for Apple's map
+    /// or another map's overlay. Apple's draws no tiles, so nothing else
+    /// would bring the ceiling down.
+    @Test("forgetting the drawn tiles lets the tier down to the headroom")
+    func forgettingTheViewLetsTheTierDown() throws {
+        let tile = try #require(Fixture.fullSizeTileImage(scale: 2))
+        let columns = Self.column..<(Self.column + 16)
+        let rows = Self.row..<(Self.row + 12)
+        let keys = columns.flatMap { x in rows.map { Self.key(z: Self.zoom, x: x, y: $0) } }
+        sandbox.cache.cacheInMemory(tile, storedAt: Date(), forKey: keys[0])
+        let overlay = makeOverlay()
+        let renderer = CachingTileOverlayRenderer(overlay: overlay, gate: gate)
+        try draw(overlay, with: renderer, zoom: Self.zoom, columns: columns, rows: rows)
+        #expect(sandbox.cache.memoryLimits.bytes > TileCache.memoryByteLimit)
+
+        sandbox.cache.forgetDrawnTiles()
+
+        #expect(sandbox.cache.memoryLimits.bytes == TileCache.memoryByteLimit)
     }
 }

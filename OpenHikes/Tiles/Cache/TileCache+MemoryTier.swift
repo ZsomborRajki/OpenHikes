@@ -101,6 +101,17 @@ nonisolated extension TileCache {
         }
     }
 
+    /// Lets the memory tier down to ``memoryByteLimit`` once the map no
+    /// longer draws the tiles it was fitted to: when the map takes its tile
+    /// overlay off, for Apple's map or for another map's overlay. Apple's
+    /// draws no tiles, so nothing else would ever bring the ceiling down,
+    /// and another map's draws build their own view from nothing.
+    func forgetDrawnTiles() {
+        memoryBudget.withLock { budget in
+            memory.totalCostLimit = budget.forgetDrawnTiles()
+        }
+    }
+
     /// Holds stale saved coverage in the memory tier so the map can draw it,
     /// and calls this when to go and ask for fresh bytes again.
     ///
