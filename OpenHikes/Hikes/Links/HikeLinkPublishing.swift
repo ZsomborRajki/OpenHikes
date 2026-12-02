@@ -14,7 +14,7 @@
 import Foundation
 import Security
 
-/// Saves and deletes the records links are read from.
+/// Saves, finds and deletes the records links are read from.
 ///
 /// Off the main actor by contract: every call is a network round trip.
 nonisolated protocol HikeLinkPublishing: Sendable {
@@ -26,10 +26,77 @@ nonisolated protocol HikeLinkPublishing: Sendable {
     @concurrent
     func publish(_ document: Data, as linkID: String) async throws(HikeLinkFailure)
 
-    /// Deletes the records named `linkIDs`. A record that is already gone is
-    /// not a failure: it is what was asked for.
+    /// Whether the record named `linkID` is there: a link stopped on another
+    /// device, or taken down by a reviewer, is not.
     @concurrent
-    func withdraw(_ linkIDs: [String]) async throws(HikeLinkFailure)
+    func exists(_ linkID: String) async throws(HikeLinkFailure) -> Bool
+
+    /// Deletes the records named `linkIDs`, and says which are gone. A record
+    /// that was already gone is gone: it is what was asked for.
+    @concurrent
+    func withdraw(_ linkIDs: [String]) async -> HikeLinkWithdrawal
+}
+
+/// What a withdrawal did: the names whose records are gone, and why the rest
+/// are not.
+nonisolated struct HikeLinkWithdrawal: Equatable, Sendable {
+    var gone: Set<String> = []
+    /// `nil` when every record named is gone.
+    var failure: HikeLinkFailure?
+}
+
+/// Deletes in batches a single CloudKit request takes, halving a batch the
+/// server says is too large, so that no number of links a hike gathers can
+/// make it impossible to stop them.
+nonisolated enum HikeLinkBatches {
+    /// Why one batch was not deleted.
+    enum Refusal: Error, Equatable {
+        case failed(HikeLinkFailure)
+        /// The server's limit on one request: try smaller.
+        case tooMany
+    }
+
+    /// Half CloudKit's documented 400 items a request, so a batch is well
+    /// inside it.
+    static let largest = 200
+
+    /// Deletes `linkIDs` through `delete`, one batch at a time. Stops at the
+    /// first batch that fails other than for its size, keeping what the
+    /// batches before it took away.
+    static func withdraw(
+        _ linkIDs: [String],
+        largest: Int = largest,
+        delete: ([String]) async throws(Refusal) -> HikeLinkWithdrawal
+    ) async -> HikeLinkWithdrawal {
+        var result = HikeLinkWithdrawal()
+        var batches = stride(from: 0, to: linkIDs.count, by: max(1, largest)).map { start in
+            Array(linkIDs[start..<min(start + max(1, largest), linkIDs.count)])
+        }
+        while !batches.isEmpty {
+            let batch = batches.removeFirst()
+            do throws(Refusal) {
+                let done = try await delete(batch)
+                result.gone.formUnion(done.gone)
+                if let failure = done.failure {
+                    result.failure = failure
+                    return result
+                }
+            } catch {
+                switch error {
+                case .tooMany where batch.count > 1:
+                    let half = batch.count / 2
+                    batches.insert(contentsOf: [Array(batch[..<half]), Array(batch[half...])], at: 0)
+                case .tooMany:
+                    result.failure = .unavailable
+                    return result
+                case .failed(let failure):
+                    result.failure = failure
+                    return result
+                }
+            }
+        }
+        return result
+    }
 }
 
 /// Why a link could not be made or stopped, in the words the hiker reads.

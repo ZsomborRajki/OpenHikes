@@ -1487,12 +1487,18 @@ stands between, and nothing lists links: the id is the gate.
   `SecRandomCopyBytes` (`HikeLink.makeID()`), never derived from anything.
   The type carries no index, `___recordID` included, and is made by
   `cktool import-schema`, never by a first save.
-- **A link's name is on the hike before its record is saved**
-  (`HikeShareLink`), and `Hike.shareLinks` is mirrored, so every record that
-  may exist is named somewhere and any of the hiker's devices can stop it.
-  Only a confirmed link is handed out again.
-- **A link is never edited.** The same document hands out the same link; a
-  changed hike gets a new one, and *Stop Sharing Link* deletes them all.
+- **A link is named before its record is saved**, as a mirrored
+  `HikeShareLink` row of its own, never a column on `Hike`: mirroring keeps
+  the last write to a column, and two devices sharing at once would lose one
+  id with its record live. Rows join on `hikeID` and outlive the hike.
+- **A hike's shares and stops run in turn** (`HikeLinkSharing`, one per
+  launch), so a stop never deletes a record whose save is still on its way.
+  A stop keeps the name of a row whose save may still land elsewhere until
+  `HikeLinkSharing.settleSeconds` have passed, which the save's own time
+  limit (`CloudKitHikeLinkTransport.publishTimeout`) bounds.
+- **A link is never edited.** The same document hands out the same link once
+  the server says its record is still there; a changed hike gets a new one,
+  and *Stop Sharing Link* deletes them all, in batches one request takes.
 - **What a link sends is stated** in `docs/privacy/` and `docs/terms/`
   (*Sharing a hike by link*), in every language, and changes with
   `HikeLinkDocument`.

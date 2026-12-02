@@ -47,8 +47,15 @@ nonisolated struct SeededHikeLinkTransport: HikeLinkPublishing {
     }
 
     @concurrent
-    func withdraw(_: [String]) async {
+    func exists(_: String) async -> Bool {
+        // Nothing is ever taken down here.
+        true
+    }
+
+    @concurrent
+    func withdraw(_ linkIDs: [String]) async -> HikeLinkWithdrawal {
         // Every scenario's deletes land.
+        HikeLinkWithdrawal(gone: Set(linkIDs))
     }
 }
 #endif
