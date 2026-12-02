@@ -20,6 +20,7 @@ bundle="OpenHikesUITests"
 suites=(
   OpenHikesUITests
   HikeOrderUITests
+  HikeLinkUITests
   LibraryLinesUITests
   MapModesUITests
   MapScreenAlertUITests
