@@ -1,0 +1,43 @@
+{
+	"format": "openhikes.share",
+	"version": 1,
+	"title": "Thumsee Loop",
+	"date": "2026-06-12",
+	"kind": "walk",
+	"recorded": true,
+	"sharedBy": "Anna",
+	"notes": "Clear water, and the bench at the far end is in the sun all afternoon.",
+	"tint": "#1B7F3B",
+	"line": {
+		"points": "ghk_zAgbhpW{kA`IagA|\\{}@vo@uq@|`A}c@zoAeVf|AcJveBy@`lBzBjoB~DroB~CfmB|@jhB}@paB_DfyA_EzoA{B|eAx@z{@bJ|q@dVnh@|c@r_@tq@nWz}@|O`gA~HzkAfBzkAgB~fA_I|}@}Otq@oW|c@s_@dVoh@bJ}q@x@{{@{B}eA_E{oA_DgyA}@qaB|@khB~CgmB~DsoBzBkoBy@alBcJweBeVg|A}c@{oAuq@}`A}}@wo@_gA}\\{kAaI",
+		"elevations": "_iI{CuCqBeA]Sg@aBqDiGqI{J{JqIiGqDaBi@Q_@cAqBuC{C{Bw@f@nCjFhH`IlH|F|DdCbBbBdC|D|FlH~HjHjFnCf@w@{B",
+		"seconds": "?kHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkH{m@kHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkHkH",
+		"breaks": [25]
+	},
+	"figures": {
+		"distanceMeters": 5257,
+		"ascentMeters": 202,
+		"descentMeters": 202,
+		"highestMeters": 721,
+		"lowestMeters": 519,
+		"durationSeconds": 7800,
+		"movingSeconds": 7200,
+		"estimatedSeconds": null
+	},
+	"places": [
+		{
+			"latitude": 47.7165,
+			"longitude": 12.8411,
+			"name": "Bench",
+			"kind": "viewpoint",
+			"note": null
+		},
+		{
+			"latitude": 47.7165,
+			"longitude": 12.8661,
+			"name": "Parking by the Lake",
+			"kind": "parking",
+			"note": "Free before nine."
+		}
+	]
+}

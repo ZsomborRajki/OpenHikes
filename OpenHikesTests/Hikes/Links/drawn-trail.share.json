@@ -1,0 +1,36 @@
+{
+	"format": "openhikes.share",
+	"version": 1,
+	"title": "Up to the Kühroint Hut",
+	"date": "2026-09-06",
+	"kind": "trail",
+	"recorded": false,
+	"sharedBy": null,
+	"notes": null,
+	"tint": "#C2410C",
+	"line": {
+		"points": "geuwyAwltwWfmEvnCv`En~GvnCvhKvuB~gL~iAfuK~p@npI~W~xF",
+		"elevations": "{wJku@gkA_tAcaBgzA{kAw[",
+		"seconds": null,
+		"breaks": []
+	},
+	"figures": {
+		"distanceMeters": 3206,
+		"ascentMeters": 817,
+		"descentMeters": 0,
+		"highestMeters": 1420,
+		"lowestMeters": 603,
+		"durationSeconds": null,
+		"movingSeconds": null,
+		"estimatedSeconds": 8580
+	},
+	"places": [
+		{
+			"latitude": 47.5775,
+			"longitude": 12.9512,
+			"name": "Kühroint",
+			"kind": "shelter",
+			"note": null
+		}
+	]
+}
