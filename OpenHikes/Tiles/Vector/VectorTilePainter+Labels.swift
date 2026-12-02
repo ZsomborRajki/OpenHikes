@@ -4,7 +4,8 @@
 //
 //  The names, icons, road numbers and one-way arrows of a drawn tile, over
 //  everything they name, each claiming its room in the order OpenStreetMap
-//  Carto's layers claim it.
+//  Carto's layers claim it, and after them all the heights along a relief
+//  map's lines, which Carto has none of.
 //
 
 import CoreGraphics
@@ -18,7 +19,10 @@ nonisolated extension VectorTilePainter {
     /// and the localities' (``PointNames``), the buildings' names, the house
     /// numbers, the names along water and ridges, and last the low-priority
     /// icons and names — benches, bins, wayside crosses.
-    func paintLabels() {
+    /// - Parameter contours: the lines of equal height that may carry their
+    ///   heights, on a map that draws them. A figure takes what room is
+    ///   left when everything else has its own.
+    func paintLabels(contours: [VectorTileContourFigures.Line] = []) {
         let placeCandidates = VectorTileLabels.candidates(
             in: tile,
             source: source,
@@ -64,6 +68,15 @@ nonisolated extension VectorTilePainter {
             room: &room,
             fonts: &fonts
         )
+        VectorTileContourFigures.Layout(
+            contours,
+            target: target,
+            unit: unit,
+            room: &room,
+            fonts: &fonts,
+            cover: groundCover
+        )
+        .draw(into: context)
         places.draw(into: context)
         names.waters.draw(into: context)
         names.localities.draw(into: context)

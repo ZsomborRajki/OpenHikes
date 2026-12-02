@@ -19,8 +19,11 @@ import UIKit
 
 @Suite("Offline countries: OpenHikes Terrain", .serialized)
 struct OfflineCountryTerrainMapTests {
-    /// Zoom 14's tile over Ljubljana, inside the fixture's Slovenia.
-    private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5825)
+    /// The zoom 14 tile just south of Ljubljana's, inside the fixture's
+    /// Slovenia: one with no mark for a height along one of its lines
+    /// (``VectorTileContourFigures``), whose halo would be the palest thing
+    /// on a hillside in shadow.
+    private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5826)
     private static let key = "\(TileProvider.openHikesTerrain.id)/\(inside.z)/\(inside.x)/\(inside.y)"
     private static let ownLand = "#F4F3EC"
     // swiftlint:disable force_unwrapping

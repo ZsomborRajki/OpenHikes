@@ -7,6 +7,8 @@
 //  at one height (``ReliefContours``), over the ground and what grows on it
 //  and under the water, the roads and the names. A lake is level, and its
 //  heights are the noisiest Copernicus has, so the water is drawn over both.
+//  The heights written along the lines are names, and wait for the names'
+//  turn (``VectorTileContourFigures``).
 //
 
 import CoreGraphics
@@ -50,8 +52,11 @@ nonisolated struct VectorTileRelief: Sendable {
 }
 
 nonisolated extension VectorTilePainter {
-    func paintRelief() {
-        guard let relief else { return }
+    /// Draws the relief, and hands back the lines that may carry their
+    /// heights on this tile, for the names' turn
+    /// (``VectorTileContourFigures``): they are traced once, here.
+    func paintRelief() -> [VectorTileContourFigures.Line] {
+        guard let relief else { return [] }
         // Pixels of this picture to a sample of the heights.
         let scale = CGFloat(VectorTileRasterizer.pixelSize) / CGFloat(relief.heights.side)
         if let picture = ReliefShading.picture(of: relief.heights, look: relief.shading) {
@@ -66,12 +71,16 @@ nonisolated extension VectorTilePainter {
             context.draw(picture, in: CGRect(x: origin, y: side - origin - size, width: size, height: size))
             context.restoreGState()
         }
-        guard let look = relief.contours else { return }
-        paintContours(of: relief.heights, look: look, scale: scale)
+        guard let look = relief.contours else { return [] }
+        return paintContours(of: relief.heights, look: look, scale: scale)
     }
 
-    private func paintContours(of heights: ReliefHeights, look: ReliefContours.Look, scale: CGFloat) {
-        guard let interval = look.interval(atZoom: z) else { return }
+    private func paintContours(
+        of heights: ReliefHeights,
+        look: ReliefContours.Look,
+        scale: CGFloat
+    ) -> [VectorTileContourFigures.Line] {
+        guard let interval = look.interval(atZoom: z) else { return [] }
         let lines = ReliefContours.lines(of: heights, every: interval.every, indexEvery: interval.index)
         // A sample's middle is half a sample into it, and the first of the
         // tile's own is the margin's width in.
@@ -89,5 +98,6 @@ nonisolated extension VectorTilePainter {
             context.strokePath()
             context.restoreGState()
         }
+        return VectorTileContourFigures.lines(lines.runs, on: target, placed: transform)
     }
 }
