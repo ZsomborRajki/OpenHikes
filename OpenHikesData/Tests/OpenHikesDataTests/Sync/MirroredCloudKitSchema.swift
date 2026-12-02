@@ -60,7 +60,6 @@ enum MirroredCloudKitSchema {
                 "routeEditData",
                 "routeLinePatternID",
                 "routeWidth",
-                "shareLinks",
                 "surfaceMetersByCategory",
                 "symbol",
                 "tintHex",
@@ -84,6 +83,17 @@ enum MirroredCloudKitSchema {
                 "startedAt",
             ],
             relationships: ["hike"]
+        ),
+        RecordType(
+            entity: "HikeShareLink",
+            attributes: [
+                "createdAt",
+                "digest",
+                "hikeID",
+                "isConfirmed",
+                "linkID",
+            ],
+            relationships: []
         ),
         RecordType(
             entity: "TrailPoint",

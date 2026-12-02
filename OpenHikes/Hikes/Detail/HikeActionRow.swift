@@ -25,6 +25,7 @@
 
 import Foundation
 import OpenHikesData
+import SwiftData
 import SwiftUI
 
 struct HikeActionRow<OfflineTile: View>: View {
@@ -35,20 +36,45 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// Where the places are measured along the line, kept between passes,
     /// or `nil` where there is no map — see ``HikePlaceRows``.
     var placeRows: HikePlaceRows?
-    /// Where a link's record is saved, or `nil` for a launch that must not
-    /// reach the public database — see
+    /// Where a hike's links are made and stopped, or `nil` for a launch that
+    /// must not reach the public database — see
     /// ``OpenHikesModel/makeHikeLinkPublisher()``.
-    var linkPublisher: (any HikeLinkPublishing)?
+    let hikeLinks: HikeLinkSharing?
     let onZoom: () -> Void
     /// ``OfflineDownloadButton``, or nothing for a map that cannot bulk
     /// download. Handed in because the download belongs to the screen, which
     /// owns the downloader and the tile source it captures.
-    @ViewBuilder let offlineTile: OfflineTile
+    let offlineTile: OfflineTile
 
-    /// *Share Link* and *Stop Sharing Link*. This body reads only whether a
-    /// link is being made, which turns the *Share* tile; the rest is read by
-    /// ``HikeLinkAlerts``.
+    /// *Share Link* and *Stop Sharing Link* as this screen shows them. This
+    /// body only hands it on and writes where the tile is; the rest is read
+    /// by ``HikeLinkAlerts``.
     @State private var linkRequest = HikeLinkRequest()
+    /// The hike's links, which offer *Stop Sharing Link* while there are any.
+    /// Rows of their own rather than a column on the hike — see
+    /// ``HikeShareLink``.
+    @Query private var links: [HikeShareLink]
+
+    init(
+        hike: Hike,
+        line: ShownLine,
+        placeRows: HikePlaceRows? = nil,
+        hikeLinks: HikeLinkSharing? = nil,
+        onZoom: @escaping () -> Void,
+        @ViewBuilder offlineTile: () -> OfflineTile
+    ) {
+        self.hike = hike
+        self.line = line
+        self.placeRows = placeRows
+        self.hikeLinks = hikeLinks
+        self.onZoom = onZoom
+        self.offlineTile = offlineTile()
+        _links = Query(filter: HikeShareLink.sharing(hike.id))
+    }
+
+    /// Whether the hike has a share or stop under way, from this screen or
+    /// one before it, which turns the *Share* tile.
+    private var isLinking: Bool { hikeLinks?.isBusy(hike.id) ?? false }
 
     private var hasRoute: Bool { line.pointCount > 1 }
 
@@ -67,8 +93,8 @@ struct HikeActionRow<OfflineTile: View>: View {
         // On the row rather than on the *Share* menu: an alert attached to a
         // `Menu` is never presented.
         .hikeLinkAlerts(linkRequest) {
-            guard let linkPublisher else { return }
-            Task { await linkRequest.stop(hike, publisher: linkPublisher) }
+            guard let hikeLinks else { return }
+            Task { await linkRequest.stop(hike, through: hikeLinks) }
         }
     }
 
@@ -108,7 +134,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// tap, as it always did, because the menu would hold one choice.
     @ViewBuilder private var shareTile: some View {
         let route = line.current?.route ?? []
-        if hike.hasPhotos || linkPublisher != nil {
+        if hike.hasPhotos || hikeLinks != nil {
             Menu {
                 gpxLink(route) {
                     Label("Share GPX File", systemImage: "square.and.arrow.up")
@@ -116,11 +142,11 @@ struct HikeActionRow<OfflineTile: View>: View {
                 if hike.hasPhotos {
                     archiveLink(route)
                 }
-                if let linkPublisher {
-                    linkButtons(publisher: linkPublisher)
+                if let hikeLinks {
+                    linkButtons(through: hikeLinks)
                 }
             } label: {
-                if linkRequest.isCreating {
+                if isLinking {
                     // Turning while a link is made, which takes a moment and
                     // the network.
                     ActionTile {
@@ -133,9 +159,9 @@ struct HikeActionRow<OfflineTile: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Share hike")
-            .accessibilityValue(linkRequest.isCreating ? String(localized: "Creating Link…") : "")
+            .accessibilityValue(isLinking ? String(localized: "Creating Link…") : "")
             .accessibilityIdentifier("hike-share-menu")
-            .disabled(!hasRoute || linkRequest.isCreating)
+            .disabled(!hasRoute || isLinking)
             // Where the share sheet points, as a popover on an iPad or a Mac.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 linkRequest.anchor = frame
@@ -185,7 +211,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// The document is read from the line and places this screen holds when
     /// the button is pressed, never in this body.
     @ViewBuilder
-    private func linkButtons(publisher: any HikeLinkPublishing) -> some View {
+    private func linkButtons(through sharing: HikeLinkSharing) -> some View {
         Button {
             let route = line.current?.route ?? []
             let source = HikeLinkDocument.Source(
@@ -194,7 +220,7 @@ struct HikeActionRow<OfflineTile: View>: View {
                 distanceMeters: line.current?.distanceMeters ?? hike.distanceMeters,
                 places: hike.orderedPlaces(along: route, preparedBy: placeRows).map(\.place)
             )
-            linkRequest.share(hike, source: source, publisher: publisher)
+            linkRequest.share(hike, source: source, through: sharing)
         } label: {
             // Said before the tap, under the choice, because a link is the
             // one way of sharing here that puts the hike where anybody holding
@@ -207,7 +233,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             }
         }
         .accessibilityIdentifier("hike-share-link")
-        if hike.isSharedByLink {
+        if !links.isEmpty {
             Button(role: .destructive) {
                 linkRequest.askToStop()
             } label: {

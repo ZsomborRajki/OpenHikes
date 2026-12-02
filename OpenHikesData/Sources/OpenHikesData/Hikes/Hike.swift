@@ -363,14 +363,6 @@ public final class Hike {
     /// photographs the hiker deleted. See the app's `HikeCommonsPhotos`.
     public var commonsPhotosAsked: Bool = false
 
-    /// Every link this hike was shared by, oldest first — see
-    /// ``HikeShareLink`` for why each is written before its record is saved,
-    /// and why the column is mirrored.
-    ///
-    /// Empty until the hike is shared by a link, and emptied by *Stop
-    /// Sharing Link* once every record it names is gone.
-    public var shareLinks: [HikeShareLink] = []
-
     // swiftlint:disable discouraged_optional_collection
     /// Every finished walk along this trail — see ``HikeWalk`` for why a walk
     /// is a row of its own rather than a value here like ``photos``.
@@ -723,7 +715,6 @@ public extension Hike {
         _ = photos
         _ = surfaceMetersByCategory
         _ = difficultyMetersByGrade
-        _ = shareLinks
     }
 
     /// The persisted flag covers normal recording and recovery. The recorder's

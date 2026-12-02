@@ -116,7 +116,7 @@ struct HikeDetailViewEqualityTests {
     ]
     /// The inputs it leaves out, each for the reason
     /// `HikeDetailView+Equatable.swift` gives.
-    private static let leftOut: Set = ["trailGraphProvider", "communityTransport", "hikeLinkPublisher"]
+    private static let leftOut: Set = ["trailGraphProvider", "communityTransport", "hikeLinks"]
 
     /// A comparison written out by hand is a list somebody has to remember to
     /// extend, and an input it forgets fails quietly: a copy that differs only

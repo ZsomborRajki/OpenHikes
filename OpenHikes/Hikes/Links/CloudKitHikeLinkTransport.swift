@@ -26,6 +26,12 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
 
     let containerIdentifier: String
 
+    /// How long a save may take before it is given up, so a save that was
+    /// sent is either answered or abandoned within this, and the window
+    /// ``HikeLinkSharing/settleSeconds`` waits for is a bound rather than a
+    /// guess. CloudKit's own default lets an operation run for days.
+    static let publishTimeout: TimeInterval = 60
+
     init(containerIdentifier: String = CloudSyncCoordinator.containerIdentifier) {
         self.containerIdentifier = containerIdentifier
     }
@@ -46,7 +52,11 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
             // UTF-8 JSON by construction.
             guard let text = String(bytes: document, encoding: .utf8) else { throw HikeLinkFailure.unavailable }
             record[CommunitySchema.Link.document] = text
-            _ = try await container.publicCloudDatabase.save(record)
+            let configuration = CKOperation.Configuration()
+            configuration.timeoutIntervalForResource = Self.publishTimeout
+            _ = try await container.publicCloudDatabase.configuredWith(configuration: configuration) { database in
+                try await database.save(record)
+            }
         } catch let failure as HikeLinkFailure {
             throw failure
         } catch {
@@ -60,20 +70,49 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
     }
 
     @concurrent
-    func withdraw(_ linkIDs: [String]) async throws(HikeLinkFailure) {
-        guard !linkIDs.isEmpty else { return }
+    func exists(_ linkID: String) async throws(HikeLinkFailure) -> Bool {
         let database = CKContainer(identifier: containerIdentifier).publicCloudDatabase
+        let recordID = CKRecord.ID(recordName: linkID)
         do {
-            let (_, deletions) = try await database.modifyRecords(
-                saving: [],
-                deleting: linkIDs.map { CKRecord.ID(recordName: $0) }
-            )
-            for case let (_, .failure(error)) in deletions where !Self.isGone(error) {
-                throw error
+            // The name and nothing else: whether it is there is the question.
+            let results = try await database.records(for: [recordID], desiredKeys: [])
+            switch results[recordID] {
+            case .success: return true
+            case nil: return false
+            case .failure(let error) where Self.isGone(error): return false
+            case .failure(let error): throw error
             }
         } catch {
-            if Self.isGone(error) { return }
-            throw Self.failure(from: error, while: "stopping a link")
+            if Self.isGone(error) { return false }
+            throw Self.failure(from: error, while: "checking a link")
+        }
+    }
+
+    @concurrent
+    func withdraw(_ linkIDs: [String]) async -> HikeLinkWithdrawal {
+        let database = CKContainer(identifier: containerIdentifier).publicCloudDatabase
+        return await HikeLinkBatches.withdraw(linkIDs) { batch throws(HikeLinkBatches.Refusal) in
+            do {
+                let (_, deletions) = try await database.modifyRecords(
+                    saving: [],
+                    deleting: batch.map { CKRecord.ID(recordName: $0) }
+                )
+                var done = HikeLinkWithdrawal()
+                for (recordID, result) in deletions {
+                    switch result {
+                    case .success:
+                        done.gone.insert(recordID.recordName)
+                    case .failure(let error) where Self.isGone(error):
+                        done.gone.insert(recordID.recordName)
+                    case .failure(let error):
+                        done.failure = done.failure ?? Self.failure(from: error, while: "stopping a link")
+                    }
+                }
+                return done
+            } catch {
+                if (error as? CKError)?.code == .limitExceeded { throw .tooMany }
+                throw .failed(Self.failure(from: error, while: "stopping a link"))
+            }
         }
     }
 
