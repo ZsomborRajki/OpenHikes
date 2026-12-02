@@ -95,6 +95,15 @@ reporting:
   maintainer writes, and a way to write there is a finding of the same
   weight.
 
+- **`HikeLink`** — a hike its author shared by link, read by the Worker
+  behind `openhikes.app` with an API token. `_world` read; `_icloud` create;
+  `WRITE` to `_creator`, so its author can delete it, and to the `reviewer`
+  role, for a takedown; **no index at all**, `___recordID` and
+  `___createdBy` included. Nobody reviews one: its record name, 22 random
+  characters, is all that keeps it to the people its author sent it to. An
+  index on it, a way to list or guess names, or a write by anybody but its
+  creator and the role is a finding.
+
 **Known and accepted, so a report of it is not new:** an unreviewed submission
 is readable by anyone holding its record name — unguessable, and not
 enumerable, but a name rather than a permission. What would be new is a way to

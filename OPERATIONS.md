@@ -71,6 +71,38 @@ The public database's types change the same way, by import, and their index
 list is read again after every change (*A new field arrives indexed* in
 `AGENTS.md`).
 
+### The links' record type
+
+*Links to a hike* (`AGENTS.md`) needs two things in both environments before
+a build that writes them is run against them, a debug build in development
+included, because a first save would create the type with every index:
+
+- `CD_shareLinks` on `CD_Hike`, a `Codable` array, so `BYTES QUERYABLE
+  SORTABLE` (the field shapes above).
+- The `HikeLink` type, added to the export as it is below. Its fields carry
+  no `QUERYABLE`, `SEARCHABLE` or `SORTABLE`, the system ones included: no
+  index is the point.
+
+```
+RECORD TYPE HikeLink (
+    "___createTime" TIMESTAMP,
+    "___createdBy"  REFERENCE,
+    "___etag"       STRING,
+    "___modTime"    TIMESTAMP,
+    "___modifiedBy" REFERENCE,
+    "___recordID"   REFERENCE,
+    document        STRING,
+    GRANT WRITE TO "_creator",
+    GRANT CREATE TO "_icloud",
+    GRANT READ TO "_world",
+    GRANT WRITE TO "reviewer"
+);
+```
+
+Re-export after the import and read the type back: no index on any field, and
+those four grants. The Worker in the OpenHikes Web repository reads it with a
+CloudKit API token for the same environment, kept as the Worker's secret.
+
 ### CloudKit deployment state
 
 Checked 2026-12-01. Development and production both export
@@ -81,7 +113,9 @@ Both hold the same build of all four sets of squares, from OpenStreetMap as of
 (checked 2026-11-18): `trails1_manifest`, `routes1_manifest`,
 `places1_manifest` and `graph1_manifest`. Builds v1.5-1 to v1.7-1 read them,
 and nothing later does (*The public database's copies of the squares*). Both
-have a column for every attribute in `MirroredCloudKitSchema.recordTypes`.
+have a column for every attribute in `MirroredCloudKitSchema.recordTypes`
+except `Hike.shareLinks`, and neither has the `HikeLink` type: both are *The
+links' record type*, not yet imported.
 The only live columns the contract does not name are SwiftData's own
 `CD_entityName`, the to-one reference columns that the contract lists as
 relationships, and the `CD_route_ckAsset`, `CD_rawRoute_ckAsset` and
