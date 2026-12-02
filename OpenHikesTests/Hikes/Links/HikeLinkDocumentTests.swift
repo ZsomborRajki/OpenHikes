@@ -212,6 +212,25 @@ struct HikeLinkDocumentTests {
         #expect(fitted.map(\.kind) == places.prefix(fitted.count).map(\.kind))
     }
 
+    @Test("a line twice the reader's point limit that fits the byte budget is thinned within the limit")
+    func thinnedToThePointLimit() throws {
+        // Two bytes a point and one a height: small enough that bytes alone
+        // would let one point too many through.
+        let count = HikeLinkDocument.maximumPoints * 2
+        var source = Self.source(timed: false)
+        source.route = (0..<count).map { index in
+            RouteCoordinate(latitude: 47, longitude: 12 + Double(index) * 1e-5, elevation: 500)
+        }
+        source.distanceMeters = source.route.lengthMeters
+        let made = try HikeLinkDocument.make(from: source)
+
+        let json = try #require(try JSONSerialization.jsonObject(with: made.data) as? [String: Any])
+        let line = try #require(json["line"] as? [String: Any])
+        let points = HikeLinkGolden.coordinates(try #require(line["points"] as? String))
+        #expect(points.count <= HikeLinkDocument.maximumPoints)
+        #expect(made.data.count <= HikeLinkDocument.maximumBytes)
+    }
+
     @Test("a line of fewer than two points is nothing to share")
     func tooShort() {
         var source = Self.source()
