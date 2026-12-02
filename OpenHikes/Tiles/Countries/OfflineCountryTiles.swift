@@ -301,9 +301,9 @@ nonisolated final class OfflineCountryDrawing: Sendable {
     enum Answer: Sendable, Equatable {
         /// The tile, drawn, as PNG bytes.
         case png(Data)
-        /// The tile drawn without the relief its provider draws, because
-        /// the heights are not on this device and may not be fetched: shown,
-        /// and not kept as the tile.
+        /// The tile drawn without all of the relief its provider draws,
+        /// because some of the heights are not on this device and may not
+        /// be fetched, or could not be: shown, and not kept as the tile.
         case provisional(Data)
         /// A country holds the tile, and the heights its relief is drawn
         /// from are to be fetched first: ``fetched(forKey:)`` draws it.
@@ -345,38 +345,66 @@ nonisolated final class OfflineCountryDrawing: Sendable {
     /// or it could not be drawn.
     ///
     /// A provider that draws its relief is drawn with the heights this
-    /// device holds, which a country downloaded with its elevation always
-    /// are. Where it holds too few, the tile waits for them
+    /// device holds, which a country downloaded with its elevation mostly
+    /// are. Where it holds too few, the tile waits for the rest
     /// (``Answer/awaitsHeights``) if `mayFetch`, and is otherwise drawn
-    /// without its relief and not kept: with no signal a country still
-    /// draws its map, and the relief comes with the heights.
+    /// with the relief of the squares there are and not kept: with no
+    /// signal a country still draws its map, and its own side of a tile on
+    /// its edge keeps its relief, though the tile's ground reaches past the
+    /// heights the country brought.
     func answer(forKey key: String, mayFetch: Bool) -> Answer? {
         guard let held = held(forKey: key) else { return nil }
         guard let relief, shadesRelief(of: held) else { return png(of: held, heights: nil).map(Answer.png) }
-        if let heights = relief.heldHeights(under: held.target) {
-            return png(of: held, heights: heights).map(Answer.png)
-        }
-        return mayFetch ? .awaitsHeights : png(of: held, heights: nil).map(Answer.provisional)
+        // Asked before anything is sampled: a tile that waits is drawn by
+        // ``fetched(forKey:)``, and its ground would be sampled twice.
+        guard relief.holdsSquares(under: held.target) || !mayFetch else { return .awaitsHeights }
+        return drawn(held, with: relief.heldHeights(under: held.target))
     }
 
     /// The tile `key` names, drawn out of a downloaded country once the
-    /// heights its relief is drawn from have been fetched; without it, and
-    /// not to be kept, where they could not be. `nil` for a tile no country
-    /// holds and for a provider that draws no relief, which
-    /// ``answer(forKey:mayFetch:)`` has already drawn.
+    /// heights its relief is drawn from have been fetched; with the relief
+    /// of the squares that came, and not to be kept, where some could not
+    /// be. `nil` for a tile no country holds and for a provider that draws
+    /// no relief, which ``answer(forKey:mayFetch:)`` has already drawn.
     @concurrent
     func fetched(forKey key: String) async -> Answer? {
-        guard let relief,
-              let providerID = TileCacheKey.named(key)?.providerID,
+        guard let relief, let held = shaded(forKey: key) else { return nil }
+        return drawn(held, with: await relief.heights(under: held.target))
+    }
+
+    /// The tile `key` names, drawn out of a downloaded country ahead of the
+    /// heights ``fetched(forKey:)`` is still to fetch for it: the country's
+    /// map, with the relief of the squares the device holds, to be shown
+    /// until the rest arrive. `nil` unless a country holds the tile, its
+    /// map draws relief, and a square of its ground is not on the device.
+    func aheadOfItsHeights(forKey key: String) -> Data? {
+        guard let relief, let held = shaded(forKey: key), !relief.holdsSquares(under: held.target)
+        else { return nil }
+        guard case let .unavailable(partial) = relief.heldHeights(under: held.target) else { return nil }
+        return png(of: held, heights: partial)
+    }
+
+    /// `held` drawn with what became of its heights: the tile where they
+    /// are whole or it has none to draw, and otherwise a tile not to be
+    /// kept, with the relief of the squares there are.
+    private func drawn(_ held: Held, with heights: ReliefSquares.Answer) -> Answer? {
+        switch heights {
+        case let .heights(whole): png(of: held, heights: whole).map(Answer.png)
+        case .unshaded: png(of: held, heights: nil).map(Answer.png)
+        case let .unavailable(partial): png(of: held, heights: partial).map(Answer.provisional)
+        }
+    }
+
+    /// The tile `key` names where a country holds it and its provider
+    /// shades its relief: asked of the key before any archive is read, so
+    /// a tile of a map with no relief costs a lookup.
+    private func shaded(forKey key: String) -> Held? {
+        guard let providerID = TileCacheKey.named(key)?.providerID,
               TileProvider.relief(forProviderID: providerID) != nil,
               let held = held(forKey: key),
               shadesRelief(of: held)
         else { return nil }
-        switch await relief.heights(under: held.target) {
-        case let .heights(heights): return png(of: held, heights: heights).map(Answer.png)
-        case .unshaded: return png(of: held, heights: nil).map(Answer.png)
-        case .unavailable: return png(of: held, heights: nil).map(Answer.provisional)
-        }
+        return held
     }
 
     /// A tile a country holds: what it is drawn as, and from.

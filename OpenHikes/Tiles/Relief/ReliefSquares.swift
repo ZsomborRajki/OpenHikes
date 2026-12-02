@@ -22,12 +22,26 @@
 //  fetched for one tile is waited on by the others rather than fetched
 //  again: twelve tiles of a valley ask for its two squares once.
 //
-//  ## An answer is whole
+//  ## An answer is whole, or says it is not
 //
-//  Every square a tile needs, or no heights: a tile shaded on one side of a
-//  square's edge and flat on the other would be filed as the tile. Whoever
-//  asked draws the tile without its relief and does not keep it
-//  (``VectorTileClient/Drawing/provisional(_:)``).
+//  Every square a tile needs, or the tile is not the tile: one shaded on one
+//  side of a square's edge and flat on the other would be filed for a week.
+//  So where a square could not be had the answer is
+//  ``Answer/unavailable(partial:)``, with the heights of the squares that
+//  could: whoever asked draws the tile with the relief there is and does not
+//  keep it (``VectorTileClient/Drawing/provisional(_:)``). That is what a
+//  tile on the edge of a downloaded country is with no signal. The country's
+//  heights reach a few kilometres past its outline, a wide tile's ground
+//  reaches further, and the country's own side of the tile keeps its relief.
+//
+//  ## Never over a Low Data Mode connection
+//
+//  The tile cache refuses a constrained connection in its session as well
+//  as in its policy, because a connection can become constrained after the
+//  policy let the tile through. The squares a tile is shaded from are the
+//  map's too, so they are asked for in a session that refuses one as well
+//  (``sessionConfiguration``), and on the map's own short timeouts rather
+//  than a line's: a tile somebody is looking at is waiting on them.
 //
 //  ## No suite reaches it
 //
@@ -48,6 +62,13 @@ nonisolated final class ReliefSquares: Sendable {
     /// zoom are sampled from, some thirteen megabytes.
     static let keptSquares = 32
 
+    /// How long one square's request may go quiet, and how long a tile's
+    /// squares may take in all: the map's own tiles' patience
+    /// (``VectorTileClient/requestTimeout``) and twice it, since a wide
+    /// tile reads half a dozen.
+    static let requestTimeout = VectorTileClient.requestTimeout
+    static let resourceTimeout = VectorTileClient.requestTimeout * 2
+
     /// What became of a tile's heights.
     enum Answer: Sendable {
         /// The tile's ground, sampled.
@@ -55,9 +76,11 @@ nonisolated final class ReliefSquares: Sendable {
         /// A tile too wide to be given relief: drawn without, and that is
         /// the tile.
         case unshaded
-        /// Squares the tile needs could not be had: drawn without, and
-        /// drawn again when they can.
-        case unavailable
+        /// Squares the tile needs could not be had. `partial` is the ground
+        /// of those that could, with no height where the others are, or
+        /// `nil` where none could: drawn with that much relief, and drawn
+        /// again when the rest can be had.
+        case unavailable(partial: ReliefHeights?)
     }
 
     private struct State {
@@ -76,7 +99,26 @@ nonisolated final class ReliefSquares: Sendable {
     /// The app's, or `nil` in a suite, which reaches no tile server.
     static func forThisLaunch() -> ReliefSquares? {
         guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.asksTileServer else { return nil }
-        return ReliefSquares(library: .live)
+        let server = SquareArchiveServer.live(
+            .elevation,
+            requestTimeout: requestTimeout,
+            resourceTimeout: resourceTimeout,
+            configuration: sessionConfiguration
+        )
+        let squares = ElevationSquareLibrary(database: server, downloads: OfflineCountryArchives.shared)
+        return ReliefSquares(library: squares)
+    }
+
+    /// The session a tile's squares are asked for in: the squares' own, on
+    /// the map's timeouts, and refusing a Low Data Mode connection, as the
+    /// tile cache's session does. See this file's header.
+    static var sessionConfiguration: URLSessionConfiguration {
+        let configuration = SquareArchiveServer.sessionConfiguration(
+            requestTimeout: requestTimeout,
+            resourceTimeout: resourceTimeout
+        )
+        configuration.allowsConstrainedNetworkAccess = false
+        return configuration
     }
 
     /// The heights under `tile`, fetching the squares this device does not
@@ -84,30 +126,54 @@ nonisolated final class ReliefSquares: Sendable {
     /// of work that must not land on whichever actor asked.
     @concurrent
     func heights(under tile: VectorTileAddress) async -> Answer {
-        guard tile.z >= ReliefHeights.minimumZoom else { return .unshaded }
+        guard Self.shades(tile) else { return .unshaded }
         let squares = ReliefHeights.squares(under: tile)
         var read = held(squares)
         let fetches = state.withLock { state in
             squares.filter { read[$0] == nil }.map { square in (square, fetch(square, in: &state)) }
         }
+        // Every fetch is waited on, the ones after a failure too: what they
+        // bring is the relief the tile is drawn with meanwhile.
         for (square, fetch) in fetches {
-            guard let file = await fetch.value else { return .unavailable }
-            read[square] = .some(file)
+            if let file = await fetch.value { read[square] = .some(file) }
         }
-        return ReliefHeights(tile: tile, squares: read).map(Answer.heights) ?? .unavailable
+        return Self.answer(for: tile, from: read, of: squares)
     }
 
-    /// The heights under `tile` from the squares this device holds alone:
-    /// `nil` where one would have to be fetched, or the tile is too wide to
-    /// be given relief. Reads the disk and asks nobody.
-    func heldHeights(under tile: VectorTileAddress) -> ReliefHeights? {
-        guard tile.z >= ReliefHeights.minimumZoom else { return nil }
-        return ReliefHeights(tile: tile, squares: held(ReliefHeights.squares(under: tile)))
+    /// The heights under `tile` from the squares this device holds alone,
+    /// with ``Answer/unavailable(partial:)`` where one would have to be
+    /// fetched. Reads the disk and asks nobody.
+    func heldHeights(under tile: VectorTileAddress) -> Answer {
+        guard Self.shades(tile) else { return .unshaded }
+        let squares = ReliefHeights.squares(under: tile)
+        return Self.answer(for: tile, from: held(squares), of: squares)
+    }
+
+    /// Whether this device holds every square `tile` is shaded from, so that
+    /// ``heldHeights(under:)`` would be the tile's whole ground. Decodes the
+    /// squares it finds and samples nothing.
+    func holdsSquares(under tile: VectorTileAddress) -> Bool {
+        let squares = ReliefHeights.squares(under: tile)
+        return held(squares).count == squares.count
     }
 
     /// Whether `tile` is one this gives relief to at all.
     static func shades(_ tile: VectorTileAddress) -> Bool {
         tile.z >= ReliefHeights.minimumZoom
+    }
+
+    /// `tile`'s ground sampled from `read`: whole where it holds every one
+    /// of `squares`, and otherwise what there is of it.
+    private static func answer(
+        for tile: VectorTileAddress,
+        from read: [ElevationSquare: ElevationSquareFile?],
+        of squares: [ElevationSquare]
+    ) -> Answer {
+        if read.count == squares.count, let whole = ReliefHeights(tile: tile, squares: read) {
+            return .heights(whole)
+        }
+        guard !read.isEmpty else { return .unavailable(partial: nil) }
+        return .unavailable(partial: ReliefHeights(tile: tile, squares: read, leavingMissingUnknown: true))
     }
 }
 

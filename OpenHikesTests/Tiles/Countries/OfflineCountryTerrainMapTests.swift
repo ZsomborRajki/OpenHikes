@@ -68,6 +68,13 @@ struct OfflineCountryTerrainMapTests {
         image?.cgImage.map { VectorTileFixture.image($0, has: hex) } ?? false
     }
 
+    /// Whether `rgb`, as the fixture packs a color, is the terrain map's
+    /// land as it is drawn with nothing over it, to within a rounding.
+    private static func isBareLand(_ rgb: Int) -> Bool {
+        let land = VectorTileFixture.color(ownLand)
+        return [16, 8, 0].allSatisfy { shift in abs((rgb >> shift) & 0xFF - (land >> shift) & 0xFF) <= 3 }
+    }
+
     /// A cache over a downloaded Slovenia whose tile server answers nothing,
     /// with `relief` to read heights from, handed to `body`.
     private func withSlovenia(
@@ -146,6 +153,108 @@ struct OfflineCountryTerrainMapTests {
             #expect(has(flat, Self.ownLand))
             #expect(!stub.isBrowsed(Self.key))
             #expect(StubTileProtocol.requests.isEmpty, "the map still came from the country")
+        }
+    }
+
+    // MARK: - The map ahead of its heights
+
+    /// What the map asks before it waits for a slot to make a request in:
+    /// the country's tile is on the disk, so it is drawn now, and the
+    /// heights are the refresh the map asks for behind it. A slow elevation
+    /// request is then a tile whose relief arrives late, not an empty square.
+    @Test("a country's tile is drawn at once, ahead of the heights it is still to fetch, and shaded when they arrive")
+    func countryTileIsDrawnAheadOfItsHeights() async throws {
+        let (library, database) = ReliefFixture.library(holding: Self.ground)
+
+        try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
+            guard case let .stale(flat) = await stub.cache.loadStoredTileResult(forKey: Self.key) else {
+                Issue.record("the country's map is drawn before its heights are asked for")
+                return
+            }
+            #expect(has(flat, Self.ownLand), "the country's map, without relief yet")
+            #expect(database.requests.isEmpty, "drawn before anything was asked of the network")
+            #expect(stub.cache.memoryImage(forKey: Self.key) != nil, "and in the memory tier, where a draw finds it")
+            #expect(!stub.isBrowsed(Self.key), "but not kept as the tile")
+
+            guard case let .loaded(shaded) = await stub.cache.refreshStaleTileResult(forKey: Self.key, url: rasterURL)
+            else {
+                Issue.record("the refresh fetches the heights and draws the tile")
+                return
+            }
+            #expect(!has(shaded, Self.ownLand), "in shadow all over, now")
+            #expect(!database.requests.isEmpty)
+            #expect(stub.isBrowsed(Self.key), "and this one is the tile")
+            #expect(StubTileProtocol.requests.isEmpty, "the map itself never left the country's file")
+        }
+    }
+
+    @Test("nothing is drawn ahead where nothing is owed: no signal, heights on the device, or a map with no relief")
+    func nothingAheadWhereNothingIsOwed() async throws {
+        let (library, _) = ReliefFixture.library(holding: Self.ground)
+        try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub in
+            // The load itself draws this one, flat and not kept.
+            #expect(await stub.cache.loadStoredTileResult(forKey: Self.key) == nil)
+        }
+
+        let held = StubDownloadedElevationSquares(Self.ground.compactMapValues { $0?.encoded() })
+        let downloaded = ElevationSquareLibrary(database: StubTrailCellDatabase(), downloads: held, directory: nil)
+        try await withSlovenia(relief: ReliefSquares(library: downloaded)) { stub in
+            // And this one whole, at once.
+            #expect(await stub.cache.loadStoredTileResult(forKey: Self.key) == nil)
+            let light = "\(TileProvider.openStreetMap.id)/\(Self.inside.z)/\(Self.inside.x)/\(Self.inside.y)"
+            #expect(await stub.cache.loadStoredTileResult(forKey: light) == nil)
+        }
+    }
+
+    // MARK: - A tile on the country's edge
+
+    /// The country's heights reach a few kilometres past its outline, and a
+    /// tile's ground can reach further: this one's is in two columns of
+    /// squares, and the download brought the western one. With no signal
+    /// the country's side of the tile keeps its relief.
+    @Test("with no signal a tile short of a square keeps the relief of the squares the country brought")
+    func edgeTileKeepsTheReliefThereIs() async throws {
+        let slope = Self.ground
+        let east = try #require(slope.keys.map(\.column).max())
+        #expect(Set(slope.keys.map(\.column)).count > 1, "the tile's ground is in more than one column of squares")
+        let brought = slope.filter { $0.key.column != east }.compactMapValues { $0?.encoded() }
+        let database = StubTrailCellDatabase()
+        let library = ElevationSquareLibrary(
+            database: database,
+            downloads: StubDownloadedElevationSquares(brought),
+            directory: nil
+        )
+
+        try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub in
+            let drawn = try #require(await stub.cache.loadTile(forKey: Self.key, url: rasterURL))
+            let image = try #require(drawn.cgImage)
+            let west = VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
+            let far = VectorTileFixture.colors(of: image, in: CGRect(x: 480, y: 200, width: 24, height: 60))
+
+            #expect(!west.contains(where: Self.isBareLand), "the country's side is shaded")
+            #expect(far.allSatisfy(Self.isBareLand), "the ground past its heights is not")
+            #expect(!stub.isBrowsed(Self.key), "and the tile is not kept: the rest is fetched when it can be")
+            #expect(database.requests.isEmpty && StubTileProtocol.requests.isEmpty)
+        }
+    }
+
+    @Test("a square that will not come leaves the country's tile with the relief of the others, and not kept")
+    func unfetchedSquareLeavesTheRest() async throws {
+        let slope = Self.ground
+        let east = try #require(slope.keys.map(\.column).max())
+        let (library, database) = ReliefFixture.library(holding: slope)
+        for square in slope.keys where square.column == east {
+            database.hold(.failed, as: ElevationSquareGrid.recordName(for: square))
+        }
+
+        try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
+            let drawn = try #require(await stub.cache.loadTile(forKey: Self.key, url: rasterURL))
+            let image = try #require(drawn.cgImage)
+            let west = VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
+
+            #expect(!west.contains(where: Self.isBareLand))
+            #expect(has(drawn, Self.ownLand), "flat where the square is missing")
+            #expect(!stub.isBrowsed(Self.key))
         }
     }
 

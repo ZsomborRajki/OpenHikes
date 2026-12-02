@@ -327,8 +327,9 @@ nonisolated final class VectorTileClient: Sendable {
     /// ``VectorTileRasterizer/png(basemap:extras:from:drawing:language:providerID:heights:)``.
     /// Extras it could not read are forgotten: an HTML page served as a
     /// tile, say, which the server may not send twice. They leave the
-    /// drawing provisional, and so do heights that could not be had: the
-    /// tile is drawn without its relief, and not kept as the tile.
+    /// drawing provisional, and so do heights that could not all be had: the
+    /// tile is drawn with the relief of the squares that could, or none,
+    /// and not kept as the tile.
     private func draw(
         _ basemap: (tile: MapboxVectorTile, served: Served),
         extras: (served: Served?, isComplete: Bool, isRetired: Bool),
@@ -339,9 +340,13 @@ nonisolated final class VectorTileClient: Sendable {
         var ground: ReliefHeights?
         var hasItsRelief = true
         switch heights {
-        case let .heights(read): ground = read
-        case .unavailable: hasItsRelief = false
-        case .unshaded, nil: break
+        case let .heights(read):
+            ground = read
+        case let .unavailable(partial):
+            ground = partial
+            hasItsRelief = false
+        case .unshaded, nil:
+            break
         }
         let drawn = VectorTileRasterizer.png(
             basemap: basemap.tile,

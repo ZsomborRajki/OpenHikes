@@ -480,29 +480,45 @@ nonisolated extension SquareArchiveServer {
     ///
     /// Only a `…ForThisLaunch()` calls this, behind
     /// ``AppLaunchEnvironment/isRunningTests``.
+    ///
+    /// - Parameter configuration: The session its requests are made in, for
+    ///   a library whose requests are held to more than the timeouts: the
+    ///   map's relief, which may not use a Low Data Mode connection. `nil`
+    ///   for ``sessionConfiguration(requestTimeout:resourceTimeout:)``'s.
     static func live(
         _ set: SquareArchive,
         requestTimeout: TimeInterval,
-        resourceTimeout: TimeInterval
+        resourceTimeout: TimeInterval,
+        configuration: URLSessionConfiguration? = nil
     ) -> SquareArchiveServer {
-        SquareArchiveServer(
+        let session = configuration
+            ?? sessionConfiguration(requestTimeout: requestTimeout, resourceTimeout: resourceTimeout)
+        return SquareArchiveServer(
             set: set,
             server: VectorTileArchives.server,
             bundled: Listing.bundled,
             requestTimeout: requestTimeout,
             callTimeout: resourceTimeout,
-            transport: liveTransport(requestTimeout: requestTimeout, resourceTimeout: resourceTimeout)
+            transport: liveTransport(session)
         )
     }
 
     /// A session of its own, with no cache: every library keeps the squares
     /// it reads, on disk or, for the trail graph, as the regions read out of
     /// them.
-    static func liveTransport(requestTimeout: TimeInterval, resourceTimeout: TimeInterval) -> Transport {
+    static func sessionConfiguration(
+        requestTimeout: TimeInterval,
+        resourceTimeout: TimeInterval
+    ) -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = requestTimeout
         configuration.timeoutIntervalForResource = resourceTimeout
         configuration.urlCache = nil
+        return configuration
+    }
+
+    /// The server as reached over a session of `configuration`.
+    static func liveTransport(_ configuration: URLSessionConfiguration) -> Transport {
         let session = URLSession(configuration: configuration)
         return { request in
             let (data, answer) = try await session.data(for: request)

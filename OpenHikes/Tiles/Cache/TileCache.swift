@@ -475,7 +475,10 @@ nonisolated extension TileCache {
     /// coverage past its age. That last is published to the memory tier,
     /// marked as stale, and answered as ``TileLoadResult/stale(_:)``, so the
     /// map draws it now and asks ``refreshStaleTileResult(forKey:url:)`` for
-    /// the refresh. `nil` when only a request could answer: a tile on no
+    /// the refresh. So is a downloaded country's tile whose relief is still
+    /// waiting for heights to be fetched: the country's map is drawn now,
+    /// and the refresh fetches the heights (`TileCache+VectorDrawing.swift`).
+    /// `nil` when only a request could answer: a tile on no
     /// disk, or saved bytes that can no longer be read or were deleted as
     /// they were read, which the full load deals with as it always has.
     ///
@@ -489,7 +492,10 @@ nonisolated extension TileCache {
         )
         let mutationToken = mutationToken(forKey: key)
         let stored = lookUpStoredTile(forKey: key, token: mutationToken)
-        guard stored.answer == nil, stored.hasStaleCoverage else { return stored.answer }
+        if let answer = stored.answer { return answer }
+        guard stored.hasStaleCoverage else {
+            return countryTileAheadOfItsHeights(forKey: key, token: mutationToken)
+        }
         return staleCoverage(forKey: key, reason: "refresh-pending", token: mutationToken)
             .map(TileLoadResult.stale)
     }

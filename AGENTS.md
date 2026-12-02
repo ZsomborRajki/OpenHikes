@@ -943,14 +943,25 @@ is promoted, and stamps the version at build time: the tags, not
   on the terrain it drapes a tile over.
   - **The heights are a tile's own grid** (`ReliefHeights`): the zoom's
     samples, with a margin that holds both smoothings, so the tile beside it
-    comes to the same ground along their edge. Whatever is read off the
-    heights keeps to that grid, and level ground takes no tint.
+    comes to the same ground along their edge. How far a row is smoothed is
+    the row's own, by its latitude, never the tile's
+    (`ReliefHeights.smoothing(ofRow:in:)`): Copernicus spaces its posts by
+    band, and two tiles either side of a band's edge share rows. Whatever
+    is read off the heights keeps to that grid, and level ground takes no
+    tint.
   - **The heights are asked for on the extras' terms**
-    (`ReliefSquares`): a tile whose squares could not be had is drawn
-    without its relief and is provisional. A downloaded area's tile waits
-    for squares the device does not hold only where a tile may be fetched,
-    and is otherwise drawn flat and kept in no tier
+    (`ReliefSquares`): a tile whose squares could not all be had is drawn
+    with the relief of those that could and is provisional. So a tile on a
+    downloaded area's edge, whose ground reaches past the heights the area
+    brought, keeps the area's relief with no signal
     (`OfflineCountryDrawing.Answer`).
+  - **A downloaded area's map never waits for heights.** Its tile is drawn
+    at once, ahead of the squares the device does not hold, and fetching
+    them is the tile's refresh
+    (`TileCache.countryTileAheadOfItsHeights(forKey:token:)`).
+  - **Never over a Low Data Mode connection.** The squares a tile is shaded
+    from are asked for in a session that refuses one, as the tile cache's
+    does (`ReliefSquares.sessionConfiguration`).
   - **No tile wider than zoom 11 is shaded** (`ReliefHeights.minimumZoom`):
     it would be drawn from more squares than a map should fetch.
 - **The extras fill in what the basemap leaves out**

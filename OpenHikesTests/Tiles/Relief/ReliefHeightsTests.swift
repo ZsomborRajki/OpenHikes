@@ -52,14 +52,97 @@ struct ReliefHeightsTests {
         }
     }
 
-    @Test("the margin has room for the smoothing and for the picture's own scaling")
+    @Test("the margin has room for every row's smoothing and for the picture's own scaling")
     func marginHoldsTheSmoothing() {
-        for zoom in 11...18 {
-            let tile = VectorTileAddress(z: zoom, x: (1 << zoom) / 2 + 3, y: (1 << zoom) / 3)
+        // Zoom 14's tiles either side of the 50th parallel, and one beside
+        // the pole, among them: where a row is smoothed furthest.
+        let tiles = (11...18).map { VectorTileAddress(z: $0, x: (1 << $0) / 2 + 3, y: (1 << $0) / 3) }
+            + [Self.northOfFifty, Self.southOfFifty, VectorTileAddress(z: 14, x: 9000, y: 40)]
+        for tile in tiles {
             let frame = ReliefHeights.frame(of: tile)
-            let sigma = ReliefHeights.smoothing(in: frame)
-            let reach = ReliefSmoothing.reach(sigma: max(sigma.across, sigma.down)) + ReliefSmoothing.broadReach
-            #expect(frame.margin - ReliefHeights.pictureMargin >= reach)
+            let reaches = (0..<frame.width).map { row in
+                let sigma = ReliefHeights.smoothing(ofRow: row, in: frame)
+                return ReliefSmoothing.reach(sigma: max(sigma.across, sigma.down))
+            }
+            let widest = reaches.max() ?? 0
+            let room = frame.margin - ReliefHeights.pictureMargin - ReliefSmoothing.broadReach
+            #expect(room >= widest, "\(tile.z)/\(tile.x)/\(tile.y)")
+        }
+    }
+
+    // MARK: - A row's own smoothing
+
+    /// Two tiles of zoom 14, one above the other, with the 50th parallel
+    /// through the upper one a little below its middle. North of that
+    /// parallel Copernicus has a post every arc-second and a half of
+    /// longitude, and south of it one an arc-second, so the upper tile's
+    /// middle is in one band of posts and the lower tile's in the other.
+    private static let northOfFifty = VectorTileAddress(z: 14, x: 9056, y: 5556)
+    private static let southOfFifty = VectorTileAddress(z: 14, x: 9056, y: 5557)
+
+    @Test("a row is smoothed by its own latitude's posts, which change across the 50th parallel")
+    func rowsAreSmoothedByTheirOwnBand() {
+        let north = ReliefHeights.frame(of: Self.northOfFifty)
+        let south = ReliefHeights.frame(of: Self.southOfFifty)
+        let above = ReliefHeights.smoothing(ofRow: north.margin + 10, in: north)
+        let below = ReliefHeights.smoothing(ofRow: north.margin + 200, in: north)
+        let further = ReliefHeights.smoothing(ofRow: south.margin + 128, in: south)
+
+        #expect(north.latitude(ofRow: north.margin + 10) > 50 && north.latitude(ofRow: north.margin + 200) < 50)
+        #expect(north.latitude(ofRow: north.margin + 128) > 50, "the upper tile's middle is north of the parallel")
+        #expect(above.across.isApproximatelyEqual(to: 2.427, absoluteTolerance: 0.001), "a post every 1.5 arc-seconds")
+        #expect(below.across.isApproximatelyEqual(to: 1.618, absoluteTolerance: 0.001), "a post every arc-second")
+        #expect(further.across == below.across, "one tile's rows south of the parallel as the next tile's")
+        #expect(above.down.isApproximatelyEqual(to: below.down, absoluteTolerance: 0.02), "as deep either side")
+        #expect(above.down > 2.4, "a post is deeper in samples the further from the equator")
+    }
+
+    @Test("the rows two tiles share are smoothed alike, whichever tile asks")
+    func sharedRowsAreSmoothedAlike() {
+        let north = ReliefHeights.frame(of: Self.northOfFifty)
+        let south = ReliefHeights.frame(of: Self.southOfFifty)
+        // Row for row from the top of the south tile's margin to the bottom
+        // of the north tile's: the same ground.
+        for step in 0..<(north.margin + south.margin) {
+            let mine = ReliefHeights.smoothing(ofRow: north.margin + north.side - south.margin + step, in: north)
+            let theirs = ReliefHeights.smoothing(ofRow: step, in: south)
+            #expect(mine.across == theirs.across && mine.down == theirs.down, "row \(step)")
+        }
+        // Which is not how far the upper tile's own middle is smoothed.
+        let middle = ReliefHeights.smoothing(ofRow: north.margin + north.side / 2, in: north)
+        let shared = ReliefHeights.smoothing(ofRow: north.margin + north.side, in: north)
+        #expect(middle.across > shared.across * 1.4)
+    }
+
+    @Test("two tiles one above the other, in different bands of posts, read the same heights where they meet")
+    func neighborsAgreeAcrossAChangeOfBand() throws {
+        // A ridge running north, so every row is smoothed along itself
+        // across a slope that turns.
+        let ridge: (Double, Double) -> Double = { latitude, longitude in
+            1200 + 500 * cos(longitude * 1500) + 80 * sin(latitude * 2000)
+        }
+        let north = Self.northOfFifty
+        let south = Self.southOfFifty
+        let above = ReliefFixture.squares(under: north, height: ridge)
+        let below = ReliefFixture.squares(under: south, height: ridge)
+        let upper = try #require(ReliefHeights(tile: north, squares: above))
+        let lower = try #require(ReliefHeights(tile: south, squares: below))
+
+        #expect(upper.side == lower.side)
+        // Three rows either side of the shared edge, on every tenth column.
+        for offset in -3...2 {
+            for step in stride(from: 0, to: upper.side, by: 10) {
+                let mine = (upper.margin + upper.side + offset) * upper.width + upper.margin + step
+                let theirs = (lower.margin + offset) * lower.width + lower.margin + step
+                #expect(
+                    upper.heights[mine].isApproximatelyEqual(to: lower.heights[theirs], absoluteTolerance: 0.01),
+                    "column \(step), \(offset)"
+                )
+                #expect(
+                    upper.broad[mine].isApproximatelyEqual(to: lower.broad[theirs], absoluteTolerance: 0.01),
+                    "the smoothed ground, column \(step), \(offset)"
+                )
+            }
         }
     }
 
@@ -207,15 +290,12 @@ struct ReliefHeightsTests {
     @Test("smoothing leaves level ground level and takes the point off a spike")
     func smoothing() {
         let width = 21
+        let sigmas = [(across: Double, down: Double)](repeating: (1.5, 1.5), count: width)
         var spike = [Float](repeating: 100, count: width * width)
         spike[10 * width + 10] = 200
-        let smoothed = ReliefSmoothing.smoothed(spike, width: width, across: 1.5, down: 1.5)
-        let level = ReliefSmoothing.smoothed(
-            [Float](repeating: 100, count: width * width),
-            width: width,
-            across: 1.5,
-            down: 1.5
-        )
+        let smoothed = ReliefSmoothing.smoothed(spike, width: width, sigmas: sigmas)
+        let flat = [Float](repeating: 100, count: width * width)
+        let level = ReliefSmoothing.smoothed(flat, width: width, sigmas: sigmas)
 
         #expect(level.allSatisfy { $0.isApproximatelyEqual(to: 100, absoluteTolerance: 0.001) })
         #expect(smoothed[10 * width + 10] < 120 && smoothed[10 * width + 10] > 100)
@@ -223,5 +303,46 @@ struct ReliefHeightsTests {
         #expect(smoothed[0].isApproximatelyEqual(to: 100, absoluteTolerance: 0.001), "and nothing far off does")
         let sum = smoothed.reduce(0, +)
         #expect(sum.isApproximatelyEqual(to: 100 * Float(width * width) + 100, absoluteTolerance: 0.5))
+    }
+
+    @Test("each row is smoothed as far as it says, along itself and across the rows beside it")
+    func smoothingIsEachRowsOwn() {
+        let width = 31
+        // A spike on row 8, which smooths little, and one on row 22, which
+        // smooths far.
+        var sigmas = [(across: Double, down: Double)](repeating: (0.6, 0.6), count: width)
+        for row in 16..<width {
+            sigmas[row] = (3, 3)
+        }
+        var spikes = [Float](repeating: 0, count: width * width)
+        spikes[8 * width + 15] = 100
+        spikes[22 * width + 15] = 100
+        let smoothed = ReliefSmoothing.smoothed(spikes, width: width, sigmas: sigmas)
+
+        #expect(smoothed[8 * width + 15] > 3 * smoothed[22 * width + 15], "the far-smoothed spike is spread thin")
+        #expect(smoothed[8 * width + 19] == 0, "four samples along is past the first row's reach")
+        #expect(smoothed[22 * width + 19] > 0, "and inside the second's")
+        #expect(smoothed[12 * width + 15] == 0 && smoothed[26 * width + 15] > 0, "and so down the columns")
+    }
+
+    @Test("a tile short of a square reads the ground of the others, and none where the square is")
+    func missingSquareLeftUnknown() throws {
+        // A tile across the meridian of 13° east, which is a square's edge.
+        let tile = VectorTileAddress(z: 13, x: 4391, y: 2857)
+        var squares = ReliefFixture.squares(under: tile) { _, _ in 800 }
+        let east = try #require(ReliefHeights.squares(under: tile).max { $0.column < $1.column })
+        #expect(squares.count > 1, "the tile's ground is in more than one square")
+        for square in squares.keys where square.column == east.column {
+            squares[square] = nil
+        }
+        #expect(ReliefHeights(tile: tile, squares: squares) == nil, "not the tile's whole ground")
+
+        let partial = try #require(ReliefHeights(tile: tile, squares: squares, leavingMissingUnknown: true))
+        let row = partial.heights[(partial.width / 2 * partial.width)..<((partial.width / 2 + 1) * partial.width)]
+        let known = row.prefix { !$0.isNaN }
+        #expect(known.count > partial.margin && known.count < partial.width - partial.margin, "west of the meridian")
+        #expect(known.allSatisfy { $0.isApproximatelyEqual(to: 800, absoluteTolerance: 0.001) })
+        let rest = row.dropFirst(known.count).allSatisfy(\.isNaN)
+        #expect(rest, "and nothing east of it")
     }
 }

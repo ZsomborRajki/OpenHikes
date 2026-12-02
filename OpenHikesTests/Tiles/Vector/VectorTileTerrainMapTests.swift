@@ -150,6 +150,31 @@ struct VectorTileTerrainMapTests {
         #expect(!stub.isSaved(Self.key(Self.terrain)))
     }
 
+    /// The tile's ground is in two columns of squares, and the eastern one
+    /// will not come: the tile is drawn with the relief of the western one,
+    /// and still not kept as the tile.
+    @Test("a tile short of a square is drawn with the relief of the squares that came, and kept in no tier")
+    func tileShortOfASquareKeepsTheRest() async throws {
+        let ground = Self.hillside()
+        let east = try #require(ground.keys.map(\.column).max())
+        #expect(Set(ground.keys.map(\.column)).count > 1, "the tile's ground is in more than one column of squares")
+        let (library, database) = ReliefFixture.library(holding: ground)
+        for square in ground.keys where square.column == east {
+            database.hold(.failed, as: ElevationSquareGrid.recordName(for: square))
+        }
+        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        defer { stub.tearDown() }
+        serveLand()
+
+        let drawn = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrain), url: rasterURL))
+        let image = try #require(drawn.cgImage)
+        let west = VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
+
+        #expect(west.allSatisfy { Self.isDarker($0, than: Self.ownLand) }, "shaded where its square came")
+        #expect(has(drawn, Self.ownLand), "and flat where it did not")
+        #expect(!stub.isBrowsed(Self.key(Self.terrain)))
+    }
+
     @Test("a tile too wide to be shaded is the terrain map without relief, filed, and asks for no heights")
     func wideTileIsNotShaded() async throws {
         let (library, database) = ReliefFixture.library()

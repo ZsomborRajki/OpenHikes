@@ -7,6 +7,9 @@
 //  The first is a Gaussian a post or so wide, summed as it is: a few taps,
 //  and exactly the weights asked for, because it is what turns the planes
 //  between Copernicus' posts into a surface whose slope has no steps in it.
+//  Each row is smoothed as far as it says for itself, along the row and
+//  across the rows either side of it, so a row means the same heights in
+//  every tile that samples it.
 //
 //  The second leaves only the ranges, and is seven samples wide, which
 //  summed the same way would be most of the work of drawing a tile. So it is
@@ -21,12 +24,77 @@
 import Foundation
 
 nonisolated enum ReliefSmoothing {
-    /// `values`, `width` to a row, smoothed by a Gaussian of `across`
-    /// samples along the rows and `down` along the columns.
-    static func smoothed(_ values: [Float], width: Int, across: Double, down: Double) -> [Float] {
-        let rows = Lines(count: values.count / width, length: width, step: 1, lineStep: width)
-        let columns = Lines(count: width, length: values.count / width, step: width, lineStep: 1)
-        return gaussian(gaussian(values, along: rows, sigma: across), along: columns, sigma: down)
+    /// `values`, `width` to a row, smoothed by a Gaussian: each row along
+    /// itself by its own `across`, and then across the rows either side of
+    /// it by its own `down`, both in samples. `sigmas` has one pair a row.
+    static func smoothed(
+        _ values: [Float],
+        width: Int,
+        sigmas: [(across: Double, down: Double)]
+    ) -> [Float] {
+        let height = values.count / width
+        precondition(sigmas.count == height, "every row says how far it is smoothed")
+        var rows = values
+        values.withUnsafeBufferPointer { source in
+            // Most tiles' rows are all in one band of latitude, and so are
+            // all smoothed alike along themselves.
+            var kernels: [Double: [Float]] = [:]
+            for row in 0..<height {
+                let sigma = sigmas[row].across
+                let kernel = kernels[sigma] ?? kernel(sigma: sigma)
+                kernels[sigma] = kernel
+                let line = Line(start: row * width, step: 1, length: width)
+                for column in 0..<width {
+                    rows[row * width + column] = line.smoothed(at: column, of: source, by: kernel)
+                }
+            }
+        }
+        var smoothed = rows
+        rows.withUnsafeBufferPointer { source in
+            for row in 0..<height {
+                let kernel = kernel(sigma: sigmas[row].down)
+                for column in 0..<width {
+                    let line = Line(start: column, step: width, length: height)
+                    smoothed[row * width + column] = line.smoothed(at: row, of: source, by: kernel)
+                }
+            }
+        }
+        return smoothed
+    }
+
+    /// A Gaussian's weights, from its reach before the middle to its reach
+    /// after; the one weight of a smoothing over nothing.
+    private static func kernel(sigma: Double) -> [Float] {
+        let reach = reach(sigma: sigma)
+        guard reach > 0, sigma > 0 else { return [1] }
+        return (-reach...reach).map { Float(exp(-Double($0 * $0) / (2 * sigma * sigma))) }
+    }
+
+    /// One row or one column of a grid: where its first sample is, and how
+    /// far on the next.
+    private struct Line {
+        let start: Int
+        let step: Int
+        let length: Int
+
+        /// The sample at `position` along the line as the mean of those
+        /// around it, weighted by `kernel`: of the ones the line has and
+        /// that have a height. `nan` stays `nan`.
+        func smoothed(at position: Int, of source: UnsafeBufferPointer<Float>, by kernel: [Float]) -> Float {
+            let own = source[start + position * step]
+            guard !own.isNaN, kernel.count > 1 else { return own }
+            let reach = kernel.count / 2
+            var sum: Float = 0
+            var weight: Float = 0
+            for tap in max(position - reach, 0)...min(position + reach, length - 1) {
+                let value = source[start + tap * step]
+                guard !value.isNaN else { continue }
+                let share = kernel[tap - position + reach]
+                sum += value * share
+                weight += share
+            }
+            return sum / weight
+        }
     }
 
     /// How many samples either side a Gaussian of `sigma` is summed over.
@@ -63,31 +131,6 @@ nonisolated enum ReliefSmoothing {
         /// to the next line's.
         let step: Int
         let lineStep: Int
-    }
-
-    private static func gaussian(_ values: [Float], along lines: Lines, sigma: Double) -> [Float] {
-        let reach = reach(sigma: sigma)
-        guard reach > 0, sigma > 0 else { return values }
-        let kernel = (-reach...reach).map { Float(exp(-Double($0 * $0) / (2 * sigma * sigma))) }
-        var result = values
-        values.withUnsafeBufferPointer { source in
-            for line in 0..<lines.count {
-                let start = line * lines.lineStep
-                for index in 0..<lines.length where !source[start + index * lines.step].isNaN {
-                    var sum: Float = 0
-                    var weight: Float = 0
-                    for tap in max(index - reach, 0)...min(index + reach, lines.length - 1) {
-                        let value = source[start + tap * lines.step]
-                        guard !value.isNaN else { continue }
-                        let share = kernel[tap - index + reach]
-                        sum += value * share
-                        weight += share
-                    }
-                    result[start + index * lines.step] = sum / weight
-                }
-            }
-        }
-        return result
     }
 
     /// Each sample as the mean of those within `radius` of it along its
