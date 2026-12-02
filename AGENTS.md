@@ -985,15 +985,17 @@ is promoted, and stamps the version at build time: the tags, not
   not drawn in Carto's colors, which those raster tiles are no stand-in for
   (`TileProvider.fallsBackToRasterTiles`).
 - **openstreetmap.org stands beside it while the style is new.**
-  `TileProvider.openStreetMapRaster` (`osm_raster`), the fifth card on
-  *Map Modes*, draws the OSMF's raster tiles alone, so the two can be
+  `TileProvider.openStreetMapRaster` (`osm_raster`), the card after Apple's
+  on *Map Modes*, draws the OSMF's raster tiles alone, so the two can be
   compared. It goes once the transition is over, and a choice stored for it
   then reads as the default.
 - **No suite reaches the tile server.** `TileCache.shared` has no vector
   source under `isRunningTests`, UI tests included
   (`VectorTileArchives.forThisLaunch()`), except a launch that passes
   `--ui-test-tile-server`, which only the App Store frames do. The squares
-  have no server then at all (*The trail squares*).
+  have no server then at all (*The trail squares*), except the heights
+  OpenHikes Terrain is shaded from, which that one launch reads with the
+  map (`ReliefSquares.forThisLaunch()`).
 - **A new build gets a new archive name**, carrying its date, and the
   extras the hour too: the server's cache holds a tile for a day, so a build
   overwritten in place would mix two builds on screen.
@@ -1672,8 +1674,9 @@ packed and read on the same terms.
 - **No suite reaches any of the squares.** Each set's source is `nil` under
   `isRunningTests`: `makeCommunityTransport()`,
   `HikingRouteSquares.forThisLaunch()`, `makeTrailPointSource(squares:retryDeadline:)`,
-  `TrailGraphSquareLibrary.forThisLaunch()`,
-  `makeTrailElevationSource()` and `ReliefSquares.forThisLaunch()`.
+  `TrailGraphSquareLibrary.forThisLaunch()` and
+  `makeTrailElevationSource()`. The heights a map is shaded from are the
+  map's, and follow its rule instead (*Tiles*).
 
 ### The hiking-routes layer
 

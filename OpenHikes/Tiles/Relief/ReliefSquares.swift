@@ -46,8 +46,10 @@
 //  ## No suite reaches it
 //
 //  ``forThisLaunch()`` is `nil` under ``AppLaunchEnvironment/isRunningTests``,
-//  as every set of squares' source is. A suite hands this a library of its
-//  own.
+//  as every set of squares' source is, with the one exception the map's own
+//  tiles have: the launch the App Store frames are shot from
+//  (``AppLaunchEnvironment/asksTileServer``), which draws the map a hiker
+//  gets, relief and all. A suite hands this a library of its own.
 //
 
 import Foundation
@@ -96,7 +98,14 @@ nonisolated final class ReliefSquares: Sendable {
         self.library = library
     }
 
-    /// The app's, or `nil` in a suite, which reaches no tile server.
+    /// The app's, or `nil` in a suite, which reaches no tile server unless
+    /// it is the App Store frames' (``AppLaunchEnvironment/asksTileServer``),
+    /// as ``VectorTileArchives/forThisLaunch()`` is.
+    ///
+    /// A library of its own rather than ``ElevationSquareLibrary/live``, for
+    /// the session (``sessionConfiguration``), over the folder that one
+    /// keeps its squares in. So the tile server's list of archives is read
+    /// by one more reader an hour, as each set's library reads it.
     static func forThisLaunch() -> ReliefSquares? {
         guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.asksTileServer else { return nil }
         let server = SquareArchiveServer.live(

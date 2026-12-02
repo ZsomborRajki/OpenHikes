@@ -548,15 +548,21 @@ nonisolated extension TileCache {
         answeringWithStaleCoverage: Bool,
         token: MutationToken
     ) async -> TileLoadResult {
+        // Asked once, and the one answer given to both halves of the load.
+        // A country's tile that is short of its heights waits for them only
+        // if a request may follow, and asked twice, the network could say
+        // yes to the wait and no to the request: a tile the country holds,
+        // answered with nothing.
+        let decision = networkDecision(for: purpose)
         // A downloaded country holds the tile: drawn with no connection, which
         // is the point of having downloaded it. See `TileCache+VectorDrawing.swift`.
-        if let drawn = countryTile(forKey: key, wasDurable: stored.wasDurable, token: token) { return drawn }
+        let held = countryTile(forKey: key, wasDurable: stored.wasDurable, token: token, mayFetch: decision.isAllowed)
+        if let held { return held }
         // Offline, metered, or asked to conserve: the tile isn't cached and
         // opening a connection for it is either doomed or unwanted. Return
         // without requesting so we don't spam failing loads for every visible
         // tile, and carry the reason down so the refusal is named rather than
         // silent.
-        let decision = networkDecision(for: purpose)
         guard decision.isAllowed else {
             #if DEBUG
             Self.logger.debug(
