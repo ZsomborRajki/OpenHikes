@@ -95,7 +95,7 @@ RECORD TYPE HikeLink (
     GRANT WRITE TO "_creator",
     GRANT CREATE TO "_icloud",
     GRANT READ TO "_world",
-    GRANT WRITE TO "reviewer"
+    GRANT WRITE TO reviewer
 );
 ```
 
@@ -105,17 +105,21 @@ CloudKit API token for the same environment, kept as the Worker's secret.
 
 ### CloudKit deployment state
 
-Checked 2026-12-01. Development and production both export
-`md5 3807e88c0bb98ddb16d2d2b69317884e`. Both have the two trail-square record
+Checked 2026-12-02. Development exports
+`md5 c57516a39b2a643a4f1455aa07b0942f`, and production
+`md5 3807e88c0bb98ddb16d2d2b69317884e`. Development is ahead by exactly *The
+links' record type*: `CD_shareLinks` on `CD_Hike` and the `HikeLink` type,
+with no index and its four grants, imported by `cktool` that day. Production
+gets them by a Console promote, before any upload of a build that writes
+them. Both have the two trail-square record
 types, `CuratedTrailCell` and `CuratedTrailManifest`, neither with an index.
 Both hold the same build of all four sets of squares, from OpenStreetMap as of
 2026-11-17 23:00 UTC, each marked as the whole world under its own manifest
 (checked 2026-11-18): `trails1_manifest`, `routes1_manifest`,
 `places1_manifest` and `graph1_manifest`. Builds v1.5-1 to v1.7-1 read them,
-and nothing later does (*The public database's copies of the squares*). Both
-have a column for every attribute in `MirroredCloudKitSchema.recordTypes`
-except `Hike.shareLinks`, and neither has the `HikeLink` type: both are *The
-links' record type*, not yet imported.
+and nothing later does (*The public database's copies of the squares*). Development
+has a column for every attribute in `MirroredCloudKitSchema.recordTypes`, and
+production every one but `Hike.shareLinks`.
 The only live columns the contract does not name are SwiftData's own
 `CD_entityName`, the to-one reference columns that the contract lists as
 relationships, and the `CD_route_ckAsset`, `CD_rawRoute_ckAsset` and
