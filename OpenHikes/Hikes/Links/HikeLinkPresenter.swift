@@ -25,7 +25,14 @@ final class HikeLinkPresenter {
     func show(_ request: HikeLinkRequest) {
         switch request.stage {
         case .ready:
-            guard let link = request.link, let url = URL(string: link) else { return }
+            // Only to a hiker still here: a link that lands while the app is
+            // in the background is kept on the hike, and shown nowhere.
+            guard UIApplication.shared.applicationState == .active,
+                  let link = request.handOut(), let url = URL(string: link)
+            else {
+                request.close()
+                return
+            }
             present(shareSheet(for: url, titled: request.linkTitle, anchor: request.anchor) { request.close() })
         case .failed(let failure):
             present(Self.failureAlert(failure) { request.close() })

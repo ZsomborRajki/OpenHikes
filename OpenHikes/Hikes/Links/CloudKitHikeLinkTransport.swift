@@ -37,13 +37,33 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
     }
 
     @concurrent
+    func checkAccount() async throws(HikeLinkFailure) {
+        let status: CKAccountStatus
+        do {
+            status = try await CKContainer(identifier: containerIdentifier).accountStatus()
+        } catch {
+            throw Self.failure(from: error, while: "asking for the account")
+        }
+        if let failure = Self.failure(for: status) { throw failure }
+    }
+
+    /// What `status` keeps a link from being saved for, or `nil` for an
+    /// account that may save one. Only no account, or one the device
+    /// restricts, is the hiker's to sign in to: an account iCloud cannot
+    /// answer for this moment is not a signed-out one.
+    static func failure(for status: CKAccountStatus) -> HikeLinkFailure? {
+        switch status {
+        case .available: nil
+        case .noAccount, .restricted: .notSignedIn
+        case .couldNotDetermine, .temporarilyUnavailable: .unavailable
+        @unknown default: .unavailable
+        }
+    }
+
+    @concurrent
     func publish(_ document: Data, as linkID: String) async throws(HikeLinkFailure) {
         let container = CKContainer(identifier: containerIdentifier)
         do {
-            // Asked first, as the community upload asks: a signed-out phone
-            // is told so rather than shown a save that was never going to
-            // land.
-            guard try await container.accountStatus() == .available else { throw HikeLinkFailure.notSignedIn }
             let record = CKRecord(
                 recordType: CommunitySchema.linkType,
                 recordID: CKRecord.ID(recordName: linkID)

@@ -17,8 +17,7 @@ nonisolated struct SeededHikeLinkTransport: HikeLinkPublishing {
         /// Every save and delete lands.
         case seeded = "seeded"
         /// Every save and delete lands, a moment after it is asked, so the
-        /// alert that says a link is being made is on screen long enough to
-        /// be read.
+        /// *Share* tile turns long enough to be seen.
         case slow = "slow"
         /// Every save fails as a lost connection does, and every delete
         /// lands.
@@ -31,6 +30,11 @@ nonisolated struct SeededHikeLinkTransport: HikeLinkPublishing {
     }
 
     let scenario: Scenario
+
+    @concurrent
+    func checkAccount() async {
+        // Every scenario has an account.
+    }
 
     @concurrent
     func publish(_: Data, as _: String) async throws(HikeLinkFailure) {

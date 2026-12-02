@@ -18,8 +18,8 @@
 //  records, and both arrive.
 //
 //  Joined to the hike by ``hikeID`` and not by a relationship, so deleting a
-//  hike does not take its links' names with it: a link outlives its hike
-//  until somebody stops it, and its name has to outlive it as well.
+//  hike does not take its links' names with it: the device that deletes a
+//  hike stops its links (``DeletedHikeLinks``), and needs their names to.
 //
 //  ## Named before it exists
 //

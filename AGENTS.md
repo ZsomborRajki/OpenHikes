@@ -1493,9 +1493,15 @@ stands between, and nothing lists links: the id is the gate.
   id with its record live. Rows join on `hikeID` and outlive the hike.
 - **A hike's shares and stops run in turn** (`HikeLinkSharing`, one per
   launch), so a stop never deletes a record whose save is still on its way.
-  A stop keeps the name of a row whose save may still land elsewhere until
-  `HikeLinkSharing.settleSeconds` have passed, which the save's own time
-  limit (`CloudKitHikeLinkTransport.publishTimeout`) bounds.
+- **A name goes only once nothing can bring its record back:** confirmed,
+  saved here, or first seen here more than `HikeLinkSharing.settleSeconds`
+  ago (`HikeLinkSighting`), by this device's clock and never another's. A
+  failed save keeps its name. A stop that has to keep one says so
+  (`HikeLinkFailure.stillSaving`), and the launch sweep lets it go later.
+- **The device that deletes a hike stops its links**, from a
+  `DeletedHikeLinks` written in the deletion's save, at once and at every
+  launch until none is left. Never another device: a link's row can arrive
+  before its hike does.
 - **A link is never edited.** The same document hands out the same link once
   the server says its record is still there; a changed hike gets a new one,
   and *Stop Sharing Link* deletes them all, in batches one request takes.

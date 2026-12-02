@@ -212,6 +212,12 @@ nonisolated enum HikeDeletion {
         // Read here for the reason the file names are: a deleted `@Model` has
         // nothing left to ask.
         let deletedIDs = hikes.map(\.id)
+        // A hike's links outlive it unless they are stopped, and this device
+        // is the one to stop them — see ``HikeLinkSharing``.
+        let linkedIDs = deletedIDs.filter { hikeID in
+            guard let context = hikes.firstNonNil(\.modelContext) else { return false }
+            return (try? HikeShareLink.links(of: hikeID, in: context))?.isEmpty == false
+        }
         let context = hikes.firstNonNil(\.modelContext)
         if let context, context.hasChanges {
             do {
@@ -236,6 +242,9 @@ nonisolated enum HikeDeletion {
         if let context {
             for sessionID in watchSessionIDs {
                 context.insert(DeletedWatchWalk(sessionID: sessionID))
+            }
+            for hikeID in linkedIDs {
+                context.insert(DeletedHikeLinks(hikeID: hikeID))
             }
             do {
                 try save(context)

@@ -21,6 +21,7 @@ struct HikeLinkRequestTests {
     private let context: ModelContext
     private let hike: Hike
     private let copies = Copies()
+    private let clock = HikeLinkTestClock()
 
     init() throws {
         context = try Fixture.modelContext()
@@ -32,6 +33,10 @@ struct HikeLinkRequestTests {
         HikeLinkDocument.Source(hike: hike, route: hike.route, distanceMeters: hike.distanceMeters, places: [])
     }
 
+    private func sharing(_ publisher: StubHikeLinkPublisher) -> HikeLinkSharing {
+        HikeLinkSharing(publisher: publisher, now: clock.reading)
+    }
+
     private func makeRequest() -> HikeLinkRequest {
         let sink = copies
         return HikeLinkRequest(copy: { sink.values.append($0) })
@@ -39,25 +44,27 @@ struct HikeLinkRequestTests {
 
     // MARK: Making a link
 
-    @Test("a link made is copied and shown, under the hike's name, and closing rests the request")
+    @Test("a link made is shown under the hike's name, and copied only as it is handed out")
     func showsTheLink() async throws {
         let publisher = StubHikeLinkPublisher()
         let request = makeRequest()
-        await request.share(hike, source: source(), through: HikeLinkSharing(publisher: publisher)).value
+        await request.share(hike, source: source(), through: sharing(publisher)).value
 
         let linkID = try #require(publisher.published.first)
         #expect(request.stage == .ready)
-        #expect(copies.values == ["https://openhikes.app/\(linkID)"])
-        #expect(request.link == copies.values.first)
         #expect(request.linkTitle == hike.displayTitle)
+        #expect(copies.values.isEmpty, "nothing is copied before the share sheet comes up")
+        #expect(request.handOut() == "https://openhikes.app/\(linkID)")
+        #expect(copies.values == ["https://openhikes.app/\(linkID)"])
         request.close()
         #expect(request.stage == .idle)
+        #expect(request.handOut() == nil, "a request at rest hands nothing out")
     }
 
     @Test("a failure is shown, and nothing is copied")
     func showsTheFailure() async {
         let request = makeRequest()
-        let sharing = HikeLinkSharing(publisher: StubHikeLinkPublisher(publishFailure: .notSignedIn))
+        let sharing = sharing(StubHikeLinkPublisher(publishFailure: .notSignedIn))
         await request.share(hike, source: source(), through: sharing).value
 
         #expect(request.stage == .failed(.notSignedIn))
@@ -69,7 +76,7 @@ struct HikeLinkRequestTests {
     func overtakenRequest() async {
         let gate = HikeLinkPublishGate()
         let request = makeRequest()
-        let sharing = HikeLinkSharing(publisher: StubHikeLinkPublisher(gate: gate))
+        let sharing = sharing(StubHikeLinkPublisher(gate: gate))
         let share = request.share(hike, source: source(), through: sharing)
         await gate.waitForArrival()
         request.askToStop()
@@ -82,18 +89,23 @@ struct HikeLinkRequestTests {
 
     // MARK: Stopping
 
-    @Test("a stop that fails says so, and one that lands rests the request")
+    @Test("a stop that fails says so, one that keeps a name says so, and one that lands rests the request")
     func stopOutcome() async {
         let request = makeRequest()
-        let working = HikeLinkSharing(publisher: StubHikeLinkPublisher())
+        let working = sharing(StubHikeLinkPublisher())
         await request.share(hike, source: source(), through: working).value
 
-        let refusing = HikeLinkSharing(publisher: StubHikeLinkPublisher(withdrawFailure: .unreachable))
+        let refusing = sharing(StubHikeLinkPublisher(withdrawFailure: .unreachable))
         await request.stop(hike, through: refusing)
         #expect(request.stage == .failed(.unreachable))
 
         await request.stop(hike, through: working)
         #expect(request.stage == .idle)
+
+        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "", createdAt: clock.now))
+        try? context.save()
+        await request.stop(hike, through: working)
+        #expect(request.stage == .failed(.stillSaving))
     }
 }
 
