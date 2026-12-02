@@ -235,7 +235,7 @@ nonisolated extension HikeLinkDocument {
             tint: tint(source.tintHex),
             line: HikeLinkLine(route: route, kind: kind),
             figures: figures(distanceMeters: source.distanceMeters, statistics: statistics, kind: kind),
-            places: places(source.places)
+            places: fitted(places(source.places))
         )
         let data = try fitted(&document, route: route)
         return (data, digest(of: data))
@@ -345,4 +345,52 @@ nonisolated extension HikeLinkDocument {
 
     /// The longest note the reader takes on a place.
     static let maximumNoteCharacters = 1024
+
+    /// The most the places may weigh: half the document, so however many
+    /// there are and however long their notes, the line keeps the other half
+    /// to be thinned into.
+    static let maximumPlaceBytes = maximumBytes / 2
+
+    /// The note lengths tried, longest first, while the places weigh more
+    /// than ``maximumPlaceBytes``: every note cut to the same length, so no
+    /// place loses its note to make room for another's.
+    private static let noteSteps = [maximumNoteCharacters, maximumNoteCharacters / 4, maximumNoteCharacters / 16, 0]
+
+    /// `places` within ``maximumPlaceBytes``: their notes cut shorter until
+    /// they fit, and, where even names alone do not, the most places that
+    /// fit, in the order they come along the line.
+    static func fitted(_ places: [Place]) -> [Place] {
+        for length in noteSteps {
+            let cut = places.map { $0.withNote(cutTo: length) }
+            if weight(of: cut) <= maximumPlaceBytes { return cut }
+        }
+        let bare = places.map { $0.withNote(cutTo: 0) }
+        var fitting = 0
+        var tooMany = bare.count + 1
+        while tooMany - fitting > 1 {
+            let middle = (fitting + tooMany) / 2
+            if weight(of: Array(bare.prefix(middle))) <= maximumPlaceBytes {
+                fitting = middle
+            } else {
+                tooMany = middle
+            }
+        }
+        return Array(bare.prefix(fitting))
+    }
+
+    /// What `places` weigh as the document writes them, or more: slashes
+    /// escaped here, as the document does not escape them.
+    private static func weight(of places: [Place]) -> Int {
+        (try? JSONEncoder().encode(places).count) ?? .max
+    }
+}
+
+nonisolated extension HikeLinkDocument.Place {
+    /// The place with its note cut to `length` characters, or with none for
+    /// a length of zero.
+    func withNote(cutTo length: Int) -> Self {
+        var cut = self
+        cut.note = length > 0 ? BoundedText.bounded(note, to: TextBound(characters: length)) : nil
+        return cut
+    }
 }

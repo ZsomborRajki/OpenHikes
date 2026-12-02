@@ -178,6 +178,40 @@ struct HikeLinkDocumentTests {
         #expect(HikeLinkDocument.places(many).count == HikeLinkDocument.maximumPlaces)
     }
 
+    @Test("places with long notes are fitted into their half of the budget, notes cut before places go")
+    func placesFitTheirBudget() throws {
+        // 200 places, each with the longest note the reader takes, in a
+        // script of three bytes a character: 600 KiB of notes alone.
+        let note = String(repeating: "山", count: HikeLinkDocument.maximumNoteCharacters)
+        var source = Self.source()
+        source.route = Array(source.route.prefix(2))
+        source.places = (0..<200).map { index in
+            TrailPlace(latitude: 47.6 + Double(index) * 1e-4, longitude: 12.9, name: "Place \(index)", note: note)
+        }
+        let made = try HikeLinkDocument.make(from: source)
+        #expect(made.data.count <= HikeLinkDocument.maximumBytes)
+
+        let json = try #require(try JSONSerialization.jsonObject(with: made.data) as? [String: Any])
+        let places = try #require(json["places"] as? [[String: Any]])
+        #expect(places.count == 200)
+        let notes = places.compactMap { $0["note"] as? String }
+        #expect(notes.count == 200)
+        #expect(notes.allSatisfy { $0.count < HikeLinkDocument.maximumNoteCharacters })
+    }
+
+    @Test("places too many for their budget even without notes keep the first that fit, in order")
+    func placesBeyondTheBudget() {
+        // Four bytes a character: 500 such names are more than half the
+        // document before a single note.
+        let name = String(repeating: "🏔", count: 128)
+        let places = (0..<HikeLinkDocument.maximumPlaces).map { index in
+            HikeLinkDocument.Place(latitude: 47, longitude: 12, name: name, kind: "\(index)", note: nil)
+        }
+        let fitted = HikeLinkDocument.fitted(places)
+        #expect(fitted.count < places.count)
+        #expect(fitted.map(\.kind) == places.prefix(fitted.count).map(\.kind))
+    }
+
     @Test("a line of fewer than two points is nothing to share")
     func tooShort() {
         var source = Self.source()
