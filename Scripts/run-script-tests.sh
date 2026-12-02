@@ -1953,7 +1953,8 @@ legal_gate="$repository_root/Scripts/check-legal-pages.sh"
 legal_work="$work/legal-pages"
 
 # A checkout whose English, German, French, Spanish, Italian, Russian, Polish,
-# Ukrainian, Romanian, Dutch, Croatian and Turkish pages agree, at `$1`.
+# Ukrainian, Romanian, Dutch, Croatian, Turkish and both Portuguese pages
+# agree, at `$1`.
 write_legal_site() {
     local root="$1" page language date
     mkdir -p "$root/OpenHikes/Purchases"
@@ -1965,6 +1966,8 @@ case .french: URL(string: "https://zsomborrajki.github.io/OpenHikes/fr/privacy/"
 case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/privacy/")!
 case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/privacy/")!
 case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/privacy/")!
+case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/privacy/")!
+case .portuguesePortugal: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-PT/privacy/")!
 case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/privacy/")!
 case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/privacy/")!
 case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/privacy/")!
@@ -1977,6 +1980,8 @@ case .french: URL(string: "https://zsomborrajki.github.io/OpenHikes/fr/terms/")!
 case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/terms/")!
 case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/terms/")!
 case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/terms/")!
+case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/terms/")!
+case .portuguesePortugal: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-PT/terms/")!
 case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/terms/")!
 case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/terms/")!
 case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/terms/")!
@@ -1985,7 +1990,8 @@ case .ukrainian: URL(string: "https://zsomborrajki.github.io/OpenHikes/uk/terms/
 static let termsOfUse = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
 FIXTURE
     for page in privacy terms de/privacy de/terms fr/privacy fr/terms es/privacy es/terms it/privacy it/terms \
-        ru/privacy ru/terms pl/privacy pl/terms uk/privacy uk/terms ro/privacy ro/terms nl/privacy nl/terms hr/privacy hr/terms tr/privacy tr/terms; do
+        ru/privacy ru/terms pl/privacy pl/terms uk/privacy uk/terms ro/privacy ro/terms nl/privacy nl/terms hr/privacy hr/terms tr/privacy tr/terms \
+        pt-BR/privacy pt-BR/terms pt-PT/privacy pt-PT/terms; do
         language=en
         [[ "$page" == de/* ]] && language=de
         [[ "$page" == fr/* ]] && language=fr
@@ -1998,6 +2004,8 @@ FIXTURE
         [[ "$page" == nl/* ]] && language=nl
         [[ "$page" == hr/* ]] && language=hr
         [[ "$page" == tr/* ]] && language=tr
+        [[ "$page" == pt-BR/* ]] && language=pt-BR
+        [[ "$page" == pt-PT/* ]] && language=pt-PT
         date=2026-10-12
         [[ "$page" == *privacy ]] && date=2026-10-29
         mkdir -p "$root/docs/$page"
@@ -2021,6 +2029,8 @@ if expect_status 0 \
     && expect_contains "$output" "ok    docs/nl/privacy/index.html (nl, 2026-10-29)" "the output" \
     && expect_contains "$output" "ok    docs/hr/terms/index.html (hr, 2026-10-12)" "the output" \
     && expect_contains "$output" "ok    docs/tr/privacy/index.html (tr, 2026-10-29)" "the output" \
+    && expect_contains "$output" "ok    docs/pt-BR/terms/index.html (pt-BR, 2026-10-12)" "the output" \
+    && expect_contains "$output" "ok    docs/pt-PT/privacy/index.html (pt-PT, 2026-10-29)" "the output" \
     && expect_contains "$output" "ok    docs/terms/index.html (en, 2026-10-12)" "the output" \
     && expect_absent "$output" "apple.com" "the output"; then
     pass

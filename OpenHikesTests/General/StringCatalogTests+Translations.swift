@@ -3,11 +3,12 @@
 //  OpenHikesTests
 //
 //  The translations, German, French, Spanish, Italian, Russian, Polish,
-//  Ukrainian, Romanian, Dutch, Croatian and Turkish, read out of the source
-//  tree like the rest of this suite. A key with no translation falls back to
-//  English without a word, and a translated value that drops or retypes a
-//  placeholder formats the wrong argument. Neither shows anywhere else,
-//  because the hosted tests run in English.
+//  Ukrainian, Romanian, Dutch, Croatian, Turkish and the Portuguese of Brazil
+//  and of Portugal, read out of the source tree like the rest of this suite.
+//  A key with no translation falls back to English without a word, and a
+//  translated value that drops or retypes a placeholder formats the wrong
+//  argument. Neither shows anywhere else, because the hosted tests run in
+//  English.
 //
 //  The Info.plist and App Shortcuts catalogs have no sync to keep them
 //  current: the IDE extracts into them, `xcodebuild` does not, and
@@ -24,12 +25,15 @@ import Testing
 
 extension StringCatalogTests {
     /// The languages the app ships besides English, its development language.
-    nonisolated static let translations = ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr"]
+    nonisolated static let translations = [
+        "de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "pt-BR", "pt-PT",
+    ]
 
-    /// The languages whose `one` form is handed more than 1. French reads
-    /// zero as singular. Russian, Ukrainian and Croatian read every number
-    /// that ends in 1 as singular, 11 aside: 21, 31, 101.
-    nonisolated static let countedSingulars = ["fr", "ru", "uk", "hr"]
+    /// The languages whose `one` form is handed more than 1. French and
+    /// Brazil's Portuguese read zero as singular; Portugal's reads only 1 so.
+    /// Russian, Ukrainian and Croatian read every number that ends in 1 as
+    /// singular, 11 aside: 21, 31, 101.
+    nonisolated static let countedSingulars = ["fr", "pt-BR", "ru", "uk", "hr"]
 
     /// The languages that count in three forms, where English has two, with
     /// the plural forms each one's catalog entry needs. Russian, Polish and
@@ -87,10 +91,10 @@ extension StringCatalogTests {
         #expect(offenders.isEmpty, "\(language) in \(folder) its English cannot fill: \(offenders.sorted())")
     }
 
-    /// French reads zero as singular, so its `one` form is handed 0 as well
-    /// as 1, and a singular that spells out the count as a word, as English
-    /// "One photo goes on %2$@" does, would tell a hiker with no photos that
-    /// one goes. Russian, Ukrainian and Croatian would tell a hiker with 21
+    /// French and Brazil's Portuguese read zero as singular, so their `one`
+    /// form is handed 0 as well as 1, and a singular that spells out the
+    /// count as a word, as English "One photo goes on %2$@" does, would tell
+    /// a hiker with no photos that one goes. Russian, Ukrainian and Croatian would tell a hiker with 21
     /// that one does. Their singular keeps the number.
     @Test(
         "a singular keeps its count where it is handed more than 1",

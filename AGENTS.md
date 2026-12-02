@@ -1116,8 +1116,9 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   for a walk with junction warnings on, and the `audio` mode is for those
   warnings alone (`JunctionVoice`). Their translations must agree too.
 - **Strings live in String Catalogs, in English, German, French, Spanish,
-  Italian, Russian, Polish, Ukrainian, Romanian, Dutch, Croatian and
-  Turkish.** English is the development language.
+  Italian, Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish,
+  and the Portuguese of Brazil (`pt-BR`) and of Portugal (`pt-PT`).**
+  English is the development language.
   - `xcodebuild` does not merge extracted strings the way the IDE does. After
     changing text, build, then run
     `Scripts/sync-string-catalogs.sh <derived-data>`. CI's `--check` exits 2
@@ -1126,7 +1127,7 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     bypasses extraction. Intentional machine text and prescribed credits are
     listed with reasons in `Scripts/string-extraction-exclusions.json`; stale
     entries fail the gate.
-  - **Every string gets all eleven translations in the same change**, each
+  - **Every string gets all thirteen translations in the same change**, each
     with `"state" : "translated"`. `StringCatalogTests+Translations.swift`
     fails on a key missing one, on a translation that drops or retypes a
     placeholder, and on a plural without a form its language needs. The
@@ -1158,9 +1159,13 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   - A new language joins `StringCatalogTests.translations`, `knownRegions` in
     the project (which `Scripts/check-archive.sh` reads), and
     `MapPurchaseLinks.PageLanguage` with its pages under `docs/`.
+  - **Portuguese is two localizations, each with its own pages.** What is
+    named by language rather than by localization, OpenStreetMap's
+    `name:pt` and the offline areas' region names, is read through
+    `VectorTileLabels.mapLanguage(of:)`, never by the localization itself.
   - **The privacy policy, the terms and the support page are published in
     every language**, the translations under `docs/<language>/`. An edit to
-    an English page edits its eleven copies in the same change, and the legal
+    an English page edits its thirteen copies in the same change, and the legal
     pages move their `<time datetime>` together, which
     `Scripts/check-legal-pages.sh` holds them to. No script holds the support
     pages together.
