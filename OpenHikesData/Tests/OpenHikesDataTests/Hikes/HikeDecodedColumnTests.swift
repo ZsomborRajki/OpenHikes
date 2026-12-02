@@ -23,7 +23,9 @@ struct HikeDecodedColumnTests {
     /// lines, which are external storage and read off the main actor.
     private static let lines: Set<String> = ["route", "rawRoute", "originalRoute"]
     /// The ones it reads.
-    private static let resolved: Set<String> = ["photos", "surfaceMetersByCategory", "difficultyMetersByGrade"]
+    private static let resolved: Set<String> = [
+        "photos", "surfaceMetersByCategory", "difficultyMetersByGrade", "shareLinks",
+    ]
 
     /// The types SwiftData stores as they are, which a detached row answers
     /// without having been read.

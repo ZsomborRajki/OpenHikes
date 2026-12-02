@@ -60,6 +60,7 @@ enum MirroredCloudKitSchema {
                 "routeEditData",
                 "routeLinePatternID",
                 "routeWidth",
+                "shareLinks",
                 "surfaceMetersByCategory",
                 "symbol",
                 "tintHex",
