@@ -50,6 +50,8 @@
 <p>OpenHikes has no account and no login. What you record stays on your device &mdash; your iPhone, and your Apple Watch if you use the watch app &mdash; and, if you leave iCloud sync enabled, syncs only to your own private iCloud storage, which the Service Provider cannot read. The Application contains no analytics, no advertising, and no tracking of any kind.</p>
 <p>There is one exception, and it happens only when you ask for it: <strong>sharing a hike with the community</strong>, or adding your photographs to a trail that is already listed in the Application. Choosing to share publishes that hike &mdash; its route, its title and notes, the places marked along it, its photographs, and a name you type &mdash; to a shared database the Service Provider operates, so that other people using the Application can find it. Nothing is shared unless you tap <em>Share with the community</em> or <em>Add your photos to this trail</em> on a specific hike and confirm. Everything else in this policy describes an Application that sends the Service Provider nothing but requests for map squares and for its copies of OpenStreetMap&rsquo;s data, which carry no account, name or identifier (see <em>Map tiles</em>), and that remains true if you never share a hike. See <a href="#community">Sharing a hike with the community</a> and <a href="#contributed-photos">Adding your photographs to a trail that is already there</a>.</p>
 
+<p>Sharing a hike <strong>by link</strong> is the same kind of exception, and it too happens only when you ask for it: choosing <em>Share Link</em> on a hike sends that hike&rsquo;s route, title, figures and places to the same database, so that anybody who has the link can see it at <code>openhikes.app</code>. See <a href="#links">Sharing a hike by link</a>.</p>
+
 <h2>What information does the Application obtain and how is it used?</h2>
 <p>The Application does not require registration. Apart from a hike you explicitly choose to share, it collects no personal information on behalf of the Service Provider. It does create and store data on your device in order to work:</p>
 <ul>
@@ -118,6 +120,18 @@
 <p><strong>Reporting and blocking work on the photograph.</strong> Photographs somebody added are shown alongside the trail&rsquo;s own, each with the name of whoever added it. Opening one offers <em>Report Photo</em> and <em>Block</em>, and both are about that person rather than about whoever published the trail: reporting asks for those photographs to be removed and leaves the trail alone, and blocking hides that person&rsquo;s photographs everywhere in the Application on that device. The same 24-hour commitment applies.</p>
 <p><strong>Please add only photographs you took, on that trail.</strong> A photograph taken at your home shows where you live, and photographs of identifiable people should not be published without their agreement.</p>
 
+<h2 id="links">Sharing a hike by link</h2>
+<p>The Application can make a link to one of your hikes, so that somebody without the Application, or at a computer, can see it at <code>openhikes.app</code>. This is optional and never automatic: a link is made only when you choose <em>Share Link</em> on a specific hike. The link is then copied and the share sheet opens, so that you can send it to whoever you choose.</p>
+<p><strong>What a link holds:</strong></p>
+<ul>
+<li>The route: its coordinates, its elevations and where it was paused, and, for a hike with times, how many seconds after its start each point was reached &mdash; which is also how long it took and how fast it was walked. The date is sent, but not the time of day.</li>
+<li>The hike&rsquo;s title and color, whether the Application recorded it, and the Application&rsquo;s figures for it: its distance, climb and descent, highest and lowest points, and its duration and moving time, or the time it should take to walk.</li>
+<li>Every place marked along the route: its position, its name, its kind and any note you wrote about it.</li>
+</ul>
+<p>The hike&rsquo;s photographs and notes, your name, and any identifier of the hike are not sent.</p>
+<p><strong>What this means:</strong> the hike is saved to the public database the Service Provider operates using Apple&rsquo;s CloudKit, and Apple records which Apple Account saved it, so making a link needs an Apple Account signed in to iCloud. A link is <em>not</em> reviewed, listed or searchable: anybody who has it can see the hike, and nobody can find the hike without it. The page at <code>openhikes.app</code> runs on Cloudflare, which reads the hike from CloudKit and keeps a copy for a few minutes, so that a link opened often is not read again each time.</p>
+<p><strong>Stopping a link:</strong> choose <em>Stop Sharing Link</em> on the hike, on any of your devices. Every link made for that hike is deleted and stops working within a few minutes. A hike you change gets a new link the next time you share it, and its earlier links keep working until you stop sharing. Deleting the hike or uninstalling the Application does not delete its links, so stop sharing first. You can also email zsombor.rajki@gmail.com to have a link taken down.</p>
+
 <h2>Do third parties see and/or have access to information obtained by the Application?</h2>
 <p>Apart from a hike you choose to share, the Service Provider does not share your information, because the Service Provider does not receive it: the only requests that reach the Service Provider are those its tile server answers, for map squares and for its copies of OpenStreetMap&rsquo;s data, described under <em>Map tiles</em> and below. However, some features require the Application to contact third-party services directly from your device, and those requests necessarily reveal something about the area you are looking at &mdash; and, when you search, the words you typed. Other than a shared hike, no account, name, or identifier is sent.</p>
 <ul>
@@ -156,7 +170,7 @@
 <h2>Changes</h2>
 <p>The Service Provider may update this Privacy Policy from time to time. The Service Provider will notify you of material changes by posting the updated Privacy Policy with an effective date. Where required by law, the Service Provider will seek your consent to material changes before they take effect.</p>
 <p>Previous versions of this Privacy Policy will be maintained and made available upon request by contacting the Service Provider at zsombor.rajki@gmail.com.</p>
-<p>This privacy policy is effective as of <time datetime="2026-12-01">2026-12-01</time>.</p>
+<p>This privacy policy is effective as of <time datetime="2026-12-02">2026-12-02</time>.</p>
 
 <h2>Your Consent</h2>
 <p>If you voluntarily provide information to the Service Provider and processing is based on consent, you may withdraw that consent at any time without affecting processing carried out before withdrawal.</p>

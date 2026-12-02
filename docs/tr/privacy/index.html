@@ -50,6 +50,8 @@
 <p>OpenHikes’ın hesabı ve oturum açma işlemi yoktur. Kaydettikleriniz aygıtınızda kalır – iPhone’unuzda ve saat uygulamasını kullanıyorsanız Apple Watch’unuzda – ve iCloud eşzamanlamasını açık bırakırsanız yalnızca Hizmet Sağlayıcı’nın okuyamadığı kendi özel iCloud saklama alanınıza eşzamanlanır. Uygulamada hiçbir analiz, reklam ya da herhangi bir türde izleme yoktur.</p>
 <p>Tek bir istisna vardır ve yalnızca siz istediğinizde gerçekleşir: <strong>bir yürüyüşü toplulukla paylaşmak</strong> ya da fotoğraflarınızı Uygulamada zaten listelenmiş bir parkura eklemek. Paylaşmayı seçmek, o yürüyüşü – rotasını, başlığını ve notlarını, boyunca işaretlenen yerleri, fotoğraflarını ve yazdığınız bir adı – Uygulamayı kullanan diğer kişilerin bulabilmesi için Hizmet Sağlayıcı’nın işlettiği ortak bir veritabanında yayımlar. Belirli bir yürüyüşte <em>Toplulukla paylaş</em> ya da <em>Fotoğraflarınızı bu parkura ekleyin</em> seçeneğine dokunup onaylamadığınız sürece hiçbir şey paylaşılmaz. Bu politikanın geri kalanı, Hizmet Sağlayıcı’ya harita kareleri ve OpenStreetMap verilerinin kopyaları için yapılan, hiçbir hesap, ad ya da tanımlayıcı taşımayan istekler dışında hiçbir şey göndermeyen bir Uygulamayı anlatır (bkz. <em>Harita karoları</em>); hiçbir yürüyüş paylaşmasanız da bu geçerliliğini korur. Bkz. <a href="#community">Bir yürüyüşü toplulukla paylaşmak</a> ve <a href="#contributed-photos">Fotoğraflarınızı zaten var olan bir parkura eklemek</a>.</p>
 
+<p>Bir yürüyüşü <strong>bağlantıyla</strong> paylaşmak da aynı türden bir istisnadır ve o da yalnızca siz istediğinizde olur: bir yürüyüşte <em>Bağlantı Paylaş</em>’ı seçmek, o yürüyüşün rotasını, başlığını, değerlerini ve yerlerini aynı veritabanına gönderir; böylece bağlantıya sahip olan herkes onu <code>openhikes.app</code> adresinde görebilir. Bkz. <a href="#links">Bir yürüyüşü bağlantıyla paylaşmak</a>.</p>
+
 <h2>Uygulama hangi bilgileri edinir ve bunları nasıl kullanır?</h2>
 <p>Uygulama kayıt gerektirmez. Açıkça paylaşmayı seçtiğiniz bir yürüyüş dışında, Hizmet Sağlayıcı adına hiçbir kişisel bilgi toplamaz. Çalışabilmek için aygıtınızda şu verileri oluşturur ve saklar:</p>
 <ul>
@@ -118,6 +120,18 @@
 <p><strong>Bildirme ve engelleme fotoğraf üzerinde çalışır.</strong> Birinin eklediği fotoğraflar, her biri ekleyen kişinin adıyla birlikte parkurun kendi fotoğraflarının yanında gösterilir. Birini açmak <em>Fotoğrafı Bildir</em> ve <em>Engelle</em> seçeneklerini sunar ve ikisi de parkuru yayımlayan kişiyle değil, o kişiyle ilgilidir: bildirmek o fotoğrafların kaldırılmasını ister ve parkura dokunmaz; engellemek ise o kişinin fotoğraflarını o aygıttaki Uygulamanın her yerinde gizler. Aynı 24 saatlik taahhüt geçerlidir.</p>
 <p><strong>Lütfen yalnızca o parkurda kendi çektiğiniz fotoğrafları ekleyin.</strong> Evinizde çekilmiş bir fotoğraf nerede oturduğunuzu gösterir ve tanınabilir kişilerin fotoğrafları onların onayı olmadan yayımlanmamalıdır.</p>
 
+<h2 id="links">Bir yürüyüşü bağlantıyla paylaşmak</h2>
+<p>Uygulama, yürüyüşlerinizden birine bir bağlantı oluşturabilir; böylece Uygulaması olmayan ya da bilgisayar başındaki biri onu <code>openhikes.app</code> adresinde görebilir. Bu isteğe bağlıdır ve hiçbir zaman otomatik değildir: bağlantı yalnızca belirli bir yürüyüşte <em>Bağlantı Paylaş</em>’ı seçtiğinizde oluşturulur. Ardından bağlantı kopyalanır ve paylaşım sayfası açılır; böylece onu dilediğiniz kişiye gönderebilirsiniz.</p>
+<p><strong>Bir bağlantının içerdikleri:</strong></p>
+<ul>
+<li>Rota: koordinatları, yükseklikleri ve nerede duraklatıldığı; zamanları olan bir yürüyüşte de her noktaya başlangıçtan kaç saniye sonra ulaşıldığı — bu, ne kadar sürdüğünü ve ne hızla yüründüğünü de gösterir. Tarih gönderilir, günün saati gönderilmez.</li>
+<li>Yürüyüşün başlığı ve rengi, Uygulama tarafından kaydedilip kaydedilmediği ve Uygulamanın onun için hesapladığı değerler: mesafe, tırmanış ve iniş, en yüksek ve en alçak noktalar ile süre ve hareket süresi ya da tahmini yürüme süresi.</li>
+<li>Rota boyunca işaretlenen her yer: konumu, adı, türü ve onunla ilgili yazdığınız her not.</li>
+</ul>
+<p>Yürüyüşün fotoğrafları ve notları, adınız ve yürüyüşün hiçbir tanımlayıcısı gönderilmez.</p>
+<p><strong>Bunun anlamı:</strong> yürüyüş, Hizmet Sağlayıcı’nın Apple’ın CloudKit’ini kullanarak işlettiği herkese açık veritabanına kaydedilir ve Apple, onu hangi Apple Hesabının kaydettiğini tutar; bu yüzden bağlantı oluşturmak için iCloud’a giriş yapılmış bir Apple Hesabı gerekir. Bir bağlantı incelenmez, listelenmez ve aranamaz: ona sahip olan herkes yürüyüşü görebilir, bağlantı olmadan da kimse yürüyüşü bulamaz. <code>openhikes.app</code> sayfası Cloudflare üzerinde çalışır; Cloudflare yürüyüşü CloudKit’ten okur ve sık açılan bir bağlantı her seferinde yeniden okunmasın diye birkaç dakika boyunca bir kopyasını tutar.</p>
+<p><strong>Bir bağlantıyı durdurmak:</strong> aygıtlarınızdan herhangi birinde yürüyüşte <em>Bağlantıyı Paylaşmayı Durdur</em>’u seçin. O yürüyüş için oluşturulan her bağlantı silinir ve birkaç dakika içinde çalışmaz hâle gelir. Değiştirdiğiniz bir yürüyüş, onu bir sonraki paylaşışınızda yeni bir bağlantı alır ve önceki bağlantıları siz paylaşmayı durdurana kadar çalışmaya devam eder. Yürüyüşü silmek ya da Uygulamayı kaldırmak bağlantılarını silmez; bu yüzden önce paylaşmayı durdurun. Bir bağlantıyı kaldırtmak için zsombor.rajki@gmail.com adresine de yazabilirsiniz.</p>
+
 <h2>Üçüncü taraflar Uygulamanın edindiği bilgileri görüyor ve/veya bunlara erişebiliyor mu?</h2>
 <p>Paylaşmayı seçtiğiniz bir yürüyüş dışında Hizmet Sağlayıcı bilgilerinizi paylaşmaz, çünkü onları almaz: Hizmet Sağlayıcı’ya ulaşan istekler yalnızca karo sunucusunun yanıtladığı, harita kareleri ve OpenStreetMap verilerinin kopyaları için yapılan, <em>Harita karoları</em> başlığı altında ve aşağıda anlatılan isteklerdir. Ancak bazı özellikler, Uygulamanın aygıtınızdan doğrudan üçüncü taraf hizmetlerle bağlantı kurmasını gerektirir ve bu istekler kaçınılmaz olarak baktığınız bölge hakkında bir şey – ve arama yaptığınızda yazdığınız sözcükleri – ortaya koyar. Paylaşılan bir yürüyüş dışında hiçbir hesap, ad ya da tanımlayıcı gönderilmez.</p>
 <ul>
@@ -156,7 +170,7 @@
 <h2>Değişiklikler</h2>
 <p>Hizmet Sağlayıcı bu Gizlilik Politikasını zaman zaman güncelleyebilir. Hizmet Sağlayıcı, önemli değişiklikleri güncellenmiş Gizlilik Politikasını bir yürürlük tarihiyle yayımlayarak size bildirir. Yasanın gerektirdiği durumlarda Hizmet Sağlayıcı, önemli değişiklikler yürürlüğe girmeden önce onayınızı ister.</p>
 <p>Bu Gizlilik Politikasının önceki sürümleri saklanır ve zsombor.rajki@gmail.com adresinden Hizmet Sağlayıcı ile iletişim kurularak istek üzerine sunulur.</p>
-<p>Bu gizlilik politikası <time datetime="2026-12-01">2026-12-01</time> tarihinden itibaren geçerlidir.</p>
+<p>Bu gizlilik politikası <time datetime="2026-12-02">2026-12-02</time> tarihinden itibaren geçerlidir.</p>
 
 <h2>Onayınız</h2>
 <p>Hizmet Sağlayıcı’ya gönüllü olarak bilgi sağlarsanız ve işleme onaya dayanıyorsa, geri çekmeden önce yapılan işlemeyi etkilemeden bu onayı istediğiniz zaman geri çekebilirsiniz.</p>

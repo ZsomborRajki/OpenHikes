@@ -50,6 +50,8 @@
 <p>OpenHikes nie ma konta ani logowania. To, co nagrywasz, zostaje na Twoim urządzeniu – na iPhonie oraz na Apple Watch, jeśli korzystasz z aplikacji na zegarek – a jeśli pozostawisz włączoną synchronizację iCloud, synchronizuje się wyłącznie z Twoją prywatną przestrzenią w iCloud, której Usługodawca nie może odczytać. Aplikacja nie zawiera żadnej analityki, żadnych reklam ani żadnego śledzenia.</p>
 <p>Jest jeden wyjątek i ma on miejsce tylko wtedy, gdy o to poprosisz: <strong>udostępnienie wędrówki społeczności</strong> albo dodanie własnych zdjęć do szlaku, który jest już na liście w Aplikacji. Udostępnienie publikuje tę wędrówkę – jej trasę, nazwę i notatki, oznaczone wzdłuż niej miejsca, jej zdjęcia oraz imię lub nazwę, którą wpisujesz – we wspólnej bazie danych prowadzonej przez Usługodawcę, tak aby inne osoby korzystające z Aplikacji mogły ją znaleźć. Nic nie jest udostępniane, dopóki nie stukniesz <em>Udostępnij społeczności</em> lub <em>Dodaj swoje zdjęcia do tego szlaku</em> przy konkretnej wędrówce i tego nie potwierdzisz. Cała reszta tej polityki opisuje Aplikację, która nie wysyła Usługodawcy niczego poza zapytaniami o kwadraty mapy i o jego kopie danych OpenStreetMap, niezawierającymi żadnego konta, imienia i nazwiska ani identyfikatora (zobacz <em>Kafelki mapy</em>), i pozostaje to prawdą, jeśli nigdy nie udostępnisz żadnej wędrówki. Zobacz <a href="#community">Udostępnianie wędrówki społeczności</a> oraz <a href="#contributed-photos">Dodawanie własnych zdjęć do szlaku, który już istnieje</a>.</p>
 
+<p>Udostępnianie wędrówki <strong>przez link</strong> to ten sam rodzaj wyjątku i również następuje tylko na twoją prośbę: wybranie <em>Udostępnij link</em> przy wędrówce wysyła jej trasę, tytuł, statystyki i miejsca do tej samej bazy danych, aby każdy, kto ma link, mógł ją zobaczyć w <code>openhikes.app</code>. Zobacz <a href="#links">Udostępnianie wędrówki przez link</a>.</p>
+
 <h2>Jakie informacje uzyskuje Aplikacja i jak są one wykorzystywane?</h2>
 <p>Aplikacja nie wymaga rejestracji. Poza wędrówką, którą wyraźnie zdecydujesz się udostępnić, nie zbiera żadnych danych osobowych na rzecz Usługodawcy. Aby działać, tworzy i przechowuje dane na Twoim urządzeniu:</p>
 <ul>
@@ -118,6 +120,18 @@
 <p><strong>Zgłaszanie i blokowanie dotyczą zdjęcia.</strong> Zdjęcia dodane przez inną osobę są pokazywane obok własnych zdjęć szlaku, każde z imieniem lub nazwą osoby, która je dodała. Po otwarciu takiego zdjęcia dostępne są opcje <em>Zgłoś zdjęcie</em> i <em>Zablokuj</em>, a obie dotyczą tej osoby, a nie osoby, która opublikowała szlak: zgłoszenie jest prośbą o usunięcie tych zdjęć i nie narusza szlaku, a zablokowanie ukrywa zdjęcia tej osoby w całej Aplikacji na danym urządzeniu. Obowiązuje to samo zobowiązanie do reakcji w ciągu 24 godzin.</p>
 <p><strong>Dodawaj tylko zdjęcia zrobione samodzielnie, na tym szlaku.</strong> Zdjęcie zrobione przy Twoim domu pokazuje, gdzie mieszkasz, a zdjęć osób, które można rozpoznać, nie należy publikować bez ich zgody.</p>
 
+<h2 id="links">Udostępnianie wędrówki przez link</h2>
+<p>Aplikacja może utworzyć link do jednej z twoich wędrówek, aby ktoś bez Aplikacji lub przy komputerze mógł ją zobaczyć w <code>openhikes.app</code>. Jest to opcjonalne i nigdy nie dzieje się automatycznie: link powstaje tylko wtedy, gdy wybierzesz <em>Udostępnij link</em> przy konkretnej wędrówce. Link jest wtedy kopiowany i otwiera się arkusz udostępniania, abyś mógł wysłać go, komu chcesz.</p>
+<p><strong>Co zawiera link:</strong></p>
+<ul>
+<li>Trasę: jej współrzędne, wysokości i miejsca, w których była wstrzymana, a w przypadku wędrówki z czasami — ile sekund po starcie osiągnięto każdy punkt, co pokazuje też, jak długo trwała i jak szybko ją przebyto. Wysyłana jest data, ale nie godzina.</li>
+<li>Tytuł i kolor wędrówki, informację, czy nagrała ją Aplikacja, oraz statystyki Aplikacji: dystans, podejście i zejście, najwyższy i najniższy punkt oraz czas trwania i czas w ruchu albo przewidywany czas przejścia.</li>
+<li>Każde miejsce oznaczone wzdłuż trasy: jego położenie, nazwę, rodzaj i każdą notatkę, którą o nim napisałeś.</li>
+</ul>
+<p>Zdjęcia i notatki wędrówki, twoje imię ani żaden identyfikator wędrówki nie są wysyłane.</p>
+<p><strong>Co to oznacza:</strong> wędrówka jest zapisywana w publicznej bazie danych, którą Usługodawca prowadzi z użyciem usługi CloudKit firmy Apple, a Apple zapisuje, które konto Apple ją zapisało, dlatego utworzenie linku wymaga konta Apple zalogowanego w iCloud. Link <em>nie</em> jest sprawdzany, wyświetlany na żadnej liście ani wyszukiwalny: każdy, kto go ma, może zobaczyć wędrówkę, a bez niego nikt jej nie znajdzie. Strona <code>openhikes.app</code> działa w Cloudflare, który odczytuje wędrówkę z CloudKit i przez kilka minut przechowuje jej kopię, aby często otwierany link nie był za każdym razem odczytywany ponownie.</p>
+<p><strong>Zatrzymanie linku:</strong> wybierz <em>Przestań udostępniać link</em> przy wędrówce na dowolnym ze swoich urządzeń. Każdy link utworzony dla tej wędrówki zostaje usunięty i w ciągu kilku minut przestaje działać. Zmieniona wędrówka otrzymuje nowy link przy następnym udostępnieniu, a jej wcześniejsze linki działają, dopóki nie przestaniesz jej udostępniać. Usunięcie wędrówki lub odinstalowanie Aplikacji nie usuwa jej linków, więc najpierw przestań ją udostępniać. Możesz też napisać na adres zsombor.rajki@gmail.com, aby usunąć link.</p>
+
 <h2>Czy podmioty trzecie widzą informacje uzyskane przez Aplikację lub mają do nich dostęp?</h2>
 <p>Poza wędrówką, którą zdecydujesz się udostępnić, Usługodawca nie udostępnia Twoich informacji, ponieważ ich nie otrzymuje: docierają do niego tylko zapytania, na które odpowiada jego serwer kafelków, o kwadraty mapy i o jego kopie danych OpenStreetMap, opisane w punkcie <em>Kafelki mapy</em> i poniżej. Niektóre funkcje wymagają jednak, aby Aplikacja kontaktowała się z usługami podmiotów trzecich bezpośrednio z Twojego urządzenia, a takie zapytania z konieczności ujawniają coś o obszarze, który oglądasz – a podczas wyszukiwania także wpisane słowa. Poza udostępnioną wędrówką nie jest wysyłane żadne konto, imię i nazwisko ani identyfikator.</p>
 <ul>
@@ -156,7 +170,7 @@
 <h2>Zmiany</h2>
 <p>Usługodawca może co pewien czas aktualizować niniejszą Politykę prywatności. Usługodawca powiadomi Cię o istotnych zmianach, publikując zaktualizowaną Politykę prywatności z datą wejścia w życie. Jeśli wymaga tego prawo, Usługodawca poprosi Cię o zgodę na istotne zmiany, zanim wejdą one w życie.</p>
 <p>Poprzednie wersje niniejszej Polityki prywatności będą przechowywane i udostępniane na prośbę skierowaną do Usługodawcy na adres zsombor.rajki@gmail.com.</p>
-<p>Niniejsza polityka prywatności obowiązuje od <time datetime="2026-12-01">1 grudnia 2026 r.</time></p>
+<p>Niniejsza polityka prywatności obowiązuje od <time datetime="2026-12-02">2 grudnia 2026 r.</time></p>
 
 <h2>Twoja zgoda</h2>
 <p>Jeśli dobrowolnie przekazujesz informacje Usługodawcy, a przetwarzanie opiera się na zgodzie, możesz ją w każdej chwili wycofać, co nie wpływa na przetwarzanie dokonane przed jej wycofaniem.</p>
