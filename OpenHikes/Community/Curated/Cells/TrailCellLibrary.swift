@@ -193,8 +193,144 @@ nonisolated struct TrailCellLibrary: Sendable {
         nearest center: CLLocationCoordinate2D,
         limit: Int
     ) async throws -> TrailCellAnswer {
+        guard let reading = try await reading(reaching: boxes) else { return .uncovered }
+        // Every route in the area is measured, and only the page is drawn:
+        // see ``CuratedTrailDecoding/trails(nearestOf:limit:)``. A route two
+        // squares both hold is measured twice and drawn once — see
+        // ``CuratedTrailDecoding/drawn(_:limit:)``.
+        guard !reading.cells.isEmpty else {
+            Self.logger.notice("No trail square could be read, so the squares give no answer.")
+            return .unreachable
+        }
+        let candidates = reading.cells.flatMap { cell in
+            CuratedTrailDecoding.candidates(in: cell, touching: boxes, from: center)
+        }
+        let trails = CuratedTrailDecoding.trails(nearestOf: candidates, limit: limit)
+        // Counts only: which squares were read is where the hiker is looking.
+        Self.logger.notice(
+            """
+            A search read \(reading.cells.count, privacy: .public) of \(reading.needed, privacy: .public) \
+            trail squares, \(reading.downloaded, privacy: .public) of them downloaded and \
+            \(reading.asked, privacy: .public) asked for, found \
+            \(candidates.count, privacy: .public) routes and offers \
+            \(trails.count, privacy: .public).
+            """
+        )
+        return reading.isWhole ? .trails(trails) : .partial(trails)
+    }
+}
+
+// MARK: - A typed name
+
+nonisolated extension TrailCellLibrary {
+    /// The day hikes the squares hold in `boxes` whose name answers `query`:
+    /// those whose name starts with it ahead of those whose name only holds
+    /// it, by ``HikeNameMatch``'s rule, and nearest `center` among equals. No
+    /// more than `limit` of them, each with its line.
+    ///
+    /// What the map's search field finds of OpenStreetMap's routes around the
+    /// map: see ``CuratedTrailSourcing/trails(matching:near:limit:)``.
+    ///
+    /// **Whatever squares could be read answer, and a part is not said to be
+    /// one.** An empty page from ``trails(in:nearest:limit:)`` is a claim —
+    /// *no waymarked day hikes here* — which is why a part of its answer is
+    /// told apart from the whole. A list of the routes called something claims
+    /// nothing about the routes that are not, and sits in the search results
+    /// beside the hiker's own hikes and Apple's places, so the matches of the
+    /// squares that could be read are offered as they are, and none is
+    /// offered where none could be. Nothing here asks Overpass, which would be
+    /// asked again at every pause in the typing.
+    ///
+    /// **Only the routes whose name matches are measured and drawn.** The name
+    /// is one tag, and drawing a route — copying its ways out and joining
+    /// them — is the expensive half of reading a square: see
+    /// ``CuratedTrailDecoding/trails(nearestOf:limit:)``.
+    ///
+    /// Throws only a cancellation, as ``trails(in:nearest:limit:)`` does.
+    @concurrent
+    func trails(
+        named query: String,
+        in boxes: [CuratedTrailQuery.BoundingBox],
+        nearest center: CLLocationCoordinate2D,
+        limit: Int
+    ) async throws -> [CuratedTrail] {
+        let locale = Locale.current
+        let queryKey = HikeNameMatch.key(query.trimmingCharacters(in: .whitespacesAndNewlines), locale: locale)
+        guard !queryKey.isEmpty, limit > 0, let reading = try await reading(reaching: boxes) else { return [] }
+        let candidates = reading.cells.flatMap { cell in
+            Self.candidates(in: cell, named: queryKey, locale: locale, touching: boxes, from: center)
+        }
+        let ordered = candidates.sorted { lhs, rhs in
+            guard lhs.rank == rhs.rank else { return lhs.rank < rhs.rank }
+            return lhs.candidate.distanceMeters < rhs.candidate.distanceMeters
+        }
+        let trails = CuratedTrailDecoding.drawn(ordered.lazy.map(\.candidate), limit: limit)
+        // Counts only, as for an area search, and never the name typed.
+        Self.logger.notice(
+            """
+            A name search read \(reading.cells.count, privacy: .public) of \(reading.needed, privacy: .public) \
+            trail squares, \(reading.downloaded, privacy: .public) of them downloaded and \
+            \(reading.asked, privacy: .public) asked for, found \
+            \(candidates.count, privacy: .public) routes by that name and offers \
+            \(trails.count, privacy: .public).
+            """
+        )
+        return trails
+    }
+
+    /// The relations of `cell` in the area whose name answers `queryKey`,
+    /// each measured from `center` and ranked by ``HikeNameMatch``.
+    private static func candidates(
+        in cell: TrailCellFile,
+        named queryKey: String,
+        locale: Locale,
+        touching boxes: [CuratedTrailQuery.BoundingBox],
+        from center: CLLocationCoordinate2D
+    ) -> [(rank: Int, candidate: CuratedTrailDecoding.CellCandidate)] {
+        var ranks: [Int64: Int] = [:]
+        for relation in cell.relations {
+            guard let name = relation.tags["name"],
+                  let rank = HikeNameMatch.rank(nameKey: HikeNameMatch.key(name, locale: locale), queryKey: queryKey)
+            else { continue }
+            ranks[relation.id] = rank
+        }
+        guard !ranks.isEmpty else { return [] }
+        let named = TrailCellFile(
+            relations: cell.relations.filter { ranks[$0.id] != nil },
+            coordinateScale: cell.coordinateScale
+        )
+        return CuratedTrailDecoding.candidates(in: named, touching: boxes, from: center).compactMap { candidate in
+            ranks[candidate.relation.id].map { (rank: $0, candidate: candidate) }
+        }
+    }
+}
+
+// MARK: - Reading the squares an area needs
+
+nonisolated private extension TrailCellLibrary {
+    /// The squares within reach of a search, as far as they could be read.
+    struct Reading {
+        /// The squares that could be read, in the order the area names them.
+        var cells: [TrailCellFile]
+        /// How many squares the area needs.
+        var needed: Int
+        /// How many of ``cells`` a downloaded area brought.
+        var downloaded: Int
+        /// How many squares were asked of the server.
+        var asked: Int
+
+        /// Whether every square the area needs was read.
+        var isWhole: Bool { cells.count == needed }
+    }
+
+    /// The squares within reach of `boxes`: those a downloaded area brought,
+    /// then those kept from earlier searches, then the rest from the server.
+    /// `nil` when the squares do not reach the area: too many of them, or a
+    /// server that lists no set that is the whole world and none of the area's
+    /// on this device. See ``TrailCellAnswer/uncovered``.
+    func reading(reaching boxes: [CuratedTrailQuery.BoundingBox]) async throws -> Reading? {
         let names = Self.recordNames(reaching: boxes)
-        guard !names.isEmpty, names.count <= Self.maximumCellsPerSearch else { return .uncovered }
+        guard !names.isEmpty, names.count <= Self.maximumCellsPerSearch else { return nil }
 
         var held: [String: TrailCellFile] = [:]
         // What a download holds is the square the server would send, kept
@@ -232,36 +368,17 @@ nonisolated struct TrailCellLibrary: Sendable {
                 held.merge(cells) { _, fresh in fresh }
                 guard !held.isEmpty else {
                     Self.logger.notice("The trail squares are not the whole world, so they give no answer.")
-                    return .uncovered
+                    return nil
                 }
                 Self.logger.notice("The trail squares are not the whole world; offering the ones this device holds.")
             }
         }
-
-        // Every route in the area is measured, and only the page is drawn:
-        // see ``CuratedTrailDecoding/trails(nearestOf:limit:)``. A route two
-        // squares both hold is measured twice and drawn once — see
-        // ``CuratedTrailDecoding/drawn(_:limit:)``.
-        let read = names.compactMap { held[$0] }
-        guard !read.isEmpty else {
-            Self.logger.notice("No trail square could be read, so the squares give no answer.")
-            return .unreachable
-        }
-        let candidates = read.flatMap { cell in
-            CuratedTrailDecoding.candidates(in: cell, touching: boxes, from: center)
-        }
-        let trails = CuratedTrailDecoding.trails(nearestOf: candidates, limit: limit)
-        // Counts only: which squares were read is where the hiker is looking.
-        Self.logger.notice(
-            """
-            A search read \(read.count, privacy: .public) of \(names.count, privacy: .public) \
-            trail squares, \(downloaded, privacy: .public) of them downloaded and \
-            \(missing.count, privacy: .public) asked for, found \
-            \(candidates.count, privacy: .public) routes and offers \
-            \(trails.count, privacy: .public).
-            """
+        return Reading(
+            cells: names.compactMap { held[$0] },
+            needed: names.count,
+            downloaded: downloaded,
+            asked: missing.count
         )
-        return read.count == names.count ? .trails(trails) : .partial(trails)
     }
 }
 

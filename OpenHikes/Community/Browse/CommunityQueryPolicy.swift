@@ -320,3 +320,44 @@ struct CommunityQueryPolicy {
         return max(latitudeMeters, abs(longitudeMeters)) / 2
     }
 }
+
+// MARK: - A typed name
+
+extension CommunityQueryPolicy {
+    /// How far from the middle of the map a typed name is looked for among
+    /// OpenStreetMap's routes: as far as the map on screen reaches, and never
+    /// less than the lower bound nor more than the upper.
+    ///
+    /// **The floor** is what makes a name findable at the zoom a hiker reads a
+    /// city at. Over Budapest at a street's zoom, *Sisakvirág tanösvény* —
+    /// the trail this was asked for by — starts twelve kilometres out, on the
+    /// first hills; twenty-five takes in the hills round a city, the way the
+    /// place suggestions above it reach past the map.
+    ///
+    /// **The ceiling** is the cost of a pause in the typing. The squares are
+    /// a quarter of a degree, and the circle's box with their reach is 12 to
+    /// 20 of them at 47°N at the floor and 35 to 48 at the ceiling, by where
+    /// the map stands on the grid. Each is read off the device at every pause
+    /// and fetched once in thirty days, and around Stuttgart, the busiest
+    /// ground measured, a square is a tenth of a megabyte — see
+    /// ``TrailCellLibrary/maximumCellsPerRequest``. One over Budapest's hills
+    /// is 168 KB, and was read in 1.8 ms on 2026-12-03 by an optimized build
+    /// on an Apple silicon Mac. The *Community* tab's own ceiling, twice this,
+    /// is for a search somebody asked for by tapping, and a map zoomed out to
+    /// a country is looked in around its middle rather than not at all.
+    static let titleSearchRadiusMeters: ClosedRange<Double> = 25_000...50_000
+
+    /// The part of the map a typed name is looked for in, around the middle of
+    /// `region`: see ``titleSearchRadiusMeters``.
+    ///
+    /// A circle, with no ``CommunitySearchArea/visibleSpan``: a name is looked
+    /// for around the map, not only on the part of it above the sheet, which
+    /// the search field has just covered.
+    static func titleSearchArea(for region: MKCoordinateRegion) -> CommunitySearchArea {
+        let visible = visibleRadiusMeters(for: region)
+        let radius = visible.isFinite
+            ? min(max(visible, titleSearchRadiusMeters.lowerBound), titleSearchRadiusMeters.upperBound)
+            : titleSearchRadiusMeters.lowerBound
+        return CommunitySearchArea(coordinate: region.center, radiusMeters: radius)
+    }
+}

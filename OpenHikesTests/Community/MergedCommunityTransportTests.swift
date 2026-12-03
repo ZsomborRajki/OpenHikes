@@ -384,7 +384,9 @@ extension MergedCommunityTransportTests {
             ]
         )
 
-        let rows = try await merged.transport.listings(matching: "weg", limit: limit, excluding: [])
+        let area = Self.area
+
+        let rows = try await merged.transport.listings(matching: "weg", near: area, limit: limit, excluding: [])
 
         #expect(
             rows.map(\.id) == [
@@ -395,6 +397,10 @@ extension MergedCommunityTransportTests {
             ]
         )
         #expect(merged.overpass.recording.titleQueries == ["weg"])
+        // Both halves are asked around the same map: CloudKit ignores it, and
+        // the routes from OpenStreetMap are found by name only around it.
+        #expect(merged.overpass.recording.titleAreas == [area])
+        #expect(merged.cloudKit.recording.titleAreas == [area])
     }
 }
 
@@ -462,7 +468,7 @@ extension MergedCommunityTransportTests {
             try await Self.nearby(merged)
         }
         await #expect(throws: CancellationError.self) {
-            try await merged.transport.listings(matching: "Wimbach", limit: Self.page, excluding: [])
+            try await merged.transport.listings(matching: "Wimbach", near: nil, limit: Self.page, excluding: [])
         }
     }
 

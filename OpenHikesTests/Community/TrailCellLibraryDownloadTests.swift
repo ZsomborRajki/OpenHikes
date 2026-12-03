@@ -181,4 +181,48 @@ struct TrailCellLibraryDownloadTests {
         #expect(database.requests == [[Valley.westSquare]])
         #expect(Valley.offered(answer) == [11])
     }
+
+    // MARK: - A name typed in the map's search field
+
+    private static func named(_ query: String, in library: TrailCellLibrary) async throws -> [Int64] {
+        let trails = try await library.trails(
+            named: query,
+            in: [Valley.valley],
+            nearest: Valley.valleyCenter,
+            limit: CommunityQueryPolicy.resultLimit
+        )
+        return trails.map(\.relationID)
+    }
+
+    /// The search field asks the squares the same way *Search this area*
+    /// does, so a name typed over downloaded ground is found with no signal.
+    @Test("a name typed over the download is found with no signal, and the server is asked nothing")
+    func aNameOverTheDownload() async throws {
+        let database = StubTrailCellDatabase()
+        database.fail(with: NoSignal())
+        let downloads = StubDownloadedTrailCells([
+            Valley.westSquare: Self.bytes([Valley.nearLoop]),
+            Valley.eastSquare: Self.bytes([]),
+        ])
+
+        let found = try await Self.named("near loop", in: Self.makeLibrary(database, downloads: downloads))
+
+        #expect(found == [11])
+        #expect(database.requests.isEmpty)
+    }
+
+    /// Where *Search this area* would offer the download's routes as a part,
+    /// a name search offers the download's matches as they are: a list of
+    /// names claims nothing about the routes that are not on it.
+    @Test("with no signal, a name search reaching past the download offers the download's matches")
+    func aNameReachingPastTheDownload() async throws {
+        let database = StubTrailCellDatabase()
+        database.fail(with: NoSignal())
+        let downloads = StubDownloadedTrailCells([Valley.westSquare: Self.bytes([Valley.nearLoop])])
+
+        let found = try await Self.named("loop", in: Self.makeLibrary(database, downloads: downloads))
+
+        #expect(found == [11])
+        #expect(database.requests == [[Valley.eastSquare]])
+    }
 }

@@ -173,6 +173,7 @@ struct SeededCommunityTransportTests {
         let transport = Seed.transport(.seeded)
         let hits = try await transport.listings(
             matching: "lakeside",
+            near: nil,
             limit: 50,
             excluding: []
         )
@@ -180,6 +181,7 @@ struct SeededCommunityTransportTests {
 
         let blocked = try await transport.listings(
             matching: SeededCommunityTransport.ridgeTitle,
+            near: nil,
             limit: 50,
             excluding: [SeededCommunityTransport.blockableAuthorID]
         )
@@ -187,6 +189,7 @@ struct SeededCommunityTransportTests {
 
         let nothing = try await transport.listings(
             matching: "no hike is called this",
+            near: nil,
             limit: 50,
             excluding: []
         )
@@ -197,7 +200,7 @@ struct SeededCommunityTransportTests {
     func emptyScenarioServesNoRows() async throws {
         #expect(try await Seed.nearby(.empty).isEmpty)
         let searched = try await Seed.transport(.empty)
-            .listings(matching: SeededCommunityTransport.ridgeTitle, limit: 50, excluding: [])
+            .listings(matching: SeededCommunityTransport.ridgeTitle, near: nil, limit: 50, excluding: [])
         #expect(searched.isEmpty)
     }
 
@@ -210,7 +213,7 @@ struct SeededCommunityTransportTests {
             _ = try await Seed.nearby(.failing)
         }
         await #expect(throws: CommunityFailure.unreachable) {
-            _ = try await transport.listings(matching: "ridge", limit: 50, excluding: [])
+            _ = try await transport.listings(matching: "ridge", near: nil, limit: 50, excluding: [])
         }
         await #expect(throws: CommunityFailure.unreachable) {
             _ = try await transport.outlines(for: SeededCommunityTransport.seededListings)

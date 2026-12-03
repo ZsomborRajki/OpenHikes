@@ -195,22 +195,26 @@ nonisolated extension MergedCommunityTransport {
     @concurrent
     func listings(
         matching query: String,
+        near area: CommunitySearchArea?,
         limit: Int,
         excluding: Set<String>
     ) async throws -> [CommunityListing] {
         async let publishedRows = attempt {
             try await published.listings(
                 matching: query,
+                near: area,
                 limit: limit,
                 excluding: excluding
             )
         }
         // No outage to report from here, and none to report *about*: this
-        // half is a filter over the rows the last area search already brought
-        // back, so it reaches no network and cannot be rate-limited. See
-        // ``CuratedTrailSourcing/trails(matching:limit:)``.
+        // half is the rows the last area search already brought back and the
+        // pre-built squares around `area`, so it asks Overpass nothing and
+        // cannot be rate-limited, and a square that could not be read only
+        // leaves its matches out. See
+        // ``CuratedTrailSourcing/trails(matching:near:limit:)``.
         async let curatedRows = attemptCurated {
-            CuratedListing(trails: await curated.trails(matching: query, limit: limit))
+            CuratedListing(trails: await curated.trails(matching: query, near: area, limit: limit))
         }
         let (rows, failure) = merge(
             published: await publishedRows,
@@ -218,10 +222,10 @@ nonisolated extension MergedCommunityTransport {
             limit: limit
         )
         if let failure { throw failure }
-        // No re-sort: there is no centre to sort by here. The published half
-        // is newest first and the curated half is nearest-first within the
-        // last searched area, and each stays in its own order behind the
-        // other — which is also the order the limit was spent in.
+        // No re-sort: the two halves are ordered by different things. The
+        // published half is newest first and the curated half best match
+        // first, and each stays in its own order behind the other — which is
+        // also the order the limit was spent in.
         return rows
     }
 

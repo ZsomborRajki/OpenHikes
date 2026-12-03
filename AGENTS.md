@@ -1598,10 +1598,13 @@ stands between, and nothing lists links: the id is the gate.
 - **Only a hiker's own request asks Overpass.** `overpass-api.de` allows a few
   request slots per address, and has answered this app with a `429`.
   `CommunityQueryPolicy` turns a pan into an *offer*, never a request, and
-  nothing is fetched until the *Community* tab opens. A search asks through
-  `OverpassConversation`'s gate and its single retry, and a `429` stops every
-  caller: the launch makes one `OverpassRetryDeadline` and hands it to the
-  Community search, the place search and both trail graphs.
+  nothing is fetched until the *Community* tab opens. A name typed in the
+  map's search field is looked for around the map in the squares alone,
+  never of Overpass (`CuratedTrailSourcing.trails(matching:near:limit:)`).
+  A search asks through `OverpassConversation`'s gate and its single retry,
+  and a `429` stops every caller: the launch makes one
+  `OverpassRetryDeadline` and hands it to the Community search, the place
+  search and both trail graphs.
 - **A curated route's heights are read when it is opened, never for a
   list**, from the elevation squares (*The elevation squares*).
 - **Commons photographs** fill a curated route's strip, the area search and

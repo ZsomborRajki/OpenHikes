@@ -184,25 +184,34 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     /// volunteer-run API, about a row the listing pass already paid for. That
     /// one is kept, without its line, and the refusal is reported beside it.
     ///
-    /// This is also what ``trails(matching:limit:)`` later searches, because
+    /// This is also what ``trails(matching:near:limit:)`` later searches, because
     /// these are the rows that were actually offered.
     @concurrent
     func completed(_ listed: [CuratedTrail]) async throws -> CuratedCompletion
 
-    /// Curated hikes from the last searched area whose name matches `query`.
+    /// Curated hikes whose name matches `query`: those the last area search
+    /// offered, and those the pre-built squares hold around `area`.
     ///
-    /// Deliberately local, and deliberately not a request. Overpass has no
-    /// index to search the world by name — every query is bounded by an area —
-    /// so a global title search is not a question this source can be asked.
-    /// What it *can* answer is the one the hiker is actually asking while
-    /// looking at a map: which of the trails around here is called this. That
-    /// needs no round trip at all, because the rows are already in hand.
+    /// **Never a request to Overpass.** Overpass has no index to search the
+    /// world by name — every query is bounded by an area — and this is asked
+    /// at every pause in the typing, against a volunteer-run API with a few
+    /// slots per address. What can answer is the question the hiker is asking
+    /// while looking at a map: which of the trails around here is called
+    /// this. The last area search's rows are in hand, and the squares are
+    /// files on the tile server, read by square and kept on the device, so a
+    /// name typed over ground searched before costs no request at all.
+    ///
+    /// `area` is the part of the map the name is looked for in — see
+    /// ``CommunityQueryPolicy/titleSearchArea(for:)`` — and `nil` before the
+    /// map has reported one, when the last area search's rows are the whole
+    /// answer. The squares' matches lead, since they are about the map on
+    /// screen, and a row of both is the squares', which carries its line.
     ///
     /// *The last searched area* is meant strictly: an area whose search failed
     /// or was never completed has no rows here, so a hiker who has panned to
-    /// Scotland is never offered the Alps.
+    /// Scotland is never offered the Alps from it.
     @concurrent
-    func trails(matching query: String, limit: Int) async -> [CuratedTrail]
+    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> [CuratedTrail]
 
     /// Several routes, complete, from the cache or from Overpass.
     ///
@@ -253,17 +262,21 @@ nonisolated extension CuratedTrailSourcing {
 }
 
 nonisolated extension [CuratedTrail] {
-    /// The trails whose name holds `query`, ignoring case and the space around
-    /// it, in their own order and no more than `limit` of them: the local
-    /// search ``CuratedTrailSourcing/trails(matching:limit:)`` describes, over
-    /// whatever rows a source has in hand — the real one's last answer, or a
-    /// seeded scenario's — so the two are matched by the same rule.
+    /// The trails whose name holds `query`, by ``HikeNameMatch``'s folding —
+    /// case, diacritics and width aside, and the space around the query — in
+    /// their own order and no more than `limit` of them: the local half of
+    /// ``CuratedTrailSourcing/trails(matching:near:limit:)``, over whatever
+    /// rows a source has in hand — the real one's last answer, or a seeded
+    /// scenario's — so the two are matched by the same rule, and by the rule
+    /// the squares are matched by.
     func named(_ query: String, limit: Int) -> [CuratedTrail] {
-        let needle = query
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .localizedLowercase
-        guard !needle.isEmpty, limit > 0 else { return [] }
-        return Array(filter { $0.name.localizedLowercase.contains(needle) }.prefix(limit))
+        let locale = Locale.current
+        let queryKey = HikeNameMatch.key(query.trimmingCharacters(in: .whitespacesAndNewlines), locale: locale)
+        guard !queryKey.isEmpty, limit > 0 else { return [] }
+        let matching = filter { trail in
+            HikeNameMatch.rank(nameKey: HikeNameMatch.key(trail.name, locale: locale), queryKey: queryKey) != nil
+        }
+        return Array(matching.prefix(limit))
     }
 }
 
@@ -365,7 +378,7 @@ actor CuratedTrailSource: CuratedTrailSourcing {
     /// ``WeatherRequestState`` keeps its own recency list exactly this way.
     private var cachedTrails: OrderedDictionary<Int64, CachedTrail> = [:]
 
-    /// What the last area search answered, for ``trails(matching:limit:)``.
+    /// What the last area search answered, for ``trails(matching:near:limit:)``.
     private var lastAnswer: [CuratedTrail] = []
 
     /// The area ``lastAnswer`` describes.
@@ -465,7 +478,7 @@ extension CuratedTrailSource {
     func listings(near area: CommunitySearchArea, limit: Int) async throws -> CuratedListing {
         // Cleared before anything that can fail, so every path out of here
         // except a completed search leaves nothing behind for
-        // ``trails(matching:limit:)`` to answer a different area with. The
+        // ``trails(matching:near:limit:)`` to answer a different area with. The
         // same area asked twice keeps its rows: that is a refresh, not a move.
         if lastArea != area { forgetLastAnswer() }
         let boxes = CuratedTrailQuery.searchBoxes(for: area)
@@ -575,7 +588,7 @@ extension CuratedTrailSource {
     /// ``MergedCommunityTransport/detail(for:downloadingInto:)``, which
     /// fetches the geometry of the one route being opened.
     ///
-    /// What comes back is what ``trails(matching:limit:)`` then searches,
+    /// What comes back is what ``trails(matching:near:limit:)`` then searches,
     /// lineless rows included: they were offered, so they are findable.
     func completed(_ listed: [CuratedTrail]) async throws -> CuratedCompletion {
         // Only the rows that came without a line. A small search's arrived
@@ -636,8 +649,33 @@ extension CuratedTrailSource {
         store?.trails(near: area, limit: limit) ?? []
     }
 
-    func trails(matching query: String, limit: Int) -> [CuratedTrail] {
-        lastAnswer.named(query, limit: limit)
+    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> [CuratedTrail] {
+        // Read before the squares are, so a search that lands meanwhile
+        // cannot hand this answer rows from an area it was not about.
+        let offered = lastAnswer.named(query, limit: limit)
+        guard let area, let cells, limit > 0 else { return offered }
+        let found: [CuratedTrail]
+        do {
+            found = try await cells.trails(
+                named: query,
+                in: CuratedTrailQuery.searchBoxes(for: area),
+                nearest: area.coordinate,
+                limit: limit
+            )
+        } catch {
+            // Only a cancellation: the hiker typed on, and nothing waits for
+            // this answer.
+            return offered
+        }
+        // In memory, so the one the hiker opens draws its line and asks
+        // nothing more. Not on disk: a match is a name in a list rather than
+        // a route anybody looked at, and the squares it came out of are kept
+        // there already.
+        for trail in found {
+            cache(.trail(trail), for: trail.relationID)
+        }
+        let foundIDs = Set(found.map(\.relationID))
+        return Array((found + offered.filter { !foundIDs.contains($0.relationID) }).prefix(limit))
     }
 
     func trails(of relationIDs: [Int64]) async throws -> [Int64: CuratedTrail] {
