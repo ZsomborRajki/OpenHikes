@@ -2,8 +2,8 @@
 //  ScreenshotUITests+OfflineMaps.swift
 //  OpenHikesUITests
 //
-//  App Store frame 09, *Offline Maps* with Germany chosen on the map, in a
-//  file of its own for the reason frames 08 and 10 have one:
+//  App Store frame 07, *Offline Maps* with Germany chosen on the map, in a
+//  file of its own for the reason most frames have one:
 //  `ScreenshotUITests.swift` is at the length the linter allows, and an
 //  extension keeps it inside the one suite `Scripts/screenshots.sh` runs.
 //
@@ -39,12 +39,15 @@ extension ScreenshotUITests {
     /// The lines' frames touch, each holding its own padding, so an edge
     /// within this of a frame's end cuts nothing that is drawn.
     private static let linePadding: CGFloat = 4
-    /// The lines over the list's first row, in order: the sentence over
-    /// *Extra Detail*, the switch, the sentence under it and *Nearby*.
+    /// The sentences over the list's first row, in order: the one over
+    /// *Extra Detail*, the one under it, the one under *Elevation Data*, and
+    /// *Nearby*. ``lineCut(at:in:)`` puts the two switches between them.
     private static let headTexts = [
         "Downloads are for the OpenHikes map only.",
         "Adds buildings and small places such as water taps, toilets and benches. "
             + "Downloads take about twice the space.",
+        "Gives trails in a downloaded country their elevation profile with no signal. "
+            + "Large or icy countries take much more space.",
         "Nearby",
     ]
 
@@ -65,12 +68,10 @@ extension ScreenshotUITests {
     /// before the hiker taps it.
     @MainActor
     func testCapturesDownloadingACountry() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
+        let app = makeApp(arguments: Self.arguments(for: .offlineMaps, [
             "--ui-test-enable-location",
             Self.offlineCountriesArgument,
-            Self.tileServerArgument,
-        ])
+        ]))
         addLocationPermissionMonitor()
         setSimulatedLocation(Self.schoenau)
         defer { XCUIDevice.shared.location = nil }
@@ -103,7 +104,7 @@ extension ScreenshotUITests {
     @MainActor
     private func openOfflineMapsNearestFirst(in app: XCUIApplication) {
         let order = element("offline-maps-order-button", in: app)
-        let nearest = screenshotText("Nearest")
+        let nearest = "Nearest"
         let opened = waitUntil(timeout: UITestTimeout.trace) {
             openMapModes(in: app)
             scrollToTap(element("map-modes-offline-maps", in: app), in: app)
@@ -183,9 +184,10 @@ extension ScreenshotUITests {
     /// list still holds one, or `nil` where it cuts none.
     @MainActor
     private func lineCut(at edge: CGFloat, in app: XCUIApplication) -> (line: CGRect, above: CGRect?)? {
-        let texts = Self.headTexts.map { app.staticTexts[screenshotText($0)] }
-        let toggle = app.switches.matching(identifier: "offline-maps-extra-detail").firstMatch
-        let lines = ([texts[0], toggle] + texts.dropFirst()).map { $0.exists ? $0.frame : nil }
+        let texts = Self.headTexts.map { app.staticTexts[$0] }
+        let detail = app.switches.matching(identifier: "offline-maps-extra-detail").firstMatch
+        let elevation = app.switches.matching(identifier: "offline-maps-elevation-data").firstMatch
+        let lines = [texts[0], detail, texts[1], elevation, texts[2], texts[3]].map { $0.exists ? $0.frame : nil }
         guard let index = lines.firstIndex(where: { line in
             line.map { $0.minY + Self.linePadding < edge && $0.maxY - Self.linePadding > edge } ?? false
         }), let line = lines[index] else { return nil }

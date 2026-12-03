@@ -2,9 +2,9 @@
 //  ScreenshotUITests+MapModes.swift
 //  OpenHikesUITests
 //
-//  App Store frame 07, *Map Modes* open over the walk, in a file of its own
-//  for the reason frames 08 to 10 have one: `ScreenshotUITests.swift` is at
-//  the length the linter allows.
+//  App Store frame 05, *Map Modes* open over the walk, in a file of its own
+//  for the reason most frames have one: `ScreenshotUITests.swift` is at the
+//  length the linter allows.
 //
 
 import XCTest
@@ -68,28 +68,28 @@ extension ScreenshotUITests {
     /// rather than for the map alone.
     @MainActor
     func showRouteUnderMapModes(in app: XCUIApplication) {
-        let zoom = app.buttons[screenshotText("Zoom")]
+        let zoom = app.buttons["Zoom"]
         XCTAssertTrue(
             scrollIntoView(zoom, in: app),
             "the detail screen should offer to frame the whole route"
         )
         zoom.tap()
         collapseSheet(in: app)
-        settleScreenshotMapTiles(in: app)
+        settleScreenshotMapTiles(in: app, on: Frame.mapModes.map)
         // Read while the map is in reach: under *Map Modes* it is not.
         let south = walkSpan(in: app)?.south
         openMapModes(in: app)
         if let band = openBandAboveMapModes(in: app), let south, south > band.bottom {
             closeMapModes(in: app)
             fitWalk(between: band.top, and: band.bottom, in: app)
-            settleScreenshotMapTiles(in: app)
+            settleScreenshotMapTiles(in: app, on: Frame.mapModes.map)
             openMapModes(in: app)
         }
         XCTAssertTrue(
             element("provider-row-osm", in: app).isSelected,
             "the map behind the sheet, OpenHikes, should be the selected card"
         )
-        settleScreenshotScreen(in: app)
+        settleScreenshotScreen(in: app, until: "the Map Modes cards should finish drawing their previews")
     }
 
     /// The open map *Map Modes* leaves above itself, down the window: from
@@ -153,25 +153,5 @@ extension ScreenshotUITests {
         let ends = screenY(ofLatitudes: [Self.walkNorth, Self.walkSouth], in: app)
         guard let north = ends.first, let south = ends.last, ends.count == 2 else { return nil }
         return WalkSpan(north: north, south: south)
-    }
-
-    /// Waits until nothing in the capture has changed for the quiet interval
-    /// the map frames wait for.
-    @MainActor
-    private func settleScreenshotScreen(in app: XCUIApplication) {
-        let display = screenshotDisplay(in: app)
-        var previous: Int?
-        var stableSince = ProcessInfo.processInfo.systemUptime
-        let settled = waitUntil(timeout: UITestTimeout.trace) {
-            let signature = screenshotSignature(on: display)
-            let now = ProcessInfo.processInfo.systemUptime
-            if signature == nil || previous != signature { stableSince = now }
-            previous = signature
-            return signature != nil && now - stableSince >= Self.mapQuietInterval
-        }
-        if !settled {
-            attachScreenshotEvidence(named: "Map Modes still drawing", in: app)
-        }
-        XCTAssertTrue(settled, "the Map Modes cards should finish drawing their previews")
     }
 }

@@ -758,4 +758,29 @@ nonisolated extension AppLaunchEnvironment {
         false
         #endif
     }
+
+    private static let hikingRoutesArgument = "--ui-test-hiking-routes"
+
+    /// Whether the hiking-routes layer may read its squares from the tile
+    /// server, as a shipping launch does, where every other test launch
+    /// draws no routes at all.
+    ///
+    /// For one caller: the App Store frame of *Map Modes*, the one picture
+    /// the layer is named in. An argument of its own rather than the tile
+    /// server's, so the other frames keep their maps clear of every route
+    /// but the walk each is about. See ``HikingRouteSquares/forThisLaunch()``.
+    static let asksHikingRoutes = asksHikingRoutes(
+        askedFor: ProcessInfo.processInfo.arguments,
+        isUITesting: isUITesting
+    )
+
+    /// Whether `--ui-test-hiking-routes` was passed, only alongside
+    /// `--ui-testing` in a `DEBUG` build, as every such argument is.
+    static func asksHikingRoutes(askedFor arguments: [String], isUITesting: Bool) -> Bool {
+        #if DEBUG
+        isUITesting && arguments.contains(hikingRoutesArgument)
+        #else
+        false
+        #endif
+    }
 }

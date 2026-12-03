@@ -2,7 +2,7 @@
 //  ScreenshotUITests+TrailMaker.swift
 //  OpenHikesUITests
 //
-//  App Store frame 08, the trail maker, in a file of its own because
+//  App Store frame 06, the trail maker, in a file of its own because
 //  `ScreenshotUITests.swift` is at the length the linter allows. An extension
 //  rather than a class, so `Scripts/screenshots.sh` still reaches it by the
 //  one suite name it runs.
@@ -12,57 +12,50 @@ import XCTest
 
 extension ScreenshotUITests {
     /// Drawing a trail: the one frame in the set that shows the app *making*
-    /// something rather than showing something — and what it makes is the
-    /// walk the hero frame is of, planned the way a hiker would plan it from
-    /// home.
+    /// something rather than showing something, and the one that is somewhere
+    /// else. Every other frame is of the Königssee, which a listing read in
+    /// Colorado or Kraków takes for where the app works. This one plans the
+    /// round of the Tre Cime di Lavaredo, in the Dolomites: four huts, and
+    /// back to the first, numbered on OpenHikes Terrain.
     ///
-    /// **Walking, not Hiking.** A Hiking leg follows mapped paths by asking
-    /// Overpass, and no launch under automation may reach a volunteer-run API.
-    /// Walking asks Apple Maps, and `--ui-test-live-maker` lets this one launch
-    /// do so — see ``AppLaunchEnvironment/asksLiveMakerServices``. It is not a
-    /// lesser route here: measured against the fixture's own line, Apple's
-    /// walking answer through these three stops runs a median 7 m from
-    /// relation 222517, which is to say up the same path to Kühroint and down
-    /// the Rinnkendlsteig. The climb in the header is Stadia's, as it is for a
-    /// hiker, which is why the Pro grant is passed too.
+    /// **A loop**, closed with *Back to Start*, because a route that returns
+    /// to its start is what most day walks are and what the maker draws as
+    /// one leg more.
+    ///
+    /// **Walking, not Hiking.** A Hiking leg follows the trail graph, which no
+    /// launch under automation is given. Walking asks Apple Maps, and
+    /// `--ui-test-live-maker` lets this one launch do so, and read the climb
+    /// from the elevation squares as a hiker's launch does — see
+    /// ``AppLaunchEnvironment/asksLiveMakerServices``. Apple's walking answer
+    /// between these huts is the path the map draws between them.
     ///
     /// **The stops are searched for rather than pressed.** This frame used to
     /// press four points onto the map, and a press lands wherever a camera
     /// still settling puts it — measured at up to 0.28 of the screen away
     /// from the tap. A name lands on the place.
     ///
-    /// The simulator is put where the walk starts, so the search is answered
-    /// near Königssee rather than wherever the simulator thinks it is — and in
-    /// Schönau, where Apple's search puts the first stop, rather than at the
-    /// fixture's trailhead, 700 m north, where the location dot read as a
-    /// second start.
+    /// The map is opened over the Tre Cime by `--ui-test-map-start`, so the
+    /// search is answered near them and the launch needs no location: the
+    /// walk is planned from home, and a location dot in the Dolomites would
+    /// say otherwise.
     @MainActor
     func testCapturesDrawingATrail() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
+        let app = launchApp(arguments: Self.arguments(for: .trailMaker, [
             "--ui-test-live-maker",
-            "--ui-test-entitled",
-            Self.tileServerArgument,
-        ])
-        // No `resetAuthorizationStatus`: the script grants location before the
-        // run, so no prompt lands on this frame's first gesture. The monitor
-        // stays for a run started some other way.
-        addLocationPermissionMonitor()
-        setSimulatedLocation(Self.schoenau)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+            "--ui-test-map-start=\(Self.treCime)",
+        ]))
         XCTAssertTrue(
             element("trail-map", in: app).waitForExistence(timeout: UITestTimeout.navigation),
             "the map should be up before anything is drawn on it"
         )
+        showMap(of: .trailMaker, in: app)
         openTrailMaker(in: app)
         chooseWalking(in: app)
 
         for (index, stop) in Self.searchedStops.enumerated() {
             // Scrolled to rather than tapped where it stands, so *Add Stop*
-            // is reached where two stops have pushed it out of sight.
+            // is reached where the stops above it have pushed it out of
+            // sight.
             scrollToTap(element(stop.row, in: app), in: app)
             pickSearchResult(stop, in: app)
             XCTAssertTrue(
@@ -71,7 +64,13 @@ extension ScreenshotUITests {
                 "picking \(stop.title) should put point \(index + 1) down"
             )
         }
+        scrollToTap(element("trail-draft-return", in: app), in: app)
+        XCTAssertTrue(
+            element("trail-draft-returns", in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "Back to Start should close the route into a loop"
+        )
         waitForTheWalkedRoute(in: app)
+        showTheStops(in: app)
         capture(as: .trailMaker, of: app)
     }
 
@@ -82,48 +81,46 @@ extension ScreenshotUITests {
     private struct SearchedStop {
         /// The row whose tap opens the search this stop is picked in.
         let row: String
-        /// Plain ASCII. The completer matches "Kuhroint" to Kühroint, and
-        /// typing an umlaut through the simulator's keyboard is one more thing
-        /// that can go wrong for no gain.
+        /// What is typed. Plain ASCII, since typing an accent through the
+        /// simulator's keyboard is one more thing that can go wrong for no
+        /// gain.
         let query: String
         /// The suggestion's title, which is also what the stop is called.
         let title: String
     }
 
-    /// Start, destination, then *Add Stop* — which appends, so the stop that
-    /// ends the walk is picked last and the one in the middle is picked as the
-    /// destination first.
-    ///
-    /// **Schönau rather than *My Location*,** although the simulated location
-    /// is the fixture's first point exactly. A launch under test names no
-    /// stop — see `makeTrailStopNaming()` — so a *My Location* start reads
-    /// "Start" in a frame where the other two rows read as places. Schönau
-    /// joins the fixture's line about 700 m in, where its opening village
-    /// street meets the path.
+    /// The middle of the round, between the peaks and the Dreizinnenhütte,
+    /// where the map opens: `--ui-test-map-start`'s latitude and longitude.
+    private static let treCime = "46.6187,12.3023"
+
+    /// Start, destination, then *Add Stop* twice, which appends: the round
+    /// in the order it is walked, clockwise from the car park at Rifugio
+    /// Auronzo, under the south faces to Rifugio Lavaredo, over the saddle to
+    /// the Dreizinnenhütte and the view the walk is for, and back under the
+    /// north faces by the Langalm, which Apple's map knows by its Italian
+    /// name. Each title is how Apple's own entry for the place begins.
     private static let searchedStops = [
-        SearchedStop(
-            row: "trail-draft-open-start",
-            query: "Schonau am Konigssee",
-            title: "Schönau am Königssee"
-        ),
-        SearchedStop(row: "trail-draft-open-destination", query: "Kuhroint", title: "Kühroint"),
-        SearchedStop(row: "trail-draft-add-stop", query: "St Bartholoma", title: "St. Bartholomä"),
+        SearchedStop(row: "trail-draft-open-start", query: "Rifugio Auronzo", title: "Rifugio Auronzo"),
+        SearchedStop(row: "trail-draft-open-destination", query: "Rifugio Lavaredo", title: "Rifugio Lavaredo"),
+        SearchedStop(row: "trail-draft-add-stop", query: "Dreizinnenhutte", title: "Dreizinnenhütte"),
+        SearchedStop(row: "trail-draft-add-stop", query: "Malga Langalm", title: "malga Grava Longa"),
     ]
 
-    /// How long the walked route has to arrive in: two Apple directions
-    /// answers, the maker's two-second settle, and one Stadia call.
-    private static let walkedRouteTimeout: TimeInterval = 60
+    /// How long the walked route has to arrive in: an Apple directions
+    /// answer for each leg, the maker's two-second settle, and the heights
+    /// from the tile server.
+    private static let walkedRouteTimeout: TimeInterval = 90
 
     /// Selects Walking, before the first stop so no leg is ever routed as a
     /// straight Hiking line first and then re-routed.
     ///
     /// Through ``tapUntilSelected(_:timeout:)``, because this is the second
     /// segmented picker whose first tap is lost in dark appearance. It was
-    /// blamed on the location alert first; the script grants location before
-    /// the run now, and the dark pass still lost the tap on both attempts.
+    /// blamed on the location alert first; with no alert the dark pass still
+    /// lost the tap on both attempts.
     @MainActor
     private func chooseWalking(in app: XCUIApplication) {
-        let walking = app.segmentedControls["trail-draft-mode"].buttons[screenshotText("Walking")]
+        let walking = app.segmentedControls["trail-draft-mode"].buttons["Walking"]
         XCTAssertTrue(walking.waitForExistence(timeout: UITestTimeout.navigation))
         XCTAssertTrue(tapUntilSelected(walking), "the maker should switch to Walking")
     }
@@ -131,11 +128,11 @@ extension ScreenshotUITests {
     /// Types a stop's name into the search sheet and taps the suggestion that
     /// is that place.
     ///
-    /// Matched by title *and* by the address mentioning Königssee, because the
-    /// completer answers "Kuhroint" with a hut of that name in Bischofswiesen
-    /// too, and "St Bartholoma" with a village in Styria. The title is followed
-    /// by the comma the row's combined label puts before its address, so
-    /// "St. Bartholomä" does not also match *Wirtshaus St. Bartholomä*.
+    /// Matched by how its label begins, which is its title: the completer
+    /// answers "Rifugio Lavaredo" with the path to it and the saddle above
+    /// it as well, further down. Not "Rifugio Locatelli" for the third stop,
+    /// though Apple lists one by that name: it is an address in Auronzo, at
+    /// the foot of the road, and the hut is listed under its German name.
     @MainActor
     private func pickSearchResult(_ stop: SearchedStop, in app: XCUIApplication) {
         let field = element("trail-stop-search-field", in: app)
@@ -147,11 +144,7 @@ extension ScreenshotUITests {
         dismissKeyboardTip(in: app)
         field.typeText(stop.query)
         let suggestion = app.buttons.matching(
-            NSPredicate(
-                format: "label BEGINSWITH[cd] %@ AND label CONTAINS[cd] %@",
-                "\(stop.title),",
-                "Königssee"
-            )
+            NSPredicate(format: "label BEGINSWITH[cd] %@", stop.title)
         ).firstMatch
         XCTAssertTrue(
             suggestion.waitForExistence(timeout: UITestTimeout.existence),
@@ -170,14 +163,14 @@ extension ScreenshotUITests {
     /// that is usually absent, which is what ``UITestTimeout/brief`` is for.
     @MainActor
     private func dismissKeyboardTip(in app: XCUIApplication) {
-        let tip = app.buttons[Self.screenshotIsGerman ? "Fortfahren" : "Continue"]
+        let tip = app.buttons["Continue"]
         if tip.waitForExistence(timeout: UITestTimeout.brief) {
             tip.tap()
         }
     }
 
-    /// Waits until both legs have come back from Apple and the climb has come
-    /// back from Stadia for that same line.
+    /// Waits until every leg has come back from Apple, the way back to the
+    /// start among them, and the climb has come back for that same line.
     ///
     /// Read in one condition rather than two waits, because the two undo each
     /// other: the maker drops a measured climb the instant its line moves, so
@@ -186,27 +179,39 @@ extension ScreenshotUITests {
     @MainActor
     private func waitForTheWalkedRoute(in app: XCUIApplication) {
         let header = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@", screenshotText("Route")))
+            .matching(NSPredicate(format: "label == %@", "Route"))
             .firstMatch
-        let climbSuffix = screenshotText("%@ of climb")
-            .replacingOccurrences(of: "%@", with: "").trimmingCharacters(in: .whitespaces)
+        let climbSuffix = "of climb"
         let legs = (2...Self.searchedStops.count).map { element("trail-draft-point-\($0)", in: app) }
+            + [element("trail-draft-returns", in: app)]
         let arrived = waitUntil(timeout: Self.walkedRouteTimeout) {
             let routed = legs.allSatisfy { leg in
                 let value = leg.value as? String ?? ""
-                return !value.contains(screenshotText("Finding a path…"))
-                    && !value.contains(screenshotText("No route found for this travel mode"))
+                return !value.contains("Finding a path…")
+                    && !value.contains("No route found for this travel mode")
             }
             let climb = header.value as? String ?? ""
-            return routed && climb.contains(climbSuffix) && !climb.contains(screenshotText("measuring the climb"))
+            return routed && climb.contains(climbSuffix) && !climb.contains("measuring the climb")
         }
         XCTAssertTrue(
             arrived,
             """
             the walked route and its climb should arrive — the header said \
-            \(String(describing: header.value)). No climb means no Stadia key in \
-            OpenHikes/Secrets.plist.
+            \(String(describing: header.value)), and the legs \
+            \(legs.map { $0.value as? String ?? "" })
             """
+        )
+    }
+
+    /// Brings the list back to its first stop, which closing the loop left
+    /// scrolled to the rows at its foot, so the frame reads from the start of
+    /// the walk down.
+    @MainActor
+    private func showTheStops(in app: XCUIApplication) {
+        let first = element("trail-draft-point-1", in: app)
+        XCTAssertTrue(
+            scrollIntoView(first, in: app),
+            "the list should come back to the route's first stop"
         )
     }
 }

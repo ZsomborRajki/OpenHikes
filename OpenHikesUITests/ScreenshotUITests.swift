@@ -88,52 +88,9 @@ nonisolated final class ScreenshotUITests: XCTestCase {
 
     // MARK: - Frames
 
-    /// The hero: the whole trail on the map, the sheet out of the way, and one
-    /// photograph opened where it was taken.
-    ///
-    /// The order of the three gestures is forced and not a matter of taste.
-    /// *Zoom* lives inside the sheet, so the route has to be framed **before**
-    /// the sheet goes to the bottom — afterwards the button is off-screen.
-    /// The pin is tapped **after** the sheet is down, because the callout is
-    /// drawn above the pin and a sheet at its middle detent covers the half of
-    /// the map the lower pins stand in.
-    ///
-    /// The pins only exist while the detail screen is open — `HikePhotoSection`
-    /// is what hands them to the map — and collapsing a sheet does not dismiss
-    /// it, which is what lets this frame have both the pins and the map.
-    @MainActor
-    func testCapturesTrailWithPhotoPins() throws {
-        let app = launchApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-import-gpx=\(Self.routeFixture)",
-            "--ui-test-weather",
-            Self.routeHueArgument,
-            Self.tileServerArgument,
-        ])
-        openHikeDetail(in: app, titled: Self.routeTitle)
-        try importDiscoveredPhotos(in: app, selecting: Self.pinnedPhotoIndexes)
-        showWholeRouteOnTheMap(in: app)
-
-        // The callout is drawn *above* its pin, so it is opened on the
-        // topmost: the trailhead's, where what it covers is the village the
-        // walk sets out from. Opened halfway down, it hid the climb to the
-        // alm — the stretch the whole frame is of — and a pin poked out over
-        // its top edge.
-        let pins = photoPins(in: app)
-        XCTAssertFalse(pins.isEmpty, "the map should be showing photo pins")
-        // The topmost callout makes MapKit pan a landscape Duo's route off
-        // the bottom. The next photograph has room above it in that layout.
-        let chosen = isPanelBesideTheMap(in: app) ? pins.dropFirst().first ?? pins[0] : pins[0]
-        chosen.tap()
-        XCTAssertTrue(
-            element("photo-pin-preview", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "selecting a photo pin should open a callout previewing the photo"
-        )
-        capture(as: .route, of: app)
-    }
-
-    /// The photographs, pinned where they were taken.
+    /// The hike's own screen at its full height: the profile coloured by its
+    /// steepness, the figures, the name, what can be done with it, and the
+    /// photographs taken along it.
     ///
     /// Through the real library and the real matcher: see
     /// ``importDiscoveredPhotos(in:selecting:)``.
@@ -143,17 +100,20 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// this bundle and exactly wrong here.
     @MainActor
     func testCapturesPhotosAlongTheTrail() throws {
-        let app = launchApp(arguments: [
-            "--ui-test-expanded-sheet",
+        let app = launchApp(arguments: Self.arguments(for: .photos, [
             "--ui-test-import-gpx=\(Self.routeFixture)",
             "--ui-test-weather",
             Self.routeHueArgument,
-            Self.tileServerArgument,
-        ])
+        ]))
         openHikeDetail(in: app, titled: Self.routeTitle)
         try importDiscoveredPhotos(in: app)
+        // Beside the map the import leaves the panel scrolled to its
+        // photographs. On the open iPhone Duo no tap on the chart moved its
+        // tracker from there, and from the panel's top they do.
+        if isPanelBesideTheMap(in: app) { positionLandscapeHikeHeader(in: app) }
         // The tracker to the alm, so the chart points at somewhere and the
-        // progress card under it has a distance to report.
+        // readout over it names a height and a distance rather than the
+        // trailhead's.
         selectChartProgress(48, in: app)
         positionScreenshotGallery(in: app)
         capture(as: .photos, of: app)
@@ -180,12 +140,10 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// — and the hiker is put in Schönau beside them.
     @MainActor
     func testCapturesNearbyTrails() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
+        let app = makeApp(arguments: Self.arguments(for: .nearby, [
             "--ui-test-enable-location",
             "--ui-test-community=\(SeededCommunityScenario.showcase.rawValue)",
-            Self.tileServerArgument,
-        ])
+        ]))
         addLocationPermissionMonitor()
         setSimulatedLocation(Self.schoenau)
         defer { XCUIDevice.shared.location = nil }
@@ -206,21 +164,63 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     /// *Map Modes*, open over the walk: every map it can be drawn on, each
     /// card a picture of the same valley, under the map they change.
     ///
-    /// The free maps as a hiker without Pro sees them, beside the paid ones
+    /// The frame that names the four maps the rest of the set is drawn on.
+    /// They are the first four cards, which is as many as the 6.9" phone's
+    /// row shows: OpenHikes, OpenHikes Dark, OpenHikes Terrain and OpenHikes
+    /// Terrain Dark. As a hiker without Pro sees them, the two dark ones
     /// with their locks, so the frame says which maps are bought rather than
     /// showing them all as included. See ``showRouteUnderMapModes(in:)`` for
     /// how the walk is kept in sight.
+    ///
+    /// It is also the one frame with the hiking routes drawn on its map,
+    /// under the card that names them: every waymarked route OpenStreetMap
+    /// has, in its network's colour, with its sign. A hiker's map has them
+    /// from the first launch. The other frames leave them out, as *Clean
+    /// Map* does, because each is a picture of one walk, and a web of other
+    /// lines round it is what the eye goes to first.
     @MainActor
     func testCapturesChoosingTheMap() {
-        let app = launchApp(arguments: [
-            "--ui-test-expanded-sheet",
+        let app = launchApp(arguments: Self.arguments(for: .mapModes, [
             "--ui-test-import-gpx=\(Self.routeFixture)",
             Self.routeHueArgument,
-            Self.tileServerArgument,
-        ])
+            Self.hikingRoutesArgument,
+        ]))
         openHikeDetail(in: app, titled: Self.routeTitle)
         showRouteUnderMapModes(in: app)
         capture(as: .mapModes, of: app)
+    }
+
+    /// The weather where the hiker is: now, the next hours and the week,
+    /// from the badge every map frame carries in its corner.
+    ///
+    /// The sheet as it opens, which is the part a hiker reads before setting
+    /// out. The reading is `--ui-test-weather`'s, since no test launch asks
+    /// WeatherKit, and Apple's mark and its legal link stand at the top of
+    /// it as WeatherKit's terms ask of a shipping one.
+    @MainActor
+    func testCapturesTheWeather() {
+        let app = launchApp(arguments: Self.arguments(for: .weather, [
+            "--ui-test-import-gpx=\(Self.routeFixture)",
+            "--ui-test-weather",
+            Self.routeHueArgument,
+        ]))
+        openHikeDetail(in: app, titled: Self.routeTitle)
+        let badge = element("weather-badge", in: app)
+        XCTAssertTrue(
+            badge.waitForExistence(timeout: UITestTimeout.trace),
+            "the map should carry the weather badge"
+        )
+        badge.tap()
+        XCTAssertTrue(
+            element("weather-detail-conditions", in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "the badge should open the weather sheet on the current conditions"
+        )
+        XCTAssertTrue(
+            element("weather-detail-hourly", in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "and the next hours under them"
+        )
+        settleScreenshotScreen(in: app, until: "the weather sheet should come to rest")
+        capture(as: .weather, of: app)
     }
 }
 
@@ -238,20 +238,39 @@ extension ScreenshotUITests {
     // `ScreenshotUITests+*.swift` files read them from their own.
 
     /// Written beside the run so `Scripts/screenshots.sh` can lift them out of
-    /// the `.xcresult` by name. Numbered because App Store Connect orders
-    /// screenshots by upload order, and the first three are the ones that
-    /// appear in search results.
+    /// the `.xcresult` by name. Numbered in the order the listing shows them,
+    /// because App Store Connect orders screenshots by upload order and the
+    /// first three are the ones that appear in search results: the map at its
+    /// best, the thing a hiking app is opened for, and where to walk next.
+    /// `Screenshots/README.md` argues the order frame by frame.
     enum Frame: String {
-        case route = "01-trail-and-its-photos"
-        case photos = "02-photos-along-the-trail"
+        case terrain = "01-the-trail-in-3d"
+        case recording = "02-recording-a-hike"
         case nearby = "03-nearby-trails"
         case following = "04-following-the-trail"
-        case recording = "05-recording-a-hike"
-        case terrain = "06-the-trail-in-3d"
-        case mapModes = "07-choose-your-map"
-        case trailMaker = "08-draw-your-own-trail"
-        case offlineMaps = "09-download-a-country"
+        case mapModes = "05-choose-your-map"
+        case trailMaker = "06-draw-your-own-trail"
+        case offlineMaps = "07-download-a-country"
+        case photos = "08-the-hike-and-its-photos"
+        case weather = "09-the-weather"
         case share = "10-share-a-hike"
+    }
+
+    /// What every frame launches with, and what `frame`'s map needs: the
+    /// sheet at its middle detent, the OpenHikes maps from the tile server,
+    /// and OpenHikes Pro where the frame is drawn on a map it unlocks.
+    static func arguments(for frame: Frame, _ own: [String]) -> [String] {
+        ["--ui-test-expanded-sheet", tileServerArgument]
+            + own
+            + (frame.map.needsPro ? ["--ui-test-entitled"] : [])
+    }
+
+    /// Chooses `frame`'s map on *Map Modes*, as a hiker does. Nothing for a
+    /// frame on the OpenHikes map, which every launch starts on.
+    @MainActor
+    func showMap(of frame: Frame, in app: XCUIApplication) {
+        guard frame.map != .openHikes else { return }
+        selectMap(frame.map.rawValue, in: app)
     }
 
     /// The fixture route: OpenStreetMap relation 222517, heights from Stadia,
@@ -273,11 +292,17 @@ extension ScreenshotUITests {
     /// openstreetmap.org's raster tiles in its place.
     static let tileServerArgument = "--ui-test-tile-server"
 
+    /// The hiking-routes layer, drawn from the tile server's squares, for
+    /// the one frame that names it — see
+    /// `AppLaunchEnvironment.asksHikingRoutes`. Without it no test launch
+    /// draws a route, whatever *Map Modes* has selected.
+    static let hikingRoutesArgument = "--ui-test-hiking-routes"
+
     /// The middle of Schönau am Königssee, where the frames that need a hiker
     /// somewhere put them: beside the landing, at the foot of the walk.
     static let schoenau = CLLocationCoordinate2D(latitude: 47.592975, longitude: 12.987199)
 
-    /// Which of the stamped photographs the two full-map frames pin to it.
+    /// Which of the stamped photographs the hero pins to its map.
     ///
     /// Four rather than all of them, spread across the walk. The stamper
     /// spaces every photograph it is given evenly along the track, so eight of
@@ -655,11 +680,10 @@ extension ScreenshotUITests {
     }
 
     /// Frames the whole route in the open map, with the sheet out of its way
-    /// and the photo pins standing along it — what the hero frame and the
-    /// tilted one both start from.
+    /// and the photo pins standing along it — what the hero is tilted from.
     @MainActor
     func showWholeRouteOnTheMap(in app: XCUIApplication) {
-        let zoom = app.buttons[screenshotText("Zoom")]
+        let zoom = app.buttons["Zoom"]
         XCTAssertTrue(
             scrollIntoView(zoom, in: app),
             "the detail screen should offer to frame the whole route"
@@ -803,15 +827,17 @@ extension ScreenshotUITests {
     func capture(as frame: Frame, of app: XCUIApplication) {
         // Once, here, for every frame with a map in it, and as strictly as
         // that frame's own map allows. The tilted frame's last move leaves
-        // its map settled: see `drawMapBackFromItsFarEdge(in:)`.
+        // its map settled: see `drawMapBackFromItsFarEdge(in:)`. Map Modes
+        // and the weather wait for their whole screen, and the hike's screen
+        // and the share card show no map to wait for.
         switch frame {
         case .nearby:
-            settleScreenshotMapTiles(in: app, rejectSmallLoadingPatches: true)
+            settleScreenshotMapTiles(in: app, on: frame.map, rejectSmallLoadingPatches: true)
         case .recording:
-            settleScreenshotMapTiles(in: app, requireTerrain: true)
-        case .route, .following, .trailMaker, .offlineMaps:
-            settleScreenshotMapTiles(in: app)
-        case .terrain, .photos, .mapModes, .share:
+            settleScreenshotMapTiles(in: app, on: frame.map, requireTerrain: true)
+        case .following, .trailMaker, .offlineMaps:
+            settleScreenshotMapTiles(in: app, on: frame.map)
+        case .terrain, .photos, .mapModes, .weather, .share:
             break
         }
         attachScreenshotEvidence(named: frame.rawValue, in: app)

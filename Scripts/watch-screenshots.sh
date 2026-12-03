@@ -119,9 +119,9 @@ companion_type="${OPENHIKES_WATCH_COMPANION_TYPE:-iPhone 18 Pro}"
 # locale. That rules out the obvious two: en_US is imperial, and en_GB prints
 # road distances in miles — which this app honours, so an en_GB frame reads
 # "6.6 mi" beside a German place name. en_IE is English, metric, and formats a
-# date the way most of the world reads one. Override for a localised set;
-# `--locale en_US` is the right call for a US listing and will print miles.
-locale_id="${OPENHIKES_WATCH_LOCALE:-en_IE}"
+# date the way most of the world reads one. Pinned, with no option for
+# another: one English set serves the listing in every language.
+readonly locale_id="en_IE"
 keep_device=false
 skip_build=false
 skip_pair=false
@@ -142,7 +142,7 @@ settle_seconds="${OPENHIKES_WATCH_SETTLE:-15}"
 # deliberate rather than as unfinished. The device is erased at the start of
 # every run, so this is always paid from a cold cache.
 #
-# A German capture still had the loading grid after the old fixed 60-second
+# A capture still had the loading grid after the old fixed 60-second
 # wait. Poll the actual pixels instead, retaining the last failed frame beside
 # the build log if the deadline expires.
 map_settle_seconds="${OPENHIKES_WATCH_MAP_SETTLE:-120}"
@@ -168,9 +168,6 @@ Options:
   --device <name>    Simulator name to create and reuse
   --device-type <t>  Simulator device type
                      (default: Apple Watch Ultra 4 (49mm))
-  --locale <id>      Locale to pin the simulator to (default: en_IE). This is
-                     what the figures are formatted in; without it the frames
-                     inherit whatever region the Mac is set to.
   --settle <n>       Seconds to let a text-only frame settle (default: 15).
                      Map frames require loaded pixels to stay unchanged for
                      this interval, up to OPENHIKES_WATCH_MAP_SETTLE (120 s).
@@ -199,7 +196,6 @@ while [[ $# -gt 0 ]]; do
         --clean) clean_output=true; shift ;;
         --device) device_name="${2:?--device needs a name}"; shift 2 ;;
         --device-type) device_type="${2:?--device-type needs a type}"; shift 2 ;;
-        --locale) locale_id="${2:?--locale needs an identifier}"; shift 2 ;;
         --settle) settle_seconds="${2:?--settle needs a number}"; shift 2 ;;
         --no-build) skip_build=true; shift ;;
         --no-pair) skip_pair=true; shift ;;

@@ -26,6 +26,17 @@ extension ScreenshotUITests {
     // missing corner tile that passes the general 4% limit.
     private static let maximumPlaceholderFraction = 0.04
     private static let maximumSmallPatchFraction = 0.01
+    // What a map view in dark appearance draws where a tile has not come:
+    // 43, 45, 47, measured under OpenHikes Terrain Dark while it loaded,
+    // where it was four fifths of the map. A dark map's own ground is as
+    // dark and nearly as neutral (its land is 28, 30, 32 and a built-up
+    // area 39, 40, 42), so the grid is told from it by this one color and
+    // nothing looser: the rule a light map is held to counts a dark map's
+    // towns and rock as grid.
+    private static let darkGridRed = 43
+    private static let darkGridGreen = 45
+    private static let darkGridBlue = 47
+    private static let darkGridTolerance = 1
     private static let mapSampleInset: CGFloat = 12
     private static let locationPulseRadius: CGFloat = 64
     // The flat grey MapKit draws past the last ground of a tilted map is
@@ -38,6 +49,11 @@ extension ScreenshotUITests {
     private static let farEdgeRun = 6
     private static let farEdgeProbeDepth = 120
     private static let farEdgeProbeStride = 4
+
+    private static func isDarkMapGrid(_ channels: ArraySlice<UInt8>) -> Bool {
+        zip(channels, [darkGridRed, darkGridGreen, darkGridBlue])
+            .allSatisfy { abs(Int($0) - $1) <= darkGridTolerance }
+    }
 
     @MainActor
     private func screenshotPixels(on display: ScreenshotDisplay) -> (bytes: [UInt8], width: Int, height: Int)? {
@@ -74,6 +90,7 @@ extension ScreenshotUITests {
     func screenshotMapSample(
         in app: XCUIApplication,
         on display: ScreenshotDisplay,
+        map: ScreenshotMap,
         requireTerrain: Bool = false,
         rejectSmallLoadingPatches: Bool = false
     ) -> (hasTiles: Bool, signature: Int)? {
@@ -109,8 +126,8 @@ extension ScreenshotUITests {
                 // is neutral gray; loaded land and water have a color tint.
                 let high = channels.max() ?? 0
                 let low = channels.min() ?? 0
-                let darkGrid = high <= 60 && high - low <= 6
-                if lightGrid || darkGrid {
+                let neutralGrid = high <= 60 && high - low <= 6
+                if map.isDark ? Self.isDarkMapGrid(channels) : lightGrid || neutralGrid {
                     placeholder += 1
                 }
                 if high - low > Self.terrainColorSpread {
@@ -120,8 +137,11 @@ extension ScreenshotUITests {
             }
         }
         let maximum = rejectSmallLoadingPatches ? Self.maximumSmallPatchFraction : Self.maximumPlaceholderFraction
+        // A dark map's woods are too dark to pass for coloured land by
+        // their spread, so only a light map can be asked for terrain.
+        let wantsTerrain = requireTerrain && !map.isDark
         let hasTiles = samples > 0
-            && (!requireTerrain || Double(terrain) / Double(samples) >= Self.minimumTerrainFraction)
+            && (!wantsTerrain || Double(terrain) / Double(samples) >= Self.minimumTerrainFraction)
             && Double(placeholder) / Double(samples) < maximum
         return (hasTiles, signature.finalize())
     }

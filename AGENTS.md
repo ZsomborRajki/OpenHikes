@@ -290,8 +290,9 @@ a change to recording, the map, the sheet or the render path; the PR template,
   isolated `UserDefaults`. Further `DEBUG`-only `--ui-test-…` arguments seed
   data, force failures or replace a network source; each takes effect only
   alongside `--ui-testing`. `AppLaunchEnvironment` is the list, and a new
-  argument goes there. Two do the reverse and reach real services, for the
-  App Store frames alone: `--ui-test-live-maker` and `--ui-test-tile-server`.
+  argument goes there. Three do the reverse and reach real services, for the
+  App Store frames alone: `--ui-test-live-maker`, `--ui-test-tile-server` and
+  `--ui-test-hiking-routes`.
 - **No UI launch shows a first-run tip unless it passes `--ui-test-tips`**
   (`TipLaunch`). Only `FirstRunTipsUITests` does.
 - **Reuse the shared helpers.** `OpenHikesUITests/UITestSupport.swift` has the
@@ -1706,7 +1707,9 @@ packed and read on the same terms.
   `HikingRouteSquares.forThisLaunch()`, `makeTrailPointSource(squares:retryDeadline:)`,
   `TrailGraphSquareLibrary.forThisLaunch()` and
   `makeTrailElevationSource()`. The heights a map is shaded from are the
-  map's, and follow its rule instead (*Tiles*).
+  map's, and follow its rule instead (*Tiles*). The hiking routes have a
+  launch argument of their own, `--ui-test-hiking-routes`, which one App
+  Store frame passes.
 
 ### The hiking-routes layer
 
