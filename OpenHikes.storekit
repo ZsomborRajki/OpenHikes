@@ -76,7 +76,7 @@
           ],
           "localizations" : [
             {
-              "description" : "Unlock OpenHikes Dark and the Stadia Outdoors, Stamen Terrain and Thunderforest Outdoors map styles, and save a whole route's Stadia map to your phone for offline use.",
+              "description" : "Unlock OpenHikes Dark, OpenHikes Terrain Dark and the Stadia Outdoors, Stamen Terrain and Thunderforest Outdoors map styles, and save a whole route's Stadia map to your phone for offline use.",
               "displayName" : "OpenHikes Pro",
               "locale" : "en_US"
             }

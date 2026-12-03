@@ -108,7 +108,8 @@ struct VectorTileTerrainMapTests {
         // the app's own if it were.
         #expect(provider.urlTemplate.hasPrefix(VectorTileArchives.server.absoluteString))
         #expect(provider.urlTemplate != TileProvider.openHikesDark.urlTemplate)
-        #expect(TileProvider.all.filter { $0.relief != nil } == [provider], "no other map draws relief")
+        let shaded = TileProvider.all.filter { $0.relief != nil }
+        #expect(shaded == [provider, .openHikesTerrainDark], "only it and its dark half draw relief")
     }
 
     @Test("a tile is drawn in the terrain map's colors with its ground's shadow over them, and filed as the tile")

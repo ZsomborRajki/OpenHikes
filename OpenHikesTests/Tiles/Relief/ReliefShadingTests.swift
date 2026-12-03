@@ -85,6 +85,25 @@ struct ReliefShadingTests {
         #expect(Self.look.shadow.strength <= 0.4, "and a name on it still reads")
     }
 
+    /// A dark page's ground is nearly black: a shadow has little to take
+    /// from it and a light much to add, so the light is laid thin.
+    @Test("the dark map's look lights and shades the same slopes, its light warm and laid thinner")
+    func darkLook() throws {
+        let dark = ReliefShading.Look.dark
+        let light = try Self.middlePixel(of: Self.slope(east: 8, south: 8), look: dark)
+        let shadow = try Self.middlePixel(of: Self.slope(east: -8, south: -8), look: dark)
+        let lightMaps = try Self.middlePixel(of: Self.slope(east: 8, south: 8))
+
+        #expect(light[3] > 10 && shadow[3] > 40, "both are laid on")
+        #expect(light[3] < lightMaps[3], "the light thinner than the light map's")
+        #expect(light[0] > light[2], "and warm")
+        #expect(Int(shadow[0]) < 20 * Int(shadow[3]) / 255, "the shadow is nearly black")
+        #expect(dark.shadow.strength <= Self.look.shadow.strength, "and no stronger than the light map's")
+        #expect(dark.light.strength < 0.25, "a lit slope stays darker than a street that crosses it")
+        #expect(dark.azimuth == Self.look.azimuth && dark.exaggeration == Self.look.exaggeration)
+        #expect(dark.knee == Self.look.knee && dark.broadShare == Self.look.broadShare, "the same light")
+    }
+
     @Test("a gentle slope is shaded more than in proportion, so low hills still stand out")
     func gentleSlopesStandOut() throws {
         let gentle = try Self.middlePixel(of: Self.slope(east: -3, south: -3))[3]

@@ -947,6 +947,14 @@ is promoted, and stamps the version at build time: the tags, not
   device from the elevation squares (`ReliefShading`, `ReliefContours`).
   Free, by the owner's decision, and the map to tilt: MapKit lights nothing
   on the terrain it drapes a tile over.
+  - **OpenHikes Terrain Dark is OpenHikes Dark with that relief**
+    (`TileProvider.openHikesTerrainDark`, `osm_terrain_dark`), behind
+    OpenHikes Pro as the dark map is, by the owner's decision. It has no
+    palette of its own: on level ground the two dark maps are one picture,
+    so a color changed for one is changed for both. Its relief is lit for
+    a dark page (`ReliefShading.Look.dark`), and the lines' brown is the
+    style's, which the dark palette names a pale counterpart for as it
+    does for any color.
   - **The heights are a tile's own grid** (`ReliefHeights`): the zoom's
     samples, with a margin that holds both smoothings, so the tile beside it
     comes to the same ground along their edge. How far a row is smoothed is
@@ -1097,8 +1105,9 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   the tile server, and files the picture in the cache as any tile.
 - **An area is every map's that is drawn from vector tiles**
   (`OfflineCountries.areDrawn(on:)`): one download draws the OpenHikes map,
-  OpenHikes Dark and OpenHikes Terrain, each in its own palette, and Terrain's
-  relief from the area's heights where it has them.
+  OpenHikes Dark, OpenHikes Terrain and OpenHikes Terrain Dark, each in its
+  own palette, and the two Terrain maps' relief from the area's heights
+  where it has them.
 - **A download is `.speculative`** (`TileNetworkPolicy`), in a background
   `URLSession`, and nothing on its path checks an entitlement. Trying again
   goes by what the server offers now (`OfflineCountries.retry`), because the
@@ -1226,11 +1235,12 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     It is recorded against every purchase.
   - **`MapPaywallView` lists everything Pro unlocks and unlocks everything it
     lists**, because App Review checks both directions. Today that is the paid
-    map styles (OpenHikes Dark, Stadia Outdoors, Stamen Terrain, Thunderforest
-    Outdoors) and offline Stadia maps. OpenHikes Dark is behind Pro by the
-    owner's decision, though nobody bills for its tiles, so the copy calls
-    only the commercial maps billed per view; a downloaded country stays
-    free, whichever map draws it. A change updates the paywall,
+    map styles (OpenHikes Dark, OpenHikes Terrain Dark, Stadia Outdoors,
+    Stamen Terrain, Thunderforest Outdoors) and offline Stadia maps. The two
+    dark OpenHikes maps are behind Pro by the owner's decision, though
+    nobody bills for their tiles, so the copy calls only the commercial
+    maps billed per view; a downloaded country stays free, whichever map
+    draws it. A change updates the paywall,
     `OpenHikes.storekit`, `docs/terms/` and `docs/support/` in every
     language, the home page in `docs/`, the README and App Store Connect
     together.
@@ -1785,8 +1795,8 @@ A line with no heights (a drawn trail, a curated route, a GPX file without
 `<ele>`) is given them from a fifth set of squares: the Copernicus DEM's
 30 m heights (GLO-30), filed by eighth of a degree into the `elevation`
 archive and read on the trail squares' terms (`ElevationSquareLibrary`).
-OpenHikes Terrain's relief is drawn from the same squares, through the same
-library (*Tiles*).
+The relief of OpenHikes Terrain and OpenHikes Terrain Dark is drawn from the
+same squares, through the same library (*Tiles*).
 `ElevationSquareGrid` argues the grid and has the measurements. They replaced
 Stadia's billed elevation service, and are free, by the owner's decision.
 Nothing asks Stadia for heights, and nothing falls back to it.

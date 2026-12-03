@@ -98,6 +98,18 @@ nonisolated enum ReliefContours {
                 alpha: 0.46
             )
         )
+
+        /// The dark map's: the same lines, fainter. The brown is the
+        /// style's, and the dark map's palette gives a pale one for it
+        /// (`VectorTileDarkPalette.swift`); a pale line on dark ground
+        /// stands further out than a dark one on pale ground, so each is
+        /// laid thinner to weigh what the light map's does.
+        static let dark: Self = {
+            var look = light
+            look.plain.alpha = 0.24
+            look.index.alpha = 0.4
+            return look
+        }()
     }
     // swiftlint:enable no_magic_numbers
 

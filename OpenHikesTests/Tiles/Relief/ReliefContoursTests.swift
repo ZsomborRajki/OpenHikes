@@ -228,6 +228,19 @@ struct ReliefContoursTests {
         #expect(look.index.width.value(at: 14) > look.plain.width.value(at: 14))
     }
 
+    @Test("the dark map's lines are the light map's, laid fainter")
+    func darkLook() {
+        let (light, dark) = (ReliefContours.Look.light, ReliefContours.Look.dark)
+        for zoom in 11...19 {
+            #expect(dark.interval(atZoom: zoom)?.every == light.interval(atZoom: zoom)?.every, "at \(zoom)")
+            #expect(dark.plain.width.value(at: zoom) == light.plain.width.value(at: zoom), "at \(zoom)")
+            #expect(dark.index.width.value(at: zoom) == light.index.width.value(at: zoom), "at \(zoom)")
+        }
+        #expect(dark.plain.color == light.plain.color && dark.index.color == light.index.color, "the style's brown")
+        #expect(dark.plain.alpha < light.plain.alpha && dark.index.alpha < light.index.alpha)
+        #expect(dark.index.alpha > dark.plain.alpha, "a heavier line is still the stronger")
+    }
+
     @Test("for a reader in feet the lines are every so many feet, near the metres' steps, every fifth a round figure")
     func intervalsInFeet() throws {
         let look = ReliefContours.Look.light
