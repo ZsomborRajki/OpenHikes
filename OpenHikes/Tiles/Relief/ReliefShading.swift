@@ -41,7 +41,8 @@
 //  up to the tile with a smooth filter and the tile beside this one comes
 //  to the same pixels along their edge. Black and white at some opacity
 //  rather than a blend mode, so what the shading does to a color is one
-//  multiplication the palette's colors can be chosen for.
+//  multiplication the palette's colors can be chosen for. A dark map's
+//  shading is the same picture in other tints (``Look/dark``).
 //
 
 import CoreGraphics
@@ -86,6 +87,17 @@ nonisolated enum ReliefShading {
         /// The light map's: soft enough that a wood in shadow is still a
         /// green and the names on it still read.
         static let light = Self()
+
+        /// The dark map's. Ground that is nearly black has little for a
+        /// shadow to take, so most of a mountain's shape is in its light: a
+        /// warm one laid thin, which leaves a lit wood a green rather than
+        /// a mist, and a lit slope darker than a street that crosses it.
+        /// The shadow is nearly black and no stronger than the light map's,
+        /// so a wood in shadow is still told from the rock above it.
+        static let dark = Self(
+            shadow: Tint(red: 0.02, green: 0.03, blue: 0.04, strength: 0.36),
+            light: Tint(red: 1.00, green: 0.96, blue: 0.84, strength: 0.18)
+        )
     }
     // swiftlint:enable no_magic_numbers
 

@@ -71713,6 +71713,95 @@
         }
       }
     },
+    "OpenHikes Terrain Dark" : {
+      "comment" : "The name of a map style on Map Modes: OpenHikes Terrain, drawn in dark colors",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Gelände Dunkel"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Ανάγλυφος Σκούρος"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relieve oscuro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relief sombre"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Tamni reljef"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes rilievo scuro"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Reliëf Donker"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes ciemna rzeźba terenu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Relevo Escuro"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relevo escuro"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes relief întunecat"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes темный рельеф"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Koyu Arazi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes темний рельєф"
+          }
+        }
+      }
+    },
     "Opens a saved hike in OpenHikes, with its route on the map." : {
       "localizations" : {
         "de" : {
@@ -81520,90 +81609,90 @@
         }
       }
     },
-    "Pro adds OpenHikes Dark and three outdoor map styles built for trails, and both Stadia styles save a whole route to your phone for a hike with no signal." : {
+    "Pro adds OpenHikes Dark, OpenHikes Terrain Dark and three outdoor map styles built for trails, and both Stadia styles save a whole route to your phone for a hike with no signal." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro fügt OpenHikes Dunkel und drei Outdoor-Kartenstile hinzu, die für Wege gemacht sind, und beide Stadia-Stile speichern eine ganze Route auf deinem iPhone, für eine Wanderung ohne Empfang."
+            "value" : "Pro fügt OpenHikes Dunkel, OpenHikes Gelände Dunkel und drei Outdoor-Kartenstile hinzu, die für Wege gemacht sind, und beide Stadia-Stile speichern eine ganze Route auf deinem iPhone, für eine Wanderung ohne Empfang."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Το Pro προσθέτει το OpenHikes Σκούρος και τρία στυλ χαρτών για εξωτερικούς χώρους, φτιαγμένα για μονοπάτια, και τα δύο στυλ της Stadia αποθηκεύουν ολόκληρη διαδρομή στο τηλέφωνό σας για πεζοπορία χωρίς σήμα."
+            "value" : "Το Pro προσθέτει το OpenHikes Σκούρος, το OpenHikes Ανάγλυφος Σκούρος και τρία στυλ χαρτών για εξωτερικούς χώρους, φτιαγμένα για μονοπάτια, και τα δύο στυλ της Stadia αποθηκεύουν ολόκληρη διαδρομή στο τηλέφωνό σας για πεζοπορία χωρίς σήμα."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro añade OpenHikes oscuro y tres estilos de mapa de montaña pensados para senderos, y los dos estilos de Stadia guardan una ruta entera en tu teléfono para una excursión sin cobertura."
+            "value" : "Pro añade OpenHikes oscuro, OpenHikes relieve oscuro y tres estilos de mapa de montaña pensados para senderos, y los dos estilos de Stadia guardan una ruta entera en tu teléfono para una excursión sin cobertura."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro ajoute OpenHikes sombre et trois styles de carte de plein air conçus pour les sentiers, et les deux styles Stadia enregistrent un itinéraire entier sur votre iPhone pour randonner sans réseau."
+            "value" : "Pro ajoute OpenHikes sombre, OpenHikes relief sombre et trois styles de carte de plein air conçus pour les sentiers, et les deux styles Stadia enregistrent un itinéraire entier sur votre iPhone pour randonner sans réseau."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro dodaje stil OpenHikes Tamna i tri stila karata za prirodu izrađena za staze, a oba stila Stadia spremaju cijelu rutu na telefon za turu bez signala."
+            "value" : "Pro dodaje stilove OpenHikes Tamna i OpenHikes Tamni reljef te tri stila karata za prirodu izrađena za staze, a oba stila Stadia spremaju cijelu rutu na telefon za turu bez signala."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro aggiunge OpenHikes scura e tre stili di mappa outdoor pensati per i sentieri, ed entrambi gli stili Stadia salvano un intero percorso sul telefono per un’escursione senza segnale."
+            "value" : "Pro aggiunge OpenHikes scura, OpenHikes rilievo scuro e tre stili di mappa outdoor pensati per i sentieri, ed entrambi gli stili Stadia salvano un intero percorso sul telefono per un’escursione senza segnale."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro voegt OpenHikes Donker en drie outdoorkaartstijlen toe die voor paden zijn gemaakt, en beide Stadia-stijlen bewaren een hele route op je telefoon voor een wandeling zonder bereik."
+            "value" : "Pro voegt OpenHikes Donker, OpenHikes Reliëf Donker en drie outdoorkaartstijlen toe die voor paden zijn gemaakt, en beide Stadia-stijlen bewaren een hele route op je telefoon voor een wandeling zonder bereik."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro dodaje ciemną mapę OpenHikes i trzy turystyczne style mapy stworzone z myślą o szlakach, a oba style Stadia zapisują całą trasę na telefonie na wędrówkę bez zasięgu."
+            "value" : "Pro dodaje ciemną mapę OpenHikes, także z rzeźbą terenu, i trzy turystyczne style mapy stworzone z myślą o szlakach, a oba style Stadia zapisują całą trasę na telefonie na wędrówkę bez zasięgu."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Pro adiciona o OpenHikes Escuro e três estilos de mapa ao ar livre feitos para trilhas, e os dois estilos do Stadia salvam uma rota inteira no seu dispositivo para uma trilha sem sinal."
+            "value" : "O Pro adiciona o OpenHikes Escuro, o OpenHikes Relevo Escuro e três estilos de mapa ao ar livre feitos para trilhas, e os dois estilos do Stadia salvam uma rota inteira no seu dispositivo para uma trilha sem sinal."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Pro adiciona o OpenHikes escuro e três estilos de mapa de exterior feitos para trilhos, e os dois estilos do Stadia guardam um percurso inteiro no seu dispositivo para uma caminhada sem rede."
+            "value" : "O Pro adiciona o OpenHikes escuro, o OpenHikes relevo escuro e três estilos de mapa de exterior feitos para trilhos, e os dois estilos do Stadia guardam um percurso inteiro no seu dispositivo para uma caminhada sem rede."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro adaugă harta OpenHikes întunecată și trei stiluri de hartă turistică, concepute pentru trasee, iar ambele stiluri Stadia salvează o rută întreagă pe telefon pentru drumeții fără semnal."
+            "value" : "Pro adaugă harta OpenHikes întunecată, inclusiv cu relief, și trei stiluri de hartă turistică, concepute pentru trasee, iar ambele stiluri Stadia salvează o rută întreagă pe telefon pentru drumeții fără semnal."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro добавляет темную карту OpenHikes и три туристических стиля карты, созданных для троп, а оба стиля Stadia сохраняют весь маршрут на телефон для похода без сигнала."
+            "value" : "Pro добавляет темную карту OpenHikes, в том числе с рельефом, и три туристических стиля карты, созданных для троп, а оба стиля Stadia сохраняют весь маршрут на телефон для похода без сигнала."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro; OpenHikes Koyu’yu ve parkurlar için tasarlanmış üç doğa harita biçemini ekler. Her iki Stadia biçemi de sinyal olmayan bir yürüyüş için bütün bir rotayı telefonunuza kaydeder."
+            "value" : "Pro; OpenHikes Koyu’yu, OpenHikes Koyu Arazi’yi ve parkurlar için tasarlanmış üç doğa harita biçemini ekler. Her iki Stadia biçemi de sinyal olmayan bir yürüyüş için bütün bir rotayı telefonunuza kaydeder."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pro додає темну карту OpenHikes і три туристичні стилі карти, створені для стежок, а обидва стилі Stadia зберігають увесь маршрут на телефоні для походу без сигналу."
+            "value" : "Pro додає темну карту OpenHikes, зокрема з рельєфом, і три туристичні стилі карти, створені для стежок, а обидва стилі Stadia зберігають увесь маршрут на телефоні для походу без сигналу."
           }
         }
       }
@@ -108858,6 +108947,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карта OpenHikes показує викачану країну навіть без сигналу. Викачування відбувається через Wi-Fi."
+          }
+        }
+      }
+    },
+    "The OpenHikes map in dark colors, with shaded hills and contour lines. Countries you download are drawn on it too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die OpenHikes-Karte in dunklen Farben, mit schattiertem Gelände und Höhenlinien. Heruntergeladene Länder werden auch auf ihr gezeichnet."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο χάρτης OpenHikes σε σκούρα χρώματα, με σκίαση αναγλύφου και ισοϋψείς καμπύλες. Οι χώρες που λαμβάνετε σχεδιάζονται και σε αυτόν."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El mapa de OpenHikes en colores oscuros, con relieve sombreado y curvas de nivel. Los países que descargues también se dibujan en él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carte OpenHikes en couleurs sombres, avec relief ombré et courbes de niveau. Les pays que vous téléchargez y sont dessinés aussi."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes karta u tamnim bojama, sa sjenčanim reljefom i izohipsama. Na njoj se prikazuju i zemlje koje preuzmete."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mappa OpenHikes in colori scuri, con rilievo ombreggiato e curve di livello. Anche i paesi che scarichi vengono disegnati su questa mappa."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De OpenHikes-kaart in donkere kleuren, met reliëfschaduw en hoogtelijnen. Landen die je downloadt, worden er ook op getekend."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa OpenHikes w ciemnych kolorach, z cieniowaną rzeźbą terenu i poziomicami. Pobrane kraje też są na niej rysowane."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O mapa do OpenHikes em cores escuras, com sombreado de relevo e curvas de nível. Os países que você baixar também são desenhados nele."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O mapa do OpenHikes em cores escuras, com sombreado de relevo e curvas de nível. Os países que descarregar também são desenhados nele."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harta OpenHikes în culori închise, cu relief umbrit și curbe de nivel. Țările pe care le descărcați sunt desenate și pe ea."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта OpenHikes в темных цветах, с отмывкой рельефа и горизонталями. Загруженные страны рисуются и на ней."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koyu renklerde, gölgelendirilmiş arazi ve eş yükselti eğrileriyle OpenHikes haritası. İndirdiğiniz ülkeler de bunun üzerinde çizilir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Карта OpenHikes у темних кольорах, із відмивкою рельєфу й горизонталями. Викачані країни малюються й на ній."
           }
         }
       }

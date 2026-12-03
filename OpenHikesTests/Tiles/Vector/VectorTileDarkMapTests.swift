@@ -21,6 +21,10 @@ import UIKit
 struct VectorTileDarkMapTests {
     private static let light = TileProvider.openStreetMap.id
     private static let dark = TileProvider.openHikesDark.id
+    /// Every map drawn from the OpenHikes map's archive, by its provider's id.
+    private static let drawnMaps: Set = [
+        light, dark, TileProvider.openHikesTerrain.id, TileProvider.openHikesTerrainDark.id,
+    ]
     private let vectorHost = "vector.example.invalid"
     // swiftlint:disable force_unwrapping
     private let rasterURL = URL(string: "https://raster.example.invalid/14/8800/5700.png")!
@@ -61,7 +65,7 @@ struct VectorTileDarkMapTests {
     @Test("the catalog's two OpenHikes maps are drawn from the same archive, each in its own colors")
     func catalog() {
         #expect(TileProvider.openHikesDark.vectorSource == TileProvider.openStreetMap.vectorSource)
-        #expect(Set(TileProvider.vectorSources.keys) == [Self.light, Self.dark, TileProvider.openHikesTerrain.id])
+        #expect(Set(TileProvider.vectorSources.keys) == Self.drawnMaps)
         #expect(TileProvider.vectorPalette(forProviderID: Self.light) == .carto)
         #expect(TileProvider.vectorPalette(forProviderID: Self.dark) == .dark)
         #expect(TileProvider.vectorPalette(forProviderID: "stadia_outdoors") == .carto)

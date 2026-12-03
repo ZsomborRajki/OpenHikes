@@ -55,8 +55,9 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     /// The app is usable, and fully offline-capable, without ever paying:
     /// the OpenHikes map, openstreetmap.org's and Apple's carry no flag here.
     /// What the unlock buys is access to the commercial sources, whose own
-    /// plans the app pays for per tile served, and ``openHikesDark``, by the
-    /// owner's decision.
+    /// plans the app pays for per tile served, and the two dark OpenHikes
+    /// maps, ``openHikesDark`` and ``openHikesTerrainDark``, by the owner's
+    /// decision.
     let requiresPaidAccess: Bool
     /// `Secrets.plist` key holding this provider's API key, for providers that need one. `nil` if keyless.
     let apiKeyPlistKey: String?
@@ -79,8 +80,8 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     /// The colors a provider with a ``vectorSource`` is drawn in:
     /// OpenStreetMap Carto's own, or another map's. Two providers can share
     /// an archive, and the downloaded countries with it, and differ only
-    /// here: the data is fetched and kept once, and each draws its own
-    /// pictures of it under its own id.
+    /// here or in their ``relief``: the data is fetched and kept once, and
+    /// each draws its own pictures of it under its own id.
     var vectorPalette: VectorTilePalette = .carto
     /// How a provider with a ``vectorSource`` draws the relief of its
     /// ground, from the elevation squares (`ReliefSquares`), or `nil` for a
@@ -320,6 +321,45 @@ nonisolated extension TileProvider {
         relief: .light
     )
 
+    /// OpenHikes Terrain in dark colors: the dark map's drawing
+    /// (``VectorTilePalette/dark``) with the relief of its ground lit for a
+    /// dark page (``VectorTileRelief/Style/dark``), its light and shadow
+    /// and its lines of equal height worked out on the device as
+    /// ``openHikesTerrain``'s are. Fourth in the list, beside the map it is
+    /// the night's half of.
+    ///
+    /// Behind OpenHikes Pro, by the owner's decision, as ``openHikesDark``
+    /// is: it is that map and more, so free it would be the way round the
+    /// other's lock. Nobody bills for its tiles or its heights, a country
+    /// downloaded for nothing is drawn on it for a subscriber, and it
+    /// needs no key.
+    ///
+    /// An id of its own, and no raster tiles behind it, for the reasons
+    /// ``openHikesDark`` has both. Its palette is that map's, so on level
+    /// ground the two draw one picture, each under its own keys.
+    static let openHikesTerrainDark = TileProvider(
+        id: "osm_terrain_dark",
+        name: String(
+            localized: "OpenHikes Terrain Dark",
+            comment: "The name of a map style on Map Modes: OpenHikes Terrain, drawn in dark colors"
+        ),
+        summary: String(localized: """
+            The OpenHikes map in dark colors, with shaded hills and contour lines. Countries you \
+            download are drawn on it too.
+            """),
+        urlTemplate: "https://tiles.openhikes.app/terrain-dark/{z}/{x}/{y}.png",
+        maximumZ: osmMaximumZ,
+        attribution: TileAttribution([.openStreetMap, .esaWorldCover, .copernicus]),
+        supportsBulkDownload: false,
+        durableQuota: nil,
+        requiresPaidAccess: true,
+        apiKeyPlistKey: nil,
+        systemStyle: nil,
+        vectorSource: .openHikesPlanet,
+        vectorPalette: .dark,
+        relief: .dark
+    )
+
     /// MapKit's own base map: no raster tiles, and therefore no tile pipeline.
     ///
     /// Ahead of the commercial maps rather than last because it is the
@@ -459,8 +499,8 @@ nonisolated extension TileProvider {
 
     /// All selectable providers, in display order.
     static let all: [TileProvider] = [
-        openStreetMap, openHikesDark, openHikesTerrain, appleMaps, appleSatellite, openStreetMapRaster,
-        stadiaOutdoors, stamenTerrain, thunderforestOutdoors,
+        openStreetMap, openHikesDark, openHikesTerrain, openHikesTerrainDark, appleMaps, appleSatellite,
+        openStreetMapRaster, stadiaOutdoors, stamenTerrain, thunderforestOutdoors,
     ]
 
     /// The entries that actually fetch raster tiles — ``all`` minus both

@@ -19,17 +19,21 @@ nonisolated struct VectorTileRelief: Sendable {
     /// How a map draws its relief. A provider names one
     /// (``TileProvider/relief``), and a map with none draws no relief.
     enum Style: Sendable, Hashable {
+        /// A dark map's: OpenHikes Terrain Dark's, lit for a dark page.
+        case dark
         /// A light map's: OpenHikes Terrain's.
         case light
 
         var shading: ReliefShading.Look {
             switch self {
+            case .dark: .dark
             case .light: .light
             }
         }
 
         var contours: ReliefContours.Look? {
             switch self {
+            case .dark: .dark
             case .light: .light
             }
         }

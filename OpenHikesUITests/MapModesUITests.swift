@@ -115,8 +115,8 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
-    /// OpenHikes Terrain is the third card, between the dark map and
-    /// Apple's, and free: choosing it opens no paywall, the summary is its
+    /// OpenHikes Terrain is the third card, after the dark map and ahead
+    /// of Apple's, and free: choosing it opens no paywall, the summary is its
     /// own, and the map behind credits the heights its relief is shaded
     /// from beside OpenStreetMap.
     ///

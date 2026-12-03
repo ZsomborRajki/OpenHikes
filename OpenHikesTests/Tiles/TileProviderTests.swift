@@ -36,7 +36,7 @@ struct TileProviderTests {
         #expect(raster.attribution.credits == [.openStreetMap])
         #expect(TileCache.providerID(forDiskName: "osm_raster_14_1_2_2x") == raster.id)
         #expect(TileCache.providerID(forDiskName: "osm_14_1_2_2x") == TileProvider.openStreetMap.id)
-        #expect(TileProvider.all.firstIndex(of: raster) == 5, "after Apple's maps, before the commercial ones")
+        #expect(TileProvider.all.firstIndex(of: raster) == 6, "after Apple's maps, before the commercial ones")
     }
 
     /// Every entry has to carry its attribution — it's displayed wherever the
@@ -89,18 +89,19 @@ struct TileProviderTests {
         }
     }
 
-    /// The commercial sources are paid, and so is OpenHikes Dark, by the
-    /// owner's decision. The maps that cost nothing to serve must never
-    /// become paid. OpenStreetMap in particular: gating it would put a paid
-    /// feature on donated infrastructure, which its usage policy exists to
-    /// prevent.
-    @Test("only the commercial sources and the dark map are gated")
+    /// The commercial sources are paid, and so are the two dark OpenHikes
+    /// maps, by the owner's decision. The other maps that cost nothing to
+    /// serve must never become paid. OpenStreetMap in particular: gating it
+    /// would put a paid feature on donated infrastructure, which its usage
+    /// policy exists to prevent.
+    @Test("only the commercial sources and the two dark maps are gated")
     func paidSources() {
         #expect(!TileProvider.openStreetMap.requiresPaidAccess)
         #expect(!TileProvider.openStreetMapRaster.requiresPaidAccess)
         #expect(!TileProvider.appleMaps.requiresPaidAccess)
         #expect(!TileProvider.appleSatellite.requiresPaidAccess)
-        #expect(TileProvider.openHikesDark.requiresPaidAccess)
+        #expect(!TileProvider.openHikesTerrain.requiresPaidAccess)
+        #expect(TileProvider.openHikesDark.requiresPaidAccess && TileProvider.openHikesTerrainDark.requiresPaidAccess)
         #expect(TileProvider.stadiaOutdoors.requiresPaidAccess)
         #expect(TileProvider.stamenTerrain.requiresPaidAccess)
         #expect(TileProvider.thunderforestOutdoors.requiresPaidAccess)
@@ -281,13 +282,13 @@ struct TileProviderTests {
     /// The satellite map sits beside it as the other free Apple map, and a
     /// build from before it existed reads its id as the default, which is a
     /// working map rather than a blank one.
-    @Test("the system base maps follow the three OpenHikes maps, under stable ids")
+    @Test("the system base maps follow the four OpenHikes maps, under stable ids")
     func systemBaseMapPlacement() {
         #expect(TileProvider.appleMaps.id == "apple_maps")
         #expect(TileProvider.appleSatellite.id == "apple_satellite")
-        #expect(TileProvider.all.count >= 5)
-        #expect(TileProvider.all[3].id == TileProvider.appleMaps.id)
-        #expect(TileProvider.all[4].id == TileProvider.appleSatellite.id)
+        #expect(TileProvider.all.count >= 6)
+        #expect(TileProvider.all[4].id == TileProvider.appleMaps.id)
+        #expect(TileProvider.all[5].id == TileProvider.appleSatellite.id)
         #expect(TileProvider.all.first?.id == TileProvider.default.id)
         #expect(TileProvider.provider(id: "apple_satellite") == .appleSatellite)
     }

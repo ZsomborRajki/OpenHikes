@@ -2,11 +2,13 @@
 //  VectorTileDarkPalette.swift
 //  OpenHikes
 //
-//  OpenHikes Dark's colors: for each color OpenStreetMap Carto draws the
-//  light map in, the color the dark map draws the same thing in
+//  The dark maps' colors: for each color OpenStreetMap Carto draws the
+//  light map in, the color OpenHikes Dark draws the same thing in
 //  (``VectorTilePalette``). The left of each pair is Carto's, as the style
 //  and `VectorTilePoints.json` spell it, and is only ever a name here; the
-//  right is this map's own.
+//  right is this map's own. OpenHikes Terrain Dark is drawn in the same
+//  colors, with its relief over the ground (``ReliefShading/Look/dark``):
+//  where the ground is level the two maps are one picture.
 //
 //  What the colors are chosen by:
 //  - The ground is dark and nearly without color, and what grows on it
@@ -14,7 +16,11 @@
 //    greener than a field. Carto's lightest ground, the land itself, is the
 //    darkest here, so the pairs are no inversion.
 //  - Water is the one large thing lighter than the land, so a stream a
-//    pixel wide is still found in a wood.
+//    pixel wide is still found in a wood and in a meadow, and the sea is
+//    told from a beach by more than its hue. It is as light as it can be
+//    and leave a place's name 7:1 on it. Ice is darker than a lake, where
+//    Carto's is lighter, so the two stay apart and a path over a glacier
+//    is read as easily as one over rock.
 //  - A street is lighter than the ground it crosses and cased darker than
 //    it, where Carto's is white cased gray. The classed roads keep Carto's
 //    hues, a motorway's red through a secondary's yellow, dimmed.
@@ -26,6 +32,10 @@
 //    against the plate as a street's name keeps it against the ground.
 //  - A halo is the color of the dark ground, so a name is cut out of
 //    whatever it crosses as Carto's white halo cuts one out.
+//  - The lines of equal height on a map that draws its relief, and the
+//    heights written along them, are a pale brown where the light map's
+//    are a dark one, so a line is found on a slope in shadow and on one
+//    in the light.
 //
 //  A color Carto adds, or one of the few not listed, is drawn by rule
 //  (``VectorTileDarkening``), so nothing here has to be complete for the
@@ -34,7 +44,7 @@
 //
 
 nonisolated extension VectorTilePalette {
-    /// OpenHikes Dark's.
+    /// OpenHikes Dark's, and OpenHikes Terrain Dark's.
     static let dark = Self(
         name: "dark",
         isDark: true,
@@ -59,16 +69,16 @@ nonisolated enum VectorTileDarkPalette {
     /// The ground, the water and what stands on them.
     static let ground: [Pair] = [
         ("#F2EFE9", "#1C1E20"), // land
-        ("#AAD3DF", "#1E4866"), // water, the sea, a salt pond
+        ("#AAD3DF", "#215275"), // water, the sea, a salt pond
         ("#D9D0C9", "#383532"), // a building
         ("#C4B6AB", "#4E4A45"), // its outline
         ("#C8FACC", "#1F3B2C"), // a park
         ("#ADADAD", "#5A5D60"), // a dam
         ("#ADD19E", "#1B3423"), // forest, wood
-        ("#CDEBB0", "#283F24"), // grass, meadow, and a line cut through a forest
+        ("#CDEBB0", "#2C4328"), // grass, meadow, and a line cut through a forest
         ("#EEF0D5", "#24261D"), // farmland
         ("#C8D7AB", "#2A3823"), // scrub
-        ("#DDECEC", "#3E5057"), // a glacier
+        ("#DDECEC", "#35444A"), // a glacier
         ("#EEE5DC", "#2C2927"), // bare rock, scree
         ("#E0DFDF", "#27282A"), // residential, built-up land
         ("#D6D99F", "#353720"), // heath
@@ -127,13 +137,14 @@ nonisolated enum VectorTileDarkPalette {
         ("#82643A", "#B38D58"), // aboriginal lands' border
         ("#90C17B", "#3F6E3B"), // a tree's crown
         ("#6B8D5E", "#5E8D54"), // its trunk
-        ("#6666FF", "#7F89FF"), // a ferry
+        ("#6666FF", "#8A93FF"), // a ferry
         ("#FA8072", "#F28470"), // a footpath, steps
         ("#0000FF", "#7089FF"), // a cycleway
         ("#9999FF", "#4C5194"), // a closed one
         ("#AADDAA", "#3B5C3D"), // a closed bridleway
         ("#996600", "#C99E4C"), // a track
         ("#E2C5BB", "#6E5C54"), // a closed one
+        ("#8C6A4A", "#B89B7C"), // a line of equal height, on a map that draws its relief
     ]
 
     /// The points' icons, and their names, which Carto writes in the icon's
@@ -200,7 +211,7 @@ nonisolated enum VectorTileDarkPalette {
         ("#666666", "#A6A9AD"), // a neighborhood, a house number, a lift
         ("#999999", "#8C8F93"), // a ridge
         ("#9D6C9D", "#CC9FCC"), // a country, a region
-        ("#4D80B3", "#82B5E8"), // water
+        ("#4D80B3", "#8FBDEB"), // water
         ("#008000", "#62BE68"), // a protected area
         ("#82643A", "#C59D66"), // aboriginal lands
         ("#620728", "#FFE6EC"), // a motorway's number
@@ -220,13 +231,14 @@ nonisolated enum VectorTileDarkPalette {
         ("#000080", "#A1B2FF"), // a cycleway's
         ("#664400", "#E2B868"), // a track's
         ("#003400", "#82D68C"), // a bridleway's
+        ("#735237", "#D9BE9E"), // the height written along a line of equal height
     ]
 
     /// The colors of the pictures an area is filled with, each a little
     /// lighter than the ground it lies on, as Carto's are a little darker.
     static let patterns: [Pair] = [
         ("#F2EFE9", "#1C1E20"), // the paths between allotments: the land
-        ("#AAD3DF", "#1E4866"), // water that is not always there
+        ("#AAD3DF", "#215275"), // water that is not always there
         ("#6B8D5E", "#58935F"), // a wood's leaves
         ("#759E6C", "#41703C"), // an orchard's trees, a vineyard's rows
         ("#0E5500", "#4F9B46"), // a plant nursery

@@ -13,9 +13,10 @@
 //  has no right to push a paying feature onto. The free map is not a crippled
 //  version of the paid one; it is the one that costs nothing to serve.
 //
-//  OpenHikes Dark is the one thing here nobody bills for: the free map in
-//  dark colors, behind Pro by the owner's decision. So the copy says the
-//  *commercial* maps are billed per view, never that every paid one is.
+//  OpenHikes Dark and OpenHikes Terrain Dark are the two things here nobody
+//  bills for: the free map in dark colors, without its relief and with it,
+//  behind Pro by the owner's decision. So the copy says the *commercial*
+//  maps are billed per view, never that every paid one is.
 //
 //  **Everything listed here has to be something the subscription actually
 //  unlocks, and everything it unlocks has to be listed here.** That is not a
@@ -80,6 +81,14 @@ struct MapPaywallView: View {
             "moon.fill",
             "OpenHikes Dark",
             "The OpenHikes map in dark colors. Countries you download are drawn on it too."
+        ),
+        (
+            "moon.stars.fill",
+            "OpenHikes Terrain Dark",
+            """
+                The OpenHikes map in dark colors, with shaded hills and contour lines. Countries you \
+                download are drawn on it too.
+                """
         ),
         (
             "mountain.2.fill",
@@ -199,18 +208,19 @@ struct MapPaywallView: View {
             Text("Read the ground you hike on")
                 .font(.title2.weight(.semibold))
             // Named rather than collapsed into "them", which is what this
-            // used to say. Four styles are unlocked and only Stadia's two may
+            // used to say. Five styles are unlocked and only Stadia's two may
             // be downloaded ahead of a walk: `TileProvider.stadiaOutdoors` and
             // `stamenTerrain` set `supportsBulkDownload`, and Thunderforest
             // does not, because their licence reserves pre-caching for a plan
             // this app is not on. A header promising that Pro "saves them to
             // your phone" sold the wrong half of the subscription to anybody
-            // who bought it for Thunderforest. OpenHikes Dark is offline where
-            // a downloaded country is, as the free map is, and its row says so.
+            // who bought it for Thunderforest. The two dark OpenHikes maps are
+            // offline where a downloaded country is, as the free map is, and
+            // their rows say so.
             Text(
                 """
-                    Pro adds OpenHikes Dark and three outdoor map styles built for trails, and both \
-                    Stadia styles save a whole route to your phone for a hike with no signal.
+                    Pro adds OpenHikes Dark, OpenHikes Terrain Dark and three outdoor map styles built for \
+                    trails, and both Stadia styles save a whole route to your phone for a hike with no signal.
                     """
             )
             .font(.subheadline)
