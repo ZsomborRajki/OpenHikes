@@ -90,7 +90,10 @@ struct ReliefContoursTests {
         let heights = ReliefFixture.heights { _, row in 1000 - Float(row) * 7 }
         let lines = ReliefContours.lines(of: heights, every: 35, indexEvery: 1000)
         let rows = Self.runs(of: lines.plain).map { $0.points[0].y }.sorted()
-        #expect(Self.agree(Array(rows.prefix(3)), [20.0 / 7, 55.0 / 7, 90.0 / 7]))
+        // Typed apart from the `#expect`: inferred as `[CGFloat]` inside it,
+        // the three quotients ran Swift 6.4.2's type checker out of time.
+        let expected: [CGFloat] = [20.0 / 7, 55.0 / 7, 90.0 / 7]
+        #expect(Self.agree(Array(rows.prefix(3)), expected))
     }
 
     @Test("round a summit a line closes on itself")
