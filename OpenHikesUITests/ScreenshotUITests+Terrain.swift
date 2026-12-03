@@ -2,8 +2,8 @@
 //  ScreenshotUITests+Terrain.swift
 //  OpenHikesUITests
 //
-//  App Store frame 06, the walk on a tilted map with the mountains risen under
-//  it, in a file of its own for the reason frames 08 and 09 have one:
+//  App Store frame 01, the hero: the walk on a tilted map with the mountains
+//  risen under it. In a file of its own for the reason most frames have one:
 //  `ScreenshotUITests.swift` is at the length the linter allows, and an
 //  extension keeps it inside the one suite `Scripts/screenshots.sh` runs.
 //
@@ -53,30 +53,31 @@ extension ScreenshotUITests {
     private static let farEdgeMargin: CGFloat = 16
     private static let farEdgePasses = 4
 
-    /// The walk on Thunderforest Outdoors, tilted: the Watzmann's flank and
-    /// the lake's trench risen under the tiles, the line and the photographs.
+    /// The hero: the walk on OpenHikes Terrain, tilted. The Watzmann's flank
+    /// and the lake's trench risen under the map, its own light and shadow
+    /// on their slopes, the line coloured by its steepness, the photographs
+    /// standing where they were taken and one of them open.
     ///
-    /// Every other frame looks straight down. This is the one that shows the
-    /// map can be tilted, and that a raster map lies over the terrain when it
-    /// is — see `MapCoordinator+TerrainUnderTiles.swift` — with the *2D*
-    /// button that lays it flat again standing over the location button. It
-    /// took the place of the hero's composition on Stadia Outdoors, which
-    /// said only that a map can be chosen.
+    /// The first frame of the set, and so the one a search result is judged
+    /// by. It took the place of the same walk seen from straight above, on
+    /// the flat OpenHikes map: a picture every hiking app's listing leads
+    /// with, where this one is a map nobody else draws. Every other frame
+    /// looks straight down, so it is also the one that shows the map can be
+    /// tilted, with the *2D* button that lays it flat again standing over
+    /// the location button.
     ///
-    /// Thunderforest Outdoors has to be selected first: `--ui-test-entitled`
-    /// grants the Pro entitlement and selects nothing. Its contours are what
-    /// the relief reads by once it is tilted.
+    /// OpenHikes Terrain is free, so nothing in the frame is bought. It was
+    /// shot on Thunderforest Outdoors, a Pro map with a key of its own,
+    /// while MapKit lit nothing on the terrain it drapes a tile over and no
+    /// map of ours drew its own relief.
     @MainActor
     func testCapturesTheTrailInThreeDimensions() throws {
-        let app = launchApp(arguments: [
-            "--ui-test-expanded-sheet",
+        let app = launchApp(arguments: Self.arguments(for: .terrain, [
             "--ui-test-import-gpx=\(Self.routeFixture)",
-            "--ui-test-entitled",
             "--ui-test-weather",
             Self.routeHueArgument,
-            Self.tileServerArgument,
-        ])
-        selectMap("thunderforest_outdoors", in: app)
+        ]))
+        showMap(of: .terrain, in: app)
         openHikeDetail(in: app, titled: Self.routeTitle)
         try importDiscoveredPhotos(in: app, selecting: Self.pinnedPhotoIndexes)
         showWholeRouteOnTheMap(in: app)
@@ -118,7 +119,7 @@ extension ScreenshotUITests {
     /// The *2D* button is what says the app took the tilt for one: it is up
     /// exactly while the terrain is under the tiles.
     @MainActor
-    private func tiltMap(in app: XCUIApplication) {
+    func tiltMap(in app: XCUIApplication) {
         let area = openMapArea(in: app)
         let display = screenshotDisplay(in: app)
         let reach = Double(area.height * Self.tiltReach)
@@ -157,7 +158,7 @@ extension ScreenshotUITests {
     /// down the screen as it does: on an iPad held upright, where the route
     /// was fitted to the map's full height, off the bottom of it.
     @MainActor
-    private func recenterPhotoPins(in app: XCUIApplication) {
+    func recenterPhotoPins(in app: XCUIApplication) {
         let area = openMapArea(in: app)
         guard let pins = Self.bounds(of: photoPins(in: app)) else { return }
         let offset = CGVector(dx: area.midX - pins.midX, dy: area.midY - pins.midY)
@@ -182,17 +183,17 @@ extension ScreenshotUITests {
     /// the ground short of it is, so each look waits for the map first, which
     /// is also the wait ``capture(as:of:)`` would otherwise make.
     @MainActor
-    private func drawMapBackFromItsFarEdge(in app: XCUIApplication) {
+    func drawMapBackFromItsFarEdge(in app: XCUIApplication) {
         let display = screenshotDisplay(in: app)
         let anchor = tiltedPanAnchor(in: openMapArea(in: app))
         for _ in 0..<Self.farEdgePasses {
-            settleScreenshotMapTiles(in: app)
+            settleScreenshotMapTiles(in: app, on: Frame.terrain.map)
             let depth = screenshotMapFarEdgeDepth(in: app, on: display)
             guard depth > 0 else { return }
             let landing = CGPoint(x: anchor.x, y: anchor.y - depth - Self.farEdgeMargin)
             panMap(mapElement(in: app), from: anchor, to: landing)
         }
-        settleScreenshotMapTiles(in: app)
+        settleScreenshotMapTiles(in: app, on: Frame.terrain.map)
         XCTAssertEqual(
             screenshotMapFarEdgeDepth(in: app, on: display),
             0,

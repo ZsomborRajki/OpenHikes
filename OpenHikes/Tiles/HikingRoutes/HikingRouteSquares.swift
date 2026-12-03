@@ -168,9 +168,10 @@ nonisolated final class HikingRouteSquares: Sendable {
 
     /// The squares for this launch, read from the tile server, or `nil` for a
     /// launch under test, UI tests included: no suite reaches the tile server
-    /// (see ``SquareArchiveServer``).
+    /// (see ``SquareArchiveServer``), unless it is the App Store frame the
+    /// layer is shown in (``AppLaunchEnvironment/asksHikingRoutes``).
     static func forThisLaunch() -> HikingRouteSquares? {
-        guard !AppLaunchEnvironment.isRunningTests else { return nil }
+        guard !AppLaunchEnvironment.isRunningTests || AppLaunchEnvironment.asksHikingRoutes else { return nil }
         // A square is asked for because the map is drawing its ground, so it
         // is refused where a tile somebody is looking at would be.
         let tilesMayBeFetched: @Sendable () -> Bool = {

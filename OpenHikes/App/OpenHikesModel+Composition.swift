@@ -125,6 +125,10 @@ extension OpenHikesModel {
             // called it. The feature was unreachable from automation by
             // composition rather than by policy.
             communityTransport: parts.communityTransport,
+            // `nil` out of this too, for every launch but the App Store
+            // frame the layer is shown in: see
+            // ``HikingRouteSquares/forThisLaunch()``.
+            hikingRouteSquares: HikingRouteSquares.forThisLaunch(),
             selectedLine: parts.selectedLine,
             defaults: uiTestingDefaults
         )

@@ -299,10 +299,6 @@ cat > "$stub_bin/xcodebuild" <<'STUB'
 printf 'xcodebuild %s\n' "$*" >> "$STUB_CALL_LOG"
 printf '%s\n' "${STUB_XCODEBUILD_OUTPUT:-Test Suite 'All tests' passed at 2026-08-30 12:00:00.000.}"
 if [[ "${1:-}" == test-without-building ]]; then
-    if [[ -n "${TEST_RUNNER_OPENHIKES_SCREENSHOT_LOCALE:-}" ]]; then
-        printf 'screenshot locale %s\n' "$TEST_RUNNER_OPENHIKES_SCREENSHOT_LOCALE" >> "$STUB_CALL_LOG"
-        printf 'screenshot strings %s\n' "${TEST_RUNNER_OPENHIKES_SCREENSHOT_STRINGS:-}" >> "$STUB_CALL_LOG"
-    fi
     if [[ -n "${STUB_SCREENSHOT_RESULTS:-}" ]]; then
         while [[ $# -gt 0 ]]; do
             if [[ "$1" == -resultBundlePath ]]; then mkdir -p "$2"; break; fi
@@ -3154,7 +3150,7 @@ if expect_status 1 \
 fi
 
 run_script "screenshots shoots map frames without location, and retries only what did not come out" \
-    "$screenshots" --frame 7 --frame 3 --no-photos --device "$pro_udid" \
+    "$screenshots" --frame 5 --frame 3 --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
 reset_at="$(call_line "simctl privacy $pro_udid reset location")"
 plain_at="$(call_line "testCapturesChoosingTheMap")"
@@ -3162,7 +3158,7 @@ grant_at="$(call_line "simctl privacy $pro_udid grant location-always")"
 located_at="$(call_line "testCapturesNearbyTrails")"
 runs="$(printf '%s\n' "$calls" | grep -c "xcodebuild test-without-building" || true)"
 if expect_status 1 \
-    && expect_contains "$output" "not shot: 07 03 — retrying those once" "the output" \
+    && expect_contains "$output" "not shot: 05 03 — retrying those once" "the output" \
     && expect_contains "$calls" "simctl ui $pro_udid appearance dark" "the recorded calls"; then
     if (( reset_at > 0 && reset_at < plain_at && plain_at < grant_at && grant_at < located_at )) \
         && [[ "$runs" == 4 ]]; then
@@ -3206,7 +3202,7 @@ printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max"}
 export STUB_DEVICES="$screens_prepared"
 
 run_script "screenshots uses an acquired pool device without erasing it" \
-    "$screenshots" --frame 7 --no-photos --no-retry --prepared-device "$pro_udid" \
+    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1 \
     && expect_contains "$calls" "simctl bootstatus $pro_udid -b" "the recorded calls" \
@@ -3224,25 +3220,24 @@ if expect_status 2 \
     && expect_contains "$output" "is not a device in the" "the error" \
     && expect_absent "$calls" "simctl bootstatus" "the recorded calls"; then pass; fi
 
-screens_german="$screens_dd/Build/Products/Debug-iphonesimulator/OpenHikes.app/de.lproj"
-mkdir -p "$screens_german"
-printf '{"Zoom":"Test translation"}' > "$screens_german/Localizable.strings"
-/usr/bin/plutil -convert binary1 "$screens_german/Localizable.strings"
-run_script "screenshots pins German and forwards the built app's translations to its runner" \
-    "$screenshots" --frame 7 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --locale de_DE --derived-data "$screens_dd" --output "$work/screens-out"
+# One English set serves the listing in every language, so the locale is
+# pinned rather than asked for: the simulator's region would otherwise decide
+# how every figure in a frame is written.
+run_script "screenshots pins the simulator and the runner to English" \
+    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
+    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1 \
-    && expect_contains "$calls" "AppleLocale -string de_DE" "the recorded calls" \
-    && expect_contains "$calls" "AppleLanguages -array de-DE" "the recorded calls" \
-    && expect_contains "$calls" "-testLanguage de -testRegion DE" "the recorded calls" \
-    && expect_contains "$calls" "screenshot locale de_DE" "the runner environment" \
-    && expect_contains "$calls" '"Zoom":"Test translation"' "the runner translations"; then pass; fi
+    && expect_contains "$calls" "AppleLocale -string en_IE" "the recorded calls" \
+    && expect_contains "$calls" "AppleLanguages -array en-IE" "the recorded calls" \
+    && expect_contains "$calls" "-testLanguage en -testRegion IE" "the recorded calls"; then pass; fi
 
-run_script "a language-only screenshot locale does not invent a region" \
-    "$screenshots" --frame 7 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --locale en --derived-data "$screens_dd" --output "$work/screens-out"
-if expect_status 1 && expect_contains "$calls" "-testLanguage en" "the recorded calls" \
-    && expect_absent "$calls" "-testRegion" "the recorded calls"; then pass; fi
+run_script "screenshots takes no other locale" \
+    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
+    --pool-owner screenshot-tests --locale de_DE --derived-data "$screens_dd" --output "$work/screens-out"
+if expect_status 2 \
+    && expect_contains "$output" "Unknown option: --locale" "the error" \
+    && expect_absent "$calls" "simctl" "the recorded calls" \
+    && expect_absent "$calls" "xcodebuild" "the recorded calls"; then pass; fi
 
 run_script "screenshots refuses another owner's prepared device" \
     "$screenshots" --prepared-device "$pro_udid" --pool-owner another-session
@@ -3261,7 +3256,7 @@ if expect_status 2 \
 printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"}' \
     > "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid/device.plist"
 run_script "screenshots takes a pool iPad, whose type identifier is not its name" \
-    "$screenshots" --frame 7 --no-photos --no-retry --prepared-device "$pro_udid" \
+    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --device-type 'iPad Pro 13-inch (M5)' --pool-owner screenshot-tests \
     --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1 \
@@ -3311,7 +3306,7 @@ if expect_status 2 \
 fi
 
 run_script "screenshots selects a repeated frame only once" \
-    "$screenshots" --frame 7 --frame 07 --no-photos --no-retry --prepared-device "$pro_udid" \
+    "$screenshots" --frame 5 --frame 05 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
 selections="$(printf '%s\n' "$calls" | grep -o 'only-testing:OpenHikesUITests/ScreenshotUITests/testCapturesChoosingTheMap' \
     | wc -l | tr -d ' ')"
@@ -3321,7 +3316,7 @@ fi
 
 STUB_XCODEBUILD_TEST_STATUS=65 \
     run_script "screenshots rejects a failed process even when its summary says passed" \
-    "$screenshots" --frame 7 --no-photos --no-retry --prepared-device "$pro_udid" \
+    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1 \
     && expect_contains "$output" "failed (xcodebuild 65, log 0)" "the error" \
@@ -3457,7 +3452,7 @@ fi
 # one looked wrong in the App Store's gallery. See *The iPad* at the top of
 # Scripts/lib/screenshots.sh.
 run_script "screenshots shoots an iPad upright, into a set named for the device alone" \
-    "$screenshots" --frame 7 --no-photos --no-retry --device "$pro_udid" \
+    "$screenshots" --frame 5 --no-photos --no-retry --device "$pro_udid" \
     --device-type 'iPad Pro 13-inch (M5)' --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1 \
     && expect_contains "$calls" "xcodebuild test-without-building" "the recorded calls" \
@@ -3470,7 +3465,7 @@ fi
 # what a phone looks like to Scripts/duo-pose.sh — and a Duo that cannot be
 # opened must stop the run before a set is shot on the wrong display.
 run_script "screenshots stops before building when the device cannot be opened" \
-    "$screenshots" --frame 7 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
+    "$screenshots" --frame 5 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1 \
     && expect_contains "$output" "it is not an iPhone Duo" "the output" \
@@ -3634,7 +3629,7 @@ fi
 # builds, rather than a landscape set coming out upright.
 STUB_DISPLAYS="$work/displays-open.json" \
     run_script "screenshots opens the Duo on its side, and stops when it does not turn" \
-    "$screenshots" --frame 7 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
+    "$screenshots" --frame 5 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1 \
     && expect_contains "$output" "The inner display did not turn to landscape" "the output" \
@@ -3646,7 +3641,7 @@ fi
 # so, and before a device is erased or anything is built.
 OPENHIKES_HINGE="$work/no-hinge" \
     run_script "screenshots skips the Duo's set without hinge, before touching a device" \
-    "$screenshots" --frame 7 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
+    "$screenshots" --frame 5 --device-type "iPhone Duo" --no-photos --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 0 \
     && expect_contains "$output" "skipped, the open iPhone Duo needs hinge: hinge is not installed" \
@@ -3999,7 +3994,7 @@ cat > "$screens_attachments/manifest.json" <<'EOF'
   {"testIdentifier":"ScreenshotUITests/testCapturesNearbyTrails()","attachments":[
     {"exportedFileName":"passed.png","suggestedHumanReadableName":"03-nearby-trails_0_uuid.png"}]},
   {"testIdentifier":"ScreenshotUITests/testCapturesRecordingAHike()","attachments":[
-    {"exportedFileName":"failed.png","suggestedHumanReadableName":"05-recording-a-hike_0_uuid.png"}]}
+    {"exportedFileName":"failed.png","suggestedHumanReadableName":"02-recording-a-hike_0_uuid.png"}]}
 ]
 EOF
 cat > "$work/screens-results.json" <<'EOF'
@@ -4011,18 +4006,18 @@ EOF
 STUB_DEVICES="$screens_prepared" STUB_SCREENSHOT_RESULTS="$work/screens-results.json" \
 STUB_SCREENSHOT_ATTACHMENTS="$screens_attachments" STUB_XCODEBUILD_TEST_STATUS=65 \
     run_script "screenshots keeps passing frames from a failing group and retries only the failed frame" \
-    "$screenshots" --frame 3 --frame 5 --no-photos --prepared-device "$pro_udid" \
+    "$screenshots" --frame 3 --frame 2 --no-photos --prepared-device "$pro_udid" \
     --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
 passed_selections="$(printf '%s\n' "$calls" | grep -o 'only-testing:OpenHikesUITests/ScreenshotUITests/testCapturesNearbyTrails' \
     | wc -l | tr -d ' ')"
 failed_selections="$(printf '%s\n' "$calls" | grep -o 'only-testing:OpenHikesUITests/ScreenshotUITests/testCapturesRecordingAHike' \
     | wc -l | tr -d ' ')"
 if expect_status 1 \
-    && expect_contains "$output" "FAILED — not shot: 05" "the output" \
+    && expect_contains "$output" "FAILED — not shot: 02" "the output" \
     && expect_absent "$output" "not shot: 03" "the output"; then
     if [[ "$passed_selections" == 1 && "$failed_selections" == 2 \
         && -f "$work/screens-out/iphone_18_pro_max_en_ie_${screenshot_test_date}/03-nearby-trails.png" \
-        && ! -f "$work/screens-out/iphone_18_pro_max_en_ie_${screenshot_test_date}/05-recording-a-hike.png" ]]; then
+        && ! -f "$work/screens-out/iphone_18_pro_max_en_ie_${screenshot_test_date}/02-recording-a-hike.png" ]]; then
         pass
     else
         fail "expected one passing-frame selection and two failed-frame selections; got $passed_selections/$failed_selections" \
@@ -4076,44 +4071,44 @@ mkdir -p "$screens_output/old-set"
 screens_output="$(cd "$screens_output" && pwd -P)"
 touch "$screens_output/summary.png" "$screens_output/old-set/old.png"
 run_script "screenshot path planning preserves unrelated files and creates no capture directory" \
-    bash -c 'source "$1"; repository_root="$2"; screenshot_output_directory "$3" "iPhone Duo" de_DE' _ \
+    bash -c 'source "$1"; repository_root="$2"; screenshot_output_directory "$3" "iPhone Duo" en_IE' _ \
     "$repository_root/Scripts/lib/screenshot-output.sh" "$repository_root" "$screens_output"
-german_set="$screens_output/iphone_duo_de_de_${screenshot_test_date}"
+duo_set="$screens_output/iphone_duo_en_ie_${screenshot_test_date}"
 if expect_status 0; then
-    if [[ "$output" == "$german_set" && ! -e "$output" \
+    if [[ "$output" == "$duo_set" && ! -e "$output" \
         && -f "$screens_output/summary.png" && -f "$screens_output/old-set/old.png" ]]; then pass
     else fail "path planning changed existing output" "$output"; fi
 fi
-mkdir -p "$german_set"
-touch "$german_set/01-current.png" "$german_set/02-current.png" \
-    "$german_set/03-stale.png" "$german_set/notes.txt"
+mkdir -p "$duo_set"
+touch "$duo_set/01-current.png" "$duo_set/02-current.png" \
+    "$duo_set/03-stale.png" "$duo_set/notes.txt"
 run_script "targeted screenshot preparation replaces its frame and keeps the rest of the batch" \
     bash -c 'source "$1"; screenshot_prepare_output "$2" "$3" false 03' _ \
-    "$repository_root/Scripts/lib/screenshot-output.sh" "$screens_output" "$german_set"
+    "$repository_root/Scripts/lib/screenshot-output.sh" "$screens_output" "$duo_set"
 if expect_status 0; then
-    if [[ -f "$german_set/01-current.png" && -f "$german_set/02-current.png" \
-        && -f "$german_set/notes.txt" && ! -e "$german_set/03-stale.png" ]]; then pass
+    if [[ -f "$duo_set/01-current.png" && -f "$duo_set/02-current.png" \
+        && -f "$duo_set/notes.txt" && ! -e "$duo_set/03-stale.png" ]]; then pass
     else fail "targeted preparation changed other frames or personal files"; fi
 fi
-run_script "screenshot paths keep English and German in different directories" \
-    bash -c 'source "$1"; repository_root="$2"; screenshot_output_directory "$3" "iPhone Duo" en_IE' _ \
+run_script "screenshot paths keep each device's set in its own directory" \
+    bash -c 'source "$1"; repository_root="$2"; screenshot_output_directory "$3" "iPhone 18 Pro Max" en_IE' _ \
     "$repository_root/Scripts/lib/screenshot-output.sh" "$repository_root" "$screens_output"
 if expect_status 0; then
-    if [[ "$output" == "$screens_output/iphone_duo_en_ie_${screenshot_test_date}" \
-        && -f "$german_set/01-current.png" ]]; then pass
-    else fail "expected a separate English directory with the German frame preserved" "$output"; fi
+    if [[ "$output" == "$screens_output/iphone_18_pro_max_en_ie_${screenshot_test_date}" \
+        && -f "$duo_set/01-current.png" ]]; then pass
+    else fail "expected a separate directory for the phone with the Duo's frame preserved" "$output"; fi
 fi
 run_script "explicit screenshot cleanup removes marked sets and preserves unowned output" \
     bash -c 'source "$1"; screenshot_prepare_output "$2" "$2/iphone_en_ie_2026_10_28" true 01' _ \
     "$repository_root/Scripts/lib/screenshot-output.sh" "$screens_output"
 if expect_status 0; then
-    if [[ ! -e "$german_set" && -f "$screens_output/summary.png" \
+    if [[ ! -e "$duo_set" && -f "$screens_output/summary.png" \
         && -f "$screens_output/old-set/old.png" ]]; then pass
     else fail "explicit cleanup removed unowned output or left a marked set"; fi
 fi
 # Recreate an input for the following refusal checks.
-mkdir -p "$german_set"
-touch "$german_set/01-current.png"
+mkdir -p "$duo_set"
+touch "$duo_set/01-current.png"
 fake_checkout="$work/output-safety-checkout"
 mkdir -p "$fake_checkout/Screenshots/Photos"
 touch "$fake_checkout/keep" "$fake_checkout/Screenshots/Photos/keep.jpg"
@@ -4140,12 +4135,12 @@ if expect_status 0; then
     if [[ ! -e "$screens_output/missing" ]]; then pass
     else fail "planning created the output root"; fi
 fi
-ln -s "$german_set" "$work/capture-link"
+ln -s "$duo_set" "$work/capture-link"
 run_script "screenshot output refuses a symbolic link before cleaning it" \
     bash -c 'source "$1"; repository_root="$2"; screenshot_output_directory "$3" iPhone en_IE' _ \
     "$repository_root/Scripts/lib/screenshot-output.sh" "$repository_root" "$work/capture-link"
 if expect_status 2; then
-    if [[ -f "$german_set/01-current.png" ]]; then pass
+    if [[ -f "$duo_set/01-current.png" ]]; then pass
     else fail "a linked capture was cleaned"; fi
 fi
 

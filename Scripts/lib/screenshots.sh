@@ -78,7 +78,9 @@
 # set to Hungary, and "6.6 mi" on one set to the UK. All correct, and none of
 # them the set anybody uploads to an English listing. That makes the locale
 # part of what a screenshot run decides rather than inherits, exactly as
-# `Scripts/watch-screenshots.sh` already decided it.
+# `Scripts/watch-screenshots.sh` already decided it. Decides, and does not
+# ask: one English set serves the listing in every language, so there is no
+# option for another locale. See `screenshot_locale`.
 
 screenshots_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd "$screenshots_lib_dir/../.." && pwd)"
@@ -122,15 +124,15 @@ screenshot_default_device() {
 # its own while it is being debugged, which a full pass makes a wait of
 # several minutes for.
 readonly screenshot_frames=(
-    "01:testCapturesTrailWithPhotoPins"
-    "02:testCapturesPhotosAlongTheTrail"
+    "01:testCapturesTheTrailInThreeDimensions"
+    "02:testCapturesRecordingAHike"
     "03:testCapturesNearbyTrails"
     "04:testCapturesFollowingTheTrail"
-    "05:testCapturesRecordingAHike"
-    "06:testCapturesTheTrailInThreeDimensions"
-    "07:testCapturesChoosingTheMap"
-    "08:testCapturesDrawingATrail"
-    "09:testCapturesDownloadingACountry"
+    "05:testCapturesChoosingTheMap"
+    "06:testCapturesDrawingATrail"
+    "07:testCapturesDownloadingACountry"
+    "08:testCapturesPhotosAlongTheTrail"
+    "09:testCapturesTheWeather"
     "10:testCapturesSharingAHike"
 )
 
@@ -138,17 +140,29 @@ readonly screenshot_frames=(
 #
 # Only these. MapKit draws the location dot on every map once the app is
 # authorised, launch argument or not, so a lasting grant put a stale dot —
-# wherever frame 08 had last put the simulator — beside the trailhead of the
-# hero frame and on the map behind every other one. The frames used to get
-# away without that only because the prompt was answered *Allow Once*, which
-# lapses when the app quits. So the rest are shot first, with location reset
-# to never asked, and these after it is granted. Frame 04 is one of them
-# because a hiker on the trail is what it is of, and frame 09 because its list
-# of countries opens nearest the hiker.
-readonly screenshot_location_frames=" 03 04 05 08 09 "
+# wherever the last location frame had put the simulator — beside the
+# trailhead of the hero frame and on the map behind every other one. The
+# frames used to get away without that only because the prompt was answered
+# *Allow Once*, which lapses when the app quits. So the rest are shot first,
+# with location reset to never asked, and these after it is granted. Frame 02
+# is one of them because a recording walks on from where the hiker stands,
+# frame 04 because a hiker on the trail is what it is of, and frame 07 because
+# its list of countries opens nearest the hiker. The drawn trail, frame 06, is
+# not: it is planned from home, over a map opened on the Dolomites.
+readonly screenshot_location_frames=" 02 03 04 07 "
+
+# The locale every set is shot in. English and metric, without having to
+# force the units to disagree with the locale. That rules out the obvious
+# two: en_US is imperial, and en_GB prints road distances in miles — which
+# this app honours, so an en_GB frame reads "6.6 mi" beside a German place
+# name. en_IE is English, metric, and formats a date the way most of the world
+# reads one. The same locale and the same argument as
+# `Scripts/watch-screenshots.sh`, which is the point: one listing, one set of
+# conventions.
+readonly screenshot_locale="en_IE"
 
 # The frames that import the stamped photographs, and skip without them.
-readonly screenshot_library_frames=" 01 02 06 10 "
+readonly screenshot_library_frames=" 01 08 10 "
 
 # How long `simctl addmedia` gets for the whole stamped library. It took 31s
 # for eight photographs on a freshly erased device, and once — one photograph
@@ -168,10 +182,10 @@ readonly screenshot_store_sizes=(
 )
 
 # How long one frame may run before XCTest kills it and moves on. The slowest,
-# the routed walk, waits on Apple and Stadia and takes under a minute; a frame
-# still going after five minutes is stuck rather than slow, and an allowance is
-# what makes it fail with a spindump instead of holding the pass until someone
-# notices.
+# the recording, waits on a map with relief to draw after its zooms and takes
+# a minute and a half; a frame still going after five minutes is stuck rather
+# than slow, and an allowance is what makes it fail with a spindump instead of
+# holding the pass until someone notices.
 readonly frame_time_allowance_seconds=300
 
 screenshots_usage() {
@@ -204,9 +218,6 @@ Options:
                      (Scripts/duo-pose.sh). That needs hinge, and the set is
                      skipped on a machine without it.
   --derived-data <p> Build directory (default: DerivedData/Screenshots)
-  --locale <id>      Locale to pin the simulator to (default: en_IE). This is
-                     what decides "2.4 km" against "2,4 km" and "6.6 mi", so
-                     it is a property of the listing rather than of the Mac.
   --no-photos        Do not touch the photo library
   --no-retry         Do not re-run the frames that failed
   --keep             Leave the simulator booted afterwards
@@ -299,10 +310,9 @@ prepare_screenshot_device() {
     # launch, which is the one that reads them. No reboot is needed: an
     # app resolves `Locale.autoupdatingCurrent` at launch, and every frame
     # here is its own launch.
-    xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$locale_id"
+    xcrun simctl spawn "$udid" defaults write -g AppleLocale -string "$screenshot_locale"
     xcrun simctl spawn "$udid" defaults write -g AppleLanguages \
-        -array "${locale_id//_/-}"
-    export TEST_RUNNER_OPENHIKES_SCREENSHOT_LOCALE="$locale_id"
+        -array "${screenshot_locale//_/-}"
 
     xcrun simctl ui "$udid" appearance dark
 
@@ -359,14 +369,6 @@ install_app() {
     app="$(find "$derived_data/Build/Products" -maxdepth 2 -name OpenHikes.app -path '*-iphonesimulator/*' | head -1)"
     [[ -n "$app" ]] || { echo "No OpenHikes.app under $derived_data/Build/Products." >&2; exit 1; }
     xcrun simctl install "$udid" "$app"
-    # Read the shipping translations instead of keeping German UI wording in
-    # the tests too. The runner receives these; the app uses its own bundle.
-    local language="${locale_id%%[_-]*}"
-    export TEST_RUNNER_OPENHIKES_SCREENSHOT_STRINGS='{}'
-    if [[ -f "$app/$language.lproj/Localizable.strings" ]]; then
-        TEST_RUNNER_OPENHIKES_SCREENSHOT_STRINGS="$(/usr/bin/plutil -convert json -o - \
-            "$app/$language.lproj/Localizable.strings")"
-    fi
     if [[ "$TEST_RUNNER_OPENHIKES_STAMPED_LIBRARY" == 1 ]]; then
         xcrun simctl privacy "$udid" grant photos "$screenshot_bundle_id"
     fi
@@ -376,7 +378,8 @@ install_app() {
 # `screenshot_location_frames` for which, and why only those.
 #
 # Granted rather than prompted for. The location alert used to arrive on the
-# first tap of every location launch — frames 03, 05 and 08 — and a frame is a
+# first tap of every location launch — the nearby list, the recording and the
+# drawn trail, which then asked for it — and a frame is a
 # picture of the app, not of its permission prompt, so the prompt is taken out
 # of the run rather than answered by an interruption monitor mid-gesture.
 # Always rather than While Using, so starting a recording does not raise the
@@ -473,10 +476,8 @@ run_screenshot_group() {
     local attempt="$1"
     shift
     local frames=("$@") only_testing=() frame
-    local locale_options=(-testLanguage "${locale_id%%[_-]*}") region="${locale_id##*[_-]}"
-    if [[ "$locale_id" == *[_-]* && "$region" =~ ^([A-Za-z]{2}|[0-9]{3})$ ]]; then
-        locale_options+=(-testRegion "$region")
-    fi
+    # The runner in the set's language and region too, as the device is.
+    local locale_options=(-testLanguage "${screenshot_locale%%_*}" -testRegion "${screenshot_locale##*_}")
     for frame in "${frames[@]}"; do
         only_testing+=("-only-testing:$screenshot_suite/$(screenshot_test_for_frame "$frame")")
     done
@@ -568,15 +569,6 @@ screenshots_main() {
     pool_owner=""
     skip_photos=false
     retry=true
-    # English and metric, without having to force the units to disagree with
-    # the locale. That rules out the obvious two: en_US is imperial, and en_GB
-    # prints road distances in miles — which this app honours, so an en_GB
-    # frame reads "6.6 mi" beside a German place name. en_IE is English,
-    # metric, and formats a date the way most of the world reads one. The same
-    # default and the same argument as `Scripts/watch-screenshots.sh`, which
-    # is the point: one listing, one set of conventions. `--locale en_US` is
-    # the right call for a US listing and will print miles.
-    locale_id="${OPENHIKES_SCREENSHOT_LOCALE:-en_IE}"
     local requested=()
 
     while [[ $# -gt 0 ]]; do
@@ -599,7 +591,6 @@ screenshots_main() {
             --device-type) device_type="${2:?--device-type needs a type}"; shift 2 ;;
             --pool-owner) pool_owner="${2:?--pool-owner needs an owner}"; shift 2 ;;
             --derived-data) derived_data="${2:?--derived-data needs a path}"; shift 2 ;;
-            --locale) locale_id="${2:?--locale needs an identifier}"; shift 2 ;;
             --no-photos) skip_photos=true; shift ;;
             --no-retry) retry=false; shift ;;
             --keep) keep_device=true; shift ;;
@@ -651,7 +642,7 @@ screenshots_main() {
         OPENHIKES_SIM_POOL_DEVICE_TYPE="$device_type" "$repository_root/Scripts/sim-pool.sh" \
             validate "$udid" ${pool_owner:+--owner "$pool_owner"} || exit 2
     fi
-    output_dir="$(screenshot_output_directory "$output_root" "$device_type" "$locale_id")" || exit $?
+    output_dir="$(screenshot_output_directory "$output_root" "$device_type" "$screenshot_locale")" || exit $?
     device_pinned=false
     if [[ "$device_name" =~ ^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$ ]]; then
         device_pinned=true

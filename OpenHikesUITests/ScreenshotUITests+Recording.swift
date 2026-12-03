@@ -2,9 +2,9 @@
 //  ScreenshotUITests+Recording.swift
 //  OpenHikesUITests
 //
-//  App Store frame 05, a recording under way, in a file of its own for the
-//  reason frames 08 and 09 have one: `ScreenshotUITests.swift` is at the
-//  length the linter allows, and an extension keeps it inside the one suite
+//  App Store frame 02, a recording under way, in a file of its own for the
+//  reason most frames have one: `ScreenshotUITests.swift` is at the length
+//  the linter allows, and an extension keeps it inside the one suite
 //  `Scripts/screenshots.sh` runs.
 //
 
@@ -41,16 +41,20 @@ extension ScreenshotUITests {
     /// The recording's capsule on the map is what opens it, as it opens a
     /// recording for a hiker — and is waited on, because it is there only
     /// once the recovery has the recording under way again.
+    ///
+    /// Second in the set, because recording is what a hiking app is opened
+    /// for, and on OpenHikes Terrain Dark: under the dark sheet the frame is
+    /// one dark picture with the red line lit in it, beside the pale hero in
+    /// a search result. The map is chosen before the recording is opened,
+    /// while its button is still on the map.
     @MainActor
     func testCapturesRecordingAHike() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
+        let app = makeApp(arguments: Self.arguments(for: .recording, [
             "--ui-test-enable-location",
             "--ui-test-weather",
             "--ui-test-seed-recording=\(Self.routeFixture)",
             Self.routeHueArgument,
-            Self.tileServerArgument,
-        ])
+        ]))
         // No `resetAuthorizationStatus`: the script grants location before the
         // run, so no prompt lands on this frame's first gesture. The monitor
         // stays for a run started some other way.
@@ -72,9 +76,10 @@ extension ScreenshotUITests {
             capsule.waitForExistence(timeout: UITestTimeout.trace),
             "the seeded recording should have been recovered and resumed"
         )
+        showMap(of: .recording, in: app)
         capsule.tap()
         XCTAssertTrue(
-            app.navigationBars[screenshotText("Record Hike")].waitForExistence(timeout: UITestTimeout.navigation),
+            app.navigationBars["Record Hike"].waitForExistence(timeout: UITestTimeout.navigation),
             "the record button should open the recording under way"
         )
         let points = element("recording-point-count", in: app)
