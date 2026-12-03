@@ -129,7 +129,9 @@ nonisolated struct SeededCuratedTrailSource: CuratedTrailSourcing {
         CuratedCompletion(trails: listed)
     }
 
-    func trails(matching query: String, limit: Int) -> [CuratedTrail] {
+    /// The served routes by name, wherever the map is: a scenario's routes
+    /// are its whole world, so there are no squares around the map to read.
+    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) -> [CuratedTrail] {
         served.named(query, limit: limit)
     }
 

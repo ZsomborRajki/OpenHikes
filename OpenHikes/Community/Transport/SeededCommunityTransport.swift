@@ -194,6 +194,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func listings(
         matching query: String,
+        near area: CommunitySearchArea?,
         limit: Int,
         excluding: Set<String>
     ) async throws -> [CommunityListing] {

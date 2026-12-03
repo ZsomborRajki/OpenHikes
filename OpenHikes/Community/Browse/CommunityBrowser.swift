@@ -1199,8 +1199,9 @@ extension CommunityBrowser {
 
 // An extension rather than more of the class, for the reason the one
 // below is: this is a whole question of its own — a word the hiker typed,
-// answered against titles rather than against the map's region — and it
-// shares only the two arrays it writes with everything above. Private
+// answered against titles rather than about the area a nearby search was,
+// though around wherever the map is — and it shares only the two arrays it
+// writes with everything above. Private
 // state is file-scoped, so nothing had to be opened up to move it here.
 extension CommunityBrowser {
     /// Invalidates an old response synchronously, before the new quiet period.
@@ -1261,6 +1262,14 @@ extension CommunityBrowser {
         // the question is asked is the right one — a block made while it is in
         // flight is applied by the read-time filter above.
         let excluded = blockList.blockedIDs
+        // Where the map last came to rest, whether or not the *Community* tab
+        // is up: OpenStreetMap's routes are found by name only around the map
+        // — see ``CommunityQueryPolicy/titleSearchArea(for:)``. Taken when the
+        // question is asked, for the reason the block list is, and handed to
+        // the request alone: ``perform(_:describing:about:matching:from:_:)``'s
+        // area is the one the nearby rows answer, and a title search is not
+        // one of those.
+        let area = latestRegion.map(CommunityQueryPolicy.titleSearchArea(for:))
         perform(.title, describing: "a title search", matching: titleQuery) { transport, _ in
             // Wrapped rather than given a shape of its own: a title search has
             // no curated half to fail — see ``MergedCommunityTransport`` — so
@@ -1268,6 +1277,7 @@ extension CommunityBrowser {
             CommunityNearbyAnswer(
                 listings: try await transport.listings(
                     matching: trimmed,
+                    near: area,
                     limit: Self.resultLimit,
                     excluding: excluded
                 )

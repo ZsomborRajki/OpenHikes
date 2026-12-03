@@ -35,6 +35,10 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         /// hands CloudKit rather than one of its own devising.
         var areaRequests: [(area: CommunitySearchArea, limit: Int)] = []
         var titleQueries: [String] = []
+        /// The area each title search was asked around, in order, `nil` where
+        /// the map had reported none. What proves the composite hands this
+        /// half the map the hiker typed over.
+        var titleAreas: [CommunitySearchArea?] = []
         /// The relations a per-route request asked about, in order. What
         /// proves a CloudKit record name never arrives here.
         var trailRequests: [Int64] = []
@@ -151,15 +155,13 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
     /// everything would let a merge that never passed the query along look
     /// correct.
     @concurrent
-    func trails(matching query: String, limit: Int) async -> [CuratedTrail] {
-        state.withLock { $0.titleQueries.append(query) }
+    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> [CuratedTrail] {
+        state.withLock { recording in
+            recording.titleQueries.append(query)
+            recording.titleAreas.append(area)
+        }
         await Task.yield()
-        let needle = query
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .localizedLowercase
-        guard !needle.isEmpty, limit > 0 else { return [] }
-        let hits = trails.filter { $0.name.localizedLowercase.contains(needle) }
-        return Array(hits.prefix(limit))
+        return trails.named(query, limit: limit)
     }
 
     /// What this device is pretending to have downloaded already, for the

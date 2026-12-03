@@ -42,6 +42,10 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         /// same rows whatever it is asked for.
         var nearbyLimits: [Int] = []
         var titleQueries: [String] = []
+        /// The area each title search carried, in order, `nil` where the map
+        /// had reported none. What proves the browser hands over where the map
+        /// came to rest, whether or not the *Community* tab is up.
+        var titleAreas: [CommunitySearchArea?] = []
         var detailRequests: [String] = []
         /// The submission ids a publication check asked about, in order. What
         /// proves the check is asked once and not once per body.
@@ -292,11 +296,13 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     @concurrent
     func listings(
         matching query: String,
+        near area: CommunitySearchArea?,
         limit: Int,
         excluding: Set<String>
     ) async throws -> [CommunityListing] {
         state.withLock { recording in
             recording.titleQueries.append(query)
+            recording.titleAreas.append(area)
             recording.exclusions.append(excluding)
         }
         await beforeListingsReturn?()

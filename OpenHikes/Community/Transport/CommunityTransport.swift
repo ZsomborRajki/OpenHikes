@@ -350,9 +350,16 @@ nonisolated protocol CommunityTransporting: Sendable {
     ) async throws -> CommunityNearbyAnswer
 
     /// Published hikes whose title matches `query`, newest first.
+    ///
+    /// `area` is the part of the map the hiker is looking at, or `nil` before
+    /// the map has reported one. CloudKit is asked by title alone, wherever
+    /// the hike is; the area is for the routes from OpenStreetMap, which have
+    /// no index to search the world by name — see
+    /// ``CuratedTrailSourcing/trails(matching:near:limit:)``.
     @concurrent
     func listings(
         matching query: String,
+        near area: CommunitySearchArea?,
         limit: Int,
         excluding: Set<String>
     ) async throws -> [CommunityListing]

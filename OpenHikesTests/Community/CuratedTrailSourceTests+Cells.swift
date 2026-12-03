@@ -160,7 +160,7 @@ extension CuratedTrailSourceTests {
 
         _ = try await Self.search(source, area: Self.visibleArea)
         let opened = try await source.trail(of: 11)
-        let named = await source.trails(matching: "loop", limit: 5)
+        let named = await source.trails(matching: "loop", near: nil, limit: 5)
 
         #expect(opened?.name == "Near Loop")
         #expect(named.map(\.relationID) == [11])
