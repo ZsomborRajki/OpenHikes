@@ -104,6 +104,59 @@ struct ReliefShadingTests {
         #expect(dark.knee == Self.look.knee && dark.broadShare == Self.look.broadShare, "the same light")
     }
 
+    /// One pixel of each case a picture under a ceiling meets, a row of
+    /// four with a fifth, unused byte of padding at the end of the row.
+    @Test("a light under a ceiling keeps a little lift whole, eases a lot under it, and leaves shadow alone")
+    func lightUnderACeiling() {
+        let ceiling = 0.055
+        let ground: [UInt8] = [
+            27, 52, 35, 255, // a wood, lifted a little
+            27, 52, 35, 255, // a wood, lifted a lot
+            90, 90, 90, 255, // ground already past the ceiling, lifted
+            44, 67, 40, 255, // a meadow, darkened
+            7,
+        ]
+        let lit: [UInt8] = [
+            31, 56, 38, 255,
+            68, 87, 67, 255,
+            120, 118, 112, 255,
+            30, 45, 28, 255,
+            7,
+        ]
+        var held = lit
+        held.withUnsafeMutableBytes { held in
+            ground.withUnsafeBytes { ground in
+                ReliefShading.holdLight(held, over: ground, width: 4, height: 1, bytesPerRow: 17, below: ceiling)
+            }
+        }
+        let luminance = { (pixels: [UInt8], pixel: Int) in
+            pixels.withUnsafeBytes { ReliefShading.luminance($0, at: pixel * 4) }
+        }
+
+        let little = (luminance(held, 0) - luminance(ground, 0)) / (luminance(lit, 0) - luminance(ground, 0))
+        #expect(little > 0.85, "a little light far under the ceiling is kept nearly whole")
+        #expect(luminance(held, 1) < ceiling && luminance(held, 1) > luminance(ground, 1), "a lot is eased under it")
+        #expect(luminance(lit, 1) > ceiling, "precondition: the light would have passed it")
+        for channel in 4..<7 {
+            #expect(held[channel] >= ground[channel] && held[channel] <= lit[channel], "toward the light's own color")
+        }
+        #expect(Array(held[8..<12]) == Array(ground[8..<12]), "ground already past it takes none")
+        #expect(Array(held[12..<17]) == Array(lit[12..<17]), "and a shadow, and what is past a row, are left")
+        #expect(ReliefShading.Look.light.ceiling == nil, "the light map's light has no ceiling")
+    }
+
+    @Test("the light is kept whole up to half the room under the ceiling, and eased into the rest of it")
+    func easing() {
+        let room = 0.02
+        #expect(ReliefShading.eased(0.004, into: room) == 0.004)
+        #expect(ReliefShading.eased(0.01, into: room) == 0.01)
+        let more = ReliefShading.eased(0.015, into: room)
+        let most = ReliefShading.eased(1, into: room)
+        #expect(more > 0.01 && more < 0.015)
+        #expect(most > more && most <= room)
+        #expect(ReliefShading.eased(0.01, into: 0) == 0 && ReliefShading.eased(0.01, into: -0.01) == 0, "no room")
+    }
+
     @Test("a gentle slope is shaded more than in proportion, so low hills still stand out")
     func gentleSlopesStandOut() throws {
         let gentle = try Self.middlePixel(of: Self.slope(east: -3, south: -3))[3]

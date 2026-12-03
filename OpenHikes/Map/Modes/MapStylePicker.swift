@@ -37,6 +37,12 @@ struct MapStylePicker: View {
     private static let cardSpacing: CGFloat = 10
     private static let horizontalMargin: CGFloat = 16
     private static let summaryLines = 2
+    /// The lines a card gives its map's name: three, because a dark
+    /// terrain map's is three words in Greek, Polish and Russian, each too
+    /// wide to share a line with another under the card at the default text
+    /// size. The cards stand from their tops, so a name that takes the third
+    /// line moves no other card.
+    static let nameLines = 3
 
     var body: some View {
         VStack(spacing: 10) {
@@ -168,7 +174,7 @@ private struct MapStyleCard: View {
                 Text(provider.name)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .lineLimit(MapStylePicker.nameLines)
                 if !isUsable {
                     Text("Needs API key")
                         .font(.caption2)

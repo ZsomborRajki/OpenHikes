@@ -92,6 +92,19 @@ struct VectorTileDarkReadabilityTests {
         #expect(luminance(meadow) < luminance(water), "and no meadow outshines the water")
     }
 
+    /// The relief's light is laid under the water and the streets, and
+    /// stops short of both, so each is found on a lit slope as on level
+    /// ground (`VectorTileTerrainDarkLightTests` measures it on a tile).
+    @Test("the dark relief's light stops 1.2:1 under the water and a street's surface")
+    func lightStopsUnderTheWater() throws {
+        let ceiling = try #require(ReliefShading.Look.dark.ceiling)
+        let street = try #require(VectorTileStyle.road(kind: "major_road", detail: "tertiary")).line.color
+        for color in [water, dark.color(street, as: .surface)] {
+            let ratio = (luminance(color) + 0.05) / (ceiling + 0.05)
+            #expect(ratio >= 1.2, "\(ratio)")
+        }
+    }
+
     // MARK: The lines of equal height
 
     @Test("the lines of equal height and the heights along them have colors of their own, lighter than any ground")

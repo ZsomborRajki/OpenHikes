@@ -44,6 +44,22 @@
 //  multiplication the palette's colors can be chosen for. A dark map's
 //  shading is the same picture in other tints (``Look/dark``).
 //
+//  ## Under the water
+//
+//  The light is laid under the water and the roads, which keep their own
+//  colors on every slope. On the light map they are drawn against pale
+//  ground the light has little to add to. On a dark one the water and a
+//  street are the lighter things on the ground, and a light that lifts a
+//  slope to their lightness loses a stream in a lit wood and a street on a
+//  lit meadow. No one strength of the light avoids it: the lightest ground
+//  meets the water with the faintest light, and a wood needs much more to
+//  be seen lit. So a dark look has a ceiling (``Look/ceiling``), and once
+//  the ground is drawn the light on each pixel is eased into the room left
+//  between that pixel's ground and the ceiling
+//  (``holdLight(_:over:width:height:bytesPerRow:below:)``): a dark wood
+//  takes nearly all of it, a meadow near the ceiling little, and nothing
+//  passes it.
+//
 
 import CoreGraphics
 import Foundation
@@ -76,6 +92,9 @@ nonisolated enum ReliefShading {
         /// shallowest shaded zoom on: the last figure stands for every
         /// closer zoom.
         var exaggeration: [Double] = [1.8, 1.6, 1.45, 1.3, 1.2]
+        /// The lightness the light never lifts the ground to, as WCAG's
+        /// relative luminance, or `nil` for a light with no ceiling.
+        var ceiling: Double?
 
         /// How many times steeper than it is the ground is lit as, at
         /// `zoom`.
@@ -91,12 +110,16 @@ nonisolated enum ReliefShading {
         /// The dark map's. Ground that is nearly black has little for a
         /// shadow to take, so most of a mountain's shape is in its light: a
         /// warm one laid thin, which leaves a lit wood a green rather than
-        /// a mist, and a lit slope darker than a street that crosses it.
-        /// The shadow is nearly black and no stronger than the light map's,
-        /// so a wood in shadow is still told from the rock above it.
+        /// a mist. Its ceiling is 1.2:1 under the dark map's water, the
+        /// darkest of the lighter things drawn over the ground, as level
+        /// ice and a beach already are, so a stream and a street are found
+        /// on every lit slope. The shadow is nearly black and no stronger
+        /// than the light map's, so a wood in shadow is still told from the
+        /// rock above it.
         static let dark = Self(
             shadow: Tint(red: 0.02, green: 0.03, blue: 0.04, strength: 0.36),
-            light: Tint(red: 1.00, green: 0.96, blue: 0.84, strength: 0.18)
+            light: Tint(red: 1.00, green: 0.96, blue: 0.84, strength: 0.18),
+            ceiling: 0.055
         )
     }
     // swiftlint:enable no_magic_numbers
@@ -254,3 +277,85 @@ nonisolated extension ReliefShading {
         private static let halfTurn: Double = 180
     }
 }
+
+// MARK: - The light under a ceiling
+
+// swiftlint:disable no_magic_numbers
+nonisolated extension ReliefShading {
+    /// Takes back what of the light on `lit` would lift a pixel to
+    /// `ceiling`, against what the same pixel was in `ground` before the
+    /// relief was laid. A pixel the relief lightened keeps the share of its
+    /// light that fits the room between its ground and the ceiling, eased
+    /// so a little light is kept whole and a lot never passes the room
+    /// (``eased(_:into:)``); a pixel already lighter than the ceiling keeps
+    /// none. A pixel
+    /// the relief darkened is left as it is. Both pictures are sRGB, a byte
+    /// a channel and four a pixel, red first, their rows `bytesPerRow`
+    /// apart.
+    static func holdLight(
+        _ lit: UnsafeMutableRawBufferPointer,
+        over ground: UnsafeRawBufferPointer,
+        width: Int,
+        height: Int,
+        bytesPerRow: Int,
+        below ceiling: Double
+    ) {
+        guard width > 0, height > 0, bytesPerRow >= width * bytesPerPixel,
+              lit.count >= bytesPerRow * height, ground.count >= bytesPerRow * height
+        else { return }
+        for row in 0..<height {
+            for column in 0..<width {
+                let offset = row * bytesPerRow + column * bytesPerPixel
+                let before = luminance(ground, at: offset)
+                let after = luminance(UnsafeRawBufferPointer(lit), at: offset)
+                guard after > before else { continue }
+                let lift = after - before
+                // Luminance is convex along a straight mix of two colors in
+                // sRGB, so the mix's own lies under the line between its
+                // ends, and a share of the light gives at most that share of
+                // its lift.
+                let share = eased(lift, into: ceiling - before) / lift
+                let from = SIMD3(Double(ground[offset]), Double(ground[offset + 1]), Double(ground[offset + 2]))
+                let to = SIMD3(Double(lit[offset]), Double(lit[offset + 1]), Double(lit[offset + 2]))
+                let mixed = from + (to - from) * share
+                write(mixed.rounded(.toNearestOrAwayFromZero), to: lit, at: offset)
+                // Rounded to the nearest, a byte can carry the pixel past
+                // the room the mix left; rounded down, none can.
+                if luminance(UnsafeRawBufferPointer(lit), at: offset) >= ceiling {
+                    write(mixed.rounded(.down), to: lit, at: offset)
+                }
+            }
+        }
+    }
+
+    /// How much of `lift` a pixel keeps with `room` left under the
+    /// ceiling: all of it up to half the room, and above that less and
+    /// less, never past the room however much light there is.
+    static func eased(_ lift: Double, into room: Double) -> Double {
+        guard room > 0 else { return 0 }
+        let whole = room / 2
+        guard lift > whole else { return lift }
+        return whole - whole * expm1(-(lift - whole) / whole)
+    }
+
+    private static func write(_ color: SIMD3<Double>, to pixels: UnsafeMutableRawBufferPointer, at offset: Int) {
+        pixels[offset] = UInt8(color.x)
+        pixels[offset + 1] = UInt8(color.y)
+        pixels[offset + 2] = UInt8(color.z)
+    }
+
+    /// WCAG's relative luminance of the pixel at `offset`.
+    static func luminance(_ pixels: UnsafeRawBufferPointer, at offset: Int) -> Double {
+        let linear = linearChannels
+        return 0.2126 * linear[Int(pixels[offset])]
+            + 0.7152 * linear[Int(pixels[offset + 1])]
+            + 0.0722 * linear[Int(pixels[offset + 2])]
+    }
+
+    /// Each of a byte's 256 values as the light it stands for.
+    private static let linearChannels: [Double] = (0...255).map { value in
+        let encoded = Double(value) / 255
+        return encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)
+    }
+}
+// swiftlint:enable no_magic_numbers
