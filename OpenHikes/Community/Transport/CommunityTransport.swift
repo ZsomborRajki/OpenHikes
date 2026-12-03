@@ -364,6 +364,31 @@ nonisolated protocol CommunityTransporting: Sendable {
         excluding: Set<String>
     ) async throws -> [CommunityListing]
 
+    /// The same question, with whichever half lands first handed to
+    /// `firstHalf` while the other is still being asked, and what the
+    /// OpenStreetMap half came to beside the rows.
+    ///
+    /// The search field's form of
+    /// ``listings(near:limit:excluding:scope:firstHalf:)``, for the reason
+    /// that one gives: neither source is held for the other. The routes'
+    /// squares can be the slow half — a first search over new ground fetches
+    /// them, a request at a time — and CloudKit can be, over a download with
+    /// no signal. Called at most once and never with nothing, and the
+    /// returned answer, with the published rows first, is what ends the
+    /// request.
+    ///
+    /// ``CommunityNearbyAnswer/curated`` is ``CuratedTrailOutcome/partial(_:)``
+    /// when a square the area needs could not be read, which is what lets the
+    /// same text be asked again — see ``CommunityBrowser/search(matching:)``.
+    @concurrent
+    func listings(
+        matching query: String,
+        near area: CommunitySearchArea?,
+        limit: Int,
+        excluding: Set<String>,
+        firstHalf: @Sendable ([CommunityListing]) async -> Void
+    ) async throws -> CommunityNearbyAnswer
+
     /// The coarse shape of each listing's route, keyed by
     /// ``CommunityListing/id``, so the map can draw the answer it asked for.
     ///
@@ -824,6 +849,21 @@ nonisolated extension CommunityTransporting {
         firstHalf _: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
         try await listings(near: area, limit: limit, excluding: excluding, scope: scope)
+    }
+
+    /// One source, so nothing arrives before the answer does, and no curated
+    /// half to report on. See the requirement.
+    @concurrent
+    func listings(
+        matching query: String,
+        near area: CommunitySearchArea?,
+        limit: Int,
+        excluding: Set<String>,
+        firstHalf _: @Sendable ([CommunityListing]) async -> Void
+    ) async throws -> CommunityNearbyAnswer {
+        CommunityNearbyAnswer(
+            listings: try await listings(matching: query, near: area, limit: limit, excluding: excluding)
+        )
     }
 
     /// No curated routes, so no photographs of them. See the requirement.

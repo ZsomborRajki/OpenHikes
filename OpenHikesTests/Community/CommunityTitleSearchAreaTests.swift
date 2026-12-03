@@ -108,6 +108,73 @@ struct CommunityTitleSearchAreaTests {
         #expect(transport.recording.titleAreas == [CommunityQueryPolicy.titleSearchArea(for: panned)])
     }
 
+    /// The review's reproduction: a trail found, the sheet lowered, the map
+    /// panned to the next valley and Return pressed on the same text.
+    @Test("the same words over a map that has moved are asked again, and over the same map are not")
+    func sameWordsMovedMap() async {
+        let transport = StubCommunityTransport()
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        let first = Self.region(metersAcross: 10_000)
+        let panned = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 47.75, longitude: 18.9),
+            span: first.span
+        )
+        browser.regionDidSettle(first)
+        browser.search(matching: "Ridge Loop")
+        await settleRequests(of: browser)
+
+        browser.search(matching: "Ridge Loop")
+        await settleRequests(of: browser)
+        browser.regionDidSettle(panned)
+        browser.search(matching: "ridge loop ")
+        await settleRequests(of: browser)
+
+        #expect(transport.recording.titleQueries == ["Ridge Loop", "ridge loop"])
+        #expect(
+            transport.recording.titleAreas == [first, panned].map(CommunityQueryPolicy.titleSearchArea(for:))
+        )
+    }
+
+    /// The review's other reproduction: the square with the only match
+    /// failed, CloudKit had nothing, and the same text could not ask again.
+    @Test("an answer that missed a square lets the same words be asked again")
+    func missedSquareAsksAgain() async {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([])
+        transport.titleOutcome = .partial(.unavailable)
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(Self.region(metersAcross: 10_000))
+        browser.search(matching: "Sisakvirág")
+        await settleRequests(of: browser)
+
+        transport.titleOutcome = .trails(1)
+        transport.listingsResult = .success([.stub(id: "found")])
+        browser.search(matching: "Sisakvirág")
+        await settleRequests(of: browser)
+        browser.search(matching: "Sisakvirág")
+        await settleRequests(of: browser)
+
+        #expect(transport.recording.titleQueries == ["Sisakvirág", "Sisakvirág"], "and once whole, not a third time")
+        #expect(browser.matchingListings.map(\.id) == ["found"])
+    }
+
+    @Test("a typed name's first half is drawn while the other half is still out")
+    func titleFirstHalf() async {
+        let transport = StubCommunityTransport()
+        let gate = AsyncGate()
+        transport.titleFirstHalf = (rows: [.stub(id: "early")], gate: gate)
+        transport.listingsResult = .success([.stub(id: "whole")])
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(Self.region(metersAcross: 10_000))
+
+        browser.search(matching: "Sisakvirág")
+        await settleDelegateHop(until: "the first half is drawn") { browser.matchingListings.map(\.id) == ["early"] }
+        await gate.open()
+        await settleRequests(of: browser)
+
+        #expect(browser.matchingListings.map(\.id) == ["whole"])
+    }
+
     @Test("before the map has come to rest, a typed name carries no area")
     func noRegionYet() async {
         let transport = StubCommunityTransport()

@@ -200,6 +200,15 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// answers in one piece, which is what every suite written before the
     /// published half could arrive early is describing.
     var curatedHalf: (rows: [CommunityListing], gate: AsyncGate)?
+    /// The same for a title search: the scripted rows are handed up through
+    /// `firstHalf` at once, and the whole answer waits on `gate`. `nil`, the
+    /// default, answers in one piece.
+    var titleFirstHalf: (rows: [CommunityListing], gate: AsyncGate)?
+    /// What a title search says about the routes' squares, as
+    /// ``MergedCommunityTransport`` would: `.partial` for one that missed a
+    /// square. `.notAsked`, the default, is what a transport with one source
+    /// answers.
+    var titleOutcome: CuratedTrailOutcome = .notAsked
     /// The same, for the outline request — which lands *after* the rows it
     /// belongs to and so is the one a suite has to be able to hold.
     var beforeOutlinesReturn: (@Sendable () async -> Void)?
@@ -714,5 +723,28 @@ extension CommunityReviewBatch {
     /// care about the visible half.
     static func hikes(_ hikes: [CommunityPendingSubmission]) -> Self {
         Self(hikes: hikes)
+    }
+}
+
+// An extension rather than more of the class, which is at its length limit.
+extension StubCommunityTransport {
+    /// The title answer of ``listings(matching:near:limit:excluding:)`` with
+    /// ``titleOutcome`` beside it, after handing up ``titleFirstHalf`` when a
+    /// suite has armed it.
+    @concurrent
+    func listings(
+        matching query: String,
+        near area: CommunitySearchArea?,
+        limit: Int,
+        excluding: Set<String>,
+        firstHalf: @Sendable ([CommunityListing]) async -> Void
+    ) async throws -> CommunityNearbyAnswer {
+        let rows = try await listings(matching: query, near: area, limit: limit, excluding: excluding)
+        if let titleFirstHalf {
+            await firstHalf(titleFirstHalf.rows)
+            await titleFirstHalf.gate.wait()
+            try Task.checkCancellation()
+        }
+        return CommunityNearbyAnswer(listings: rows, curated: titleOutcome)
     }
 }

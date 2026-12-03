@@ -7,9 +7,9 @@
 //
 //  The other half of each case is what a name search is not. It is no claim
 //  about the area, so a square that could not be read leaves out only its own
-//  matches rather than the answer; and it is a list of names, so a route by
-//  that name outside the area, or in a set that is not the whole world, is not
-//  on it.
+//  matches rather than the answer, and says only that one was missed; and it
+//  is a list of names in a circle, so a route by that name outside the circle,
+//  in its box's corner, or in a set that is not the whole world, is not on it.
 //
 
 import CoreLocation
@@ -45,8 +45,16 @@ extension TrailCellLibraryTests {
     private static let kisHegy = TrailCellFixture.relation(
         77,
         name: "Tanösvény a Kis-hegyen",
-        from: TrailCellFixture.point(47.638, 12.94),
-        to: TrailCellFixture.point(47.64, 12.945)
+        from: TrailCellFixture.point(47.635, 12.95),
+        to: TrailCellFixture.point(47.637, 12.955)
+    )
+    /// A trail of the kind in the corner of the circle's box: 3.2 km from its
+    /// middle, and so outside the circle.
+    private static let corner = TrailCellFixture.relation(
+        99,
+        name: "Sarok tanösvény",
+        from: TrailCellFixture.point(47.6405, 12.9995),
+        to: TrailCellFixture.point(47.641, 13.0)
     )
     /// A trail of the kind in the valley, filed in the eastern square.
     private static let eastTrail = TrailCellFixture.relation(
@@ -56,17 +64,24 @@ extension TrailCellLibraryTests {
         to: TrailCellFixture.point(47.625, 13.002)
     )
 
+    /// The circle a name is looked for in: 2.5 km round the valley's middle,
+    /// whose box with the squares' reach reads exactly the valley's two.
+    static let aroundTheValley = CommunitySearchArea(coordinate: valleyCenter, radiusMeters: 2500)
+
+    private func answer(
+        _ query: String,
+        in database: StubTrailCellDatabase,
+        limit: Int = CommunityQueryPolicy.resultLimit
+    ) async throws -> TrailCellNameAnswer {
+        try await Self.makeLibrary(database).trails(named: query, around: Self.aroundTheValley, limit: limit)
+    }
+
     private func named(
         _ query: String,
         in database: StubTrailCellDatabase,
         limit: Int = CommunityQueryPolicy.resultLimit
     ) async throws -> [CuratedTrail] {
-        try await Self.makeLibrary(database).trails(
-            named: query,
-            in: [Self.valley],
-            nearest: Self.valleyCenter,
-            limit: limit
-        )
+        try await answer(query, in: database, limit: limit).trails
     }
 
     // MARK: - A name
@@ -100,8 +115,8 @@ extension TrailCellLibraryTests {
         #expect(first.map(\.relationID) == [Self.kisHegy.id], "no more than the limit")
     }
 
-    /// Far Path's square is read for the valley, and the route stands north
-    /// of it.
+    /// Far Path's square is read for the valley, and the route stands ten
+    /// kilometres north of it.
     @Test("a route by that name outside the area is not offered")
     func aNameOutsideTheArea() async throws {
         let database = StubTrailCellDatabase(cells: [
@@ -111,6 +126,19 @@ extension TrailCellLibraryTests {
 
         #expect(try await named("far path", in: database).isEmpty)
         #expect(try await named("near loop", in: database).map(\.relationID) == [Self.nearLoop.id])
+    }
+
+    /// The squares are found from the box round the circle, and a route is
+    /// offered only once a point of it is inside the circle.
+    @Test("a route by that name in the corner of the circle's box is not offered")
+    func aNameInTheBoxCorner() async throws {
+        let database = StubTrailCellDatabase(cells: [
+            Self.westSquare: TrailCellFixture.found([Self.corner, Self.oregTolgy]),
+        ])
+
+        let trails = try await named("tanösvény", in: database)
+
+        #expect(trails.map(\.relationID) == [Self.oregTolgy.id])
     }
 
     // MARK: - What a name search is not
@@ -125,9 +153,10 @@ extension TrailCellLibraryTests {
             Self.eastSquare: .failed,
         ])
 
-        let trails = try await named("tanösvény", in: database)
+        let answer = try await answer("tanösvény", in: database)
 
-        #expect(trails.map(\.relationID) == [Self.oregTolgy.id])
+        #expect(answer.trails.map(\.relationID) == [Self.oregTolgy.id])
+        #expect(answer.isMissingSquares, "so the same text can ask again")
     }
 
     @Test("a square of the area that is read offers its own matches beside the other's")
@@ -137,9 +166,10 @@ extension TrailCellLibraryTests {
             Self.eastSquare: TrailCellFixture.found([Self.eastTrail]),
         ])
 
-        let trails = try await named("tanösvény", in: database)
+        let answer = try await answer("tanösvény", in: database)
 
-        #expect(Set(trails.map(\.relationID)) == [Self.oregTolgy.id, Self.eastTrail.id])
+        #expect(Set(answer.trails.map(\.relationID)) == [Self.oregTolgy.id, Self.eastTrail.id])
+        #expect(!answer.isMissingSquares)
     }
 
     /// See ``TrailCellLibrary``'s header: in part of the world a square
@@ -151,7 +181,10 @@ extension TrailCellLibraryTests {
             cells: [Self.westSquare: TrailCellFixture.found([Self.oregTolgy])]
         )
 
-        #expect(try await named("tanösvény", in: database).isEmpty)
+        let answer = try await answer("tanösvény", in: database)
+
+        #expect(answer.trails.isEmpty)
+        #expect(!answer.isMissingSquares, "asking again would not change what the server lists")
     }
 
     @Test("a blank name asks for no square")

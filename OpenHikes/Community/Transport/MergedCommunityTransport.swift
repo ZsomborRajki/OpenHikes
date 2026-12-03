@@ -193,43 +193,6 @@ nonisolated extension MergedCommunityTransport {
     }
 
     @concurrent
-    func listings(
-        matching query: String,
-        near area: CommunitySearchArea?,
-        limit: Int,
-        excluding: Set<String>
-    ) async throws -> [CommunityListing] {
-        async let publishedRows = attempt {
-            try await published.listings(
-                matching: query,
-                near: area,
-                limit: limit,
-                excluding: excluding
-            )
-        }
-        // No outage to report from here, and none to report *about*: this
-        // half is the rows the last area search already brought back and the
-        // pre-built squares around `area`, so it asks Overpass nothing and
-        // cannot be rate-limited, and a square that could not be read only
-        // leaves its matches out. See
-        // ``CuratedTrailSourcing/trails(matching:near:limit:)``.
-        async let curatedRows = attemptCurated {
-            CuratedListing(trails: await curated.trails(matching: query, near: area, limit: limit))
-        }
-        let (rows, failure) = merge(
-            published: await publishedRows,
-            curated: await curatedRows.trails,
-            limit: limit
-        )
-        if let failure { throw failure }
-        // No re-sort: the two halves are ordered by different things. The
-        // published half is newest first and the curated half best match
-        // first, and each stays in its own order behind the other — which is
-        // also the order the limit was spent in.
-        return rows
-    }
-
-    @concurrent
     func outlines(
         for listings: [CommunityListing]
     ) async throws -> [String: [RouteCoordinate]] {
@@ -547,14 +510,6 @@ nonisolated extension MergedCommunityTransport {
 // cannot be accessed from outside of the actor* — and would have put the
 // merge on the main actor wherever it did compile.
 nonisolated private extension MergedCommunityTransport {
-    /// What the CloudKit half came back with: its rows, or why there are none.
-    ///
-    /// The reason is a ``CommunityFailure`` or a `CancellationError`, never
-    /// anything else — see ``attempt(_:)``. Not a `CommunityFailure?`,
-    /// because that would turn a cancellation into `.unavailable` and the
-    /// merge would throw it as an outage.
-    typealias PublishedAttempt = (rows: [CommunityListing], failure: (any Error)?)
-
     /// One half of a nearby answer, as it lands — see
     /// ``bothHalves(near:limit:excluding:scope:firstHalf:)``.
     nonisolated enum Half: Sendable {
@@ -668,46 +623,6 @@ nonisolated private extension MergedCommunityTransport {
         trails.prefix(max(0, limit))
             .filter { !$0.route.isEmpty }
             .map { CommunityListing(curated: $0, editedAt: .now) }
-    }
-
-    /// Runs `work`, turning a failure into one to report later.
-    ///
-    /// A tuple rather than a `throws`, because the whole point is that neither
-    /// half may end the other: a half that threw would end the request and
-    /// take the sibling's answer with it.
-    ///
-    /// **Logged here as well as returned**, because the returned half is not
-    /// always used. ``merge(published:curated:limit:)`` reports this failure
-    /// only when *both* halves came back empty; a CloudKit outage over an area
-    /// where OpenStreetMap had trails is swallowed on purpose — the list the
-    /// hiker gets is real and drawing *These are the hikes from the last
-    /// search that worked* over it would be false. That is the right screen
-    /// and it was the wrong log: the one case where the hiker's own published
-    /// hike is missing from a list that looks perfectly normal left no trace
-    /// anywhere at all. The curated half has said this much since it was added
-    /// — see ``attemptCurated(_:)`` — and there was never a reason for the two
-    /// to differ.
-    ///
-    /// A cancellation is not one of these. A superseded search cancels both
-    /// halves mid-flight and a hiker panning across a valley supersedes
-    /// several, so logging those would bury the failures worth finding under
-    /// the ordinary working of the screen. Nor is it mapped like one: it is
-    /// kept as a `CancellationError`, so a merge with nothing else to show
-    /// throws a cancellation, which ``CommunityBrowser`` drops, rather than
-    /// `.unavailable`, which it would draw as an outage.
-    func attempt(
-        _ work: () async throws -> [CommunityListing]
-    ) async -> PublishedAttempt {
-        do {
-            return (try await work(), nil)
-        } catch let error where RequestCancellation.covers(error) {
-            return ([], CancellationError())
-        } catch {
-            Self.logger.error(
-                "Published hikes unavailable: \(error.localizedDescription, privacy: .public)"
-            )
-            return ([], CommunityFailure(error))
-        }
     }
 
     /// What one pass at Overpass came back with, and why it did not.
@@ -886,6 +801,61 @@ nonisolated private extension MergedCommunityTransport {
             .map { ($0, RouteGeometry.distanceMeters(from: coordinate, to: $0.coordinate)) }
             .sorted { $0.1 < $1.1 }
             .map(\.0)
+    }
+}
+
+// MARK: - Shared by both searches
+
+// Internal rather than private so `MergedCommunityTransport+Titles.swift`,
+// split off for length, merges a typed name's two halves as this file merges
+// an area's. `nonisolated` for the reason the extension above spells it.
+nonisolated extension MergedCommunityTransport {
+    /// What the CloudKit half came back with: its rows, or why there are none.
+    ///
+    /// The reason is a ``CommunityFailure`` or a `CancellationError`, never
+    /// anything else — see ``attempt(_:)``. Not a `CommunityFailure?`,
+    /// because that would turn a cancellation into `.unavailable` and the
+    /// merge would throw it as an outage.
+    typealias PublishedAttempt = (rows: [CommunityListing], failure: (any Error)?)
+
+    /// Runs `work`, turning a failure into one to report later.
+    ///
+    /// A tuple rather than a `throws`, because the whole point is that neither
+    /// half may end the other: a half that threw would end the request and
+    /// take the sibling's answer with it.
+    ///
+    /// **Logged here as well as returned**, because the returned half is not
+    /// always used. ``merge(published:curated:limit:)`` reports this failure
+    /// only when *both* halves came back empty; a CloudKit outage over an area
+    /// where OpenStreetMap had trails is swallowed on purpose — the list the
+    /// hiker gets is real and drawing *These are the hikes from the last
+    /// search that worked* over it would be false. That is the right screen
+    /// and it was the wrong log: the one case where the hiker's own published
+    /// hike is missing from a list that looks perfectly normal left no trace
+    /// anywhere at all. The curated half has said this much since it was added
+    /// — see ``attemptCurated(_:)`` — and there was never a reason for the two
+    /// to differ.
+    ///
+    /// A cancellation is not one of these. A superseded search cancels both
+    /// halves mid-flight and a hiker panning across a valley supersedes
+    /// several, so logging those would bury the failures worth finding under
+    /// the ordinary working of the screen. Nor is it mapped like one: it is
+    /// kept as a `CancellationError`, so a merge with nothing else to show
+    /// throws a cancellation, which ``CommunityBrowser`` drops, rather than
+    /// `.unavailable`, which it would draw as an outage.
+    func attempt(
+        _ work: () async throws -> [CommunityListing]
+    ) async -> PublishedAttempt {
+        do {
+            return (try await work(), nil)
+        } catch let error where RequestCancellation.covers(error) {
+            return ([], CancellationError())
+        } catch {
+            Self.logger.error(
+                "Published hikes unavailable: \(error.localizedDescription, privacy: .public)"
+            )
+            return ([], CommunityFailure(error))
+        }
     }
 
     /// The two halves as one page, with the published half served first.
