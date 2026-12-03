@@ -40,6 +40,12 @@
 //  would find that record, and take every tile drawn since in the other
 //  language for current.
 //
+//  Nor does the key say what colors a tile was drawn in, which a new build
+//  can change (``VectorTileDrawing``). So those are kept with the archives
+//  as well, and a launch that draws in other colors moves as a launch in
+//  another language does: one build's lake is never drawn beside another's
+//  in two blues.
+//
 //  All of this is told apart by the device's clock, which can be set back.
 //  A copy stored later than now was stored before the clock went back, by
 //  archives or in a language nobody can say, so it is drawn again. And a
@@ -109,6 +115,10 @@ nonisolated final class VectorTileArchives: Sendable {
         var since: Date
         /// The language the names have been drawn in since then.
         var language: String
+        /// The colors drawn in since then (``VectorTileDrawing``), or `nil`
+        /// in a record kept by a build before the colors were kept, which
+        /// drew in colors nobody can say.
+        var drawing: String? = VectorTileDrawing.current
 
         static func read(from file: URL) -> Self? {
             guard let data = try? Data(contentsOf: file) else { return nil }
@@ -152,6 +162,9 @@ nonisolated final class VectorTileArchives: Sendable {
     /// server's archives and the downloaded countries' alike: the app's, which
     /// holds for the launch.
     let language: String
+    /// The colors every provider is drawn in (``VectorTileDrawing``): this
+    /// build's.
+    private let drawing: String
     private let state: Mutex<State>
     /// Held across a write of `file`, so two writes cannot land in the other
     /// order from the one `State/written` records. Never taken under `state`.
@@ -169,6 +182,7 @@ nonisolated final class VectorTileArchives: Sendable {
         manifest: VectorTileArchiveManifest?,
         written: Kept?,
         language: String,
+        drawing: String,
         server: URL,
         manifests: (any VectorTileManifestServing)?,
         file: URL?,
@@ -178,6 +192,7 @@ nonisolated final class VectorTileArchives: Sendable {
     ) {
         state = Mutex(State(sources: sources, manifest: manifest, since: since, written: written))
         self.language = language
+        self.drawing = drawing
         self.server = server
         self.manifests = manifests
         self.file = file
@@ -203,6 +218,7 @@ nonisolated final class VectorTileArchives: Sendable {
             manifest: nil,
             written: nil,
             language: language,
+            drawing: VectorTileDrawing.current,
             server: server,
             manifests: manifests,
             file: nil,
@@ -222,6 +238,7 @@ nonisolated final class VectorTileArchives: Sendable {
     ///   - file: where the newest manifest read is kept, with what this build
     ///     draws by it and the language it draws in; `nil` keeps none.
     ///   - language: the language the names are drawn in.
+    ///   - drawing: the colors the providers are drawn in.
     ///   - server: where the archives a manifest names are.
     ///   - mayAsk: whether the network may be asked now.
     ///   - now: the clock the read intervals run on.
@@ -234,6 +251,7 @@ nonisolated final class VectorTileArchives: Sendable {
         manifests: (any VectorTileManifestServing)?,
         file: URL?,
         language: String = VectorTileLabels.appLanguage,
+        drawing: String = VectorTileDrawing.current,
         server: URL = VectorTileArchives.server,
         mayAsk: @escaping @Sendable () -> Bool = { true },
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
@@ -241,14 +259,16 @@ nonisolated final class VectorTileArchives: Sendable {
         launchedAt date: Date = Date()
     ) {
         let kept = file.flatMap(Kept.read(from:))
-        guard let start = Self.start(bundled: bundled, kept: kept, server: server, language: language, at: date)
-        else { return nil }
+        guard let start = Self.start(
+            bundled: bundled, kept: kept, server: server, language: language, at: date, drawing: drawing
+        ) else { return nil }
         self.init(
             sources: Dictionary(uniqueKeysWithValues: providerIDs.map { ($0, start.source) }),
             since: start.since,
             manifest: start.manifest,
             written: kept,
             language: language,
+            drawing: drawing,
             server: server,
             manifests: manifests,
             file: file,
@@ -281,14 +301,15 @@ nonisolated final class VectorTileArchives: Sendable {
     /// What a launch draws from: the kept manifest where it is at least as
     /// new as the bundled one and names something this build draws, as the
     /// server's, and the bundled one otherwise. It moved at `date` unless it
-    /// is what the device drew from before, in the same `language`, since a
-    /// time no later than `date`.
+    /// is what the device drew from before, in the same `language` and the
+    /// same colors, `drawing`, since a time no later than `date`.
     static func start(
         bundled: VectorTileArchiveManifest,
         kept: Kept?,
         server: URL,
         language: String,
-        at date: Date
+        at date: Date,
+        drawing: String = VectorTileDrawing.current
     ) -> Kept? {
         let manifest = if let kept, kept.manifest.revision >= bundled.revision,
                           kept.manifest.source(on: server) != nil {
@@ -297,12 +318,13 @@ nonisolated final class VectorTileArchives: Sendable {
             bundled
         }
         guard let source = manifest.source(on: server) else { return nil }
-        let since = if let kept, kept.source == source, kept.language == language, kept.since <= date {
+        let since = if let kept, kept.source == source, kept.language == language, kept.drawing == drawing,
+                       kept.since <= date {
             kept.since
         } else {
             date
         }
-        return Kept(manifest: manifest, source: source, since: since, language: language)
+        return Kept(manifest: manifest, source: source, since: since, language: language, drawing: drawing)
     }
 
     /// What `providerID` is drawn from now, or `nil` for a provider not drawn
@@ -313,8 +335,9 @@ nonisolated final class VectorTileArchives: Sendable {
 
     /// Whether the cache's copy of the tile `key` names, drawn at `storedAt`,
     /// is to be drawn again: its provider has moved to other archives since,
-    /// or this launch draws names in another language than it did, or it was
-    /// stored later than `now`, by a clock that has been set back since.
+    /// or this launch draws names in another language or the map in other
+    /// colors than it did, or it was stored later than `now`, by a clock
+    /// that has been set back since.
     /// Safe in the map's draw pass, which it is asked from: it writes nothing
     /// down, and a move it finds later than `now` is made again from `now`
     /// in memory alone, kept by the next write.
@@ -385,7 +408,9 @@ nonisolated final class VectorTileArchives: Sendable {
         keeping.withLock { _ in
             let unwritten = state.withLock { state -> Kept? in
                 guard let manifest = state.manifest, let source = manifest.source(on: server) else { return nil }
-                let kept = Kept(manifest: manifest, source: source, since: state.since, language: language)
+                let kept = Kept(
+                    manifest: manifest, source: source, since: state.since, language: language, drawing: drawing
+                )
                 return kept == state.written ? nil : kept
             }
             guard let unwritten, unwritten.write(to: file) else { return }

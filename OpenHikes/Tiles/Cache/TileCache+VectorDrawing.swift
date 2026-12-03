@@ -51,9 +51,10 @@ nonisolated extension TileCache {
 
     /// Whether the copy of `key` stored at `storedAt` was drawn before a
     /// downloaded country holding it was installed, or before its provider
-    /// moved to other archives, and so is not current. The memory tier and
-    /// the disk ask the same question, so a copy one turns away the other
-    /// never hands back. Safe in the draw pass.
+    /// moved to other archives, another language or other colors, and so is
+    /// not current. The memory tier and the disk ask the same question, so
+    /// a copy one turns away the other never hands back. Safe in the draw
+    /// pass.
     func isRedrawn(_ key: String, storedAt: Date) -> Bool {
         vectorTiles?.archives.redraws(key, drawnAt: storedAt) == true
             || countryTiles?.redraws(key, drawnAt: storedAt) == true
@@ -63,10 +64,10 @@ nonisolated extension TileCache {
     /// not: what a failing tile server leaves as the tile, rather than the
     /// raster template's (``VectorTileClient/Drawing/unavailable``). The load
     /// that asks has found that copy past its age or drawn before the
-    /// archives or the language it is drawn in now, and draws it until the
-    /// server can. A copy that cannot be read is no tile to keep, so the
-    /// raster template replaces it as before. Asked off the main thread, only
-    /// while the server is failing.
+    /// archives, the language or the colors it is drawn in now, and draws it
+    /// until the server can. A copy that cannot be read is no tile to keep,
+    /// so the raster template replaces it as before. Asked off the main
+    /// thread, only while the server is failing.
     func hasSavedCopy(ofKey key: String) -> Bool {
         durableImage(forKey: key) != nil
     }

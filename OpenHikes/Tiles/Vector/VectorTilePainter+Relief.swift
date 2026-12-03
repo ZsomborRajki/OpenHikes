@@ -73,6 +73,7 @@ nonisolated extension VectorTilePainter {
         // Pixels of this picture to a sample of the heights.
         let scale = CGFloat(VectorTileRasterizer.pixelSize) / CGFloat(relief.heights.side)
         if let picture = ReliefShading.picture(of: relief.heights, look: relief.shading) {
+            let ground = relief.shading.ceiling == nil ? [] : pixels()
             let origin = -CGFloat(relief.heights.margin) * scale
             let size = CGFloat(relief.heights.width) * scale
             let side = CGFloat(VectorTileRasterizer.pixelSize)
@@ -83,9 +84,43 @@ nonisolated extension VectorTilePainter {
             context.scaleBy(x: 1, y: -1)
             context.draw(picture, in: CGRect(x: origin, y: side - origin - size, width: size, height: size))
             context.restoreGState()
+            if let ceiling = relief.shading.ceiling, !ground.isEmpty { holdLight(over: ground, below: ceiling) }
         }
         guard let look = relief.contours else { return [] }
         return paintContours(of: relief.heights, look: look, counted: relief.unit, scale: scale)
+    }
+
+    /// A copy of the picture's pixels as they are, where they can be read
+    /// as ``ReliefShading/holdLight(_:over:width:height:bytesPerRow:below:)``
+    /// reads them, as the tile's own picture can: none for any other kind
+    /// of context, whose light is left as the shading drew it.
+    private func pixels() -> [UInt8] {
+        let alpha = CGImageAlphaInfo(rawValue: context.bitmapInfo.rawValue & CGBitmapInfo.alphaInfoMask.rawValue)
+        let order = context.bitmapInfo.rawValue & CGBitmapInfo.byteOrderMask.rawValue
+        guard let data = context.data,
+              context.bitsPerComponent == 8, context.bitsPerPixel == 32,
+              context.colorSpace?.model == .rgb,
+              alpha == .noneSkipLast || alpha == .premultipliedLast,
+              order == 0 || order == CGBitmapInfo.byteOrder32Big.rawValue
+        else { return [] }
+        return Array(UnsafeRawBufferPointer(start: data, count: context.bytesPerRow * context.height))
+    }
+
+    /// Holds the light just laid under `ceiling`, against `ground`, the
+    /// pixels before it (``ReliefShading/holdLight(_:over:width:height:bytesPerRow:below:)``).
+    private func holdLight(over ground: [UInt8], below ceiling: Double) {
+        guard let data = context.data else { return }
+        let lit = UnsafeMutableRawBufferPointer(start: data, count: ground.count)
+        ground.withUnsafeBytes { ground in
+            ReliefShading.holdLight(
+                lit,
+                over: ground,
+                width: context.width,
+                height: context.height,
+                bytesPerRow: context.bytesPerRow,
+                below: ceiling
+            )
+        }
     }
 
     private func paintContours(

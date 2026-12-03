@@ -115,6 +115,14 @@ nonisolated struct VectorTilePalette: Sendable, Hashable {
         return translation.named(rgb, as: role) != nil
     }
 
+    /// The colors this palette's tables name, as text that is the same in
+    /// every launch of every build that draws in the same colors: what
+    /// tells a tile drawn in them from one drawn in others
+    /// (``VectorTileDrawing``). What the rule works out is not in it.
+    var tables: String {
+        "\(name):\(translation?.listed ?? "")"
+    }
+
     /// The pattern `asset` out of `icons`, in this palette's colors; `nil`
     /// where there is no such pattern.
     func pattern(_ asset: String, unit: CGFloat, from icons: any VectorTileIconDrawing) -> CGImage? {
@@ -208,6 +216,18 @@ private extension VectorTilePalette {
                 table[carto] = own
             }
             return table
+        }
+
+        /// Both tables, each in the order of its Carto colors.
+        var listed: String {
+            let roleTables = Role.allCases.compactMap { role in roles[role].map { "\(role)=\(Self.text(of: $0))" } }
+            return ([Self.text(of: shared)] + roleTables).joined(separator: ";")
+        }
+
+        private static func text(of table: [UInt32: UInt32]) -> String {
+            table.sorted { $0.key < $1.key }
+                .map { String(format: "%06X>%06X", $0.key, $0.value) }
+                .joined(separator: ",")
         }
 
         /// The color the tables name for `rgb` as `role`, if either does.

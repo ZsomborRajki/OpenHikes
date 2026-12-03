@@ -5,9 +5,9 @@
 //  What the vector providers are drawn from, as the tile server's manifest
 //  moves it: which manifest a launch starts from, what a read moves and
 //  keeps for the next launch, which tiles are drawn again after a move or a
-//  launch in another language, and how often the manifest is read. The
-//  manifest is a stub's, the clock is one the test moves, and what is kept
-//  goes to a directory of the test's.
+//  launch in another language or other colors, and how often the manifest
+//  is read. The manifest is a stub's, the clock is one the test moves, and
+//  what is kept goes to a directory of the test's.
 //
 
 import Foundation
@@ -18,18 +18,18 @@ import Testing
 @Suite("Vector tile archives")
 struct VectorTileArchivesTests {
     // swiftlint:disable:next force_unwrapping
-    private let server = URL(string: "https://tiles.example.invalid/")!
-    private let bundled = VectorTileArchiveManifest.fixture(revision: 1, basemap: "planet-a", extras: "extras-a")
-    private let newer = VectorTileArchiveManifest.fixture(revision: 2, basemap: "planet-b", extras: "extras-b")
+    let server = URL(string: "https://tiles.example.invalid/")!
+    let bundled = VectorTileArchiveManifest.fixture(revision: 1, basemap: "planet-a", extras: "extras-a")
+    let newer = VectorTileArchiveManifest.fixture(revision: 2, basemap: "planet-b", extras: "extras-b")
 
-    private func source(of manifest: VectorTileArchiveManifest) throws -> VectorTileSource {
+    func source(of manifest: VectorTileArchiveManifest) throws -> VectorTileSource {
         try #require(manifest.source(on: server))
     }
 
-    private static func hoursAgo(_ hours: Double) -> Date { Date(timeIntervalSinceNow: -hours * 3600) }
+    static func hoursAgo(_ hours: Double) -> Date { Date(timeIntervalSinceNow: -hours * 3600) }
 
     /// A directory of the test's own for what is kept, removed after `body`.
-    private func withFile(_ body: (URL) async throws -> Void) async throws {
+    func withFile(_ body: (URL) async throws -> Void) async throws {
         let directory = FileManager.default.temporaryDirectory
             .appending(path: "vector-archives-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -38,11 +38,12 @@ struct VectorTileArchivesTests {
 
     /// What a launch in `language` at `date` draws from the bundled manifest,
     /// keeping it in `file`, reading `manifests` where the network `mayAsk`.
-    private func launch(
+    func launch(
         in language: String,
         at date: Date,
         keepingIn file: URL,
         manifests: StubVectorTileManifests? = nil,
+        drawing: String = VectorTileDrawing.current,
         mayAsk: @escaping @Sendable () -> Bool = { true }
     ) throws -> VectorTileArchives {
         try #require(VectorTileArchives(
@@ -51,6 +52,7 @@ struct VectorTileArchivesTests {
             manifests: manifests,
             file: file,
             language: language,
+            drawing: drawing,
             server: server,
             mayAsk: mayAsk,
             launchedAt: date

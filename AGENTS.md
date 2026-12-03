@@ -921,10 +921,12 @@ is promoted, and stamps the version at build time: the tags, not
   `VectorTileRasterizer` draws it. The cache then files the picture as any
   tile, under the raster style's id and keys, so saved coverage keeps
   answering.
-- **A drawn tile's key names neither its archives nor its language.**
-  `VectorTileArchives` keeps both, and since when, and every drawing, the
-  server's and a country's, takes its language from there, so a copy drawn
-  before either changed is drawn again.
+- **A drawn tile's key names neither its archives, its language nor its
+  colors.** `VectorTileArchives` keeps all three, and since when, and every
+  drawing, the server's and a country's, takes its language from there, so
+  a copy drawn before any changed is drawn again. The colors are worked out
+  from the palettes and the relief's light (`VectorTileDrawing`), so a
+  change to either needs nothing more.
 - **The look is OpenStreetMap Carto's**, and each rule is argued in the file
   that draws it, under `OpenHikes/Tiles/Vector/`. Points, icons and patterns
   are read out of Carto's style, never written by hand
@@ -954,7 +956,10 @@ is promoted, and stamps the version at build time: the tags, not
     so a color changed for one is changed for both. Its relief is lit for
     a dark page (`ReliefShading.Look.dark`), and the lines' brown is the
     style's, which the dark palette names a pale counterpart for as it
-    does for any color.
+    does for any color. Its light stops 1.2:1 under the water
+    (`ReliefShading.Look.ceiling`), which is laid over it with the streets,
+    so neither is lost on a lit slope. `VectorTileDarkReadabilityTests`
+    holds the ceiling to the palette's water and street.
   - **The heights are a tile's own grid** (`ReliefHeights`): the zoom's
     samples, with a margin that holds both smoothings, so the tile beside it
     comes to the same ground along their edge. How far a row is smoothed is
