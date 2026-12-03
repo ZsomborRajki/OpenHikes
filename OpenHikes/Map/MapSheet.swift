@@ -224,9 +224,18 @@ struct MapSheet: View {
             )
         }
         // Focusing the search field expands the sheet to full height.
+        //
+        // And asks the words still in it again, should the map have moved
+        // since they were asked: the routes from OpenStreetMap are found
+        // around the map, so the matches standing are the last area's. Over
+        // the same map this asks nothing — see
+        // ``CommunityBrowser/search(matching:)``. The text is read in the
+        // action, which no body evaluates, so this body still never reads it
+        // (see ``MapSearchQuery``).
         .onChange(of: searchFocused) { _, focused in
             if focused {
                 withAnimation { presentation.detent = .large }
+                appModel.community.search(matching: presentation.searchText)
             }
         }
         // Collapsing below full height (e.g. dragging to medium) drops focus.

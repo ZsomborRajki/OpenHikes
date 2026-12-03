@@ -70,6 +70,7 @@
 import Algorithms
 import CoreLocation
 import Foundation
+import OpenHikesData
 import os
 
 /// What the pre-built squares had to say about an area.
@@ -222,14 +223,33 @@ nonisolated struct TrailCellLibrary: Sendable {
 
 // MARK: - A typed name
 
+/// What the squares hold by a name typed in the map's search field.
+nonisolated struct TrailCellNameAnswer: Equatable, Sendable {
+    /// The routes by that name, best match first, each with its line.
+    var trails: [CuratedTrail]
+    /// Whether a square the area needs could not be read, so asking the same
+    /// question again may find more: what lets the search field ask again
+    /// for the same text — see ``CommunityBrowser/search(matching:)``.
+    /// `false` where the squares do not reach the area at all, which asking
+    /// again would not change.
+    var isMissingSquares: Bool
+}
+
 nonisolated extension TrailCellLibrary {
-    /// The day hikes the squares hold in `boxes` whose name answers `query`:
-    /// those whose name starts with it ahead of those whose name only holds
-    /// it, by ``HikeNameMatch``'s rule, and nearest `center` among equals. No
-    /// more than `limit` of them, each with its line.
+    /// The day hikes the squares hold in the circle `area` draws whose name
+    /// answers `query`: those whose name starts with it ahead of those whose
+    /// name only holds it, by ``HikeNameMatch``'s rule, and nearest the
+    /// circle's middle among equals. No more than `limit` of them, each with
+    /// its line.
     ///
     /// What the map's search field finds of OpenStreetMap's routes around the
     /// map: see ``CuratedTrailSourcing/trails(matching:near:limit:)``.
+    ///
+    /// **In the circle, not its box.** The squares are found from the box
+    /// around the circle, and a route is offered only once a point of it is
+    /// inside the circle: the box's corners stand forty percent further out
+    /// than its radius, and a route out there spent a place on the page that
+    /// a route inside the circle was owed.
     ///
     /// **Whatever squares could be read answer, and a part is not said to be
     /// one.** An empty page from ``trails(in:nearest:limit:)`` is a claim —
@@ -238,8 +258,10 @@ nonisolated extension TrailCellLibrary {
     /// nothing about the routes that are not, and sits in the search results
     /// beside the hiker's own hikes and Apple's places, so the matches of the
     /// squares that could be read are offered as they are, and none is
-    /// offered where none could be. Nothing here asks Overpass, which would be
-    /// asked again at every pause in the typing.
+    /// offered where none could be. What is said is that a square was missed,
+    /// so the same text can ask again (``TrailCellNameAnswer/isMissingSquares``).
+    /// Nothing here asks Overpass, which would be asked again at every pause
+    /// in the typing.
     ///
     /// **Only the routes whose name matches are measured and drawn.** The name
     /// is one tag, and drawing a route — copying its ways out and joining
@@ -250,15 +272,21 @@ nonisolated extension TrailCellLibrary {
     @concurrent
     func trails(
         named query: String,
-        in boxes: [CuratedTrailQuery.BoundingBox],
-        nearest center: CLLocationCoordinate2D,
+        around area: CommunitySearchArea,
         limit: Int
-    ) async throws -> [CuratedTrail] {
+    ) async throws -> TrailCellNameAnswer {
         let locale = Locale.current
         let queryKey = HikeNameMatch.key(query.trimmingCharacters(in: .whitespacesAndNewlines), locale: locale)
-        guard !queryKey.isEmpty, limit > 0, let reading = try await reading(reaching: boxes) else { return [] }
+        let boxes = CuratedTrailQuery.searchBoxes(for: area)
+        guard !queryKey.isEmpty, limit > 0, !boxes.isEmpty else {
+            return TrailCellNameAnswer(trails: [], isMissingSquares: false)
+        }
+        guard let reading = try await reading(reaching: boxes) else {
+            return TrailCellNameAnswer(trails: [], isMissingSquares: false)
+        }
         let candidates = reading.cells.flatMap { cell in
-            Self.candidates(in: cell, named: queryKey, locale: locale, touching: boxes, from: center)
+            Self.candidates(in: cell, named: queryKey, locale: locale, touching: boxes, from: area.coordinate)
+                .filter { Self.reaches($0.candidate, into: area) }
         }
         let ordered = candidates.sorted { lhs, rhs in
             guard lhs.rank == rhs.rank else { return lhs.rank < rhs.rank }
@@ -275,7 +303,7 @@ nonisolated extension TrailCellLibrary {
             \(trails.count, privacy: .public).
             """
         )
-        return trails
+        return TrailCellNameAnswer(trails: trails, isMissingSquares: !reading.isWhole)
     }
 
     /// The relations of `cell` in the area whose name answers `queryKey`,
@@ -301,6 +329,48 @@ nonisolated extension TrailCellLibrary {
         )
         return CuratedTrailDecoding.candidates(in: named, touching: boxes, from: center).compactMap { candidate in
             ranks[candidate.relation.id].map { (rank: $0, candidate: candidate) }
+        }
+    }
+
+    /// Whether a point of `candidate` stands inside the circle `area` draws.
+    ///
+    /// Its extent is asked first, which settles most routes: one whose box
+    /// stays out of the circle has no point in it. Only a route whose box
+    /// reaches in has its points read, and one that lies inside answers at its
+    /// first. A step between two points outside the circle that crosses it is
+    /// not looked for: the circle is 25 km and more across, and a way's points
+    /// stand metres apart.
+    private static func reaches(
+        _ candidate: CuratedTrailDecoding.CellCandidate,
+        into area: CommunitySearchArea
+    ) -> Bool {
+        let center = area.coordinate
+        let bounds = candidate.bounds
+        // Tried a turn either way as well, so a box across the date line from
+        // the circle's middle is measured the short way round.
+        let nearestOfBox = [center.longitude, center.longitude - 360, center.longitude + 360]
+            .map { longitude in
+                RouteGeometry.distanceMeters(
+                    from: center,
+                    to: CLLocationCoordinate2D(
+                        latitude: min(max(center.latitude, bounds.minlat), bounds.maxlat),
+                        longitude: min(max(longitude, bounds.minlon), bounds.maxlon)
+                    )
+                )
+            }
+            .min() ?? .infinity
+        guard nearestOfBox <= area.radiusMeters else { return false }
+        let scale = candidate.scale
+        return candidate.relation.ways.contains { way in
+            way.points.contains { point in
+                RouteGeometry.distanceMeters(
+                    from: center,
+                    to: CLLocationCoordinate2D(
+                        latitude: Double(point.latitude) / scale,
+                        longitude: Double(point.longitude) / scale
+                    )
+                ) <= area.radiusMeters
+            }
         }
     }
 }

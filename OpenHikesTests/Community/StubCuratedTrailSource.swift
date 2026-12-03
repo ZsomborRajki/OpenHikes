@@ -92,6 +92,12 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
     /// Held open so a suite can watch the published half arrive while this
     /// one is still out — the ten seconds Overpass can take, without them.
     var beforeListingsReturn: (@Sendable () async -> Void)?
+    /// The same for a title search, so a suite can watch CloudKit's matches
+    /// go up while the routes' squares are still being read.
+    var beforeTitleReturn: (@Sendable () async -> Void)?
+    /// What a title search says about squares it could not read: `nil`, the
+    /// default, for one that read them all.
+    var titleGap: CuratedTrailOutage?
 
     /// Every route this source knows, by relation. A relation absent from here
     /// is one OSM no longer has, which is a real and unremarkable state: ids
@@ -155,13 +161,14 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
     /// everything would let a merge that never passed the query along look
     /// correct.
     @concurrent
-    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> [CuratedTrail] {
+    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing {
         state.withLock { recording in
             recording.titleQueries.append(query)
             recording.titleAreas.append(area)
         }
         await Task.yield()
-        return trails.named(query, limit: limit)
+        await beforeTitleReturn?()
+        return CuratedListing(trails: trails.named(query, limit: limit), gap: titleGap)
     }
 
     /// What this device is pretending to have downloaded already, for the

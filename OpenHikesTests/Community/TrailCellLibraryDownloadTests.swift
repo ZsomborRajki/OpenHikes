@@ -185,13 +185,12 @@ struct TrailCellLibraryDownloadTests {
     // MARK: - A name typed in the map's search field
 
     private static func named(_ query: String, in library: TrailCellLibrary) async throws -> [Int64] {
-        let trails = try await library.trails(
+        let answer = try await library.trails(
             named: query,
-            in: [Valley.valley],
-            nearest: Valley.valleyCenter,
+            around: Valley.aroundTheValley,
             limit: CommunityQueryPolicy.resultLimit
         )
-        return trails.map(\.relationID)
+        return answer.trails.map(\.relationID)
     }
 
     /// The search field asks the squares the same way *Search this area*

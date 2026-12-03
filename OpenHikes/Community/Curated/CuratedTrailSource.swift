@@ -207,11 +207,17 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     /// answer. The squares' matches lead, since they are about the map on
     /// screen, and a row of both is the squares', which carries its line.
     ///
+    /// **A square that could not be read is said, not thrown.** The matches
+    /// of the squares that were read are the rows, and the listing's
+    /// ``CuratedListing/gap`` says one was missed, so the field can ask the
+    /// same text again: a successful answer would otherwise be one it
+    /// already has — see ``CommunityBrowser/search(matching:)``.
+    ///
     /// *The last searched area* is meant strictly: an area whose search failed
     /// or was never completed has no rows here, so a hiker who has panned to
     /// Scotland is never offered the Alps from it.
     @concurrent
-    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> [CuratedTrail]
+    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing
 
     /// Several routes, complete, from the cache or from Overpass.
     ///
@@ -649,24 +655,20 @@ extension CuratedTrailSource {
         store?.trails(near: area, limit: limit) ?? []
     }
 
-    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> [CuratedTrail] {
+    func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing {
         // Read before the squares are, so a search that lands meanwhile
         // cannot hand this answer rows from an area it was not about.
         let offered = lastAnswer.named(query, limit: limit)
-        guard let area, let cells, limit > 0 else { return offered }
-        let found: [CuratedTrail]
+        guard let area, let cells, limit > 0 else { return CuratedListing(trails: offered) }
+        let answer: TrailCellNameAnswer
         do {
-            found = try await cells.trails(
-                named: query,
-                in: CuratedTrailQuery.searchBoxes(for: area),
-                nearest: area.coordinate,
-                limit: limit
-            )
+            answer = try await cells.trails(named: query, around: area, limit: limit)
         } catch {
             // Only a cancellation: the hiker typed on, and nothing waits for
             // this answer.
-            return offered
+            return CuratedListing(trails: offered)
         }
+        let found = answer.trails
         // In memory, so the one the hiker opens draws its line and asks
         // nothing more. Not on disk: a match is a name in a list rather than
         // a route anybody looked at, and the squares it came out of are kept
@@ -675,7 +677,10 @@ extension CuratedTrailSource {
             cache(.trail(trail), for: trail.relationID)
         }
         let foundIDs = Set(found.map(\.relationID))
-        return Array((found + offered.filter { !foundIDs.contains($0.relationID) }).prefix(limit))
+        return CuratedListing(
+            trails: Array((found + offered.filter { !foundIDs.contains($0.relationID) }).prefix(limit)),
+            gap: answer.isMissingSquares ? .unavailable : nil
+        )
     }
 
     func trails(of relationIDs: [Int64]) async throws -> [Int64: CuratedTrail] {

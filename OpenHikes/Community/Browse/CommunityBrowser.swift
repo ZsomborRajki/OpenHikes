@@ -247,7 +247,7 @@ final class CommunityBrowser {
     /// ``MergedCommunityTransport`` asks CloudKit and Overpass side by side
     /// and returns when both have answered or failed, so there is a single
     /// request here and this is its whole life. Either half can be drawn
-    /// before it ends — see ``acceptFirstHalf(_:about:)`` — and this stays
+    /// before it ends — see ``acceptFirstHalf(_:answering:about:matching:)`` — and this stays
     /// true over it, because the other half is still coming and the pill is
     /// the one thing that says so. The outlines that follow an
     /// answer are deliberately outside it — the rows and pins are already up
@@ -374,7 +374,13 @@ final class CommunityBrowser {
     @ObservationIgnored private var nearbyTask: Task<Void, Never>?
     @ObservationIgnored private var matchTask: Task<Void, Never>?
     @ObservationIgnored private var titleQuery = ""
-    @ObservationIgnored private var requestedTitle: String?
+    /// The title search last asked, and where: a word and the area its routes
+    /// were looked for in. Asking it again is reusing an answer, and the area
+    /// is half of what makes it the same question — the routes from
+    /// OpenStreetMap are found around the map, so the same word over another
+    /// valley is another search. `nil` once the answer failed, or missed a
+    /// square, which is what lets the field ask the same again.
+    @ObservationIgnored private var requestedTitle: CommunityTitleRequest?
     @ObservationIgnored private var nameTask: Task<Void, Never>?
     /// The outline fetch for whatever the nearby list currently holds.
     ///
@@ -1001,22 +1007,23 @@ final class CommunityBrowser {
     /// - Parameter area: The area a nearby request is about, carried through
     ///   so the results can be published together with the name and the area
     ///   they belong to. `nil` for a title search, which is about a word.
-    /// - Parameter title: The normalized word a title search is about, for the
-    ///   same reason — an answer is published only while it is still an answer
-    ///   to what is being asked. `nil` for a nearby search.
+    /// - Parameter title: The normalized word a title search is about and the
+    ///   area it was asked around, for the same reason — an answer is
+    ///   published only while it is still an answer to what is being asked.
+    ///   `nil` for a nearby search.
     /// - Parameter scope: Which sources the nearby question covered, carried
     ///   through so ``curatedNotice`` is only ever written by a request that
     ///   asked about OpenStreetMap. A published-only refresh has nothing to
     ///   say about a rate limit and must not clear one that still stands.
     ///   `nil` for a title search.
     /// - Parameter work: The request, handed the transport and where to put
-    ///   a nearby answer's first half if it lands before the rest — see
-    ///   ``acceptFirstHalf(_:about:)``. A title search ignores the second.
+    ///   an answer's first half if it lands before the rest — see
+    ///   ``acceptFirstHalf(_:answering:about:matching:)``.
     private func perform(
         _ question: Question,
         describing reason: String,
         about area: CommunitySearchArea? = nil,
-        matching title: String? = nil,
+        matching title: CommunityTitleRequest? = nil,
         from scope: CommunityNearbyScope? = nil,
         _ work: @escaping @Sendable (
             any CommunityTransporting,
@@ -1043,7 +1050,7 @@ final class CommunityBrowser {
             guard !Task.isCancelled else { return }
             do {
                 let answer = try await work(transport) { [weak self] rows in
-                    await self?.acceptFirstHalf(rows, about: area)
+                    await self?.acceptFirstHalf(rows, answering: question, about: area, matching: title)
                 }
                 guard !Task.isCancelled else { return }
                 self?.accept(
@@ -1090,10 +1097,25 @@ extension CommunityBrowser {
     /// Everything that describes the *answer* rather than the rows is left for
     /// that call: ``curatedNotice``, which is about trails that may not be
     /// here yet, and the `.loaded` that stops the spinner.
-    private func acceptFirstHalf(_ rows: [CommunityListing], about area: CommunitySearchArea?) {
+    ///
+    /// A title search's first half is the rows of whichever source answered
+    /// first, up now: the published hikes while the routes' squares are
+    /// fetched, or the routes while CloudKit has no signal to answer over.
+    /// Under the same guard as the whole answer, so a word edited since is
+    /// not answered with the last one's rows.
+    private func acceptFirstHalf(
+        _ rows: [CommunityListing],
+        answering question: Question,
+        about area: CommunitySearchArea?,
+        matching title: CommunityTitleRequest?
+    ) {
         // The task this runs in is the one ``perform`` started, so a
         // superseded or abandoned search is refused here as it is there.
-        guard !Task.isCancelled, let area else { return }
+        guard !Task.isCancelled else { return }
+        guard question == .nearby, let area else {
+            if let title, title == requestedTitle, title.title == titleQuery { matchingResults = rows }
+            return
+        }
         nearbyResults = rows
         resultsArea = area
         awaitingOtherHalf = true
@@ -1108,7 +1130,7 @@ extension CommunityBrowser {
         _ answer: CommunityNearbyAnswer,
         answering question: Question,
         about area: CommunitySearchArea?,
-        matching title: String?,
+        matching title: CommunityTitleRequest?,
         from scope: CommunityNearbyScope?
     ) {
         let results = answer.listings
@@ -1139,8 +1161,13 @@ extension CommunityBrowser {
             // asked. `perform` already supersedes the same question, so this
             // is the belt to that braces: matches are keyed to a word rather
             // than to whichever request happened to land last.
-            guard title == titleQuery else { return }
+            guard let title, title == requestedTitle, title.title == titleQuery else { return }
             matchingResults = results
+            // An answer that missed a square is not one to reuse: forgetting
+            // the question lets the same text ask again, as a failure does
+            // (see ``fail(with:answering:)``), where the routes the square
+            // holds may then be found.
+            if case .partial = answer.curated { requestedTitle = nil }
         }
     }
 
@@ -1241,7 +1268,8 @@ extension CommunityBrowser {
         guard !Task.isCancelled, hasTransport else { return }
         prepareTitleSearch(matching: query)
         let normalized = Self.normalizedTitle(query)
-        guard !normalized.isEmpty, requestedTitle != normalized else { return }
+        let request = CommunityTitleRequest(title: normalized, area: titleArea)
+        guard !normalized.isEmpty, requestedTitle != request else { return }
         do {
             try await clock.sleep(for: Self.titleQuietPeriod)
         } catch { return }
@@ -1251,38 +1279,50 @@ extension CommunityBrowser {
 
     /// Published title matches need no nearby opt-in: typing asks by name.
     /// Submits immediately, also flushing a pending debounce without a second
-    /// request when its clock later expires. Equivalent edits reuse the answer.
+    /// request when its clock later expires. The same words over the same
+    /// area reuse the answer.
+    ///
+    /// **The same words over another area are another search.** The routes
+    /// from OpenStreetMap are found around the map, so a hiker who found a
+    /// trail, lowered the sheet, panned to the next valley and pressed Return
+    /// on the same text was shown the first valley's trail again: the words
+    /// alone said the question had been answered. Calling this again over a
+    /// map that has not moved costs nothing, which is what lets the sheet
+    /// call it as the search field comes back into focus — see ``MapSheet``.
     func search(matching query: String) {
         prepareTitleSearch(matching: query)
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, requestedTitle != titleQuery, hasTransport else { return }
-        requestedTitle = titleQuery
+        // Where the map last came to rest, whether or not the *Community* tab
+        // is up: OpenStreetMap's routes are found by name only around the map
+        // — see ``CommunityQueryPolicy/titleSearchArea(for:)``. Taken when the
+        // question is asked, for the reason the block list is below, and
+        // handed to the request alone:
+        // ``perform(_:describing:about:matching:from:_:)``'s area is the one
+        // the nearby rows answer, and a title search is not one of those.
+        let request = CommunityTitleRequest(title: titleQuery, area: titleArea)
+        guard !trimmed.isEmpty, requestedTitle != request, hasTransport else { return }
+        requestedTitle = request
         // Snapshotted here rather than read inside the request: the closure is
         // `@Sendable` and runs off this actor, and a set taken at the moment
         // the question is asked is the right one — a block made while it is in
         // flight is applied by the read-time filter above.
         let excluded = blockList.blockedIDs
-        // Where the map last came to rest, whether or not the *Community* tab
-        // is up: OpenStreetMap's routes are found by name only around the map
-        // — see ``CommunityQueryPolicy/titleSearchArea(for:)``. Taken when the
-        // question is asked, for the reason the block list is, and handed to
-        // the request alone: ``perform(_:describing:about:matching:from:_:)``'s
-        // area is the one the nearby rows answer, and a title search is not
-        // one of those.
-        let area = latestRegion.map(CommunityQueryPolicy.titleSearchArea(for:))
-        perform(.title, describing: "a title search", matching: titleQuery) { transport, _ in
-            // Wrapped rather than given a shape of its own: a title search has
-            // no curated half to fail — see ``MergedCommunityTransport`` — so
-            // there is one thing for it to answer and it is the rows.
-            CommunityNearbyAnswer(
-                listings: try await transport.listings(
-                    matching: trimmed,
-                    near: area,
-                    limit: Self.resultLimit,
-                    excluding: excluded
-                )
+        let area = request.area
+        perform(.title, describing: "a title search", matching: request) { transport, firstHalf in
+            try await transport.listings(
+                matching: trimmed,
+                near: area,
+                limit: Self.resultLimit,
+                excluding: excluded,
+                firstHalf: firstHalf
             )
         }
+    }
+
+    /// Where a title search asked now would look for routes: around where
+    /// the map last came to rest, or nowhere before it has.
+    private var titleArea: CommunitySearchArea? {
+        latestRegion.map(CommunityQueryPolicy.titleSearchArea(for:))
     }
 }
 

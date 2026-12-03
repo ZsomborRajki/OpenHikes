@@ -83,7 +83,7 @@ extension CuratedTrailSourceTests {
             matching: "sisakvirag",
             near: Named.around(Named.valleyCenter),
             limit: 5
-        )
+        ).trails
         let opened = try await source.trail(of: Named.sisakvirag.id)
 
         #expect(found.map(\.relationID) == [Named.sisakvirag.id])
@@ -105,9 +105,28 @@ extension CuratedTrailSourceTests {
             matching: "loop",
             near: Named.around(Named.rangeCenter),
             limit: 5
-        )
+        ).trails
 
         #expect(found.map(\.relationID) == [Named.ridgeLoop.id, Named.nearLoop.id])
+        #expect(await overpass.requestCount == 0)
+    }
+
+    /// The field asks the same text again only when the answer says it
+    /// missed something; see `CommunityTitleSearchAreaTests`.
+    @Test("a square that could not be read is said beside the matches, and reading it later finds them")
+    func aMissedSquare() async {
+        let valleySquare = TrailCellFixture.name(at: 47.62, 12.97)
+        let database = StubTrailCellDatabase(cells: [valleySquare: .failed])
+        let (source, overpass) = Self.makeNamedSource(database)
+
+        let missed = await source.trails(matching: "sisakvirag", near: Named.around(Named.valleyCenter), limit: 5)
+        database.hold(TrailCellFixture.found([Named.sisakvirag]), as: valleySquare)
+        let found = await source.trails(matching: "sisakvirag", near: Named.around(Named.valleyCenter), limit: 5)
+
+        #expect(missed.trails.isEmpty)
+        #expect(missed.gap == .unavailable)
+        #expect(found.trails.map(\.relationID) == [Named.sisakvirag.id])
+        #expect(found.gap == nil)
         #expect(await overpass.requestCount == 0)
     }
 
@@ -116,7 +135,7 @@ extension CuratedTrailSourceTests {
         let database = Named.database
         let (source, overpass) = Self.makeNamedSource(database)
 
-        let found = await source.trails(matching: "sisakvirag", near: nil, limit: 5)
+        let found = await source.trails(matching: "sisakvirag", near: nil, limit: 5).trails
 
         #expect(found.isEmpty)
         #expect(database.requests.isEmpty)

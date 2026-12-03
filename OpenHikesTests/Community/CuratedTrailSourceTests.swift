@@ -421,7 +421,7 @@ extension CuratedTrailSourceTests {
 
         _ = try await Self.search(source)
         let afterSearch = await stub.requestCount
-        let matches = await source.trails(matching: "near", near: nil, limit: 25)
+        let matches = await source.trails(matching: "near", near: nil, limit: 25).trails
 
         #expect(matches.map(\.name) == ["Near Loop"])
         #expect(await stub.requestCount == afterSearch)
@@ -430,7 +430,7 @@ extension CuratedTrailSourceTests {
     @Test("a title search before any area search answers empty")
     func titleSearchWithoutAnAreaIsEmpty() async {
         let (source, stub) = Self.makeSource([])
-        #expect(await source.trails(matching: "near", near: nil, limit: 25).isEmpty)
+        #expect(await source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty)
         #expect(await stub.requestCount == 0)
     }
 
@@ -454,7 +454,7 @@ extension CuratedTrailSourceTests {
             clock: clock
         )
         _ = try await Self.search(source)
-        #expect(await !source.trails(matching: "near", near: nil, limit: 25).isEmpty)
+        #expect(await !source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty)
 
         // Panned a long way off, and Overpass refuses.
         let elsewhere = CommunitySearchArea(
@@ -466,7 +466,7 @@ extension CuratedTrailSourceTests {
         }
 
         #expect(
-            await source.trails(matching: "near", near: nil, limit: 25).isEmpty,
+            await source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty,
             "the Alps are not near Scotland"
         )
     }
@@ -487,7 +487,7 @@ extension CuratedTrailSourceTests {
         )
 
         #expect(try await Self.search(source, area: wide).isEmpty)
-        #expect(await source.trails(matching: "near", near: nil, limit: 25).isEmpty)
+        #expect(await source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty)
     }
 
     /// Searching the same place again is a refresh rather than a move, so the
@@ -514,7 +514,7 @@ extension CuratedTrailSourceTests {
             _ = try await Self.search(source)
         }
 
-        #expect(await source.trails(matching: "near", near: nil, limit: 25).map(\.name) == ["Near Loop"])
+        #expect(await source.trails(matching: "near", near: nil, limit: 25).trails.map(\.name) == ["Near Loop"])
     }
 
     // MARK: - What the cache remembers about nothing
