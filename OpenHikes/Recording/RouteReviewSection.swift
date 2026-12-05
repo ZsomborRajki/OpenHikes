@@ -10,6 +10,11 @@
 //  Stop saves each section at its ``defaultChoice`` and keeps the question
 //  with the hike, where *Edit Route* asks it — see `RecordingAssembly.swift`.
 //
+//  A section is walking, so a pause is never in one: the leg from the fix
+//  the recording paused at to the one it resumed at is no trail and no
+//  distance (`RouteBoundary`), and a question that held it would hold the
+//  walking on both sides with it — see ``sections(in:)``.
+//
 
 import Foundation
 import OpenHikesData
@@ -130,6 +135,10 @@ nonisolated extension RouteReviewSection {
     /// spans unobserved ground is always its own section even when its
     /// geometry is unremarkable, because "nothing was recorded here" is the
     /// fact worth surfacing and a straight line is exactly how it hides.
+    ///
+    /// A paused leg (``legIsPause(_:)``) is in no section, whatever matching
+    /// drew. It ends the run before it and is saved as it was drawn, kept
+    /// ground between two questions rather than inside one.
     static func sections(in result: TrailMatchResult) -> [Self] {
         var sections: [Self] = []
         var run = Run()
@@ -142,6 +151,14 @@ nonisolated extension RouteReviewSection {
         }
 
         for leg in result.legs {
+            if legIsPause(leg) {
+                // Drawn straight between its anchors, and those are on the
+                // trail when the walking either side was snapped, so it reads
+                // as moved. Folded into the run, one check would span both
+                // pieces of walking and the jump between them.
+                flush()
+                continue
+            }
             if !leg.alternatives.isEmpty {
                 flush()
                 sections.append(
@@ -224,13 +241,21 @@ nonisolated extension RouteReviewSection {
         }
     }
 
+    /// Whether `leg` is the jump a pause leaves: it ends at the fix the
+    /// recording resumed at. The matcher never routes across one (the
+    /// `.resumed` guard in `TrailMatcherLegs.swift`), so there is no trail on
+    /// it to ask about, and nobody walked it.
+    private static func legIsPause(_ leg: TrailMatchLeg) -> Bool {
+        (leg.rawPoints.last ?? leg.defaultPoints.last)?.flags.contains(.resumed) == true
+    }
+
     private static func legDistance(_ leg: TrailMatchLeg) -> Double {
         distance(of: leg.rawPoints)
     }
 
     /// Accumulates consecutive legs until something ends the run: an ambiguous
-    /// leg, or a stretch the matcher agreed with that is long enough to be a
-    /// separate part of the walk.
+    /// leg, a gap, a pause, or a stretch the matcher agreed with that is long
+    /// enough to be a separate part of the walk.
     private struct Run {
         private(set) var legIndices: [Int] = []
         private(set) var matchedPoints: [RecordingPoint] = []

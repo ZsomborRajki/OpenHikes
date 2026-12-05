@@ -1,0 +1,274 @@
+//
+//  RouteReviewPauseTests.swift
+//  OpenHikesTests
+//
+//  A pause is not trail (see `RouteBoundary`), so no stretch the hiker is
+//  asked about may run across one. The matcher never routes over a pause and
+//  draws the paused leg straight between its two anchors; when the walking
+//  either side was matched, both anchors are on the trail, the leg reads as
+//  moved, and it used to join the snapped run. One check then held two pieces
+//  of walking and the jump between them, and handing it to GPS gave both
+//  back at once. These hold `RouteReviewSection.sections(in:)` to leaving the
+//  paused leg out of every section, and what Stop keeps to asking about each
+//  side on its own.
+//
+
+import CoreLocation
+import Foundation
+@testable import OpenHikes
+import OpenHikesData
+import Testing
+
+@Suite("Route review across a pause")
+struct RouteReviewPauseTests {
+    private let start = Date(timeIntervalSince1970: 1_750_000_000)
+    /// The trail's, due north from ``south`` to ``north``.
+    private let trail = 12.8600
+    private let south = 47.6300
+    private let north = 47.6310
+    /// About 7.5 m east of the trail at this latitude: where real fixes sit
+    /// beside one, and well past ``RouteReviewSection/movedThresholdMeters``.
+    private let walked = 12.86010
+    /// About 22 m of latitude.
+    private let step = 0.0002
+
+    /// Fix `index` of a walk north beside the trail, a fix every ``step`` and
+    /// ten seconds, flagged as the one the hiker resumed at when `resumed`.
+    private func fix(_ index: Int, resumed: Bool = false) -> RecordingPoint {
+        RecordingPoint(
+            latitude: south + step * Double(index),
+            longitude: walked,
+            timestamp: start.addingTimeInterval(Double(index) * 10),
+            horizontalAccuracy: 5,
+            elevation: 600,
+            flags: resumed ? .resumed : []
+        )
+    }
+
+    /// The same fix where a matcher would put it on the trail.
+    private func onTrail(_ point: RecordingPoint) -> RecordingPoint {
+        RecordingPoint(
+            latitude: point.latitude,
+            longitude: trail,
+            timestamp: point.timestamp,
+            horizontalAccuracy: point.horizontalAccuracy,
+            elevation: point.elevation,
+            flags: point.flags
+        )
+    }
+}
+
+// MARK: - The matcher's own legs
+
+extension RouteReviewPauseTests {
+    /// One named trail, long enough for the walk.
+    private var ridge: TrailGraph {
+        let nodes = [
+            TrailGraphNode(id: 1, coordinate: CLLocationCoordinate2D(latitude: south, longitude: trail)),
+            TrailGraphNode(id: 2, coordinate: CLLocationCoordinate2D(latitude: north, longitude: trail)),
+        ]
+        let edge = TrailGraphEdge(
+            id: TrailGraphEdgeID(wayID: 10, segmentIndex: 0),
+            fromNodeID: 1,
+            toNodeID: 2,
+            lengthMeters: RouteGeometry.distanceMeters(from: nodes[0].coordinate, to: nodes[1].coordinate),
+            name: "Ridge Path",
+            hikingRouteName: nil,
+            sacScale: nil,
+            trailVisibility: nil,
+            access: nil,
+            surface: nil
+        )
+        return TrailGraph(nodes: nodes, edges: [edge])
+    }
+
+    /// Two fixes, a pause, two more: the walking either side confidently
+    /// snapped to the trail.
+    private var pausedWalk: [RecordingPoint] {
+        [fix(0), fix(1), fix(2, resumed: true), fix(3)]
+    }
+
+    private func savedPausedWalk() async throws -> PreparedRecording {
+        try await RecordingPreparation.forSave(
+            points: pausedWalk,
+            startedAt: start,
+            graph: ridge,
+            gapDistances: [:]
+        )
+    }
+
+    @Test("snapped walking either side of a pause is two sections, and neither holds the paused leg")
+    func aPauseSplitsTheSnappedRun() throws {
+        let result = TrailMatcher.match(points: pausedWalk, graph: ridge)
+        try #require(result.legs.count == 3)
+        // What the review has to see past: the paused leg is drawn between
+        // two anchors on the trail, so it reads as moved.
+        let paused = result.legs[1]
+        #expect(paused.rawPoints.last?.flags.contains(.resumed) == true)
+        #expect(RouteReviewSection.legMoved(paused))
+
+        let sections = RouteReviewSection.sections(in: result)
+
+        #expect(sections.map(\.legIndices) == [[0], [2]])
+        #expect(sections.allSatisfy { $0.kind == .snapped })
+    }
+
+    /// What Stop saves: each side its own question, the paused leg ground the
+    /// line keeps between them, and no question drawn across the pause.
+    @Test("Stop keeps one check for each side of a pause, and the paused leg as kept ground")
+    func stopAsksAboutEachSideOnItsOwn() async throws {
+        let prepared = try await savedPausedWalk()
+        let assembly = try #require(prepared.assembly)
+
+        #expect(assembly.checks.map(\.rawRange) == [0...1, 2...3])
+        try #require(assembly.checks.count == 2)
+        try #require(assembly.pieces.count == 3, "\(assembly.pieces)")
+        #expect(assembly.pieces[0] == .check(assembly.checks[0].id))
+        #expect(assembly.pieces[2] == .check(assembly.checks[1].id))
+        if case .check = assembly.pieces[1] {
+            Issue.record("the paused leg is a question of its own")
+        }
+        #expect(prepared.route.count { $0.isPauseBoundary } == 1)
+
+        let line = assembly.line(saved: prepared.route, raw: prepared.rawRoute)
+        #expect(line.route == prepared.route)
+        for (id, range) in line.checkRanges {
+            let crossesThePause = line.route[range].dropFirst().contains(where: \.isPauseBoundary)
+            #expect(!crossesThePause, "check \(id) runs across the pause")
+        }
+    }
+
+    @Test("handing the walk before a pause to GPS leaves the walk after it as it was saved")
+    func gpsBeforeAPauseKeepsTheWalkAfterIt() async throws {
+        let prepared = try await savedPausedWalk()
+        var assembly = try #require(prepared.assembly)
+        try #require(assembly.checks.count == 2)
+        let (before, after) = (assembly.checks[0].id, assembly.checks[1].id)
+        let saved = assembly.line(saved: prepared.route, raw: prepared.rawRoute)
+        let savedAfter = try #require(saved.checkRanges[after])
+
+        assembly.checks[0].choice = .gps
+        let line = assembly.line(saved: prepared.route, raw: prepared.rawRoute)
+
+        let gpsRange = try #require(line.checkRanges[before])
+        #expect(Array(line.route[gpsRange]) == Array(prepared.rawRoute[0...1]))
+        let afterRange = try #require(line.checkRanges[after])
+        #expect(Array(line.route[afterRange]) == Array(prepared.route[savedAfter]))
+        #expect(line.route.count { $0.isPauseBoundary } == 1)
+    }
+}
+
+// MARK: - Legs at the edges of a pause
+
+/// Legs written out by hand, for the neighbours a pause can have that one
+/// trail does not produce.
+extension RouteReviewPauseTests {
+    private enum Drawn {
+        /// Drawn on the recorded fixes.
+        case asRecorded
+        /// Drawn on the trail beside them.
+        case onTrail
+    }
+
+    /// Leg `index`, from fix `index` to the next, which the hiker resumed at
+    /// when `resumes`.
+    private func leg(
+        _ index: Int,
+        drawn: Drawn = .onTrail,
+        resumes: Bool = false,
+        alternatives: [TrailMatchAlternative] = [],
+        unobserved: TimeInterval? = nil
+    ) -> TrailMatchLeg {
+        let raw = [fix(index), fix(index + 1, resumed: resumes)]
+        return TrailMatchLeg(
+            index: index,
+            defaultPoints: drawn == .onTrail ? raw.map(onTrail) : raw,
+            rawPoints: raw,
+            alternatives: alternatives,
+            trailNames: drawn == .onTrail ? ["Ridge Path"] : [],
+            isInferred: unobserved != nil,
+            unobservedDuration: unobserved,
+            isBridged: false
+        )
+    }
+
+    private func reviewSections(_ legs: [TrailMatchLeg]) -> [RouteReviewSection] {
+        var points: [RecordingPoint] = []
+        for leg in legs { points.appendJoiningRoute(leg.defaultPoints) }
+        let result = TrailMatchResult(
+            points: points,
+            matchedLegCount: 0,
+            ambiguousLegCount: legs.count { !$0.alternatives.isEmpty },
+            matchedTrailName: nil,
+            currentTrail: nil,
+            didMoveRoute: true,
+            ambiguities: [],
+            legs: legs
+        )
+        return RouteReviewSection.sections(in: result)
+    }
+
+    private var alternative: TrailMatchAlternative {
+        let points = [onTrail(fix(0)), onTrail(fix(1))]
+        return TrailMatchAlternative(
+            id: 0,
+            points: points,
+            distanceMeters: RouteGeometry.lengthMeters(of: points.map(\.coordinate)),
+            trailNames: ["North Fork"]
+        )
+    }
+
+    @Test("a pause after an ambiguous leg starts no snapped section of its own")
+    func aPauseAfterAnAmbiguousLeg() {
+        let sections = reviewSections([
+            leg(0, drawn: .asRecorded, alternatives: [alternative]),
+            leg(1, resumes: true),
+            leg(2),
+        ])
+
+        #expect(sections.map(\.legIndices) == [[0], [2]])
+        #expect(sections.map(\.kind) == [.ambiguous, .snapped])
+    }
+
+    @Test("a pause after a gap starts no snapped section of its own")
+    func aPauseAfterAGap() {
+        let sections = reviewSections([
+            leg(0, drawn: .asRecorded, unobserved: 900),
+            leg(1, resumes: true),
+            leg(2),
+        ])
+
+        #expect(sections.map(\.legIndices) == [[0], [2]])
+        #expect(sections.map(\.kind) == [.gap, .snapped])
+    }
+
+    @Test("a pause at either end of the walk joins no section")
+    func aPauseAtEitherEnd() {
+        let first = reviewSections([leg(0, resumes: true), leg(1), leg(2)])
+        #expect(first.map(\.legIndices) == [[1, 2]])
+
+        let last = reviewSections([leg(0), leg(1), leg(2, resumes: true)])
+        #expect(last.map(\.legIndices) == [[0, 1]])
+    }
+
+    /// A short stretch the matcher agreed with is absorbed into the run
+    /// around it (``RouteReviewSection/absorbedUnmovedDistanceMeters``); a
+    /// pause, however short, is not walking to absorb.
+    @Test("a short pause the matcher left alone still ends the run")
+    func aShortUnmovedPauseEndsTheRun() {
+        let sections = reviewSections([leg(0), leg(1, drawn: .asRecorded, resumes: true), leg(2)])
+
+        #expect(sections.map(\.legIndices) == [[0], [2]])
+    }
+
+    @Test("a paused leg drawn as moved is no question on its own")
+    func aMovedPauseAloneIsNoSection() {
+        let sections = reviewSections([
+            leg(0, drawn: .asRecorded),
+            leg(1, resumes: true),
+            leg(2, drawn: .asRecorded),
+        ])
+
+        #expect(sections.isEmpty)
+    }
+}
