@@ -558,7 +558,8 @@ is promoted, and stamps the version at build time: the tags, not
     pieces Stop keeps and the rebuild all join by it, or the pieces name
     points of another line and Stop keeps none. An assembly a 1.7 build
     saved is rebuilt by place, as that build joined it, because its trim
-    and steps were measured on that line (`RouteAssembly.join`).
+    and steps were measured on that line, unless the two joins draw it
+    alike (`RouteAssembly.join`).
 - **Places** (`Hikes/Places/`): `TrailPlace` is the value and `TrailPoint` the
   mirrored row. The owner's rule: a place from OpenStreetMap takes photographs
   and nothing else, and a place the hiker made can also be renamed, re-kinded

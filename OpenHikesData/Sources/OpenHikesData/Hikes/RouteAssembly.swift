@@ -222,19 +222,25 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
     /// ``line(saved:raw:)`` joins them again: ``Join/fix`` for every assembly
     /// Stop makes now.
     ///
-    /// ``Join/place`` for one a 1.7 build saved, whose record says nothing of
-    /// it: a reading of older data that *Schema and migration policy* in
-    /// AGENTS.md would not keep, kept because data a build on the App Store
-    /// wrote has to survive an update. That build wrote a fix twice wherever
-    /// a stretch on the trail met one drawn as its fixes, and the hike's trim
-    /// and its steps (see `RouteEdit`) are distances along the line it put
-    /// together so. Joined by the fix, the line loses a connector of a few
-    /// metres at each such join: every cut and step past one moves along it,
-    /// a step past the new end is lost, and the line it saved no longer
-    /// rebuilds as itself. So it is joined by place for as long as it is
-    /// kept, its doubled fixes with it. A 1.7 build that writes the record
-    /// again leaves this out, and the record reads as joined by place again:
-    /// the line that build measures on.
+    /// A record a 1.7 build wrote says nothing of it: a reading of older data
+    /// that *Schema and migration policy* in AGENTS.md would not keep, kept
+    /// because data a build on the App Store wrote has to survive an update.
+    /// That build joined pieces by place, wrote a fix twice wherever a stretch
+    /// on the trail met one drawn as its fixes, and measured the hike's trim
+    /// and steps (see `RouteEdit`) along the line it put together so. Joined
+    /// by the fix, that line loses a connector of a few metres at each such
+    /// join: every cut and step past one moves along it, a step past the new
+    /// end is lost, and the line it saved no longer rebuilds as itself. So
+    /// such a record is joined by place, its doubled fixes with it, unless
+    /// the two joins draw it alike (``earlierJoin(pieces:checks:)``), when
+    /// nothing measured on it can move and the fix joins it.
+    ///
+    /// A 1.7 build knows only place, and reads a record this build wrote by
+    /// it too. Once an answer has changed here, its connectors come back on
+    /// that device, and a cut saved here past one stands a few metres off
+    /// there; nothing on this side can keep that build to a rule it does not
+    /// know. A record it writes again loses this key, and reads here by
+    /// what that build drew.
     public var join: Join
 
     public init(pieces: [Piece], checks: [RouteCheck], join: Join = .fix) {
@@ -253,8 +259,34 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         pieces = try container.decode([Piece].self, forKey: .pieces)
         checks = try container.decode([RouteCheck].self, forKey: .checks)
-        // A 1.7 build's record, which joined its pieces by place — see ``join``.
-        join = try container.decodeIfPresent(Join.self, forKey: .join) ?? .place
+        join = try container.decodeIfPresent(Join.self, forKey: .join)
+            ?? Self.earlierJoin(pieces: pieces, checks: checks)
+    }
+
+    /// How a record a 1.7 build wrote is joined — see ``join``. By the fix
+    /// where every answer stands as it was saved and each piece begins on
+    /// the point of the saved line the piece before it ends on: each piece
+    /// is then drawn from the saved line, every pair meets on the very same
+    /// point, both joins write it once, and the two lines are one. That
+    /// holds for every assembly Stop makes now, which a 1.7 build's *Looks
+    /// Good* writes again without this key, and for a 1.7 hike whose pieces
+    /// all met within a few centimetres. By place otherwise: a piece that
+    /// begins on the point after the last one's end is a fix that build
+    /// wrote twice, and an answer it changed was drawn, and measured on,
+    /// with its connectors.
+    static func earlierJoin(pieces: [Piece], checks: [RouteCheck]) -> Join {
+        guard checks.allSatisfy({ $0.choice == $0.savedChoice }) else { return .place }
+        let checksByID = Dictionary(checks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let ranges = pieces.map { piece -> ClosedRange<Int>? in
+            switch piece {
+            case .check(let id): checksByID[id]?.savedRange
+            case .kept(let range): range
+            }
+        }
+        for (end, next) in zip(ranges, ranges.dropFirst()) {
+            guard let end, let next, next.lowerBound == end.upperBound else { return .place }
+        }
+        return .fix
     }
 
     /// How many stretches the hiker has not looked at yet.
