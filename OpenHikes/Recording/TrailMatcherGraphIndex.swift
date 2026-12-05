@@ -22,10 +22,19 @@
 //  option is dropped there (``doublesBack(_:)``). A pedometer's count is
 //  another matter: it can say the hiker walked to the end of a dead end and
 //  back between two fixes, and then the turn is the answer, so a leg with one
-//  keeps its turns. No transition loses its answer by the rule: beside each
-//  turn stands an option shorter by twice the stretch turned on (the walk
-//  along the edge, or the pairing through the edge's other node), so the
-//  shortest option is never one.
+//  keeps its turns. Beside each turn stands an option shorter by twice the
+//  stretch turned on (the walk along the edge, or the pairing through the
+//  edge's other node), so the shortest option is never one, and no transition
+//  loses its answer by the rule but the one below.
+//
+//  A turn is told by the two nodes walked between, never by the edge.
+//  OpenStreetMap can draw one stretch twice, as two ways over the same two
+//  nodes or as one way out to a node and back over them, and each drawing is
+//  an edge of its own, so on to the node along one and back along the other is
+//  the same spur. Between two such edges every option turns, unless it goes
+//  round a loop, and the transition may offer nothing; the walk between the
+//  two spots is the one along either edge, onto which both fixes project. The
+//  signature still tells options apart by edge.
 //
 //  The turn is looked for over every metre walked, to a tolerance of rounding
 //  rather than of GPS. The signature options are told apart by leaves out a
@@ -295,7 +304,7 @@ nonisolated extension TrailMatcherGraphIndex {
                     maximumDistance: available,
                     limit: optionLimit
                 ) {
-                    if !parameters.hasDistanceEvidence, Self.doublesBack(pathSignature(
+                    if !parameters.hasDistanceEvidence, doublesBack(pathSignature(
                         start: start,
                         startEndpoint: startEndpoint,
                         path: path,
@@ -421,11 +430,20 @@ nonisolated extension TrailMatcherGraphIndex {
         return traversals
     }
 
-    /// Whether `traversals` walks an edge and then straight back along it,
+    /// Whether `traversals` walks between two nodes and then straight back
+    /// between them, along the same edge or another over the same two nodes,
     /// which the header argues no option may without distance evidence.
-    static func doublesBack(_ traversals: [Traversal]) -> Bool {
+    func doublesBack(_ traversals: [Traversal]) -> Bool {
         zip(traversals, traversals.dropFirst()).contains { walked, next in
-            walked.edgeIndex == next.edgeIndex && walked.isForward != next.isForward
+            let (walkedFrom, walkedTo) = ends(of: walked)
+            let (nextFrom, nextTo) = ends(of: next)
+            return nextFrom == walkedTo && nextTo == walkedFrom
         }
+    }
+
+    /// The node `traversal` walks its edge from and the one it walks towards.
+    private func ends(of traversal: Traversal) -> (from: Int64, towards: Int64) {
+        let edge = edges[traversal.edgeIndex]
+        return traversal.isForward ? (edge.fromNodeID, edge.toNodeID) : (edge.toNodeID, edge.fromNodeID)
     }
 }
