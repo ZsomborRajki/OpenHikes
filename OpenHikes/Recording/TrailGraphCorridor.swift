@@ -41,14 +41,17 @@
 //  ``TrailGraphRegion/init(containing:zoom:)`` places them: on the edge, the
 //  region east or south of it.
 //
-//  ## A point in each, and the ends' left out
+//  ## A point in each, and the ends' named last
 //
 //  What a provider is handed is coordinates
 //  (``TrailGraphProviding/prefetch(around:)``,
 //  ``TrailGraphProviding/cachedGraph(covering:)``), so each region is named
 //  by its middle, which no rounding can move out of it. The two regions the
-//  ends are in are left out: the ends themselves name them, a recording's
-//  fixes and a leg's taps, and the caps are spent on what nothing else names.
+//  ends are in are left out of the middles, so that a cap is spent on what
+//  nothing else names: a leg's router hands its two taps beside them. A lost
+//  stretch hands its two fixes after every stretch's middles, because a fix
+//  in a dead zone arrived with no signal and fetched nothing, and a stretch
+//  that runs through no other region would download nothing at Stop.
 //
 //  ## The short way round, and bounded
 //
@@ -66,8 +69,9 @@ import OpenHikesData
 import OpenHikesShared
 
 nonisolated enum TrailGraphCorridor {
-    /// Ceiling on the regions one stretch names, so a corrupt pair of fixes
-    /// on opposite sides of the world cannot become an unbounded walk.
+    /// Ceiling on the regions one stretch names between its two fixes, so a
+    /// corrupt pair on opposite sides of the world cannot become an
+    /// unbounded walk.
     /// Fewer than that are downloaded, by ``maximumGapRegions``; the rest are
     /// read from the cache, if they are in it, for the graph the recording is
     /// matched against.
@@ -80,18 +84,29 @@ nonisolated enum TrailGraphCorridor {
     static let maximumGapRegions = 8
 
     /// A point in each region the stretches `points` lost their fixes across
-    /// run through, and nothing else.
+    /// run through: every stretch's regions between its two fixes, and then
+    /// the fixes themselves, and nothing else.
+    ///
+    /// The fixes come last, not never. The recorder asked for each fix's
+    /// region as the fix arrived, but the fixes either side of a dead zone
+    /// are the ones most likely to have arrived with no signal, and a region
+    /// the graph lacks at a stretch's end leaves the stretch straight. Last,
+    /// because the download is capped (``maximumGapRegions``) and a region
+    /// the recording did fetch costs it no request, while nothing else names
+    /// the regions between.
     ///
     /// Empty for a recording that never dropped a fix, which is what keeps the
     /// download this feeds off the path of an ordinary hike.
     static func coordinates(
         bridging points: [RecordingPoint]
     ) -> [CLLocationCoordinate2D] {
-        var result: [CLLocationCoordinate2D] = []
+        var between: [CLLocationCoordinate2D] = []
+        var ends: [CLLocationCoordinate2D] = []
         for (from, to) in points.adjacentPairs() where TrailMatcher.isGap(from: from, to: to) {
-            result += regionCenters(between: from.coordinate, and: to.coordinate, limit: maximumRegionsPerGap)
+            between += regionCenters(between: from.coordinate, and: to.coordinate, limit: maximumRegionsPerGap)
+            ends += [from.coordinate, to.coordinate]
         }
-        return result
+        return between + ends
     }
 
     /// The middle of each region the straight line from `start` to `end`

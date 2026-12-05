@@ -4,8 +4,9 @@
 //
 //  Trail graph providers standing in for Overpass: one that always answers
 //  from a fixed graph, one that fails a scripted number of times first, one
-//  that only ever refuses, one that counts how often it was asked, and one
-//  whose two regions can be withheld, restored and replaced.
+//  that only ever refuses, one that counts how often it was asked, one
+//  whose two regions can be withheld, restored and replaced, and one with no
+//  signal until a suite gives it one.
 //
 
 import CoreLocation
@@ -296,5 +297,42 @@ actor RegionalTrailGraphProvider: TrailGraphProviding {
     /// The region refreshed with what OpenStreetMap holds now.
     func replace(_ graph: TrailGraph, in region: TrailGraphRegion) {
         graphs[region] = graph
+    }
+}
+
+/// The real z12 grid with no signal until ``reconnect()``: every prefetch
+/// before it fails as a phone in a dead zone does, and every one after it is
+/// logged by region.
+///
+/// What a recording that lost its fixes in a valley and was stopped back in
+/// reach meets: the regions its fixes arrived in were asked for and refused,
+/// and only Stop's download can fetch them.
+actor ReconnectingTrailGraphProvider: TrailGraphProviding {
+    private var isConnected = false
+    private var fetched: [TrailGraphRegion] = []
+
+    nonisolated func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? {
+        TrailGraphRegion(containing: coordinate, zoom: TrailGraphSquareGrid.regionZoom)
+    }
+
+    func prefetch(around coordinate: CLLocationCoordinate2D) throws {
+        guard isConnected else { throw URLError(.notConnectedToInternet) }
+        if let region = region(containing: coordinate) { fetched.append(region) }
+    }
+
+    func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? {
+        nil
+    }
+
+    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
+        false
+    }
+
+    func reconnect() {
+        isConnected = true
+    }
+
+    func fetchedRegions() -> [TrailGraphRegion] {
+        fetched
     }
 }
