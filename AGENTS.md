@@ -475,9 +475,14 @@ is promoted, and stamps the version at build time: the tags, not
     question is kept on the hike for *Edit Route* to ask (`RouteAssembly`,
     `RecordingAssembly.swift`).
 - **Stop is where a recording ends, kept or not** (`RecordingStop.swift`).
-  A recording with no line is ended without being named, and *no line* is
-  the journal's answer once every pending fix has merged
-  (`HikeRecorder.settledStopStep()`), never the live count's.
+  A recording with no line is ended without being named. *No line* is no
+  leg walked, a paused leg being none, and never a count of points: the
+  save's own rule, which the phone and the watch read through
+  `TrailRuns.hasWalkedLeg(arrivingAcrossPause:)`
+  (`RecordingPreparation.hasWalkedLeg(_:)`,
+  `WatchRecordedWalk.isWorthKeeping`). It is the journal's answer once
+  every pending fix has merged (`HikeRecorder.settledStopStep()`), never
+  the live figures'.
   - **The offered name opens selected, and its parts and their order are
     the owner's decision** (`RecordingTitle`). A field left as it opened is
     not a typed name (`RecordingStopName`), and only `RouteShape` says what

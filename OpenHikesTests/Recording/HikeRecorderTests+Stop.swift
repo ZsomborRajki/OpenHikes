@@ -45,6 +45,79 @@ extension HikeRecorderTests {
         clock.advance(by: 60)
         source.deliver(fix(latitude: 47.631))
 
+        #expect(recorder.stopStep == .askName)
+        #expect(await recorder.settledStopStep() == .askName)
+    }
+
+    /// A fix, a pause, and a fix where the walk resumed: two points, and the
+    /// one leg between them is the pause, which is neither distance nor trail
+    /// — see ``RouteBoundary``. Named and saved, it was a hike of 0 m that
+    /// neither the map nor the library drew.
+    @Test("a recording whose only leg is a pause is ended by Stop without a question")
+    func stopEndsARecordingWhoseOnlyLegIsAPause() async {
+        let recorder = makeRecorder()
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        recorder.pause()
+        clock.advance(by: 300)
+        await recorder.resume()
+        source.deliver(fix(latitude: 47.64))
+
+        #expect(recorder.stats.pointCount == 2)
+        #expect(recorder.stopStep == .endEmpty, "the live figures")
+        #expect(await recorder.settledStopStep() == .endEmpty)
+    }
+
+    /// Any number of pieces of one fix each is still no leg walked.
+    @Test("a recording of single fixes between pauses is ended by Stop without a question")
+    func stopEndsARecordingOfLoneFixes() async {
+        let recorder = makeRecorder()
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        for latitude in [47.64, 47.65] {
+            recorder.pause()
+            clock.advance(by: 300)
+            await recorder.resume()
+            source.deliver(fix(latitude: latitude))
+        }
+
+        #expect(recorder.stats.pointCount == 3)
+        #expect(recorder.stopStep == .endEmpty, "the live figures")
+        #expect(await recorder.settledStopStep() == .endEmpty)
+    }
+
+    /// The photograph has no second copy, and the walk no line to save it on.
+    @Test("a photograph on a recording whose only leg is a pause is asked about before it goes")
+    func stopAsksAboutAPhotographOnARecordingWhoseOnlyLegIsAPause() async throws {
+        let recorder = makeRecorder()
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        recorder.pause()
+        clock.advance(by: 300)
+        await recorder.resume()
+        source.deliver(fix(latitude: 47.64))
+        let draft = try #require(recorder.currentHike)
+        draft.photos = [HikePhoto(capturedAt: clock.now)]
+
+        #expect(recorder.stopStep == .confirmDiscard, "the live figures")
+        #expect(await recorder.settledStopStep() == .confirmDiscard)
+    }
+
+    /// A pause is not a reason to call a walk empty: one leg walked after it
+    /// is a line.
+    @Test("a recording with a leg walked after its pause is asked for its name")
+    func stopNamesARecordingWalkedAfterAPause() async {
+        let recorder = makeRecorder()
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        recorder.pause()
+        clock.advance(by: 300)
+        await recorder.resume()
+        source.deliver(fix(latitude: 47.64))
+        clock.advance(by: 60)
+        source.deliver(fix(latitude: 47.641))
+
+        #expect(recorder.stopStep == .askName)
         #expect(await recorder.settledStopStep() == .askName)
     }
 

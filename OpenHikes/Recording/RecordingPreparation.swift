@@ -68,10 +68,19 @@ nonisolated struct PreparedRecording: Sendable {
 }
 
 nonisolated enum RecordingPreparation {
-    /// The fewest points a recording is saved with, once normalized: one
-    /// point is a place, not a line. Stop asks this before it offers a
-    /// name — see ``RecordingStopStep``.
-    static let minimumPointCount = 2
+    /// Whether a recording's points, once normalized, make a line it can be
+    /// saved with: whether a leg of them was walked —
+    /// ``TrailRuns/hasWalkedLeg(arrivingAcrossPause:)``.
+    ///
+    /// One point is a place, not a line, and so are two with a pause between
+    /// them: a paused leg is neither distance nor trail (``RouteBoundary``),
+    /// so the hike would be saved with 0 m and no map would draw it. Two
+    /// points used to be enough, which saved a fix, a pause and a fix as just
+    /// that (#1973). Stop asks the same before it offers a name, of the live
+    /// figures and then of the journal — see ``RecordingStopStep``.
+    static func hasWalkedLeg(_ points: some Sequence<RecordingPoint>) -> Bool {
+        TrailRuns.hasWalkedLeg(arrivingAcrossPause: points.lazy.map { $0.flags.contains(.resumed) })
+    }
 
     /// Turns journalled fixes into the values a `Hike` is built from.
     static func prepare(
@@ -82,7 +91,7 @@ nonisolated enum RecordingPreparation {
         routeChoices: [Int: TrailRouteChoice] = [:]
     ) throws(RecordingFailure) -> PreparedRecording {
         let deduplicated = normalizedPoints(points)
-        guard deduplicated.count >= minimumPointCount else { throw .tooShort }
+        guard hasWalkedLeg(deduplicated) else { throw .tooShort }
 
         let match = graph.map { trailGraph in
             TrailMatcher.match(
@@ -162,7 +171,7 @@ nonisolated enum RecordingPreparation {
         choices: [Int: TrailRouteChoice]
     ) throws(RecordingFailure) -> PreparedRecording {
         let deduplicated = normalizedPoints(points)
-        guard deduplicated.count >= minimumPointCount else { throw .tooShort }
+        guard hasWalkedLeg(deduplicated) else { throw .tooShort }
         return preparedRecording(
             points: deduplicated,
             startedAt: startedAt,

@@ -124,14 +124,19 @@ public struct WatchRecordedWalk: SharedPayload, Equatable, Identifiable {
         schemaVersion = Self.currentSchemaVersion
     }
 
-    /// Whether this is worth sending at all.
+    /// Whether this is worth sending at all: whether a leg of it was walked
+    /// — ``TrailRuns/hasWalkedLeg(arrivingAcrossPause:)``.
     ///
-    /// Two points, because one is a place rather than a walk and the phone
-    /// would save a hike with no line. A recording the hiker stopped before
-    /// their watch had a second fix is discarded on the watch, where they can
-    /// still be told so, rather than crossing to become a row they have to
-    /// find and delete.
-    public var isWorthKeeping: Bool { fixes.count > 1 }
+    /// One fix is a place rather than a walk, and so are two with a pause
+    /// between them, which the phone neither measures nor draws: either would
+    /// be saved as a hike with no line. Two fixes used to be enough, so a fix,
+    /// a pause and a fix crossed as a hike of 0 m (#1973). A recording the
+    /// hiker stopped before their watch had walked a leg is discarded on the
+    /// watch, where they can still be told so, rather than crossing to become
+    /// a row they have to find and delete.
+    public var isWorthKeeping: Bool {
+        TrailRuns.hasWalkedLeg(arrivingAcrossPause: fixes.lazy.map(\.resumesAfterPause))
+    }
 }
 
 /// The phone confirming it has the walk, so the watch can stop holding it.

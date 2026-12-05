@@ -146,6 +146,39 @@ struct TrailRunsTests {
             )
         }
     }
+
+    /// What a recording's Stop and the watch's ask before a walk is saved
+    /// (#1973): a fix, a pause and a fix is two points with no leg walked.
+    @Test("a line has a walked leg once a point after its first arrives across no pause")
+    func aWalkedLeg() {
+        #expect(!TrailRuns.hasWalkedLeg(arrivingAcrossPause: []), "no points")
+        #expect(!TrailRuns.hasWalkedLeg(arrivingAcrossPause: [false]), "one point")
+        #expect(!TrailRuns.hasWalkedLeg(arrivingAcrossPause: [false, true]), "a fix, a pause and a fix")
+        #expect(!TrailRuns.hasWalkedLeg(arrivingAcrossPause: [false, true, true]), "lone fixes between pauses")
+        #expect(TrailRuns.hasWalkedLeg(arrivingAcrossPause: [false, false]), "two fixes")
+        #expect(TrailRuns.hasWalkedLeg(arrivingAcrossPause: [true, false]), "a pause before the first fix opens no leg")
+        #expect(TrailRuns.hasWalkedLeg(arrivingAcrossPause: [false, true, false]), "a leg walked after a pause")
+    }
+
+    /// The same answer as the runs a map draws, for every line of up to six
+    /// points and every way of pausing it, so a walk Stop keeps is one a map
+    /// draws and the other way round.
+    @Test("a line has a walked leg exactly when it has a walked run, read whole or a point at a time")
+    func aWalkedLegIsAWalkedRun() {
+        for count in 0...6 {
+            for mask in 0..<(1 << count) {
+                let paused = (0..<count).map { mask & (1 << $0) != 0 }
+                let runs = TrailRuns(pointCount: count, pauseIndices: paused.indices.filter { paused[$0] })
+                var reading = TrailRuns.WalkedLegReading()
+                for arrival in paused {
+                    reading.read(arrivingAcrossPause: arrival)
+                }
+
+                #expect(TrailRuns.hasWalkedLeg(arrivingAcrossPause: paused) == !runs.walkedRuns.isEmpty, "\(paused)")
+                #expect(reading.hasWalkedLeg == !runs.walkedRuns.isEmpty, "\(paused), a point at a time")
+            }
+        }
+    }
 }
 
 // swiftlint:enable no_magic_numbers

@@ -19,35 +19,95 @@ import Testing
 struct RecordingStopTests {
     private static let offered = "Schönau am Königssee – Malerwinkel Loop – 20 Nov 2026"
 
-    @Test("a recording with a line to save is asked for its name", arguments: [2, 3, 5000])
-    func aLineIsNamed(pointCount: Int) {
-        #expect(RecordingStopStep(pointCount: pointCount, holdsKeepsakes: false) == .askName)
-        #expect(RecordingStopStep(pointCount: pointCount, holdsKeepsakes: true) == .askName)
+    @Test("a recording with a line to save is asked for its name")
+    func aLineIsNamed() {
+        #expect(RecordingStopStep(hasWalkedLeg: true, holdsKeepsakes: false) == .askName)
+        #expect(RecordingStopStep(hasWalkedLeg: true, holdsKeepsakes: true) == .askName)
     }
 
     /// A recording started by mistake. There is nothing to name and nothing
     /// to lose, so there is nothing to ask.
-    @Test("a recording with no line and nothing on it is ended without a question", arguments: [0, 1])
-    func anEmptyRecordingIsEnded(pointCount: Int) {
-        #expect(RecordingStopStep(pointCount: pointCount, holdsKeepsakes: false) == .endEmpty)
+    @Test("a recording with no line and nothing on it is ended without a question")
+    func anEmptyRecordingIsEnded() {
+        #expect(RecordingStopStep(hasWalkedLeg: false, holdsKeepsakes: false) == .endEmpty)
     }
 
     /// It cannot be saved, and the photograph has no second copy.
-    @Test("a recording with no line but a photograph or a place on it asks before it goes", arguments: [0, 1])
-    func keepsakesAreAskedAbout(pointCount: Int) {
-        #expect(RecordingStopStep(pointCount: pointCount, holdsKeepsakes: true) == .confirmDiscard)
+    @Test("a recording with no line but a photograph or a place on it asks before it goes")
+    func keepsakesAreAskedAbout() {
+        #expect(RecordingStopStep(hasWalkedLeg: false, holdsKeepsakes: true) == .confirmDiscard)
     }
 
-    @Test("the fewest points Stop saves is the fewest a recording is prepared from")
-    func theFloorIsPreparationsOwn() {
+    @Test("the line Stop names is the line a recording is prepared from", arguments: [0, 1, 2, 3])
+    func theLineIsPreparationsOwn(pointCount: Int) {
         let start = Date(timeIntervalSinceReferenceDate: 817_000_000)
-        let onePoint = [RecordingPoint(latitude: 47.6, longitude: 12.98, timestamp: start, horizontalAccuracy: 8)]
-
-        #expect(throws: RecordingFailure.tooShort) {
-            try RecordingPreparation.prepare(points: onePoint, startedAt: start)
+        let points = (0..<pointCount).map { step in
+            RecordingPoint(
+                latitude: 47.6 + Double(step) * 0.001,
+                longitude: 12.98,
+                timestamp: start.addingTimeInterval(Double(step) * 60),
+                horizontalAccuracy: 8
+            )
         }
-        #expect(RecordingPreparation.minimumPointCount == onePoint.count + 1)
-        #expect(RecordingStopStep(pointCount: onePoint.count, holdsKeepsakes: false) == .endEmpty)
+        let step = RecordingStopStep(hasWalkedLeg: RecordingPreparation.hasWalkedLeg(points), holdsKeepsakes: false)
+
+        if pointCount < 2 {
+            #expect(throws: RecordingFailure.tooShort) {
+                try RecordingPreparation.prepare(points: points, startedAt: start)
+            }
+            #expect(step == .endEmpty)
+        } else {
+            #expect(throws: Never.self) {
+                try RecordingPreparation.prepare(points: points, startedAt: start)
+            }
+            #expect(step == .askName)
+        }
+    }
+
+    /// Two points, and the leg between them is the pause, which is neither
+    /// distance nor trail: saved, it was a hike of 0 m that no map drew.
+    @Test("a line whose only leg is a pause is not prepared, for Stop or for the save")
+    func aPausedLegIsNotALine() async {
+        let start = Date(timeIntervalSinceReferenceDate: 817_000_000)
+        let points = [
+            RecordingPoint(latitude: 47.6, longitude: 12.98, timestamp: start, horizontalAccuracy: 8),
+            RecordingPoint(
+                latitude: 47.61,
+                longitude: 12.98,
+                timestamp: start.addingTimeInterval(600),
+                horizontalAccuracy: 8,
+                flags: .resumed
+            ),
+        ]
+
+        #expect(!RecordingPreparation.hasWalkedLeg(points))
+        #expect(throws: RecordingFailure.tooShort) {
+            try RecordingPreparation.prepare(points: points, startedAt: start)
+        }
+        await #expect(throws: RecordingFailure.tooShort) {
+            try await RecordingPreparation.forSave(points: points, startedAt: start, graph: nil, gapDistances: [:])
+        }
+    }
+
+    /// The pause a recording begins with, before its first fix, opens no leg:
+    /// the walk from the first point to the second is still walked.
+    @Test("a line that begins on a resumption is a line")
+    func aResumedFirstPointIsALine() throws {
+        let start = Date(timeIntervalSinceReferenceDate: 817_000_000)
+        let points = [
+            RecordingPoint(latitude: 47.6, longitude: 12.98, timestamp: start, horizontalAccuracy: 8, flags: .resumed),
+            RecordingPoint(
+                latitude: 47.601,
+                longitude: 12.98,
+                timestamp: start.addingTimeInterval(60),
+                horizontalAccuracy: 8
+            ),
+        ]
+
+        let prepared = try RecordingPreparation.prepare(points: points, startedAt: start)
+
+        #expect(prepared.route.count == 2)
+        #expect(prepared.routeLengthMeters > 100)
     }
 
     @Test("a field left as it opened is not a name anybody typed")

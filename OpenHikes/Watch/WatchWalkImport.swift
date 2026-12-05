@@ -59,8 +59,10 @@ enum WatchWalkImportFailure: LocalizedError, Equatable, Sendable {
     /// The store refused the write. Carries no diagnostic, for the reason
     /// ``HikeImportFailure/notSaved`` carries none.
     case notSaved
-    /// Fewer than two fixes: a place rather than a walk. The watch refuses to
-    /// send one of these, so this is the belt to that braces.
+    /// No leg walked — see ``WatchRecordedWalk/isWorthKeeping``: one fix, or
+    /// fixes with a pause between each, a place rather than a walk. The
+    /// watch refuses to send one of these, so this is the belt to that
+    /// braces.
     case tooShort
 
     var errorDescription: String? {
