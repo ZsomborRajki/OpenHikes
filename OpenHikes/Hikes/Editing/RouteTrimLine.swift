@@ -123,9 +123,12 @@ nonisolated struct RouteTrimLine: Sendable {
     /// Where the spot `distance` metres along this line is on `other`: the
     /// same pieces put together under other answers. A piece the two draw
     /// alike — kept ground, or a stretch answered alike — is the same ground
-    /// on both, so a spot on it is the same spot. The leg joining two pieces
-    /// is neither's, and changes with the pieces it joins, so a spot on it
-    /// keeps its share of it.
+    /// on both from the first point the two draw in one place, so a spot
+    /// there is the same spot. That is its own first point unless the two
+    /// begin it apart (``beginsApart(piece:on:)``), and then its second: the
+    /// first leg, like the leg joining two pieces that share no point, is
+    /// not the piece's own ground, and changes with the pieces it joins, so
+    /// a spot on it keeps its share of it.
     ///
     /// A spot inside a stretch the two draw differently is on no ground
     /// `other` has, so it goes to the edge of that stretch `handle` keeps it
@@ -139,15 +142,17 @@ nonisolated struct RouteTrimLine: Sendable {
         }
         var behind = (here: 0.0, there: 0.0)
         for (index, piece) in pieces.enumerated() {
-            guard let here = meters(ofPiece: index), let there = other.meters(ofPiece: index) else { continue }
+            let redrawn = isRedrawn(piece, on: other)
+            let pastFirst = !redrawn && beginsApart(piece: index, on: other)
+            guard let here = meters(ofPiece: index, pastItsFirstPoint: pastFirst),
+                  let there = other.meters(ofPiece: index, pastItsFirstPoint: pastFirst)
+            else { continue }
             if distance <= here.lowerBound {
                 let leg = behind.there...there.lowerBound
                 return Self.share(of: distance, from: behind.here, to: here.lowerBound, on: leg)
             }
             if distance < here.upperBound {
-                if case .check(let id) = piece, choices[id] != other.choices[id] {
-                    return handle == .start ? there.lowerBound : there.upperBound
-                }
+                if redrawn { return handle == .start ? there.lowerBound : there.upperBound }
                 return min(there.lowerBound + distance - here.lowerBound, there.upperBound)
             }
             behind = (here.upperBound, there.upperBound)
@@ -155,11 +160,41 @@ nonisolated struct RouteTrimLine: Sendable {
         return Self.share(of: distance, from: behind.here, to: totalMeters, on: behind.there...other.totalMeters)
     }
 
-    /// The part of the line one of ``pieces`` takes up, in metres along it.
-    private func meters(ofPiece index: Int) -> ClosedRange<Double>? {
-        guard pieceRanges.indices.contains(index), let range = pieceRanges[index],
+    /// Whether `piece` is a stretch this line and `other` answer differently.
+    private func isRedrawn(_ piece: RouteAssembly.Piece, on other: Self) -> Bool {
+        guard case .check(let id) = piece else { return false }
+        return choices[id] != other.choices[id]
+    }
+
+    /// Whether this line and `other` begin piece `index` in two places. A
+    /// piece drawn alike can: the fix it shares with the piece before it is
+    /// drawn where that piece left it (see ``RouteAssembly/isSameFix(_:_:)``),
+    /// so a stretch before it answered differently moves it — on one line,
+    /// or on both. Asked of the two lines together, because a line where it
+    /// shares no point begins it on its own first point, which the other may
+    /// not draw at all. Joined by place, as a 1.7 build joined them
+    /// (``RouteAssembly/Join/place``), a point two pieces share stands where
+    /// both draw it, so the piece begins in one place on both whichever of
+    /// them shares it.
+    private func beginsApart(piece index: Int, on other: Self) -> Bool {
+        guard pieceRanges.indices.contains(index), other.pieceRanges.indices.contains(index),
+              let here = pieceRanges[index]?.lowerBound, let there = other.pieceRanges[index]?.lowerBound,
+              route.indices.contains(here), other.route.indices.contains(there)
+        else { return false }
+        return RouteGeometry.distanceMeters(from: route[here].clCoordinate, to: other.route[there].clCoordinate)
+            > RouteAssembly.joinMeters
+    }
+
+    /// The part of the line one of ``pieces`` takes up, in metres along it,
+    /// from its second point with `pastItsFirstPoint` — see
+    /// ``meters(matching:on:for:)``.
+    private func meters(ofPiece index: Int, pastItsFirstPoint: Bool) -> ClosedRange<Double>? {
+        guard pieceRanges.indices.contains(index), var range = pieceRanges[index],
               distances.indices.contains(range.upperBound)
         else { return nil }
+        if pastItsFirstPoint, range.lowerBound < range.upperBound {
+            range = (range.lowerBound + 1)...range.upperBound
+        }
         return distances[range.lowerBound]...distances[range.upperBound]
     }
 

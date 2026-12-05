@@ -16,23 +16,28 @@ import Testing
 
 @Suite("Route assembly")
 struct RouteAssemblyTests {
-    /// A point `step` thousandths of a degree north, `east` of them east.
-    private static func point(_ step: Double, east: Double = 0, inferred: Bool = false) -> RouteCoordinate {
+    private static let start = Date(timeIntervalSince1970: 1_750_000_000)
+
+    /// A point `step` thousandths of a degree north, `east` of them east,
+    /// recorded `step` tens of seconds in: the fix it stands for, wherever
+    /// the line draws it, carries the time that fix was recorded.
+    static func point(_ step: Double, east: Double = 0, inferred: Bool = false) -> RouteCoordinate {
         RouteCoordinate(
             latitude: step / 1000,
             longitude: east / 1000,
+            timestamp: start.addingTimeInterval(step * 10),
             provenance: inferred ? .inferred : nil
         )
     }
 
     /// The trail, straight north: seven points.
-    private static let saved = (0...6).map { point(Double($0)) }
+    static let saved = (0...6).map { point(Double($0)) }
     /// The fixes that were recorded, a little east of it.
-    private static let raw = (0...6).map { point(Double($0), east: 0.3) }
+    static let raw = (0...6).map { point(Double($0), east: 0.3) }
 
     /// The stretch from the third point to the fifth was moved onto the
     /// trail, with the line either side left alone.
-    private static let snapped = RouteAssembly(
+    static let snapped = RouteAssembly(
         pieces: [.kept(0...2), .check(0), .kept(4...6)],
         checks: [RouteCheck(id: 0, kind: .snapped, savedChoice: .matched, savedRange: 2...4, rawRange: 2...4)]
     )
@@ -54,11 +59,13 @@ struct RouteAssemblyTests {
 
         let line = assembly.line(saved: Self.saved, raw: Self.raw)
 
-        // The trail up to the stretch, the three fixes, the trail after it:
-        // where the two meet they are different places, so both are kept.
-        #expect(line.route == Array(Self.saved[0...2]) + Array(Self.raw[2...4]) + Array(Self.saved[4...6]))
-        #expect(line.checkRanges == [0: 3...5])
-        #expect(line.pieceRanges == [0...2, 3...5, 6...8], "and are joined by legs of their own where they do not")
+        // The trail up to the stretch, the fixes after the one it begins at,
+        // the trail after it. Where the two meet, one fix is drawn on the
+        // trail by the one and where it was recorded by the other, and it is
+        // written once: the line keeps the point it already has.
+        #expect(line.route == Array(Self.saved[0...2]) + Array(Self.raw[3...4]) + Array(Self.saved[5...6]))
+        #expect(line.checkRanges == [0: 2...4])
+        #expect(line.pieceRanges == [0...2, 2...4, 4...6], "the pieces share the fixes they meet at")
         #expect(!assembly.isAsSaved)
     }
 
@@ -160,10 +167,27 @@ struct RouteAssemblyTests {
         let line = assembly.line(saved: Self.saved, raw: Self.raw)
 
         // No stray point of the trail before the first fix: the line begins
-        // where the recording did.
-        #expect(line.route == Array(Self.raw[0...2]) + Array(Self.saved[2...6]))
-        #expect(line.checkRanges == [0: 0...2, 1: 3...5])
+        // where the recording did. And the fix the two stretches meet at is
+        // one point, where the first left it, not a step of no time to where
+        // the second drew it.
+        #expect(line.route == Array(Self.raw[0...2]) + Array(Self.saved[3...6]))
+        #expect(line.checkRanges == [0: 0...2, 1: 2...4])
         #expect(assembly.uncheckedCount == 1)
+    }
+
+    @Test("one fix is the time it was recorded wherever it is drawn, and with no time the spot and the pause")
+    func theSameFix() {
+        #expect(RouteAssembly.isSameFix(Self.saved[2], Self.raw[2]), "on the trail and where it was recorded")
+        #expect(!RouteAssembly.isSameFix(Self.saved[2], Self.raw[3]), "the next fix is another")
+
+        let spot = RouteCoordinate(latitude: Self.saved[2].latitude, longitude: Self.saved[2].longitude)
+        let aside = RouteCoordinate(latitude: Self.raw[2].latitude, longitude: Self.raw[2].longitude)
+        #expect(RouteAssembly.isSameFix(spot, Self.saved[2]), "with no time, the spot it stands on")
+        #expect(!RouteAssembly.isSameFix(spot, aside), "and not one a little way off")
+        var resumed = spot
+        resumed.boundary = .paused
+        #expect(!RouteAssembly.isSameFix(spot, resumed), "a pause arriving there is never written over")
+        #expect(RouteAssembly.isSameFix(resumed, resumed))
     }
 
     @Test("it survives the trip through a record's field")
@@ -175,6 +199,7 @@ struct RouteAssemblyTests {
         let decoded = try JSONDecoder().decode(RouteAssembly.self, from: JSONEncoder().encode(assembly))
 
         #expect(decoded == assembly)
+        #expect(decoded.join == .fix)
     }
 
     @Test("a stretch naming points the line does not have draws nothing, and breaks nothing")

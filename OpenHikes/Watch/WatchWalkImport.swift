@@ -59,8 +59,13 @@ enum WatchWalkImportFailure: LocalizedError, Equatable, Sendable {
     /// The store refused the write. Carries no diagnostic, for the reason
     /// ``HikeImportFailure/notSaved`` carries none.
     case notSaved
-    /// Fewer than two fixes: a place rather than a walk. The watch refuses to
-    /// send one of these, so this is the belt to that braces.
+    /// No leg walked — see ``WatchRecordedWalk/isWorthKeeping``: one fix, or
+    /// fixes with a pause between each, a place rather than a walk. The
+    /// watch refuses to send one of these now, but a watch build from before
+    /// #1973 queued a fix, a pause and a fix as a walk, and its queue
+    /// outlives the update. No later arrival of the same walk can be longer,
+    /// so this refusal earns the receipt — see
+    /// ``WatchWalkImportOutcome/deservesReceipt``.
     case tooShort
 
     var errorDescription: String? {
@@ -88,10 +93,21 @@ enum WatchWalkImportOutcome: Equatable, Sendable {
     /// already has, or has had and let go of, is a walk the watch is done
     /// with, and withholding the receipt would leave it offering the same
     /// transfer forever.
+    ///
+    /// True too for a walk too short to keep, which no retry can change. A
+    /// watch build from before #1973 queues a fix, a pause and a fix, which
+    /// this phone refuses (``WatchWalkImportFailure/tooShort``); without a
+    /// receipt that watch would offer it on every connection and count it as
+    /// waiting for good. The refusal comes before the ledger is read, so the
+    /// same answer lets go of such a walk an earlier build of this app saved
+    /// and whose receipt was lost: the hike it became stays as it is.
+    ///
+    /// Only a save this phone could not make keeps the walk on the watch,
+    /// because the next arrival may well succeed.
     var deservesReceipt: Bool {
         switch self {
-        case .alreadyImported, .deleted, .imported: true
-        case .refused: false
+        case .alreadyImported, .deleted, .imported, .refused(.tooShort): true
+        case .refused(.notSaved): false
         }
     }
 }
@@ -131,6 +147,8 @@ nonisolated enum WatchWalkImport {
         save: @Sendable (ModelContext) throws -> Void = { try $0.save() }
     ) async -> WatchWalkImportOutcome {
         assertOffMainThread("Serializing a watch recording must stay off the main thread")
+        // Before the ledger: whatever it holds, a walk with no leg walked
+        // saves nothing and is let go with a receipt — see `deservesReceipt`.
         guard walk.isWorthKeeping else { return .refused(.tooShort) }
 
         let context = ModelContext(container)

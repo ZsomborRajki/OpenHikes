@@ -20,9 +20,10 @@
 //
 //  ``line(saved:raw:)`` puts the whole line together again from its pieces
 //  under whatever choices stand now, exactly as the matcher's own result is
-//  resolved at Stop: piece after piece, a point two pieces share written
-//  once. Nothing is cut out of a line and spliced, so changing an answer and
-//  changing it back gives the line there was.
+//  resolved at Stop: piece after piece, the fix two pieces meet at written
+//  once (``isSameFix(_:_:)``). Nothing is cut out of a line and spliced, so
+//  changing an answer and changing it back gives the line there was. An
+//  assembly a 1.7 build saved is joined as that build joined it (``join``).
 //
 //  ## Where the other ways are kept
 //
@@ -156,6 +157,29 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         case kept(ClosedRange<Int>)
     }
 
+    /// Which first point of a piece is the point the line already ends
+    /// with, drawn again, and written once — see ``RouteAssembly/join``.
+    public enum Join: String, Codable, Sendable {
+        /// The same fix, wherever each piece draws it — see
+        /// ``RouteAssembly/isSameFix(_:_:)``.
+        case fix = "fix"
+        /// The same spot, within ``RouteAssembly/joinMeters``, and nothing
+        /// else: how a 1.7 build joined them.
+        case place = "place"
+
+        /// Whether `next`, the first point of a piece, is `last`, the point
+        /// the line already ends with.
+        public func joins(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
+            switch self {
+            case .fix:
+                RouteAssembly.isSameFix(last, next)
+            case .place:
+                RouteGeometry.distanceMeters(from: last.clCoordinate, to: next.clCoordinate)
+                    <= RouteAssembly.joinMeters
+            }
+        }
+    }
+
     /// The line rebuilt under the choices that stand.
     public struct Line: Equatable, Sendable {
         public let route: [RouteCoordinate]
@@ -163,8 +187,12 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         public let checkRanges: [Int: ClosedRange<Int>]
         /// Where each of the assembly's ``RouteAssembly/pieces`` is in
         /// ``route``, in their order, or `nil` for one that drew nothing.
-        /// Two pieces either share a point, or are joined by a leg of their
-        /// own that neither piece holds.
+        /// Two pieces share the fix they meet at — see
+        /// ``RouteAssembly/isSameFix(_:_:)`` — unless their points there say
+        /// nothing of when they were recorded and stand apart, when they are
+        /// joined by a leg of their own that neither piece holds. Joined by
+        /// place (``RouteAssembly/Join/place``), they share a point only
+        /// where both stand on it.
         public let pieceRanges: [ClosedRange<Int>?]
 
         public init(
@@ -183,16 +211,82 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
     /// have to add up to less than a megabyte.
     public static let maximumAlternativeCoordinates = 1500
 
-    /// How near two pieces' meeting points have to be to be one point: the
-    /// matcher's own rule for joining its legs.
+    /// How near two pieces' meeting points have to stand to be one point
+    /// where neither says when it was recorded — see ``isSameFix(_:_:)`` —
+    /// and in an assembly joined by place (``Join/place``).
     public static let joinMeters = 0.05
 
     public var pieces: [Piece]
     public var checks: [RouteCheck]
+    /// How the pieces were joined when the line was saved, and so how
+    /// ``line(saved:raw:)`` joins them again: ``Join/fix`` for every assembly
+    /// Stop makes now.
+    ///
+    /// A record a 1.7 build wrote says nothing of it: a reading of older data
+    /// that *Schema and migration policy* in AGENTS.md would not keep, kept
+    /// because data a build on the App Store wrote has to survive an update.
+    /// That build joined pieces by place, wrote a fix twice wherever a stretch
+    /// on the trail met one drawn as its fixes, and measured the hike's trim
+    /// and steps (see `RouteEdit`) along the line it put together so. Joined
+    /// by the fix, that line loses a connector of a few metres at each such
+    /// join: every cut and step past one moves along it, a step past the new
+    /// end is lost, and the line it saved no longer rebuilds as itself. So
+    /// such a record is joined by place, its doubled fixes with it, unless
+    /// the two joins draw it alike (``earlierJoin(pieces:checks:)``), when
+    /// nothing measured on it can move and the fix joins it.
+    ///
+    /// A 1.7 build knows only place, and reads a record this build wrote by
+    /// it too. Once an answer has changed here, its connectors come back on
+    /// that device, and a cut saved here past one stands a few metres off
+    /// there; nothing on this side can keep that build to a rule it does not
+    /// know. A record it writes again loses this key, and reads here by
+    /// what that build drew.
+    public var join: Join
 
-    public init(pieces: [Piece], checks: [RouteCheck]) {
+    public init(pieces: [Piece], checks: [RouteCheck], join: Join = .fix) {
         self.pieces = pieces
         self.checks = checks
+        self.join = join
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case checks = "checks"
+        case join = "join"
+        case pieces = "pieces"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        pieces = try container.decode([Piece].self, forKey: .pieces)
+        checks = try container.decode([RouteCheck].self, forKey: .checks)
+        join = try container.decodeIfPresent(Join.self, forKey: .join)
+            ?? Self.earlierJoin(pieces: pieces, checks: checks)
+    }
+
+    /// How a record a 1.7 build wrote is joined — see ``join``. By the fix
+    /// where every answer stands as it was saved and each piece begins on
+    /// the point of the saved line the piece before it ends on: each piece
+    /// is then drawn from the saved line, every pair meets on the very same
+    /// point, both joins write it once, and the two lines are one. That
+    /// holds for every assembly Stop makes now, which a 1.7 build's *Looks
+    /// Good* writes again without this key, and for a 1.7 hike whose pieces
+    /// all met within a few centimetres. By place otherwise: a piece that
+    /// begins on the point after the last one's end is a fix that build
+    /// wrote twice, and an answer it changed was drawn, and measured on,
+    /// with its connectors.
+    static func earlierJoin(pieces: [Piece], checks: [RouteCheck]) -> Join {
+        guard checks.allSatisfy({ $0.choice == $0.savedChoice }) else { return .place }
+        let checksByID = Dictionary(checks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let ranges = pieces.map { piece -> ClosedRange<Int>? in
+            switch piece {
+            case .check(let id): checksByID[id]?.savedRange
+            case .kept(let range): range
+            }
+        }
+        for (end, next) in zip(ranges, ranges.dropFirst()) {
+            guard let end, let next, next.lowerBound == end.upperBound else { return .place }
+        }
+        return .fix
     }
 
     /// How many stretches the hiker has not looked at yet.
@@ -258,7 +352,7 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
             case .kept(let range): Self.slice(saved, range)
             case .check(let id): checksByID[id].map { Self.stretch(of: $0, saved: saved, raw: raw) } ?? []
             }
-            let drawn = Self.append(points, to: &route).map { $0...(route.count - 1) }
+            let drawn = Self.append(points, to: &route, joining: join).map { $0...(route.count - 1) }
             pieceRanges.append(drawn)
             if case .check(let id) = piece, let drawn { ranges[id] = drawn }
         }
@@ -304,18 +398,50 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         return Array(points[range])
     }
 
-    /// Appends `stretch`, writing a point it shares with the line's end once.
+    /// Whether `next`, the first point of a stretch, is `last`, the point the
+    /// line already ends with, drawn again: the fix the two stretches meet
+    /// at, which the line writes once.
+    ///
+    /// The one rule for it wherever a recording's line is joined end to end:
+    /// the matcher's legs resolved at Stop, the pieces Stop keeps of them,
+    /// and the line put together again here. The three have to agree, or a
+    /// piece names points of some other line, and Stop keeps no assembly
+    /// that does not rebuild the line it saved.
+    ///
+    /// A fix can stand in two places. A stretch the matcher moved onto the
+    /// trail draws it on the trail, and one drawn as its fixes draws it
+    /// where it was recorded, a few metres off: a confident stretch beside
+    /// an ambiguous one, or beside a gap nothing bridged, meets it like that
+    /// at each end. Both carry the time the fix was recorded, so that is
+    /// what makes them one. Matched by place alone, both were kept: a
+    /// connector nobody walked, a step of no seconds for anything that
+    /// divides by time, and a kink in the line. The line keeps the point it
+    /// already has, the one whose leg arrives at the fix, and so the one
+    /// whose ``RouteCoordinate/provenance`` and ``RouteCoordinate/boundary``
+    /// say how it was reached.
+    ///
+    /// Without one time on both (a point drawn where nobody recorded the
+    /// hiker carries none), two points are one fix only where one stands on
+    /// the other, within ``joinMeters``, and they agree on whether a pause
+    /// arrives there, so a pause is never written over.
+    public static func isSameFix(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
+        if let recorded = last.timestamp, recorded == next.timestamp { return true }
+        return last.isPauseBoundary == next.isPauseBoundary
+            && RouteGeometry.distanceMeters(from: last.clCoordinate, to: next.clCoordinate) <= joinMeters
+    }
+
+    /// Appends `stretch`, writing the point it shares with the line's end
+    /// once — see ``isSameFix(_:_:)``, or ``Join/place`` for a 1.7 build's.
     ///
     /// - Returns: where the stretch begins in `route`, or `nil` for one with
     ///   no points.
     @discardableResult private static func append(
         _ stretch: [RouteCoordinate],
-        to route: inout [RouteCoordinate]
+        to route: inout [RouteCoordinate],
+        joining join: Join
     ) -> Int? {
         guard let first = stretch.first else { return nil }
-        guard let last = route.last,
-              RouteGeometry.distanceMeters(from: last.clCoordinate, to: first.clCoordinate) <= joinMeters
-        else {
+        guard let last = route.last, join.joins(last, first) else {
             route.append(contentsOf: stretch)
             return route.count - stretch.count
         }

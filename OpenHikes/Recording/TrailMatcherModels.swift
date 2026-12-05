@@ -80,8 +80,6 @@ nonisolated struct TrailMatchLeg: Sendable {
 }
 
 nonisolated struct TrailMatchResult: Sendable {
-    static let mergeThresholdMeters = 0.05
-
     let points: [RecordingPoint]
     let matchedLegCount: Int
     /// How many legs the hiker will actually be asked about — derived from
@@ -131,20 +129,24 @@ nonisolated extension TrailMatchLeg {
     }
 }
 
+nonisolated extension RecordingPoint {
+    /// Whether `next`, the first point of a leg, is this one, the point the
+    /// leg before it ends with, drawn again: the fix two adjacent legs share,
+    /// which may be on the trail in one and where it was recorded in the
+    /// other. ``RouteAssembly/isSameFix(_:_:)`` is the rule, and the pieces
+    /// Stop keeps and the line *Edit Route* puts together again go by it
+    /// too, so the three join a line the same way.
+    func isSameFix(as next: Self) -> Bool {
+        RouteAssembly.isSameFix(routeCoordinate, next.routeCoordinate)
+    }
+}
+
 nonisolated extension [RecordingPoint] {
-    /// Appends a route segment, dropping its first point when it repeats the
-    /// point already at the end — the join two adjacent legs share.
+    /// Appends a route segment, dropping its first point when it is the fix
+    /// already at the end — see ``RecordingPoint/isSameFix(as:)``. The point
+    /// kept is the earlier leg's, whose flags describe the leg arriving at it.
     mutating func appendJoiningRoute(_ segment: [RecordingPoint]) {
-        guard !isEmpty else {
-            append(contentsOf: segment)
-            return
-        }
-        guard let previous = last,
-              let first = segment.first,
-              RouteGeometry.distanceMeters(
-                  from: previous.coordinate,
-                  to: first.coordinate
-              ) <= TrailMatchResult.mergeThresholdMeters else {
+        guard let previous = last, let first = segment.first, previous.isSameFix(as: first) else {
             append(contentsOf: segment)
             return
         }

@@ -34,7 +34,10 @@ nonisolated public struct RouteProfile: Sendable {
     /// as tied with the closest one, and therefore be eligible for the
     /// course/continuity tie-break. Wide enough to cover the two legs of an
     /// out-and-back sampled a few metres apart, narrow enough that a genuinely
-    /// different trail is not a contender.
+    /// different trail is not a contender. Never past the caller's match
+    /// radius, ``followMatchThresholdMeters`` for the follow, while the
+    /// closest is inside it — see
+    /// ``tieBreakBar(closestOffRouteMeters:matchRadius:)``.
     public static let tieBreakToleranceMeters = 20.0
     /// How far along the route, either side of the last match, a fix is
     /// searched before the whole route is considered. A hiker covers a couple
@@ -592,7 +595,8 @@ nonisolated extension RouteProfile {
             among: candidates,
             best: best,
             anchor: referenceDistance,
-            course: heading
+            course: heading,
+            matchRadius: Self.followMatchThresholdMeters
         )
         guard Self.runs(routeWide, with: heading),
               routeWide.offRouteMeters <= Self.followMatchThresholdMeters else {
@@ -611,15 +615,24 @@ nonisolated extension RouteProfile {
     /// on its outbound one, and a junction a route crosses twice is two
     /// distances along it; the start-of-route tie-break answers the first,
     /// which is the wrong one for a walk that covered only the second. Only a
-    /// tie is decided this way: a preferred projection farther off than
-    /// ``tieBreakToleranceMeters`` beyond the closest is another piece of
-    /// trail, and the answer is then the one the plain search gives.
+    /// tie is decided this way: a preferred projection past the bar
+    /// ``tieBreakBar(closestOffRouteMeters:matchRadius:)`` sets is another
+    /// piece of trail, or off the route where the closest is on it, and the
+    /// answer is then the one the plain search gives.
+    ///
+    /// `matchRadius` is how far off the route the caller counts a point as on
+    /// it, and the bar stops there for the preference and for the plain
+    /// search's tie-break alike. The photo matcher's is 100 m, not the
+    /// follow's 75: held to the follow's, a camera 69 m from the leg a walk
+    /// did not cover and 84 m from the one it did was answered on the first
+    /// and refused, when on the second it is a photograph of the walk.
     ///
     /// The projected coordinate travels with its distance, for the reason
-    /// the plain search gives. With `{ _ in false }` this is the plain
-    /// search's answer.
+    /// the plain search gives. With `{ _ in false }` and
+    /// ``followMatchThresholdMeters`` this is the plain search's answer.
     public func nearestPoint(
         to coordinate: CLLocationCoordinate2D,
+        matchRadius: Double,
         preferring isPreferred: (Double) -> Bool
     ) -> (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D)? {
         guard coordinates.count > 1 else { return nearestPoint(to: coordinate) }
@@ -628,11 +641,18 @@ nonisolated extension RouteProfile {
         var best: NearestCandidate?
         appendCandidates(to: coordinate, in: 0..<(coordinates.count - 1), candidates: &candidates, best: &best)
         guard let best else { return nil }
+        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters, matchRadius: matchRadius)
         let preferred = candidates
-            .filter { $0.offRouteMeters <= best.offRouteMeters + Self.tieBreakToleranceMeters }
+            .filter { $0.offRouteMeters <= bar }
             .filter { isPreferred($0.distanceAlongRoute) }
             .min { $0.offRouteMeters < $1.offRouteMeters }
-        return match(of: preferred ?? breakTie(among: candidates, best: best, anchor: 0, course: nil))
+        return match(of: preferred ?? breakTie(
+            among: candidates,
+            best: best,
+            anchor: 0,
+            course: nil,
+            matchRadius: matchRadius
+        ))
     }
 
     /// `candidate` as the searches answer it: its distance, how far off the
@@ -683,11 +703,13 @@ nonisolated extension RouteProfile {
         // fix: a hiker who has simply stepped off the trail produces an
         // unmatched fix a second, and each one would otherwise re-scan the
         // whole route.
+        var window: (best: NearestCandidate, candidates: [NearestCandidate])?
         if scope == .wholeRoute,
            referenceDistance != nil,
            initialRange != fullRange,
            (best?.offRouteMeters ?? .greatestFiniteMagnitude)
                > Self.followMatchThresholdMeters {
+            window = best.map { ($0, candidates) }
             appendCandidates(
                 to: coordinate,
                 in: fullRange.lowerBound..<initialRange.lowerBound,
@@ -706,15 +728,32 @@ nonisolated extension RouteProfile {
         }
         guard let best else { return nil }
 
-        // Among every segment projection within `tieBreakToleranceMeters` of
-        // the closest one, prefer whichever the hiker is actually heading
-        // along; failing that (or between two that both qualify), whichever
-        // is nearest the anchor.
+        // A twin the whole route found is no reason to leave the window while
+        // the window's own closest is tied with it: see
+        // `keepsWindowReading(windowClosestOffRouteMeters:routeClosestOffRouteMeters:)`.
+        if let window, Self.keepsWindowReading(
+            windowClosestOffRouteMeters: window.best.offRouteMeters,
+            routeClosestOffRouteMeters: best.offRouteMeters
+        ) {
+            return breakTie(
+                among: window.candidates,
+                best: window.best,
+                anchor: referenceDistance ?? 0,
+                course: course,
+                matchRadius: Self.followMatchThresholdMeters
+            )
+        }
+
+        // Among every segment projection tied with the closest one — within
+        // `tieBreakBar(closestOffRouteMeters:matchRadius:)` — prefer whichever
+        // the hiker is actually heading along; failing that (or between two
+        // that both qualify), whichever is nearest the anchor.
         return breakTie(
             among: candidates,
             best: best,
             anchor: referenceDistance ?? 0,
-            course: course
+            course: course,
+            matchRadius: Self.followMatchThresholdMeters
         )
     }
 
@@ -802,18 +841,78 @@ nonisolated extension RouteProfile {
         }
     }
 
+    /// How far off the route a projection may fall and still be tied with the
+    /// closest one, `closest` metres off: what the course and continuity
+    /// choose among.
+    ///
+    /// ``tieBreakToleranceMeters`` beyond the closest, except that while the
+    /// closest is inside `matchRadius`, how far off the route the caller
+    /// counts a point as on it, the bar stops there (#1971). A tie is two
+    /// readings of one place, and a projection on the route and one off it
+    /// are not that: let the second compete, and a fix 69 m from one leg was
+    /// answered 83 m off by the end of another that lay nearer the last
+    /// match, so a hiker beside the trail read as off it. Off the route
+    /// neither answer is on it, so the whole tolerance stays, and continuity
+    /// keeps the reading as steady there as it does on the route.
+    ///
+    /// The follow's radius is ``followMatchThresholdMeters``. A caller that
+    /// judges against another passes its own, as the photo matcher does
+    /// through ``nearestPoint(to:matchRadius:preferring:)``: a bar below the
+    /// caller's radius refuses what the caller would have kept.
+    ///
+    /// `WatchRouteTracker` keeps the follow's bar, and
+    /// `WatchFixPolicyParityTests` holds the two to one rule.
+    public static func tieBreakBar(closestOffRouteMeters closest: Double, matchRadius: Double) -> Double {
+        let bar = closest + tieBreakToleranceMeters
+        guard closest <= matchRadius else { return bar }
+        return min(bar, matchRadius)
+    }
+
+    /// Whether a fix the continuity window held nothing on the trail for is
+    /// still read in the window, its closest `windowClosest` metres off, when
+    /// the whole route's closest, `routeClosest` metres off, lies outside it.
+    ///
+    /// Yes while the route's closest is on the trail and the window's is
+    /// within ``tieBreakToleranceMeters`` of it. That is where the bar
+    /// ``tieBreakBar(closestOffRouteMeters:matchRadius:)`` sets would leave
+    /// the far projection alone to choose, and on an out-and-back whose legs
+    /// are a few metres apart it is the other leg's twin, kilometres along.
+    /// A hiker who walked 76 m east of the way out at its first kilometre,
+    /// to a viewpoint, stood 71 m from the way back and was put on it 4 km
+    /// along; the window around that answer then held only the way back, so
+    /// walking on north along the way out read as the way back for the rest
+    /// of the walk. Two projections that close are one tie, and the window's
+    /// reading stands, off the trail for the moment, as before the bar was
+    /// capped. Only a projection elsewhere nearer by more than the tolerance
+    /// is the hiker somewhere else.
+    ///
+    /// Past the trail the bar keeps its whole tolerance, so the window's
+    /// projections compete as they always did, and an answer off the trail
+    /// moves no anchor: the rule has nothing to add there.
+    ///
+    /// `WatchRouteTracker` keeps the same rule, and `WatchFixPolicyParityTests`
+    /// holds the two to one.
+    public static func keepsWindowReading(
+        windowClosestOffRouteMeters windowClosest: Double,
+        routeClosestOffRouteMeters routeClosest: Double
+    ) -> Bool {
+        routeClosest <= followMatchThresholdMeters
+            && windowClosest <= routeClosest + tieBreakToleranceMeters
+    }
+
     private func breakTie(
         among candidates: [NearestCandidate],
         best: NearestCandidate,
         anchor: Double,
-        course: CLLocationDirection?
+        course: CLLocationDirection?,
+        matchRadius: Double
     ) -> NearestCandidate {
         var tied = best
         var tiedRunsWith = Self.runs(best, with: course)
         var bestContinuity = abs(best.distanceAlongRoute - anchor)
+        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters, matchRadius: matchRadius)
         for contender in candidates {
-            guard contender.offRouteMeters
-                <= best.offRouteMeters + Self.tieBreakToleranceMeters else { continue }
+            guard contender.offRouteMeters <= bar else { continue }
             let contenderRunsWith = Self.runs(contender, with: course)
             if contenderRunsWith != tiedRunsWith {
                 guard contenderRunsWith else { continue }

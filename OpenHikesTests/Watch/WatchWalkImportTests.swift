@@ -77,10 +77,52 @@ struct WatchWalkImportTests {
         let outcome = await WatchWalkImport.store(walk, in: container)
 
         #expect(outcome == .refused(.tooShort))
-        // No receipt, so the watch keeps it — which for this one is moot, since
-        // the watch refuses to send it. The rule is what is being pinned.
-        #expect(!outcome.deservesReceipt)
+        // A receipt all the same: no arrival of this walk will be longer, and
+        // without one the watch would offer it for good.
+        #expect(outcome.deservesReceipt)
         #expect(try Fixture.hikeCount(in: container) == 0)
+    }
+
+    /// Two fixes, and the one leg between them is a pause: no distance and no
+    /// line, which saved was a hike the map drew nothing of. A watch build
+    /// from before #1973 queued such a walk, and still offers it after the
+    /// update, so it is let go with a receipt rather than kept waiting.
+    @Test("a walk whose only leg is a pause is refused, and let go")
+    func aPausedLegIsRefused() async throws {
+        let container = try Fixture.modelContainer()
+        let walk = Fixture.pausedWalk(walkedAfter: 0)
+
+        let outcome = await WatchWalkImport.store(walk, in: container)
+
+        #expect(outcome == .refused(.tooShort))
+        #expect(outcome.deservesReceipt)
+        #expect(try Fixture.hikeCount(in: container) == 0)
+    }
+
+    /// An earlier build of this app saved such a walk, and the receipt never
+    /// reached the watch, which offers it again after the update.
+    @Test("a walk whose only leg is a pause, saved by an earlier build, is let go and left alone")
+    func aPausedLegSavedEarlierIsLetGo() async throws {
+        let container = try Fixture.modelContainer()
+        let walk = Fixture.pausedWalk(walkedAfter: 0)
+        let context = ModelContext(container)
+        let earlier = Hike(
+            title: "Watch Hike",
+            distanceMeters: 0,
+            date: walk.startedAt,
+            tintHex: Hike.randomTintHex(),
+            route: walk.fixes.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        )
+        context.insert(earlier)
+        try HikeLocalState.forHike(earlier.id, in: context).watchSessionID = walk.sessionID
+        try context.save()
+
+        let outcome = await WatchWalkImport.store(walk, in: container)
+
+        #expect(outcome.deservesReceipt)
+        #expect(try Fixture.hikeCount(in: container) == 1)
+        let kept = try Fixture.hike(earlier.id, in: ModelContext(container))
+        #expect(kept?.route.count == 2, "the hike it became stays as it is")
     }
 
     @Test("a store that refuses the save leaves nothing behind and earns no receipt")
@@ -159,7 +201,8 @@ struct WatchWalkImportTests {
     @Test("the ground a pause covered is marked, and is not counted as walked")
     func aPauseIsNotWalked() async throws {
         let container = try Fixture.modelContainer()
-        // Two fixes a kilometre apart, the second marked as ending a pause.
+        // Two fixes a kilometre apart, the second marked as ending a pause,
+        // and a step of about 11 m walked on from it.
         let walk = Fixture.pausedWalk()
 
         let outcome = await WatchWalkImport.store(walk, in: container)
@@ -168,10 +211,11 @@ struct WatchWalkImportTests {
         let context = ModelContext(container)
         let saved = try Fixture.hike(hikeID, in: context)
         let hike = try #require(saved)
-        #expect(hike.route.last?.boundary == .paused)
+        #expect(hike.route.map(\.boundary) == [nil, .paused, nil])
         // The straight line across the pause is roughly 1.1 km, and none of it
-        // is the hiker's.
-        #expect(hike.distanceMeters == 0)
+        // is the hiker's: only the step walked after it is.
+        #expect(hike.distanceMeters > 10)
+        #expect(hike.distanceMeters < 12)
     }
 
     @Test("the saved length is measured from the track, not taken from the watch")
@@ -258,13 +302,24 @@ struct WatchWalkImportTests {
             )
         }
 
-        static func pausedWalk() -> WatchRecordedWalk {
-            WatchRecordedWalk(
+        /// A fix, then one a kilometre north marked as ending a pause, then
+        /// `walkedAfter` steps of about 11 m walked on from it.
+        static func pausedWalk(walkedAfter: Int = 1) -> WatchRecordedWalk {
+            let walked = (0..<walkedAfter).map { index in
+                let step = Double(index + 1)
+                return WatchRecordedFix(
+                    latitude: latitude + 0.01 + step * 0.0001,
+                    longitude: longitude,
+                    timestamp: start.addingTimeInterval(3600 + step * 8),
+                    horizontalAccuracy: 5
+                )
+            }
+            return WatchRecordedWalk(
                 sessionID: UUID(),
                 startedAt: start,
-                endedAt: start.addingTimeInterval(3600),
+                endedAt: start.addingTimeInterval(3600 + Double(walkedAfter) * 8),
                 distanceMeters: 0,
-                activeSeconds: 0,
+                activeSeconds: Double(walkedAfter) * 8,
                 fixes: [
                     WatchRecordedFix(
                         latitude: latitude,
@@ -279,7 +334,7 @@ struct WatchWalkImportTests {
                         horizontalAccuracy: 5,
                         resumesAfterPause: true
                     ),
-                ]
+                ] + walked
             )
         }
 

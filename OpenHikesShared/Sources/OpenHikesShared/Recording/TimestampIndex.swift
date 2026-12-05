@@ -26,6 +26,14 @@ public struct TimestampIndex: Sendable {
             <= timestamp.addingTimeInterval(clamped)
     }
 
+    /// Whether any timestamp falls in `range`, its lower end included and
+    /// its upper end left out.
+    public func containsAny(in range: Range<Date>) -> Bool {
+        let candidate = lowerBound(for: range.lowerBound)
+        guard candidate < timestamps.count else { return false }
+        return timestamps[candidate] < range.upperBound
+    }
+
     /// The first index whose timestamp is at or after `timestamp`, or
     /// `endIndex` when none is.
     ///

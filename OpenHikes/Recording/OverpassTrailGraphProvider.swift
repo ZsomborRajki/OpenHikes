@@ -25,6 +25,25 @@ nonisolated struct TrailGraphRegion: Codable, Hashable, Sendable {
     let y: Int
 }
 
+nonisolated extension TrailGraphRegion {
+    /// The slippy-map tile at `zoom` that `coordinate` is in: its column
+    /// wrapped onto the map and its row clamped to it, so a point on an edge
+    /// is in the tile east or south of it.
+    ///
+    /// The one placing. The provider keys its regions by it, and
+    /// ``TrailGraphCorridor`` begins and ends its walk through the grid in
+    /// the regions it names, so the two cannot disagree about which region a
+    /// leg's end is in.
+    init(containing coordinate: CLLocationCoordinate2D, zoom: Int) {
+        let count = 1 << zoom
+        self.init(
+            zoom: zoom,
+            x: SlippyTileMath.wrap(SlippyTileMath.tileX(coordinate.longitude, z: zoom), to: count),
+            y: SlippyTileMath.clamp(SlippyTileMath.tileY(coordinate.latitude, z: zoom), to: count)
+        )
+    }
+}
+
 nonisolated protocol TrailGraphProviding: Sendable {
     func region(
         containing coordinate: CLLocationCoordinate2D
@@ -182,7 +201,9 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     typealias Transport = @Sendable (URLRequest) async throws
         -> OverpassHTTPResponse
 
-    private static let cacheZoom = 12
+    /// The grid's own regions, which the squares answer for and
+    /// ``TrailGraphCorridor`` walks.
+    private static let cacheZoom = TrailGraphSquareGrid.regionZoom
     private static let maximumCacheFiles = 64
     /// How many decoded regions are kept in memory, least recently used
     /// dropped first.
@@ -706,18 +727,7 @@ private extension OverpassTrailGraphProvider {
     nonisolated static func regionKey(
         for coordinate: CLLocationCoordinate2D
     ) -> TrailGraphRegion {
-        let count = 1 << cacheZoom
-        return TrailGraphRegion(
-            zoom: cacheZoom,
-            x: SlippyTileMath.wrap(
-                SlippyTileMath.tileX(coordinate.longitude, z: cacheZoom),
-                to: count
-            ),
-            y: SlippyTileMath.clamp(
-                SlippyTileMath.tileY(coordinate.latitude, z: cacheZoom),
-                to: count
-            )
-        )
+        TrailGraphRegion(containing: coordinate, zoom: cacheZoom)
     }
 
     nonisolated static func fetchGraph(

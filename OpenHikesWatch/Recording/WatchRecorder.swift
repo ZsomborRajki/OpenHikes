@@ -884,8 +884,9 @@ extension WatchRecorder {
         }
         guard let recoveredSession else {
             // Nothing to carry on, and nothing worth offering to save: a
-            // recording interrupted before its second fix is the same
-            // too-short walk Stop would have refused.
+            // recording interrupted before it had walked a leg (one fix, or
+            // a fix, a pause and a fix) is the same too-short walk Stop
+            // would have refused — see `WatchRecordedWalk.isWorthKeeping`.
             if recovered.finishedWalk() == nil { discardInterrupted() }
             return
         }

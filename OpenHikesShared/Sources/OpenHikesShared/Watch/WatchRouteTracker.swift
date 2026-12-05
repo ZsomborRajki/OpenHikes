@@ -42,6 +42,26 @@
 //  then to the first candidate, which is the reading a hiker who has just
 //  opened the app should get.
 //
+//  A tie never reaches off the trail from a leg on it (#1971). Beside a
+//  straight line, a fix 69 m from one leg is 83 m from the end of the leg
+//  before, inside the tolerance, and that end is the one the scan meets
+//  first and the one nearer a hiker who set off from the start: chosen, it
+//  told somebody walking beside the trail they had left it. So while the
+//  closest leg is inside ``matchThresholdMeters`` only the legs inside it
+//  compete, and off the trail the whole tolerance stays. `RouteProfile`
+//  keeps the same bar.
+//
+//  That bar must not carry the window away. On an out-and-back whose legs
+//  are 5 m apart, a hiker who left the way out at its first kilometre for a
+//  viewpoint 76 m east stood 71 m from the way back, 4 km along and outside
+//  the window. Nothing in the window was on the trail, so the whole line was
+//  searched, and the capped bar left the way back alone: the reading moved
+//  there, the window with it, and walking on along the way out read as the
+//  way back from then on. So while the window's closest leg is within the
+//  tolerance of the whole line's, the two are tied and the window's reading
+//  stands, off the trail for the moment; only a leg elsewhere nearer by more
+//  than the tolerance moves it.
+//
 //  That first candidate is a guess, so it is shown and not kept. Once a match
 //  says where the hiker is, the next fix is looked for in the window around
 //  it, and the course can choose only among the legs inside that window. A
@@ -114,8 +134,49 @@ public struct WatchRouteTracker: Sendable, Equatable {
     /// continuity tie-breaks. `RouteProfile.tieBreakToleranceMeters`, for the
     /// reason it gives: wide enough to cover the two legs of an out-and-back
     /// sampled a few metres apart, narrow enough that genuinely different
-    /// ground is not a contender.
+    /// ground is not a contender. Never past ``matchThresholdMeters`` while
+    /// the closest is inside it — see ``tieBreakBar(closestOffRouteMeters:)``.
     public static let tieBreakToleranceMeters: Double = 20
+
+    /// How far from the line a candidate may sit and still be tied with the
+    /// closest one, `closest` metres off.
+    ///
+    /// ``tieBreakToleranceMeters`` beyond the closest, except that while the
+    /// closest is on the trail the bar stops at ``matchThresholdMeters``: a
+    /// leg on the trail is never traded for one off it (#1971). This file's
+    /// header has why. `RouteProfile.tieBreakBar(closestOffRouteMeters:matchRadius:)`
+    /// at the follow's radius, the same rule spelled again because this
+    /// package cannot import that one, and `WatchFixPolicyParityTests` holds
+    /// the two together. The phone's takes the radius as an argument because
+    /// its photo matcher counts 100 m as on the route; the watch matches
+    /// nothing but the follow.
+    ///
+    /// It never rises as the closest falls, so a scan can drop whatever the
+    /// best so far puts past it: the final bar is no higher.
+    public static func tieBreakBar(closestOffRouteMeters closest: Double) -> Double {
+        let bar = closest + tieBreakToleranceMeters
+        guard closest <= matchThresholdMeters else { return bar }
+        return min(bar, matchThresholdMeters)
+    }
+
+    /// Whether a fix the continuity window held nothing on the trail for is
+    /// still read in the window, its closest leg `windowClosest` metres off,
+    /// when the whole line's closest, `routeClosest` metres off, lies outside
+    /// it: while that one is on the trail and the window's is within
+    /// ``tieBreakToleranceMeters`` of it. Otherwise the capped bar leaves an
+    /// out-and-back's other leg alone to choose, kilometres along, and the
+    /// window moves there with it and never comes back. This file's header
+    /// has the walk that found it.
+    /// `RouteProfile.keepsWindowReading(windowClosestOffRouteMeters:routeClosestOffRouteMeters:)`
+    /// is the same rule, and `WatchFixPolicyParityTests` holds the two
+    /// together.
+    public static func keepsWindowReading(
+        windowClosestOffRouteMeters windowClosest: Double,
+        routeClosestOffRouteMeters routeClosest: Double
+    ) -> Bool {
+        routeClosest <= matchThresholdMeters
+            && windowClosest <= routeClosest + tieBreakToleranceMeters
+    }
 
     /// How far a segment's direction may differ from the hiker's own course
     /// and still count as the way they are going.
@@ -346,22 +407,40 @@ public struct WatchRouteTracker: Sendable, Equatable {
         longitude: Double,
         courseDegrees: Double?
     ) -> Candidate? {
-        if let anchor = anchorLineDistance,
-           let windowed = scan(
-               latitude: latitude,
-               longitude: longitude,
-               courseDegrees: courseDegrees,
-               within: (anchor - Self.continuityWindowMeters)...(anchor + Self.continuityWindowMeters)
-           ),
-           windowed.offRouteMeters <= Self.matchThresholdMeters {
-            return windowed
+        let windowed = anchorLineDistance.flatMap { anchor in
+            scan(
+                latitude: latitude,
+                longitude: longitude,
+                courseDegrees: courseDegrees,
+                within: (anchor - Self.continuityWindowMeters)...(anchor + Self.continuityWindowMeters)
+            )
         }
-        return scan(
+        if let windowed, windowed.winner.offRouteMeters <= Self.matchThresholdMeters {
+            return windowed.winner
+        }
+        let whole = scan(
             latitude: latitude,
             longitude: longitude,
             courseDegrees: courseDegrees,
             within: nil
         )
+        // A twin the whole line found is no reason to leave the window while
+        // the window's own closest is tied with it: see
+        // ``keepsWindowReading(windowClosestOffRouteMeters:routeClosestOffRouteMeters:)``.
+        if let windowed, let whole, Self.keepsWindowReading(
+            windowClosestOffRouteMeters: windowed.closestOffRouteMeters,
+            routeClosestOffRouteMeters: whole.closestOffRouteMeters
+        ) {
+            return windowed.winner
+        }
+        return whole?.winner
+    }
+
+    /// What one scan found: the leg it chose, and how far off the closest
+    /// leg it met lay, which is what the bar was set by.
+    private struct Scan {
+        var winner: Candidate
+        var closestOffRouteMeters: Double
     }
 
     private func scan(
@@ -369,7 +448,7 @@ public struct WatchRouteTracker: Sendable, Equatable {
         longitude: Double,
         courseDegrees: Double?,
         within window: ClosedRange<Double>?
-    ) -> Candidate? {
+    ) -> Scan? {
         guard points.count > 1 else { return nil }
         var closest = Double.infinity
         var contenders: [Candidate] = []
@@ -387,10 +466,10 @@ public struct WatchRouteTracker: Sendable, Equatable {
                 toLatitude: end.latitude,
                 longitude: end.longitude
             )
-            // Everything further from the line than the best so far, by more
-            // than the tolerance, can never win a tie-break either — so it is
+            // Everything past the bar the best so far sets can never win a
+            // tie-break either — the final bar is no higher — so it is
             // dropped here rather than collected and sorted.
-            guard projection.offRouteMeters <= closest + Self.tieBreakToleranceMeters else { continue }
+            guard projection.offRouteMeters <= Self.tieBreakBar(closestOffRouteMeters: closest) else { continue }
             closest = min(closest, projection.offRouteMeters)
             let segmentLength = lineDistances[index + 1] - lineDistances[index]
             contenders.append(
@@ -406,8 +485,9 @@ public struct WatchRouteTracker: Sendable, Equatable {
         // The running `closest` improved as the scan went, so the early
         // contenders were kept against a weaker bar than the late ones. This
         // is where they are all measured against the final one.
-        contenders.removeAll { $0.offRouteMeters > closest + Self.tieBreakToleranceMeters }
-        return preferred(among: contenders)
+        let bar = Self.tieBreakBar(closestOffRouteMeters: closest)
+        contenders.removeAll { $0.offRouteMeters > bar }
+        return preferred(among: contenders).map { Scan(winner: $0, closestOffRouteMeters: closest) }
     }
 
     /// The winner among candidates that are all as near the line as each

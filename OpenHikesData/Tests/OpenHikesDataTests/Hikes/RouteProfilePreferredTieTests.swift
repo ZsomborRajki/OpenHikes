@@ -23,13 +23,19 @@ struct RouteProfilePreferredTieTests {
     })
 
     private static let turn = outAndBack.distances[1]
+    /// The follow's, so that with nothing preferred the answer is the plain
+    /// search's.
+    private static let radius = RouteProfile.followMatchThresholdMeters
     private static let midpoint = CLLocationCoordinate2D(latitude: 0, longitude: 0.01)
 
     @Test("a tie on the leg the caller prefers goes to that leg")
     func preferredTieWins() throws {
         let profile = Self.outAndBack
         let plain = try #require(profile.nearestPoint(to: Self.midpoint))
-        let preferred = try #require(profile.nearestPoint(to: Self.midpoint) { $0 > Self.turn })
+        let preferred = try #require(profile.nearestPoint(
+            to: Self.midpoint,
+            matchRadius: Self.radius
+        ) { $0 > Self.turn })
 
         #expect(plain.distanceAlongRoute < Self.turn)
         #expect(preferred.distanceAlongRoute.isApproximatelyEqual(
@@ -47,7 +53,7 @@ struct RouteProfilePreferredTieTests {
         let profile = Self.outAndBack
         let point = CLLocationCoordinate2D(latitude: 0, longitude: 0.015)
         let plain = try #require(profile.nearestPoint(to: point))
-        let preferred = try #require(profile.nearestPoint(to: point) { $0 > Self.turn * 1.9 })
+        let preferred = try #require(profile.nearestPoint(to: point, matchRadius: Self.radius) { $0 > Self.turn * 1.9 })
 
         #expect(preferred.distanceAlongRoute == plain.distanceAlongRoute)
         #expect(preferred.offRouteMeters == plain.offRouteMeters)
@@ -60,7 +66,7 @@ struct RouteProfilePreferredTieTests {
     func nothingPreferredIsThePlainSearch() throws {
         let profile = Self.outAndBack
         let plain = try #require(profile.nearestPoint(to: Self.midpoint))
-        let unpreferred = try #require(profile.nearestPoint(to: Self.midpoint) { _ in false })
+        let unpreferred = try #require(profile.nearestPoint(to: Self.midpoint, matchRadius: Self.radius) { _ in false })
 
         #expect(unpreferred.distanceAlongRoute == plain.distanceAlongRoute)
         #expect(unpreferred.offRouteMeters == plain.offRouteMeters)
@@ -86,7 +92,11 @@ struct RouteProfilePreferredTieTests {
         let profile = RouteProfile(route: route)
         let camera = CLLocationCoordinate2D(latitude: 47, longitude: 19)
 
-        let preferred = try #require(profile.nearestPoint(to: camera, preferring: { _ in true }))
+        let preferred = try #require(profile.nearestPoint(
+            to: camera,
+            matchRadius: Self.radius,
+            preferring: { _ in true }
+        ))
 
         #expect(preferred.coordinate.latitude == camera.latitude)
         #expect(preferred.coordinate.longitude == camera.longitude)

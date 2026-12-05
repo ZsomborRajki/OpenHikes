@@ -475,9 +475,14 @@ is promoted, and stamps the version at build time: the tags, not
     question is kept on the hike for *Edit Route* to ask (`RouteAssembly`,
     `RecordingAssembly.swift`).
 - **Stop is where a recording ends, kept or not** (`RecordingStop.swift`).
-  A recording with no line is ended without being named, and *no line* is
-  the journal's answer once every pending fix has merged
-  (`HikeRecorder.settledStopStep()`), never the live count's.
+  A recording with no line is ended without being named. *No line* is no
+  leg walked, a paused leg being none, and never a count of points: the
+  save's own rule, which the phone and the watch read through
+  `TrailRuns.hasWalkedLeg(arrivingAcrossPause:)`
+  (`RecordingPreparation.hasWalkedLeg(_:)`,
+  `WatchRecordedWalk.isWorthKeeping`). It is the journal's answer once
+  every pending fix has merged (`HikeRecorder.settledStopStep()`), never
+  the live figures'.
   - **The offered name opens selected, and its parts and their order are
     the owner's decision** (`RecordingTitle`). A field left as it opened is
     not a typed name (`RecordingStopName`), and only `RouteShape` says what
@@ -548,6 +553,13 @@ is promoted, and stamps the version at build time: the tags, not
     place in metres along the line the step before it left. So no edit trims
     or rewrites the saved line or the trace, and an answer stands while a
     step is made on the line it drew.
+  - **Where two stretches meet, their fix is written once, by one rule**
+    (`RouteAssembly.isSameFix(_:_:)`): the matcher's legs at Stop, the
+    pieces Stop keeps and the rebuild all join by it, or the pieces name
+    points of another line and Stop keeps none. An assembly a 1.7 build
+    saved is rebuilt by place, as that build joined it, because its trim
+    and steps were measured on that line, unless the two joins draw it
+    alike (`RouteAssembly.join`).
 - **Places** (`Hikes/Places/`): `TrailPlace` is the value and `TrailPoint` the
   mirrored row. The owner's rule: a place from OpenStreetMap takes photographs
   and nothing else, and a place the hiker made can also be renamed, re-kinded
@@ -650,8 +662,11 @@ is promoted, and stamps the version at build time: the tags, not
   `isCapturingFixes`, `WidgetRecordingLocationSampler` appends sparse anchors
   to `pending-fixes.json`: at most one per 15 minutes, claimed with an App
   Group lock file. The recorder merges and deduplicates them on its next
-  drain. The widget's half is append-only: it never reads the queue back,
-  matches a route or computes a statistic.
+  drain, and marks the first one after a pause as where the walk resumed,
+  as it marks a fix of its own (`TrackJournal.opensRunAfterPause`). One
+  mark a pause: the phone's next fix then walks on from it
+  (`RecordingResumeMark`). The widget's half is append-only: it never reads
+  the queue back, matches a route or computes a statistic.
 - **Basemaps are kept per trail**, so a pinned widget keeps its map whatever is
   selected. When WidgetKit cannot say what is pinned, nothing is pruned. A pin
   whose hike the store no longer holds loses its snapshot and map at the

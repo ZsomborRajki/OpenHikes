@@ -72,7 +72,10 @@ extension HikeRecorder {
     /// that most need a mapped route to be reconstructed from — are precisely
     /// the ones no region was ever requested for. Left at the cached graph,
     /// the matcher arrives at the gap with nothing to route through and draws
-    /// a straight line.
+    /// a straight line. The fixes either side of such a stretch are often
+    /// the ones that arrived with no signal, so their regions are asked for
+    /// again, after the ones between — see
+    /// ``TrailGraphCorridor/coordinates(bridging:)``.
     ///
     /// Bounded on both sides: nothing is downloaded for a recording without
     /// gaps, and the download as a whole is abandoned after
@@ -480,7 +483,7 @@ extension HikeRecorder {
         resetAutoPause()
         autoPause.refresh?.cancel()
         autoPause.refresh = nil
-        pendingResumeFlag = false
+        resumeMark = RecordingResumeMark()
         acceptedFixRevision = 0
         cancelLiveMatching(clearWindow: true)
         trailNames = RecordingTrailNames()

@@ -223,7 +223,14 @@ nonisolated enum LibraryPhotoMatcher {
             // two legs, a junction crossed twice — the camera's position is
             // equally near both, and the walk decides which: a hiker who
             // covered only the way home photographed the way home (#1114).
-            guard let nearest = profile.nearestPoint(to: camera, preferring: walk.covers),
+            // Equally near within this matcher's own radius, never the
+            // follow's narrower one: a camera 84 m from the covered leg is
+            // the walk's even with the other leg 69 m away (#1971).
+            guard let nearest = profile.nearestPoint(
+                to: camera,
+                matchRadius: Self.maximumOffRouteMeters,
+                preferring: walk.covers
+            ),
                   nearest.offRouteMeters <= Self.maximumOffRouteMeters,
                   walk.covers(nearest.distanceAlongRoute)
             else { return nil }

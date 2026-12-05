@@ -61,6 +61,17 @@
 //  ``walkedRuns`` leaves it out, for a reader that needs a leg (matching, an
 //  anchor, a slope, a surface, a line to draw). ``loneFixes`` names them.
 //
+//  ## A line with nothing walked
+//
+//  A line whose every leg is a pause has no walked run, so no map draws it
+//  and it measures 0 m: one point, or a fix, a pause and a fix. A recording
+//  is saved only once it is more than that, and the phone's Stop, its save,
+//  the watch's Stop and the phone's import of a watch walk ask it through
+//  ``hasWalkedLeg(arrivingAcrossPause:)``, by the reading here rather than
+//  by a count of two points, which named and saved a fix, a pause and a fix
+//  as a hike nothing drew (#1973). A recording keeps its points one at a
+//  time, so ``WalkedLegReading`` is the same question asked point by point.
+//
 
 /// A line of `pointCount` points cut at its pauses.
 public struct TrailRuns: Sendable, Equatable {
@@ -166,5 +177,44 @@ public struct TrailRuns: Sendable, Equatable {
             }
         }
         return stretches
+    }
+}
+
+// MARK: - A walked leg
+
+public extension TrailRuns {
+    /// Whether a line has a leg that was walked, read off whether each of its
+    /// points, in order, arrives across a pause: the same answer as a
+    /// non-empty ``walkedRuns`` for those pauses, without the line's indices.
+    /// A line without one is a place, or places, and nothing a map draws —
+    /// see this file's header.
+    static func hasWalkedLeg(arrivingAcrossPause arrivals: some Sequence<Bool>) -> Bool {
+        var reading = WalkedLegReading()
+        for arrival in arrivals where reading.read(arrivingAcrossPause: arrival) {
+            return true
+        }
+        return false
+    }
+
+    /// ``hasWalkedLeg(arrivingAcrossPause:)`` asked a point at a time, for a
+    /// recording that keeps its points one by one and is asked at Stop
+    /// whether they make a line yet.
+    struct WalkedLegReading: Sendable, Equatable {
+        /// Whether a leg of the points read so far was walked.
+        public private(set) var hasWalkedLeg = false
+        private var hasPoint = false
+
+        public init() { /* nothing read yet */ }
+
+        /// Reads the next point of the line, and answers ``hasWalkedLeg``.
+        ///
+        /// A point arriving across no pause ends a walked leg, unless it is
+        /// the first: a pause before the first point opens no leg, as
+        /// ``TrailRuns`` drops a pause named on point `0`.
+        @discardableResult public mutating func read(arrivingAcrossPause pausedBefore: Bool) -> Bool {
+            if hasPoint, !pausedBefore { hasWalkedLeg = true }
+            hasPoint = true
+            return hasWalkedLeg
+        }
     }
 }

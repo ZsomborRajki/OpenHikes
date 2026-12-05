@@ -156,16 +156,22 @@ struct RouteEditChecksTests {
         #expect(session.checks.first?.choice == .gps)
         #expect(session.focusedCheckID == Line.checkID)
         let gained = session.totalMeters - before
-        #expect(gained > 10, "the trace leaves the trail and comes back: two steps of about 7.5 m")
+        // The trace runs beside the trail and meets it at the fixes it shares
+        // with the line either side, each written once: no step of 7.5 m out
+        // to the trace and back, only the two legs joining it a little longer
+        // than the trail's.
+        #expect(gained > 0)
+        #expect(gained < 1)
         #expect(session.startMeters == Self.savedDistances[1], "before the stretch, nothing moved")
         #expect(session.endMeters.isApproximatelyEqual(to: Self.savedDistances[8] + gained, absoluteTolerance: 0.001))
         #expect(session.hasChanges)
         #expect(session.drawsKeptLine)
         #expect(session.staleStretches.map(\.count) == [Line.stretch.count])
         let line = try #require(session.line)
-        #expect(line.route.count == Self.saved.count + 2, "the stretch's ends are no longer shared points")
+        #expect(line.route.count == Self.saved.count, "one point a fix")
         let stretch = try #require(line.checkRanges[Line.checkID])
-        #expect(line.route[stretch].allSatisfy { $0.longitude == Line.longitude + Line.traceOffset })
+        #expect(line.route[stretch.lowerBound] == Self.saved[stretch.lowerBound], "where the line before left it")
+        #expect(line.route[stretch].dropFirst().allSatisfy { $0.longitude == Line.longitude + Line.traceOffset })
 
         await session.choose(.matched, forCheck: Line.checkID)
 

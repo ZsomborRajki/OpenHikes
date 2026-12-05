@@ -14,10 +14,12 @@
 //  what makes that reversible afterwards.
 //
 //  Built by walking the matcher's legs the way
-//  ``TrailMatchResult/points(resolving:)`` joins them, so a piece names the
-//  very points of the saved line it became. The caller holds the result to
-//  that: an assembly that does not rebuild the line it was made beside is not
-//  kept (``RecordingPreparation/forSave(points:startedAt:graph:gapDistances:)``).
+//  ``TrailMatchResult/points(resolving:)`` joins them, a fix two legs share
+//  written once by the same rule (``RouteAssembly/isSameFix(_:_:)``), so a
+//  piece names the very points of the saved line it became. The caller holds
+//  the result to that: an assembly that does not rebuild the line it was made
+//  beside is not kept
+//  (``RecordingPreparation/forSave(points:startedAt:graph:gapDistances:)``).
 //
 
 import Foundation
@@ -165,11 +167,9 @@ nonisolated extension RouteAssembly {
             sections: [RouteReviewSection]
         ) {
             guard let first = points.first, let end = points.last else { return }
-            // The matcher's own rule for a point two legs share.
-            let joins = last.map { previous in
-                RouteGeometry.distanceMeters(from: previous.coordinate, to: first.coordinate)
-                    <= TrailMatchResult.mergeThresholdMeters
-            } ?? false
+            // The matcher's own rule for a fix two legs share, which the
+            // line put together again goes by too.
+            let joins = last?.isSameFix(as: first) ?? false
             let lower = joins ? count - 1 : count
             count += points.count - (joins ? 1 : 0)
             let range = lower...(count - 1)
