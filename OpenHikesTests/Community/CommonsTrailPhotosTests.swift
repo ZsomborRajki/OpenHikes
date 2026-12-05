@@ -74,6 +74,26 @@ struct CommonsTrailPhotosTests {
         #expect(offset.distanceAlongRoute.isApproximatelyEqual(to: 2500, absoluteTolerance: 15))
     }
 
+    /// 85 m beside the route's second leg, inside the corridor, and 102 m
+    /// from the end of its first, which lies nearer the start and within
+    /// the tie-break's 20 m of 85. The picker keeps the same camera
+    /// (`PickedPhotoPlacementTests`), and so does this (#1971).
+    @Test("a camera inside the corridor is not dropped for a tie past it")
+    func tieKeepsToTheCorridor() throws {
+        let line = Self.profile
+        let pastTheFirstKilometer = Self.kilometer + 56.4 / RouteGeometry.metersPerDegreeLatitude
+        let beside = 85 / RouteGeometry.metersPerDegreeLongitude(atLatitude: Self.startLatitude)
+
+        let kept = CommonsTrailPhotos.placed(
+            [Self.candidate(1, kilometers: pastTheFirstKilometer / Self.kilometer, east: beside)],
+            on: line
+        )
+
+        let placed = try #require(kept.first)
+        #expect(placed.offRouteMeters.isApproximatelyEqual(to: 85, absoluteTolerance: 1))
+        #expect(placed.distanceAlongRoute.isApproximatelyEqual(to: line.distances[1] + 56.4, absoluteTolerance: 1))
+    }
+
     @Test("a file two circles both found is kept once")
     func duplicatesAreKeptOnce() {
         let kept = CommonsTrailPhotos.placed(

@@ -158,4 +158,35 @@ struct OutAndBackFollowTests {
             #expect(match.distanceAlongRoute < profile.totalDistanceMeters / 2, "still on the way out")
         }
     }
+
+    /// A viewpoint 100 m east of the first kilometre of an out-and-back three
+    /// kilometres long, its legs 5 m apart. On the way there the hiker is
+    /// 76 to 80 m from the way out and 5 m nearer the way back, which is
+    /// 4 km along and outside the continuity window, so nothing in the window
+    /// is on the trail. Tied within the tolerance, the way out's reading
+    /// stands; taken, the way back would have kept the follow there for the
+    /// rest of the walk.
+    @Test("a detour beside a long out-and-back leaves the follow on the leg it was on")
+    func viewpointDetourKeepsTheLeg() throws {
+        let line = stride(from: 0.0, through: 3000, by: 100).map { Self.point(north: $0, east: 0) }
+            + stride(from: 3000.0, through: 0, by: -100).map { Self.point(north: $0, east: 5) }
+        let profile = RouteProfile(route: line.map { RouteCoordinate($0) })
+        let walkingOut = stride(from: 900.0, through: 1000, by: 10).map { (north: $0, east: 0.0, course: 0.0) }
+        let toTheViewpoint = stride(from: 2.0, through: 100, by: 2).map { (north: 1000.0, east: $0, course: 90.0) }
+        let backToTheTrail = stride(from: 98.0, through: 0, by: -2).map { (north: 1000.0, east: $0, course: 270.0) }
+        let walkingOn = stride(from: 1010.0, through: 1200, by: 10).map { (north: $0, east: 0.0, course: 0.0) }
+
+        var anchor: FollowAnchor?
+        var last: (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D)?
+        for (second, step) in (walkingOut + toTheViewpoint + backToTheTrail + walkingOn).enumerated() {
+            let fix = Self.routeFix(north: step.north, second: Double(second), east: step.east, course: step.course)
+            last = FollowAnchor.advance(&anchor, on: profile, to: fix, scope: .wholeRoute)
+        }
+
+        let walkedOn = try #require(last)
+        #expect(
+            abs(walkedOn.distanceAlongRoute - profile.distances[12]) < 5,
+            "read at \(Int(walkedOn.distanceAlongRoute)) m of \(Int(profile.totalDistanceMeters)) m"
+        )
+    }
 }

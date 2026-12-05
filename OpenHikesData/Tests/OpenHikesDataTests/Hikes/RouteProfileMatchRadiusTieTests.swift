@@ -10,6 +10,12 @@
 //  closest is inside `followMatchThresholdMeters`, only projections inside
 //  it compete; off the trail, the tie keeps its whole tolerance.
 //
+//  The bar must not carry the follow off to a twin. When the continuity
+//  window holds nothing on the trail, the whole route is searched, and on an
+//  out-and-back the other leg's twin, kilometres along, can be on the trail
+//  while the window's own leg is just off it; tied within the tolerance, the
+//  window's reading stands, and only a twin clearly nearer moves it.
+//
 //  A caller that counts more of the ground as on the route says so, and the
 //  bar stops at its radius instead: the photo matcher's is 100 m, and held
 //  to the follow's 75 m it refused a photograph of the leg a walk covered
@@ -160,5 +166,76 @@ struct RouteProfileMatchRadiusTieTests {
 
         #expect(match.distanceAlongRoute.isApproximatelyEqual(to: profile.distances[1], absoluteTolerance: 1))
         #expect(match.offRouteMeters.isApproximatelyEqual(to: 92.3, absoluteTolerance: 1))
+    }
+
+    /// Three kilometres north and back, the way back `apart` metres to the
+    /// east, a point every hundred metres.
+    private static func outAndBack(apart: Double) -> RouteProfile {
+        let out = stride(from: 0.0, through: 3000, by: 100).map { Self.point(north: $0) }
+        let back = stride(from: 3000.0, through: 0, by: -100).map { Self.point(north: $0, east: apart) }
+        return RouteProfile(route: (out + back).map { RouteCoordinate($0) })
+    }
+
+    /// The points a kilometre north on the way out and on the way back.
+    private static let wayOutAtOneKilometer = 10
+    private static let wayBackAtOneKilometer = 51
+
+    /// How the three follows ask, from an anchor at the way out's first
+    /// kilometre, for a hiker heading east, across both legs.
+    enum Ask: String, CaseIterable, Sendable {
+        case continuity = "by continuity"
+        case courseOpinion = "for the course's second opinion"
+        case headingFirst = "heading first, as the background feed does"
+
+        func match(
+            _ fix: CLLocationCoordinate2D,
+            on profile: RouteProfile
+        ) -> (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D)? {
+            switch self {
+            case .continuity:
+                profile.nearestPoint(to: fix, near: 1000)
+            case .courseOpinion:
+                profile.nearestPoint(to: fix, near: 1000, heading: 90, headingOverridesReference: true)
+            case .headingFirst:
+                profile.nearestPointHeadingFirst(to: fix, near: 1000, heading: 90)
+            }
+        }
+    }
+
+    /// A viewpoint 78 m east of the way out is 73 m from the way back, 4 km
+    /// along and outside the window, where nothing is on the trail. The two
+    /// are within the tolerance of each other, so they are a tie and the
+    /// window's reading stands: off the trail for the moment, and never the
+    /// way back, which would take the window with it for the rest of the
+    /// walk.
+    @Test(
+        "a twin outside the window, tied with the window's own leg, does not move the follow",
+        arguments: Ask.allCases
+    )
+    func tiedTwinOutsideTheWindowIsNotTaken(ask: Ask) throws {
+        let profile = Self.outAndBack(apart: 5)
+        let match = try #require(ask.match(Self.point(north: 1000, east: 78), on: profile))
+        let wayOut = profile.distances[Self.wayOutAtOneKilometer]
+
+        #expect(
+            match.distanceAlongRoute.isApproximatelyEqual(to: wayOut, absoluteTolerance: 1),
+            "moved to \(match.distanceAlongRoute)"
+        )
+        #expect(match.offRouteMeters.isApproximatelyEqual(to: 78, absoluteTolerance: 1))
+    }
+
+    /// The legs 30 m apart: 100 m east of the way out is 70 m from the way
+    /// back, nearer by more than the tolerance, so the hiker is there, as the
+    /// whole-route search has always said.
+    @Test("a twin outside the window, nearer by more than the tolerance, is where the hiker is")
+    func clearlyNearerTwinIsTaken() throws {
+        let profile = Self.outAndBack(apart: 30)
+        let match = try #require(profile.nearestPoint(to: Self.point(north: 1000, east: 100), near: 1000))
+
+        #expect(match.distanceAlongRoute.isApproximatelyEqual(
+            to: profile.distances[Self.wayBackAtOneKilometer],
+            absoluteTolerance: 1
+        ))
+        #expect(match.offRouteMeters.isApproximatelyEqual(to: 70, absoluteTolerance: 1))
     }
 }
