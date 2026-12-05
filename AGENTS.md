@@ -467,8 +467,10 @@ is promoted, and stamps the version at build time: the tags, not
   - A pause, or a GPX `<trkseg>` break, is not distance and not trail
     (`RouteBoundary`). A route's length and every distance along it give the
     paused leg none (`RouteCoordinate.legMeters(from:)`), nothing projects a
-    fix or a place onto it, the watch's tracker included, and no surface,
-    difficulty or steepness stretch is measured across it.
+    fix or a place onto it, the watch's tracker included, no surface,
+    difficulty or steepness stretch is measured across it, and Stop keeps
+    no stretch to check that holds it (`RouteReviewSection.sections(in:)`),
+    though a hike a 1.7 build saved keeps the checks that build made.
   - A walk with a line is saved at Stop wherever Stop is pressed, and
     nothing waits for a review. A stretch the matcher moved, bridged or
     could not decide is saved the way that needs no answer, and the
@@ -556,10 +558,12 @@ is promoted, and stamps the version at build time: the tags, not
   - **Where two stretches meet, their fix is written once, by one rule**
     (`RouteAssembly.isSameFix(_:_:)`): the matcher's legs at Stop, the
     pieces Stop keeps and the rebuild all join by it, or the pieces name
-    points of another line and Stop keeps none. An assembly a 1.7 build
-    saved is rebuilt by place, as that build joined it, because its trim
-    and steps were measured on that line, unless the two joins draw it
-    alike (`RouteAssembly.join`).
+    points of another line and Stop keeps none. The fix a walk resumed at
+    is drawn by the stretch after the pause
+    (`RouteAssembly.isResumedAt(_:_:)`). An assembly a 1.7 build saved is
+    rebuilt by place, as that build joined it, because its trim and steps
+    were measured on that line, unless the two joins draw it alike
+    (`RouteAssembly.join`).
 - **Places** (`Hikes/Places/`): `TrailPlace` is the value and `TrailPoint` the
   mirrored row. The owner's rule: a place from OpenStreetMap takes photographs
   and nothing else, and a place the hiker made can also be renamed, re-kinded

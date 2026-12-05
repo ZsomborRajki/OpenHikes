@@ -144,11 +144,17 @@ nonisolated extension RecordingPoint {
 nonisolated extension [RecordingPoint] {
     /// Appends a route segment, dropping its first point when it is the fix
     /// already at the end — see ``RecordingPoint/isSameFix(as:)``. The point
-    /// kept is the earlier leg's, whose flags describe the leg arriving at it.
+    /// kept is the earlier leg's, whose flags describe the leg arriving at it,
+    /// except at the fix the walk resumed at, where the segment's own is
+    /// kept, as ``RouteAssembly/isResumedAt(_:_:)`` has the line put together
+    /// again keep it.
     mutating func appendJoiningRoute(_ segment: [RecordingPoint]) {
         guard let previous = last, let first = segment.first, previous.isSameFix(as: first) else {
             append(contentsOf: segment)
             return
+        }
+        if RouteAssembly.isResumedAt(previous.routeCoordinate, first.routeCoordinate) {
+            self[count - 1] = first
         }
         append(contentsOf: segment.dropFirst())
     }
