@@ -4,6 +4,34 @@
 //
 //  HMM candidate index used by TrailMatcher.
 //
+//  A transition with no measured distance never turns round on an edge. A
+//  path through nodes leaves the start's edge through either of its nodes and
+//  joins the end's through either of its, and every pairing is routed, so one
+//  pairing can walk on to a node and straight back over what it just walked:
+//  from a candidate a few metres short of a node, on to it, the empty path
+//  from the node to itself, and back to a candidate beside the first. Its
+//  signature is not the walk along the edge's, so both were ranked, and when
+//  two fixes scattered either side of the trail put the expected distance
+//  nearer twice those few metres than nothing, the turn won and the saved line
+//  had a spur nobody walked. A path's first edge could do the same to the
+//  start's edge, and its last edge to the end's.
+//
+//  Without distance evidence the expected distance is the straight line
+//  between the two fixes, and a walk that turns back ends nearer where it
+//  began, so that line favours a turn only through the fixes' scatter. Such an
+//  option is dropped there (``doublesBack(_:)``). A pedometer's count is
+//  another matter: it can say the hiker walked to the end of a dead end and
+//  back between two fixes, and then the turn is the answer, so a leg with one
+//  keeps its turns. No transition loses its answer by the rule: beside each
+//  turn stands an option shorter by twice the stretch turned on (the walk
+//  along the edge, or the pairing through the edge's other node), so the
+//  shortest option is never one.
+//
+//  The turn is looked for over every metre walked, to a tolerance of rounding
+//  rather than of GPS. The signature options are told apart by leaves out a
+//  stretch of the start's or the end's edge within its fix's accuracy, so a
+//  fix 8 m short of the node with 10 m accuracy would hide the turn there.
+//
 
 import Algorithms
 import CoreLocation
@@ -190,6 +218,9 @@ nonisolated extension TrailMatcherGraphIndex {
 
 nonisolated extension TrailMatcherGraphIndex {
     private static let similarityThresholdFraction = 0.15
+    /// How short a stretch of the start's or the end's edge still counts as
+    /// walked when looking for a turn: rounding, not GPS (see the header).
+    private static let turnToleranceMeters = 1e-6
 
     mutating func transition(
         from start: TrailMatcherCandidate,
@@ -264,6 +295,14 @@ nonisolated extension TrailMatcherGraphIndex {
                     maximumDistance: available,
                     limit: optionLimit
                 ) {
+                    if !parameters.hasDistanceEvidence, Self.doublesBack(pathSignature(
+                        start: start,
+                        startEndpoint: startEndpoint,
+                        path: path,
+                        end: end,
+                        endEndpoint: endEndpoint,
+                        tolerances: (Self.turnToleranceMeters, Self.turnToleranceMeters)
+                    )) { continue }
                     var coordinates = [start.projectedCoordinate]
                     coordinates.append(
                         contentsOf: path.nodes.compactMap { nodes[$0]?.coordinate }
@@ -284,7 +323,10 @@ nonisolated extension TrailMatcherGraphIndex {
                                 path: path,
                                 end: end,
                                 endEndpoint: endEndpoint,
-                                parameters: parameters
+                                tolerances: (
+                                    parameters.startEndpointTolerance,
+                                    parameters.endEndpointTolerance
+                                )
                             ),
                             trailNames: OrderedSet(names).elements
                         )
@@ -335,17 +377,24 @@ nonisolated extension TrailMatcherGraphIndex {
         )
     }
 
+    /// The edges an option walks, in order and each in its direction, leaving
+    /// out a stretch of the start's or the end's edge no longer than that
+    /// end's tolerance.
+    ///
+    /// Asked twice of each option: with each fix's accuracy, for the signature
+    /// that tells options apart, and with rounding alone, for the turn that
+    /// rules one out (see the header).
     func pathSignature(
         start: TrailMatcherCandidate,
         startEndpoint: Endpoint,
         path: NodePath,
         end: TrailMatcherCandidate,
         endEndpoint: Endpoint,
-        parameters: TrailMatcherTransitionParameters
+        tolerances: (start: Double, end: Double)
     ) -> [Traversal] {
         var traversals: [Traversal] = []
         traversals.reserveCapacity(path.edgeIndices.count + 2)
-        if startEndpoint.cost > parameters.startEndpointTolerance {
+        if startEndpoint.cost > tolerances.start {
             traversals.append(
                 Traversal(
                     edgeIndex: start.edgeIndex,
@@ -361,7 +410,7 @@ nonisolated extension TrailMatcherGraphIndex {
                 )
             )
         }
-        if endEndpoint.cost > parameters.endEndpointTolerance {
+        if endEndpoint.cost > tolerances.end {
             traversals.append(
                 Traversal(
                     edgeIndex: end.edgeIndex,
@@ -370,5 +419,13 @@ nonisolated extension TrailMatcherGraphIndex {
             )
         }
         return traversals
+    }
+
+    /// Whether `traversals` walks an edge and then straight back along it,
+    /// which the header argues no option may without distance evidence.
+    static func doublesBack(_ traversals: [Traversal]) -> Bool {
+        zip(traversals, traversals.dropFirst()).contains { walked, next in
+            walked.edgeIndex == next.edgeIndex && walked.isForward != next.isForward
+        }
     }
 }
