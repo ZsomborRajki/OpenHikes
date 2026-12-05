@@ -42,6 +42,15 @@
 //  then to the first candidate, which is the reading a hiker who has just
 //  opened the app should get.
 //
+//  A tie never reaches off the trail from a leg on it (#1971). Beside a
+//  straight line, a fix 69 m from one leg is 83 m from the end of the leg
+//  before, inside the tolerance, and that end is the one the scan meets
+//  first and the one nearer a hiker who set off from the start: chosen, it
+//  told somebody walking beside the trail they had left it. So while the
+//  closest leg is inside ``matchThresholdMeters`` only the legs inside it
+//  compete, and off the trail the whole tolerance stays. `RouteProfile`
+//  keeps the same bar.
+//
 //  That first candidate is a guess, so it is shown and not kept. Once a match
 //  says where the hiker is, the next fix is looked for in the window around
 //  it, and the course can choose only among the legs inside that window. A
@@ -114,8 +123,27 @@ public struct WatchRouteTracker: Sendable, Equatable {
     /// continuity tie-breaks. `RouteProfile.tieBreakToleranceMeters`, for the
     /// reason it gives: wide enough to cover the two legs of an out-and-back
     /// sampled a few metres apart, narrow enough that genuinely different
-    /// ground is not a contender.
+    /// ground is not a contender. Never past ``matchThresholdMeters`` while
+    /// the closest is inside it — see ``tieBreakBar(closestOffRouteMeters:)``.
     public static let tieBreakToleranceMeters: Double = 20
+
+    /// How far from the line a candidate may sit and still be tied with the
+    /// closest one, `closest` metres off.
+    ///
+    /// ``tieBreakToleranceMeters`` beyond the closest, except that while the
+    /// closest is on the trail the bar stops at ``matchThresholdMeters``: a
+    /// leg on the trail is never traded for one off it (#1971). This file's
+    /// header has why. `RouteProfile.tieBreakBar(closestOffRouteMeters:)`,
+    /// the same rule spelled again because this package cannot import that
+    /// one, and `WatchFixPolicyParityTests` holds the two together.
+    ///
+    /// It never rises as the closest falls, so a scan can drop whatever the
+    /// best so far puts past it: the final bar is no higher.
+    public static func tieBreakBar(closestOffRouteMeters closest: Double) -> Double {
+        let bar = closest + tieBreakToleranceMeters
+        guard closest <= matchThresholdMeters else { return bar }
+        return min(bar, matchThresholdMeters)
+    }
 
     /// How far a segment's direction may differ from the hiker's own course
     /// and still count as the way they are going.
@@ -387,10 +415,10 @@ public struct WatchRouteTracker: Sendable, Equatable {
                 toLatitude: end.latitude,
                 longitude: end.longitude
             )
-            // Everything further from the line than the best so far, by more
-            // than the tolerance, can never win a tie-break either — so it is
+            // Everything past the bar the best so far sets can never win a
+            // tie-break either — the final bar is no higher — so it is
             // dropped here rather than collected and sorted.
-            guard projection.offRouteMeters <= closest + Self.tieBreakToleranceMeters else { continue }
+            guard projection.offRouteMeters <= Self.tieBreakBar(closestOffRouteMeters: closest) else { continue }
             closest = min(closest, projection.offRouteMeters)
             let segmentLength = lineDistances[index + 1] - lineDistances[index]
             contenders.append(
@@ -406,7 +434,8 @@ public struct WatchRouteTracker: Sendable, Equatable {
         // The running `closest` improved as the scan went, so the early
         // contenders were kept against a weaker bar than the late ones. This
         // is where they are all measured against the final one.
-        contenders.removeAll { $0.offRouteMeters > closest + Self.tieBreakToleranceMeters }
+        let bar = Self.tieBreakBar(closestOffRouteMeters: closest)
+        contenders.removeAll { $0.offRouteMeters > bar }
         return preferred(among: contenders)
     }
 

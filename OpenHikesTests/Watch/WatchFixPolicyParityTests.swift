@@ -17,6 +17,12 @@
 //  neither a speed nor a course. See `WatchFixPolicy`'s header for why those
 //  two were left out rather than forgotten.
 //
+//  `WatchRouteTracker`'s matching is held to `RouteProfile`'s the same way,
+//  for the same reason: a phone and a watch on one walk must not disagree
+//  about whether the hiker is on the trail. The constants, and the tie-break
+//  bar they make, are spelled in both packages, because the shared one
+//  cannot import `OpenHikesData`.
+//
 
 import CoreLocation
 import Foundation
@@ -58,5 +64,20 @@ struct WatchFixPolicyParityTests {
         #expect(WatchRouteTracker.tieBreakToleranceMeters == RouteProfile.tieBreakToleranceMeters)
         #expect(WatchRouteTracker.courseAgreementDegrees == RouteProfile.courseAgreementDegrees)
         #expect(WatchRouteTracker.continuityWindowMeters == RouteProfile.continuitySearchRadiusMeters)
+    }
+
+    /// Two constants equal can still make two bars: one capped at the match
+    /// radius and one not (#1971). Closest distances either side of the two
+    /// places the rule turns — where the tolerance reaches the radius, and
+    /// the radius itself.
+    @Test(
+        "the matcher's tie-break bar is one rule in two files",
+        arguments: [0, 30, 54.9, 55, 55.1, 69, 74.9, 75, 75.1, 90, 500.0]
+    )
+    func tieBreakBarMatches(closestOffRouteMeters: Double) {
+        #expect(
+            WatchRouteTracker.tieBreakBar(closestOffRouteMeters: closestOffRouteMeters)
+                == RouteProfile.tieBreakBar(closestOffRouteMeters: closestOffRouteMeters)
+        )
     }
 }
