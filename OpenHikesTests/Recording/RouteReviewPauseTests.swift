@@ -16,7 +16,11 @@
 //  meets each at the fix they share: the one paused at, and the one resumed
 //  at. Handing either side to GPS draws that fix where it was recorded as
 //  well as where the paused leg drew it, so both joins have to write it once
-//  (`RouteAssembly.isSameFix(_:_:)`, #1979), or the line pauses twice.
+//  (`RouteAssembly.isSameFix(_:_:)`, #1979), or the line pauses twice. The
+//  fix the walk resumed at begins the walking after the pause and ends no
+//  walking, so it is drawn where that walking's answer draws it
+//  (`RouteAssembly.isResumedAt(_:_:)`): handed to GPS, every fix of it is
+//  where it was recorded.
 //
 
 import CoreLocation
@@ -144,6 +148,13 @@ extension RouteReviewPauseTests {
         #expect(line.route == prepared.route)
         #expect(fixesNotWrittenOnce(in: line.route).isEmpty)
         expectNoCheckAcrossAPause(line)
+
+        // At every default, Stop's join draws the matcher's own line: the
+        // fix the walk resumed at where the matcher put it, as before.
+        let match = try #require(prepared.matchResult)
+        let defaults = RouteReviewSection.defaultLegChoices(of: RouteReviewSection.sections(in: match))
+        #expect(match.points(resolving: defaults) == match.points)
+        #expect((metersOffItsFix(prepared.route[2]) ?? 0) > 5, "the fix it resumed at, on the trail")
     }
 
     /// A fix the widget took after Resume opens the run when it reaches the
@@ -185,6 +196,14 @@ extension RouteReviewPauseTests {
         return match.points(resolving: choices).map(\.routeCoordinate)
     }
 
+    /// How far `point` stands from the fix it was drawn for, by when that
+    /// fix was recorded.
+    private func metersOffItsFix(_ point: RouteCoordinate) -> Double? {
+        pausedWalk.first { $0.timestamp == point.timestamp }.map { fix in
+            RouteGeometry.distanceMeters(from: fix.coordinate, to: point.clCoordinate)
+        }
+    }
+
     /// No check's stretch of `line` runs across a pause: a pause may only
     /// arrive at a check's first point.
     private func expectNoCheckAcrossAPause(_ line: RouteAssembly.Line) {
@@ -218,9 +237,10 @@ extension RouteReviewPauseTests {
 
     /// The fix the walk resumed at is the paused leg's last point and the
     /// GPS stretch's first, drawn on the trail by the one and where it was
-    /// recorded by the other, both arriving across the pause. The line keeps
-    /// the point it already has, as it does wherever two pieces meet.
-    @Test("handing the walk after a pause to GPS keeps one pause, and the walk before it as it was saved")
+    /// recorded by the other, both arriving across the pause. It begins the
+    /// walking after the pause and ends none, so the GPS stretch's point is
+    /// the one drawn: the walk after the pause is its fixes, every one.
+    @Test("handing the walk after a pause to GPS draws it from where the walk resumed, with one pause")
     func gpsAfterAPauseKeepsOnePause() async throws {
         let prepared = try await savedPausedWalk()
         var assembly = try #require(prepared.assembly)
@@ -239,13 +259,13 @@ extension RouteReviewPauseTests {
         let gpsRange = try #require(line.checkRanges[after])
         let resumedAt = line.route[gpsRange.lowerBound]
         #expect(resumedAt.isPauseBoundary)
-        #expect(resumedAt.timestamp == prepared.rawRoute[2].timestamp)
-        #expect(Array(line.route[gpsRange].dropFirst()) == Array(prepared.rawRoute[3...3]))
+        #expect((metersOffItsFix(resumedAt) ?? .infinity) < 0.01, "the fix it resumed at, where it was recorded")
+        #expect(Array(line.route[gpsRange]) == Array(prepared.rawRoute[2...3]))
         expectNoCheckAcrossAPause(line)
         #expect(try line.route == atStop(prepared, gpsAt: [1]))
     }
 
-    @Test("handing the walk on both sides of a pause to GPS keeps one pause between two stretches of fixes")
+    @Test("handing the walk on both sides of a pause to GPS draws every fix where it was recorded, with one pause")
     func gpsOnBothSidesKeepsOnePause() async throws {
         let prepared = try await savedPausedWalk()
         var assembly = try #require(prepared.assembly)
@@ -261,7 +281,10 @@ extension RouteReviewPauseTests {
         let beforeRange = try #require(line.checkRanges[before])
         #expect(Array(line.route[beforeRange]) == Array(prepared.rawRoute[0...1]))
         let afterRange = try #require(line.checkRanges[after])
-        #expect(Array(line.route[afterRange].dropFirst()) == Array(prepared.rawRoute[3...3]))
+        #expect(Array(line.route[afterRange]) == Array(prepared.rawRoute[2...3]))
+        let worst = line.route.compactMap(metersOffItsFix).max() ?? .infinity
+        #expect(worst < 0.01, "every point where its fix was recorded")
+        #expect(line.route == prepared.rawRoute)
         expectNoCheckAcrossAPause(line)
         #expect(try line.route == atStop(prepared, gpsAt: [0, 1]))
     }

@@ -170,7 +170,10 @@ nonisolated struct RouteTrimLine: Sendable {
     /// piece drawn alike can: the fix it shares with the piece before it is
     /// drawn where that piece left it (see ``RouteAssembly/isSameFix(_:_:)``),
     /// so a stretch before it answered differently moves it — on one line,
-    /// or on both. Asked of the two lines together, because a line where it
+    /// or on both. At a fix the walk resumed at the piece draws it itself
+    /// (``RouteAssembly/isResumedAt(_:_:)``), and a paused leg's last point
+    /// moves with the answer after it, over no distance. Asked of the two
+    /// lines together, because a line where it
     /// shares no point begins it on its own first point, which the other may
     /// not draw at all. Joined by place, as a 1.7 build joined them
     /// (``RouteAssembly/Join/place``), a point two pieces share stands where

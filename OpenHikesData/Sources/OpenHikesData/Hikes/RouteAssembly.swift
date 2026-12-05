@@ -418,7 +418,8 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
     /// divides by time, and a kink in the line. The line keeps the point it
     /// already has, the one whose leg arrives at the fix, and so the one
     /// whose ``RouteCoordinate/provenance`` and ``RouteCoordinate/boundary``
-    /// say how it was reached.
+    /// say how it was reached — except at a fix the walk resumed at
+    /// (``isResumedAt(_:_:)``), which the stretch after it draws.
     ///
     /// Without one time on both (a point drawn where nobody recorded the
     /// hiker carries none), two points are one fix only where one stands on
@@ -430,8 +431,32 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
             && RouteGeometry.distanceMeters(from: last.clCoordinate, to: next.clCoordinate) <= joinMeters
     }
 
+    /// Whether the fix two stretches meet at, `last` as the one before draws
+    /// it and `next` as the one after does, is where the walk resumed after
+    /// a pause, so that the line draws it as `next` does.
+    ///
+    /// Everywhere else the line keeps `last` (``isSameFix(_:_:)``), because
+    /// the fix ends walking as much as it begins it. A pause is no trail and
+    /// no distance (``RouteBoundary``), so the fix it arrives at begins the
+    /// walking after it and ends nothing. The paused leg before it is drawn
+    /// straight between whatever the walking either side drew, and that is
+    /// where its last point comes from. Kept, it held the walk after a pause
+    /// on the trail when that walk was handed back to its fixes, as much as
+    /// the candidate radius from where it was recorded, and changed that
+    /// walk's length. Both points say a pause arrives there.
+    ///
+    /// The matcher's legs resolved at Stop go by the same rule, so Stop and
+    /// the line put together again here agree. Where every answer stands as
+    /// it was saved, both stand where the matcher put the fix, so the line
+    /// Stop saves stands where it did.
+    public static func isResumedAt(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
+        last.isPauseBoundary && next.isPauseBoundary
+    }
+
     /// Appends `stretch`, writing the point it shares with the line's end
-    /// once — see ``isSameFix(_:_:)``, or ``Join/place`` for a 1.7 build's.
+    /// once — see ``isSameFix(_:_:)`` and ``isResumedAt(_:_:)``, or
+    /// ``Join/place`` for a 1.7 build's, which kept the line's end wherever
+    /// it joined.
     ///
     /// - Returns: where the stretch begins in `route`, or `nil` for one with
     ///   no points.
@@ -445,6 +470,7 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
             route.append(contentsOf: stretch)
             return route.count - stretch.count
         }
+        if join == .fix, isResumedAt(last, first) { route[route.count - 1] = first }
         route.append(contentsOf: stretch.dropFirst())
         return route.count - stretch.count
     }
