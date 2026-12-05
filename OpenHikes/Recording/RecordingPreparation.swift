@@ -255,6 +255,11 @@ nonisolated enum RecordingPreparation {
         return normalizedPoints(points)
     }
 
+    /// How near a fix of the phone's a widget fix is taken for the same
+    /// moment, and dropped in its favour by ``normalizedPoints(_:)``: the
+    /// phone's is the better fix of the two. Either side, ends included.
+    static let widgetDuplicateSeconds: TimeInterval = 5
+
     static func normalizedPoints(
         _ points: [RecordingPoint]
     ) -> [RecordingPoint] {
@@ -274,7 +279,7 @@ nonisolated enum RecordingPreparation {
         deduplicated.reserveCapacity(ordered.count)
         for point in ordered {
             if point.flags.contains(.widgetSourced),
-               foregroundTimestamps.contains(point.timestamp, within: 5) {
+               foregroundTimestamps.contains(point.timestamp, within: widgetDuplicateSeconds) {
                 continue
             }
             guard point.timestamp != deduplicated.last?.timestamp else { continue }

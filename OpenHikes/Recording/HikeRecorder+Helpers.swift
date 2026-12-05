@@ -440,6 +440,10 @@ extension HikeRecorder {
                       sessionID == expectedSessionID else { continue }
                 lastAcceptedPoint = normalized.last
                 rebuildLiveState(from: normalized)
+                // A widget fix the merge marked as the run's opener takes
+                // the mark from the phone's next fix — see
+                // ``RecordingResumeMark``.
+                resumeMark.read(merged: normalized)
                 publishSharedRecordingSnapshot(force: true)
                 return
             } catch {

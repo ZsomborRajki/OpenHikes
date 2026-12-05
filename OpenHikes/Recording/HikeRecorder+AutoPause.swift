@@ -242,7 +242,7 @@ extension HikeRecorder {
         enqueueJournalOperation { journal in
             try await journal.resume(at: resumedAt)
         }
-        pendingResumeFlag = true
+        resumeMark.resume(at: resumedAt)
         lastAcceptedPoint = nil
         fixWindow?.reopen(at: resumedAt)
         phase = stats.pointCount == 0 ? .waitingForFix : .recording

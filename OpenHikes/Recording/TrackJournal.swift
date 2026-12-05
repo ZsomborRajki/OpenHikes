@@ -202,10 +202,12 @@ actor TrackJournal {
     /// name at Stop when it was the recording's only leg (#1973). So the
     /// merge marks it as the recorder would have marked a fix of its own.
     ///
-    /// A fix of the phone's taken after it keeps the mark the recorder
-    /// already gave it, because the journal is never rewritten. The widget's
-    /// fix then stands alone between the two marks, which draws and
-    /// measures nothing, where unmarked it drew a line across the pause.
+    /// The phone's next fix then walks on from it, unmarked — see
+    /// ``RecordingResumeMark``. One the journal already holds, taken after
+    /// it but kept before this merge, keeps the mark the recorder gave it,
+    /// because the journal is never rewritten: the widget's fix then stands
+    /// alone between the two marks, which draws and measures nothing, where
+    /// unmarked it drew a line across the pause.
     nonisolated static func opensRunAfterPause(
         at date: Date,
         pauses: [RecordingPauseInterval],

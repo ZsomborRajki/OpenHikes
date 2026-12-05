@@ -108,6 +108,9 @@ extension HikeRecorder {
         let isRecent = clock().timeIntervalSince(recoveryLastUpdatedAt) < 5 * 60
         if automaticallyResume, isRecent,
            source.authorization == .authorized, source.hasFullAccuracy {
+            // A Resume the app ended before its next fix is still owed that
+            // fix's mark — see ``RecordingResumeMark``.
+            resumeMark = .afterRecovery(points: session.points, pauses: session.metadata.pausedIntervals)
             startElevationUpdates(anchorElevation: lastAcceptedPoint?.elevation)
             startMotionUpdates()
             source.startRecordingUpdates(profile: resolvedEnergyProfile())
@@ -212,13 +215,13 @@ extension HikeRecorder {
         }
     }
 
-    /// Consuming, because `pendingResumeFlag` is a one-shot: the flag belongs
-    /// to the first point after a resume and to no other.
-    private func consumeFlagsForNextPoint() -> RecordingPointFlags {
+    /// Consuming, because the resume mark is a one-shot: it belongs to the
+    /// first point after a resume and to no other — see
+    /// ``RecordingResumeMark``.
+    private func consumeFlagsForNextPoint(takenAt timestamp: Date) -> RecordingPointFlags {
         var flags: RecordingPointFlags = []
-        if pendingResumeFlag {
+        if resumeMark.take(forFixAt: timestamp) {
             flags.insert(.resumed)
-            pendingResumeFlag = false
         }
         switch latestMotionState {
         case .stationary: flags.insert(.motionStationary)
@@ -278,7 +281,7 @@ extension HikeRecorder {
         // the stop's, and the recording is paused from where the stop began.
         if isCurrent, observeForAutoPause(location, kept: isKept, elevation: elevation) { return }
         guard isKept else { return }
-        var point = RecordingPoint(location: location, flags: consumeFlagsForNextPoint())
+        var point = RecordingPoint(location: location, flags: consumeFlagsForNextPoint(takenAt: location.timestamp))
         point.elevation = elevation
         keep(point)
     }

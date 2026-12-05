@@ -185,6 +185,59 @@ extension HikeRecorderTests {
         #expect(points.last?.flags.contains(.resumed) == true)
     }
 
+    /// A fix, Pause, Resume, the widget's fix merged as the run's opener as
+    /// the app comes to the front, and then the phone's first fix, some
+    /// seconds after the widget's.
+    ///
+    /// Forty seconds on, the phone's fix walks on from the widget's: marked
+    /// as well, it cut that leg as a pause, and Stop ended a walk that had
+    /// one. Within five, normalization keeps the phone's fix in the widget's
+    /// place, so the phone's must carry the mark, or the walk would cross the
+    /// pause.
+    @Test(
+        "the phone's first fix after a run the widget's fix opened is marked only if it replaces it",
+        arguments: [
+            (seconds: 40.0, resumes: [false, true, false], step: RecordingStopStep.askName),
+            (seconds: 4.0, resumes: [false, true], step: RecordingStopStep.endEmpty),
+        ]
+    )
+    func phoneFixAfterTheWidgetsOpener(
+        secondsAfterWidget seconds: Double,
+        resumes: [Bool],
+        step: RecordingStopStep
+    ) async throws {
+        let sharedStore = StubRecordingSharedStateStore()
+        let recorder = makeRecorder(sharedStateStore: sharedStore)
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        let sessionID = try #require(recorder.sessionID)
+        let journal = try #require(recorder.journal)
+        await recorder.pendingFixMergeTask?.value
+        recorder.pause()
+        clock.advance(by: 300)
+        await recorder.resume()
+        clock.advance(by: 20)
+        await sharedStore.setPendingFixes([
+            SharedRecordingFix(
+                sessionID: sessionID,
+                latitude: 47.64,
+                longitude: 12.86,
+                timestamp: clock.now,
+                horizontalAccuracy: 20
+            ),
+        ])
+        await recorder.mergePendingWidgetFixes(for: sessionID)
+        clock.advance(by: seconds)
+        // About 1.5 m a second on from the widget's fix.
+        source.deliver(fix(latitude: 47.64 + seconds * 1.5 / 111_000))
+
+        #expect(await recorder.settledStopStep() == step)
+        let saved = try #require(await journal.loadSession()).points
+        let points = RecordingPreparation.normalizedPoints(saved)
+        #expect(points.map { $0.flags.contains(.resumed) } == resumes)
+        #expect(points.last?.flags.contains(.widgetSourced) == false, "the phone's fix is kept")
+    }
+
     @Test("a second tap on Stop while the first is counting is not a second stop")
     func stopIgnoresATapWhileCounting() async {
         let recorder = makeRecorder()

@@ -125,6 +125,36 @@ extension HikeRecorderTests {
         #expect(source.releaseOrphanedBackgroundActivityCount == 0)
     }
 
+    /// Resumed, and ended by the system before its next fix: the relaunch
+    /// learns of the Resume only from the journal, and its first fix is the
+    /// one that opens the run. Unmarked, a fix, a pause and that fix were a
+    /// leg walked across the pause, and Stop asked for a name.
+    @Test("a recording resumed before the app ended marks its first fix after the relaunch")
+    func resumeOutlivesARelaunch() async throws {
+        let journal = TrackJournal(directory: directory, clock: clock.read)
+        try await journal.start(sessionID: UUID(), startedAt: clock.now)
+        try await journal.append(
+            RecordingPoint(latitude: 47.63, longitude: 12.86, timestamp: clock.now, horizontalAccuracy: 8)
+        )
+        clock.advance(by: 10)
+        try await journal.pause(at: clock.now)
+        clock.advance(by: 600)
+        try await journal.resume(at: clock.now)
+        try await journal.close()
+        clock.advance(by: 30)
+
+        let recorder = makeRecorder()
+        await recorder.recoverOpenSession()
+        #expect(recorder.phase == .recording)
+        source.deliver(fix(latitude: 47.64))
+
+        #expect(recorder.stopStep == .endEmpty, "the live figures")
+        #expect(await recorder.settledStopStep() == .endEmpty)
+        let reopened = try #require(recorder.journal)
+        let points = try #require(try await reopened.loadSession()).points
+        #expect(points.map { $0.flags.contains(.resumed) } == [false, true])
+    }
+
     @Test("a stale open session waits for a recovery decision")
     func staleOpenSessionDoesNotAutoResume() async throws {
         let sessionID = UUID()
