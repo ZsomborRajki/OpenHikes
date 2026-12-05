@@ -116,6 +116,25 @@ nonisolated enum TrailGraphCorridor {
             .map { SlippyTileMath.center(z: $0.zoom, x: $0.x, y: $0.y) }
     }
 
+    /// Whether the straight line from `start` to `end` runs through more
+    /// than `limit` regions, its ends' own counted.
+    ///
+    /// What a drawn leg is asked before it is routed: a provider fetches no
+    /// more regions for one route than its cap and skips the rest, and the
+    /// end's region is handed last, so a leg routed over the regions that
+    /// fit would lack the ground its end stands on, and *no mapped path here*
+    /// would be an answer about ground nobody looked at. See
+    /// ``OverpassTrailLegRouter``.
+    static func runsThroughMoreRegions(
+        than limit: Int,
+        from start: CLLocationCoordinate2D,
+        to end: CLLocationCoordinate2D
+    ) -> Bool {
+        // One more than the limit, to tell a line that fits from one that
+        // does not.
+        regions(from: start, to: end, limit: limit + 1).count > limit
+    }
+
     /// The distinct regions `coordinates` fall in, in first-seen order and
     /// capped at `limit`, paired with a coordinate inside each.
     ///

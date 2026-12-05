@@ -86,8 +86,9 @@ nonisolated enum TrailLegGap: Equatable, Sendable {
     case noDirections
     /// Neither end is near a trail, or the trail graph does not connect them.
     case noPathBetween
-    /// The two points are further apart than one leg may ask about — see
-    /// ``OverpassTrailLegRouter/maximumLegMeters``.
+    /// The two points are further apart than one leg may ask about, or the
+    /// line between them runs through more regions of the trail graph than
+    /// one route fetches — see ``OverpassTrailLegRouter/maximumLegMeters``.
     case tooFarApart
 }
 
