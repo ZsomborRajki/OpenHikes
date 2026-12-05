@@ -655,8 +655,10 @@ is promoted, and stamps the version at build time: the tags, not
   `isCapturingFixes`, `WidgetRecordingLocationSampler` appends sparse anchors
   to `pending-fixes.json`: at most one per 15 minutes, claimed with an App
   Group lock file. The recorder merges and deduplicates them on its next
-  drain. The widget's half is append-only: it never reads the queue back,
-  matches a route or computes a statistic.
+  drain, and marks the first one after a pause as where the walk resumed,
+  as it marks a fix of its own (`TrackJournal.opensRunAfterPause`). The
+  widget's half is append-only: it never reads the queue back, matches a
+  route or computes a statistic.
 - **Basemaps are kept per trail**, so a pinned widget keeps its map whatever is
   selected. When WidgetKit cannot say what is pinned, nothing is pruned. A pin
   whose hike the store no longer holds loses its snapshot and map at the

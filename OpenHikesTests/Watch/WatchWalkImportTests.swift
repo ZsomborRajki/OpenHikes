@@ -77,15 +77,17 @@ struct WatchWalkImportTests {
         let outcome = await WatchWalkImport.store(walk, in: container)
 
         #expect(outcome == .refused(.tooShort))
-        // No receipt, so the watch keeps it — which for this one is moot, since
-        // the watch refuses to send it. The rule is what is being pinned.
-        #expect(!outcome.deservesReceipt)
+        // A receipt all the same: no arrival of this walk will be longer, and
+        // without one the watch would offer it for good.
+        #expect(outcome.deservesReceipt)
         #expect(try Fixture.hikeCount(in: container) == 0)
     }
 
     /// Two fixes, and the one leg between them is a pause: no distance and no
-    /// line, which saved was a hike the map drew nothing of.
-    @Test("a walk whose only leg is a pause is refused")
+    /// line, which saved was a hike the map drew nothing of. A watch build
+    /// from before #1973 queued such a walk, and still offers it after the
+    /// update, so it is let go with a receipt rather than kept waiting.
+    @Test("a walk whose only leg is a pause is refused, and let go")
     func aPausedLegIsRefused() async throws {
         let container = try Fixture.modelContainer()
         let walk = Fixture.pausedWalk(walkedAfter: 0)
@@ -93,7 +95,34 @@ struct WatchWalkImportTests {
         let outcome = await WatchWalkImport.store(walk, in: container)
 
         #expect(outcome == .refused(.tooShort))
+        #expect(outcome.deservesReceipt)
         #expect(try Fixture.hikeCount(in: container) == 0)
+    }
+
+    /// An earlier build of this app saved such a walk, and the receipt never
+    /// reached the watch, which offers it again after the update.
+    @Test("a walk whose only leg is a pause, saved by an earlier build, is let go and left alone")
+    func aPausedLegSavedEarlierIsLetGo() async throws {
+        let container = try Fixture.modelContainer()
+        let walk = Fixture.pausedWalk(walkedAfter: 0)
+        let context = ModelContext(container)
+        let earlier = Hike(
+            title: "Watch Hike",
+            distanceMeters: 0,
+            date: walk.startedAt,
+            tintHex: Hike.randomTintHex(),
+            route: walk.fixes.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        )
+        context.insert(earlier)
+        try HikeLocalState.forHike(earlier.id, in: context).watchSessionID = walk.sessionID
+        try context.save()
+
+        let outcome = await WatchWalkImport.store(walk, in: container)
+
+        #expect(outcome.deservesReceipt)
+        #expect(try Fixture.hikeCount(in: container) == 1)
+        let kept = try Fixture.hike(earlier.id, in: ModelContext(container))
+        #expect(kept?.route.count == 2, "the hike it became stays as it is")
     }
 
     @Test("a store that refuses the save leaves nothing behind and earns no receipt")
