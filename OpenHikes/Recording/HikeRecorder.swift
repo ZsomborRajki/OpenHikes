@@ -215,7 +215,8 @@ final class HikeRecorder: NSObject {
     /// starts, and by ``letGoOfUnclaimedWalk()``: a walk starting, and the
     /// recording screen opened for something else.
     @ObservationIgnored var unclaimedSeed: RecordingSeed?
-    @ObservationIgnored var pendingResumeFlag = false
+    /// Whether the next fix kept opens a new run — see ``RecordingResumeMark``.
+    @ObservationIgnored var resumeMark = RecordingResumeMark()
     /// Refuses live fixes taken before this recording, or its current leg,
     /// began — see ``RecordingFixWindow``. `nil` until a session is under way.
     @ObservationIgnored var fixWindow: RecordingFixWindow?
@@ -575,9 +576,9 @@ extension HikeRecorder {
         // significant-change monitoring leaves the monitoring behind.
         source.stopMovementWatch()
         let elevationAnchor = lastAcceptedPoint?.elevation
-        pendingResumeFlag = true
+        resumeMark.resume(at: resumedAt)
         // `recentFixes` is kept: the pause is marked on the next fix by the
-        // flag above, and a photo taken before it is still placed by the leg
+        // mark above, and a photo taken before it is still placed by the leg
         // it was taken on.
         lastAcceptedPoint = nil
         // With no accepted point to be newer than, the window is all that

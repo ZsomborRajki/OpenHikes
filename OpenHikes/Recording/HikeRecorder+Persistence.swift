@@ -483,7 +483,7 @@ extension HikeRecorder {
         resetAutoPause()
         autoPause.refresh?.cancel()
         autoPause.refresh = nil
-        pendingResumeFlag = false
+        resumeMark = RecordingResumeMark()
         acceptedFixRevision = 0
         cancelLiveMatching(clearWindow: true)
         trailNames = RecordingTrailNames()
