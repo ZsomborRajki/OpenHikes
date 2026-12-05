@@ -163,7 +163,7 @@ actor TrackJournal {
         // is backdated to when its stop began, and a fix the widget took
         // since then is one of the stop's.
         let pauses = metadata?.pausedIntervals ?? []
-        for point in points.sorted(by: { $0.timestamp < $1.timestamp }) {
+        for var point in points.sorted(by: { $0.timestamp < $1.timestamp }) {
             let duplicatesAccepted = lastAcceptedTimestamp.map { lastTimestamp in
                 point.timestamp.timeIntervalSince(lastTimestamp) <= tolerance
             } ?? false
@@ -172,6 +172,14 @@ actor TrackJournal {
                 within: tolerance
             ), !duplicatesAccepted else { continue }
             guard !pauses.contains(where: { $0.contains(point.timestamp) }) else { continue }
+            if Self.opensRunAfterPause(
+                at: point.timestamp,
+                pauses: pauses,
+                recorded: timestamps,
+                lastAccepted: lastAcceptedTimestamp
+            ) {
+                point.flags.insert(.resumed)
+            }
             accepted.append(point)
             lastAcceptedTimestamp = point.timestamp
         }
@@ -180,6 +188,36 @@ actor TrackJournal {
             try flush()
         }
         return accepted.count
+    }
+
+    /// Whether a widget fix taken at `date`, outside every pause, is the
+    /// first point of the walk after one, and so the point that opens its
+    /// next run.
+    ///
+    /// The recorder marks its own first fix after a Resume `.resumed`, the
+    /// pause boundary the saved route carries. A fix the widget took before
+    /// that reaches the journal only at the next merge, and arrived
+    /// unmarked, so a fix, a pause and the widget's fix read as a leg walked
+    /// across the pause: drawn straight through it, measured, and offered a
+    /// name at Stop when it was the recording's only leg (#1973). So the
+    /// merge marks it as the recorder would have marked a fix of its own.
+    ///
+    /// A fix of the phone's taken after it keeps the mark the recorder
+    /// already gave it, because the journal is never rewritten. The widget's
+    /// fix then stands alone between the two marks, which draws and
+    /// measures nothing, where unmarked it drew a line across the pause.
+    nonisolated static func opensRunAfterPause(
+        at date: Date,
+        pauses: [RecordingPauseInterval],
+        recorded: TimestampIndex,
+        lastAccepted: Date?
+    ) -> Bool {
+        // The pause just before it: the list is in the order the pauses were
+        // made, and the fix is inside none of them.
+        guard let resumedAt = pauses.last(where: { $0.endedAt.map { $0 <= date } ?? false })?.endedAt
+        else { return false }
+        if let lastAccepted, lastAccepted >= resumedAt { return false }
+        return !recorded.containsAny(in: resumedAt..<date)
     }
 
     func pause(at date: Date) throws {

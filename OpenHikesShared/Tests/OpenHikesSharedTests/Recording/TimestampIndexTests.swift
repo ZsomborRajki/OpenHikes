@@ -79,6 +79,18 @@ struct TimestampIndexTests {
         #expect(!index.contains(start.addingTimeInterval(0.001), within: -5))
     }
 
+    @Test("a range holds the timestamps from its lower end up to, not including, its upper end")
+    func rangeIsHalfOpen() {
+        let index = TimestampIndex([start.addingTimeInterval(10), start])
+
+        #expect(index.containsAny(in: start..<start.addingTimeInterval(1)))
+        #expect(index.containsAny(in: start.addingTimeInterval(5)..<start.addingTimeInterval(11)))
+        #expect(!index.containsAny(in: start.addingTimeInterval(1)..<start.addingTimeInterval(10)))
+        #expect(!index.containsAny(in: start.addingTimeInterval(11)..<start.addingTimeInterval(20)))
+        #expect(!index.containsAny(in: start..<start), "an empty range holds nothing")
+        #expect(!TimestampIndex([Date]()).containsAny(in: start..<start.addingTimeInterval(60)))
+    }
+
     @Test("duplicate timestamps are matched like a single one")
     func duplicatesBehaveLikeOne() {
         let index = TimestampIndex([start, start, start.addingTimeInterval(10)])

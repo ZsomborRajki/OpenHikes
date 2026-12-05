@@ -153,6 +153,38 @@ extension HikeRecorderTests {
         #expect(try #require(await journal.loadSession()).points.count == 2)
     }
 
+    /// The widget's fix taken after a Resume, before the phone had one of its
+    /// own, is where the walk resumed: the one leg is still the pause.
+    /// Merged unmarked, it was a leg walked across the pause, and Stop asked
+    /// for a name.
+    @Test("a fix the widget took after a resume does not make a line across the pause")
+    func stopEndsAPauseOnlyRecordingWithTheWidgetsFixAfterIt() async throws {
+        let sharedStore = StubRecordingSharedStateStore()
+        let recorder = makeRecorder(sharedStateStore: sharedStore)
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        let sessionID = try #require(recorder.sessionID)
+        let journal = try #require(recorder.journal)
+        await recorder.pendingFixMergeTask?.value
+        recorder.pause()
+        clock.advance(by: 300)
+        await recorder.resume()
+        await sharedStore.setPendingFixes([
+            SharedRecordingFix(
+                sessionID: sessionID,
+                latitude: 47.64,
+                longitude: 12.86,
+                timestamp: clock.now.addingTimeInterval(20),
+                horizontalAccuracy: 20
+            ),
+        ])
+
+        #expect(await recorder.settledStopStep() == .endEmpty)
+        let points = try #require(await journal.loadSession()).points
+        #expect(points.count == 2, "the widget's fix is merged")
+        #expect(points.last?.flags.contains(.resumed) == true)
+    }
+
     @Test("a second tap on Stop while the first is counting is not a second stop")
     func stopIgnoresATapWhileCounting() async {
         let recorder = makeRecorder()
