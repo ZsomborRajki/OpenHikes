@@ -80,8 +80,10 @@ extension RouteEditChecksTests {
         let line = try #require(session.line)
         #expect(line.choices == [1: .gps, 2: .gps])
         for id in [1, 2] {
+            // Past the fix each shares with the line before it, which is
+            // drawn where that left it.
             let stretch = try #require(line.checkRanges[id])
-            #expect(line.route[stretch].allSatisfy { $0.longitude == Line.longitude + Line.traceOffset })
+            #expect(line.route[stretch].dropFirst().allSatisfy { $0.longitude == Line.longitude + Line.traceOffset })
         }
     }
 
@@ -119,7 +121,7 @@ extension RouteEditChecksTests {
         #expect(line.choices == [Line.checkID: .gps])
         #expect(hike.route == line.route)
         let stretch = try #require(line.checkRanges[Line.checkID])
-        #expect(hike.route[stretch].allSatisfy { $0.longitude == Line.longitude + Line.traceOffset })
+        #expect(hike.route[stretch].dropFirst().allSatisfy { $0.longitude == Line.longitude + Line.traceOffset })
     }
 
     // MARK: The cuts

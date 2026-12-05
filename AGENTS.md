@@ -553,6 +553,10 @@ is promoted, and stamps the version at build time: the tags, not
     place in metres along the line the step before it left. So no edit trims
     or rewrites the saved line or the trace, and an answer stands while a
     step is made on the line it drew.
+  - **Where two stretches meet, their fix is written once, by one rule**
+    (`RouteAssembly.isSameFix(_:_:)`): the matcher's legs at Stop, the
+    pieces Stop keeps and the rebuild all join by it, or the pieces name
+    points of another line and Stop keeps none.
 - **Places** (`Hikes/Places/`): `TrailPlace` is the value and `TrailPoint` the
   mirrored row. The owner's rule: a place from OpenStreetMap takes photographs
   and nothing else, and a place the hiker made can also be renamed, re-kinded

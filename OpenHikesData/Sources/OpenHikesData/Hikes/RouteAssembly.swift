@@ -20,9 +20,9 @@
 //
 //  ``line(saved:raw:)`` puts the whole line together again from its pieces
 //  under whatever choices stand now, exactly as the matcher's own result is
-//  resolved at Stop: piece after piece, a point two pieces share written
-//  once. Nothing is cut out of a line and spliced, so changing an answer and
-//  changing it back gives the line there was.
+//  resolved at Stop: piece after piece, the fix two pieces meet at written
+//  once (``isSameFix(_:_:)``). Nothing is cut out of a line and spliced, so
+//  changing an answer and changing it back gives the line there was.
 //
 //  ## Where the other ways are kept
 //
@@ -163,8 +163,10 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         public let checkRanges: [Int: ClosedRange<Int>]
         /// Where each of the assembly's ``RouteAssembly/pieces`` is in
         /// ``route``, in their order, or `nil` for one that drew nothing.
-        /// Two pieces either share a point, or are joined by a leg of their
-        /// own that neither piece holds.
+        /// Two pieces share the fix they meet at — see
+        /// ``RouteAssembly/isSameFix(_:_:)`` — unless their points there say
+        /// nothing of when they were recorded and stand apart, when they are
+        /// joined by a leg of their own that neither piece holds.
         public let pieceRanges: [ClosedRange<Int>?]
 
         public init(
@@ -183,8 +185,8 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
     /// have to add up to less than a megabyte.
     public static let maximumAlternativeCoordinates = 1500
 
-    /// How near two pieces' meeting points have to be to be one point: the
-    /// matcher's own rule for joining its legs.
+    /// How near two pieces' meeting points have to stand to be one point
+    /// where neither says when it was recorded — see ``isSameFix(_:_:)``.
     public static let joinMeters = 0.05
 
     public var pieces: [Piece]
@@ -304,7 +306,40 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         return Array(points[range])
     }
 
-    /// Appends `stretch`, writing a point it shares with the line's end once.
+    /// Whether `next`, the first point of a stretch, is `last`, the point the
+    /// line already ends with, drawn again: the fix the two stretches meet
+    /// at, which the line writes once.
+    ///
+    /// The one rule for it wherever a recording's line is joined end to end:
+    /// the matcher's legs resolved at Stop, the pieces Stop keeps of them,
+    /// and the line put together again here. The three have to agree, or a
+    /// piece names points of some other line, and Stop keeps no assembly
+    /// that does not rebuild the line it saved.
+    ///
+    /// A fix can stand in two places. A stretch the matcher moved onto the
+    /// trail draws it on the trail, and one drawn as its fixes draws it
+    /// where it was recorded, a few metres off: a confident stretch beside
+    /// an ambiguous one, or beside a gap nothing bridged, meets it like that
+    /// at each end. Both carry the time the fix was recorded, so that is
+    /// what makes them one. Matched by place alone, both were kept: a
+    /// connector nobody walked, a step of no seconds for anything that
+    /// divides by time, and a kink in the line. The line keeps the point it
+    /// already has, the one whose leg arrives at the fix, and so the one
+    /// whose ``RouteCoordinate/provenance`` and ``RouteCoordinate/boundary``
+    /// say how it was reached.
+    ///
+    /// Without one time on both (a point drawn where nobody recorded the
+    /// hiker carries none), two points are one fix only where one stands on
+    /// the other, within ``joinMeters``, and they agree on whether a pause
+    /// arrives there, so a pause is never written over.
+    public static func isSameFix(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
+        if let recorded = last.timestamp, recorded == next.timestamp { return true }
+        return last.isPauseBoundary == next.isPauseBoundary
+            && RouteGeometry.distanceMeters(from: last.clCoordinate, to: next.clCoordinate) <= joinMeters
+    }
+
+    /// Appends `stretch`, writing the fix it shares with the line's end once
+    /// — see ``isSameFix(_:_:)``.
     ///
     /// - Returns: where the stretch begins in `route`, or `nil` for one with
     ///   no points.
@@ -313,9 +348,7 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         to route: inout [RouteCoordinate]
     ) -> Int? {
         guard let first = stretch.first else { return nil }
-        guard let last = route.last,
-              RouteGeometry.distanceMeters(from: last.clCoordinate, to: first.clCoordinate) <= joinMeters
-        else {
+        guard let last = route.last, isSameFix(last, first) else {
             route.append(contentsOf: stretch)
             return route.count - stretch.count
         }
