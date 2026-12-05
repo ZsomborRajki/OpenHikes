@@ -467,8 +467,9 @@ is promoted, and stamps the version at build time: the tags, not
   - A pause, or a GPX `<trkseg>` break, is not distance and not trail
     (`RouteBoundary`). A route's length and every distance along it give the
     paused leg none (`RouteCoordinate.legMeters(from:)`), nothing projects a
-    fix or a place onto it, the watch's tracker included, and no surface,
-    difficulty or steepness stretch is measured across it.
+    fix or a place onto it, the watch's tracker included, no surface,
+    difficulty or steepness stretch is measured across it, and no stretch
+    a recording asks about holds it (`RouteReviewSection.sections(in:)`).
   - A walk with a line is saved at Stop wherever Stop is pressed, and
     nothing waits for a review. A stretch the matcher moved, bridged or
     could not decide is saved the way that needs no answer, and the

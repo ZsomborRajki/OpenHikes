@@ -12,6 +12,12 @@
 //  paused leg out of every section, and what Stop keeps to asking about each
 //  side on its own.
 //
+//  The paused leg is then ground the line keeps between two checks, and it
+//  meets each at the fix they share: the one paused at, and the one resumed
+//  at. Handing either side to GPS draws that fix where it was recorded as
+//  well as where the paused leg drew it, so both joins have to write it once
+//  (`RouteAssembly.isSameFix(_:_:)`, #1979), or the line pauses twice.
+//
 
 import CoreLocation
 import Foundation
@@ -33,15 +39,19 @@ struct RouteReviewPauseTests {
     private let step = 0.0002
 
     /// Fix `index` of a walk north beside the trail, a fix every ``step`` and
-    /// ten seconds, flagged as the one the hiker resumed at when `resumed`.
-    private func fix(_ index: Int, resumed: Bool = false) -> RecordingPoint {
-        RecordingPoint(
+    /// ten seconds, flagged as the one the hiker resumed at when `resumed`,
+    /// and as the widget's when `byWidget`.
+    private func fix(_ index: Int, resumed: Bool = false, byWidget: Bool = false) -> RecordingPoint {
+        var flags: RecordingPointFlags = []
+        if resumed { flags.insert(.resumed) }
+        if byWidget { flags.insert(.widgetSourced) }
+        return RecordingPoint(
             latitude: south + step * Double(index),
             longitude: walked,
             timestamp: start.addingTimeInterval(Double(index) * 10),
             horizontalAccuracy: 5,
             elevation: 600,
-            flags: resumed ? .resumed : []
+            flags: flags
         )
     }
 
@@ -132,6 +142,52 @@ extension RouteReviewPauseTests {
 
         let line = assembly.line(saved: prepared.route, raw: prepared.rawRoute)
         #expect(line.route == prepared.route)
+        #expect(fixesNotWrittenOnce(in: line.route).isEmpty)
+        expectNoCheckAcrossAPause(line)
+    }
+
+    /// A fix the widget took after Resume opens the run when it reaches the
+    /// journal first, marked there as the phone's would be (see
+    /// `RecordingResumeMark`), so the pause it ends is the same pause.
+    @Test("a pause the widget's fix resumed at splits the checks as one the phone's resumed at")
+    func aPauseTheWidgetResumedSplitsTheChecks() async throws {
+        let walk = [fix(0), fix(1), fix(2, resumed: true, byWidget: true), fix(3)]
+
+        let prepared = try await RecordingPreparation.forSave(
+            points: walk,
+            startedAt: start,
+            graph: ridge,
+            gapDistances: [:]
+        )
+
+        let assembly = try #require(prepared.assembly)
+        #expect(assembly.checks.map(\.rawRange) == [0...1, 2...3])
+        #expect(prepared.route.count { $0.isPauseBoundary } == 1)
+        expectNoCheckAcrossAPause(assembly.line(saved: prepared.route, raw: prepared.rawRoute))
+    }
+
+    /// The fixes of the walk that `route` does not write exactly once, by
+    /// when each was recorded.
+    private func fixesNotWrittenOnce(in route: [RouteCoordinate]) -> [Date] {
+        pausedWalk.map(\.timestamp).filter { time in route.count { $0.timestamp == time } != 1 }
+    }
+
+    /// The line Stop would have saved with the checks at `positions` handed
+    /// to GPS and every other at its default: the matcher's legs resolved and
+    /// joined as Stop joins them.
+    private func atStop(_ prepared: PreparedRecording, gpsAt positions: [Int]) throws -> [RouteCoordinate] {
+        let match = try #require(prepared.matchResult)
+        let sections = RouteReviewSection.sections(in: match)
+        var choices = RouteReviewSection.defaultLegChoices(of: sections)
+        for position in positions {
+            for legIndex in sections[position].legIndices { choices[legIndex] = .gps }
+        }
+        return match.points(resolving: choices).map(\.routeCoordinate)
+    }
+
+    /// No check's stretch of `line` runs across a pause: a pause may only
+    /// arrive at a check's first point.
+    private func expectNoCheckAcrossAPause(_ line: RouteAssembly.Line) {
         for (id, range) in line.checkRanges {
             let crossesThePause = line.route[range].dropFirst().contains(where: \.isPauseBoundary)
             #expect(!crossesThePause, "check \(id) runs across the pause")
@@ -155,6 +211,59 @@ extension RouteReviewPauseTests {
         let afterRange = try #require(line.checkRanges[after])
         #expect(Array(line.route[afterRange]) == Array(prepared.route[savedAfter]))
         #expect(line.route.count { $0.isPauseBoundary } == 1)
+        #expect(fixesNotWrittenOnce(in: line.route).isEmpty)
+        expectNoCheckAcrossAPause(line)
+        #expect(try line.route == atStop(prepared, gpsAt: [0]))
+    }
+
+    /// The fix the walk resumed at is the paused leg's last point and the
+    /// GPS stretch's first, drawn on the trail by the one and where it was
+    /// recorded by the other, both arriving across the pause. The line keeps
+    /// the point it already has, as it does wherever two pieces meet.
+    @Test("handing the walk after a pause to GPS keeps one pause, and the walk before it as it was saved")
+    func gpsAfterAPauseKeepsOnePause() async throws {
+        let prepared = try await savedPausedWalk()
+        var assembly = try #require(prepared.assembly)
+        try #require(assembly.checks.count == 2)
+        let (before, after) = (assembly.checks[0].id, assembly.checks[1].id)
+        let saved = assembly.line(saved: prepared.route, raw: prepared.rawRoute)
+        let savedBefore = try #require(saved.checkRanges[before])
+
+        assembly.checks[1].choice = .gps
+        let line = assembly.line(saved: prepared.route, raw: prepared.rawRoute)
+
+        #expect(line.route.count { $0.isPauseBoundary } == 1)
+        #expect(fixesNotWrittenOnce(in: line.route).isEmpty)
+        let beforeRange = try #require(line.checkRanges[before])
+        #expect(Array(line.route[beforeRange]) == Array(prepared.route[savedBefore]))
+        let gpsRange = try #require(line.checkRanges[after])
+        let resumedAt = line.route[gpsRange.lowerBound]
+        #expect(resumedAt.isPauseBoundary)
+        #expect(resumedAt.timestamp == prepared.rawRoute[2].timestamp)
+        #expect(Array(line.route[gpsRange].dropFirst()) == Array(prepared.rawRoute[3...3]))
+        expectNoCheckAcrossAPause(line)
+        #expect(try line.route == atStop(prepared, gpsAt: [1]))
+    }
+
+    @Test("handing the walk on both sides of a pause to GPS keeps one pause between two stretches of fixes")
+    func gpsOnBothSidesKeepsOnePause() async throws {
+        let prepared = try await savedPausedWalk()
+        var assembly = try #require(prepared.assembly)
+        try #require(assembly.checks.count == 2)
+        let (before, after) = (assembly.checks[0].id, assembly.checks[1].id)
+
+        assembly.checks[0].choice = .gps
+        assembly.checks[1].choice = .gps
+        let line = assembly.line(saved: prepared.route, raw: prepared.rawRoute)
+
+        #expect(line.route.count { $0.isPauseBoundary } == 1)
+        #expect(fixesNotWrittenOnce(in: line.route).isEmpty)
+        let beforeRange = try #require(line.checkRanges[before])
+        #expect(Array(line.route[beforeRange]) == Array(prepared.rawRoute[0...1]))
+        let afterRange = try #require(line.checkRanges[after])
+        #expect(Array(line.route[afterRange].dropFirst()) == Array(prepared.rawRoute[3...3]))
+        expectNoCheckAcrossAPause(line)
+        #expect(try line.route == atStop(prepared, gpsAt: [0, 1]))
     }
 }
 
