@@ -182,6 +182,21 @@ struct TrailGraphCorridorWalkTests {
         #expect(TrailGraphCorridor.regionCenters(between: sydney, and: Self.at(51.50, -0.12), limit: 24).count == 24)
     }
 
+    /// What a drawn leg is asked before it is routed, counting the ends'
+    /// own regions as the provider's cap does.
+    @Test("a line runs through more regions than a limit only once its regions, its ends' counted, are past it")
+    func moreRegionsThanALimitCountsTheEnds() {
+        // The corner leg runs through three regions, one between its ends.
+        #expect(!TrailGraphCorridor.runsThroughMoreRegions(than: 3, from: Self.cornerStart, to: Self.cornerEnd))
+        #expect(TrailGraphCorridor.runsThroughMoreRegions(than: 2, from: Self.cornerStart, to: Self.cornerEnd))
+        // A leg inside one region.
+        let start = Self.at(47.6300, 12.8600)
+        #expect(!TrailGraphCorridor.runsThroughMoreRegions(than: 1, from: start, to: Self.at(47.6310, 12.8620)))
+        // Sydney to London, which crosses thousands of regions.
+        let sydney = Self.at(-33.86, 151.20)
+        #expect(TrailGraphCorridor.runsThroughMoreRegions(than: 24, from: sydney, to: Self.at(51.50, -0.12)))
+    }
+
     @Test("a coordinate that names no place names no region")
     func invalidCoordinateNamesNothing() {
         let nowhere = Self.at(.nan, .nan)

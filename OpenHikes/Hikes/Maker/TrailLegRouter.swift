@@ -135,7 +135,9 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     /// Overpass requests to route a line the hiker has given no shape to, and
     /// the honest answer is that they should put a point in the middle. Said
     /// out loud in the list rather than silently left straight — see
-    /// ``TrailLegGap/tooFarApart``.
+    /// ``TrailLegGap/tooFarApart``. Near a pole, where a region narrows, a
+    /// shorter leg is told the same once its line runs through more regions
+    /// than one route fetches — see ``corridorFitsOneFetch(_:)``.
     static let maximumLegMeters = 20_000.0
 
     /// How many other ways a leg offers beside the one it draws — Apple Maps
@@ -235,7 +237,7 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     /// What the trail graph says about `ends`, cached by nobody, or `nil`
     /// when the question was cancelled.
     private func graphRoute(_ ends: TrailLegEnds) async -> TrailLegRoute? {
-        guard ends.straightDistanceMeters <= Self.maximumLegMeters else {
+        guard ends.straightDistanceMeters <= Self.maximumLegMeters, Self.corridorFitsOneFetch(ends) else {
             return .straight(along: ends, .unmapped(.tooFarApart))
         }
         do {
@@ -299,8 +301,7 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     /// ``TrailGraphCorridor`` walks those regions, for the stretches a
     /// recording lost its fixes across too — the same geometry problem with a
     /// different cause. Capped as the provider caps what one route fetches,
-    /// which a leg no longer than ``maximumLegMeters`` can reach only beyond
-    /// 82° of latitude, where a region is under 1.4 km across.
+    /// which ``corridorFitsOneFetch(_:)`` has already held the leg to.
     private static func corridor(along ends: TrailLegEnds) -> [CLLocationCoordinate2D] {
         [ends.startCoordinate]
             + TrailGraphCorridor.regionCenters(
@@ -309,6 +310,23 @@ actor OverpassTrailLegRouter: TrailLegRouting {
                 limit: OverpassTrailGraphProvider.maximumPrefetchRegions
             )
             + [ends.endCoordinate]
+    }
+
+    /// Whether the regions a leg's corridor names, its ends' own counted,
+    /// are no more than the provider fetches for one route.
+    ///
+    /// A leg no longer than ``maximumLegMeters`` names more only beyond 82°
+    /// of latitude, where a region is under 1.4 km across, and there it is
+    /// too far apart rather than routed over the regions that fit: the
+    /// provider fetches the first it is handed and skips the rest, the end's
+    /// own among them, and the maker would keep *no mapped path here* about
+    /// ground nobody fetched.
+    private static func corridorFitsOneFetch(_ ends: TrailLegEnds) -> Bool {
+        !TrailGraphCorridor.runsThroughMoreRegions(
+            than: OverpassTrailGraphProvider.maximumPrefetchRegions,
+            from: ends.startCoordinate,
+            to: ends.endCoordinate
+        )
     }
 
     /// Routes `ends` over `graph`, reusing the built index when it was built
