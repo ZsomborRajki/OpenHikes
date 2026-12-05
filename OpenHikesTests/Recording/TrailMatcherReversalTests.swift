@@ -15,6 +15,11 @@
 //  was on, or whose last edge came back along the end's, and there the node it
 //  turned at need be no more than the next point of the way.
 //
+//  OpenStreetMap can draw one stretch of trail twice: two ways over the same
+//  two nodes, or one way out to a node and back over them. Each is an edge of
+//  its own, so a walk on to the node along one and back along the other turned
+//  round as surely as one that came back along the same edge.
+//
 //  None of these legs has a pedometer's count. One that does may still turn
 //  at a dead end, which ``TrailMatcherTests`` holds ("pedometer evidence can
 //  select a same-edge turnaround").
@@ -91,19 +96,37 @@ struct TrailMatcherReversalTests {
         straightWay(through: [12.8600, 12.8620, 12.8640])
     }
 
+    /// ``deadEndWay()`` with its second edge drawn twice: by a second way from
+    /// node 2 to node 3, or, `backAlongTheWay`, by the same way going on from
+    /// node 3 back to node 2.
+    private func deadEndWayDrawnTwice(backAlongTheWay: Bool) -> TrailGraph {
+        let way = deadEndWay()
+        let lastEdge = way.edges[1]
+        let twin = TrailGraphEdge(
+            id: TrailGraphEdgeID(wayID: backAlongTheWay ? 10 : 11, segmentIndex: backAlongTheWay ? 2 : 0),
+            fromNodeID: backAlongTheWay ? 3 : 2,
+            toNodeID: backAlongTheWay ? 2 : 3,
+            lengthMeters: lastEdge.lengthMeters,
+            name: "Lake Path"
+        )
+        return TrailGraph(sorting: way.nodes, edges: way.edges + [twin])
+    }
+
     /// A fix 8 m short of node 3 of ``deadEndWay()``, `side` times 7.5 m north
     /// of the trail.
     private func fixShortOfTheEnd(side: Double, at offset: TimeInterval) -> RecordingPoint {
         point(47.63 + side * Self.north(7.5), 12.8640 - Self.east(8), at: offset)
     }
 
-    /// The fix's candidate on segment `segment` of the way.
+    /// The fix's candidate on segment `segment` of way `way`.
     private func candidate(
         for fix: RecordingPoint,
         onSegment segment: Int,
-        in index: TrailMatcherGraphIndex
+        in index: TrailMatcherGraphIndex,
+        ofWay way: Int64 = 10
     ) throws -> TrailMatcherCandidate {
-        let edge = try #require(index.edges.firstIndex { $0.id.segmentIndex == segment })
+        let id = TrailGraphEdgeID(wayID: way, segmentIndex: segment)
+        let edge = try #require(index.edges.firstIndex { $0.id == id })
         return try #require(index.candidates(for: fix).first { $0.edgeIndex == edge })
     }
 
@@ -155,6 +178,61 @@ struct TrailMatcherReversalTests {
         ]
 
         let result = TrailMatcher.match(points: points, graph: deadEndWay())
+
+        #expect(result.matchedLegCount > 0)
+        let furthest = result.points.map(\.longitude).max() ?? 0
+        #expect(furthest < 12.8640 - Self.east(4))
+    }
+
+    // MARK: - Over a stretch drawn twice
+
+    /// The fixes of the first test, one on each drawing of the last edge: on
+    /// to node 3 along one and back along the other is the same 16 m turn,
+    /// and every other way between the two edges turns as well, at node 2 or
+    /// node 3, so there is no walk to offer. The walk between the two spots
+    /// is the one along either edge, on which both fixes have a candidate.
+    @Test(
+        "a transition never turns onto another edge over the same two nodes",
+        arguments: [false, true]
+    )
+    func noTurnOntoTheSameStretchDrawnAgain(backAlongTheWay: Bool) throws {
+        var index = TrailMatcherGraphIndex(graph: deadEndWayDrawnTwice(backAlongTheWay: backAlongTheWay))
+        let northern = fixShortOfTheEnd(side: 1, at: 0)
+        let southern = fixShortOfTheEnd(side: -1, at: 10)
+        let from = try candidate(for: northern, onSegment: 1, in: index)
+        let to = try candidate(
+            for: southern,
+            onSegment: backAlongTheWay ? 2 : 0,
+            in: index,
+            ofWay: backAlongTheWay ? 10 : 11
+        )
+        let along = try candidate(for: southern, onSegment: 1, in: index)
+        let parameters = TrailMatcher.transitionParameters(from: northern, to: southern, evidenceDistance: nil)
+
+        let across = index.transition(from: from, to: to, parameters: parameters)
+        let scored = index.transition(from: from, to: along, parameters: parameters)
+
+        #expect(across.map(\.distanceMeters) == nil)
+        #expect(try #require(scored).distanceMeters < 0.1)
+    }
+
+    /// The recording of the second test over the stretch drawn twice: nothing
+    /// drawn may reach node 3 whichever drawing each fix is put on.
+    @Test(
+        "a recording that stops short of a stretch drawn twice draws no spur to its end",
+        arguments: [false, true]
+    )
+    func recordingShortOfAStretchDrawnTwiceDrawsNoSpur(backAlongTheWay: Bool) {
+        let points = [
+            point(47.63, 12.8605, at: 0),
+            point(47.63, 12.8615, at: 30),
+            point(47.63, 12.8625, at: 60),
+            point(47.63, 12.8633, at: 90),
+            fixShortOfTheEnd(side: 1, at: 110),
+            fixShortOfTheEnd(side: -1, at: 120),
+        ]
+
+        let result = TrailMatcher.match(points: points, graph: deadEndWayDrawnTwice(backAlongTheWay: backAlongTheWay))
 
         #expect(result.matchedLegCount > 0)
         let furthest = result.points.map(\.longitude).max() ?? 0
