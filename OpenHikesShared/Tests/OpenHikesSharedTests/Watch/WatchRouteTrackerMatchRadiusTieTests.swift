@@ -9,6 +9,10 @@
 //  fix 69 m from one leg, on the trail, could be read 83 m off by a leg
 //  further out, and the screen said "off the trail" beside a trail.
 //
+//  The capped bar must not carry the window off to a twin: when the window
+//  holds nothing on the trail and the whole line's closest leg, outside it,
+//  is tied with the window's own, the window's reading stands.
+//
 
 import Foundation
 @testable import OpenHikesShared
@@ -117,5 +121,64 @@ struct WatchRouteTrackerMatchRadiusTieTests {
         #expect(reading.isOnTrail, "\(reading.offRouteMeters) m off")
         #expect(reading.distanceAlongRouteMeters.isApproximatelyEqual(to: 100, absoluteTolerance: 1))
         #expect(reading.offRouteMeters.isApproximatelyEqual(to: 72.7, absoluteTolerance: 1))
+    }
+
+    /// Three kilometres north and back, the way back `apart` metres to the
+    /// east, a point every hundred metres, with the hiker matched heading
+    /// north at the way out's 990th metre.
+    private static func trackerOnTheWayOut(apart: Double) -> WatchRouteTracker {
+        let out = stride(from: 0.0, through: 3000, by: 100).map { Self.point(north: $0) }
+        let back = stride(from: 3000.0, through: 0, by: -100).map { Self.point(north: $0, east: apart) }
+        var tracker = WatchRouteTracker(Self.package(out + back))
+        let onTheWayOut = Self.point(north: 990)
+        _ = tracker.advance(latitude: onTheWayOut.latitude, longitude: onTheWayOut.longitude, courseDegrees: Self.north)
+        return tracker
+    }
+
+    /// A viewpoint 78 m east of the way out is 73 m from the way back, 4 km
+    /// along and outside the window. Tied within the tolerance, the window's
+    /// reading stands, off the trail, so the hiker walking on north along the
+    /// way out is still read on the way out.
+    @Test("A twin outside the window, tied with the window's own leg, does not move the follow")
+    func tiedTwinOutsideTheWindowIsNotTaken() throws {
+        var tracker = Self.trackerOnTheWayOut(apart: 5)
+        let viewpoint = Self.point(north: 1000, east: 78)
+        let atTheViewpoint = tracker.advance(
+            latitude: viewpoint.latitude,
+            longitude: viewpoint.longitude,
+            courseDegrees: 90
+        )
+        let off = try #require(atTheViewpoint)
+
+        #expect(!off.isOnTrail, "\(off.offRouteMeters) m off")
+        #expect(off.distanceAlongRouteMeters.isApproximatelyEqual(to: 1000, absoluteTolerance: 1))
+
+        let walkingOn = Self.point(north: 1100, east: 2)
+        let onward = tracker.advance(
+            latitude: walkingOn.latitude,
+            longitude: walkingOn.longitude,
+            courseDegrees: Self.north
+        )
+        let back = try #require(onward)
+
+        #expect(back.isOnTrail)
+        #expect(
+            back.distanceAlongRouteMeters.isApproximatelyEqual(to: 1100, absoluteTolerance: 1),
+            "read at \(back.distanceAlongRouteMeters)"
+        )
+    }
+
+    /// The legs 30 m apart: 100 m east of the way out is 70 m from the way
+    /// back, nearer by more than the tolerance, so the hiker is there.
+    @Test("A twin outside the window, nearer by more than the tolerance, is where the hiker is")
+    func clearlyNearerTwinIsTaken() throws {
+        var tracker = Self.trackerOnTheWayOut(apart: 30)
+        let fix = Self.point(north: 1000, east: 100)
+        let matched = tracker.advance(latitude: fix.latitude, longitude: fix.longitude, courseDegrees: 90)
+        let reading = try #require(matched)
+
+        #expect(reading.isOnTrail, "\(reading.offRouteMeters) m off")
+        #expect(reading.offRouteMeters.isApproximatelyEqual(to: 70, absoluteTolerance: 1))
+        #expect(reading.distanceAlongRouteMeters.isApproximatelyEqual(to: 5030, absoluteTolerance: 1))
     }
 }

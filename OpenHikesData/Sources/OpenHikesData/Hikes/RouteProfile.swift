@@ -703,11 +703,13 @@ nonisolated extension RouteProfile {
         // fix: a hiker who has simply stepped off the trail produces an
         // unmatched fix a second, and each one would otherwise re-scan the
         // whole route.
+        var window: (best: NearestCandidate, candidates: [NearestCandidate])?
         if scope == .wholeRoute,
            referenceDistance != nil,
            initialRange != fullRange,
            (best?.offRouteMeters ?? .greatestFiniteMagnitude)
                > Self.followMatchThresholdMeters {
+            window = best.map { ($0, candidates) }
             appendCandidates(
                 to: coordinate,
                 in: fullRange.lowerBound..<initialRange.lowerBound,
@@ -725,6 +727,22 @@ nonisolated extension RouteProfile {
             }
         }
         guard let best else { return nil }
+
+        // A twin the whole route found is no reason to leave the window while
+        // the window's own closest is tied with it: see
+        // `keepsWindowReading(windowClosestOffRouteMeters:routeClosestOffRouteMeters:)`.
+        if let window, Self.keepsWindowReading(
+            windowClosestOffRouteMeters: window.best.offRouteMeters,
+            routeClosestOffRouteMeters: best.offRouteMeters
+        ) {
+            return breakTie(
+                among: window.candidates,
+                best: window.best,
+                anchor: referenceDistance ?? 0,
+                course: course,
+                matchRadius: Self.followMatchThresholdMeters
+            )
+        }
 
         // Among every segment projection tied with the closest one — within
         // `tieBreakBar(closestOffRouteMeters:matchRadius:)` — prefer whichever
@@ -848,6 +866,38 @@ nonisolated extension RouteProfile {
         let bar = closest + tieBreakToleranceMeters
         guard closest <= matchRadius else { return bar }
         return min(bar, matchRadius)
+    }
+
+    /// Whether a fix the continuity window held nothing on the trail for is
+    /// still read in the window, its closest `windowClosest` metres off, when
+    /// the whole route's closest, `routeClosest` metres off, lies outside it.
+    ///
+    /// Yes while the route's closest is on the trail and the window's is
+    /// within ``tieBreakToleranceMeters`` of it. That is where the bar
+    /// ``tieBreakBar(closestOffRouteMeters:matchRadius:)`` sets would leave
+    /// the far projection alone to choose, and on an out-and-back whose legs
+    /// are a few metres apart it is the other leg's twin, kilometres along.
+    /// A hiker who walked 76 m east of the way out at its first kilometre,
+    /// to a viewpoint, stood 71 m from the way back and was put on it 4 km
+    /// along; the window around that answer then held only the way back, so
+    /// walking on north along the way out read as the way back for the rest
+    /// of the walk. Two projections that close are one tie, and the window's
+    /// reading stands, off the trail for the moment, as before the bar was
+    /// capped. Only a projection elsewhere nearer by more than the tolerance
+    /// is the hiker somewhere else.
+    ///
+    /// Past the trail the bar keeps its whole tolerance, so the window's
+    /// projections compete as they always did, and an answer off the trail
+    /// moves no anchor: the rule has nothing to add there.
+    ///
+    /// `WatchRouteTracker` keeps the same rule, and `WatchFixPolicyParityTests`
+    /// holds the two to one.
+    public static func keepsWindowReading(
+        windowClosestOffRouteMeters windowClosest: Double,
+        routeClosestOffRouteMeters routeClosest: Double
+    ) -> Bool {
+        routeClosest <= followMatchThresholdMeters
+            && windowClosest <= routeClosest + tieBreakToleranceMeters
     }
 
     private func breakTie(

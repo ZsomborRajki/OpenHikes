@@ -121,9 +121,18 @@ nonisolated enum CommonsTrailPhotos {
     /// The candidates whose camera stood within ``corridorMeters`` of the
     /// line, each pinned to the nearest point on it — once each, however many
     /// circles found it.
+    ///
+    /// Projected within the corridor's own radius, as ``PickedPhotoPlacement``
+    /// projects within the same one, never the follow's narrower one: a
+    /// camera 85 m from one leg is not answered 102 m off by another nearer
+    /// the start, and dropped (#1971).
     static func placed(_ candidates: [CommonsPhotoCandidate], on profile: RouteProfile) -> [Placed] {
         candidates.uniqued(on: \.pageID).compactMap { candidate in
-            guard let nearest = profile.nearestPoint(to: candidate.coordinate),
+            guard let nearest = profile.nearestPoint(
+                to: candidate.coordinate,
+                matchRadius: corridorMeters,
+                preferring: { _ in false }
+            ),
                   nearest.offRouteMeters <= corridorMeters,
                   let pin = profile.coordinate(atDistance: nearest.distanceAlongRoute)
             else { return nil }
