@@ -123,9 +123,13 @@ nonisolated struct RouteTrimLine: Sendable {
     /// Where the spot `distance` metres along this line is on `other`: the
     /// same pieces put together under other answers. A piece the two draw
     /// alike — kept ground, or a stretch answered alike — is the same ground
-    /// on both, so a spot on it is the same spot. The leg joining two pieces
-    /// is neither's, and changes with the pieces it joins, so a spot on it
-    /// keeps its share of it.
+    /// on both past the fix it shares with the piece before it, so a spot
+    /// there is the same spot. That fix is drawn where the piece before left
+    /// it (see ``RouteAssembly/isSameFix(_:_:)``), so a stretch answered
+    /// differently before it moves it, and the piece's first leg with it.
+    /// That leg, like the leg joining two pieces that share no point, is not
+    /// the piece's own ground: it changes with the pieces it joins, so a spot
+    /// on it keeps its share of it.
     ///
     /// A spot inside a stretch the two draw differently is on no ground
     /// `other` has, so it goes to the edge of that stretch `handle` keeps it
@@ -139,15 +143,16 @@ nonisolated struct RouteTrimLine: Sendable {
         }
         var behind = (here: 0.0, there: 0.0)
         for (index, piece) in pieces.enumerated() {
-            guard let here = meters(ofPiece: index), let there = other.meters(ofPiece: index) else { continue }
+            let redrawn = isRedrawn(piece, on: other)
+            guard let here = meters(ofPiece: index, ownGroundOnly: !redrawn),
+                  let there = other.meters(ofPiece: index, ownGroundOnly: !redrawn)
+            else { continue }
             if distance <= here.lowerBound {
                 let leg = behind.there...there.lowerBound
                 return Self.share(of: distance, from: behind.here, to: here.lowerBound, on: leg)
             }
             if distance < here.upperBound {
-                if case .check(let id) = piece, choices[id] != other.choices[id] {
-                    return handle == .start ? there.lowerBound : there.upperBound
-                }
+                if redrawn { return handle == .start ? there.lowerBound : there.upperBound }
                 return min(there.lowerBound + distance - here.lowerBound, there.upperBound)
             }
             behind = (here.upperBound, there.upperBound)
@@ -155,11 +160,23 @@ nonisolated struct RouteTrimLine: Sendable {
         return Self.share(of: distance, from: behind.here, to: totalMeters, on: behind.there...other.totalMeters)
     }
 
-    /// The part of the line one of ``pieces`` takes up, in metres along it.
-    private func meters(ofPiece index: Int) -> ClosedRange<Double>? {
-        guard pieceRanges.indices.contains(index), let range = pieceRanges[index],
+    /// Whether `piece` is a stretch this line and `other` answer differently.
+    private func isRedrawn(_ piece: RouteAssembly.Piece, on other: Self) -> Bool {
+        guard case .check(let id) = piece else { return false }
+        return choices[id] != other.choices[id]
+    }
+
+    /// The part of the line one of ``pieces`` takes up, in metres along it,
+    /// or with `ownGroundOnly` the part that is its own: past a fix it shares
+    /// with the piece drawn before it — see ``meters(matching:on:for:)``.
+    private func meters(ofPiece index: Int, ownGroundOnly: Bool) -> ClosedRange<Double>? {
+        guard pieceRanges.indices.contains(index), var range = pieceRanges[index],
               distances.indices.contains(range.upperBound)
         else { return nil }
+        if ownGroundOnly, range.lowerBound < range.upperBound,
+           pieceRanges[..<index].reversed().lazy.compactMap(\.self).first?.upperBound == range.lowerBound {
+            range = (range.lowerBound + 1)...range.upperBound
+        }
         return distances[range.lowerBound]...distances[range.upperBound]
     }
 

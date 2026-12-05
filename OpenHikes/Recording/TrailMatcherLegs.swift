@@ -222,6 +222,11 @@ nonisolated extension TrailMatcher {
     /// Choosing GPS across a gap does not make the straight line between two
     /// distant fixes a measurement — nobody observed that ground either way —
     /// so the marking follows the leg rather than the choice made about it.
+    ///
+    /// A confident leg beside it draws the same fix on the trail instead
+    /// (``buildAnchoredPoints(points:legs:selected:)``). Where the two legs
+    /// meet it is still one fix, written once — see
+    /// ``RecordingPoint/isSameFix(as:)``.
     static func rawLegPoints(
         from start: RecordingPoint,
         to end: RecordingPoint,
