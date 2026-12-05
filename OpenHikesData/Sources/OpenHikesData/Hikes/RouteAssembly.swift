@@ -22,7 +22,8 @@
 //  under whatever choices stand now, exactly as the matcher's own result is
 //  resolved at Stop: piece after piece, the fix two pieces meet at written
 //  once (``isSameFix(_:_:)``). Nothing is cut out of a line and spliced, so
-//  changing an answer and changing it back gives the line there was.
+//  changing an answer and changing it back gives the line there was. An
+//  assembly a 1.7 build saved is joined as that build joined it (``join``).
 //
 //  ## Where the other ways are kept
 //
@@ -156,6 +157,29 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         case kept(ClosedRange<Int>)
     }
 
+    /// Which first point of a piece is the point the line already ends
+    /// with, drawn again, and written once — see ``RouteAssembly/join``.
+    public enum Join: String, Codable, Sendable {
+        /// The same fix, wherever each piece draws it — see
+        /// ``RouteAssembly/isSameFix(_:_:)``.
+        case fix = "fix"
+        /// The same spot, within ``RouteAssembly/joinMeters``, and nothing
+        /// else: how a 1.7 build joined them.
+        case place = "place"
+
+        /// Whether `next`, the first point of a piece, is `last`, the point
+        /// the line already ends with.
+        public func joins(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
+            switch self {
+            case .fix:
+                RouteAssembly.isSameFix(last, next)
+            case .place:
+                RouteGeometry.distanceMeters(from: last.clCoordinate, to: next.clCoordinate)
+                    <= RouteAssembly.joinMeters
+            }
+        }
+    }
+
     /// The line rebuilt under the choices that stand.
     public struct Line: Equatable, Sendable {
         public let route: [RouteCoordinate]
@@ -166,7 +190,9 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         /// Two pieces share the fix they meet at — see
         /// ``RouteAssembly/isSameFix(_:_:)`` — unless their points there say
         /// nothing of when they were recorded and stand apart, when they are
-        /// joined by a leg of their own that neither piece holds.
+        /// joined by a leg of their own that neither piece holds. Joined by
+        /// place (``RouteAssembly/Join/place``), they share a point only
+        /// where both stand on it.
         public let pieceRanges: [ClosedRange<Int>?]
 
         public init(
@@ -186,15 +212,49 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
     public static let maximumAlternativeCoordinates = 1500
 
     /// How near two pieces' meeting points have to stand to be one point
-    /// where neither says when it was recorded — see ``isSameFix(_:_:)``.
+    /// where neither says when it was recorded — see ``isSameFix(_:_:)`` —
+    /// and in an assembly joined by place (``Join/place``).
     public static let joinMeters = 0.05
 
     public var pieces: [Piece]
     public var checks: [RouteCheck]
+    /// How the pieces were joined when the line was saved, and so how
+    /// ``line(saved:raw:)`` joins them again: ``Join/fix`` for every assembly
+    /// Stop makes now.
+    ///
+    /// ``Join/place`` for one a 1.7 build saved, whose record says nothing of
+    /// it: a reading of older data that *Schema and migration policy* in
+    /// AGENTS.md would not keep, kept because data a build on the App Store
+    /// wrote has to survive an update. That build wrote a fix twice wherever
+    /// a stretch on the trail met one drawn as its fixes, and the hike's trim
+    /// and its steps (see `RouteEdit`) are distances along the line it put
+    /// together so. Joined by the fix, the line loses a connector of a few
+    /// metres at each such join: every cut and step past one moves along it,
+    /// a step past the new end is lost, and the line it saved no longer
+    /// rebuilds as itself. So it is joined by place for as long as it is
+    /// kept, its doubled fixes with it. A 1.7 build that writes the record
+    /// again leaves this out, and the record reads as joined by place again:
+    /// the line that build measures on.
+    public var join: Join
 
-    public init(pieces: [Piece], checks: [RouteCheck]) {
+    public init(pieces: [Piece], checks: [RouteCheck], join: Join = .fix) {
         self.pieces = pieces
         self.checks = checks
+        self.join = join
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case checks = "checks"
+        case join = "join"
+        case pieces = "pieces"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        pieces = try container.decode([Piece].self, forKey: .pieces)
+        checks = try container.decode([RouteCheck].self, forKey: .checks)
+        // A 1.7 build's record, which joined its pieces by place — see ``join``.
+        join = try container.decodeIfPresent(Join.self, forKey: .join) ?? .place
     }
 
     /// How many stretches the hiker has not looked at yet.
@@ -260,7 +320,7 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
             case .kept(let range): Self.slice(saved, range)
             case .check(let id): checksByID[id].map { Self.stretch(of: $0, saved: saved, raw: raw) } ?? []
             }
-            let drawn = Self.append(points, to: &route).map { $0...(route.count - 1) }
+            let drawn = Self.append(points, to: &route, joining: join).map { $0...(route.count - 1) }
             pieceRanges.append(drawn)
             if case .check(let id) = piece, let drawn { ranges[id] = drawn }
         }
@@ -338,17 +398,18 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
             && RouteGeometry.distanceMeters(from: last.clCoordinate, to: next.clCoordinate) <= joinMeters
     }
 
-    /// Appends `stretch`, writing the fix it shares with the line's end once
-    /// — see ``isSameFix(_:_:)``.
+    /// Appends `stretch`, writing the point it shares with the line's end
+    /// once — see ``isSameFix(_:_:)``, or ``Join/place`` for a 1.7 build's.
     ///
     /// - Returns: where the stretch begins in `route`, or `nil` for one with
     ///   no points.
     @discardableResult private static func append(
         _ stretch: [RouteCoordinate],
-        to route: inout [RouteCoordinate]
+        to route: inout [RouteCoordinate],
+        joining join: Join
     ) -> Int? {
         guard let first = stretch.first else { return nil }
-        guard let last = route.last, isSameFix(last, first) else {
+        guard let last = route.last, join.joins(last, first) else {
             route.append(contentsOf: stretch)
             return route.count - stretch.count
         }

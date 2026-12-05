@@ -199,6 +199,48 @@ struct RouteAssemblyTests {
         let decoded = try JSONDecoder().decode(RouteAssembly.self, from: JSONEncoder().encode(assembly))
 
         #expect(decoded == assembly)
+        #expect(decoded.join == .fix)
+    }
+
+    /// A line a 1.7 build saved with a stretch kept as its fixes: the fix at
+    /// either end of it written twice, on the trail and where it was
+    /// recorded.
+    private static let savedByAnEarlierBuild = Array(saved[0...2]) + Array(raw[2...4]) + Array(saved[4...6])
+
+    /// `assembly` as a 1.7 build wrote it, saying nothing of its join.
+    private static func asAnEarlierBuildWrote(_ assembly: RouteAssembly) throws -> RouteAssembly {
+        var record = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(assembly)) as? [String: Any])
+        record.removeValue(forKey: "join")
+        return try JSONDecoder().decode(RouteAssembly.self, from: JSONSerialization.data(withJSONObject: record))
+    }
+
+    @Test("an assembly a 1.7 build saved is joined by place, as its cuts and steps were measured")
+    func anEarlierBuildsJoin() throws {
+        let detour = [Self.point(2), Self.point(3, east: -2), Self.point(4)]
+        let kept = try Self.asAnEarlierBuildWrote(RouteAssembly(
+            pieces: [.kept(0...2), .check(0), .kept(6...8)],
+            checks: [
+                RouteCheck(
+                    id: 0,
+                    kind: .ambiguous,
+                    savedChoice: .gps,
+                    savedRange: 3...5,
+                    rawRange: 2...4,
+                    alternatives: [RouteCheck.Alternative(id: 1, points: detour)]
+                ),
+            ]
+        ))
+        #expect(kept.join == .place)
+
+        let asSaved = kept.line(saved: Self.savedByAnEarlierBuild, raw: Self.raw)
+        #expect(asSaved.route == Self.savedByAnEarlierBuild, "the line it saved, every fix it wrote twice with it")
+        #expect(asSaved.pieceRanges == [0...2, 3...5, 6...8])
+
+        var onTheTrail = try Self.asAnEarlierBuildWrote(Self.snapped)
+        onTheTrail.checks[0].choice = .gps
+        let answered = onTheTrail.line(saved: Self.saved, raw: Self.raw)
+        #expect(answered.route == Self.savedByAnEarlierBuild, "an answer drawn as that build drew it")
+        #expect(answered.checkRanges == [0: 3...5])
     }
 
     @Test("a stretch naming points the line does not have draws nothing, and breaks nothing")
