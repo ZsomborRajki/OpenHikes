@@ -21,11 +21,12 @@
 //
 //  ## One request per leg, and they are asked one at a time
 //
-//  Each leg names a corridor — its two ends plus samples along the straight
-//  line between them, from ``TrailGraphCorridor`` — and asks the provider for
-//  the graph covering it. A hiker putting down twenty points therefore asks
-//  nineteen questions rather than one per tap of the map, and most of them are
-//  answered from the tile the previous leg already downloaded.
+//  Each leg names a corridor — its two ends plus a point in every region the
+//  straight line between them runs through, from ``TrailGraphCorridor`` — and
+//  asks the provider for the graph covering it. A hiker putting down twenty
+//  points therefore asks nineteen questions rather than one per tap of the
+//  map, and most of them are answered from the tile the previous leg already
+//  downloaded.
 //
 //  The legs are routed **sequentially** by ``TrailDraftController`` rather
 //  than concurrently, and that is a manners decision about a volunteer-run
@@ -290,18 +291,22 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         try await provider.assembledGraph(covering: corridor)
     }
 
-    /// The points a leg's graph has to cover: its two ends, and enough of the
-    /// line between them that a long leg cannot step over a whole region
-    /// without landing inside it.
+    /// The points a leg's graph has to cover: its two ends, and a point in
+    /// every region the straight line between them runs through on the way,
+    /// however briefly — a leg of a kilometre that clips a third region at
+    /// its corner may have its path there.
     ///
-    /// ``TrailGraphCorridor`` owns that sampling already, for the stretches a
-    /// recording lost its fixes across — which is the same geometry problem
-    /// with a different cause.
+    /// ``TrailGraphCorridor`` walks those regions, for the stretches a
+    /// recording lost its fixes across too — the same geometry problem with a
+    /// different cause. Capped as the provider caps what one route fetches,
+    /// which a leg no longer than ``maximumLegMeters`` can reach only beyond
+    /// 82° of latitude, where a region is under 1.4 km across.
     private static func corridor(along ends: TrailLegEnds) -> [CLLocationCoordinate2D] {
         [ends.startCoordinate]
-            + TrailGraphCorridor.samples(
-                from: ends.startCoordinate,
-                to: ends.endCoordinate
+            + TrailGraphCorridor.regionCenters(
+                between: ends.startCoordinate,
+                and: ends.endCoordinate,
+                limit: OverpassTrailGraphProvider.maximumPrefetchRegions
             )
             + [ends.endCoordinate]
     }
