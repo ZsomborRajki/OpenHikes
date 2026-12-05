@@ -133,9 +133,12 @@ public struct WatchRouteTracker: Sendable, Equatable {
     /// ``tieBreakToleranceMeters`` beyond the closest, except that while the
     /// closest is on the trail the bar stops at ``matchThresholdMeters``: a
     /// leg on the trail is never traded for one off it (#1971). This file's
-    /// header has why. `RouteProfile.tieBreakBar(closestOffRouteMeters:)`,
-    /// the same rule spelled again because this package cannot import that
-    /// one, and `WatchFixPolicyParityTests` holds the two together.
+    /// header has why. `RouteProfile.tieBreakBar(closestOffRouteMeters:matchRadius:)`
+    /// at the follow's radius, the same rule spelled again because this
+    /// package cannot import that one, and `WatchFixPolicyParityTests` holds
+    /// the two together. The phone's takes the radius as an argument because
+    /// its photo matcher counts 100 m as on the route; the watch matches
+    /// nothing but the follow.
     ///
     /// It never rises as the closest falls, so a scan can drop whatever the
     /// best so far puts past it: the final bar is no higher.

@@ -185,6 +185,28 @@ struct PickedPhotoPlacementTests {
         #expect(Self.meters(placement.coordinate, takenAt) < 1)
     }
 
+    /// 85 m beside a trail's second leg, inside this tier's 100 m, and
+    /// 102 m from the end of its first, which lies nearer the start and
+    /// within the tie-break's 20 m of 85. Let that end compete and it wins
+    /// on the start, and the photograph is refused for a camera this tier
+    /// counts as on the trail (#1971).
+    @Test("a photo inside the radius is not refused for a tie past it")
+    func tieKeepsToTheRadius() {
+        func point(north: Double, east: Double = 0) -> CLLocationCoordinate2D {
+            CLLocationCoordinate2D(
+                latitude: 47 + north / RouteGeometry.metersPerDegreeLatitude,
+                longitude: 12 + east / RouteGeometry.metersPerDegreeLongitude(atLatitude: 47)
+            )
+        }
+        let route = [0.0, 100, 200].map { RouteCoordinate(point(north: $0)) }
+        let plan = HikePhotoSearchPlan(timeline: nil, walks: [], route: route)
+
+        let placement = Self.resolve(takenAtStep: nil, camera: point(north: 156.4, east: 85), plan: plan)
+
+        #expect(placement.evidence == .place)
+        #expect(Self.meters(placement.coordinate, point(north: 156.4)) < 1)
+    }
+
     // MARK: - Falling back to the graph selection
 
     /// No clock and no position: the hiker's own pointing is the best

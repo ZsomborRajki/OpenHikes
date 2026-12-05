@@ -34,9 +34,10 @@ nonisolated public struct RouteProfile: Sendable {
     /// as tied with the closest one, and therefore be eligible for the
     /// course/continuity tie-break. Wide enough to cover the two legs of an
     /// out-and-back sampled a few metres apart, narrow enough that a genuinely
-    /// different trail is not a contender. Never past
-    /// ``followMatchThresholdMeters`` while the closest is inside it — see
-    /// ``tieBreakBar(closestOffRouteMeters:)``.
+    /// different trail is not a contender. Never past the caller's match
+    /// radius, ``followMatchThresholdMeters`` for the follow, while the
+    /// closest is inside it — see
+    /// ``tieBreakBar(closestOffRouteMeters:matchRadius:)``.
     public static let tieBreakToleranceMeters = 20.0
     /// How far along the route, either side of the last match, a fix is
     /// searched before the whole route is considered. A hiker covers a couple
@@ -594,7 +595,8 @@ nonisolated extension RouteProfile {
             among: candidates,
             best: best,
             anchor: referenceDistance,
-            course: heading
+            course: heading,
+            matchRadius: Self.followMatchThresholdMeters
         )
         guard Self.runs(routeWide, with: heading),
               routeWide.offRouteMeters <= Self.followMatchThresholdMeters else {
@@ -614,15 +616,23 @@ nonisolated extension RouteProfile {
     /// distances along it; the start-of-route tie-break answers the first,
     /// which is the wrong one for a walk that covered only the second. Only a
     /// tie is decided this way: a preferred projection past the bar
-    /// ``tieBreakBar(closestOffRouteMeters:)`` sets is another piece of
-    /// trail, or off the trail where the closest is on it, and the answer is
-    /// then the one the plain search gives.
+    /// ``tieBreakBar(closestOffRouteMeters:matchRadius:)`` sets is another
+    /// piece of trail, or off the route where the closest is on it, and the
+    /// answer is then the one the plain search gives.
+    ///
+    /// `matchRadius` is how far off the route the caller counts a point as on
+    /// it, and the bar stops there for the preference and for the plain
+    /// search's tie-break alike. The photo matcher's is 100 m, not the
+    /// follow's 75: held to the follow's, a camera 69 m from the leg a walk
+    /// did not cover and 84 m from the one it did was answered on the first
+    /// and refused, when on the second it is a photograph of the walk.
     ///
     /// The projected coordinate travels with its distance, for the reason
-    /// the plain search gives. With `{ _ in false }` this is the plain
-    /// search's answer.
+    /// the plain search gives. With `{ _ in false }` and
+    /// ``followMatchThresholdMeters`` this is the plain search's answer.
     public func nearestPoint(
         to coordinate: CLLocationCoordinate2D,
+        matchRadius: Double,
         preferring isPreferred: (Double) -> Bool
     ) -> (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D)? {
         guard coordinates.count > 1 else { return nearestPoint(to: coordinate) }
@@ -631,12 +641,18 @@ nonisolated extension RouteProfile {
         var best: NearestCandidate?
         appendCandidates(to: coordinate, in: 0..<(coordinates.count - 1), candidates: &candidates, best: &best)
         guard let best else { return nil }
-        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters)
+        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters, matchRadius: matchRadius)
         let preferred = candidates
             .filter { $0.offRouteMeters <= bar }
             .filter { isPreferred($0.distanceAlongRoute) }
             .min { $0.offRouteMeters < $1.offRouteMeters }
-        return match(of: preferred ?? breakTie(among: candidates, best: best, anchor: 0, course: nil))
+        return match(of: preferred ?? breakTie(
+            among: candidates,
+            best: best,
+            anchor: 0,
+            course: nil,
+            matchRadius: matchRadius
+        ))
     }
 
     /// `candidate` as the searches answer it: its distance, how far off the
@@ -711,14 +727,15 @@ nonisolated extension RouteProfile {
         guard let best else { return nil }
 
         // Among every segment projection tied with the closest one — within
-        // `tieBreakBar(closestOffRouteMeters:)` — prefer whichever the hiker
-        // is actually heading along; failing that (or between two that both
-        // qualify), whichever is nearest the anchor.
+        // `tieBreakBar(closestOffRouteMeters:matchRadius:)` — prefer whichever
+        // the hiker is actually heading along; failing that (or between two
+        // that both qualify), whichever is nearest the anchor.
         return breakTie(
             among: candidates,
             best: best,
             anchor: referenceDistance ?? 0,
-            course: course
+            course: course,
+            matchRadius: Self.followMatchThresholdMeters
         )
     }
 
@@ -811,32 +828,39 @@ nonisolated extension RouteProfile {
     /// choose among.
     ///
     /// ``tieBreakToleranceMeters`` beyond the closest, except that while the
-    /// closest is on the trail the bar stops at ``followMatchThresholdMeters``
-    /// (#1971). A tie is two readings of one place, and a projection on the
-    /// trail and one off it are not that: let the second compete, and a fix
-    /// 69 m from one leg was answered 83 m off by the end of another that lay
-    /// nearer the last match, so a hiker beside the trail read as off it. Off
-    /// the trail neither answer is on it, so the whole tolerance stays, and
-    /// continuity keeps the reading as steady there as it does on the trail.
+    /// closest is inside `matchRadius`, how far off the route the caller
+    /// counts a point as on it, the bar stops there (#1971). A tie is two
+    /// readings of one place, and a projection on the route and one off it
+    /// are not that: let the second compete, and a fix 69 m from one leg was
+    /// answered 83 m off by the end of another that lay nearer the last
+    /// match, so a hiker beside the trail read as off it. Off the route
+    /// neither answer is on it, so the whole tolerance stays, and continuity
+    /// keeps the reading as steady there as it does on the route.
     ///
-    /// `WatchRouteTracker` keeps the same bar, and `WatchFixPolicyParityTests`
-    /// holds the two to one rule.
-    public static func tieBreakBar(closestOffRouteMeters closest: Double) -> Double {
+    /// The follow's radius is ``followMatchThresholdMeters``. A caller that
+    /// judges against another passes its own, as the photo matcher does
+    /// through ``nearestPoint(to:matchRadius:preferring:)``: a bar below the
+    /// caller's radius refuses what the caller would have kept.
+    ///
+    /// `WatchRouteTracker` keeps the follow's bar, and
+    /// `WatchFixPolicyParityTests` holds the two to one rule.
+    public static func tieBreakBar(closestOffRouteMeters closest: Double, matchRadius: Double) -> Double {
         let bar = closest + tieBreakToleranceMeters
-        guard closest <= followMatchThresholdMeters else { return bar }
-        return min(bar, followMatchThresholdMeters)
+        guard closest <= matchRadius else { return bar }
+        return min(bar, matchRadius)
     }
 
     private func breakTie(
         among candidates: [NearestCandidate],
         best: NearestCandidate,
         anchor: Double,
-        course: CLLocationDirection?
+        course: CLLocationDirection?,
+        matchRadius: Double
     ) -> NearestCandidate {
         var tied = best
         var tiedRunsWith = Self.runs(best, with: course)
         var bestContinuity = abs(best.distanceAlongRoute - anchor)
-        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters)
+        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters, matchRadius: matchRadius)
         for contender in candidates {
             guard contender.offRouteMeters <= bar else { continue }
             let contenderRunsWith = Self.runs(contender, with: course)

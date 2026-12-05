@@ -69,7 +69,9 @@ struct WatchFixPolicyParityTests {
     /// Two constants equal can still make two bars: one capped at the match
     /// radius and one not (#1971). Closest distances either side of the two
     /// places the rule turns — where the tolerance reaches the radius, and
-    /// the radius itself.
+    /// the radius itself. The phone's bar takes its radius from the caller,
+    /// because the photo matcher's is wider; the watch only follows, so it is
+    /// held to the follow's.
     @Test(
         "the matcher's tie-break bar is one rule in two files",
         arguments: [0, 30, 54.9, 55, 55.1, 69, 74.9, 75, 75.1, 90, 500.0]
@@ -77,7 +79,10 @@ struct WatchFixPolicyParityTests {
     func tieBreakBarMatches(closestOffRouteMeters: Double) {
         #expect(
             WatchRouteTracker.tieBreakBar(closestOffRouteMeters: closestOffRouteMeters)
-                == RouteProfile.tieBreakBar(closestOffRouteMeters: closestOffRouteMeters)
+                == RouteProfile.tieBreakBar(
+                    closestOffRouteMeters: closestOffRouteMeters,
+                    matchRadius: RouteProfile.followMatchThresholdMeters
+                )
         )
     }
 }

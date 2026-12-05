@@ -128,7 +128,10 @@ struct RouteProfileProjectedCoordinateTests {
 
         let fix = CLLocationCoordinate2D(latitude: 47.001, longitude: 12)
         let match = try #require(profile.nearestPoint(to: fix))
-        let preferring = try #require(profile.nearestPoint(to: fix) { _ in true })
+        let preferring = try #require(profile.nearestPoint(
+            to: fix,
+            matchRadius: RouteProfile.followMatchThresholdMeters
+        ) { _ in true })
 
         for answer in [match, preferring] {
             #expect(answer.coordinate.latitude == only.latitude)
