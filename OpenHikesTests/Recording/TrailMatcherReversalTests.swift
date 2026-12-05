@@ -113,9 +113,9 @@ struct TrailMatcherReversalTests {
     }
 
     /// A fix 8 m short of node 3 of ``deadEndWay()``, `side` times 7.5 m north
-    /// of the trail.
-    private func fixShortOfTheEnd(side: Double, at offset: TimeInterval) -> RecordingPoint {
-        point(47.63 + side * Self.north(7.5), 12.8640 - Self.east(8), at: offset)
+    /// of the trail, as accurate as `accuracy` says.
+    private func fixShortOfTheEnd(side: Double, at offset: TimeInterval, accuracy: Double = 5) -> RecordingPoint {
+        point(47.63 + side * Self.north(7.5), 12.8640 - Self.east(8), at: offset, accuracy: accuracy)
     }
 
     /// The fix's candidate on segment `segment` of way `way`.
@@ -144,11 +144,18 @@ struct TrailMatcherReversalTests {
     /// to node 3 and back is 16 m against the 0 m between the two
     /// projections. Only the walk along the edge is a walk; the other turns
     /// round where nobody turned.
-    @Test("two fixes short of an edge's end are joined along it, not past the end and back")
-    func fixesShortOfTheEndStayOnTheEdge() throws {
+    ///
+    /// At 10 m accuracy the 8 m to the node is within each fix's accuracy, so
+    /// the signature that tells options apart leaves out both stretches of
+    /// the turn, and the turn is found only by looking to rounding.
+    @Test(
+        "two fixes short of an edge's end are joined along it, not past the end and back",
+        arguments: [5.0, 10.0]
+    )
+    func fixesShortOfTheEndStayOnTheEdge(accuracy: Double) throws {
         var index = TrailMatcherGraphIndex(graph: deadEndWay())
-        let northern = fixShortOfTheEnd(side: 1, at: 0)
-        let southern = fixShortOfTheEnd(side: -1, at: 10)
+        let northern = fixShortOfTheEnd(side: 1, at: 0, accuracy: accuracy)
+        let southern = fixShortOfTheEnd(side: -1, at: 10, accuracy: accuracy)
         let from = try candidate(for: northern, onSegment: 1, in: index)
         let to = try candidate(for: southern, onSegment: 1, in: index)
         let parameters = TrailMatcher.transitionParameters(from: northern, to: southern, evidenceDistance: nil)
