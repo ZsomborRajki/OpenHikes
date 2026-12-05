@@ -109,6 +109,32 @@ struct LibraryPhotoMatchCoveredLegTests {
         #expect(Self.isAt(match, 47, 19.01))
     }
 
+    /// Out along one side of a stream and back along the other, the legs
+    /// 15 m apart, and a walk that took only the way back. A camera 69 m
+    /// from the way out is 84 m from the way back, both inside the matcher's
+    /// 100 m, so the two are tied and the walk decides. Held to the follow's
+    /// 75 m instead, the way back was no contender, the camera was put on
+    /// the way out, and the photograph refused (#1971).
+    @Test("a photo nearer the leg the walk skipped is kept on the leg it took")
+    func coveredLegPastTheFollowsRadius() throws {
+        let apart = 15 / RouteGeometry.metersPerDegreeLatitude
+        let profile = RouteProfile(route: [
+            Self.point(47, 19), Self.point(47, 19.02),
+            Self.point(47 + apart, 19.02), Self.point(47 + apart, 19),
+        ])
+        let walk = try Self.walk(covering: profile.distances[2]...profile.totalDistanceMeters)
+        let camera = 47 - 69 / RouteGeometry.metersPerDegreeLatitude
+
+        let match = try #require(LibraryPhotoMatcher.match(
+            Self.photo(at: camera, 19.01),
+            walk: walk,
+            profile: profile
+        ))
+
+        #expect(match.evidence == .place)
+        #expect(Self.isAt(match, 47 + apart, 19.01))
+    }
+
     /// The control. The same walk, and a photograph on the first pass only,
     /// where the route has no second leg for the walk to have covered.
     @Test("a photo on ground the walk never covered is still refused")

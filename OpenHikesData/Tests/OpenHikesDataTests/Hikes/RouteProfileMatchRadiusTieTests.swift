@@ -10,6 +10,11 @@
 //  closest is inside `followMatchThresholdMeters`, only projections inside
 //  it compete; off the trail, the tie keeps its whole tolerance.
 //
+//  A caller that counts more of the ground as on the route says so, and the
+//  bar stops at its radius instead: the photo matcher's is 100 m, and held
+//  to the follow's 75 m it refused a photograph of the leg a walk covered
+//  because the leg it did not was nearer.
+//
 //  The watch's tracker keeps the same rule, in
 //  `WatchRouteTrackerMatchRadiusTieTests`, and `WatchFixPolicyParityTests`
 //  holds the two bars to one number.
@@ -42,6 +47,11 @@ struct RouteProfileMatchRadiusTieTests {
     /// 69 m beside the second leg, 46 m past the middle point: 83 m from the
     /// first leg's end, inside the tolerance of the 69 m projection.
     private static let besideSecondLeg = Self.point(north: 146, east: 69)
+
+    /// How far off the route the photo matcher counts a camera as on it,
+    /// `LibraryPhotoMatcher.maximumOffRouteMeters`, which this package
+    /// cannot see.
+    private static let photoRadius = 100.0
 
     /// With no reference the tie goes toward the start, and with one at the
     /// start or at the middle point it goes there by continuity: each time
@@ -85,10 +95,47 @@ struct RouteProfileMatchRadiusTieTests {
     func preferenceKeepsToTheRadius() throws {
         let profile = Self.straight
         let firstLegEnd = profile.distances[1]
-        let match = try #require(profile.nearestPoint(to: Self.besideSecondLeg) { $0 <= firstLegEnd + 1 })
+        let match = try #require(profile.nearestPoint(
+            to: Self.besideSecondLeg,
+            matchRadius: RouteProfile.followMatchThresholdMeters
+        ) { $0 <= firstLegEnd + 1 })
 
         #expect(match.offRouteMeters <= RouteProfile.followMatchThresholdMeters, "\(match.offRouteMeters) m off")
         #expect(match.offRouteMeters.isApproximatelyEqual(to: 69, absoluteTolerance: 1))
+    }
+
+    /// The same fix and the same preference, for a caller that counts 100 m
+    /// off the route as on it, as the photo matcher does: the first leg's
+    /// end, 83 m off, is inside that radius, so it is tied with the 69 m
+    /// projection and the preference takes it.
+    @Test("a preferred stretch inside the caller's wider radius still wins the tie")
+    func preferenceKeepsToTheCallersRadius() throws {
+        let profile = Self.straight
+        let firstLegEnd = profile.distances[1]
+        let match = try #require(profile.nearestPoint(
+            to: Self.besideSecondLeg,
+            matchRadius: Self.photoRadius
+        ) { $0 <= firstLegEnd + 1 })
+
+        #expect(match.distanceAlongRoute.isApproximatelyEqual(to: firstLegEnd, absoluteTolerance: 1))
+        #expect(match.offRouteMeters.isApproximatelyEqual(to: 83, absoluteTolerance: 1))
+    }
+
+    /// 85 m beside the second leg, inside the caller's 100 m, and 102 m from
+    /// the first leg's end, which lies nearer the start and within the
+    /// tolerance of 85. Let it compete and it wins on the start, and the
+    /// caller then refuses a point it counts as on the route.
+    @Test("with nothing preferred the tie still keeps to the caller's radius")
+    func plainTieKeepsToTheCallersRadius() throws {
+        let profile = Self.straight
+        let match = try #require(profile.nearestPoint(
+            to: Self.point(north: 156.4, east: 85),
+            matchRadius: Self.photoRadius
+        ) { _ in false })
+
+        #expect(match.offRouteMeters <= Self.photoRadius, "\(match.offRouteMeters) m off")
+        #expect(match.offRouteMeters.isApproximatelyEqual(to: 85, absoluteTolerance: 1))
+        #expect(match.distanceAlongRoute.isApproximatelyEqual(to: profile.distances[1] + 56.4, absoluteTolerance: 1))
     }
 
     /// 60 m beside the second leg puts the first leg's end 73 m away, inside

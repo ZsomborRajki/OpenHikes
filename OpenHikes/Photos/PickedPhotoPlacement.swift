@@ -176,10 +176,17 @@ nonisolated struct PickedPhotoPlacement: Equatable, Sendable {
         // from its distance: a piece a recording resumed on without moving
         // has the distance of the fix before the pause, and that read put the
         // pin a drive away from the camera (#1334). Nothing is preferred, so
-        // the tie goes as the plain search's does.
+        // the tie goes as the plain search's does, but within this tier's own
+        // radius rather than the follow's narrower one: a camera 85 m from
+        // one leg is not answered 102 m off by another nearer the start, and
+        // refused (#1971).
         if let plan, let camera = metadata.coordinate {
             let profile = plan.profile ?? RouteProfile(route: plan.route)
-            if let nearest = profile.nearestPoint(to: camera, preferring: { _ in false }),
+            if let nearest = profile.nearestPoint(
+                to: camera,
+                matchRadius: LibraryPhotoMatcher.maximumOffRouteMeters,
+                preferring: { _ in false }
+            ),
                nearest.offRouteMeters <= LibraryPhotoMatcher.maximumOffRouteMeters {
                 return Self(coordinate: nearest.coordinate, capturedAt: dated, evidence: .place)
             }
