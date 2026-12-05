@@ -40,7 +40,7 @@ struct TrailGraphCorridorTests {
         #expect(TrailGraphCorridor.coordinates(bridging: points).isEmpty)
     }
 
-    @Test("an unobserved stretch names every region between its fixes")
+    @Test("an unobserved stretch names every region between its fixes, then the fixes' own")
     func gapNamesEveryRegionBetween() throws {
         let provider = SlippyRegionProvider()
         // Roughly 22 km due north, an hour of silence between them.
@@ -53,13 +53,15 @@ struct TrailGraphCorridorTests {
 
         let corridor = TrailGraphCorridor.coordinates(bridging: points)
 
-        // Every row between the fixes' own, northward, in the fixes' column:
-        // the fixes' regions are already named by the caller's own list.
+        // Every row between the fixes' own, northward, in the fixes' column,
+        // and then the fixes' own: a fix that arrived with no signal fetched
+        // nothing, and nothing else names what lies between.
         #expect(first.x == last.x)
         #expect(first.y - last.y > 1, "the fixture spans a region between its fixes")
         #expect(
             corridor.compactMap(provider.region(containing:))
                 == (last.y + 1..<first.y).reversed().map { TrailGraphRegion(zoom: 12, x: first.x, y: $0) }
+                + [first, last]
         )
     }
 
@@ -67,7 +69,7 @@ struct TrailGraphCorridorTests {
     /// south-east of the four regions meeting at 0°, 0°, and the straight
     /// line between them runs through the south-west one: the ground the
     /// recording lost may be there, and nothing else names it.
-    @Test("a short gap names the region it clips between its fixes")
+    @Test("a short gap names the region it clips between its fixes, ahead of the fixes' own")
     func shortGapNamesTheRegionItClips() {
         let provider = SlippyRegionProvider()
         let points = [
@@ -79,8 +81,36 @@ struct TrailGraphCorridorTests {
 
         #expect(
             corridor.compactMap(provider.region(containing:))
-                == [TrailGraphRegion(zoom: 12, x: 2047, y: 2048)]
+                == [
+                    TrailGraphRegion(zoom: 12, x: 2047, y: 2048),
+                    TrailGraphRegion(zoom: 12, x: 2047, y: 2047),
+                    TrailGraphRegion(zoom: 12, x: 2048, y: 2048),
+                ]
         )
+    }
+
+    /// The download is capped, and the fixes' regions are the ones the
+    /// recording may have fetched already, as each fix arrived: what nothing
+    /// else names goes first, for every stretch.
+    @Test("every stretch's regions between its fixes come before any fix's own")
+    func regionsBetweenComeBeforeTheFixes() throws {
+        let provider = SlippyRegionProvider()
+        // Two stretches of about ten kilometres due north, each with a row
+        // between its fixes, and a recorded step between them.
+        let points = [
+            point(47.6300, 12.8600, at: 0),
+            point(47.7200, 12.8600, at: 3600),
+            point(47.7205, 12.8600, at: 3610),
+            point(47.8300, 12.8600, at: 7200),
+        ]
+        let fixes = try points.map { point in try #require(provider.region(containing: point.coordinate)) }
+
+        let regions = TrailGraphCorridor.coordinates(bridging: points).compactMap(provider.region(containing:))
+
+        let between = regions.dropLast(4)
+        #expect(between.count == 2, "a row between the fixes of each stretch")
+        #expect(between.allSatisfy { !fixes.contains($0) })
+        #expect(Array(regions.suffix(4)) == [fixes[0], fixes[1], fixes[2], fixes[3]])
     }
 
     @Test("a corrupt pair of fixes cannot produce an unbounded corridor")
@@ -94,9 +124,10 @@ struct TrailGraphCorridorTests {
 
         // Sydney to London is some seventeen thousand kilometres, which
         // crosses thousands of regions: the cap is the only thing deciding
-        // this count, so it is asserted exactly rather than as a bound a
-        // truncated or empty result would also satisfy.
-        #expect(corridor.count == TrailGraphCorridor.maximumRegionsPerGap)
+        // how many are named between the two fixes, so it is asserted
+        // exactly rather than as a bound a truncated or empty result would
+        // also satisfy. The two fixes follow.
+        #expect(corridor.count == TrailGraphCorridor.maximumRegionsPerGap + 2)
     }
 
     @Test("a deliberate pause contributes no corridor")
