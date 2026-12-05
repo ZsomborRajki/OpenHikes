@@ -60,6 +60,9 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
     /// Where the last point handed in was, for the leg the next pause opens.
     /// Not ``previous``, which a stationary window holds back at its anchor.
     private var lastCoordinate: CLLocationCoordinate2D?
+    /// Whether the walk so far has a leg the save would keep — see
+    /// ``hasWalkedLeg``.
+    private var walkedLegs = TrailRuns.WalkedLegReading()
 
     private struct RecentSample {
         let timestamp: Date
@@ -127,6 +130,18 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
         return max(0, latest.distanceMeters - anchor.distanceMeters) / span
     }
 
+    /// Whether a leg of the walk so far was walked rather than paused
+    /// across, by the rule a recording is saved by
+    /// (``RecordingPreparation/hasWalkedLeg(_:)``): what Stop asks of the
+    /// live figures before it offers a name — see ``RecordingStopStep``.
+    ///
+    /// Kept here rather than on `RecordingStats`: every kept point passes
+    /// through here, live and on the replay that rebuilds state from the
+    /// journal, and nothing draws the answer, which the recorder holds out
+    /// of observation with the rest of this accumulator, so its turning
+    /// costs no view a pass.
+    var hasWalkedLeg: Bool { walkedLegs.hasWalkedLeg }
+
     /// Metres climbed so far, or `nil` until two points have carried a
     /// trusted altitude — see ``ElevationAccumulator/hasChange``.
     ///
@@ -176,6 +191,7 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
             }
         }
         lastCoordinate = point.coordinate
+        walkedLegs.read(arrivingAcrossPause: point.flags.contains(.resumed))
         let distance = accumulate(point)
         movingTime.record(point.routeCoordinate)
         appendRecentSample(at: point.timestamp, distanceMeters: distance)
