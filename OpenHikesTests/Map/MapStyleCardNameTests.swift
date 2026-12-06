@@ -56,7 +56,7 @@ struct MapStyleCardNameTests {
     @Test("every map's name fits its card in every language, and no word is wider than the card")
     func namesFit() throws {
         let names = try Self.names()
-        #expect(Set(names.map(\.language)).count >= 15, "every translation is read")
+        #expect(Set(names.map(\.language)).count >= 16, "every translation is read")
         for (language, name) in names {
             #expect(Self.lines(of: name) <= MapStylePicker.nameLines, "\(language): \(name)")
             for word in name.split(separator: " ") {
