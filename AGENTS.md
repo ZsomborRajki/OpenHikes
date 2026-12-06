@@ -1115,6 +1115,17 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     (`DownloadedElevationSquares`, `ElevationSquareLibrary`). A build
     already up gains it through `Scripts/offline-countries.sh elevation`,
     then `upload`.
+- **An area carries its trail graph** (`OfflineCountryManifest.Role.routing`),
+  a seventh file every download takes with no switch, by the owner's
+  decision, though it is a quarter of the map in a dense country: the
+  routing archive's regions within a few kilometres of the outline
+  (`Scripts/lib/offline-countries/Routing.swift`), so a recording is
+  matched, a walk warns of its junctions and the trail maker routes there
+  with no signal. It is on the day hikes' terms: an empty region is a tile
+  of it, the library reads it before the server
+  (`DownloadedTrailGraphSquares`, `TrailGraphSquareLibrary`), and an area
+  already down brings it at the next read of the list. A build already up
+  gains it through `Scripts/offline-countries.sh routing`, then `upload`.
 - **Cut on the server, read in place.** `Scripts/offline-countries.sh` cuts
   each area out of the archives the map draws; its header is the procedure.
   A build is named for the later of its archives' days. Its files go under
@@ -1798,6 +1809,8 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   `TrailGraphSquareLibrary`, and ask Overpass only for a region the server
   cannot answer. Overpass's `429` stops only a region that would ask
   Overpass, in both, which share its deadline (`OverpassRetryDeadline`).
+- **A downloaded area's regions are read first** (*The offline countries*),
+  before the library's own squares and the server.
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.

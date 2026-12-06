@@ -53,6 +53,7 @@ nonisolated struct OfflineCountryDownloadKey: Hashable, Sendable {
         case .detailExtras: "detail-extras-"
         case .trails: "trails-"
         case .elevation: "elevation-"
+        case .routing: "routing-"
         }
         return "\(country)-\(infix)\(build)" + OfflineCountryManifest.File.fileExtension
     }

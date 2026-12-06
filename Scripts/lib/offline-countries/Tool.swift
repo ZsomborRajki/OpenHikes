@@ -6,12 +6,15 @@
 //  map draws: `Scripts/offline-countries.sh` is the way in and says how.
 //
 //    build      cut each country's basemap and extras, with --trails its day
-//               hikes and with --elevation its heights, read them back
-//               against the source, and write the manifest beside them
+//               hikes, with --elevation its heights and with --routing its
+//               trail graph, read them back against the source, and write
+//               the manifest beside them
 //    trails     cut the day hikes of the areas a manifest lists, for the
 //               builds it lists them at (Trails.swift)
 //    elevation  cut the heights of the areas a manifest lists, for the
 //               builds it lists them at (Elevation.swift)
+//    routing    cut the trail graph of the areas a manifest lists, for the
+//               builds it lists them at (Routing.swift)
 //    merge      put a build's manifest into the one the server has
 //    files      list a manifest's files and their sizes, for the upload
 //    inspect    print an archive's header
@@ -32,6 +35,7 @@ struct Tool {
             case "build": try await build(Options(arguments))
             case "trails": try await trails(Options(arguments))
             case "elevation": try await elevation(Options(arguments))
+            case "routing": try await routing(Options(arguments))
             case "merge": try merge(Options(arguments))
             case "files": try files(Options(arguments))
             case "inspect": try inspect(Options(arguments))
@@ -112,6 +116,7 @@ extension Tool {
         let extras = try await Extractor(source: openSource(options.required("extras")))
         let trails = try await trailsSource(options)
         let elevation = try await elevationSource(options)
+        let routing = try await routingSource(options)
         guard Int(planet.header.maximumZoom) == detailZoom else {
             fail("the planet goes to zoom \(planet.header.maximumZoom), and the detail files are zoom \(detailZoom)")
         }
@@ -155,7 +160,8 @@ extension Tool {
                 Cut(
                     planet: planet, extras: extras, build: build, output: output,
                     margin: margin, server: server, metadata: metadata, extrasMetadata: extrasMetadata,
-                    extrasGeneration: extrasGeneration, trails: trails, elevation: elevation
+                    extrasGeneration: extrasGeneration, trails: trails, elevation: elevation,
+                    routing: routing
                 )
             )
             manifest.countries.removeAll { $0.id == country.id && $0.build == country.build }
@@ -179,6 +185,8 @@ extension Tool {
         let trails: TrailsSource?
         /// Where the heights come from, or `nil` for an area without them.
         let elevation: ElevationSource?
+        /// Where the trail graph comes from, or `nil` for an area without it.
+        let routing: RoutingSource?
     }
 
     /// The four map files of an area: which archive each is cut from, between
@@ -245,6 +253,12 @@ extension Tool {
         if let elevation = cut.elevation {
             files.append(try await cutElevation(
                 id: choice.id, rings: rings, build: cut.build, from: elevation, into: cut.output,
+                server: cut.server?.deletingLastPathComponent()
+            ))
+        }
+        if let routing = cut.routing {
+            files.append(try await cutRouting(
+                id: choice.id, rings: rings, build: cut.build, from: routing, into: cut.output,
                 server: cut.server?.deletingLastPathComponent()
             ))
         }
@@ -339,8 +353,8 @@ extension Tool {
     /// Cuts a file of `role` for every area `--manifest` lists, or those
     /// `--only` names, for the build it lists each at, into `--out` with a
     /// manifest of those areas, each with the new file in place of any of
-    /// its role it had: what `trails` and `elevation` bring to builds already
-    /// up, which `upload` then puts beside them.
+    /// its role it had: what `trails`, `elevation` and `routing` bring to
+    /// builds already up, which `upload` then puts beside them.
     ///
     /// **Along the outline the area's map was cut along**, read again out of
     /// the pinned Natural Earth files (`--countries`, `--outlines`,

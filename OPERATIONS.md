@@ -152,7 +152,9 @@ has its options.
 3. `Scripts/vector-archives.sh use` with each new name, then `publish`, and
    commit the manifest.
 4. `Scripts/offline-countries.sh publish` cuts every area again from the
-   new archives and puts it up.
+   new archives and puts it up. Name the local copies the squares' builds
+   left (`--trails`, `--routing`), or the cut reads them from the bucket a
+   range at a time.
 5. `prune` in `Scripts/vector-archives.sh` and
    `Scripts/offline-countries.sh`, once the apps have read the new
    manifests. An archive leaves the manifest before it leaves the bucket.

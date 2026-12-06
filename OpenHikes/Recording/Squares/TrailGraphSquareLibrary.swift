@@ -26,6 +26,17 @@
 //  Either of the last two sends the region to Overpass exactly as it went
 //  before there were squares.
 //
+//  ## A downloaded area's regions first
+//
+//  Where the hiker downloaded an area for the OpenHikes map, its regions are
+//  on the device (``DownloadedTrailGraphSquares``), and a region is read out
+//  of the download before the square read last, the squares kept and the
+//  server, so ground the hiker downloaded asks nothing of the network and
+//  is answered with no signal. A downloaded region is the server's own, cut
+//  out of the archive the server lists, and kept for as long as the
+//  download, so it is as current as the moment it is read: the provider
+//  keeps it the thirty days it keeps a region fetched then.
+//
 //  ## A square, and the regions waiting on it
 //
 //  The library reads a square by name, and a square may hold several of the
@@ -120,6 +131,7 @@ actor TrailGraphSquareLibrary {
                 requestTimeout: requestTimeout,
                 resourceTimeout: resourceTimeout
             ),
+            downloads: OfflineCountryArchives.shared,
             layout: .routing
         )
     }
@@ -159,6 +171,9 @@ actor TrailGraphSquareLibrary {
     }
 
     private let database: any TrailCellFetching
+    /// The regions the downloaded areas brought, read first. `nil` for a
+    /// launch with none to read, every suite's unless it passes some.
+    private let downloads: (any DownloadedTrailGraphSquares)?
     private let layout: Layout
     private let store: TrailCellStore?
     private let clock: @Sendable () -> Date
@@ -167,15 +182,19 @@ actor TrailGraphSquareLibrary {
     /// The squares that could not be read, and until when they are left.
     private var failedUntil: [String: Date] = [:]
 
+    /// - Parameter downloads: The regions downloaded areas hold, which the
+    ///   launch's library reads out of ``OfflineCountryArchives/shared``.
     /// - Parameter directory: Where fetched squares are kept between
     ///   launches, or `nil` to keep none.
     init(
         database: any TrailCellFetching,
+        downloads: (any DownloadedTrailGraphSquares)? = nil,
         layout: Layout = .routing,
         directory: URL? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.database = database
+        self.downloads = downloads
         self.layout = layout
         self.clock = clock
         store = directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) }
@@ -216,9 +235,11 @@ actor TrailGraphSquareLibrary {
         fetches[name]?.waiters.count ?? 0
     }
 
-    /// The square named `name`: the one read last, the one on disk, or one
-    /// request, shared by every region that asks for it while it is out.
+    /// The square named `name`: a download's, the one read last, the one on
+    /// disk, or one request, shared by every region that asks for it while
+    /// it is out.
     private func read(_ name: String) async -> Read {
+        if let downloaded = downloadedSquare(named: name) { return downloaded }
         // Held to the same thirty days as the file it was read from, or a
         // long launch would go on answering from it after the file expired.
         if let recent, recent.name == name {
@@ -264,6 +285,19 @@ actor TrailGraphSquareLibrary {
             break
         }
         return read
+    }
+
+    /// The square named `name` out of a downloaded area, read now, or `nil`
+    /// where no download covers it or its bytes are not a square this build
+    /// reads, which the rest of ``read(_:)`` then asks for as it would
+    /// without a download.
+    private func downloadedSquare(named name: String) -> Read? {
+        guard let bytes = downloads?.trailGraphSquare(named: name) else { return nil }
+        guard let square = try? TrailGraphSquareFile(decoding: bytes) else {
+            Self.logger.error("Downloaded region \(name, privacy: .public) is not a file this build reads.")
+            return nil
+        }
+        return .square(square, fetchedAt: clock())
     }
 
     /// Whether the square named `name` could not be read less than

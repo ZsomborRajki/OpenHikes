@@ -72,6 +72,11 @@ struct OfflineCountryManifestTests {
             ("countries/US-CO-elevation-20261117.pmtiles", true),
             ("countries/SI-trails-elevation-20261117.pmtiles", false),
             ("countries/SI-elevation-detail-20261117.pmtiles", false),
+            ("countries/SI-routing-20261117.pmtiles", true),
+            ("countries/US-CO-routing-20261117.pmtiles", true),
+            ("countries/SI-routing-extras-20261117.pmtiles", false),
+            ("countries/SI-elevation-routing-20261117.pmtiles", false),
+            ("countries/SI-routes-20261117.pmtiles", false),
             ("countries/US-CO-20261117.pmtiles", true),
             ("countries/RU-MOW-detail-extras-20261117.pmtiles", true),
             ("countries/US-COLO-20261117.pmtiles", false),
@@ -118,7 +123,7 @@ struct OfflineCountryManifestTests {
         #expect(OfflineCountryFixture.manifest([country]).readableCountries.isEmpty)
     }
 
-    @Test("an area's download takes zoom 15 only with Extra Detail, and its day hikes and heights either way")
+    @Test("an area takes zoom 15 with Extra Detail, its heights with Elevation Data, and the rest either way")
     func detailFiles() {
         let country = OfflineCountryFixture.country(
             bytes: Data(count: 10),
@@ -126,17 +131,20 @@ struct OfflineCountryManifestTests {
             detail: Data(count: 20),
             detailExtras: Data(count: 2),
             trails: Data(count: 3),
-            elevation: Data(count: 4)
+            elevation: Data(count: 4),
+            routing: Data(count: 5)
         )
-        let base: [OfflineCountryManifest.Role] = [.basemap, .extras, .trails, .elevation]
+        let base: [OfflineCountryManifest.Role] = [.basemap, .extras, .trails, .elevation, .routing]
         #expect(country.files(withDetail: false, withElevation: true).map(\.role) == base)
-        let noHeights: [OfflineCountryManifest.Role] = [.basemap, .extras, .detail, .detailExtras, .trails]
+        let noHeights: [OfflineCountryManifest.Role] = [.basemap, .extras, .detail, .detailExtras, .trails, .routing]
         #expect(country.files(withDetail: true, withElevation: false).map(\.role) == noHeights)
-        #expect(country.byteCount(withDetail: false, withElevation: false) == 14)
-        let everything: [OfflineCountryManifest.Role] = [.basemap, .extras, .detail, .detailExtras, .trails, .elevation]
+        #expect(country.byteCount(withDetail: false, withElevation: false) == 19)
+        let everything: [OfflineCountryManifest.Role] = [
+            .basemap, .extras, .detail, .detailExtras, .trails, .elevation, .routing,
+        ]
         #expect(country.files(withDetail: true, withElevation: true).map(\.role) == everything)
-        #expect(country.byteCount(withDetail: false, withElevation: true) == 18)
-        #expect(country.byteCount(withDetail: true, withElevation: true) == 40)
+        #expect(country.byteCount(withDetail: false, withElevation: true) == 23)
+        #expect(country.byteCount(withDetail: true, withElevation: true) == 45)
     }
 
     @Test("a country listing a file under an unsafe name is left off whole")
@@ -260,6 +268,24 @@ struct OfflineCountryManifestTests {
         #expect(catalog.readableCountries.first?.files.map(\.role) == [.basemap, .elevation])
         let kept = try JSONDecoder().decode(OfflineCountryManifest.self, from: json)
         #expect(kept.readableCountries.first?.files.last?.fileName == "SI-elevation-20261117.pmtiles")
+    }
+
+    /// What every download takes beside its map since the trail graph was
+    /// cut: a file of its own, which this build keeps, and a build before it
+    /// leaves off its list.
+    @Test("an area's trail graph is a file of its own, which this build reads")
+    func routingFile() throws {
+        let json = Self.listing(
+            files: """
+            , {"role": "routing", "path": "countries/SI-routing-20261117.pmtiles", "bytes": 5,
+            "sha256": "9f86d081", "minimumZoom": 12, "maximumZoom": 12}
+            """
+        )
+        let catalog = try OfflineCountryManifest.catalog(from: json)
+        #expect(catalog.readableCountries.first?.files.map(\.role) == [.basemap, .routing])
+        let kept = try JSONDecoder().decode(OfflineCountryManifest.self, from: json)
+        #expect(kept.readableCountries.first?.files.last?.fileName == "SI-routing-20261117.pmtiles")
+        #expect(OfflineCountryManifest.Role.routing.isOptional == false, "no switch decides it")
     }
 
     /// The index and the cutting tool read the same areas as a list of what

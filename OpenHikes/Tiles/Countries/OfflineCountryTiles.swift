@@ -16,8 +16,10 @@
 //  the language changes (``VectorTileArchives/language``).
 //
 //  An area's day hikes are here too, for the Community tab's search to read
-//  before it asks the tile server (``trailCells(named:)``), and its heights,
-//  for a line with none (``elevationSquares(_:)``).
+//  before it asks the tile server (``trailCells(named:)``), its heights, for
+//  a line with none (``elevationSquares(_:)``), and its trail graph, for a
+//  recording, a walk's junctions and the trail maker
+//  (``trailGraphSquare(named:)``).
 //
 //  The cache files a drawn tile under the provider's key, which says nothing
 //  of the build it was drawn from, so a tile drawn before a country's build
@@ -53,6 +55,8 @@ nonisolated final class OfflineCountryArchives: Sendable {
         var trails: PMTilesArchive?
         /// The heights' squares of it, where its download brought them.
         var elevation: PMTilesArchive?
+        /// The trail graph's regions of it, where its download brought them.
+        var routing: PMTilesArchive?
     }
 
     /// What a country holds for a tile: the archive tile it is drawn from,
@@ -165,6 +169,17 @@ nonisolated final class OfflineCountryArchives: Sendable {
             zip(squares, names).compactMap { square, name in found[name].map { (square, $0) } },
             uniquingKeysWith: { first, _ in first }
         )
+    }
+
+    /// The trail graph's region named `name`
+    /// (``RoutingGraphArchive/squareName(for:)``) where a downloaded area
+    /// covers it: its ``TrailGraphSquareFile``'s bytes, an empty region's
+    /// too, which its file holds as a region with no ways. `nil` for a
+    /// region no area here covers, or whose file could not be read. Of two
+    /// areas that cover a region, the newer build's answers, as for the day
+    /// hikes.
+    func trailGraphSquare(named name: String) -> Data? {
+        squares(named: [name], of: .routing, in: \.routing)[name]
     }
 
     /// The tiles of `set`'s squares named `names`, read out of each area's

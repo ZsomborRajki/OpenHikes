@@ -31,7 +31,10 @@
 //
 //  One kind of file still comes unasked: what every download takes, where a
 //  build already listed gained it after an area was down, as the day hikes'
-//  squares were (``bringGainedFiles()``). It is no switch's, and megabytes.
+//  squares and the trail graph's regions were (``bringGainedFiles()``). It
+//  is no switch's: megabytes for the day hikes, and for the trail graph up
+//  to a quarter of the map in a dense country, which the owner chose to
+//  bring all the same.
 //
 //  A download is `.speculative`, as a bulk tile download is: it waits for
 //  Wi-Fi, and it is refused outright in Low Power Mode or while the device is
@@ -213,9 +216,10 @@ final class OfflineCountries {
     var isAvailable: Bool { server != nil && holdings != .unreadable }
 
     /// Brings to every area down, and not coming down, the files its build
-    /// has gained on the list that every download takes: its day hikes,
-    /// where it came down before its build listed them. Never what a switch
-    /// decides, which only the hiker's tap brings (``extend(_:)``). An area
+    /// has gained on the list that every download takes: its day hikes and
+    /// its trail graph, where it came down before its build listed them.
+    /// Never what a switch decides, which only the hiker's tap brings
+    /// (``extend(_:)``). An area
     /// the server has a newer build of is left for its update: the server
     /// deletes a build it has moved past, and asking for that build's files
     /// failed at every launch. So is one with a file that would not open,

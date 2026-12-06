@@ -10,12 +10,14 @@
 //  takes, and the two at zoom 15, which *Extra Detail* adds. And every
 //  download takes the Community tab's day hikes around it, the squares of
 //  the trails archive (``SquareArchive/trails``) out to a wide margin, so a
-//  search there is answered with no signal (``Role/trails``), and the
-//  heights of its ground, the squares of the elevation archive
+//  search there is answered with no signal (``Role/trails``), the heights
+//  of its ground, the squares of the elevation archive
 //  (``SquareArchive/elevation``), so a line there is given its climb with
-//  none (``Role/elevation``). It lives at `countries/manifest.json` on
-//  `tiles.openhikes.app`, beside the files, and
-//  `Scripts/offline-countries.sh` writes it.
+//  none (``Role/elevation``), and its trail graph, the regions of the
+//  routing archive (``SquareArchive/routing``), so a line there is matched,
+//  routed and warned about at its junctions with none (``Role/routing``).
+//  It lives at `countries/manifest.json` on `tiles.openhikes.app`, beside
+//  the files, and `Scripts/offline-countries.sh` writes it.
 //
 //  The tool compiles this file as it stands, so it imports Foundation and
 //  nothing of the app's and says `nonisolated` on every declaration.
@@ -164,6 +166,15 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         /// *Elevation Data* adds. Added to builds already listed, as the day
         /// hikes were.
         case elevation = "elevation"
+        /// The trail graph's regions (``RoutingGraphArchive``) of the area
+        /// and a few kilometres round it, copied out of the routing archive
+        /// the tile server lists. Every region it covers is a tile of it, an
+        /// empty one included, so a region that is no tile of it is one it
+        /// says nothing about
+        /// (``OfflineCountryArchives/trailGraphSquare(named:)``). Taken by
+        /// every download, as the day hikes are, and added to builds already
+        /// listed as they were.
+        case routing = "routing"
 
         var isDetail: Bool { self == .detail || self == .detailExtras }
         var isElevation: Bool { self == .elevation }
@@ -200,9 +211,9 @@ nonisolated extension OfflineCountryManifest.File {
     var fileName: String { path.split(separator: "/").last.map(String.init) ?? "" }
 
     /// Whether the name is one the tile server's route serves — an area's
-    /// code, then `-detail`, `-extras`, both or neither, or `-trails` or
-    /// `-elevation`, then a build's eight digits — so that no name off the
-    /// network can reach outside the directory it is kept in.
+    /// code, then `-detail`, `-extras`, both or neither, or `-trails`,
+    /// `-elevation` or `-routing`, then a build's eight digits — so that no
+    /// name off the network can reach outside the directory it is kept in.
     var hasSafeName: Bool {
         guard fileName.hasSuffix(Self.fileExtension) else { return false }
         let stem = String(fileName.dropLast(Self.fileExtension.count))
@@ -210,7 +221,7 @@ nonisolated extension OfflineCountryManifest.File {
         guard parts.count >= 2 else { return false }
         let build = parts.removeLast()
         guard build.count == 8, build.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
-        if parts.last == "trails" || parts.last == "elevation" {
+        if parts.last == "trails" || parts.last == "elevation" || parts.last == "routing" {
             parts.removeLast()
         } else {
             if parts.last == "extras" { parts.removeLast() }
