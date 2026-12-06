@@ -46,6 +46,12 @@
             "value" : "GPX datoteka"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS Exchange-fájl"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -140,6 +146,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes koristi kameru kako biste mogli fotografirati turu dok ste na njoj. Fotografije se čuvaju uz tu turu i pričvršćuju na točku staze koju ste odabrali."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes a kamerát arra használja, hogy túra közben fényképezhessen. A fotók a túrával együtt maradnak, és az útvonalnak ahhoz a pontjához kötődnek, amelyet kiválasztott."
           }
         },
         "it" : {
@@ -238,6 +250,12 @@
             "value" : "OpenHikes se povezuje sa Zdravljem kako bi vaše završene ture spremio kao treninge, uključujući udaljenost i rutu, kad uključite “Spremaj ture u Zdravlje”. OpenHikes ne čita ništa iz Zdravlja na vašem iPhoneu."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes az Egészség apphoz kapcsolódik, hogy a befejezett túráit edzésként mentse, a távolsággal és az útvonallal együtt, ha bekapcsolja a Túrák mentése az Egészség appba beállítást. Az OpenHikes semmit sem olvas be az Egészség appból az iPhone-ján."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -332,6 +350,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes sprema vaše završene ture u Zdravlje kao treninge planinarenja, s udaljenošću i rutom, kad uključite “Spremaj ture u Zdravlje”. OpenHikes ne čita ništa iz Zdravlja na vašem iPhoneu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes a befejezett túráit túrázásedzésként menti az Egészség appba, a távolsággal és az útvonallal együtt, ha bekapcsolja a Túrák mentése az Egészség appba beállítást. Az OpenHikes semmit sem olvas be az Egészség appból az iPhone-ján."
           }
         },
         "it" : {
@@ -430,6 +454,12 @@
             "value" : "OpenHikes koristi lokaciju “Uvijek”, samo kad uključite “Praćenje staze u pozadini” u Postavkama, kako bi widget na početnom zaslonu i Aktivnost uživo prikazivali vaš napredak duž staze dok aplikacija nije otvorena."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes csak akkor használja a „Mindig” helyhozzáférést, ha a Beállításokban bekapcsolja az Útvonalkövetés a háttérben funkciót, hogy a Főképernyő widgetje és az Élő tevékenység akkor is mutassa a haladását az útvonalon, amikor az app nincs megnyitva."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -524,6 +554,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes koristi vašu lokaciju kako bi prikazao gdje ste na karti, snimao ture koje sami pokrenete i, s uključenim upozorenjima na raskrižjima, govorio kojim smjerom ići na svakom raskrižju staze koju pratite."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes a helyzetét arra használja, hogy megmutassa, hol van a térképen, rögzítse az Ön által indított túrákat, és bekapcsolt elágazási figyelmeztetések esetén elmondja, merre menjen a követett útvonal minden elágazásánál."
           }
         },
         "it" : {
@@ -622,6 +658,12 @@
             "value" : "OpenHikes koristi senzore pokreta kako bi poboljšao snimljenu visinu, odredio prijeđeni put ondje gdje GPS nema signala i pauzirao snimanje kad stanete."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes a mozgásérzékelőket arra használja, hogy pontosítsa a rögzített magasságot, kikövetkeztesse a GPS-kiesések alatt bejárt útvonalat, és szüneteltesse a rögzítést, amikor megáll."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -716,6 +758,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uključite “Spremi i u Foto” kako biste kopiju svake fotografije s ture čuvali u medijateci, s oznakom kada je i gdje snimljena."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapcsolja be a „Mentés a Fotókba is” beállítást, hogy minden túrafotóról másolat kerüljön a fotókönyvtárába, a készítés idejével és helyével."
           }
         },
         "it" : {
@@ -814,6 +862,12 @@
             "value" : "OpenHikes pretražuje vašu medijateku tražeći slike koje ste snimili na turi kako bi svaku mogao pričvrstiti na točku staze na kojoj ste stajali. Čita samo fotografije snimljene tijekom te ture."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes átnézi a fotókönyvtárát a túra közben készített képekért, hogy mindegyiket az útvonalnak ahhoz a pontjához köthesse, ahol állt. Csak az adott túra alatt készült fotókat olvassa be."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -908,6 +962,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes treba vašu preciznu lokaciju kako bi snimio stazu kojom prolazite."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikesnak szüksége van a pontos helyzetére a bejárt útvonal rögzítéséhez."
           }
         },
         "it" : {

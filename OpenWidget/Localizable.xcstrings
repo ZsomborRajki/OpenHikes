@@ -49,6 +49,12 @@
             "value" : "%1$@ · još %2$@"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · még %2$@"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -135,6 +141,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prepješačeno: %@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bejárva: %@"
           }
         },
         "it" : {
@@ -225,6 +237,12 @@
             "value" : "Duljina: %@"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hosszú"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -311,6 +329,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dovršeno %@ posto"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ százalék kész"
           }
         },
         "it" : {
@@ -401,6 +425,12 @@
             "value" : "Prijeđeno %@ posto"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ százalék bejárva"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -487,6 +517,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preostalo: %@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hátralévő: %@"
           }
         },
         "it" : {
@@ -581,6 +617,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@ · još %3$@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · még %3$@"
           }
         },
         "it" : {
@@ -762,6 +804,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld toč."
+                }
+              }
+            }
+          }
+        },
+        "hu" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pt"
                 }
               }
             }
@@ -1023,6 +1083,12 @@
             "value" : "Uspon"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emelkedés"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1109,6 +1175,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prosječna brzina"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Átlagsebesség"
           }
         },
         "it" : {
@@ -1200,6 +1272,12 @@
             "value" : "Poništi"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mégsem"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1288,6 +1366,12 @@
             "value" : "Dovršeno"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teljesítve"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1374,6 +1458,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Udaljenost"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Távolság"
           }
         },
         "it" : {
@@ -1465,6 +1555,12 @@
             "value" : "Gotovo"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kész"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1551,6 +1647,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proteklo"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eltelt"
           }
         },
         "it" : {
@@ -1641,6 +1743,12 @@
             "value" : "Visina"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magasság"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1727,6 +1835,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Završeno"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befejezve"
           }
         },
         "it" : {
@@ -1818,6 +1932,12 @@
             "value" : "Tura"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1904,6 +2024,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snimanje ture"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túrarögzítés"
           }
         },
         "it" : {
@@ -1994,6 +2120,12 @@
             "value" : "Prepješačeno"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bejárva"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2080,6 +2212,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Duljina"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hossz"
           }
         },
         "it" : {
@@ -2170,6 +2308,12 @@
             "value" : "Izvan staze"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az útvonalon kívül"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2253,6 +2397,12 @@
           }
         },
         "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "hu" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -2346,6 +2496,12 @@
             "value" : "OpenHikes to nije mogao učiniti."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes ezt nem tudta végrehajtani."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2435,6 +2591,12 @@
             "value" : "OpenHikes treba vašu lokaciju prije nego što može snimiti turu."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikesnak szüksége van a helyzetére, mielőtt túrát rögzíthetne."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2521,6 +2683,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pauziraj"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szüneteltetés"
           }
         },
         "it" : {
@@ -2612,6 +2780,12 @@
             "value" : "Pauziraj turu"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra szüneteltetése"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2700,6 +2874,12 @@
             "value" : "Pauzirano"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szüneteltetve"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2786,6 +2966,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pauzirano · "
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szüneteltetve · "
           }
         },
         "it" : {
@@ -2877,6 +3063,12 @@
             "value" : "Pauzira turu koja se snima, s ploče na zaključanom zaslonu."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szünetelteti a rögzítés alatt álló túrát a Zárolási képernyő paneljéről."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2964,6 +3156,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snimanje"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rögzítés"
           }
         },
         "it" : {
@@ -3054,6 +3252,12 @@
             "value" : "Snimanje ture"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra rögzítése folyamatban"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3140,6 +3344,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snimanje pauzirano"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rögzítés szüneteltetve"
           }
         },
         "it" : {
@@ -3230,6 +3440,12 @@
             "value" : "Preostalo"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hátralévő"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3316,6 +3532,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nastavi"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folytatás"
           }
         },
         "it" : {
@@ -3407,6 +3629,12 @@
             "value" : "Nastavi turu"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra folytatása"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3494,6 +3722,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nastavlja pauziranu turu, s ploče na zaključanom zaslonu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folytatja a szüneteltetett túrát a Zárolási képernyő paneljéről."
           }
         },
         "it" : {
@@ -3584,6 +3818,12 @@
             "value" : "Odaberite stazu"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Válasszon útvonalat"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3670,6 +3910,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Odaberite stazu u OpenHikesu"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Válasszon útvonalat az OpenHikesban"
           }
         },
         "it" : {
@@ -3761,6 +4007,12 @@
             "value" : "Prikazuje stazu koju odaberete, vašu odabranu stazu ili turu koja se trenutačno snima."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egy Ön által választott útvonalat, a kiválasztott útvonalát vagy egy éppen rögzítés alatt álló túrát mutat."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3847,6 +4099,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prikazuje vašu odabranu stazu ili turu koja se trenutačno snima."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A kiválasztott útvonalát vagy egy éppen rögzítés alatt álló túrát mutat."
           }
         },
         "it" : {
@@ -3937,6 +4195,12 @@
             "value" : "Započni turu"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra indítása"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4023,6 +4287,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pokrenite ili zaustavite snimanje ture."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra rögzítésének indítása vagy leállítása."
           }
         },
         "it" : {
@@ -4113,6 +4383,12 @@
             "value" : "Zaustavi"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leállítás"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4199,6 +4475,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zaustavi turu"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra leállítása"
           }
         },
         "it" : {
@@ -4289,6 +4571,12 @@
             "value" : "Ta se tura više ne snima."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ezt a túrát már nem rögzíti."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4375,6 +4663,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preostalo vrijeme"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hátralévő idő"
           }
         },
         "it" : {
@@ -4466,6 +4760,12 @@
             "value" : "Uključi/isključi snimanje ture"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túrarögzítés be- és kikapcsolása"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4552,6 +4852,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Točke traga"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyomvonalpontok"
           }
         },
         "it" : {
@@ -4642,6 +4948,12 @@
             "value" : "Staza"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Útvonal"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4730,6 +5042,12 @@
             "value" : "Duljina staze"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Útvonal hossza"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4816,6 +5134,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uključite “Precizna lokacija” u Postavkama kako biste nastavili."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folytatáshoz kapcsolja be a Pontos helyzetet a Beállításokban."
           }
         },
         "it" : {
@@ -4911,6 +5235,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prijeđeno %@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bejárva: %@"
           }
         },
         "it" : {

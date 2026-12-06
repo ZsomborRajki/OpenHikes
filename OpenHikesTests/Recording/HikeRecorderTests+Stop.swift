@@ -232,6 +232,10 @@ extension HikeRecorderTests {
         source.deliver(fix(latitude: 47.64 + seconds * 1.5 / 111_000))
 
         #expect(await recorder.settledStopStep() == step)
+        // A walk the live figures already call one is answered without the
+        // journal's queue, so the phone's fix may still be on its way to the
+        // file: a loaded runner read two points here.
+        await recorder.journalQueue.drain()
         let saved = try #require(await journal.loadSession()).points
         let points = RecordingPreparation.normalizedPoints(saved)
         #expect(points.map { $0.flags.contains(.resumed) } == resumes)

@@ -1201,7 +1201,8 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   warnings alone (`JunctionVoice`). Their translations must agree too.
 - **Strings live in String Catalogs, in English, German, French, Spanish,
   Italian, Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish,
-  Greek, and the Portuguese of Brazil (`pt-BR`) and of Portugal (`pt-PT`).**
+  Greek, Hungarian, and the Portuguese of Brazil (`pt-BR`) and of Portugal
+  (`pt-PT`).**
   English is the development language.
   - `xcodebuild` does not merge extracted strings the way the IDE does. After
     changing text, build, then run
@@ -1211,7 +1212,7 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     bypasses extraction. Intentional machine text and prescribed credits are
     listed with reasons in `Scripts/string-extraction-exclusions.json`; stale
     entries fail the gate.
-  - **Every string gets all fourteen translations in the same change**, each
+  - **Every string gets all fifteen translations in the same change**, each
     with `"state" : "translated"`. `StringCatalogTests+Translations.swift`
     fails on a key missing one, on a translation that drops or retypes a
     placeholder, and on a plural without a form its language needs. The
@@ -1249,7 +1250,7 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     `VectorTileLabels.mapLanguage(of:)`, never by the localization itself.
   - **The privacy policy, the terms and the support page are published in
     every language**, the translations under `docs/<language>/`. An edit to
-    an English page edits its fourteen copies in the same change, and the legal
+    an English page edits its fifteen copies in the same change, and the legal
     pages move their `<time datetime>` together, which
     `Scripts/check-legal-pages.sh` holds them to. No script holds the support
     pages together.
