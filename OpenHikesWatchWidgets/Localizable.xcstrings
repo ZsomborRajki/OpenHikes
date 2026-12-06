@@ -34,6 +34,12 @@
             "value" : "Poništi"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mégsem"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -121,6 +127,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gotovo"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kész"
           }
         },
         "it" : {
@@ -212,6 +224,12 @@
             "value" : "Tura"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -295,6 +313,12 @@
           }
         },
         "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "hu" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -389,6 +413,12 @@
             "value" : "OpenHikes treba vašu lokaciju prije nego što može snimiti turu."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikesnak szüksége van a helyzetére, mielőtt túrát rögzíthetne."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -476,6 +506,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pauziraj turu"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra szüneteltetése"
           }
         },
         "it" : {
@@ -566,6 +602,12 @@
             "value" : "Pauzirano"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szüneteltetve"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -652,6 +694,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pauzirano, %@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szüneteltetve, %@"
           }
         },
         "it" : {
@@ -743,6 +791,12 @@
             "value" : "Pauzira turu koja se snima, s ploče na zaključanom zaslonu."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szünetelteti a rögzítés alatt álló túrát a Zárolási képernyő paneljéről."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -831,6 +885,12 @@
             "value" : "Snimanje"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rögzítés"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -917,6 +977,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snimanje, %@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rögzítés, %@"
           }
         },
         "it" : {
@@ -1008,6 +1074,12 @@
             "value" : "Nastavi turu"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra folytatása"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1095,6 +1167,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nastavlja pauziranu turu, s ploče na zaključanom zaslonu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folytatja a szüneteltetett túrát a Zárolási képernyő paneljéről."
           }
         },
         "it" : {
@@ -1186,6 +1264,12 @@
             "value" : "Prikazuje stazu koju odaberete, vašu odabranu stazu ili turu koja se trenutačno snima."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Egy Ön által választott útvonalat, a kiválasztott útvonalát vagy egy éppen rögzítés alatt álló túrát mutat."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1274,6 +1358,12 @@
             "value" : "Pokrenite snimanje ili pogledajte ono u tijeku."
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indítson rögzítést, vagy nézze meg a folyamatban lévőt."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1360,6 +1450,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dodirnite za snimanje ture"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koppintson egy túra rögzítéséhez"
           }
         },
         "it" : {
@@ -1451,6 +1547,12 @@
             "value" : "Uključi/isključi snimanje ture"
           }
         },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túrarögzítés be- és kikapcsolása"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1538,6 +1640,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Staza"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Útvonal"
           }
         },
         "it" : {

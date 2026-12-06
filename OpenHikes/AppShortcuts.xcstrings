@@ -58,6 +58,15 @@
             ]
           }
         },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mennyit túráztam ma az ${applicationName} appban",
+              "A mai távom az ${applicationName} appban"
+            ]
+          }
+        },
         "it" : {
           "stringSet" : {
             "state" : "translated",
@@ -198,6 +207,15 @@
             "values" : [
               "Koliko je dosad prijeđeno u aplikaciji ${applicationName}",
               "Kako napreduje moja tura u aplikaciji ${applicationName}"
+            ]
+          }
+        },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mennyit túráztam eddig az ${applicationName} appban",
+              "Hogy halad a túrám az ${applicationName} appban"
             ]
           }
         },
@@ -347,6 +365,16 @@
               "Koliko je trajala moja tura u aplikaciji ${applicationName}",
               "Koliko je bila duga moja tura u aplikaciji ${applicationName}",
               "Sažmi turu u aplikaciji ${applicationName}"
+            ]
+          }
+        },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mennyi ideig tartott a túrám az ${applicationName} appban",
+              "Milyen hosszú volt a túrám az ${applicationName} appban",
+              "Foglald össze a túrámat az ${applicationName} appban"
             ]
           }
         },
@@ -511,6 +539,17 @@
             ]
           }
         },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Nyiss meg egy túrát az ${applicationName} appban",
+              "Mutass egy túrát az ${applicationName} appban",
+              "${hike} megnyitása az ${applicationName} appban",
+              "Mutasd meg ezt az ${applicationName} appban: ${hike}"
+            ]
+          }
+        },
         "it" : {
           "stringSet" : {
             "state" : "translated",
@@ -669,6 +708,15 @@
             ]
           }
         },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Szüneteltesd a túrámat az ${applicationName} appban",
+              "Szüneteltesd az ${applicationName} rögzítést"
+            ]
+          }
+        },
         "it" : {
           "stringSet" : {
             "state" : "translated",
@@ -812,6 +860,16 @@
               "Snimaj uz stazu u aplikaciji ${applicationName}",
               "Počni snimati uz ${hike} u aplikaciji ${applicationName}",
               "Prođi ${hike} s aplikacijom ${applicationName}"
+            ]
+          }
+        },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Rögzíts egy útvonal mentén az ${applicationName} appban",
+              "${hike} rögzítése az ${applicationName} appban",
+              "${hike} bejárása az ${applicationName} appal"
             ]
           }
         },
@@ -964,6 +1022,15 @@
             ]
           }
         },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Folytasd a túrámat az ${applicationName} appban",
+              "Folytasd az ${applicationName} rögzítést"
+            ]
+          }
+        },
         "it" : {
           "stringSet" : {
             "state" : "translated",
@@ -1107,6 +1174,16 @@
               "Započni turu u aplikaciji ${applicationName}",
               "Počni snimati turu u aplikaciji ${applicationName}",
               "Snimi turu s aplikacijom ${applicationName}"
+            ]
+          }
+        },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Indíts egy túrát az ${applicationName} appban",
+              "Kezdd el rögzíteni a túrát az ${applicationName} appban",
+              "Rögzíts egy túrát az ${applicationName} appal"
             ]
           }
         },
@@ -1265,6 +1342,16 @@
             ]
           }
         },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Állítsd le a túrámat az ${applicationName} appban",
+              "Fejezd be a túrámat az ${applicationName} appban",
+              "Mentsd a túrámat az ${applicationName} appban"
+            ]
+          }
+        },
         "it" : {
           "stringSet" : {
             "state" : "translated",
@@ -1411,6 +1498,15 @@
             "values" : [
               "Koja je bila moja zadnja tura u aplikaciji ${applicationName}",
               "Prikaži moju zadnju turu u aplikaciji ${applicationName}"
+            ]
+          }
+        },
+        "hu" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mi volt a legutóbbi túrám az ${applicationName} appban",
+              "Mutasd a legutóbbi túrámat az ${applicationName} appban"
             ]
           }
         },
