@@ -182,6 +182,29 @@ nonisolated final class OfflineCountryArchives: Sendable {
         squares(named: [name], of: .routing, in: \.routing)[name]
     }
 
+    /// When the trail graph's region named `name` came onto this device in a
+    /// download that holds it: the area's install, or the moment this launch
+    /// put another build of it in place, whichever is later, by the rule
+    /// ``redraws(_:drawnAt:)`` reads; the latest of them where two areas hold
+    /// it. `nil` where no download holds the region. Read from the archives'
+    /// directories, never a tile's bytes, so a provider may ask it each time
+    /// it reads a region it keeps: one kept from before is not the download's.
+    func trailGraphSquareArrival(named name: String) -> Date? {
+        guard let tile = SquareArchive.routing.tile(named: name) else { return nil }
+        let held = countries.withLock { $0 }
+        guard !held.isEmpty else { return nil }
+        let stamps = replacedAt.withLock { $0 }
+        let address = VectorTileAddress(z: tile.zoom, x: tile.x, y: tile.y)
+        let arrivals = held.compactMap { country -> Date? in
+            guard let routing = country.routing, let record = country.record,
+                  Self.box(of: address, meets: country.bounds),
+                  (try? routing.contains(z: tile.zoom, x: tile.x, y: tile.y)) == true
+            else { return nil }
+            return max(record.installedAt, stamps[country.id] ?? record.installedAt)
+        }
+        return arrivals.max()
+    }
+
     /// The tiles of `set`'s squares named `names`, read out of each area's
     /// file of them (`file`), the newer build's first.
     private func squares(

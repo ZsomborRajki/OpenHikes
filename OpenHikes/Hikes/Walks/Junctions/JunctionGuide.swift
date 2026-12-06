@@ -25,7 +25,9 @@
 //  And only while there is something to say. The feed starts once the
 //  line's junctions are found, and not for a line with none. A line or a
 //  graph that could not be read — offline at a trailhead, with nothing
-//  kept — is owed, and asked for again when the hiker is next in the app.
+//  kept — is owed, and asked for again when the hiker is next in the app,
+//  or when the downloaded areas open (``downloadsDidChange()``): a walk
+//  adopted at launch reads its graph while they are still being opened.
 //
 //  A hiker more than ``parkOffRouteMeters`` from the line has left it: driven
 //  home, most often, with the walk still following, since in a pocket on
@@ -178,6 +180,17 @@ final class JunctionGuide {
         } else if !current.isListening, current.announcer?.junctions.isEmpty == false {
             listen()
         }
+    }
+
+    /// The downloaded areas were opened anew: the launch's first opening,
+    /// which a walk adopted at launch can start reading its graph before, or
+    /// an area that came down during the walk. A walk whose junctions are not
+    /// found yet, owed or still being read, reads them again, since the graph
+    /// may be on the device now; one already guided keeps what it found.
+    func downloadsDidChange() {
+        guard let current = guided, current.announcer == nil else { return }
+        current.preparation?.cancel()
+        prepare(hikeID: current.hikeID)
     }
 
     /// The junctions of the walk being guided, once found.

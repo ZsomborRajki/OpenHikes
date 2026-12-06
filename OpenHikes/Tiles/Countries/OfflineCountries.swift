@@ -145,6 +145,12 @@ final class OfflineCountries {
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let networkDecision: () -> TileNetworkDecision
     @ObservationIgnored private let archivesDidChange: () -> Void
+    /// Told after the map whenever the archives are opened anew, for what
+    /// reads the downloads other than the map: a walk's junction warnings,
+    /// which read the trail graph again where they could not
+    /// (`JunctionGuide.downloadsDidChange()`). Set by the composition root,
+    /// which builds the guide after this.
+    @ObservationIgnored var downloadsDidOpen: () -> Void = { /* nothing else reads them */ }
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let freeSpace: () -> Int64?
     /// Whether a staged file is the file the manifest names, to the byte —
@@ -674,6 +680,7 @@ extension OfflineCountries {
             unopenable = opened.unopenable
             archives.replace(with: opened.countries)
             archivesDidChange()
+            downloadsDidOpen()
         }
     }
 
@@ -735,7 +742,10 @@ extension OfflineCountries {
         if generation == archiveGeneration {
             unopenable = opened.unopenable
             archives.replace(with: opened.countries)
-            if !records.isEmpty { archivesDidChange() }
+            if !records.isEmpty {
+                archivesDidChange()
+                downloadsDidOpen()
+            }
         }
         await resumePending(waiting)
         recovering = []

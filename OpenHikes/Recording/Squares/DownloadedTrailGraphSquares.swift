@@ -33,6 +33,11 @@ nonisolated protocol DownloadedTrailGraphSquares: Sendable {
     /// it: its ``TrailGraphSquareFile``, an empty one included. `nil` for a
     /// region no download covers.
     func trailGraphSquare(named name: String) -> Data?
+
+    /// When the region named `name` came onto this device in a download that
+    /// holds it, or `nil` where none does: a region a provider kept from
+    /// before then is not the download's, and is read again out of it.
+    func trailGraphSquareArrival(named name: String) -> Date?
 }
 
 nonisolated extension OfflineCountryArchives: DownloadedTrailGraphSquares {}

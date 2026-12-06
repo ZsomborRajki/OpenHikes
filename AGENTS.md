@@ -1810,7 +1810,13 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   cannot answer. Overpass's `429` stops only a region that would ask
   Overpass, in both, which share its deadline (`OverpassRetryDeadline`).
 - **A downloaded area's regions are read first** (*The offline countries*),
-  before the library's own squares and the server.
+  before the library's own squares and the server. A region a provider kept
+  from before the download came is no longer current
+  (`TrailGraphSquareLibrary.downloadSupersedes(_:readAt:)`), a route's
+  regions past the network's budget are read from downloads alone
+  (`TrailGraphProviding.maximumAssembledRegions`), and a walk whose
+  junctions are not found yet reads them again when the downloads open
+  (`JunctionGuide.downloadsDidChange()`).
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.

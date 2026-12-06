@@ -7,43 +7,19 @@
 //  nothing on it, so the recording's provider and the trail maker's have the
 //  graph there with no signal. A region no download covers, or whose bytes
 //  this build cannot read, is asked of the server as it was before there
-//  were downloads.
+//  were downloads. The provider's side is ``OverpassTrailGraphDownloadsTests``.
 //
 //  Asserted on requests, as the provider's squares are: the point of a
 //  download is the request that is not made.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
-import Synchronization
 import Testing
-
-/// The regions a suite's downloads hold, by name, in place of
-/// ``OfflineCountryArchives``.
-nonisolated private struct StubDownloadedRegions: DownloadedTrailGraphSquares {
-    let regions: [String: Data]
-
-    func trailGraphSquare(named name: String) -> Data? { regions[name] }
-}
-
-/// Overpass with no signal: every request fails as a phone's does, and is
-/// counted.
-nonisolated private final class UnreachableOverpass: Sendable {
-    private let count = Mutex(0)
-
-    var requests: Int { count.withLock { $0 } }
-
-    func respond() throws -> OverpassHTTPResponse {
-        count.withLock { $0 += 1 }
-        throw URLError(.notConnectedToInternet)
-    }
-}
 
 @Suite("Trail graph square library: downloads")
 struct TrailGraphSquareLibraryDownloadTests {
-    /// The hut `OverpassGraphFixture.alpineRoute` runs past, and its region.
-    static let hut = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86)
+    /// The region `OverpassGraphFixture.alpineRoute` runs through.
     static let region = TrailGraphSquareLibraryTests.region
     /// The region's name on the tile server, and in a download.
     static let name = RoutingGraphArchive.squareName(for: TrailGraphSquare(x: region.x, y: region.y))
@@ -57,7 +33,7 @@ struct TrailGraphSquareLibraryDownloadTests {
     ) -> TrailGraphSquareLibrary {
         TrailGraphSquareLibrary(
             database: database,
-            downloads: StubDownloadedRegions(regions: regions),
+            downloads: StubDownloadedRegions(regions),
             layout: .routing
         )
     }
@@ -113,29 +89,33 @@ struct TrailGraphSquareLibraryDownloadTests {
         #expect(database.requests == [[Self.name]])
     }
 
-    /// The whole of why the file is downloaded: with neither the tile server
-    /// nor Overpass to ask, a provider handed the library still has the
-    /// region, kept as any region it read.
-    @Test("with no signal, a provider has the graph of ground a download covers, and asks no one")
-    func providerWithNoSignal() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-graph-downloads-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
-        let overpass = UnreachableOverpass()
-        let provider = OverpassTrailGraphProvider(
-            directory: directory,
-            squares: Self.library(database, downloading: [Self.name: Self.square]),
-            transport: { _ in try overpass.respond() }
-        )
+    @Test("a region read off the device alone asks the server nothing, and is nothing where no download holds it")
+    func downloadedGraphAlone() async {
+        let database = StubTrailCellDatabase(cells: [Self.name: Self.served])
+        let library = Self.library(database, downloading: [Self.name: Self.square])
+        let elsewhere = TrailGraphRegion(zoom: 12, x: Self.region.x + 1, y: Self.region.y)
 
-        let assembled = try await provider.assembledGraph(covering: [Self.hut])
-
-        #expect(assembled.failure == nil, "no region went unread")
-        #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(await provider.hasCompleteCachedGraph(covering: [Self.hut]))
+        #expect(await library.downloadedGraph(for: Self.region)?.edges.map(\.hikingRouteName) == ["Alpine Route"])
+        #expect(await library.downloadedGraph(for: elsewhere) == nil)
         #expect(database.requests.isEmpty)
-        #expect(overpass.requests == 0)
+    }
+
+    @Test("a copy read before a download that holds its region came is superseded, and one read since is not")
+    func supersededByALaterDownload() {
+        let downloads = StubDownloadedRegions()
+        let library = TrailGraphSquareLibrary(
+            database: StubTrailCellDatabase(),
+            downloads: downloads,
+            layout: .routing
+        )
+        let arrival = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(!library.downloadSupersedes(Self.region, readAt: arrival.addingTimeInterval(-60)), "no download yet")
+
+        downloads.install(Self.square, as: Self.name, at: arrival)
+
+        #expect(library.downloadSupersedes(Self.region, readAt: arrival.addingTimeInterval(-60)))
+        #expect(!library.downloadSupersedes(Self.region, readAt: arrival.addingTimeInterval(60)))
+        let elsewhere = TrailGraphRegion(zoom: 12, x: Self.region.x + 1, y: Self.region.y)
+        #expect(!library.downloadSupersedes(elsewhere, readAt: .distantPast), "no download holds it")
     }
 }

@@ -37,6 +37,15 @@
 //  download, so it is as current as the moment it is read: the provider
 //  keeps it the thirty days it keeps a region fetched then.
 //
+//  The provider keeps the regions it read, and asks here only for one it
+//  does not hold. So a region it kept from before a download arrived, from
+//  the server, from Overpass or from an earlier build of the area, is no
+//  longer current once a download holds it
+//  (``downloadSupersedes(_:readAt:)``), and is read again out of the
+//  download. And a route longer than the provider may ask the network
+//  about is still given every region a download holds
+//  (``downloadedGraph(for:)``), which costs no request.
+//
 //  ## A square, and the regions waiting on it
 //
 //  The library reads a square by name, and a square may hold several of the
@@ -173,8 +182,8 @@ actor TrailGraphSquareLibrary {
     private let database: any TrailCellFetching
     /// The regions the downloaded areas brought, read first. `nil` for a
     /// launch with none to read, every suite's unless it passes some.
-    private let downloads: (any DownloadedTrailGraphSquares)?
-    private let layout: Layout
+    nonisolated private let downloads: (any DownloadedTrailGraphSquares)?
+    nonisolated private let layout: Layout
     private let store: TrailCellStore?
     private let clock: @Sendable () -> Date
     private var fetches: [String: SquareFetch] = [:]
@@ -388,6 +397,43 @@ actor TrailGraphSquareLibrary {
         case .failed:
             return .unreachable
         }
+    }
+}
+
+// MARK: - What a download holds
+
+extension TrailGraphSquareLibrary {
+    /// Whether a download holds `region`, and came onto this device after a
+    /// copy of it read at `readAt`: a copy the provider kept from the server,
+    /// from Overpass or from an earlier build of the area, which the download
+    /// now answers for. Synchronous, for the provider to ask each time it
+    /// reads a region it keeps; it reads the archives' directories alone.
+    nonisolated func downloadSupersedes(_ region: TrailGraphRegion, readAt: Date) -> Bool {
+        guard let downloads,
+              let square = TrailGraphSquareGrid.square(
+                  forRegionX: region.x,
+                  y: region.y,
+                  zoom: region.zoom,
+                  squareZoom: layout.squareZoom
+              ),
+              let arrival = downloads.trailGraphSquareArrival(named: layout.name(square))
+        else { return false }
+        return arrival > readAt
+    }
+
+    /// The ways of `region` where a download holds it, read off the device
+    /// and asking nothing of the server; `nil` where no download holds it.
+    /// What a provider assembles a route's regions past its network budget
+    /// from (``TrailGraphProviding/assembledGraph(covering:)``).
+    func downloadedGraph(for region: TrailGraphRegion) -> TrailGraph? {
+        guard let square = TrailGraphSquareGrid.square(
+            forRegionX: region.x,
+            y: region.y,
+            zoom: region.zoom,
+            squareZoom: layout.squareZoom
+        ), case let .square(file, _)? = downloadedSquare(named: layout.name(square))
+        else { return nil }
+        return Self.graph(of: file, crossing: Self.bounds(of: region))
     }
 }
 

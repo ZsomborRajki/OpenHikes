@@ -68,6 +68,8 @@ struct OfflineCountriesRoutingTests {
         let slovenia = OfflineCountryFixture.country(bytes: basemap, routing: routing)
         try await OfflineCountryFixture.withDirectory { directory in
             let harness = await OfflineCountryHarness.make(in: directory, offering: [slovenia])
+            var openings = 0
+            harness.countries.downloadsDidOpen = { openings += 1 }
 
             harness.countries.download(slovenia)
             #expect(Set(harness.downloader.requests.map(\.key.role)) == [.basemap, .routing])
@@ -76,6 +78,7 @@ struct OfflineCountriesRoutingTests {
 
             #expect(harness.archives.trailGraphSquare(named: Self.ljubljana) == Self.path)
             #expect(harness.archives.trailGraphSquare(named: Self.elsewhere) == nil)
+            #expect(openings == 1, "what reads the downloads beside the map is told they opened")
         }
     }
 
@@ -110,13 +113,17 @@ struct OfflineCountriesRoutingTests {
         }
     }
 
-    @Test("of two areas that cover a region, the newer build's answers")
+    @Test("of two areas that cover a region, the newer build's answers, and the region arrived with the later")
     func newerBuildAnswers() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let older = OfflineCountryFixture.country(bytes: basemap, build: "20261117")
             let newer = OfflineCountryFixture.northernCountry(bytes: basemap)
-            func area(_ country: OfflineCountryManifest.Country, build: String, holding bytes: Data) throws
-                -> OfflineCountryArchives.Country {
+            func area(
+                _ country: OfflineCountryManifest.Country,
+                build: String,
+                holding bytes: Data,
+                installedAt: Date = .now
+            ) throws -> OfflineCountryArchives.Country {
                 var listed = country
                 listed.build = build
                 let url = directory.appending(path: "\(country.id)-routing-\(build).pmtiles")
@@ -128,17 +135,21 @@ struct OfflineCountriesRoutingTests {
                     bounds: country.bounds,
                     basemap: try PMTilesArchive(contentsOf: base),
                     extras: nil,
-                    record: OfflineCountryStore.Record(country: listed, installedAt: .now),
+                    record: OfflineCountryStore.Record(country: listed, installedAt: installedAt),
                     routing: try PMTilesArchive(contentsOf: url)
                 )
             }
+            let earlier = Date(timeIntervalSince1970: 1_800_000_000)
+            let later = earlier.addingTimeInterval(3600)
             let archives = OfflineCountryArchives()
             archives.replace(with: [
-                try area(older, build: "20261117", holding: Data("older".utf8)),
-                try area(newer, build: "20261201", holding: Data("newer".utf8)),
+                try area(older, build: "20261117", holding: Data("older".utf8), installedAt: later),
+                try area(newer, build: "20261201", holding: Data("newer".utf8), installedAt: earlier),
             ])
 
             #expect(archives.trailGraphSquare(named: Self.ljubljana) == Data("newer".utf8))
+            #expect(archives.trailGraphSquareArrival(named: Self.ljubljana) == later, "the latest download to come")
+            #expect(archives.trailGraphSquareArrival(named: Self.elsewhere) == nil)
         }
     }
 }
