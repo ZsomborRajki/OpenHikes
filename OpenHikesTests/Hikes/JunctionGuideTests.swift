@@ -14,6 +14,7 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 import SwiftData
+import Synchronization
 import Testing
 
 // swiftlint:disable no_magic_numbers
@@ -64,6 +65,54 @@ private actor ReturningJunctionGraph: TrailGraphProviding {
     }
 
     func hasCompleteCachedGraph(covering _: [CLLocationCoordinate2D]) -> Bool { isReachable }
+}
+
+/// A graph a downloaded area holds, which the launch has not opened yet:
+/// the read the walk sets off before the downloads open waits on the
+/// network, and fails once they have, keeping nothing; a read after they
+/// have keeps the graph, as a provider keeps a region it read.
+private actor OpeningJunctionGraph: TrailGraphProviding {
+    private let graph: TrailGraph
+    private var isOpen = false
+    private var isKept = false
+    private var waiting: CheckedContinuation<Void, Never>?
+    /// Whether a read is waiting on the network, for the suite to wait on.
+    nonisolated private let waitingFlag = Mutex(false)
+
+    init(graph: TrailGraph) {
+        self.graph = graph
+    }
+
+    nonisolated var hasAReadWaiting: Bool { waitingFlag.withLock { $0 } }
+
+    /// The downloads open: the read waiting on the network fails.
+    func open() {
+        isOpen = true
+        waiting?.resume()
+        waiting = nil
+    }
+
+    nonisolated func region(containing _: CLLocationCoordinate2D) -> TrailGraphRegion? {
+        TrailGraphRegion(zoom: 12, x: 1, y: 1)
+    }
+
+    func prefetch(around _: CLLocationCoordinate2D) async throws {
+        guard !isOpen else {
+            isKept = true
+            return
+        }
+        await withCheckedContinuation { continuation in
+            waiting = continuation
+            waitingFlag.withLock { $0 = true }
+        }
+        throw URLError(.notConnectedToInternet)
+    }
+
+    func cachedGraph(covering _: [CLLocationCoordinate2D]) -> TrailGraph? {
+        isKept ? graph : nil
+    }
+
+    func hasCompleteCachedGraph(covering _: [CLLocationCoordinate2D]) -> Bool { isKept }
 }
 
 /// What the guide said.
@@ -259,6 +308,42 @@ struct JunctionGuideTests {
 
         #expect(guide.junctions.map(\.towardsEnd) == [.keepLeft])
         #expect(feed.isRunning)
+    }
+
+    @Test("junctions owed for want of a graph are read again when the downloads open")
+    func owedJunctionsReadWhenTheDownloadsOpen() async {
+        let session = walk()
+        let graph = ReturningJunctionGraph(graph: JunctionFixture.fork)
+        let guide = guide(for: session, graph: graph)
+        _ = startWalking(session)
+        guide.toggle()
+        await settleDelegateHop(until: "the junctions are owed") { guide.isOwed }
+
+        await graph.comeBack()
+        guide.downloadsDidChange()
+        await settleDelegateHop(until: "the walk's junctions are found") { guide.isGuiding }
+
+        #expect(guide.junctions.map(\.towardsEnd) == [.keepLeft])
+        #expect(feed.isRunning)
+    }
+
+    /// The launch's race: a walk adopted at launch asks for its graph before
+    /// the downloads have opened, and that read fails only after they have.
+    @Test("a read under way when the downloads open is read again, and the walk is guided")
+    func readUnderWayWhenTheDownloadsOpen() async {
+        let session = walk()
+        let graph = OpeningJunctionGraph(graph: JunctionFixture.fork)
+        let guide = guide(for: session, graph: graph)
+        _ = startWalking(session)
+        guide.toggle()
+        await settleDelegateHop(until: "the walk's read waits on the network") { graph.hasAReadWaiting }
+
+        await graph.open()
+        guide.downloadsDidChange()
+        await settleDelegateHop(until: "the walk's junctions are found") { guide.isGuiding }
+
+        #expect(!guide.isOwed)
+        #expect(guide.junctions.map(\.towardsEnd) == [.keepLeft])
     }
 
     @Test("a fix far from the line parks the feed until the app comes back")

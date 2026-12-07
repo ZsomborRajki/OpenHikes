@@ -45,6 +45,7 @@ nonisolated enum OfflineCountryFixture {
         detailExtras: Data? = nil,
         trails: Data? = nil,
         elevation: Data? = nil,
+        routing: Data? = nil,
         group: String? = nil,
         names: [String: String] = [:],
         schema: Int = OfflineCountryManifest.readableSchema
@@ -56,6 +57,7 @@ nonisolated enum OfflineCountryFixture {
             (.detailExtras, "detail-extras-", detailExtras),
             (.trails, "trails-", trails),
             (.elevation, "elevation-", elevation),
+            (.routing, "routing-", routing),
         ] {
             if let data { files.append(file(role, name: "\(id)-\(infix)\(build).pmtiles", bytes: data)) }
         }
@@ -129,6 +131,7 @@ nonisolated enum OfflineCountryFixture {
         switch role {
         case .trails: .trails
         case .elevation: .elevation
+        case .routing: .routing
         case .basemap, .extras, .detail, .detailExtras: nil
         }
     }

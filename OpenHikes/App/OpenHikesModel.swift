@@ -335,6 +335,10 @@ final class OpenHikesModel {
             isSyncingThisLaunch: isSyncingThisLaunch,
             storageIsDurable: startupIssue == nil
         )
+        // Before the launch work, which opens the downloads in a task of its
+        // own while it adopts the walk under way: a walk that read its graph
+        // before they opened reads it again once they have.
+        offlineCountries.downloadsDidOpen = { [weak junctionGuide] in junctionGuide?.downloadsDidChange() }
         startLaunchWork()
         // Last, because both halves need dependencies built above: the
         // recorder answers the precedence question the walk's reminder asks,

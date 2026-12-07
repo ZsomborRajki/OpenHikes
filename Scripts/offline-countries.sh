@@ -5,7 +5,7 @@
 #
 # An area is every country Natural Earth outlines, except the few too big for
 # one download (Scripts/lib/offline-countries.json), which are cut by state or
-# province instead (Scripts/lib/offline-countries/Areas.swift). Each is six
+# province instead (Scripts/lib/offline-countries/Areas.swift). Each is seven
 # PMTiles archives, cut along its outline grown by a margin: the Protomaps
 # basemap's tiles and the extras' (Scripts/vector-extras.sh) to zoom 14, which
 # every download takes, and both at zoom 15, which the app's Extra Detail adds;
@@ -13,9 +13,12 @@
 # (Scripts/trail-cells.sh) out to a much wider margin, which every download
 # takes too (Scripts/lib/offline-countries/Trails.swift); and the heights, the
 # squares of the elevation archive (Scripts/trail-cells.sh build-elevation)
-# out to a few kilometres, which every download takes as well
-# (Scripts/lib/offline-countries/Elevation.swift). They are read out of
-# local copies of the archives the app's manifest names first, where
+# out to a few kilometres, which the app's Elevation Data takes
+# (Scripts/lib/offline-countries/Elevation.swift); and the trail graph, the
+# regions of the routing archive (Scripts/trail-cells.sh build-routing) out
+# to a few kilometres, which every download takes
+# (Scripts/lib/offline-countries/Routing.swift). They are read out of local
+# copies of the archives the app's manifest names first, where
 # Scripts/vector-archives.sh basemap, Scripts/vector-extras.sh build and
 # Scripts/trail-cells.sh build-elevation leave them, or out of the R2 bucket
 # `openhikes-tiles` with signed HTTP ranges where there is none, and each is
@@ -36,14 +39,18 @@
 #                                        [--extras <file>] [--margin-km <km>]
 #                                        [--trails <file>] [--trails-margin-km <km>]
 #                                        [--elevation <file>] [--elevation-margin-km <km>]
+#                                        [--routing <file>] [--routing-margin-km <km>]
 #   Scripts/offline-countries.sh build [--only AT,US] [--out <dir>] [--planet <file>]
 #                                      [--extras <file>] [--margin-km <km>]
 #                                      [--trails <file>] [--trails-margin-km <km>]
 #                                      [--elevation <file>] [--elevation-margin-km <km>]
+#                                      [--routing <file>] [--routing-margin-km <km>]
 #   Scripts/offline-countries.sh trails [--only AT,US] [--out <dir>] [--trails <file>]
 #                                       [--trails-margin-km <km>]
 #   Scripts/offline-countries.sh elevation [--only AT,US] [--out <dir>] [--elevation <file>]
 #                                          [--elevation-margin-km <km>]
+#   Scripts/offline-countries.sh routing [--only AT,US] [--out <dir>] [--routing <file>]
+#                                        [--routing-margin-km <km>]
 #   Scripts/offline-countries.sh upload <dir> [--dry-run]
 #   Scripts/offline-countries.sh prune [--dry-run]
 #   Scripts/offline-countries.sh areas
@@ -74,7 +81,10 @@
 #             names, read from the local copy build-elevation leaves under
 #             ~/Library/Caches/OpenHikes/elevation where there is a whole
 #             one and from the bucket where not, unless --elevation names
-#             another, 5 km round the outline by default.
+#             another, 5 km round the outline by default. The trail graph is
+#             the first routing archive it names, read from the bucket
+#             unless --routing names a copy (build-routing leaves one in its
+#             --out), 5 km round the outline by default.
 #   trails    Cut the day hikes of every area the server's manifest lists, or
 #             only those --only names, for the build it lists each at and
 #             along the Natural Earth outline its map was cut along (the
@@ -87,6 +97,9 @@
 #   elevation Cut the heights of the listed areas the same way, into <dir>
 #             (default .build/offline-countries/elevation). Takes build's
 #             --elevation and --elevation-margin-km.
+#   routing   Cut the trail graph of the listed areas the same way, into
+#             <dir> (default .build/offline-countries/routing). Takes build's
+#             --routing and --routing-margin-km.
 #   upload    Put <dir>'s files in the bucket under countries/, each with its
 #             SHA-256 beside it, skipping any already there with the same bytes
 #             and refusing one there with others, then merge its manifest into
@@ -185,7 +198,7 @@ tool_sources() {
 # How prepare_tool (Scripts/lib/swift-tool.sh) compiles the tool.
 tool_flags=(-O -swift-version 6 -warnings-as-errors -parse-as-library)
 
-# The first of `list` (basemaps, extras, trails or elevation) the app's manifest names,
+# The first of `list` (basemaps, extras, trails, elevation or routing) the app's manifest names,
 # which is what the app draws or reads from, read out of the app rather than
 # spelled here.
 archive_name() {
@@ -239,7 +252,7 @@ natural_earth_file() {
 
 build() {
     local out="$repository_root/.build/offline-countries/out" planet_file="" extras="" only="" margin=3
-    local trails_file="" trails_margin=50 elevation_file="" elevation_margin=5
+    local trails_file="" trails_margin=50 elevation_file="" elevation_margin=5 routing_file="" routing_margin=5
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --out) out="$2"; shift 2 ;;
@@ -251,6 +264,8 @@ build() {
             --trails-margin-km) trails_margin="$2"; shift 2 ;;
             --elevation) elevation_file="$2"; shift 2 ;;
             --elevation-margin-km) elevation_margin="$2"; shift 2 ;;
+            --routing) routing_file="$2"; shift 2 ;;
+            --routing-margin-km) routing_margin="$2"; shift 2 ;;
             *) usage ;;
         esac
     done
@@ -275,11 +290,13 @@ build() {
     r2_load_keys
     [[ -n "$planet_file" ]] || planet_file="$(archive_source "$basemap")"
     [[ -n "$extras" ]] || extras="$(archive_source "$extras_name")"
-    local trails_name elevation_name
+    local trails_name elevation_name routing_name
     trails_name="$(archive_name trails)"
     [[ -n "$trails_file" ]] || trails_file="$(archive_source "$trails_name")"
     elevation_name="$(archive_name elevation)"
     [[ -n "$elevation_file" ]] || elevation_file="$(archive_source "$elevation_name")"
+    routing_name="$(archive_name routing)"
+    [[ -n "$routing_file" ]] || routing_file="$(archive_source "$routing_name")"
     # The manifest's first extras are of the generation it gives them,
     # whether they were found here or named, as `publish` names them, and an
     # archive's name is never given to another build. Any other extras are
@@ -288,7 +305,7 @@ build() {
     if [[ "${extras_file_name##*/}" == "$extras_name.pmtiles" ]]; then
         generation="$(extras_generation)"
     fi
-    echo "offline-countries: cutting build $build from $planet_file, $extras, $trails_file and $elevation_file"
+    echo "offline-countries: cutting build $build from $planet_file, $extras, $trails_file, $elevation_file and $routing_file"
     prepare_tool "$tool" "${tool_flags[@]}"
     local arguments=(build --planet "$planet_file" --extras "$extras" --build "$build"
         --outlines "$outline_file" --regions "$region_file"
@@ -297,6 +314,7 @@ build() {
         --trails "$trails_file" --trails-name "$trails_name" --trails-margin-km "$trails_margin"
         --elevation "$elevation_file" --elevation-name "$elevation_name"
         --elevation-margin-km "$elevation_margin"
+        --routing "$routing_file" --routing-name "$routing_name" --routing-margin-km "$routing_margin"
         --server "https://tiles.openhikes.app/$basemap")
     [[ -z "$only" ]] || arguments+=(--only "$only")
     [[ -z "$generation" ]] || arguments+=(--extras-generation "$generation")
@@ -306,6 +324,10 @@ build() {
 
 upload() {
     [[ $# -ge 1 ]] || usage
+    # How often a HEAD is asked again when it times out or R2 answers a
+    # server error: under `pipefail` one that fails ends the whole upload,
+    # which a single timeout did 36 areas into a resumed run of 381.
+    local head_retries=(--retry 4 --retry-delay "${OPENHIKES_R2_RETRY_SECONDS:-2}")
     local dir="$1" dry_run=false
     shift
     [[ "${1:-}" != "--dry-run" ]] || dry_run=true
@@ -321,9 +343,9 @@ upload() {
         name="$(basename "$path")"
         if [[ ! -f "$dir/$name" ]]; then
             # A file of the build that is up already, beside one this cut
-            # adds to it (`trails`, `elevation`): the manifest goes on
+            # adds to it (`trails`, `elevation`, `routing`): the manifest goes on
             # promising it, so it has to be the bucket's, byte for byte.
-            head="$(r2_curl -I "$base/$path" | tr -d '\r')"
+            head="$(r2_curl "${head_retries[@]}" -I "$base/$path" | tr -d '\r')"
             status="$(printf '%s\n' "$head" | head -n 1 | awk '{print $2}')"
             [[ "$status" == 200 ]] || die "the manifest lists $name, which is neither in $dir nor in the bucket"
             remote_size="$(printf '%s\n' "$head" | awk 'tolower($1) == "content-length:" {print $2}')"
@@ -337,7 +359,7 @@ upload() {
         [[ "$local_size" == "$bytes" ]] || die "$name is $local_size bytes, and the manifest says $bytes"
         [[ "$(shasum -a 256 "$dir/$name" | cut -d ' ' -f 1)" == "$sha256" ]] \
             || die "$name is not the file the manifest describes"
-        head="$(r2_curl -I "$base/$path" | tr -d '\r')"
+        head="$(r2_curl "${head_retries[@]}" -I "$base/$path" | tr -d '\r')"
         status="$(printf '%s\n' "$head" | head -n 1 | awk '{print $2}')"
         case "$status" in
             404) ;;
@@ -380,7 +402,7 @@ upload() {
         if [[ "$status" == 412 ]]; then
             # Taken since the HEAD above: by an attempt of ours that landed
             # after all, if the digest beside it is this file's.
-            remote_sha256="$(r2_curl -I "$base/$path" | tr -d '\r' \
+            remote_sha256="$(r2_curl "${head_retries[@]}" -I "$base/$path" | tr -d '\r' \
                 | awk 'tolower($1) == "x-amz-meta-sha256:" {print $2}')"
             [[ "$remote_sha256" == "$sha256" ]] || die "$path reached the bucket from another upload first"
             status=200
@@ -419,7 +441,7 @@ source_identity() {
 # `publish`: build and upload a batch at a time, as Usage says.
 publish() {
     local only="" batch_size=20 planet_file="" extras_file="" margin=3 trails_file="" trails_margin=50
-    local elevation_file="" elevation_margin=5
+    local elevation_file="" elevation_margin=5 routing_file="" routing_margin=5
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --only) only="$2"; shift 2 ;;
@@ -431,18 +453,21 @@ publish() {
             --trails-margin-km) trails_margin="$2"; shift 2 ;;
             --elevation) elevation_file="$2"; shift 2 ;;
             --elevation-margin-km) elevation_margin="$2"; shift 2 ;;
+            --routing) routing_file="$2"; shift 2 ;;
+            --routing-margin-km) routing_margin="$2"; shift 2 ;;
             *) usage ;;
         esac
     done
     [[ "$batch_size" =~ ^[1-9][0-9]*$ ]] || usage
-    local basemap extras trails elevation work
+    local basemap extras trails elevation routing work
     basemap="$(archive_name basemaps)"
     extras="$(archive_name extras)"
     trails="$(archive_name trails)"
     elevation="$(archive_name elevation)"
+    routing="$(archive_name routing)"
     work="$build_dir/publish-$basemap-$extras"
     # The areas listed done are one build, so every batch of it is cut from
-    # the same four files along the same margins and goes to the same
+    # the same five files along the same margins and goes to the same
     # bucket. The first run of a list writes down what it was given, and a
     # run given anything else is refused rather than mixed into the build.
     r2_load_keys
@@ -450,11 +475,13 @@ publish() {
     [[ -n "$extras_file" ]] || extras_file="$(archive_source "$extras")"
     [[ -n "$trails_file" ]] || trails_file="$(archive_source "$trails")"
     [[ -n "$elevation_file" ]] || elevation_file="$(archive_source "$elevation")"
+    [[ -n "$routing_file" ]] || routing_file="$(archive_source "$routing")"
     local settings
-    settings="$(printf 'planet %s\nextras %s\nmargin %s km\ntrails %s\ntrails margin %s km\nelevation %s\nelevation margin %s km\nbucket %s/%s' \
+    settings="$(printf 'planet %s\nextras %s\nmargin %s km\ntrails %s\ntrails margin %s km\nelevation %s\nelevation margin %s km\nrouting %s\nrouting margin %s km\nbucket %s/%s' \
         "$(source_identity "$planet_file")" "$(source_identity "$extras_file")" "$margin" \
         "$(source_identity "$trails_file")" "$trails_margin" \
         "$(source_identity "$elevation_file")" "$elevation_margin" \
+        "$(source_identity "$routing_file")" "$routing_margin" \
         "$R2_ACCOUNT_ID" "$R2_BUCKET")"
     mkdir -p "$work"
     touch "$work/done.txt"
@@ -484,7 +511,8 @@ $(cat "$work/settings.txt" 2>/dev/null || echo "(none recorded)")"
         build --only "$(IFS=,; echo "${batch[*]}")" --out "$work/batch" \
             --planet "$planet_file" --extras "$extras_file" --margin-km "$margin" \
             --trails "$trails_file" --trails-margin-km "$trails_margin" \
-            --elevation "$elevation_file" --elevation-margin-km "$elevation_margin"
+            --elevation "$elevation_file" --elevation-margin-km "$elevation_margin" \
+            --routing "$routing_file" --routing-margin-km "$routing_margin"
         upload "$work/batch"
         printf '%s\n' "${batch[@]}" >> "$work/done.txt"
         rm -rf "$work/batch"
@@ -521,8 +549,9 @@ prune() {
     # one, of an area not listed at all, or of a name no build gives is kept.
     # A file's area and build are read off its name,
     # `countries/<area>[-detail][-extras]-<build>.pmtiles`,
-    # `countries/<area>-trails-<build>.pmtiles` or
-    # `countries/<area>-elevation-<build>.pmtiles`.
+    # `countries/<area>-trails-<build>.pmtiles`,
+    # `countries/<area>-elevation-<build>.pmtiles` or
+    # `countries/<area>-routing-<build>.pmtiles`.
     local verdicts
     verdicts="$({ awk '{ print "listed\t" $0 }' <<< "$listed"; awk '{ print "object\t" $0 }' <<< "$objects"; } \
         | awk -F '\t' '
@@ -532,7 +561,7 @@ prune() {
             count = split(stem, parts, "-")
             if (count < 2 || parts[count] !~ /^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]$/) return 0
             build = parts[count--]
-            if (count > 1 && (parts[count] == "trails" || parts[count] == "elevation")) count--
+            if (count > 1 && (parts[count] == "trails" || parts[count] == "elevation" || parts[count] == "routing")) count--
             if (count > 1 && parts[count] == "extras") count--
             if (count > 1 && parts[count] == "detail") count--
             area = parts[1]
@@ -637,6 +666,42 @@ elevation() {
     echo "offline-countries: built into $out; Scripts/offline-countries.sh upload $out puts them up"
 }
 
+# `routing`: the trail graph of the areas the server lists, for the builds it
+# lists them at, as Usage says.
+routing() {
+    local out="$repository_root/.build/offline-countries/routing" only="" routing_file="" routing_margin=5
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --out) out="$2"; shift 2 ;;
+            --only) only="$2"; shift 2 ;;
+            --routing) routing_file="$2"; shift 2 ;;
+            --routing-margin-km) routing_margin="$2"; shift 2 ;;
+            *) usage ;;
+        esac
+    done
+    r2_load_keys
+    prepare_tool "$tool" "${tool_flags[@]}"
+    local routing_name status manifest="$build_dir/.server-manifest.json"
+    routing_name="$(archive_name routing)"
+    [[ -n "$routing_file" ]] || routing_file="$(archive_source "$routing_name")"
+    mkdir -p "$build_dir"
+    status="$(r2_curl -o "$manifest" -w "%{http_code}" "$(r2_url countries/manifest.json)")"
+    [[ "$status" == 200 ]] || die "R2 answered $status for countries/manifest.json"
+    echo "offline-countries: cutting the trail graph of the listed areas from $routing_file"
+    # The outlines the map was cut along, which the file is cut along too.
+    local outline_file region_file
+    outline_file="$(natural_earth_file "$outlines_url" "$outlines_sha256")"
+    region_file="$(natural_earth_file "$regions_url" "$regions_sha256")"
+    local arguments=(routing --manifest "$manifest" --routing "$routing_file"
+        --routing-name "$routing_name" --routing-margin-km "$routing_margin"
+        --out "$out" --server "https://tiles.openhikes.app"
+        --countries "$repository_root/Scripts/lib/offline-countries.json"
+        --outlines "$outline_file" --regions "$region_file")
+    [[ -z "$only" ]] || arguments+=(--only "$only")
+    "$tool" "${arguments[@]}"
+    echo "offline-countries: built into $out; Scripts/offline-countries.sh upload $out puts them up"
+}
+
 areas() {
     prepare_tool "$tool" "${tool_flags[@]}"
     "$tool" areas --countries "$repository_root/Scripts/lib/offline-countries.json" \
@@ -652,6 +717,7 @@ case "$command" in
     build) build "$@" ;;
     trails) trails "$@" ;;
     elevation) elevation "$@" ;;
+    routing) routing "$@" ;;
     areas) areas ;;
     upload) upload "$@" ;;
     prune) prune "$@" ;;

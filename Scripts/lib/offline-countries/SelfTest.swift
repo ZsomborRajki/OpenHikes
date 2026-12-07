@@ -83,9 +83,11 @@ extension Tool {
         let squares = try await checkTrails(in: directory)
         checkEdges()
         let heights = try await checkElevationCut(in: directory)
+        let regions = try await checkRoutingCut(in: directory)
+        checkRoutingCover()
         print("""
         offline-countries: selftest passed (\(wanted.count) tiles cut, \(tiles.count) in the world, \
-        \(squares) squares, \(heights) squares of heights)
+        \(squares) squares, \(heights) squares of heights, \(regions) regions of the trail graph)
         """)
     }
 
@@ -274,6 +276,117 @@ extension Tool {
             count += covered.count
         }
         return count
+    }
+
+    /// The trail graph: a made-up routing archive with ways in two regions
+    /// round Ljubljana and one in Brazil, cut along a square of Slovenia
+    /// with a margin. Every region within it is read back, the two with
+    /// their ways and the rest empty, and neither Brazil's nor one past the
+    /// margin is there.
+    static func checkRoutingCut(in directory: URL) async throws -> Int {
+        func region(_ latitude: Double, _ longitude: Double) -> TrailGraphSquare {
+            let size = 1 << RoutingRegions.zoom
+            let radians = latitude * .pi / 180
+            return TrailGraphSquare(
+                x: Int(((longitude + 180) / 360 * Double(size)).rounded(.down)),
+                y: Int(((1 - log(tan(radians) + 1 / cos(radians)) / .pi) / 2 * Double(size)).rounded(.down))
+            )
+        }
+        func way(_ id: Int64) -> TrailGraphSquareFile {
+            TrailGraphSquareFile(ways: [
+                TrailGraphSquareFile.Way(id: id, highway: "path", tags: [.name: "Pot \(id)"], nodes: [
+                    TrailGraphSquareFile.Node(id: id * 10, latitude: 46_050_000, longitude: 14_500_000),
+                    TrailGraphSquareFile.Node(id: id * 10 + 1, latitude: 46_051_000, longitude: 14_501_000),
+                ]),
+            ])
+        }
+        let ljubljana = region(46.05, 14.5)
+        let kamnik = region(46.22, 14.6)
+        let rio = region(-22.9, -43.2)
+        let walked = [ljubljana: way(1), kamnik: way(2), rio: way(3)]
+        var tiles: [(id: UInt64, bytes: [UInt8])] = []
+        for (square, file) in walked {
+            guard let tile = SquareArchive.routing.tile(named: RoutingGraphArchive.squareName(for: square)) else {
+                fail("region \(square) is no tile")
+            }
+            tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), Array(file.encoded())))
+        }
+        tiles.sort { $0.id < $1.id }
+        var data: [UInt8] = []
+        var entries: [PMTilesEntry] = []
+        for tile in tiles {
+            entries.append(PMTilesEntry(tileID: tile.id, offset: UInt64(data.count), length: UInt64(tile.bytes.count), runLength: 1))
+            data += tile.bytes
+        }
+        var header = PMTilesHeader()
+        header.minimumZoom = UInt8(SquareArchive.routing.zoom)
+        header.maximumZoom = UInt8(SquareArchive.routing.zoom)
+        let world = directory.appending(path: "routing-20261201-11.pmtiles")
+        let prefix = PMTilesLayout.prefix(header: header, entries: entries, metadata: Array("{}".utf8),
+                                          tileDataLength: UInt64(data.count))
+        try Data(prefix + data).write(to: world)
+
+        let margin = 5.0
+        let source = RoutingSource(
+            extractor: try await Extractor(source: FileSource(url: world)),
+            name: "routing-20261201-11",
+            marginKilometers: margin,
+            metadata: Array("{}".utf8)
+        )
+        let slovenia: Ring = [(14.3, 45.9), (14.8, 45.9), (14.8, 46.3), (14.3, 46.3), (14.3, 45.9)]
+        let file = try await cutRouting(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
+        guard file.role == .routing, file.path == "countries/SI-routing-20261201.pmtiles", file.hasSafeName,
+              file.minimumZoom == SquareArchive.routing.zoom, file.maximumZoom == SquareArchive.routing.zoom
+        else { fail("the trail graph is listed as \(file)") }
+        let archive = try PMTilesArchive(contentsOf: directory.appending(path: file.fileName))
+        let covered = RoutingRegions.regions(rings: [slovenia], marginKilometers: margin)
+        guard covered.count == Int(archive.header.addressedTiles) else { fail("the trail graph addresses other regions") }
+        func read(_ square: TrailGraphSquare) throws -> TrailGraphSquareFile? {
+            guard let tile = SquareArchive.routing.tile(named: RoutingGraphArchive.squareName(for: square)),
+                  let bytes = try archive.tile(z: tile.zoom, x: tile.x, y: tile.y)
+            else { return nil }
+            return try TrailGraphSquareFile(decoding: bytes)
+        }
+        for square in covered {
+            let expected = walked[square] ?? TrailGraphSquareFile(ways: [])
+            guard try read(square) == expected else { fail("the trail graph reads wrong at \(square)") }
+        }
+        guard Set(covered).isSuperset(of: [ljubljana, kamnik]) else { fail("the trail graph of Slovenia leaves out its ways") }
+        // Every corner of the outline, a margin out each way, is held; and
+        // 14.3°E less the margin, and a region and a half further, is not.
+        let reach = margin / (110 * cos(46.3 * Double.pi / 180))
+        for (longitude, latitude) in [(14.3 - reach, 45.9 - 0.045), (14.8 + reach, 46.3 + 0.045)]
+            where try read(region(latitude, longitude)) == nil {
+            fail("the trail graph leaves out \(region(latitude, longitude)), inside the margin")
+        }
+        let beyond = region(46.1, 14.3 - reach - 0.14)
+        for outside in [rio, beyond] where try read(outside) != nil {
+            fail("the trail graph holds \(outside), outside the margin")
+        }
+        return covered.count
+    }
+
+    /// The regions go on round the antimeridian, and take in every region
+    /// an edge crosses: a sliver along 80°N with no margin round it covers
+    /// the regions between its ends.
+    static func checkRoutingCover() {
+        let size = 1 << RoutingRegions.zoom
+        let fiji = RoutingRegions.regions(rings: [[(179.9, -17.0), (179.99, -17.0), (179.99, -16.8), (179.9, -17.0)]],
+                                          marginKilometers: 5)
+        guard fiji.contains(where: { $0.x == 0 }), fiji.contains(where: { $0.x == size - 1 }) else {
+            fail("the trail graph's margin does not go round the antimeridian")
+        }
+        let sliver: Ring = [(10.0, 80.01), (12.0, 80.02), (10.0, 80.015)]
+        let covered = Set(RoutingRegions.regions(rings: [sliver], marginKilometers: 0))
+        for longitude in stride(from: 10.0, through: 12.0, by: 0.02) {
+            let latitude = 80.01 + (longitude - 10) * 0.005
+            let radians = latitude * .pi / 180
+            let square = TrailGraphSquare(
+                x: Int(((longitude + 180) / 360 * Double(size)).rounded(.down)),
+                y: Int(((1 - log(tan(radians) + 1 / cos(radians)) / .pi) / 2 * Double(size)).rounded(.down))
+            )
+            guard covered.contains(square) else { fail("the trail graph leaves out \(square), which an edge crosses") }
+        }
     }
 
     /// What is cut: a split country as its regions, a region filed under it

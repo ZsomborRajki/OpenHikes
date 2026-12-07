@@ -31,7 +31,10 @@
 //
 //  One kind of file still comes unasked: what every download takes, where a
 //  build already listed gained it after an area was down, as the day hikes'
-//  squares were (``bringGainedFiles()``). It is no switch's, and megabytes.
+//  squares and the trail graph's regions were (``bringGainedFiles()``). It
+//  is no switch's: megabytes for the day hikes, and for the trail graph up
+//  to a quarter of the map in a dense country, which the owner chose to
+//  bring all the same.
 //
 //  A download is `.speculative`, as a bulk tile download is: it waits for
 //  Wi-Fi, and it is refused outright in Low Power Mode or while the device is
@@ -142,6 +145,12 @@ final class OfflineCountries {
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let networkDecision: () -> TileNetworkDecision
     @ObservationIgnored private let archivesDidChange: () -> Void
+    /// Told after the map whenever the archives are opened anew, for what
+    /// reads the downloads other than the map: a walk's junction warnings,
+    /// which read the trail graph again where they could not
+    /// (`JunctionGuide.downloadsDidChange()`). Set by the composition root,
+    /// which builds the guide after this.
+    @ObservationIgnored var downloadsDidOpen: () -> Void = { /* nothing else reads them */ }
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let freeSpace: () -> Int64?
     /// Whether a staged file is the file the manifest names, to the byte —
@@ -213,9 +222,10 @@ final class OfflineCountries {
     var isAvailable: Bool { server != nil && holdings != .unreadable }
 
     /// Brings to every area down, and not coming down, the files its build
-    /// has gained on the list that every download takes: its day hikes,
-    /// where it came down before its build listed them. Never what a switch
-    /// decides, which only the hiker's tap brings (``extend(_:)``). An area
+    /// has gained on the list that every download takes: its day hikes and
+    /// its trail graph, where it came down before its build listed them.
+    /// Never what a switch decides, which only the hiker's tap brings
+    /// (``extend(_:)``). An area
     /// the server has a newer build of is left for its update: the server
     /// deletes a build it has moved past, and asking for that build's files
     /// failed at every launch. So is one with a file that would not open,
@@ -670,6 +680,7 @@ extension OfflineCountries {
             unopenable = opened.unopenable
             archives.replace(with: opened.countries)
             archivesDidChange()
+            downloadsDidOpen()
         }
     }
 
@@ -731,7 +742,10 @@ extension OfflineCountries {
         if generation == archiveGeneration {
             unopenable = opened.unopenable
             archives.replace(with: opened.countries)
-            if !records.isEmpty { archivesDidChange() }
+            if !records.isEmpty {
+                archivesDidChange()
+                downloadsDidOpen()
+            }
         }
         await resumePending(waiting)
         recovering = []

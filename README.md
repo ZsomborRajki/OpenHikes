@@ -8,7 +8,7 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 
 ## Features
 
-- **Offline maps of any country**, free and with no account: download a whole country for the OpenHikes map, or a state, province or region of the United States, Canada and Russia. It comes down over Wi-Fi, stays on the device and is drawn from there, so every path and summit is on the map with no signal, and *Community* still finds its waymarked trails. *Extra Detail* adds buildings and small places such as water taps, and *Elevation Data* gives the trails there their elevation profile.
+- **Offline maps of any country**, free and with no account: download a whole country for the OpenHikes map, or a state, province or region of the United States, Canada and Russia. It comes down over Wi-Fi, stays on the device and is drawn from there, so every path and summit is on the map with no signal, *Community* still finds its waymarked trails, and junction warnings, recording and the trail maker have the trail network there too. *Extra Detail* adds buildings and small places such as water taps, and *Elevation Data* gives the trails there their elevation profile.
 - **Recording** in the background, with crash recovery and barometric elevation. Pause and resume by hand, or let Auto-Pause do it when you stop somewhere. The track is matched to OpenStreetMap's paths and saved when you stop; any section the matcher moved can be checked afterwards.
 - **GPX import and export**: open files from Files, AirDrop or any share sheet, one hike per track, and share any hike back as GPX, with its places as waypoints.
 - **Links to a hike**: share a link that opens the hike at openhikes.app, for anybody without the app or at a computer, and stop it whenever you like.

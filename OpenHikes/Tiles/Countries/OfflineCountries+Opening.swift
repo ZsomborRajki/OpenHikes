@@ -50,7 +50,8 @@ extension OfflineCountries {
                 detail: opened[.detail],
                 detailExtras: opened[.detailExtras],
                 trails: opened[.trails],
-                elevation: opened[.elevation]
+                elevation: opened[.elevation],
+                routing: opened[.routing]
             ))
         }
         return opening

@@ -71,6 +71,11 @@ nonisolated protocol TrailGraphProviding: Sendable {
     func hasCompleteCachedGraph(
         covering coordinates: [CLLocationCoordinate2D]
     ) async -> Bool
+    /// The graph of the region `coordinate` is in where a downloaded area
+    /// holds it, read off the device and asking nothing of the network, or
+    /// `nil` where none does. What ``assembledGraph(covering:)`` reads a
+    /// route's regions from past ``maximumPrefetchRegions``.
+    func downloadedGraph(around coordinate: CLLocationCoordinate2D) async -> TrailGraph?
 }
 
 nonisolated extension TrailGraphProviding {
@@ -80,6 +85,16 @@ nonisolated extension TrailGraphProviding {
     /// round-the-world track from turning into an unbounded run of Overpass
     /// requests.
     static var maximumPrefetchRegions: Int { 24 }
+
+    /// Highest number of distinct regions one route's graph is assembled
+    /// from: the first ``maximumPrefetchRegions`` from wherever they come,
+    /// and the rest only where a download holds them, which costs no
+    /// request: ten times as many, long enough for a long-distance trail,
+    /// and bounded because every region read is held in memory at once.
+    static var maximumAssembledRegions: Int { maximumPrefetchRegions * 10 }
+
+    /// None: a provider with no downloads to read. One that has them says so.
+    func downloadedGraph(around _: CLLocationCoordinate2D) -> TrailGraph? { nil }
 
     /// Downloads whatever the route crosses that isn't cached yet, then
     /// returns the merged graph.
@@ -111,11 +126,11 @@ nonisolated extension TrailGraphProviding {
         covering coordinates: [CLLocationCoordinate2D]
     ) async throws -> AssembledTrailGraph {
         var firstFailure: (any Error)?
-        let requested = firstCoordinatePerRegion(
+        let regions = firstCoordinatePerRegion(
             in: coordinates,
-            limit: Self.maximumPrefetchRegions
+            limit: Self.maximumAssembledRegions
         )
-        for coordinate in requested {
+        for coordinate in regions.prefix(Self.maximumPrefetchRegions) {
             do {
                 try await prefetch(around: coordinate)
             } catch {
@@ -123,7 +138,15 @@ nonisolated extension TrailGraphProviding {
             }
         }
 
-        let graph = try await cachedGraph(covering: coordinates)
+        var graph = try await cachedGraph(covering: coordinates)
+        // Past the network's budget, a region a download holds is read off
+        // the device and merged here rather than kept, so a long route does
+        // not push the regions kept for a recording out of the cache.
+        for coordinate in regions.dropFirst(Self.maximumPrefetchRegions) {
+            try Task.checkCancellation()
+            guard let downloaded = await downloadedGraph(around: coordinate) else { continue }
+            graph = graph?.merging(downloaded) ?? downloaded
+        }
         return AssembledTrailGraph(graph: graph, failure: firstFailure)
     }
 
@@ -319,6 +342,11 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
             longitude: coordinate.longitude
         ) else { return nil }
         return Self.regionKey(for: coordinate)
+    }
+
+    func downloadedGraph(around coordinate: CLLocationCoordinate2D) async -> TrailGraph? {
+        guard let squares, let key = region(containing: coordinate) else { return nil }
+        return await squares.downloadedGraph(for: key)
     }
 
     func prefetch(around coordinate: CLLocationCoordinate2D) async throws {
@@ -579,7 +607,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         allowExpired: Bool
     ) throws -> CachedGraph? {
         if let cached = memory[key] {
-            guard allowExpired || isCurrent(cached) else { return nil }
+            guard allowExpired || isCurrent(cached, for: key) else { return nil }
             touch(key)
             return cached
         }
@@ -591,7 +619,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                 CachedGraph.self,
                 from: Data(contentsOf: url)
             )
-            guard allowExpired || isCurrent(cached) else { return nil }
+            guard allowExpired || isCurrent(cached, for: key) else { return nil }
             remember(cached, for: key)
             return cached
         } catch {
@@ -620,9 +648,15 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         memory.move(keys: CollectionOfOne(key), to: memory.count)
     }
 
-    private func isCurrent(_ cached: CachedGraph) -> Bool {
+    /// Whether `cached` is `key`'s graph as it stands: of this format,
+    /// younger than ``OverpassCache/lifetime``, and read since any download
+    /// that holds the region came onto the device. One read before is read
+    /// again out of the download, and stands meanwhile as an expired copy
+    /// does (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``).
+    private func isCurrent(_ cached: CachedGraph, for key: TrailGraphRegion) -> Bool {
         cached.format == Self.cacheFormat
             && clock().timeIntervalSince(cached.fetchedAt) <= OverpassCache.lifetime
+            && squares?.downloadSupersedes(key, readAt: cached.fetchedAt) != true
     }
 
     private func write(
