@@ -6537,6 +6537,22 @@ if expect_status 0 \
     fi
 fi
 
+# A connection that closes after R2's `100 Continue` leaves curl a status of
+# 100 and no answer, which cut the trail graph's upload short at its 337th
+# file: asked again, as a failed connection is.
+OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_RETRY_SECONDS=0 STUB_CURL_PUTS="100 200" \
+    run_script "offline-countries upload asks R2 again after a connection closed on 100 Continue" \
+    "$offline_countries" upload "$countries_work/out"
+if expect_status 0 \
+    && expect_contains "$output" "uploaded countries/SI-20261117.pmtiles" "the output" \
+    && expect_contains "$output" "wrote countries/manifest.json" "the output"; then
+    if [[ "$(grep -c -- "-T $countries_work/out/SI-20261117.pmtiles" <<< "$calls")" != 2 ]]; then
+        fail "the archive was not sent twice" "$calls"
+    else
+        pass
+    fi
+fi
+
 OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_RETRY_SECONDS=0 STUB_CURL_PUTS="500 412 200" \
     STUB_CURL_HEADERS_THEN="HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
     run_script "offline-countries upload takes a retry's 412 as its own attempt landing when the digest is this file's" \

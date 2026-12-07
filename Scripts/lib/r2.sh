@@ -66,7 +66,10 @@ r2_put() {
     for attempt in 1 2 3 4; do
         status="$(r2_curl -o /dev/null -w "%{http_code}" "$@")"
         case "$status" in
-            5??|000) sleep $(( attempt * ${OPENHIKES_R2_RETRY_SECONDS:-2} )) ;;
+            # 000 is no answer at all, and 100 a connection that closed
+            # after R2's `100 Continue` and before its answer: a network's
+            # failures, asked again as a busy R2's are.
+            5??|000|100) sleep $(( attempt * ${OPENHIKES_R2_RETRY_SECONDS:-2} )) ;;
             *) break ;;
         esac
     done
