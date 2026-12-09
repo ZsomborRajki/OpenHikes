@@ -472,6 +472,20 @@ final class WeatherManager {
         return resolvedPlace.place
     }
 
+    /// What ``resolvePlace()`` would be asked about now, for the detail sheet
+    /// to key its lookup on — see ``WeatherPlaceQuestion``. `nil` where there
+    /// is nothing to ask: no subject, or the hiker's own.
+    ///
+    /// The reading's source from ``cache``, and never ``readingSource(of:)``'s
+    /// fallback to the badge's subject, whose trail follows the hiker before
+    /// a reading does: keyed on that, every step before the first reading
+    /// lands would be a geocode.
+    var placeQuestion: WeatherPlaceQuestion? {
+        guard let subject = state.subject else { return nil }
+        if case .me = subject { return nil }
+        return WeatherPlaceQuestion(subjectKey: subject.key, readingSource: cache[subject.key]?.subject)
+    }
+
     /// The subject `subject`'s reading was requested for — ``cache``'s rather
     /// than the badge's — which is where that reading's days begin at
     /// midnight.
@@ -523,19 +537,21 @@ final class WeatherManager {
     /// Looks up the city the current subject's forecast is for, and its time
     /// zone, if it is the kind of subject that borrows them.
     ///
-    /// **Called when the detail sheet opens, not when the subject changes.**
-    /// Only the sheet draws the name, and a hiker who selects six trails
-    /// looking for the right one should not spend six geocodes on titles
-    /// nobody asked to see — the same bargain
-    /// ``CommunityNearbyScope/publishedOnly`` strikes for Overpass.
+    /// **Called by the detail sheet while it is open, not when the subject
+    /// changes.** Only the sheet draws the name, and a hiker who selects six
+    /// trails looking for the right one should not spend six geocodes on
+    /// titles nobody asked to see — the same bargain
+    /// ``CommunityNearbyScope/publishedOnly`` strikes for Overpass. The sheet
+    /// calls this as it opens, and again whenever ``placeQuestion`` moves
+    /// under it — see ``WeatherPlaceQuestion``.
     ///
     /// Idempotent and cheap on the second call: a cached city is published
     /// without a round trip, so reopening the sheet costs nothing. The
     /// exception is a trail whose reading has since been fetched somewhere
     /// else, because its focus follows the hiker — see ``places``. That one is
-    /// asked about again, and a sheet left open across the fetch draws the
-    /// hike's name and the reader's zone until it is: for a trail that follows
-    /// the hiker, the zone they are standing in.
+    /// asked about again, as its reading lands under an open sheet, which
+    /// draws the hike's name and the reader's zone until the answer does: for
+    /// a trail that follows the hiker, the zone they are standing in.
     func resolvePlace() async {
         guard let subject = state.subject else { return }
         // ``WeatherSubject/me`` is *here*, which the sheet says by saying
