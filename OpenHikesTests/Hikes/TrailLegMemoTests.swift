@@ -116,7 +116,7 @@ struct TrailLegMemoTests {
     /// travel mode, so an unbounded one grows with every leg ever asked.
     @Test("a router's answers are bounded the same way, oldest first")
     func theAnswerCacheIsBounded() {
-        var cache = TrailLegAnswerCache()
+        var cache = TrailLegAnswerCache<TrailLegRoute>()
         let first = Self.ends(47.0)
         cache.store(.straight(along: first, .snapped), for: first)
         cache.store(.straight(along: first, .unmapped(.noPathBetween)), for: first)

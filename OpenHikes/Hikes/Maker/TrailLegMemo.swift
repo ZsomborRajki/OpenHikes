@@ -111,19 +111,28 @@ nonisolated struct TrailLegMemo: Equatable, Sendable {
 /// ``TrailLegMemo/capacity``, for the reason the memo gives; losing one costs
 /// a question, which for the trail graph is usually answered from the tiles
 /// on disk.
-nonisolated struct TrailLegAnswerCache: Sendable {
+///
+/// Generic over what an answer is kept as: a ``TrailLegRoute`` for Apple's
+/// directions, and for the trail graph the route with the ground it was
+/// worked out over, which a download can change (``OverpassTrailLegRouter``).
+nonisolated struct TrailLegAnswerCache<Answer: Sendable>: Sendable {
     /// In the order each pair of ends was first answered.
-    private var answers: OrderedDictionary<TrailLegEnds, TrailLegRoute> = [:]
+    private var answers: OrderedDictionary<TrailLegEnds, Answer> = [:]
 
     var count: Int { answers.count }
 
-    subscript(ends: TrailLegEnds) -> TrailLegRoute? { answers[ends] }
+    subscript(ends: TrailLegEnds) -> Answer? { answers[ends] }
 
-    /// Keeps `route` as the answer for `ends`. Only a settled answer belongs
-    /// here — a refusal is never cached, so *Try Again* can ask again.
-    mutating func store(_ route: TrailLegRoute, for ends: TrailLegEnds) {
-        answers.updateValue(route, forKey: ends)
+    /// Keeps `answer` for `ends`. Only a settled answer belongs here — a
+    /// refusal is never cached, so *Try Again* can ask again.
+    mutating func store(_ answer: Answer, for ends: TrailLegEnds) {
+        answers.updateValue(answer, forKey: ends)
         answers.evictOldest(beyond: TrailLegMemo.capacity)
+    }
+
+    /// Drops the answer for `ends`: one about ground that has changed since.
+    mutating func forget(_ ends: TrailLegEnds) {
+        answers.removeValue(forKey: ends)
     }
 }
 

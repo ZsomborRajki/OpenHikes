@@ -76,6 +76,14 @@ nonisolated protocol TrailGraphProviding: Sendable {
     /// `nil` where none does. What ``assembledGraph(covering:)`` reads a
     /// route's regions from past ``maximumPrefetchRegions``.
     func downloadedGraph(around coordinate: CLLocationCoordinate2D) async -> TrailGraph?
+    /// When a download that holds `region` came onto this device, or `nil`
+    /// where none does: what a reader that keeps answers worked out over a
+    /// region compares, because an area coming down, going or replaced by
+    /// another build changes what the region reads as
+    /// (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``). Read from
+    /// the downloads' directories alone, so it may be asked on every answer —
+    /// see ``OverpassTrailLegRouter``.
+    func downloadArrival(of region: TrailGraphRegion) -> Date?
 }
 
 nonisolated extension TrailGraphProviding {
@@ -95,6 +103,9 @@ nonisolated extension TrailGraphProviding {
 
     /// None: a provider with no downloads to read. One that has them says so.
     func downloadedGraph(around _: CLLocationCoordinate2D) -> TrailGraph? { nil }
+
+    /// None, for the same provider.
+    func downloadArrival(of _: TrailGraphRegion) -> Date? { nil }
 
     /// Downloads whatever the route crosses that isn't cached yet, then
     /// returns the merged graph.
@@ -347,6 +358,10 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     func downloadedGraph(around coordinate: CLLocationCoordinate2D) async -> TrailGraph? {
         guard let squares, let key = region(containing: coordinate) else { return nil }
         return await squares.downloadedGraph(for: key)
+    }
+
+    nonisolated func downloadArrival(of region: TrailGraphRegion) -> Date? {
+        squares?.downloadArrival(of: region)
     }
 
     func prefetch(around coordinate: CLLocationCoordinate2D) async throws {

@@ -409,16 +409,23 @@ extension TrailGraphSquareLibrary {
     /// now answers for. Synchronous, for the provider to ask each time it
     /// reads a region it keeps; it reads the archives' directories alone.
     nonisolated func downloadSupersedes(_ region: TrailGraphRegion, readAt: Date) -> Bool {
+        downloadArrival(of: region).map { $0 > readAt } ?? false
+    }
+
+    /// When a download that holds `region` came onto this device, or `nil`
+    /// where none does: what ``downloadSupersedes(_:readAt:)`` dates a kept
+    /// copy against, and what a reader keeping answers worked out over the
+    /// region compares instead (``OverpassTrailLegRouter``).
+    nonisolated func downloadArrival(of region: TrailGraphRegion) -> Date? {
         guard let downloads,
               let square = TrailGraphSquareGrid.square(
                   forRegionX: region.x,
                   y: region.y,
                   zoom: region.zoom,
                   squareZoom: layout.squareZoom
-              ),
-              let arrival = downloads.trailGraphSquareArrival(named: layout.name(square))
-        else { return false }
-        return arrival > readAt
+              )
+        else { return nil }
+        return downloads.trailGraphSquareArrival(named: layout.name(square))
     }
 
     /// The ways of `region` where a download holds it, read off the device
