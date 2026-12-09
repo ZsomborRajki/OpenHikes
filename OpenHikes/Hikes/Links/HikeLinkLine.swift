@@ -20,9 +20,33 @@
 //    where the reader starts a new stretch, as the GPX export starts a new
 //    `<trkseg>`.
 //
+//  ## Thinned to fit, never across a pause
+//
+//  A document over its budget sends fewer points (``thinned(_:toAtMost:)``),
+//  and the reader draws what is left as the line cut at its breaks: a piece
+//  of two points or more as a line, one of a single point as nothing. So the
+//  line is thinned by its pieces (``TrailRuns/pieces``), the walked runs and
+//  the lone fixes between two pauses. Every piece keeps its first and last
+//  point, which keeps a point either side of every break and every run a
+//  line, and the stride (`decimatedIndices(count:maxPoints:keeping:)`, the
+//  widget's and the watch's) spends the rest of the budget on the points
+//  between. A stride over the whole line kept one point of a run shorter
+//  than the stride, or none, and carried its pause onto the next point kept:
+//  a walk of short runs could reach the reader with no walked leg left
+//  (#1989).
+//
+//  Where the ends of every piece come to more than the budget, whole pieces
+//  give way by how far was walked along each, the least first and equal
+//  lengths in route order: a lone fix, which draws nothing, before any run
+//  that covers ground. A run kept is drawn straight between its two ends. A piece that gave way is left out, and the
+//  pause before it opens the next point kept, so no two runs are ever joined
+//  across the stretch between them. The line's first and last points stay
+//  whatever gives way, because the reader puts its start and finish there.
+//
 
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 /// The line a link's document draws.
 nonisolated struct HikeLinkLine: Encodable, Equatable, Sendable {
@@ -72,24 +96,70 @@ nonisolated struct HikeLinkLine: Encodable, Equatable, Sendable {
 }
 
 nonisolated extension HikeLinkLine {
-    /// `route` with every `stride`th point kept, and the last.
-    ///
-    /// A pause on a point left out moves to the next point kept, so thinning
-    /// never joins two stretches the hiker walked apart.
-    static func thinned(_ route: [RouteCoordinate], keepingEvery stride: Int) -> [RouteCoordinate] {
-        guard stride > 1, route.count > 2 else { return route }
-        var kept: [RouteCoordinate] = []
-        kept.reserveCapacity(route.count / stride + 2)
-        var pendingPause = false
-        for (index, point) in route.enumerated() {
-            pendingPause = pendingPause || point.isPauseBoundary
-            guard index.isMultiple(of: stride) || index == route.count - 1 else { continue }
-            var keptPoint = point
-            if pendingPause, !kept.isEmpty { keptPoint.boundary = .paused }
-            kept.append(keptPoint)
-            pendingPause = false
+    /// `route` in at most `budget` points, and never fewer than two: both
+    /// ends of every piece and the stride between them, or, where those ends
+    /// are more than `budget`, the ends of the longest pieces that fit. See
+    /// this file's header.
+    static func thinned(_ route: [RouteCoordinate], toAtMost budget: Int) -> [RouteCoordinate] {
+        let maxPoints = max(2, budget)
+        guard route.count > maxPoints else { return route }
+        let pieces = route.trailRuns.pieces
+        let ends = Set(pieces.flatMap { [$0.lowerBound, $0.upperBound - 1] })
+        // Two points left for the stride at least, which then keeps exactly
+        // `maxPoints`: asked for fewer, it would keep every point.
+        let kept = ends.count + 2 <= maxPoints
+            ? decimatedIndices(count: route.count, maxPoints: maxPoints, keeping: ends)
+            : endsOfLongest(pieces, of: route, toAtMost: maxPoints)
+        return points(of: route, at: kept)
+    }
+
+    /// The line's two ends, and both ends of each of `pieces` by how far was
+    /// walked along it, longest first and equal lengths in route order, until
+    /// the next would take more than `maxPoints`: it and every piece after it
+    /// give way. In ascending order.
+    private static func endsOfLongest(
+        _ pieces: [Range<Int>],
+        of route: [RouteCoordinate],
+        toAtMost maxPoints: Int
+    ) -> [Int] {
+        let lengths = pieces.map { piece in
+            let meters = zip(route[piece], route[piece].dropFirst()).reduce(0.0) { sum, leg in
+                sum + leg.1.legMeters(from: leg.0)
+            }
+            // A non-finite length would make the order below inconsistent.
+            return meters.isFinite ? meters : 0
         }
-        return kept
+        let ranked = pieces.indices.sorted { lengths[$0] != lengths[$1] ? lengths[$0] > lengths[$1] : $0 < $1 }
+        // Flags rather than a set: a set's difference walks the whole set,
+        // once a piece, and a line of forty thousand runs took seconds.
+        var isKept = [Bool](repeating: false, count: route.count)
+        isKept[0] = true
+        isKept[route.count - 1] = true
+        var keptCount = 2
+        for piece in ranked.lazy.map({ pieces[$0] }) {
+            let first = piece.lowerBound, last = piece.upperBound - 1
+            let added = (isKept[first] ? 0 : 1) + (isKept[last] || last == first ? 0 : 1)
+            guard keptCount + added <= maxPoints else { break }
+            isKept[first] = true
+            isKept[last] = true
+            keptCount += added
+        }
+        return isKept.indices.filter { isKept[$0] }
+    }
+
+    /// The points of `route` at `indices`, which ascend, each opening a new
+    /// stretch where a pause lies between it and the point kept before it:
+    /// a piece left out never joins the two either side of it.
+    private static func points(of route: [RouteCoordinate], at indices: [Int]) -> [RouteCoordinate] {
+        var previous: Int?
+        return indices.map { index in
+            var point = route[index]
+            if let previous, route[(previous + 1)...index].contains(where: \.isPauseBoundary) {
+                point.boundary = .paused
+            }
+            previous = index
+            return point
+        }
     }
 
     /// Each point's height in decimetres, its gaps filled, or none for a

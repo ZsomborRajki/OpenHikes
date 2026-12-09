@@ -4,15 +4,18 @@
 //
 //  The stride, around points a line must keep.
 //
-//  Three writers thin a line to a budget and must keep certain points
+//  Four writers thin a line to a budget and must keep certain points
 //  whatever the stride would have dropped: the widget's line keeps the ends
 //  of the pauses it can afford (``SharedTrailSnapshot/line(of:cutAt:maxPoints:pauseEndBudget:coordinate:)``),
 //  the watch's package the ends of the pauses that cross
 //  (``WatchTrailPackage/keptPoints(of:gapMeters:pointBudget:pauseBudget:)``),
-//  and the heights read from the elevation squares the ends of every pause
+//  the heights read from the elevation squares the ends of every pause
 //  while they come to half the request
-//  (`CuratedElevationRequest.sampleIndexes(of:limit:)` in the app). Which
-//  points must be kept is each writer's own policy and stays with it. What is left is the same arithmetic in all three, and lives here
+//  (`CuratedElevationRequest.sampleIndexes(of:limit:)` in the app), and a
+//  link's line the points either side of every pause, so each walked run
+//  stays a line (`HikeLinkLine.thinned(_:toAtMost:)` in the app). Which
+//  points must be kept is each writer's own policy and stays with it. What
+//  is left is the same arithmetic in all four, and lives here
 //  so it is written once (#1084): the kept points come out of the budget, and
 //  the stride, ``decimatedIndices(count:maxPoints:)``, is taken over the other
 //  points only, so none of its points is spent on one that is kept anyway. A

@@ -79,6 +79,21 @@ enum HikeLinkGolden {
         }
     }
 
+    /// The pieces a reader cuts a line of `count` points into at its
+    /// `breaks`, as `routePieceRanges` in the web's `src/lib/hikes/route.ts`
+    /// does: each break starts a new piece. The web draws a piece of two
+    /// points or more as a line, and one of a single point as nothing.
+    static func pieces(count: Int, breaks: [Int]) -> [Range<Int>] {
+        var pieces: [Range<Int>] = []
+        var opening = 0
+        for index in breaks where index > opening && index < count {
+            pieces.append(opening..<index)
+            opening = index
+        }
+        if count > opening { pieces.append(opening..<count) }
+        return pieces
+    }
+
     /// The whole numbers in an integer stream.
     static func integers(_ text: String) -> [Int] {
         var total = 0
