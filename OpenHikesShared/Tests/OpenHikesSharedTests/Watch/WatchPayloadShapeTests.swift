@@ -91,6 +91,11 @@ struct WatchPayloadShapeTests {
                 "junctionWarningsEnabled: bool",
                 "schemaVersion: number",
                 "sentAt: number",
+                "sentHikes[].date: number",
+                "sentHikes[].distanceMeters: number",
+                "sentHikes[].durationSeconds: number",
+                "sentHikes[].id: string",
+                "sentHikes[].name: string",
             ]
         )
     }
@@ -216,6 +221,7 @@ struct WatchPayloadShapeTests {
         case .libraryDigest: try WatchLink.message(Fixture.libraryDigest)
         case .trailRequest: try WatchLink.message(Fixture.trailRequest)
         case .trailPackage: try WatchLink.message(Fixture.trailPackage)
+        case .sentTrail: try WatchLink.message(sentTrail: Fixture.trailPackage)
         case .recordedWalk: try WatchLink.message(Fixture.recordedWalk)
         case .walkReceipt: try WatchLink.message(Fixture.walkReceipt)
         case .libraryRequest: try WatchLink.message(Fixture.libraryRequest)
@@ -275,7 +281,16 @@ struct WatchPayloadShapeTests {
             ],
             sentAt: stamp,
             autoPauseEnabled: false,
-            junctionWarningsEnabled: true
+            junctionWarningsEnabled: true,
+            sentHikes: [
+                SharedHikeSummary(
+                    id: hikeID,
+                    name: "Thumsee Loop",
+                    date: stamp,
+                    distanceMeters: 8420.5,
+                    durationSeconds: 9450.5
+                ),
+            ]
         )
 
         static let recordedWalk = WatchRecordedWalk(

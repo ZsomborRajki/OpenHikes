@@ -3,8 +3,9 @@
 //  OpenHikesWatch
 //
 //  Everything the watch keeps between launches: the hiker's list of trails,
-//  the trail it was last handed, any finished walks the phone has not
-//  confirmed yet, and the journal of a recording still in progress.
+//  the trail it was last handed, the trails the hiker sent it from the phone,
+//  any finished walks the phone has not confirmed yet, and the journal of a
+//  recording still in progress.
 //
 //  ## Why the watch stores anything at all
 //
@@ -102,6 +103,51 @@ struct WatchStore: Sendable {
 
     func save(_ package: WatchTrailPackage) {
         write(package, to: trailURL)
+    }
+
+    // MARK: The trails sent from the phone
+
+    /// One file a trail, named by its hike, in a folder of its own.
+    ///
+    /// Not a cache of every trail opened, which is what ``loadTrail()``
+    /// argues against: these are the trails the hiker sent, and the library
+    /// bounds them — the watch keeps one only while the library lists it
+    /// (`WatchSentTrailShelf`), and the phone lists at most
+    /// `WatchSentHikes.budget`. Read one at a time, when its trail is opened
+    /// or the library lets it go, so a launch reads none of them.
+    private var sentDirectory: URL { directory.appendingPathComponent("sent", isDirectory: true) }
+
+    private func sentURL(_ hikeID: UUID) -> URL {
+        sentDirectory.appendingPathComponent("\(hikeID.uuidString).json")
+    }
+
+    /// Which sent trails are on disk, from the file names alone.
+    func sentTrailIDs() -> [UUID] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: sentDirectory.path)) ?? []
+        return names.compactMap { name in
+            guard name.hasSuffix(".json") else { return nil }
+            return UUID(uuidString: String(name.dropLast(".json".count)))
+        }
+    }
+
+    /// The copy kept of a sent trail, or `nil` for none or one this build
+    /// cannot read.
+    func loadSentTrail(_ hikeID: UUID) -> WatchTrailPackage? {
+        read(from: sentURL(hikeID), WatchStoredFile.trailPackage(from:))
+    }
+
+    func saveSent(_ package: WatchTrailPackage) {
+        write(package, to: sentURL(package.hikeID))
+    }
+
+    func removeSentTrail(_ hikeID: UUID) {
+        do {
+            try FileManager.default.removeItem(at: sentURL(hikeID))
+        } catch {
+            Self.logger.error(
+                "A sent trail could not be removed: \(error.localizedDescription, privacy: .public)"
+            )
+        }
     }
 
     // MARK: The recording in progress

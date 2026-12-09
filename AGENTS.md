@@ -1894,6 +1894,11 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   than none. Everything else goes by `transferUserInfo`, because `sendMessage`
   fails out of range. `WatchLink` is the only encoder, with one function pair
   per `WatchMessageKind`.
+- **A trail sent from the phone's hike screen is kept on the watch while the
+  library lists it as sent** (`WatchSentHikes`, `WatchSentTrailShelf`). The
+  phone's list is the one authority and crosses whole on the library beside
+  the newest hikes; the trail crosses under its own kind, `sentTrail`, so the
+  watch never takes it for the answer a screen is waiting on.
 - **No transfer leaves before activation completes**, because
   `transferUserInfo` on a session that has not activated is a programmer
   error (`WatchLinkActivation` on the watch, `WatchSessionActivation` on the
