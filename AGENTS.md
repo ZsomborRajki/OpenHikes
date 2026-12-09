@@ -1126,6 +1126,11 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   (`DownloadedTrailGraphSquares`, `TrailGraphSquareLibrary`), and an area
   already down brings it at the next read of the list. A build already up
   gains it through `Scripts/offline-countries.sh routing`, then `upload`.
+- **A square is a download's where its own file holds it**, never where
+  the area's bounds reach: those are the map's, cut with a narrower margin
+  than the day hikes, the heights or the trail graph. What a download holds
+  and when it came read the same file
+  (`OfflineCountryArchives.trailGraphSquareArrival(named:)`).
 - **Cut on the server, read in place.** `Scripts/offline-countries.sh` cuts
   each area out of the archives the map draws; its header is the procedure.
   A build is named for the later of its archives' days. Its files go under
