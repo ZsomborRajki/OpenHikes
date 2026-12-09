@@ -92,6 +92,22 @@ struct WatchTrailPackagingJunctionTests {
         ))
     }
 
+    /// A GPX file with a point every few kilometres: the fork is in a region
+    /// the trail keeps no point in.
+    @Test("a fork between two of a sparse trail's points crosses")
+    func junctionBetweenPointsCrosses() async throws {
+        let route = JunctionFixture.line([JunctionFixture.inRegion(-1), JunctionFixture.inRegion(1)])
+        let hike = Fixture.hike(in: context, title: "Sparse Trail", route: route)
+
+        let package = try #require(await WatchTrailPackaging.package(
+            from: HikeRouteInput(hike: hike),
+            graph: GridTrailGraphProvider(graphs: [JunctionFixture.region(0): JunctionFixture.fork(inRegion: 0)])
+        ))
+
+        #expect(package.junctions.count == 1)
+        #expect(package.junctions.first?.towardsEnd == .keepRight)
+    }
+
     @Test("with no trail graph, the trail crosses without junctions")
     func noGraphNoJunctions() async throws {
         let hike = Fixture.hike(in: context, title: "Fork Trail", route: JunctionFixture.route)
