@@ -43,5 +43,8 @@ struct OfflineCountryDownloadKeyTests {
         let routing = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .routing)
         #expect(routing.fileName == "US-CO-routing-20261117.pmtiles")
         #expect(OfflineCountryDownloadKey(taskDescription: routing.taskDescription) == routing)
+        let places = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .places)
+        #expect(places.fileName == "US-CO-places-20261117.pmtiles")
+        #expect(OfflineCountryDownloadKey(taskDescription: places.taskDescription) == places)
     }
 }

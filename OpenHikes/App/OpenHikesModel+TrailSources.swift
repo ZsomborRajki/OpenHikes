@@ -88,6 +88,10 @@ extension OpenHikesModel {
     /// the maker's place search and its stops' ground alike, or `nil` for a
     /// launch in which neither may reach the tile server.
     ///
+    /// Read out of the downloaded areas first (``DownloadedPlaceSquares``),
+    /// so a place search over ground the hiker downloaded asks neither the
+    /// tile server nor Overpass, and answers with no signal.
+    ///
     /// One library, so the maker reads the server's manifest once, and a
     /// stop's name and *Search this area* never answer from two builds of the
     /// places archive while it moves, as ``makeTrailGraphProviders(retryDeadline:)`` keeps
@@ -104,7 +108,7 @@ extension OpenHikesModel {
             requestTimeout: TrailCellLibrary.requestTimeout,
             resourceTimeout: TrailCellLibrary.resourceTimeout
         )
-        return PlaceSquareLibrary(database: server)
+        return PlaceSquareLibrary(database: server, downloads: OfflineCountryArchives.shared)
     }
 
     /// What the app's own squares say about a stop in the maker: the place

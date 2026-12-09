@@ -17,9 +17,10 @@
 //
 //  An area's day hikes are here too, for the Community tab's search to read
 //  before it asks the tile server (``trailCells(named:)``), its heights, for
-//  a line with none (``elevationSquares(_:)``), and its trail graph, for a
+//  a line with none (``elevationSquares(_:)``), its trail graph, for a
 //  recording, a walk's junctions and the trail maker
-//  (``trailGraphSquare(named:)``).
+//  (``trailGraphSquare(named:)``), and its places, for a place search to
+//  read before the tile server and Overpass (``placeSquares(named:)``).
 //
 //  The cache files a drawn tile under the provider's key, which says nothing
 //  of the build it was drawn from, so a tile drawn before a country's build
@@ -57,6 +58,8 @@ nonisolated final class OfflineCountryArchives: Sendable {
         var elevation: PMTilesArchive?
         /// The trail graph's regions of it, where its download brought them.
         var routing: PMTilesArchive?
+        /// The places' squares round it, where its download brought them.
+        var places: PMTilesArchive?
     }
 
     /// What a country holds for a tile: the archive tile it is drawn from,
@@ -180,6 +183,16 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// hikes.
     func trailGraphSquare(named name: String) -> Data? {
         squares(named: [name], of: .routing, in: \.routing)[name]
+    }
+
+    /// The places' squares of `names` that a downloaded area covers, by
+    /// name, each its ``PlaceSquareFile``'s bytes: an empty square's too,
+    /// which its file holds as a square with no places. A name missing from
+    /// the answer is a square no area here covers, or whose file could not
+    /// be read. Of two areas that cover a square, the newer build's answers,
+    /// as for the day hikes.
+    func placeSquares(named names: [String]) -> [String: Data] {
+        squares(named: names, of: .places, in: \.places)
     }
 
     /// When the trail graph's region named `name` came onto this device in a

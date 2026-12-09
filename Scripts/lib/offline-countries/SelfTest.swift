@@ -85,9 +85,12 @@ extension Tool {
         let heights = try await checkElevationCut(in: directory)
         let regions = try await checkRoutingCut(in: directory)
         checkRoutingCover()
+        let places = try await checkPlacesCut(in: directory)
+        checkPlacesCover()
         print("""
         offline-countries: selftest passed (\(wanted.count) tiles cut, \(tiles.count) in the world, \
-        \(squares) squares, \(heights) squares of heights, \(regions) regions of the trail graph)
+        \(squares) squares, \(heights) squares of heights, \(regions) regions of the trail graph, \
+        \(places) squares of places)
         """)
     }
 
@@ -387,6 +390,108 @@ extension Tool {
             )
             guard covered.contains(square) else { fail("the trail graph leaves out \(square), which an edge crosses") }
         }
+    }
+
+    /// The places: a made-up places archive with a summit in two squares of
+    /// Slovenia and one in Brazil, cut along a square of Slovenia with a
+    /// margin. Every square within it is read back, the two with their
+    /// summits and the rest empty, and neither Brazil's nor one past the
+    /// margin is there.
+    static func checkPlacesCut(in directory: URL) async throws -> Int {
+        func square(_ latitude: Double, _ longitude: Double) -> PlaceSquare {
+            PlaceSquare(row: Int((latitude + 90).rounded(.down)), column: Int((longitude + 180).rounded(.down)))
+        }
+        func summit(_ id: Int64, _ latitude: Double, _ longitude: Double) -> PlaceSquareFile {
+            let scale = Double(PlaceSquareFile.standardCoordinateScale)
+            let point = PlaceSquareFile.Point(
+                latitude: Int32((latitude * scale).rounded()),
+                longitude: Int32((longitude * scale).rounded())
+            )
+            return PlaceSquareFile(places: [
+                PlaceSquareFile.Place(element: .node, id: id, point: point, tags: ["natural": "peak", "name": "Vrh \(id)"]),
+            ])
+        }
+        let ljubljana = square(46.05, 14.5)
+        let karst = square(45.7, 13.8)
+        let rio = square(-22.9, -43.2)
+        let mapped = [ljubljana: summit(1, 46.05, 14.5), karst: summit(2, 45.7, 13.8), rio: summit(3, -22.9, -43.2)]
+        var tiles: [(id: UInt64, bytes: [UInt8])] = []
+        for (square, file) in mapped {
+            guard let tile = SquareArchive.places.tile(named: PlaceSquareGrid.recordName(for: square)) else {
+                fail("square \(square) is no tile")
+            }
+            tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), Array(file.encoded())))
+        }
+        tiles.sort { $0.id < $1.id }
+        var data: [UInt8] = []
+        var entries: [PMTilesEntry] = []
+        for tile in tiles {
+            entries.append(PMTilesEntry(tileID: tile.id, offset: UInt64(data.count), length: UInt64(tile.bytes.count), runLength: 1))
+            data += tile.bytes
+        }
+        var header = PMTilesHeader()
+        header.minimumZoom = UInt8(SquareArchive.places.zoom)
+        header.maximumZoom = UInt8(SquareArchive.places.zoom)
+        let world = directory.appending(path: "places-20261201-11.pmtiles")
+        let prefix = PMTilesLayout.prefix(header: header, entries: entries, metadata: Array("{}".utf8),
+                                          tileDataLength: UInt64(data.count))
+        try Data(prefix + data).write(to: world)
+
+        let margin = 15.0
+        let source = PlacesSource(
+            extractor: try await Extractor(source: FileSource(url: world)),
+            name: "places-20261201-11",
+            marginKilometers: margin,
+            metadata: Array("{}".utf8)
+        )
+        let slovenia: Ring = [(13.4, 45.5), (16.5, 45.5), (16.5, 46.8), (13.4, 46.8), (13.4, 45.5)]
+        let file = try await cutPlaces(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
+        guard file.role == .places, file.path == "countries/SI-places-20261201.pmtiles", file.hasSafeName,
+              file.minimumZoom == SquareArchive.places.zoom, file.maximumZoom == SquareArchive.places.zoom
+        else { fail("the places are listed as \(file)") }
+        let archive = try PMTilesArchive(contentsOf: directory.appending(path: file.fileName))
+        let covered = PlaceSquares.squares(rings: [slovenia], marginKilometers: margin)
+        // 45° to 47° N and 13° to 17° E: 15 km reaches past the square's
+        // sides into none of the degrees beyond.
+        let expected = Set((135...136).flatMap { row in (193...196).map { PlaceSquare(row: row, column: $0) } })
+        guard Set(covered) == expected else { fail("the places of Slovenia cover \(covered.sorted { ($0.row, $0.column) < ($1.row, $1.column) })") }
+        guard covered.count == Int(archive.header.addressedTiles) else { fail("the places address other squares") }
+        func read(_ square: PlaceSquare) throws -> PlaceSquareFile? {
+            guard let tile = SquareArchive.places.tile(named: PlaceSquareGrid.recordName(for: square)),
+                  let bytes = try archive.tile(z: tile.zoom, x: tile.x, y: tile.y)
+            else { return nil }
+            return try PlaceSquareFile(decoding: bytes)
+        }
+        for square in covered {
+            guard try read(square) == mapped[square] ?? PlaceSquareFile(places: []) else {
+                fail("the places read wrong at \(square)")
+            }
+        }
+        for outside in [rio, square(46.1, 12.9), square(47.1, 14.5)] where try read(outside) != nil {
+            fail("the places hold \(outside), outside the margin")
+        }
+        return covered.count
+    }
+
+    /// The places' margin is kilometres, never a degree: an area well inside
+    /// one square takes that square alone, one within the margin of a side
+    /// takes the square past it too, and the margin goes on round the
+    /// antimeridian.
+    static func checkPlacesCover() {
+        let inside: Ring = [(14.4, 46.4), (14.6, 46.4), (14.6, 46.6), (14.4, 46.6), (14.4, 46.4)]
+        guard PlaceSquares.squares(rings: [inside], marginKilometers: 15) == [PlaceSquare(row: 136, column: 194)] else {
+            fail("the places' margin takes in squares it does not reach")
+        }
+        let bySide: Ring = [(14.95, 46.4), (14.98, 46.4), (14.98, 46.6), (14.95, 46.6), (14.95, 46.4)]
+        let across = PlaceSquares.squares(rings: [bySide], marginKilometers: 5)
+        guard across == [PlaceSquare(row: 136, column: 194), PlaceSquare(row: 136, column: 195)] else {
+            fail("the places' margin stops at the side of a square it reaches over")
+        }
+        let fiji = PlaceSquares.squares(rings: [[(179.9, -17.0), (179.99, -17.0), (179.99, -16.8), (179.9, -17.0)]],
+                                        marginKilometers: 15)
+        guard fiji.contains(where: { $0.column == 0 }),
+              fiji.contains(where: { $0.column == PlaceSquareGrid.columnCount - 1 })
+        else { fail("the places' margin does not go round the antimeridian") }
     }
 
     /// What is cut: a split country as its regions, a region filed under it

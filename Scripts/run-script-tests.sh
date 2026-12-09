@@ -6704,12 +6704,14 @@ printf 'extras' > "$publish_build/extras.pmtiles"
 printf 'trails' > "$publish_build/trails.pmtiles"
 printf 'elevation' > "$publish_build/elevation.pmtiles"
 printf 'routing' > "$publish_build/routing.pmtiles"
+printf 'places' > "$publish_build/places.pmtiles"
 printf 'AT\n' > "$publish_list/done.txt"
 publish_settings="$(printf '%s\n' "planet $publish_build/planet.pmtiles, 6 bytes" \
     "extras $publish_build/extras.pmtiles, 6 bytes" "margin 3 km" \
     "trails $publish_build/trails.pmtiles, 6 bytes" "trails margin 50 km" \
     "elevation $publish_build/elevation.pmtiles, 9 bytes" "elevation margin 5 km" \
     "routing $publish_build/routing.pmtiles, 7 bytes" "routing margin 5 km" \
+    "places $publish_build/places.pmtiles, 6 bytes" "places margin 15 km" \
     "bucket stub-account/stub-bucket")"
 printf '%s\n' "$publish_settings" > "$publish_list/settings.txt"
 
@@ -6717,7 +6719,7 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_OFFLINE_COUNTRIES_BUILD="$pu
     run_script "offline-countries publish refuses to go on with another margin than the list was started with" \
     "$offline_countries" publish --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles" \
     --trails "$publish_build/trails.pmtiles" --elevation "$publish_build/elevation.pmtiles" \
-    --routing "$publish_build/routing.pmtiles" --margin-km 5
+    --routing "$publish_build/routing.pmtiles" --places "$publish_build/places.pmtiles" --margin-km 5
 if expect_status 1 \
     && expect_contains "$output" "lists areas put up with other settings than these" "the error" \
     && expect_contains "$output" "margin 5 km" "the error" \
@@ -6731,7 +6733,7 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_OFFLINE_COUNTRIES_BUILD="$pu
     run_script "offline-countries publish refuses a list of areas with no settings beside it" \
     "$offline_countries" publish --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles" \
     --trails "$publish_build/trails.pmtiles" --elevation "$publish_build/elevation.pmtiles" \
-    --routing "$publish_build/routing.pmtiles"
+    --routing "$publish_build/routing.pmtiles" --places "$publish_build/places.pmtiles"
 if expect_status 1 \
     && expect_contains "$output" "(none recorded)" "the error" \
     && expect_absent "$output" "areas to publish" "the output"; then
@@ -6745,7 +6747,7 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_OFFLINE_COUNTRIES_BUILD="$pu
     run_script "offline-countries publish stops when it cannot list the areas" \
     "$offline_countries" publish --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles" \
     --trails "$publish_build/trails.pmtiles" --elevation "$publish_build/elevation.pmtiles" \
-    --routing "$publish_build/routing.pmtiles"
+    --routing "$publish_build/routing.pmtiles" --places "$publish_build/places.pmtiles"
 rm "$stub_bin/swiftc"
 if expect_status 1 \
     && expect_contains "$output" "the tool did not compile" "the error" \
@@ -7631,7 +7633,7 @@ cat > "$STUB_BUCKET/countries/manifest.json" <<EOF
     "sha256": "$country_sha256", "minimumZoom": 0, "maximumZoom": 15}]}]}
 EOF
 for key in SI-20261118 SI-detail-extras-20261117 SI-trails-20261117 SI-elevation-20261117 SI-routing-20261117 \
-    SI-20261119 US-CO-20261118 US-CO-detail-20261117 AT-20261118; do
+    SI-places-20261117 SI-20261119 US-CO-20261118 US-CO-detail-20261117 AT-20261118; do
     printf 'archive' > "$STUB_BUCKET/countries/$key.pmtiles"
 done
 run_script "offline-countries prune deletes only the countries' archives of builds the manifest has moved past" \
@@ -7642,9 +7644,10 @@ if expect_status 0 \
     && expect_contains "$output" "deleted countries/SI-trails-20261117.pmtiles" "the output" \
     && expect_contains "$output" "deleted countries/SI-elevation-20261117.pmtiles" "the output" \
     && expect_contains "$output" "deleted countries/SI-routing-20261117.pmtiles" "the output" \
+    && expect_contains "$output" "deleted countries/SI-places-20261117.pmtiles" "the output" \
     && expect_contains "$output" "kept countries/SI-20261119.pmtiles (7 bytes): no later build of its area is listed" \
         "the output" \
-    && expect_contains "$output" "6 archives of builds the manifest has moved past, and 2 it does not list kept" \
+    && expect_contains "$output" "7 archives of builds the manifest has moved past, and 2 it does not list kept" \
         "the output"; then
     remaining="$(cd "$STUB_BUCKET/countries" && ls | LC_ALL=C sort | tr '\n' ' ')"
     if [[ "$remaining" != "AT-20261118.pmtiles SI-20261118.pmtiles SI-20261119.pmtiles US-CO-20261118.pmtiles manifest.json " ]]; then

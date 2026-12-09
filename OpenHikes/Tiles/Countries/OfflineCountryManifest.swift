@@ -13,11 +13,13 @@
 //  search there is answered with no signal (``Role/trails``), the heights
 //  of its ground, the squares of the elevation archive
 //  (``SquareArchive/elevation``), so a line there is given its climb with
-//  none (``Role/elevation``), and its trail graph, the regions of the
-//  routing archive (``SquareArchive/routing``), so a line there is matched,
-//  routed and warned about at its junctions with none (``Role/routing``).
-//  It lives at `countries/manifest.json` on `tiles.openhikes.app`, beside
-//  the files, and `Scripts/offline-countries.sh` writes it.
+//  none (``Role/elevation``), its trail graph, the regions of the routing
+//  archive (``SquareArchive/routing``), so a line there is matched, routed
+//  and warned about at its junctions with none (``Role/routing``), and its
+//  places, the squares of the places archive (``SquareArchive/places``), so
+//  a place search there is answered with none (``Role/places``). It lives
+//  at `countries/manifest.json` on `tiles.openhikes.app`, beside the files,
+//  and `Scripts/offline-countries.sh` writes it.
 //
 //  The tool compiles this file as it stands, so it imports Foundation and
 //  nothing of the app's and says `nonisolated` on every declaration.
@@ -175,6 +177,15 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         /// every download, as the day hikes are, and added to builds already
         /// listed as they were.
         case routing = "routing"
+        /// The places' squares (``PlaceSquareGrid``) of the area and a margin
+        /// round it as wide as a place search reaches past the map, copied
+        /// out of the places archive the tile server lists. Every square it
+        /// covers is a tile of it, an empty one included, so a square that
+        /// is no tile of it is one it says nothing about
+        /// (``OfflineCountryArchives/placeSquares(named:)``). Taken by every
+        /// download, as the day hikes are, and added to builds already listed
+        /// as they were.
+        case places = "places"
 
         var isDetail: Bool { self == .detail || self == .detailExtras }
         var isElevation: Bool { self == .elevation }
@@ -207,13 +218,18 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
 nonisolated extension OfflineCountryManifest.File {
     static let fileExtension = ".pmtiles"
 
+    /// What stands between an area's code and its build in the name of a
+    /// file of squares, one of each role that is a set of them.
+    private static let squareInfixes: Set<String> = ["trails", "elevation", "routing", "places"]
+
     /// The last part of the path: what the file is kept under on the device.
     var fileName: String { path.split(separator: "/").last.map(String.init) ?? "" }
 
     /// Whether the name is one the tile server's route serves — an area's
     /// code, then `-detail`, `-extras`, both or neither, or `-trails`,
-    /// `-elevation` or `-routing`, then a build's eight digits — so that no
-    /// name off the network can reach outside the directory it is kept in.
+    /// `-elevation`, `-routing` or `-places`, then a build's eight digits —
+    /// so that no name off the network can reach outside the directory it is
+    /// kept in.
     var hasSafeName: Bool {
         guard fileName.hasSuffix(Self.fileExtension) else { return false }
         let stem = String(fileName.dropLast(Self.fileExtension.count))
@@ -221,7 +237,7 @@ nonisolated extension OfflineCountryManifest.File {
         guard parts.count >= 2 else { return false }
         let build = parts.removeLast()
         guard build.count == 8, build.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
-        if parts.last == "trails" || parts.last == "elevation" || parts.last == "routing" {
+        if let last = parts.last, Self.squareInfixes.contains(last) {
             parts.removeLast()
         } else {
             if parts.last == "extras" { parts.removeLast() }
