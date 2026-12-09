@@ -242,35 +242,36 @@ nonisolated extension HikeLinkDocument {
     }
 
     /// The document's bytes, with its line thinned until they fit: points,
-    /// heights, seconds and breaks together, every few points kept and the
-    /// two ends always. The figures stay the whole line's.
+    /// heights, seconds and breaks together, every walked run kept a line
+    /// for as long as the budget holds its two ends
+    /// (``HikeLinkLine/thinned(_:toAtMost:)`` says which points stay). The
+    /// figures stay the whole line's.
     ///
-    /// The stride grows with how far over the budget the last try was, so a
-    /// long recording fits in a few encodings rather than one per point
-    /// dropped.
+    /// Each try asks for fewer points by how far over the budget the last
+    /// one was, so a long recording fits in a few encodings rather than one
+    /// per point dropped.
     private static func fitted(_ document: inout Self, route: [RouteCoordinate]) throws(HikeLinkFailure) -> Data {
-        // Every `stride`th point and the last: the fewest strides whose count
-        // is within the reader's limit, which a plain quotient misses by the
-        // last point.
-        var stride = max(1, Int((Double(route.count - 1) / Double(maximumPoints - 1)).rounded(.up)))
+        var budget = min(route.count, maximumPoints)
         while true {
-            if stride > 1 {
-                let thinned = HikeLinkLine.thinned(route, keepingEvery: stride)
+            if budget < route.count {
+                let thinned = HikeLinkLine.thinned(route, toAtMost: budget)
                 document.line = HikeLinkLine(route: thinned, kind: document.kind)
             }
             guard let data = try? document.encoded() else { throw .unavailable }
             if data.count <= maximumBytes, document.line.pointCount <= maximumPoints { return data }
             // Two points are as thin as a line gets. A document still over
             // budget then is over it for its places, which are capped.
-            guard document.line.pointCount > 2 else { throw .unavailable }
+            let points = document.line.pointCount
+            guard points > 2 else { throw .unavailable }
             let overBy = Double(data.count) / Double(maximumBytes)
-            stride = max(stride + 1, Int((Double(stride) * overBy * strideMargin).rounded(.up)))
+            let fewer = Int((Double(points) / (overBy * thinningMargin)).rounded(.down))
+            budget = max(2, min(points - 1, fewer))
         }
     }
 
     /// How much further than the overshoot each thinning goes, so the next
     /// try fits rather than landing a byte over.
-    private static let strideMargin = 1.05
+    private static let thinningMargin = 1.05
 
     /// The hike's name as the reader takes it: trimmed, 1 to 128
     /// characters, and the word *Hike* for one with no name at all.
