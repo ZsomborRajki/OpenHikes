@@ -7,7 +7,7 @@
 //
 //  ## What it does
 //
-//  Three things, and deliberately no more:
+//  These, and deliberately no more:
 //
 //  * Publishes the hiker's library as the session's *application context*, so
 //    a watch that wakes up out of range still has a list of trails. Latest
@@ -17,6 +17,12 @@
 //    warnings switch, which the watch's taps follow.
 //  * Answers a ``WatchTrailRequest`` with the trail's geometry and its
 //    junctions, unless the watch already holds that revision of it.
+//  * Sends a hike's trail to the watch unasked when the hiker presses *Send
+//    to Apple Watch* on its screen, for the watch to keep, and lists it on the
+//    library as sent until the hiker takes it off, later sends push it out or
+//    it is deleted — see ``WatchSentHikes`` (#1992). By `transferUserInfo`,
+//    as an answer goes, because it is sent before a trip, to land on a watch
+//    that may be asleep or out of reach, and must outlast the app closing.
 //  * Takes a ``WatchRecordedWalk`` and keeps it, then sends a receipt so the
 //    watch can let go of it — and writes it to Health, through
 //    ``WatchWalkHealthExport``, because the watch threw its own workout away.
@@ -108,9 +114,13 @@ nonisolated struct ReplyBox: @unchecked Sendable {
 final class WatchSessionCoordinator: NSObject {
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "WatchLink")
 
-    /// Whether a watch is paired and has OpenHikes on it. Read by Settings, so
-    /// a hiker can tell "no watch" from "watch that has not synced yet".
+    /// Whether a watch is paired and has OpenHikes on it. Never on an iPad
+    /// or a Mac, whose session is unsupported and never activates. Read by
+    /// a hike's screen, which offers *Send to Apple Watch* only then.
     private(set) var isWatchAppInstalled = false
+    /// The hikes sent to the watch, as ``SettingsKey/watchSentHikes`` keeps
+    /// them. Read by a hike's screen, which offers to take its hike off.
+    private(set) var sentHikes: WatchSentHikes
 
     @ObservationIgnored private let container: ModelContainer
     /// The phone's recording, as the watch sees and drives it. Built lazily
@@ -172,6 +182,7 @@ final class WatchSessionCoordinator: NSObject {
         self.healthExport = healthExport
         self.defaults = defaults
         self.trailGraph = trailGraph
+        sentHikes = WatchSentHikes.stored(in: defaults)
         super.init()
         #if canImport(WatchConnectivity)
         preferenceObservation.observe(defaults: defaults) { [weak self] in
@@ -180,15 +191,22 @@ final class WatchSessionCoordinator: NSObject {
         #endif
     }
 
-    /// The library as the watch is sent it: the newest trails, and the
-    /// Auto-Pause and junction warnings switches as `defaults` holds them.
+    /// The library as the watch is sent it: the newest trails, the
+    /// Auto-Pause and junction warnings switches as `defaults` holds them,
+    /// and the hikes sent to the watch, as `defaults` lists them now and
+    /// `catalog` names them.
+    ///
+    /// Read when the library is written rather than when `catalog` was
+    /// swept, so a library leaving after a send lists it: the order
+    /// ``WatchSentTrailShelf/keeps(_:sentAt:under:)`` relies on.
     static func digest(of catalog: SharedHikeCatalog, defaults: UserDefaults) -> WatchLibraryDigest {
         let autoPause = defaults.object(forKey: SettingsKey.autoPauseEnabled) as? Bool
         let junctionWarnings = defaults.object(forKey: SettingsKey.junctionWarningsEnabled) as? Bool
         return WatchLibraryDigest(
             hikes: Array(catalog.hikes.prefix(WatchLibraryDigest.hikeBudget)),
             autoPauseEnabled: autoPause ?? SettingsDefault.autoPauseEnabled,
-            junctionWarningsEnabled: junctionWarnings ?? SettingsDefault.junctionWarningsEnabled
+            junctionWarningsEnabled: junctionWarnings ?? SettingsDefault.junctionWarningsEnabled,
+            sentHikes: WatchSentHikes.stored(in: defaults).rows(in: catalog)
         )
     }
 
@@ -236,9 +254,46 @@ final class WatchSessionCoordinator: NSObject {
         #endif
     }
 
+    // MARK: Sending a trail to keep
+
+    /// Sends `hike`'s trail to the watch to keep, and lists it there as sent
+    /// — *Send to Apple Watch*, from the hike's screen.
+    ///
+    /// Written down first, so that every library from here on lists it,
+    /// then the library, then the trail: read and packaged off the main
+    /// actor as an answer is, and sent under its own kind, so the watch keeps
+    /// it rather than taking it for the trail a screen is waiting on. Sent
+    /// again, it goes to the top of the list and the watch keeps the newer
+    /// read.
+    func sendToWatch(_ hike: SharedHikeSummary) {
+        sentHikes.send(hike, at: .now)
+        sentHikes.store(in: defaults)
+        sentHikesChanged()
+        sendTrail(WatchTrailRequest(hikeID: hike.id), unasked: true)
+    }
+
+    /// Takes `hikeID` off the watch: the next library leaves it out, and the
+    /// watch lets its trail go — *Remove from Apple Watch*.
+    func removeFromWatch(_ hikeID: UUID) {
+        guard sentHikes.remove(hikeID) else { return }
+        sentHikes.store(in: defaults)
+        sentHikesChanged()
+    }
+
+    /// Sends the library again, with the list as it now stands.
+    private func sentHikesChanged() {
+        #if canImport(WatchConnectivity)
+        library.sentHikesChanged()
+        flushLibrary()
+        #endif
+    }
+
     // MARK: Answering the watch
 
-    private func sendTrail(_ request: WatchTrailRequest) {
+    /// - Parameter unasked: whether the hiker sent this trail from the phone
+    ///   rather than the watch asking for it, which decides the kind it
+    ///   crosses under — see ``WatchMessageKind/sentTrail``.
+    private func sendTrail(_ request: WatchTrailRequest, unasked: Bool = false) {
         // The graph only while the warnings are on. Finding junctions can
         // mean downloading it, and a watch that taps at no fork must not wait
         // on that for its trail. Turning the switch on sends the library,
@@ -252,7 +307,11 @@ final class WatchSessionCoordinator: NSObject {
             // list.
             guard let package = await WatchTrailPackaging.answer(to: request, from: container, graph: trailGraph)
             else { return }
-            send(package)
+            if unasked {
+                send(sent: package)
+            } else {
+                send(package)
+            }
         }
     }
 
@@ -371,6 +430,16 @@ final class WatchSessionCoordinator: NSObject {
         #endif
     }
 
+    private func send(sent package: WatchTrailPackage) {
+        #if canImport(WatchConnectivity)
+        guard allowsTransfers else {
+            activation.hold(sent: package)
+            return
+        }
+        transfer { try WatchLink.message(sentTrail: package) }
+        #endif
+    }
+
     private func send(_ receipt: WatchWalkReceipt) {
         #if canImport(WatchConnectivity)
         guard allowsTransfers else {
@@ -432,12 +501,14 @@ final class WatchSessionCoordinator: NSObject {
         #endif
     }
 
-    /// `transferUserInfo` for everything the phone sends back, once
-    /// ``allowsTransfers`` has said it may go.
+    /// `transferUserInfo` for everything the phone sends back or sends to
+    /// keep, once ``allowsTransfers`` has said it may go.
     ///
     /// Queued to the system's own container and retried across relaunches,
-    /// which both of these need: a package is tens of kilobytes, and a receipt
-    /// that never arrives leaves the watch holding a walk forever.
+    /// which all of these need: a package is tens of kilobytes, a trail sent
+    /// before a trip has to land while the watch is asleep or out of reach,
+    /// and a receipt that never arrives leaves the watch holding a walk
+    /// forever.
     ///
     /// Encoding fails only on a non-finite `Double` — a route carrying a `nan`
     /// latitude — which is worth a log and is not worth a crash.
@@ -469,6 +540,7 @@ final class WatchSessionCoordinator: NSObject {
     private func activationFinished(activated: Bool) {
         guard let release = activation.finished(activated: activated) else { return }
         for package in release.packages { send(package) }
+        for package in release.sentTrails { send(sent: package) }
         for receipt in release.receipts { send(receipt) }
     }
     #endif
@@ -620,7 +692,7 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
                 // watch sent one without a reply handler, and performing it
                 // would leave the watch with no answer.
                 Self.logger.debug("A recordingCommand arrived without a reply handler and was ignored")
-            case .commandOutcome, .libraryDigest, .phoneRecording, .trailPackage, .walkReceipt:
+            case .commandOutcome, .libraryDigest, .phoneRecording, .sentTrail, .trailPackage, .walkReceipt:
                 // The phone's own outgoing kinds. Arriving here means the
                 // watch echoed one back, which nothing does.
                 Self.logger.debug(

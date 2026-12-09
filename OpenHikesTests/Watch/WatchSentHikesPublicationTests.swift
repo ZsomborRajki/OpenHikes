@@ -1,0 +1,101 @@
+//
+//  WatchSentHikesPublicationTests.swift
+//  OpenHikesTests
+//
+//  The phone's half of *Send to Apple Watch* (#1992): a send is written down
+//  where every library the watch is sent reads it, a removal takes it off,
+//  the library goes again for either, and a hike sent is one row with the
+//  same hike read by the next sweep. The watch's half, what it keeps and for
+//  how long, is `WatchSentTrailShelfTests` in the shared package.
+//
+
+import Foundation
+@testable import OpenHikes
+import OpenHikesData
+@testable import OpenHikesShared
+import SwiftData
+import Testing
+
+@MainActor
+@Suite("Hikes sent to the watch, on the phone")
+struct WatchSentHikesPublicationTests {
+    private static func defaults() throws -> UserDefaults {
+        try #require(UserDefaults(suiteName: "watch-sent-hikes-\(UUID().uuidString)"))
+    }
+
+    private static func row(_ id: UUID = UUID(), name: String = "Last season's ridge") -> SharedHikeSummary {
+        SharedHikeSummary(id: id, name: name, date: .now.addingTimeInterval(-86_400 * 400), distanceMeters: 12_000)
+    }
+
+    @Test("a hike sent is listed on every library the watch is sent from then on, past the newest fifty")
+    func sentHikeIsListed() throws {
+        let defaults = try Self.defaults()
+        let coordinator = WatchSessionCoordinator(container: try Fixture.modelContainer(), defaults: defaults)
+        let old = Self.row()
+        let newest = (0 ..< WatchLibraryDigest.hikeBudget).map { _ in Self.row(name: "Recent") }
+        let catalog = SharedHikeCatalog(hikes: newest + [old])
+
+        #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).sent.isEmpty)
+        coordinator.sendToWatch(old)
+
+        let digest = WatchSessionCoordinator.digest(of: catalog, defaults: defaults)
+        #expect(digest.hikes.count == WatchLibraryDigest.hikeBudget)
+        #expect(!digest.hikes.contains { $0.id == old.id })
+        #expect(digest.sent.map(\.id) == [old.id])
+        #expect(coordinator.sentHikes.contains(old.id))
+    }
+
+    @Test("a send outlasts the launch, and a removal takes the hike off the next library")
+    func sendIsKeptAndRemoved() throws {
+        let defaults = try Self.defaults()
+        let container = try Fixture.modelContainer()
+        let hike = Self.row()
+        WatchSessionCoordinator(container: container, defaults: defaults).sendToWatch(hike)
+
+        let relaunched = WatchSessionCoordinator(container: container, defaults: defaults)
+        #expect(relaunched.sentHikes.contains(hike.id))
+        relaunched.removeFromWatch(hike.id)
+
+        #expect(!relaunched.sentHikes.contains(hike.id))
+        let catalog = SharedHikeCatalog(hikes: [hike])
+        #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).sent.isEmpty)
+    }
+
+    @Test("a deleted hike leaves the library once a sweep after the send no longer holds it")
+    func deletedHikeLeavesTheLibrary() throws {
+        let defaults = try Self.defaults()
+        let coordinator = WatchSessionCoordinator(container: try Fixture.modelContainer(), defaults: defaults)
+        let hike = Self.row()
+        coordinator.sendToWatch(hike)
+
+        let before = SharedHikeCatalog(hikes: [], writtenAt: .distantPast)
+        #expect(WatchSessionCoordinator.digest(of: before, defaults: defaults).sent.map(\.id) == [hike.id])
+        let after = SharedHikeCatalog(hikes: [], writtenAt: .now.addingTimeInterval(1))
+        #expect(WatchSessionCoordinator.digest(of: after, defaults: defaults).sent.isEmpty)
+    }
+
+    @Test("a change to the hikes sent makes a library already offered pending, and nothing before one")
+    func sentHikesChangeResendsTheLibrary() throws {
+        let defaults = try Self.defaults()
+        var publication = WatchLibraryPublication()
+        publication.sentHikesChanged()
+        #expect(!publication.isPending, "no library to send yet; the first one reads the list anyway")
+
+        publication.offer(SharedHikeCatalog(hikes: []))
+        try publication.flush(defaults: defaults) { _ in /* taken */ }
+        #expect(!publication.isPending)
+
+        publication.sentHikesChanged()
+        #expect(publication.isPending)
+    }
+
+    @Test("a hike sent from its screen is the row the next sweep reads for it")
+    func sentRowIsTheSweptRow() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, title: "Thumsee Loop")
+        try context.save()
+
+        let swept = SharedHikeCatalogPublisher.catalog(from: [HikeIntentCoordinator.report(for: hike)])
+        #expect(SharedHikeSummary(watchRowOf: hike) == swept.hikes.first)
+    }
+}

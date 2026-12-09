@@ -19,6 +19,7 @@ struct WatchLinkTests {
 
         let package = Fixture.package
         #expect(try WatchLink.trailPackage(from: WatchLink.message(package)) == package)
+        #expect(try WatchLink.sentTrail(from: WatchLink.message(sentTrail: package)) == package)
 
         let walk = try #require(Fixture.walk)
         #expect(try WatchLink.recordedWalk(from: WatchLink.message(walk)) == walk)

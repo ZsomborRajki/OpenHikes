@@ -14,9 +14,10 @@
 //  ``WalkToggleButton``, which is on screen at every detent.
 //
 //  *Share* is a menu: the route as a file, the route with its photographs
-//  where there are any, and a link to it on openhikes.app. On a launch that
-//  can make no link and a hike with no photographs, it is the one file a tap
-//  sends — see ``shareTile``.
+//  where there are any, a link to it on openhikes.app, and the trail sent to
+//  the hiker's Apple Watch to keep. On a launch that can make no link, with
+//  no watch to send to and a hike with no photographs, it is the one file a
+//  tap sends — see ``shareTile``.
 //
 //  The line is the screen's, read off the main actor (``ShownLine``): this
 //  row is drawn again by every save to the store, and reading `hike.route`
@@ -25,6 +26,7 @@
 
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import SwiftUI
 
@@ -40,6 +42,11 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// must not reach the public database — see
     /// ``OpenHikesModel/makeHikeLinkPublisher()``.
     let hikeLinks: HikeLinkSharing?
+    /// The watch link, or `nil` for a launch with none — every hosted suite
+    /// and UI run, see ``OpenHikesModel/makeWatchLink(container:recorder:defaults:)``.
+    /// *Send to Apple Watch* is offered only while it has a watch with
+    /// OpenHikes on it.
+    let watch: WatchSessionCoordinator?
     let onZoom: () -> Void
     /// ``OfflineDownloadButton``, or nothing for a map that cannot bulk
     /// download. Handed in because the download belongs to the screen, which
@@ -54,12 +61,16 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// Rows of their own rather than a column on the hike — see
     /// ``HikeShareLink``.
     @Query private var links: [HikeShareLink]
+    /// How many times *Send to Apple Watch* was pressed on this screen, which
+    /// is what the success haptic is fired by.
+    @State private var watchSends = 0
 
     init(
         hike: Hike,
         line: ShownLine,
         placeRows: HikePlaceRows? = nil,
         hikeLinks: HikeLinkSharing? = nil,
+        watch: WatchSessionCoordinator? = nil,
         onZoom: @escaping () -> Void,
         @ViewBuilder offlineTile: () -> OfflineTile
     ) {
@@ -67,6 +78,7 @@ struct HikeActionRow<OfflineTile: View>: View {
         self.line = line
         self.placeRows = placeRows
         self.hikeLinks = hikeLinks
+        self.watch = watch
         self.onZoom = onZoom
         self.offlineTile = offlineTile()
         _links = Query(filter: HikeShareLink.sharing(hike.id))
@@ -88,6 +100,14 @@ struct HikeActionRow<OfflineTile: View>: View {
 
     private var hasRoute: Bool { line.pointCount > 1 }
 
+    /// The watch link while a paired watch has OpenHikes on it, which is
+    /// never on an iPad or a Mac — see
+    /// ``WatchSessionCoordinator/isWatchAppInstalled``.
+    private var sendingWatch: WatchSessionCoordinator? {
+        guard let watch, watch.isWatchAppInstalled else { return nil }
+        return watch
+    }
+
     var body: some View {
         // One glass sample for the row rather than one per tile, and the
         // tiles blend into each other as the row tightens at large text
@@ -106,6 +126,10 @@ struct HikeActionRow<OfflineTile: View>: View {
             guard let hikeLinks else { return }
             Task { await linkRequest.stop(hike, through: hikeLinks) }
         }
+        // On the row for the same reason, and the whole of what a send says
+        // beside its announcement: the menu closes on the tap, and the next
+        // time it opens it offers to take the trail off again.
+        .sensoryFeedback(HapticMoment.outcomeSucceeded.feedback, trigger: watchSends)
     }
 
     private var zoomTile: some View {
@@ -140,11 +164,18 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// an app: somebody without OpenHikes, or at a computer
     /// (``HikeLinkRequest``).
     ///
-    /// A launch that can make no link shares a hike with no photographs at a
-    /// tap, as it always did, because the menu would hold one choice.
+    /// *Send to Apple Watch* is here too, while a paired watch has OpenHikes
+    /// on it: the trail goes to the hiker's own wrist rather than to a
+    /// person, which is still the hike leaving this screen for somewhere
+    /// else, and the place a hiker looks for that.
+    ///
+    /// A launch that can make no link, with no watch to send to, shares a
+    /// hike with no photographs at a tap, as it always did, because the menu
+    /// would hold one choice.
     @ViewBuilder private var shareTile: some View {
         let route = line.current?.route ?? []
-        if hike.hasPhotos || hikeLinks != nil {
+        let sending = sendingWatch
+        if hike.hasPhotos || hikeLinks != nil || sending != nil {
             Menu {
                 gpxLink(route) {
                     Label("Share GPX File", systemImage: "square.and.arrow.up")
@@ -154,6 +185,9 @@ struct HikeActionRow<OfflineTile: View>: View {
                 }
                 if let hikeLinks {
                     linkButtons(through: hikeLinks)
+                }
+                if let sending {
+                    watchButtons(through: sending)
                 }
             } label: {
                 if isLinking {
@@ -250,6 +284,40 @@ struct HikeActionRow<OfflineTile: View>: View {
                 Label("Stop Sharing Link", systemImage: "xmark.circle")
             }
             .accessibilityIdentifier("hike-stop-sharing-link")
+        }
+    }
+
+    /// *Send to Apple Watch*, and *Remove from Apple Watch* once the hike is
+    /// on it — the pair *Share Link* and *Stop Sharing Link* are.
+    ///
+    /// A send keeps the trail on the watch, listed under *Sent from iPhone*
+    /// whatever its age, to follow with the phone out of range — see
+    /// ``WatchSentHikes``. What says it went is a success haptic and, for
+    /// VoiceOver, an announcement: no alert, as *Share Link* raises none
+    /// before its share sheet, and the transfer queues and lands on its own
+    /// whether or not the watch is in reach.
+    @ViewBuilder
+    private func watchButtons(through watch: WatchSessionCoordinator) -> some View {
+        Button {
+            watch.sendToWatch(SharedHikeSummary(watchRowOf: hike))
+            watchSends += 1
+            AccessibilityNotification.Announcement(String(localized: "Sent to Apple Watch")).post()
+        } label: {
+            Label {
+                Text("Send to Apple Watch")
+                Text("Follow it on your watch, even without your iPhone.")
+            } icon: {
+                Image(systemName: "applewatch")
+            }
+        }
+        .accessibilityIdentifier("hike-send-to-watch")
+        if watch.sentHikes.contains(hike.id) {
+            Button(role: .destructive) {
+                watch.removeFromWatch(hike.id)
+            } label: {
+                Label("Remove from Apple Watch", systemImage: "applewatch.slash")
+            }
+            .accessibilityIdentifier("hike-remove-from-watch")
         }
     }
 

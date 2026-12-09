@@ -511,6 +511,7 @@ struct MapSheet: View {
                 placePins: placePins,
                 communityTransport: appModel.communityTransport,
                 hikeLinks: appModel.hikeLinks,
+                watchLink: appModel.watchLink,
                 onOpenPhoto: { photo in presentation.path.append(.photo(hike, photo.id)) },
                 onOpenPlace: { placeID in openPlace(placeID, of: hike) },
                 onFindPlaces: { presentation.path.append(.placesAround(hike)) },

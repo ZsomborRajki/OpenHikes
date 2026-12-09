@@ -266,6 +266,36 @@ struct WatchSessionActivationTests {
         _ = activation.finished(activated: true)
         activation.becameInactive()
         let later = activation.finished(activated: true)
-        #expect(later == WatchSessionActivation.Release(packages: [], receipts: []))
+        #expect(later == WatchSessionActivation.Release(packages: [], sentTrails: [], receipts: []))
+    }
+
+    // MARK: Trails sent from the phone
+
+    @Test("a trail sent before activation is held apart from the answers, and goes when the session activates")
+    func sentTrailIsHeldApartFromAnswers() throws {
+        let reply = Self.package()
+        let sent = Self.package()
+        var activation = WatchSessionActivation()
+        activation.hold(reply)
+        activation.hold(sent: sent)
+        #expect(!activation.allowsTransfers(sessionActivated: true))
+
+        let answer = activation.finished(activated: true)
+        let release = try #require(answer)
+        #expect(release.packages.map(\.requestID) == [reply.requestID])
+        #expect(release.sentTrails.map(\.requestID) == [sent.requestID])
+    }
+
+    @Test("a trail sent twice while the session could not take it is held once, as last read")
+    func sentTrailIsHeldOncePerHike() throws {
+        let earlier = Self.package()
+        let later = Self.package()
+        var activation = WatchSessionActivation()
+        activation.hold(sent: earlier)
+        activation.hold(sent: later)
+
+        let answer = activation.finished(activated: true)
+        let release = try #require(answer)
+        #expect(release.sentTrails.map(\.requestID) == [later.requestID])
     }
 }

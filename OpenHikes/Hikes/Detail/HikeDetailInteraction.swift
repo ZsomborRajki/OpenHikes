@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// User choices that outlive the portrait sheet / landscape panel host.
@@ -20,4 +21,19 @@ final class HikeDetailInteraction {
     /// that has none, here so a turn of the phone does not ask again — see
     /// ``HikeCommonsPhotos``.
     let commonsPhotos = HikeCommonsPhotos()
+}
+
+/// The two faces of the hike detail screen.
+nonisolated enum HikeDetailSegment: String, CaseIterable, Identifiable, Sendable {
+    case details = "details"
+    case history = "history"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .details: String(localized: "Details")
+        case .history: String(localized: "History")
+        }
+    }
 }

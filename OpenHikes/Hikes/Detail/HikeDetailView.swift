@@ -76,6 +76,11 @@ struct HikeDetailView: View {
     /// ``OpenHikesModel/makeHikeLinkPublisher()``. A dependency for the
     /// reason ``communityTransport`` is one.
     var hikeLinks: HikeLinkSharing?
+    /// Where *Send to Apple Watch* sends this hike's trail, or `nil` for a
+    /// launch with no watch link — see
+    /// ``OpenHikesModel/makeWatchLink(container:recorder:defaults:)``. A
+    /// dependency for the reason ``communityTransport`` is one.
+    var watchLink: WatchSessionCoordinator?
     /// Pushes the full-space viewer for a tapped thumbnail.
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
     /// Pushes one of this hike's places. See ``HikePlaceView``.
@@ -427,21 +432,6 @@ struct HikeDetailView: View {
     }
 }
 
-/// The two faces of the hike detail screen.
-nonisolated enum HikeDetailSegment: String, CaseIterable, Identifiable, Sendable {
-    case details = "details"
-    case history = "history"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .details: String(localized: "Details")
-        case .history: String(localized: "History")
-        }
-    }
-}
-
 // MARK: - HikeDetailView + UI Helpers
 
 private extension HikeDetailView {
@@ -454,7 +444,8 @@ private extension HikeDetailView {
             hike: hike,
             line: line,
             placeRows: placePins?.placeRows,
-            hikeLinks: hikeLinks
+            hikeLinks: hikeLinks,
+            watch: watchLink
         ) {
             onZoomToRoute()
             mapController.fitToRoute()

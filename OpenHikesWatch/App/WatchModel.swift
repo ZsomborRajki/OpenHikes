@@ -204,14 +204,19 @@ final class WatchModel {
     // MARK: Trails
 
     /// Asks the phone for a trail, and shows the one already held if it is
-    /// this one.
+    /// this one, or the copy kept if the hiker sent it from the phone.
     ///
     /// Asked even when it is — a trail edited on the phone would otherwise be
     /// the old route on this watch for good, since the package is persisted.
     /// The request names the revision held, so the phone answers only if the
     /// route has changed and the held copy is drawn and matched against in the
-    /// meantime, in or out of range.
+    /// meantime, in or out of range. A sent trail is taken as the one held
+    /// first, so out of range it is drawn at once — see
+    /// ``WatchSentTrailShelf``.
     func selectTrail(_ hikeID: UUID) {
+        if let kept = store.loadSentTrail(hikeID), WatchSentTrailShelf.takes(kept, over: trail) {
+            take(kept)
+        }
         let request = selection.select(hikeID, holding: trail)
         if trail?.hikeID != hikeID { follow.clear() }
         link.requestTrail(request)
@@ -492,23 +497,7 @@ final class WatchModel {
     private func apply(_ delivery: PhoneDelivery) {
         switch delivery {
         case .library(let digest):
-            // Older than what is held, which a transfer that crossed out of
-            // order can be. Dropped rather than applied: a list that went
-            // backwards would lose a trail the hiker saved this morning.
-            guard digest.sentAt >= library.sentAt else { return }
-            library = digest
-            store.save(digest)
-            recorder.setAutoPauseEnabled(digest.isAutoPauseOn)
-            if !digest.isJunctionWarningsOn { junctionCue.clear() }
-            // A new list is the phone saying its library changed, and the
-            // trail held here may be what changed. Asking costs one small
-            // request and nothing comes back unless it did — see
-            // ``selectTrail(_:)``. Which trail to ask about is the
-            // selection's to say: see
-            // ``WatchTrailSelection/refreshTarget(holding:in:)``.
-            if let hikeID = selection.refreshTarget(holding: trail, in: digest) {
-                link.requestTrail(selection.refresh(hikeID, holding: trail))
-            }
+            apply(library: digest)
         case .trail(let package):
             // An answer to a request the hiker has moved on from, or an older
             // copy of the trail held. Taken, it would put another trail under
@@ -517,18 +506,10 @@ final class WatchModel {
                 Self.logger.debug("Dropped a trail package that arrived after a newer selection or revision")
                 return
             }
-            selection.took(package)
-            trail = package
-            track(package)
-            follow.clear()
-            store.save(package)
-            // The screen that asked for this trail may have opened with
-            // nothing to match against, which is every first launch: its
-            // ``startFollowing(_:for:)`` had no trail of its own to start a
-            // feed for. This is that moment arriving, if this is its trail.
-            applyToReceiver(
-                followClaim.trailArrived(holding: trail?.followableHikeID, recording: recorder.phase.isActive)
-            )
+            take(package)
+            refreshSentCopy(with: package)
+        case .sentTrail(let package):
+            keepSent(package)
         case .walkKept(let sessionID):
             Task { [weak self, store] in
                 let queued = await store.walks.remove(sessionID)
@@ -645,5 +626,88 @@ final class WatchModel {
         guard queued.isNewer(than: queuedWalks) else { return }
         queuedWalks = queued
         queuedWalkCount = queued.count
+    }
+}
+
+// MARK: - Trails arriving
+
+/// In the class's own file, so it reaches the class's private state, and an
+/// extension so that the class's body stays the length the lint holds it to.
+extension WatchModel {
+    /// Takes a new list from the phone, unless it is older than the one held.
+    private func apply(library digest: WatchLibraryDigest) {
+        // Older than what is held, which a transfer that crossed out of
+        // order can be. Dropped rather than applied: a list that went
+        // backwards would lose a trail the hiker saved this morning.
+        guard digest.sentAt >= library.sentAt else { return }
+        library = digest
+        store.save(digest)
+        recorder.setAutoPauseEnabled(digest.isAutoPauseOn)
+        if !digest.isJunctionWarningsOn { junctionCue.clear() }
+        // A new list is the phone saying its library changed, and the
+        // trail held here may be what changed. Asking costs one small
+        // request and nothing comes back unless it did — see
+        // ``selectTrail(_:)``. Which trail to ask about is the
+        // selection's to say: see
+        // ``WatchTrailSelection/refreshTarget(holding:in:)``.
+        if let hikeID = selection.refreshTarget(holding: trail, in: digest) {
+            link.requestTrail(selection.refresh(hikeID, holding: trail))
+        }
+        letGoOfSentTrails(under: digest)
+    }
+
+    /// Makes `package` the trail drawn, matched against and kept on disk.
+    private func take(_ package: WatchTrailPackage) {
+        selection.took(package)
+        trail = package
+        track(package)
+        follow.clear()
+        store.save(package)
+        // The screen that asked for this trail may have opened with
+        // nothing to match against, which is every first launch: its
+        // ``startFollowing(_:for:)`` had no trail of its own to start a
+        // feed for. This is that moment arriving, if this is its trail.
+        applyToReceiver(
+            followClaim.trailArrived(holding: trail?.followableHikeID, recording: recorder.phase.isActive)
+        )
+    }
+
+    /// Keeps a trail the hiker sent from the phone, unless a library sent
+    /// since has already taken it off — see ``WatchSentTrailShelf``.
+    ///
+    /// Drawn at once only when the hiker has opened that trail here and is
+    /// waiting on it. Any other waits on disk until it is opened, so a send
+    /// never swaps the trail under a map in use.
+    private func keepSent(_ package: WatchTrailPackage) {
+        guard WatchSentTrailShelf.keeps(package.hikeID, sentAt: package.sentAt, under: library),
+              WatchSentTrailShelf.replaces(store.loadSentTrail(package.hikeID), with: package)
+        else {
+            Self.logger.debug("Dropped a sent trail the library has taken off, or an older read of one kept")
+            return
+        }
+        store.saveSent(package)
+        if selection.takesSent(package, replacing: trail) { take(package) }
+    }
+
+    /// An answer for a trail kept as sent replaces the copy kept, so the
+    /// trail opened again out of range is the route as last edited.
+    private func refreshSentCopy(with package: WatchTrailPackage) {
+        guard let kept = store.loadSentTrail(package.hikeID),
+              WatchSentTrailShelf.replaces(kept, with: package)
+        else { return }
+        store.saveSent(package)
+    }
+
+    /// Lets go of every sent trail `digest` no longer lists, unless it was
+    /// sent after `digest` left the phone. Reads a file only for a trail
+    /// that is going: the names say which are listed.
+    private func letGoOfSentTrails(under digest: WatchLibraryDigest) {
+        for hikeID in store.sentTrailIDs() where !digest.isSent(hikeID) {
+            if let kept = store.loadSentTrail(hikeID),
+               WatchSentTrailShelf.keeps(hikeID, sentAt: kept.sentAt, under: digest) {
+                continue
+            }
+            store.removeSentTrail(hikeID)
+        }
     }
 }

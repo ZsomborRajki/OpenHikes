@@ -5,7 +5,8 @@
 //  The library as the watch has been sent it, and what still has to go.
 //
 //  The library rides on the session's application context, with the
-//  Auto-Pause and junction warnings switches beside it, and a context can be
+//  Auto-Pause and junction warnings switches beside it, and the hikes sent to
+//  the watch (``WatchSentHikes``) with them, and a context can be
 //  refused: before activation, during a switch to another watch, or by
 //  `updateApplicationContext` throwing. Something is counted sent only once
 //  the session has taken it. Marked sent before the write, a refused context
@@ -56,6 +57,13 @@ struct WatchLibraryPublication {
             isPending = true
         }
         return isPending
+    }
+
+    /// Makes the library pending again because the hikes sent to the watch
+    /// changed, which the next write reads as they stand. Nothing before the
+    /// first library, which reads them anyway.
+    mutating func sentHikesChanged() {
+        if latest != nil { isPending = true }
     }
 
     /// Writes the pending library through `write`, with the switches as

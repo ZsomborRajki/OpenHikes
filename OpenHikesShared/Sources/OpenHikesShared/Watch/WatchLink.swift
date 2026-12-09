@@ -75,6 +75,13 @@ public enum WatchMessageKind: String, Codable, Sendable, CaseIterable {
     case recordedWalk = "recordedWalk"
     /// Watch → phone. A button on the watch, for the phone's recorder.
     case recordingCommand = "recordingCommand"
+    /// Phone → watch. A trail the hiker sent from the phone's hike screen,
+    /// asked for by nobody on the watch, to keep there while the library
+    /// lists it as sent — see ``WatchSentTrailShelf``. A ``WatchTrailPackage``
+    /// like an answer, under a kind of its own so the watch never takes one
+    /// for the other: an answer replaces the trail a screen is waiting on, a
+    /// sent trail waits until the hiker opens it.
+    case sentTrail = "sentTrail"
     /// Phone → watch. The trail's geometry, answering a request.
     case trailPackage = "trailPackage"
     /// Watch → phone. "Send me this trail's line."
@@ -200,6 +207,16 @@ public extension WatchLink {
 
     static func trailPackage(from message: [String: Any]) throws(WatchLinkFailure) -> WatchTrailPackage {
         try payload(WatchTrailPackage.self, of: .trailPackage, from: message)
+    }
+
+    /// The one kind whose payload type another kind shares, so its writer
+    /// takes a label: a package sent unasked is not the answer to a request.
+    static func message(sentTrail package: WatchTrailPackage) throws -> [String: Any] {
+        try message(.sentTrail, package)
+    }
+
+    static func sentTrail(from message: [String: Any]) throws(WatchLinkFailure) -> WatchTrailPackage {
+        try payload(WatchTrailPackage.self, of: .sentTrail, from: message)
     }
 
     static func message(_ walk: WatchRecordedWalk) throws -> [String: Any] {

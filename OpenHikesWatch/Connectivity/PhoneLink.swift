@@ -20,6 +20,11 @@
 //  * **The trail package** comes back as a user-info transfer. It is tens of
 //    kilobytes, which is past what an interactive message is for, and it must
 //    survive the app being backgrounded while it crosses.
+//  * **A trail sent from the phone**, which nothing here asked for, comes the
+//    same way and for the same reasons, and more: it is sent before a trip, to
+//    a watch that may be asleep or out of reach, and is kept to follow with the
+//    phone gone. A kind of its own, so it is never taken for the answer a
+//    screen is waiting on — see ``WatchSentTrailShelf``.
 //  * **The phone's own recording** arrives as a message and is dropped when
 //    it cannot be delivered, which is the right shape for the one payload
 //    here that is only meaningful *now*: a reading queued while the watch app
@@ -85,6 +90,8 @@ enum PhoneDelivery: Sendable {
     /// failed. Carried so the model can drain its queue the moment a phone
     /// comes back rather than on a timer.
     case reachabilityChanged(Bool)
+    /// A trail the hiker sent from the phone, to keep.
+    case sentTrail(WatchTrailPackage)
     case trail(WatchTrailPackage)
     case walkKept(UUID)
 }
@@ -457,6 +464,9 @@ nonisolated extension PhoneLink: WCSessionDelegate {
             case .trailPackage:
                 let package = try WatchLink.trailPackage(from: message)
                 onMainActor { [weak self] in self?.onDelivery?(.trail(package)) }
+            case .sentTrail:
+                let package = try WatchLink.sentTrail(from: message)
+                onMainActor { [weak self] in self?.onDelivery?(.sentTrail(package)) }
             case .walkReceipt:
                 let receipt = try WatchLink.walkReceipt(from: message)
                 onMainActor { [weak self] in self?.onDelivery?(.walkKept(receipt.sessionID)) }

@@ -234,6 +234,13 @@ nonisolated enum SettingsKey {
     /// opens the way the last one was sent. About this device's habit rather
     /// than the library, so never synced.
     static let walkShareLayout = "share.walkCardLayout"
+    /// The hikes sent to the watch from their screens, newest send first,
+    /// JSON-encoded — see ``WatchSentHikes``, which owns the shape, and
+    /// ``WatchSessionCoordinator``, which reads and writes it.
+    ///
+    /// Deliberately not synced through ``SyncedSettingsMirror``: a watch is
+    /// paired with one phone, and what it keeps is that phone's to say.
+    static let watchSentHikes = "watch.sentHikes"
 }
 
 /// Defaults for keys where "absent" and "false" are different answers, so the
