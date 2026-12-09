@@ -3,8 +3,11 @@
 //  OpenHikes
 //
 //  A place search answered from the pre-built squares: which squares the
-//  search's boxes touch, the ones this device already holds, one request for
-//  the rest, and the places in them that reach into the boxes.
+//  search's boxes touch, the ones this device already holds — those a
+//  downloaded area brought (``DownloadedPlaceSquares``), then those kept from
+//  earlier searches — one request for the rest, and the places in them that
+//  reach into the boxes. So a search over ground the hiker downloaded asks
+//  nothing of the network, Overpass included, and answers with no signal.
 //
 //  **Reaching in is what Overpass answers.** Its box filter finds a way or a
 //  relation by its members, so a campsite whose outline crosses the edge of
@@ -26,7 +29,8 @@
 //    means nothing of those kinds is mapped there.
 //  - ``PlaceSquareAnswer/uncovered`` is the squares not reaching the search:
 //    no archive of them the tile server lists, or a set that is only part of the
-//    world, whose squares are not read at all. See ``TrailCellFetch/Manifest``.
+//    world, whose squares are not read at all, for a search this device does
+//    not hold every square of. See ``TrailCellFetch/Manifest``.
 //  - ``PlaceSquareAnswer/unreachable`` is a square that should be readable
 //    and was not.
 //
@@ -44,9 +48,10 @@
 //
 //  **What arrived is kept**, whatever the rest did, and so is a square with
 //  no record in a set that is the whole world, as a square with no places in
-//  it — see ``TrailCellStore``. What is kept is also what
-//  ``keptPlaces(near:limit:)`` reads, with no request at all: what *Add Place*
-//  offers before its search answers, and what a refused search draws. A
+//  it — see ``TrailCellStore``. What is kept, and what a download holds, is
+//  also what ``keptPlaces(near:limit:)`` reads, with no request at all: what
+//  *Add Place* offers before its search answers, and what a refused search
+//  draws, which is a download's places where a search reaches past it. A
 //  square is read from the disk for each search rather than held in memory:
 //  the largest, 16,478 places, decodes in 4 ms on a Mac, 44 in a Debug build,
 //  and *Places Around Trail* asks one stretch at a time.
@@ -103,20 +108,27 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     }
 
     private let database: any TrailCellFetching
+    /// The squares the downloaded areas brought, read first. `nil` for a
+    /// launch with none to read, every suite's unless it passes some.
+    private let downloads: (any DownloadedPlaceSquares)?
     /// `nil` for a launch with nowhere to keep squares, which costs a fetch
     /// per search and breaks nothing.
     private let store: TrailCellStore?
 
+    /// - Parameter downloads: The squares downloaded areas hold, which the
+    ///   app's launch reads out of ``OfflineCountryArchives/shared``.
     /// - Parameter directory: Where fetched squares are kept between
     ///   launches. A suite passes one of its own, and must: the default is
     ///   the app's `Caches`. See *Deliberate test seams* in the repository
     ///   instructions.
     init(
         database: any TrailCellFetching,
+        downloads: (any DownloadedPlaceSquares)? = nil,
         directory: URL? = Self.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.database = database
+        self.downloads = downloads
         store = directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) }
     }
 
@@ -132,7 +144,8 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     ) async throws -> PlaceSquareAnswer {
         let names = Self.recordNames(covering: boxes)
         guard !names.isEmpty, names.count <= Self.maximumSquaresPerSearch else { return .uncovered }
-        var held = kept(names)
+        let holding = heldSquares(names)
+        var held = holding.squares
         let missing = names.filter { held[$0] == nil }
         if !missing.isEmpty {
             switch try await fetched(missing) {
@@ -157,19 +170,21 @@ nonisolated struct PlaceSquareLibrary: Sendable {
         Self.logger.notice(
             """
             A place search read \(names.count, privacy: .public) squares, \
-            \(missing.count, privacy: .public) of them fetched, and found \(found.count, privacy: .public) places.
+            \(holding.downloaded, privacy: .public) of them downloaded and \
+            \(missing.count, privacy: .public) fetched, and found \(found.count, privacy: .public) places.
             """
         )
         return .places(found)
     }
 
     /// The places of every kind the squares already on this device hold
-    /// within `area`, nearest its middle first, asking for nothing.
+    /// within `area`, a download's and those kept, nearest its middle first,
+    /// asking for nothing.
     ///
-    /// Every square kept was read from a set that was the whole world, so for
+    /// Every square held was read from a set that was the whole world, so for
     /// the ground it covers this is what a search would have answered, as it
-    /// stood when the square was fetched. Ground with no square kept answers
-    /// nothing, which is not a claim that nothing is there: see
+    /// stood when the square was fetched or cut. Ground with no square held
+    /// answers nothing, which is not a claim that nothing is there: see
     /// ``TrailPointSourcing/cachedPlaces(near:limit:)`` for where this is
     /// used, and why that is enough.
     @concurrent
@@ -178,7 +193,8 @@ nonisolated struct PlaceSquareLibrary: Sendable {
         guard limit > 0, names.count <= Self.maximumSquaresPerSearch else { return [] }
         // By where the pin stands, as the store's places are: see
         // ``CommunitySearchArea/contains(_:)``.
-        let inArea = Self.places(in: kept(names).values, showing: Set(TrailPlaceSymbol.allCases)) { pin, _ in
+        let squares = heldSquares(names).squares.values
+        let inArea = Self.places(in: squares, showing: Set(TrailPlaceSymbol.allCases)) { pin, _ in
             area.contains(pin)
         }
         return TrailPointRanking.nearest(inArea, to: area.coordinate, limit: limit)
@@ -264,18 +280,39 @@ nonisolated private extension PlaceSquareLibrary {
         case unreachable
     }
 
-    /// The squares named `names` that this device keeps and can still read.
-    /// A kept square that no longer reads is one to fetch again, not a reason
-    /// to fail: the file is only a cache.
-    func kept(_ names: [String]) -> [String: PlaceSquareFile] {
+    /// The squares of a search this device holds.
+    nonisolated struct Held {
+        /// The squares it can read, by name.
+        var squares: [String: PlaceSquareFile]
+        /// How many of them a downloaded area brought.
+        var downloaded: Int
+    }
+
+    /// The squares named `names` that this device holds and can still read:
+    /// those a downloaded area brought, then those kept from earlier searches.
+    func heldSquares(_ names: [String]) -> Held {
         var held: [String: PlaceSquareFile] = [:]
-        for name in names {
+        // What a download holds is the square the server would send, kept
+        // for as long as the download, so it answers ahead of a kept copy:
+        // the search reads one build where it can, and the copy no longer has
+        // to last.
+        for (name, bytes) in downloads?.placeSquares(named: names) ?? [:] {
+            guard let square = try? PlaceSquareFile(decoding: bytes) else {
+                Self.logger.error("Downloaded square \(name, privacy: .public) is not a file this build reads.")
+                continue
+            }
+            held[name] = square
+        }
+        let downloaded = held.count
+        for name in names where held[name] == nil {
+            // A kept square that no longer reads is one to fetch again, not a
+            // reason to fail: the file is only a cache.
             guard let bytes = store?.bytes(ofCellNamed: name),
                   let square = try? PlaceSquareFile(decoding: bytes)
             else { continue }
             held[name] = square
         }
-        return held
+        return Held(squares: held, downloaded: downloaded)
     }
 
     /// The squares named `names`, in one request: a search needs at most
