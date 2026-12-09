@@ -186,18 +186,23 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// download that holds it: the area's install, or the moment this launch
     /// put another build of it in place, whichever is later, by the rule
     /// ``redraws(_:drawnAt:)`` reads; the latest of them where two areas hold
-    /// it. `nil` where no download holds the region. Read from the archives'
-    /// directories, never a tile's bytes, so a provider may ask it each time
-    /// it reads a region it keeps: one kept from before is not the download's.
+    /// it. `nil` where no download holds the region.
+    ///
+    /// Whether an area holds the region is its trail graph file's to say,
+    /// the file ``trailGraphSquare(named:)`` reads the region out of, and
+    /// never the area's bounds: those are its map's, and the trail graph is
+    /// cut with a wider margin round the outline than the map
+    /// (`Scripts/offline-countries.sh`), so a region past the map's edge is
+    /// the download's too, and a copy kept from before it came is not.
+    /// Read from the file's directories, never a tile's bytes, so a provider
+    /// may ask it each time it reads a region it keeps.
     func trailGraphSquareArrival(named name: String) -> Date? {
         guard let tile = SquareArchive.routing.tile(named: name) else { return nil }
         let held = countries.withLock { $0 }
         guard !held.isEmpty else { return nil }
         let stamps = replacedAt.withLock { $0 }
-        let address = VectorTileAddress(z: tile.zoom, x: tile.x, y: tile.y)
         let arrivals = held.compactMap { country -> Date? in
             guard let routing = country.routing, let record = country.record,
-                  Self.box(of: address, meets: country.bounds),
                   (try? routing.contains(z: tile.zoom, x: tile.x, y: tile.y)) == true
             else { return nil }
             return max(record.installedAt, stamps[country.id] ?? record.installedAt)
