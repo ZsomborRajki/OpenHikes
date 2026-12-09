@@ -52,6 +52,15 @@
 //  ``imminentMeters`` early, the next one's turn would be heard while the
 //  first fork was still in front of them, and taken there.
 //
+//  ## A line read again
+//
+//  The phone may find a line's junctions on a graph that lacked part of it,
+//  and find the rest mid-walk. The announcer then takes the whole list in
+//  place of its own (``replacingJunctions(with:)``) and keeps what it has
+//  heard and said, so the hiker hears nothing twice. A junction is the same
+//  one in both lists by its distance along the line, which both measured
+//  the same way on the same line.
+//
 
 import Foundation
 
@@ -195,6 +204,24 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     public mutating func forgetPosition() {
         anchorMeters = nil
         reversalRun = 0
+    }
+
+    /// This announcer with `junctions` in place of its own, for the same
+    /// line read again over more of its graph: which way the hiker is going
+    /// and where they were are kept, and so is what has been said about each
+    /// junction `junctions` holds at the same distance, so no cue is said
+    /// twice and a turn said still holds the next junction back. See this
+    /// file's header.
+    public func replacingJunctions(with junctions: [TrailJunction]) -> Self {
+        var replaced = Self(junctions: junctions, direction: direction)
+        replaced.anchorMeters = anchorMeters
+        replaced.reversalRun = reversalRun
+        for (key, stage) in spoken {
+            let distance = self.junctions[key.index].distanceMeters
+            guard let index = replaced.junctions.firstIndex(where: { $0.distanceMeters == distance }) else { continue }
+            replaced.spoken[SpokenKey(index: index, direction: key.direction)] = stage
+        }
+        return replaced
     }
 
     private mutating func updateDirection(at distance: Double) {

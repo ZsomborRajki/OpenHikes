@@ -165,8 +165,10 @@ struct TrailGraphCoverageTests {
 
         #expect(partial.graph?.edges.count == 1)
         #expect(partial.failure as? TrailGraphProviderError == .server(statusCode: Self.serverErrorCode))
+        #expect(partial.isPartial)
         #expect(whole.graph?.edges.count == 1)
         #expect(whole.failure == nil, "every region it crosses is on disk")
+        #expect(!whole.isPartial)
     }
 
     /// Two coordinates that land either side of a cache-region boundary.

@@ -186,6 +186,47 @@ struct JunctionAnnouncerTests {
         #expect(cues.map(\.at) == [1150, 1030, 1000])
     }
 
+    @Test("a list read again keeps what was said: the turn said is not said again, and still holds the next back")
+    func replacedListKeepsWhatWasSaid() {
+        var announcer = JunctionAnnouncer(junctions: [Self.fork])
+        let before = Self.walk(&announcer, from: 800, to: 985)
+        #expect(before.map(\.at) == [850, 970], "precondition: both of the fork's cues are said")
+        let turn = TrailJunction(distanceMeters: 1025, towardsEnd: .turnRight, towardsStart: .turnLeft)
+        let early = TrailJunction(distanceMeters: 400, towardsEnd: .turnLeft, towardsStart: .turnRight)
+
+        announcer = announcer.replacingJunctions(with: [turn, Self.fork, early])
+        let after = Self.walk(&announcer, from: 986, to: 1050)
+
+        #expect(announcer.direction == .towardsEnd)
+        #expect(after.map(\.cue) == [JunctionCue(junctionIndex: 2, maneuver: .turnRight, metersAhead: nil)])
+        #expect(after.map(\.at) == [1000])
+    }
+
+    @Test("a list read again before a junction's distance is said still says it")
+    func replacedListSaysWhatWasNotSaid() {
+        var announcer = JunctionAnnouncer(junctions: [], direction: .towardsEnd)
+        #expect(Self.walk(&announcer, from: 700, to: 845).isEmpty)
+
+        announcer = announcer.replacingJunctions(with: [Self.fork])
+        let cues = Self.walk(&announcer, from: 846, to: 1050)
+
+        // At 850 itself: the direction is not waited for again.
+        #expect(cues.map(\.at) == [850, 970])
+    }
+
+    @Test("a hiker turning back as the list is read again is turned round as soon as before")
+    func replacedListKeepsTheTurnBack() {
+        var announcer = JunctionAnnouncer(junctions: [Self.fork], direction: .towardsEnd)
+        _ = Self.walk(&announcer, from: 800, to: 1200)
+        // One fix thirty-five metres back from the furthest point reached.
+        _ = announcer.advance(to: 1165, isOnTrail: true)
+
+        announcer = announcer.replacingJunctions(with: [Self.fork])
+        _ = announcer.advance(to: 1160, isOnTrail: true)
+
+        #expect(announcer.direction == .towardsStart)
+    }
+
     @Test("junctions handed in any order are kept by distance")
     func junctionsAreSorted() {
         let early = TrailJunction(distanceMeters: 200, towardsEnd: .turnLeft, towardsStart: nil)

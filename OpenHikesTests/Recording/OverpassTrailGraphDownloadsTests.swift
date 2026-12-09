@@ -48,6 +48,14 @@ struct OverpassTrailGraphDownloadsTests {
         RoutingGraphArchive.squareName(for: TrailGraphSquare(x: region.x, y: region.y))
     }
 
+    /// The middle of `region`, as a route crossing it would pass.
+    static func middle(of region: TrailGraphRegion) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(
+            latitude: (SlippyTileMath.lat(y: region.y, z: 12) + SlippyTileMath.lat(y: region.y + 1, z: 12)) / 2,
+            longitude: (SlippyTileMath.lon(x: region.x, z: 12) + SlippyTileMath.lon(x: region.x + 1, z: 12)) / 2
+        )
+    }
+
     private static func scratchDirectory() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("trail-graph-downloads-\(UUID().uuidString)")
     }
@@ -145,12 +153,7 @@ struct OverpassTrailGraphDownloadsTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let count = OverpassTrailGraphProvider.maximumPrefetchRegions + 1
         let regions = (0..<count).map { TrailGraphRegion(zoom: 12, x: Self.region.x + $0, y: Self.region.y) }
-        let middles = regions.map { region in
-            CLLocationCoordinate2D(
-                latitude: (SlippyTileMath.lat(y: region.y, z: 12) + SlippyTileMath.lat(y: region.y + 1, z: 12)) / 2,
-                longitude: (SlippyTileMath.lon(x: region.x, z: 12) + SlippyTileMath.lon(x: region.x + 1, z: 12)) / 2
-            )
-        }
+        let middles = regions.map(Self.middle(of:))
         let last = try #require(middles.last)
         let farPath = TrailGraphSquareFile.Way(
             id: 99,
@@ -173,8 +176,36 @@ struct OverpassTrailGraphDownloadsTests {
         let assembled = try await provider.assembledGraph(covering: middles)
 
         #expect(assembled.failure == nil)
+        #expect(!assembled.isPartial)
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Far Route"])
         #expect(database.requests.isEmpty)
+        #expect(overpass.requests == 0)
+    }
+
+    /// The same route with its last region in no download: past the
+    /// network's budget it is never asked for, so nothing failed, but the
+    /// graph lacks it until a download brings it, which a walk's junction
+    /// warnings read the line again for.
+    @Test("a route past the network's budget over ground no download holds is read in part")
+    func pastTheNetworkBudgetWithoutADownload() async throws {
+        let directory = Self.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let regions = (0...OverpassTrailGraphProvider.maximumPrefetchRegions).map { step in
+            TrailGraphRegion(zoom: 12, x: Self.region.x + step, y: Self.region.y)
+        }
+        let held = Dictionary(uniqueKeysWithValues: regions.dropLast().map { (Self.name(of: $0), Self.empty) })
+        let database = StubTrailCellDatabase()
+        database.fail(with: URLError(.notConnectedToInternet))
+        let overpass = UnreachableOverpass()
+        let provider = Self.provider(
+            in: directory, database: database, downloads: StubDownloadedRegions(held), overpass: overpass
+        )
+
+        let assembled = try await provider.assembledGraph(covering: regions.map(Self.middle(of:)))
+
+        #expect(assembled.failure == nil, "nothing was asked for the last region")
+        #expect(assembled.isPartial)
+        #expect(assembled.graph != nil, "the regions a download holds are read")
         #expect(overpass.requests == 0)
     }
 }
