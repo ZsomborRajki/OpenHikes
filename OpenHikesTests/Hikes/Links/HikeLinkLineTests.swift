@@ -3,12 +3,15 @@
 //  OpenHikesTests
 //
 //  The streams beside a link's points: one value a point each, gaps filled,
-//  a clock that never runs backwards, and pauses that survive thinning.
+//  a clock that never runs backwards, and a thinning that keeps every pause
+//  and every walked run it can (`HikeLinkThinningTests` reads a thinned
+//  document as the web draws it).
 //
 
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import Testing
 
 @Suite("A link's line")
@@ -65,15 +68,59 @@ struct HikeLinkLineTests {
         #expect(trail.breaks == [3])
     }
 
-    @Test("thinning keeps both ends, and moves a pause off a dropped point onto the next one kept")
-    func thinning() {
-        let route = Self.route(heights: Array(repeating: 500, count: 10), pausedAt: [5])
-        let thinned = HikeLinkLine.thinned(route, keepingEvery: 3)
-        // Kept: 0, 3, 6 and 9, which is also the last. Point 5's pause lands
-        // on 6.
-        #expect(thinned.count == 4)
-        #expect(thinned.first == route.first)
-        #expect(thinned.last == route.last)
-        #expect(thinned.map(\.isPauseBoundary) == [false, false, true, false])
+    @Test("thinning keeps both ends of every walked run, and spends the rest of the budget between them")
+    func thinningKeepsRunEnds() {
+        let route = Self.route(heights: Array(repeating: 500, count: 30), pausedAt: [10, 20])
+        #expect(HikeLinkLine.thinned(route, toAtMost: 30) == route)
+
+        let thinned = HikeLinkLine.thinned(route, toAtMost: 12)
+        #expect(thinned.count == 12)
+        for end in [0, 9, 10, 19, 20, 29] {
+            #expect(thinned.contains(route[end]))
+        }
+        #expect(thinned.filter(\.isPauseBoundary).count == 2)
+        #expect(thinned.trailRuns.walkedRuns.count == 3)
+    }
+
+    @Test("seven points in three walked runs keep all three while their ends fit, and the longest at three points")
+    func thinningShortRuns() {
+        // The issue's probe (#1989): a stride of three over the whole line
+        // kept points 0, 3 and 6, both legs between them paused, and so no
+        // walked leg at all.
+        let route = Self.route(heights: Array(repeating: 500, count: 7), pausedAt: [2, 4])
+        let ends = HikeLinkLine.thinned(route, toAtMost: 6)
+        #expect(ends == [0, 1, 2, 3, 4, 6].map { route[$0] })
+        #expect(ends.trailRuns.walkedRuns.count == 3)
+
+        let three = HikeLinkLine.thinned(route, toAtMost: 3)
+        #expect(three == [0, 4, 6].map { route[$0] })
+        #expect(three.trailRuns.walkedRuns == [1..<3])
+    }
+
+    @Test("a lone fix keeps its place while every end fits, and is the first to give way")
+    func thinningLoneFix() {
+        // Point 3 has a pause on both sides of it.
+        let route = Self.route(heights: Array(repeating: 500, count: 10), pausedAt: [3, 4])
+        let roomy = HikeLinkLine.thinned(route, toAtMost: 7)
+        #expect(roomy.count == 7)
+        #expect(roomy.contains(route[3]))
+        #expect(roomy.trailRuns.walkedRuns.count == 2)
+
+        let tight = HikeLinkLine.thinned(route, toAtMost: 4)
+        #expect(tight == [0, 2, 4, 9].map { route[$0] })
+        #expect(tight.trailRuns.walkedRuns.count == 2)
+    }
+
+    @Test("a run that gives way leaves its pause on the next point kept, the line's last point too")
+    func thinningRunGivesWay() {
+        let route = Self.route(heights: Array(repeating: 500, count: 8), pausedAt: [6])
+        let thinned = HikeLinkLine.thinned(route, toAtMost: 3)
+        // The short run 6–7 gave way, and the finish stays where it was, a
+        // pause before it rather than a leg walked from point 5.
+        #expect(thinned.map(\.latitude) == [0, 5, 7].map { route[$0].latitude })
+        #expect(thinned.map(\.isPauseBoundary) == [false, false, true])
+        #expect(thinned.trailRuns.walkedRuns == [0..<2])
+        // Two points are as thin as a line gets.
+        #expect(HikeLinkLine.thinned(route, toAtMost: 1).count == 2)
     }
 }
