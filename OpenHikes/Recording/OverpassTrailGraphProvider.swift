@@ -110,18 +110,19 @@ nonisolated extension TrailGraphProviding {
     func graph(
         covering coordinates: [CLLocationCoordinate2D]
     ) async throws -> TrailGraph? {
-        let assembled = try await assembledGraph(covering: coordinates)
-        if assembled.graph == nil, let failure = assembled.failure { throw failure }
-        return assembled.graph
+        try await assembledGraph(covering: coordinates).graphUnlessNothingCouldBeRead()
     }
 
     /// What ``graph(covering:)`` assembles, with the first region that could
-    /// not be fetched kept beside it rather than dropped.
+    /// not be fetched kept beside it rather than dropped, and whether a
+    /// region is missing from it (``AssembledTrailGraph/isPartial``).
     ///
     /// For the trail maker, which answers a leg the graph cannot join with
     /// *no mapped path here* and keeps that answer: drawn from a graph with a
     /// region missing, it would be an answer about ground nobody looked at.
-    /// See ``OverpassTrailLegRouter``.
+    /// See ``OverpassTrailLegRouter``. And for a walk's junction warnings,
+    /// which read the line again when the missing region could be had
+    /// (`JunctionGuide`).
     func assembledGraph(
         covering coordinates: [CLLocationCoordinate2D]
     ) async throws -> AssembledTrailGraph {
@@ -139,15 +140,19 @@ nonisolated extension TrailGraphProviding {
         }
 
         var graph = try await cachedGraph(covering: coordinates)
+        var skippedRegion = false
         // Past the network's budget, a region a download holds is read off
         // the device and merged here rather than kept, so a long route does
         // not push the regions kept for a recording out of the cache.
         for coordinate in regions.dropFirst(Self.maximumPrefetchRegions) {
             try Task.checkCancellation()
-            guard let downloaded = await downloadedGraph(around: coordinate) else { continue }
+            guard let downloaded = await downloadedGraph(around: coordinate) else {
+                skippedRegion = true
+                continue
+            }
             graph = graph?.merging(downloaded) ?? downloaded
         }
-        return AssembledTrailGraph(graph: graph, failure: firstFailure)
+        return AssembledTrailGraph(graph: graph, failure: firstFailure, skippedRegion: skippedRegion)
     }
 
     /// The first coordinate in each distinct region `coordinates` fall in, in
@@ -185,6 +190,25 @@ nonisolated struct AssembledTrailGraph: Sendable {
     /// Beside a graph, it means the graph may lack that region, or hold only
     /// an expired copy of it: what it shows of that ground was not checked.
     let failure: (any Error)?
+    /// Whether a region past ``TrailGraphProviding/maximumPrefetchRegions``,
+    /// which only a download is read for, is held by none and so is not in
+    /// the graph. Not a failure: nothing was asked.
+    let skippedRegion: Bool
+
+    /// Whether the graph may lack ground the route crosses that a later read
+    /// could add: a region that could not be fetched, or one past the
+    /// network's budget that no download holds yet. Past
+    /// ``TrailGraphProviding/maximumAssembledRegions`` nothing is read, ever,
+    /// so that is not counted.
+    var isPartial: Bool { failure != nil || skippedRegion }
+
+    /// The graph as ``TrailGraphProviding/graph(covering:)`` hands it on:
+    /// whatever could be assembled, and the first failure thrown only when
+    /// nothing could.
+    func graphUnlessNothingCouldBeRead() throws -> TrailGraph? {
+        if graph == nil, let failure { throw failure }
+        return graph
+    }
 }
 
 nonisolated enum TrailGraphProviderError: LocalizedError, Equatable, Sendable {

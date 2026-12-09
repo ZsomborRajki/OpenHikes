@@ -103,15 +103,39 @@ nonisolated enum TrailJunctionFinder {
         along profile: RouteProfile,
         from provider: (any TrailGraphProviding)?
     ) async throws -> [TrailJunction] {
-        guard let provider, profile.coordinates.count > 1 else { return [] }
+        try await find(along: profile, from: provider).junctions
+    }
+
+    /// What ``find(along:from:)`` found.
+    struct Found: Sendable {
+        let junctions: [TrailJunction]
+        /// Whether the graph lacked ground the line crosses, which a later
+        /// read could add: ``AssembledTrailGraph/isPartial``. A junction there
+        /// is missing from ``junctions``, not absent from the trail.
+        let isPartial: Bool
+    }
+
+    /// ``junctions(along:from:)``, saying whether they were found on the
+    /// whole line's graph, for a caller that keeps what it found and reads
+    /// the line again when the rest could be had (``JunctionGuide``).
+    @concurrent
+    static func find(
+        along profile: RouteProfile,
+        from provider: (any TrailGraphProviding)?
+    ) async throws -> Found {
+        guard let provider, profile.coordinates.count > 1 else { return Found(junctions: [], isPartial: false) }
         let coordinates = profile.coordinates
-        let graph = if await provider.hasCompleteCachedGraph(covering: coordinates) {
-            try await provider.cachedGraph(covering: coordinates)
+        let graph: TrailGraph?
+        var isPartial = false
+        if await provider.hasCompleteCachedGraph(covering: coordinates) {
+            graph = try await provider.cachedGraph(covering: coordinates)
         } else {
-            try await provider.graph(covering: coordinates)
+            let assembled = try await provider.assembledGraph(covering: coordinates)
+            graph = try assembled.graphUnlessNothingCouldBeRead()
+            isPartial = assembled.isPartial
         }
-        guard let graph else { return [] }
-        return junctions(along: profile, in: graph)
+        guard let graph else { return Found(junctions: [], isPartial: isPartial) }
+        return Found(junctions: junctions(along: profile, in: graph), isPartial: isPartial)
     }
 
     /// How far along `profile`'s line each junction it passes is: every node
