@@ -208,6 +208,68 @@ struct GPXPlaceRoundTripTests {
         #expect(read.places.first?.symbol == .summit)
     }
 
+    // MARK: A place called Photo
+
+    /// What a photograph's waypoint is called: the word its `<sym>` carries,
+    /// and the word this device's language writes as its `<name>`. One word
+    /// in English, so it is asked once.
+    nonisolated private static let photographWords = [GPXExport.photographSymbol, GPXExport.photographName]
+        .reduce(into: [String]()) { words, word in
+            if !words.contains(word) { words.append(word) }
+        }
+
+    /// A hiker may call a spring *Photo*, and the place's symbol is the file
+    /// saying what it is, so it outranks the word a photograph is also called
+    /// (#1988). The photograph beside it stays a photograph.
+    @Test("a place called Photo keeps its kind and its note", arguments: photographWords)
+    func aPlaceCalledPhotoRoundTrips(name: String) throws {
+        var track = Self.track(places: [
+            TrailPlace(
+                latitude: Line.south + 0.005,
+                longitude: Line.longitude,
+                name: name,
+                symbol: .water,
+                note: "Cold all summer"
+            ),
+        ])
+        track.photographs = [
+            GPXExport.Photograph(
+                coordinate: RouteCoordinate(latitude: Line.south + 0.008, longitude: Line.longitude),
+                capturedAt: Date(timeIntervalSince1970: 1_700_000_500)
+            ),
+        ]
+
+        let read = try Self.reimported(track)
+
+        #expect(read.photographs.count == 1)
+        #expect(read.places.count == 1)
+        let place = try #require(read.places.first)
+        #expect(place.name == name)
+        #expect(place.symbol == .water)
+        #expect(place.note == "Cold all summer")
+    }
+
+    /// With no symbol the name is all the file says, and a place's waypoint
+    /// carries no `<time>` where a photograph's always does.
+    @Test("a place called Photo that claims no kind comes back", arguments: photographWords)
+    func aPlaceCalledPhotoWithNoKindRoundTrips(name: String) throws {
+        let place = TrailPlace(
+            latitude: Line.south + 0.005,
+            longitude: Line.longitude,
+            name: name,
+            note: "Behind the hut"
+        )
+
+        let read = try Self.reimported(Self.track(places: [place]))
+
+        #expect(read.photographs.isEmpty)
+        #expect(read.places.count == 1)
+        let restored = try #require(read.places.first)
+        #expect(restored.name == name)
+        #expect(restored.symbol == nil)
+        #expect(restored.note == "Behind the hut")
+    }
+
     // MARK: Somebody else's file
 
     /// The point of reading `<wpt>`s at all: a file this app did not write
