@@ -38,6 +38,13 @@
 //  The graph for a day's walk is tens of thousands of nodes. ``junctions(along:in:)``
 //  indexes the junction nodes in a grid and walks the line once against it.
 //
+//  ## Read over the ground the line covers
+//
+//  Not only over the regions its points are in: a sparse line runs through
+//  regions it keeps no point in, and a fork there is on it too. Each walked
+//  leg the finder searches names the regions it crosses
+//  (`TrailJunctionFinder+Corridor.swift`).
+//
 
 import Algorithms
 import CoreLocation
@@ -104,7 +111,7 @@ nonisolated enum TrailJunctionFinder {
         from provider: (any TrailGraphProviding)?
     ) async throws -> [TrailJunction] {
         guard let provider, profile.coordinates.count > 1 else { return [] }
-        let coordinates = profile.coordinates
+        let coordinates = corridor(along: profile)
         let graph = if await provider.hasCompleteCachedGraph(covering: coordinates) {
             try await provider.cachedGraph(covering: coordinates)
         } else {
@@ -128,7 +135,7 @@ nonisolated enum TrailJunctionFinder {
         from provider: (any TrailGraphProviding)?
     ) async throws -> [Double] {
         guard let provider, profile.coordinates.count > 1 else { return [] }
-        let coordinates = profile.coordinates
+        let coordinates = corridor(along: profile)
         let graph = if await provider.hasCompleteCachedGraph(covering: coordinates) {
             try await provider.cachedGraph(covering: coordinates)
         } else {
@@ -334,6 +341,34 @@ nonisolated enum TrailJunctionFinder {
             _ end: CLLocationCoordinate2D,
             within reach: Double
         ) -> [Int64] {
+            guard let (low, high) = Self.searchedCells(start, end, within: reach) else { return [] }
+            var found: [Int64] = []
+            for row in low.row...high.row {
+                for column in low.column...high.column {
+                    found.append(contentsOf: cells[Cell(row: row, column: Self.wrapped(column))] ?? [])
+                }
+            }
+            return found
+        }
+
+        /// Whether ``junctionNodes(near:_:within:)`` searches a leg from
+        /// `start` to `end` at all: one that would search more cells than a
+        /// leg may is kilometres long, and no junction is found along it.
+        static func searches(
+            _ start: CLLocationCoordinate2D,
+            _ end: CLLocationCoordinate2D,
+            within reach: Double
+        ) -> Bool {
+            searchedCells(start, end, within: reach) != nil
+        }
+
+        /// The lowest and highest cells a leg from `start` to `end`, widened
+        /// by `reach` metres, overlaps, or `nil` for a leg too long to search.
+        private static func searchedCells(
+            _ start: CLLocationCoordinate2D,
+            _ end: CLLocationCoordinate2D,
+            within reach: Double
+        ) -> (low: Cell, high: Cell)? {
             let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
             let longitudeReach = reach / max(
                 RouteGeometry.metersPerDegreeLongitude(atLatitude: start.latitude),
@@ -355,14 +390,8 @@ nonisolated enum TrailJunctionFinder {
             ))
             let rows = high.row - low.row + 1
             let columns = high.column - low.column + 1
-            guard rows * columns <= TrailJunctionFinder.maximumCellsPerLeg else { return [] }
-            var found: [Int64] = []
-            for row in low.row...high.row {
-                for column in low.column...high.column {
-                    found.append(contentsOf: cells[Cell(row: row, column: Self.wrapped(column))] ?? [])
-                }
-            }
-            return found
+            guard rows * columns <= TrailJunctionFinder.maximumCellsPerLeg else { return nil }
+            return (low, high)
         }
 
         /// The bearing of each trail leaving `node`, read where it has run
