@@ -1,0 +1,280 @@
+//
+//  TrailLegRouterDownloadTests.swift
+//  OpenHikesTests
+//
+//  A drawn leg the hiking router has settled, and an area downloaded over
+//  its ground afterwards.
+//
+//  The router keeps every settled answer for as long as the app runs, and a
+//  download changes what the provider reads of the regions it holds: a
+//  region kept from the server or Overpass gives way to the download's
+//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``), and a region
+//  that could not be fetched is read off the device. The claims held still
+//  here:
+//
+//  - **A leg settled before an area came down over its ground is asked
+//    again**, so it follows the path the download brings, as a router made
+//    afresh would — whether it was drawn straight with no mapped path, or
+//    along half a graph while a region was missing.
+//  - **A leg whose ground is unchanged is not**, nor one beside an area that
+//    came down elsewhere: asking twice stays free.
+//  - **An area that comes down while a leg is being asked about leaves that
+//    answer to be asked again**, since the graph it was worked out over may
+//    be the one from before.
+//
+//  The first through the real provider and squares over stub downloads, the
+//  rest through a stub provider, and never the network — see *Deliberate
+//  test seams*.
+//
+
+import CoreLocation
+import Foundation
+@testable import OpenHikes
+import OpenHikesData
+import Synchronization
+import Testing
+
+/// Two regions either side of a line of longitude, each answered from a
+/// graph of its own, and the moment an area holding each came down.
+///
+/// A region can be withheld, failing as a phone with no signal does, until
+/// an area holding it comes down. And an area can be set to come down while
+/// the next graph is being read: read before it, as the provider can read a
+/// region a moment before the downloads open.
+nonisolated private final class DownloadedGroundProvider: TrailGraphProviding {
+    static let boundaryLongitude = 12.8
+    static let west = TrailGraphRegion(zoom: 12, x: 0, y: 0)
+    static let east = TrailGraphRegion(zoom: 12, x: 1, y: 0)
+
+    private struct Landing {
+        let graph: TrailGraph
+        let region: TrailGraphRegion
+        let arrival: Date
+    }
+
+    private struct State {
+        var graphs: [TrailGraphRegion: TrailGraph]
+        var withheld: Set<TrailGraphRegion>
+        var arrivals: [TrailGraphRegion: Date] = [:]
+        var landing: Landing?
+        var reads = 0
+    }
+
+    private let state: Mutex<State>
+
+    init(graphs: [TrailGraphRegion: TrailGraph], withholding withheld: Set<TrailGraphRegion> = []) {
+        state = Mutex(State(graphs: graphs, withheld: withheld))
+    }
+
+    /// How many graphs were read: how many times the router asked.
+    var reads: Int { state.withLock { $0.reads } }
+
+    func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? {
+        coordinate.longitude < Self.boundaryLongitude ? Self.west : Self.east
+    }
+
+    func prefetch(around coordinate: CLLocationCoordinate2D) throws {
+        guard let region = region(containing: coordinate),
+              state.withLock({ $0.withheld.contains(region) }) else { return }
+        throw URLError(.notConnectedToInternet)
+    }
+
+    /// Every region the coordinates cross that is not withheld, merged west
+    /// to east; then the area set to come down while it was read, if any.
+    func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? {
+        let regions = Set(coordinates.compactMap(region(containing:)))
+        return state.withLock { state in
+            state.reads += 1
+            var merged: TrailGraph?
+            for region in regions.subtracting(state.withheld).sorted(by: { $0.x < $1.x }) {
+                guard let graph = state.graphs[region] else { continue }
+                merged = merged?.merging(graph) ?? graph
+            }
+            if let landing = state.landing {
+                state.landing = nil
+                Self.land(landing, in: &state)
+            }
+            return merged
+        }
+    }
+
+    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
+        let regions = Set(coordinates.compactMap(region(containing:)))
+        return state.withLock { regions.isDisjoint(with: $0.withheld) }
+    }
+
+    func downloadArrival(of region: TrailGraphRegion) -> Date? {
+        state.withLock { $0.arrivals[region] }
+    }
+
+    /// An area holding `region` came down at `arrival`, with `graph` in it.
+    func install(_ graph: TrailGraph, in region: TrailGraphRegion, at arrival: Date) {
+        state.withLock { Self.land(Landing(graph: graph, region: region, arrival: arrival), in: &$0) }
+    }
+
+    /// The same, as the next graph is read, once it has been.
+    func installDuringNextRead(_ graph: TrailGraph, in region: TrailGraphRegion, at arrival: Date) {
+        state.withLock { $0.landing = Landing(graph: graph, region: region, arrival: arrival) }
+    }
+
+    private static func land(_ landing: Landing, in state: inout State) {
+        state.graphs[landing.region] = landing.graph
+        state.withheld.remove(landing.region)
+        state.arrivals[landing.region] = landing.arrival
+    }
+}
+
+@Suite("Trail leg router over downloaded ground")
+struct TrailLegRouterDownloadTests {
+    /// A leg from the western region to the eastern one, and the ways about
+    /// it: the long way round, north of the straight line and across the
+    /// boundary, so the western region's answer holds it whole, as Overpass
+    /// gives every way that crosses a region; and a short cut off it that is
+    /// east of the boundary throughout, so only the eastern region's has it.
+    private enum Ground {
+        static let start = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.7900)
+        static let north = CLLocationCoordinate2D(latitude: 47.7060, longitude: 12.7900)
+        /// Where the short cut leaves the long way, just east of the boundary.
+        static let fork = CLLocationCoordinate2D(latitude: 47.7060, longitude: 12.8020)
+        static let corner = CLLocationCoordinate2D(latitude: 47.7060, longitude: 12.8140)
+        static let end = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8140)
+    }
+
+    private static let longWay = way(10, through: [
+        (1, Ground.start), (2, Ground.north), (3, Ground.fork), (4, Ground.corner), (5, Ground.end),
+    ])
+    private static let shortCut = way(20, through: [(3, Ground.fork), (5, Ground.end)])
+    /// The eastern region with both: the long way crosses into it too.
+    private static let eastern = longWay.merging(shortCut)
+    /// When an area came down, for a case that reads no clock.
+    private static let arrival = Date(timeIntervalSinceReferenceDate: 0)
+
+    private static func way(_ id: Int64, through points: [(Int64, CLLocationCoordinate2D)]) -> TrailGraph {
+        let nodes = points.map { TrailGraphNode(id: $0.0, coordinate: $0.1) }
+        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { offset, pair in
+            TrailGraphEdge(
+                id: TrailGraphEdgeID(wayID: id, segmentIndex: offset),
+                fromNodeID: pair.0.id,
+                toNodeID: pair.1.id,
+                lengthMeters: RouteGeometry.distanceMeters(from: pair.0.coordinate, to: pair.1.coordinate),
+                highway: "path"
+            )
+        }
+        return TrailGraph(nodes: nodes, edges: edges)
+    }
+
+    private static func ends(_ start: CLLocationCoordinate2D, _ end: CLLocationCoordinate2D) -> TrailLegEnds {
+        TrailLegEnds(from: TrailWaypoint(coordinate: start), to: TrailWaypoint(coordinate: end))
+    }
+
+    // MARK: A download over the leg's ground
+
+    /// The issue's own sequence, through the provider a launch builds: the
+    /// tile server has nothing in the region, so the leg is drawn straight
+    /// with no mapped path, and then an area comes down holding a path
+    /// there.
+    @Test("a leg settled with no mapped path follows the path an area downloaded since brings")
+    func downloadBringsAPath() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("trail-leg-router-downloads-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = TestClock()
+        let downloads = StubDownloadedRegions()
+        let provider = OverpassTrailGraphProvider(
+            directory: directory,
+            clock: clock.read,
+            // The server's archive, whole, with nothing in the region.
+            squares: TrailGraphSquareLibrary(
+                database: StubTrailCellDatabase(),
+                downloads: downloads,
+                clock: clock.read
+            ),
+            transport: { _ in throw URLError(.notConnectedToInternet) }
+        )
+        let router = OverpassTrailLegRouter(provider: provider)
+        // The two ends of the path the area brings.
+        let ends = Self.ends(
+            CLLocationCoordinate2D(latitude: 47.630, longitude: 12.86),
+            CLLocationCoordinate2D(latitude: 47.631, longitude: 12.86)
+        )
+
+        let before = try #require(await router.route(ends))
+        clock.advance(by: 60)
+        downloads.install(
+            TrailGraphSquareFile(ways: [TrailGraphSquareLibraryTests.localPath]).encoded(),
+            as: OverpassTrailGraphDownloadsTests.name,
+            at: clock.now
+        )
+        clock.advance(by: 60)
+        let after = try #require(await router.route(ends))
+        let fresh = try #require(await OverpassTrailLegRouter(provider: provider).route(ends))
+
+        #expect(before.snap == .unmapped(.noPathBetween))
+        #expect(fresh.snap == .snapped, "a router made now routes the leg over the download")
+        #expect(after == fresh, "and so does the one that answered before the download came")
+    }
+
+    /// A leg across both regions while the eastern one could not be fetched:
+    /// the long way round joins its ends in the western region's answer, so
+    /// it is drawn and kept. The eastern region then comes down in an area,
+    /// with the short cut.
+    @Test("a leg drawn along half a graph takes the short cut its missing region brings when it comes down")
+    func downloadFillsTheMissingRegion() async throws {
+        let provider = DownloadedGroundProvider(
+            graphs: [DownloadedGroundProvider.west: Self.longWay],
+            withholding: [DownloadedGroundProvider.east]
+        )
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.ends(Ground.start, Ground.end)
+
+        let before = try #require(await router.route(ends))
+        provider.install(Self.eastern, in: DownloadedGroundProvider.east, at: Self.arrival)
+        let after = try #require(await router.route(ends))
+
+        #expect(before.snap == .snapped, "the long way is drawn")
+        #expect(provider.reads == 2, "the leg is asked about again")
+        #expect(after.snap == .snapped)
+        #expect(after.distanceMeters < before.distanceMeters - 100, "along the short cut")
+    }
+
+    // MARK: Ground that has not changed
+
+    /// A leg in the western region, asked about twice, then again after an
+    /// area comes down over the eastern one alone.
+    @Test("a leg whose ground is unchanged is asked about once, and an area elsewhere changes nothing")
+    func unchangedGroundKeepsTheAnswer() async throws {
+        let provider = DownloadedGroundProvider(graphs: [DownloadedGroundProvider.west: Self.longWay])
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.ends(Ground.start, Ground.north)
+
+        let first = try #require(await router.route(ends))
+        let second = try #require(await router.route(ends))
+        provider.install(Self.eastern, in: DownloadedGroundProvider.east, at: Self.arrival)
+        let third = try #require(await router.route(ends))
+
+        #expect(first.snap == .snapped)
+        #expect(second == first)
+        #expect(third == first)
+        #expect(provider.reads == 1, "every answer after the first is the one kept")
+    }
+
+    // MARK: A download while the leg is asked about
+
+    /// Nothing mapped in either region, and an area holding the eastern one
+    /// comes down while the leg's graph is being read, after the read: the
+    /// answer is about the ground as it was.
+    @Test("an area that comes down while a leg is asked about leaves the answer to be asked again")
+    func downloadDuringTheQuestion() async throws {
+        let provider = DownloadedGroundProvider(graphs: [:])
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.ends(Ground.start, Ground.end)
+        provider.installDuringNextRead(Self.eastern, in: DownloadedGroundProvider.east, at: Self.arrival)
+
+        let before = try #require(await router.route(ends))
+        let after = try #require(await router.route(ends))
+
+        #expect(before.snap == .unmapped(.noPathBetween))
+        #expect(provider.reads == 2, "the leg is asked about again")
+        #expect(after.snap == .snapped)
+    }
+}

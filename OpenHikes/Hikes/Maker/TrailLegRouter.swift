@@ -57,6 +57,22 @@
 //  cache is bounded, oldest first, because the router outlives every drawing
 //  — see ``TrailLegAnswerCache``.
 //
+//  **An answer stands only on the ground it was worked out over.** A
+//  download changes what the provider reads of every region it holds — a
+//  region kept from the server or Overpass gives way to the download's
+//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``), and one that
+//  could not be fetched is read off the device — and the router would
+//  otherwise go on answering from before it for as long as the app runs. So
+//  each answer is kept with when an area holding each region of its
+//  corridor came down, read before the provider is asked, and is asked again
+//  once that differs: an area came down over the leg, went, or was replaced
+//  by another build. Both kinds of settled answer go that way, the one
+//  worked out over every region the leg crosses and the one drawn along half
+//  a graph while a region could not be fetched. Per region, so an area
+//  elsewhere costs a leg nothing; and only a download, which the device
+//  itself can date. The network giving that missing region later, or a
+//  region refreshed after a month, leaves an answer as it was, as before.
+//
 //  One built index is kept beside it, keyed on the graph it was built over.
 //  Consecutive legs of one walk are in one area, so the second leg onwards
 //  usually reuses it; a leg that reaches into a new tile, or meets a region
@@ -183,12 +199,19 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         let offsetMeters: Double
     }
 
+    /// A settled answer, and its ground as the downloads held it when the
+    /// answer was asked for — see ``ground(of:)``.
+    private struct Settled: Sendable {
+        let route: TrailLegRoute
+        let ground: [TrailGraphRegion: Date]
+    }
+
     private let provider: any TrailGraphProviding
     /// Asked when the graph has no answer — see ``route(_:)``.
     private let fallback: (any TrailLegRouting)?
     /// Bounded, because this router lives as long as the app — see
     /// ``TrailLegAnswerCache``.
-    private var cache = TrailLegAnswerCache()
+    private var cache = TrailLegAnswerCache<Settled>()
     private var index: BuiltIndex?
     /// How many indexes this router has built.
     ///
@@ -222,16 +245,41 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     /// is drawn as a failure too, so the drawing keeps its *Retry*, unless
     /// Apple drew a way beside a refused graph: that way is drawn, and the
     /// drawing keeps it as it would any other — see ``combining(_:with:)``.
+    ///
+    /// A cached answer is handed back only while its ground is as it was
+    /// when the answer was asked for — see the file header.
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute? {
-        if let cached = cache[ends] { return cached }
+        // Read before the provider is asked, so an area that comes down
+        // while it is being asked leaves this answer to be asked again: the
+        // graph it is worked out over may be the one from before.
+        let ground = ground(of: ends)
+        if let cached = cache[ends] {
+            if cached.ground == ground { return cached.route }
+            cache.forget(ends)
+        }
         guard let own = await graphRoute(ends) else { return nil }
         guard Self.asksFallback(own), let fallback else {
-            return own.snap.isRetryable ? own : settling(own, for: ends)
+            return own.snap.isRetryable ? own : settling(own, for: ends, over: ground)
         }
         guard let other = await fallback.route(ends) else { return nil }
         let answer = Self.combining(own, with: other)
         guard !own.snap.isRetryable, !other.snap.isRetryable else { return answer }
-        return settling(answer, for: ends)
+        return settling(answer, for: ends, over: ground)
+    }
+
+    /// When an area holding each region of the leg's corridor came onto the
+    /// device, for the regions one holds: what a settled answer is kept
+    /// beside, and asked again once it differs.
+    ///
+    /// The corridor's regions are the ones the provider is asked about, so
+    /// a download anywhere else leaves the answer standing. Synchronous and
+    /// cheap, read from the downloads' directories, because it is asked on
+    /// every question, the ones the cache answers included.
+    private func ground(of ends: TrailLegEnds) -> [TrailGraphRegion: Date] {
+        let regions = Set(Self.corridor(along: ends).compactMap { provider.region(containing: $0) })
+        return regions.reduce(into: [:]) { arrivals, region in
+            arrivals[region] = provider.downloadArrival(of: region)
+        }
     }
 
     /// What the trail graph says about `ends`, cached by nobody, or `nil`
@@ -268,12 +316,17 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         }
     }
 
-    /// Remembers a settled answer, and hands it straight back.
+    /// Remembers a settled answer with the ground it was asked about on, and
+    /// hands it straight back.
     ///
     /// Only the settled ones: a refusal never reaches here. See the file
     /// header.
-    private func settling(_ route: TrailLegRoute, for ends: TrailLegEnds) -> TrailLegRoute {
-        cache.store(route, for: ends)
+    private func settling(
+        _ route: TrailLegRoute,
+        for ends: TrailLegEnds,
+        over ground: [TrailGraphRegion: Date]
+    ) -> TrailLegRoute {
+        cache.store(Settled(route: route, ground: ground), for: ends)
         return route
     }
 

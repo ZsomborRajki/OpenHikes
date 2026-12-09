@@ -524,7 +524,9 @@ is promoted, and stamps the version at build time: the tags, not
   `TrailDraftRecord` in the **unmirrored** store, because a half-drawn line is
   one device's work. The maker routes legs one at a time through one worker,
   since nineteen parallel Overpass requests earn a `429`, and nothing on that
-  path may block drawing.
+  path may block drawing. A leg the router settled is asked again once an
+  area holding its regions comes down, goes or is replaced
+  (`OverpassTrailLegRouter`).
 - **In the maker, a stop goes into the leg it is on, and otherwise onto the
   end of the route** (`TrailStopPlacement.swift`), by the owner's decision:
   the first rule, never onto the end, could not draw a loop. The card says
