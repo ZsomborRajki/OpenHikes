@@ -83,27 +83,87 @@ extension HikeRecorder {
     /// open by per-region timeouts. Whatever landed inside the budget is used
     /// and the rest of the route keeps its GPS geometry, which is the same
     /// partial answer this pipeline gives everywhere else.
+    ///
+    /// A region a downloaded area holds is no download: it is read off the
+    /// device first, with or without a connection, and spends neither the
+    /// cap nor the budget, which are left to the regions that need a request
+    /// — see ``downloadedTrailGraph(corridor:provider:)``. A stretch lost in
+    /// a valley the hiker downloaded is the likeliest to be stopped with no
+    /// signal, and with none the network policy refuses every request.
     private func trailGraph(
         covering points: [RecordingPoint]
     ) async -> TrailGraph? {
         guard let trailGraphProvider else { return nil }
         let corridor = TrailGraphCorridor.coordinates(bridging: points)
-        if !corridor.isEmpty {
+        let downloaded = await downloadedTrailGraph(
+            corridor: corridor,
+            provider: trailGraphProvider
+        )
+        if !downloaded.unheld.isEmpty {
             await downloadTrailGraph(
-                corridor: corridor,
+                corridor: downloaded.unheld,
                 provider: trailGraphProvider
             )
         }
+        // A region read out of a download is the download's, never a copy the
+        // provider kept from before it came (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``),
+        // so the cache is asked for the rest alone, and the two merge on
+        // OpenStreetMap's node ids.
+        let covering = points.map(\.coordinate) + corridor
+        let elsewhere = downloaded.regions.isEmpty ? covering : covering.filter { coordinate in
+            trailGraphProvider.region(containing: coordinate)
+                .map { !downloaded.regions.contains($0) } ?? true
+        }
+        var graph: TrailGraph?
         do {
-            return try await trailGraphProvider.cachedGraph(
-                covering: points.map(\.coordinate) + corridor
-            )
+            graph = try await trailGraphProvider.cachedGraph(covering: elsewhere)
         } catch {
             Self.logger.error(
                 "Cached trail graph could not be loaded: \(error.localizedDescription, privacy: .public)"
             )
-            return nil
         }
+        guard let read = downloaded.graph else { return graph }
+        return graph?.merging(read) ?? read
+    }
+
+    /// Every region of `corridor` a downloaded area holds, read off the
+    /// device and merged, which regions those were, and a point in each of
+    /// the others, in the corridor's order, for
+    /// ``downloadTrailGraph(corridor:provider:)`` to ask the network about.
+    ///
+    /// Asks no network policy, because it makes no request
+    /// (``TrailGraphProviding/downloadedGraph(around:)``), and keeps nothing
+    /// in the provider's cache, as a route's regions past the network's
+    /// budget are not kept (``TrailGraphProviding/assembledGraph(covering:)``).
+    /// Bounded as those are, by
+    /// ``TrailGraphProviding/maximumAssembledRegions``, because every region
+    /// read is held in memory at once.
+    private func downloadedTrailGraph(
+        corridor: [CLLocationCoordinate2D],
+        provider: some TrailGraphProviding
+    ) async -> (
+        graph: TrailGraph?,
+        regions: Set<TrailGraphRegion>,
+        unheld: [CLLocationCoordinate2D]
+    ) {
+        var graph: TrailGraph?
+        var regions: Set<TrailGraphRegion> = []
+        var unheld: [CLLocationCoordinate2D] = []
+        let firsts = provider.firstCoordinatePerRegion(
+            in: corridor,
+            limit: type(of: provider).maximumAssembledRegions
+        )
+        for coordinate in firsts {
+            guard !Task.isCancelled else { break }
+            guard let region = provider.region(containing: coordinate),
+                  let held = await provider.downloadedGraph(around: coordinate) else {
+                unheld.append(coordinate)
+                continue
+            }
+            graph = graph?.merging(held) ?? held
+            regions.insert(region)
+        }
+        return (graph, regions, unheld)
     }
 
     private func downloadTrailGraph(

@@ -80,7 +80,8 @@ nonisolated enum TrailGraphCorridor {
     /// Highest number of regions one recording will download to close its
     /// gaps. Deliberately below ``TrailGraphProviding/maximumPrefetchRegions``,
     /// because unlike a hike being opened for analysis this runs while the
-    /// hiker waits for Stop to finish.
+    /// hiker waits for Stop to finish. A region a downloaded area holds is
+    /// read off the device instead, and is not one of them.
     static let maximumGapRegions = 8
 
     /// A point in each region the stretches `points` lost their fixes across

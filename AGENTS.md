@@ -1821,6 +1821,9 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.
+- **Stop reads a lost stretch's downloaded regions with no signal**: ahead
+  of the network policy, and outside the cap and budget its requests spend
+  (`HikeRecorder+Persistence.swift`).
 - **The providers keep their regions apart**: the recorder's in
   `TrailGraphTrails`, which builds v1.5-1 to v1.7-1 filled from the public
   database's trails-only squares (`graph1_z10_<x>_<y>`), and the maker's in
