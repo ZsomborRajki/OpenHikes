@@ -2,8 +2,9 @@
 //  HikeWorkoutExport.swift
 //  OpenHikes
 //
-//  What every path into Health shares: whether the hiker asked for it, and
-//  the mark that lets the hike's deletion take the write back.
+//  What every path into Health shares: whether the hiker asked for it, the
+//  mark that lets the hike's deletion take the write back, and the line a
+//  first write owes Health until it lands.
 //
 //  Two paths write a workout — a recording this phone finished, in
 //  `HikeRecorder`, and a walk the watch recorded and handed over, in
@@ -11,6 +12,44 @@
 //  sources, and nothing else about them may differ: a switch read one way here
 //  and another way there is a walk written to Health for a hiker who turned
 //  it off.
+//
+//  ## Owed until it lands
+//
+//  A first write can fail for a reason that passes, or never be finished by
+//  this process, and the hike stays saved either way. A walk from the watch
+//  has had its receipt by then, so no redelivery writes it again, and a
+//  recording has nothing to come back to it (#1990). So the request's line
+//  is filed on the hike's sidecar as owed before Health hears anything, in
+//  the columns an edit's replacement files in
+//  (``HikeLocalState/owedWorkoutRoute``), and taken off once Health has it.
+//  A walk from the watch files it in the import's own save, because its
+//  receipt and the library's republish come before its export and the
+//  process can end there. A recording files it in a save of its own
+//  straight after the hike's, with nothing between the two that could end
+//  it.
+//
+//  What is owed is written again with an edit's replacements, at each
+//  return to the foreground and only while the switch is on
+//  (``RouteEditWorkout/retryOwed(through:)``): out before in, by the hike's
+//  identifier, which everything a write saves carries. That identifier is
+//  the workout's identity, and taking out whatever carries it before writing
+//  is what makes a write that failed part way, or never came back, converge
+//  on one workout. A retry describes the line as a replacement does — its
+//  own stamps, pauses, length and climb — because the barometer's totals and
+//  the moment Stop was pressed went with the recording.
+//
+//  A first write that a retry or an edit has already made is not made again
+//  (``export(_:owing:with:filingInto:)``): a walk from the watch can be
+//  waiting behind its republish while a return to the foreground writes it.
+//
+//  ## What is not owed
+//
+//  A refusal is the hiker's answer, and owes nothing more: Health's own
+//  settings say no to workouts (``HikeWorkoutFailure/notAuthorized``), or the
+//  hike is gone. A question the system could not put is not one
+//  (``HikeWorkoutFailure/notDetermined``), and neither is anything else that
+//  fails. With the switch off nothing is filed, and a line owed when it went
+//  off waits for it, as an edit's does.
 //
 
 import Foundation
@@ -36,9 +75,8 @@ enum HikeWorkoutExport {
     ///
     /// Logs rather than throws, because every caller has already saved the
     /// hike and there is nothing to report: a hike Health would not take is
-    /// still a hike. What it answers is only for an edit's replacement,
-    /// which owes the workout until Health has it — see
-    /// ``RouteEditWorkout``.
+    /// still a hike. What it answers is whether the workout is still owed —
+    /// see *Owed until it lands* in this file's header.
     ///
     /// **Marked first** (``HikeLocalState/wroteToHealth``). A write can leave
     /// something in Health on every way out of it: a workout a locked phone
@@ -59,13 +97,13 @@ enum HikeWorkoutExport {
     /// objects exist, so a hike found gone once Health answers has its write
     /// taken back here as well.
     ///
-    /// - Returns: Whether Health took the write: `false` for a hike that was
-    ///   gone or could not be marked, and for a write that failed.
+    /// - Returns: What the write came to: refused for a hike that was gone,
+    ///   failed for one that could not be marked.
     @discardableResult static func write(
         _ request: HikeWorkoutRequest,
         with writer: any HikeWorkoutWriting,
         filingInto container: ModelContainer
-    ) async -> Bool {
+    ) async -> Outcome {
         let context = container.mainContext
         let hikeID = request.hikeID
         let countHikes = {
@@ -73,7 +111,7 @@ enum HikeWorkoutExport {
             descriptor.fetchLimit = 1
             return try context.fetchCount(descriptor)
         }
-        if hikeIsGone(counting: countHikes) { return false }
+        if hikeIsGone(counting: countHikes) { return .refused }
         do {
             try HikeLocalState.forHike(hikeID, in: context).wroteToHealth = true
             try context.save()
@@ -84,13 +122,13 @@ enum HikeWorkoutExport {
                 its hike could not be marked: \(error.localizedDescription, privacy: .public)
                 """
             )
-            return false
+            return .failed
         }
-        var wrote = true
+        var outcome = Outcome.written
         do {
             try await writer.write(request)
         } catch {
-            wrote = false
+            outcome = error as? HikeWorkoutFailure == .notAuthorized ? .refused : .failed
             logger.error(
                 """
                 Health export failed for \(hikeID, privacy: .private): \
@@ -101,7 +139,104 @@ enum HikeWorkoutExport {
         if hikeIsGone(counting: countHikes) {
             await withdraw(hikeID, from: writer)
         }
-        return wrote
+        return outcome
+    }
+
+    /// What a write came to, and so whether its hike still owes Health the
+    /// workout — see *What is not owed* in this file's header.
+    enum Outcome: Equatable {
+        /// It may yet: the write failed for a reason that can pass, or its
+        /// hike could not be marked first.
+        case failed
+        /// Nothing will take it: the hike is gone, or the hiker does not let
+        /// this app write workouts.
+        case refused
+        /// Health has it.
+        case written
+
+        /// Whether the workout is still owed.
+        var isOwed: Bool { self == .failed }
+    }
+
+    // MARK: A first write
+
+    /// Files `request`'s line on its hike's sidecar as the workout the hike
+    /// owes Health, and saves it, before Health hears anything — see *Owed
+    /// until it lands* in this file's header.
+    ///
+    /// - Returns: The filing, for ``export(_:owing:with:filingInto:)`` to
+    ///   take off once Health has it, or `nil` when the sidecar could not be
+    ///   read. That write is made all the same and owed nowhere, as every
+    ///   first write was before.
+    static func owe(_ request: HikeWorkoutRequest, in context: ModelContext) -> UUID? {
+        let state: HikeLocalState
+        do {
+            state = try HikeLocalState.forHike(request.hikeID, in: context)
+        } catch {
+            logger.error(
+                """
+                Could not file the workout \(request.hikeID, privacy: .private) owes Health: \
+                \(error.localizedDescription, privacy: .public)
+                """
+            )
+            return nil
+        }
+        let filing = state.oweWorkout(of: request.route, distanceMeters: request.distanceMeters)
+        do {
+            try context.save()
+        } catch {
+            // Still filed in the context, whose next save commits it: the
+            // mark's, before Health hears anything, if no other does first.
+            logger.error(
+                """
+                Could not save the workout \(request.hikeID, privacy: .private) owes Health: \
+                \(error.localizedDescription, privacy: .public)
+                """
+            )
+        }
+        return filing
+    }
+
+    /// Writes a hike's first workout, and takes `filing` off its sidecar
+    /// once Health has it or will never take it. A write that failed for a
+    /// reason that can pass leaves it owed, for
+    /// ``RouteEditWorkout/retryOwed(through:)`` to make.
+    ///
+    /// A filing no longer owed is a write already made, by a retry that came
+    /// first, or one an edit's newer line has taken the place of, whose own
+    /// write is the one to make. Neither is made again: this write has no
+    /// delete before it, so a second would be a second workout.
+    ///
+    /// - Parameter filing: What ``owe(_:in:)`` filed, or `nil` for a write
+    ///   owed nowhere, which is made as it always was.
+    static func export(
+        _ request: HikeWorkoutRequest,
+        owing filing: UUID?,
+        with writer: any HikeWorkoutWriting,
+        filingInto container: ModelContainer
+    ) async {
+        let hikeID = request.hikeID
+        if let filing, !isStillOwed(filing, of: hikeID, in: container.mainContext) { return }
+        let outcome = await write(request, with: writer, filingInto: container)
+        guard let filing, !outcome.isOwed else { return }
+        RouteEditWorkout.forgetOwed(filing, of: hikeID, in: container)
+    }
+
+    /// Whether `filing` is still the line the hike owes. A sidecar that
+    /// could not be read says nothing, and the write is made: a workout this
+    /// app may have to take back is better than a walk Health never gets.
+    private static func isStillOwed(_ filing: UUID, of hikeID: UUID, in context: ModelContext) -> Bool {
+        do {
+            return try HikeLocalState.fetchExisting(for: hikeID, in: context)?.owedWorkoutFiling == filing
+        } catch {
+            logger.error(
+                """
+                Could not tell whether \(hikeID, privacy: .private) still owes Health its workout: \
+                \(error.localizedDescription, privacy: .public)
+                """
+            )
+            return true
+        }
     }
 
     /// Whether the store *answered* that the hike is no longer there.
@@ -143,5 +278,21 @@ enum HikeWorkoutExport {
                 """
             )
         }
+    }
+}
+
+extension HikeLocalState {
+    /// Files `route` as the line of the workout this device's Health is
+    /// owed, in place of any owed before, for the caller's save to commit —
+    /// see *Owed until it lands* in `HikeWorkoutExport.swift`.
+    ///
+    /// - Returns: The filing, new every time, so a write of an older line
+    ///   never takes this one off.
+    nonisolated func oweWorkout(of route: [RouteCoordinate], distanceMeters: Double) -> UUID {
+        let filing = UUID()
+        owedWorkoutRoute = route
+        owedWorkoutDistanceMeters = distanceMeters
+        owedWorkoutFiling = filing
+        return filing
     }
 }

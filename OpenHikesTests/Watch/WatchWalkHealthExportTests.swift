@@ -35,11 +35,13 @@ struct WatchWalkHealthExportTests {
         let request = try #require(harness.writer.written.first)
         #expect(harness.writer.written.count == 1)
         let hike = try #require(try Fixture.hike(request.hikeID, in: harness.container.mainContext))
-        #expect(outcome == .imported(ImportedWatchWalk(
-            hikeID: hike.id,
-            route: hike.route,
-            distanceMeters: hike.distanceMeters
-        )))
+        guard case .imported(let saved) = outcome else {
+            Issue.record("Expected the walk to be imported, got \(outcome)")
+            return
+        }
+        #expect(saved.hikeID == hike.id)
+        #expect(saved.route == hike.route)
+        #expect(saved.distanceMeters == hike.distanceMeters)
         #expect(request.startedAt == walk.startedAt)
         #expect(request.endedAt == walk.endedAt)
         #expect(request.pauses.isEmpty)
@@ -232,7 +234,7 @@ struct WatchWalkHealthExportTests {
             _ walk: WatchRecordedWalk,
             save: @Sendable (ModelContext) throws -> Void = { try $0.save() }
         ) async -> WatchWalkImportOutcome {
-            let outcome = await WatchWalkImport.store(walk, in: container, save: save)
+            let outcome = await WatchWalkImport.store(walk, in: container, owingHealth: export.isAsked, save: save)
             await export.export(walk, after: outcome)
             return outcome
         }

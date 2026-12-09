@@ -367,12 +367,27 @@ final class ScriptedHealthStore: HealthWorkoutStore {
 
     var isHealthDataAvailable: Bool { true }
 
+    /// Whether the hiker has yet to be asked whether this app may write.
+    var isUnanswered = false
+    /// What asking does while ``isUnanswered``: `false` leaves the question
+    /// open, as a request the system could not show does, and `true` is a
+    /// hiker who lets this app write.
+    var grantsWhenAsked = false
+    /// How many times the hiker was asked.
+    private(set) var requests = 0
+
     func authorizationStatus(for type: HKObjectType) -> HKAuthorizationStatus {
-        refusesSharing.contains(type) ? .sharingDenied : .sharingAuthorized
+        if isUnanswered { return .notDetermined }
+        return refusesSharing.contains(type) ? .sharingDenied : .sharingAuthorized
     }
 
     func requestAuthorization(toShare types: Set<HKSampleType>) {
-        Issue.record("a store that has already answered was asked again")
+        requests += 1
+        guard isUnanswered else {
+            Issue.record("a store that has already answered was asked again")
+            return
+        }
+        if grantsWhenAsked { isUnanswered = false }
     }
 
     func workoutBuilder(for configuration: HKWorkoutConfiguration) -> any HealthWorkoutBuilding {

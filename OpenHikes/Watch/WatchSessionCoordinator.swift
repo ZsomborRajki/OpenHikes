@@ -261,8 +261,12 @@ final class WatchSessionCoordinator: NSObject {
             Self.logger.debug("A walk from the watch arrived while the same one was still being saved")
             return
         }
+        // Owed to Health from the save that keeps it, because the receipt and
+        // the republish below come before the export and the process can end
+        // between them — see *Owed until it lands* in `HikeWorkoutExport.swift`.
+        let owingHealth = healthExport?.isAsked == true
         Task { [container] in
-            let outcome = await WatchWalkImport.store(walk, in: container)
+            let outcome = await WatchWalkImport.store(walk, in: container, owingHealth: owingHealth)
             importsInFlight.remove(walk.sessionID)
             guard outcome.deservesReceipt else {
                 Self.logger.error(

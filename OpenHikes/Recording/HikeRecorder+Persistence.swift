@@ -216,6 +216,14 @@ extension HikeRecorder {
     /// Health hears anything, and the hike's deletion takes back whatever the
     /// write left, by the hike's own identifier.
     ///
+    /// **Owed before it is asked for** (#1990). The line is filed on the
+    /// hike's sidecar as the workout it owes Health, in a save straight after
+    /// the hike's, so a write Health could not take, or one this process
+    /// never finished, is made again at the next return to the foreground —
+    /// see *Owed until it lands* in `HikeWorkoutExport.swift`. Its own save
+    /// rather than the hike's, so a refused save's rollback stays the hike's
+    /// alone: nothing runs between the two that could end the process.
+    ///
     /// The ascent and descent come off the accumulator rather than from the
     /// saved line: they are barometrically fused where the device had a
     /// barometer, and re-deriving them from route altitudes would be a second
@@ -252,8 +260,9 @@ extension HikeRecorder {
             ),
             route: prepared.route
         )
+        let filing = HikeWorkoutExport.owe(request, in: container.mainContext)
         workoutQueue.enqueue(for: hike.id) { [container] in
-            await HikeWorkoutExport.write(request, with: workoutWriter, filingInto: container)
+            await HikeWorkoutExport.export(request, owing: filing, with: workoutWriter, filingInto: container)
         }
     }
 

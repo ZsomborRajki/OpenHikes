@@ -125,6 +125,10 @@ nonisolated struct ImportedWatchWalk: Equatable, Sendable {
     /// ``Hike/distanceMeters`` as saved: measured along ``route``, for the
     /// reason in this file's header.
     let distanceMeters: Double
+    /// The line's filing as the workout the hike owes Health, made in the
+    /// same save, or `nil` when it was saved owing none — see *Owed until it
+    /// lands* in `HikeWorkoutExport.swift`.
+    let owedWorkoutFiling: UUID?
 }
 
 nonisolated enum WatchWalkImport {
@@ -139,10 +143,16 @@ nonisolated enum WatchWalkImport {
     ///   behind: an unsaved walk must keep its place on the watch's queue.
     /// - Parameter ledger: the two reads that decide whether this walk is
     ///   already here, as a seam for the same reason — see ``Ledger``.
+    /// - Parameter owingHealth: whether the walk is to be written to Health,
+    ///   so its line is filed as owed in the save that keeps it. The receipt
+    ///   and the library's republish come before the export, and the process
+    ///   can end there — see *Owed until it lands* in
+    ///   `HikeWorkoutExport.swift`.
     @concurrent
     static func store(
         _ walk: WatchRecordedWalk,
         in container: ModelContainer,
+        owingHealth: Bool = false,
         ledger: Ledger = .store,
         save: @Sendable (ModelContext) throws -> Void = { try $0.save() }
     ) async -> WatchWalkImportOutcome {
@@ -175,20 +185,7 @@ nonisolated enum WatchWalkImport {
             return earlier
         }
 
-        let route = walk.fixes.map { fix in
-            RouteCoordinate(
-                latitude: fix.latitude,
-                longitude: fix.longitude,
-                elevation: fix.elevationMeters,
-                timestamp: fix.timestamp,
-                // A pause is the hiker's own decision to stop recording, so
-                // the ground either side of it is not a lost signal. Carried
-                // across from the watch as the boundary it already is on the
-                // phone, which is what lets the map, the elevation profile and
-                // the GPX export each decline to draw a line through it.
-                boundary: fix.resumesAfterPause ? .paused : nil
-            )
-        }
+        let route = line(of: walk)
         // The walk's length, summed along the saved line. Recomputed rather
         // than taken from the watch, for the reason in this file's header, and
         // skipping the legs a pause opened, which is the rule every sum along a
@@ -207,12 +204,15 @@ nonisolated enum WatchWalkImport {
         // The walk that drew the line, in the same save, as a recording on
         // the phone writes its own — see ``insertRecordedWalk(of:for:route:length:in:)``.
         insertRecordedWalk(of: walk, for: hike, route: route, length: measured, in: context)
+        let owedWorkoutFiling: UUID?
         do {
             // Through the sidecar's throwing lookup rather than the
             // passthrough, which drops a write whose lookup fails: a walk
             // saved without its session is one a lost receipt brings back as
             // a second hike, so a failed lookup refuses the walk instead.
-            try HikeLocalState.forHike(hike.id, in: context).watchSessionID = walk.sessionID
+            let state = try HikeLocalState.forHike(hike.id, in: context)
+            state.watchSessionID = walk.sessionID
+            owedWorkoutFiling = owingHealth ? state.oweWorkout(of: route, distanceMeters: measured) : nil
             try save(context)
         } catch {
             logger.error(
@@ -230,7 +230,30 @@ nonisolated enum WatchWalkImport {
             \(Int(walk.distanceMeters), privacy: .public) m reported
             """
         )
-        return .imported(ImportedWatchWalk(hikeID: hike.id, route: route, distanceMeters: measured))
+        return .imported(ImportedWatchWalk(
+            hikeID: hike.id,
+            route: route,
+            distanceMeters: measured,
+            owedWorkoutFiling: owedWorkoutFiling
+        ))
+    }
+
+    /// The line `walk`'s fixes draw, as the hike saves it.
+    private static func line(of walk: WatchRecordedWalk) -> [RouteCoordinate] {
+        walk.fixes.map { fix in
+            RouteCoordinate(
+                latitude: fix.latitude,
+                longitude: fix.longitude,
+                elevation: fix.elevationMeters,
+                timestamp: fix.timestamp,
+                // A pause is the hiker's own decision to stop recording, so
+                // the ground either side of it is not a lost signal. Carried
+                // across from the watch as the boundary it already is on the
+                // phone, which is what lets the map, the elevation profile and
+                // the GPX export each decline to draw a line through it.
+                boundary: fix.resumesAfterPause ? .paused : nil
+            )
+        }
     }
 
     /// What an earlier arrival of this recording left: the hike it became,
