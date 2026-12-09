@@ -36,14 +36,24 @@
 //  finished by this process, and then Health holds neither while the edited
 //  hike stays saved. So the line being written is filed on the hike's
 //  sidecar in the edit's own save (``file(_:distanceMeters:for:replacing:)``),
-//  and taken off once Health has the new workout
-//  (``HikeLocalState/owedWorkoutRoute``). An edit that cannot be saved files
-//  nothing and takes nothing out, and there is no moment when the hike holds
-//  the edit and its sidecar does not. Each return to the foreground makes
-//  every owed replacement again (``retryOwed(through:)``), out before in as
-//  ever, so a workout a failed write left behind is not doubled. A delete
-//  that failed leaves the line owed too: the workout it kept is the line
-//  before the edit.
+//  and taken off once Health has the new workout, or refuses it for want of
+//  the hiker's leave (``HikeLocalState/owedWorkoutRoute``). An edit that
+//  cannot be saved files nothing and takes nothing out, and there is no
+//  moment when the hike holds the edit and its sidecar does not. Each
+//  return to the foreground makes every owed replacement again
+//  (``retryOwed(through:)``), out before in as ever, so a workout a failed
+//  write left behind is not doubled. A delete that failed leaves the line
+//  owed too: the workout it kept is the line before the edit.
+//
+//  ## A first write owed too
+//
+//  A hike's first write files its line in the same columns before Health
+//  hears anything, and leaves it owed when Health could not take it (#1990)
+//  — see *Owed until it lands* in `HikeWorkoutExport.swift`. So the retry
+//  here makes that one too, the same way: out before in, which takes out
+//  whatever a write that failed part way or never came back left in
+//  Health, and writes the line as a replacement would. An edit made while
+//  it is owed takes its place, as it takes an older edit's.
 //
 //  ## Every edit files, the switch or not
 //
@@ -120,8 +130,9 @@ enum RouteEditWorkout {
         }
     }
 
-    /// Makes again every replacement this phone still owes Health — see
-    /// *Owed until it lands* in this file's header. Each takes its turn
+    /// Makes again every replacement this phone still owes Health, and every
+    /// first write Health could not take — see *Owed until it lands* and *A
+    /// first write owed too* in this file's header. Each takes its turn
     /// behind whatever is asked of Health for its hike already.
     ///
     /// - Returns: The tasks that make them, for a suite to wait on.
@@ -154,13 +165,13 @@ enum RouteEditWorkout {
         } catch {
             logger.error(
                 """
-                Health kept the workout of an edited hike \(hikeID, privacy: .private): \
+                Health kept what it holds of a hike owed a workout \(hikeID, privacy: .private): \
                 \(error.localizedDescription, privacy: .public)
                 """
             )
             return
         }
-        if await HikeWorkoutExport.write(request, with: health.writer, filingInto: health.container) {
+        if await !HikeWorkoutExport.write(request, with: health.writer, filingInto: health.container).isOwed {
             forgetOwed(owed.filing, of: hikeID, in: health.container)
         }
     }
@@ -257,9 +268,7 @@ enum RouteEditWorkout {
             distanceMeters: state.owedWorkoutDistanceMeters
         )
         if span(of: route) != nil {
-            state.owedWorkoutRoute = route
-            state.owedWorkoutDistanceMeters = distanceMeters
-            state.owedWorkoutFiling = UUID()
+            _ = state.oweWorkout(of: route, distanceMeters: distanceMeters)
         } else {
             guard state.owedWorkoutFiling != nil else { return nil }
             forget(state)
@@ -276,8 +285,9 @@ enum RouteEditWorkout {
     /// Takes `filing`'s line off the hike's sidecar if it is still the one
     /// owed: a line filed since is the turn behind's to write. A save that
     /// fails leaves it owed, and a retry writes the same workout again, out
-    /// before in.
-    private static func forgetOwed(_ filing: UUID, of hikeID: UUID, in container: ModelContainer) {
+    /// before in. A hike's first write takes its own off here too — see
+    /// ``HikeWorkoutExport/export(_:owing:with:filingInto:)``.
+    static func forgetOwed(_ filing: UUID, of hikeID: UUID, in container: ModelContainer) {
         let context = container.mainContext
         guard let state = HikeLocalState.existing(for: hikeID, in: context),
               state.owedWorkoutFiling == filing else { return }

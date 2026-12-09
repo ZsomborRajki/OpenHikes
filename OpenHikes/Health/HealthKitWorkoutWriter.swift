@@ -69,7 +69,10 @@
 //  write this process never comes back to finish, is still the hike's
 //  deletion's to find, because ``HikeWorkoutExport`` marks the hike before
 //  Health hears anything (``HikeLocalState/wroteToHealth``). The caller logs
-//  and moves on; the hike is already saved.
+//  and moves on; the hike is already saved. It owes the write until Health
+//  has it, and the retry takes out whatever carries the tag before it
+//  writes again, so a write that failed part way is never doubled — see
+//  *Owed until it lands* in `HikeWorkoutExport.swift`.
 //
 //  ## Sharing type by type
 //
@@ -173,9 +176,11 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
         }
 
         // Asked type by type — see *Sharing type by type* in this file's
-        // header.
+        // header. A question still open after asking is not the hiker's
+        // answer: a request the system could not show leaves it open, so
+        // the walk stays owed and the next write asks again.
         guard isSharingAuthorized(HKQuantityType.workoutType()) else {
-            throw HikeWorkoutFailure.notAuthorized
+            throw isAuthorizationDetermined ? HikeWorkoutFailure.notAuthorized : HikeWorkoutFailure.notDetermined
         }
 
         let configuration = HKWorkoutConfiguration()
@@ -271,8 +276,14 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     ///
     /// The route before the distance: a workout kept because the distance
     /// would not go has lost only the line on its map.
+    ///
+    /// A hiker never asked has let this app save nothing, so there is
+    /// nothing to take out, and the write after this one asks: a first
+    /// export owed since a request the system could not show is retried
+    /// through here, and would otherwise never reach the question.
     func deleteWorkoutToReplace(of hikeID: UUID) async throws {
         guard store.isHealthDataAvailable else { throw HikeWorkoutFailure.unavailable }
+        guard isAuthorizationDetermined else { return }
         let workout = HKQuantityType.workoutType()
         guard isSharingAuthorized(workout) else {
             throw HikeWorkoutFailure.notAuthorized
@@ -553,8 +564,13 @@ private final class HealthKitBuilder: HealthWorkoutBuilding {
 nonisolated enum HikeWorkoutFailure: Error, Equatable {
     /// The hiker does not let this app write workouts: there is none to
     /// write, and a workout taken out to be replaced could not be written
-    /// again.
+    /// again. Their answer, so a walk refused it is owed nothing more — see
+    /// ``HikeWorkoutExport/Outcome/refused``.
     case notAuthorized
+    /// The hiker has not been asked yet, because the question could not be
+    /// put: a request the system could not show, as in the background,
+    /// leaves it open. Not an answer, so the walk stays owed.
+    case notDetermined
     /// The device has no Health store.
     case unavailable
 }

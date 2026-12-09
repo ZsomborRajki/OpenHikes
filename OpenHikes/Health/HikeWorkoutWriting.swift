@@ -142,6 +142,8 @@ protocol HikeWorkoutWriting: Sendable {
     /// **Only what can be written again.** It takes nothing out unless the
     /// hiker still lets this app write workouts, and it passes over a type
     /// they do not let it write: its delete would be refused, and that
-    /// refusal is no reason to keep the workout.
+    /// refusal is no reason to keep the workout. A hiker never asked has let
+    /// it write nothing, so it answers at once and the write after it asks —
+    /// a first write owed since a question the system could not put.
     func deleteWorkoutToReplace(of hikeID: UUID) async throws
 }
