@@ -25,11 +25,13 @@
 //  **Overpass is the second place asked, not the first.** The places are built
 //  ahead of time into squares on the tile server — see
 //  ``PlaceSquareGrid`` — and a search asks them first, through
-//  ``PlaceSquareLibrary``, as the day hikes' search asks theirs. An answer
-//  from them is the whole of the area's places, and an empty one means there
-//  are none; only where they have no answer is Overpass asked, exactly as
-//  before there were squares. What the squares keep on this device is read
-//  beside the store wherever the store is: see ``cachedPlaces(near:limit:)``.
+//  ``PlaceSquareLibrary``, as the day hikes' search asks theirs, and a
+//  downloaded area's squares before those (``DownloadedPlaceSquares``). An
+//  answer from them is the whole of the area's places, and an empty one means
+//  there are none; only where they have no answer is Overpass asked, exactly
+//  as before there were squares. What the squares hold on this device, a
+//  download's and those kept, is read beside the store wherever the store
+//  is: see ``cachedPlaces(near:limit:)``.
 //
 //  The manners — the rate-limit gate, the one retry a busy answer gets, the
 //  `User-Agent`, the reading of a `200` carrying a `remark` — are
@@ -189,8 +191,9 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
     /// without it would be witnessed by the protocol extension's `[]` instead
     /// and this would quietly never run.
     ///
-    /// The squares this device keeps are read beside the store, and a place
-    /// both hold is offered once, from its square.
+    /// The squares this device holds, a download's and those kept, are read
+    /// beside the store, and a place both hold is offered once, from its
+    /// square.
     @concurrent
     func cachedPlaces(near area: CommunitySearchArea, limit: Int) async -> [TrailPlace] {
         let kept = await squares?.keptPlaces(near: area, limit: limit) ?? []

@@ -1126,6 +1126,16 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   (`DownloadedTrailGraphSquares`, `TrailGraphSquareLibrary`), and an area
   already down brings it at the next read of the list. A build already up
   gains it through `Scripts/offline-countries.sh routing`, then `upload`.
+- **An area carries its places** (`OfflineCountryManifest.Role.places`), an
+  eighth file every download takes with no switch, by the owner's decision:
+  the places archive's squares within a place search's reach past the map
+  (`Scripts/lib/offline-countries/Places.swift`), so a place search there is
+  answered with no signal and asks neither the tile server nor Overpass. It
+  is on the day hikes' terms: an empty square is a tile of it, the library
+  reads it before the squares it keeps and the server
+  (`DownloadedPlaceSquares`, `PlaceSquareLibrary`), and an area already down
+  brings it at the next read of the list. A build already up gains it
+  through `Scripts/offline-countries.sh places`, then `upload`.
 - **Cut on the server, read in place.** `Scripts/offline-countries.sh` cuts
   each area out of the archives the map draws; its header is the procedure.
   A build is named for the later of its archives' days. Its files go under
@@ -1787,7 +1797,8 @@ square of the `places` archive, named `places1_<row>_<col>`.
 `PlaceSquareGrid` argues the size and has the measurements.
 
 - **The squares first, Overpass second** (`TrailPointSource`, through
-  `PlaceSquareLibrary`), on the trail squares' terms.
+  `PlaceSquareLibrary`), on the trail squares' terms. A downloaded area's
+  squares are read first (*The offline countries*).
 - **The tool keeps the kinds and the tags in lists of its own**
   (`PlaceSquareFile.kinds` and `keptTagKeys`), because it cannot compile
   `TrailPointQuery`. `PlaceSquareFileTests` holds them to the query's kinds
