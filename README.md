@@ -4,7 +4,7 @@
 
 OpenHikes is a private, local-first hiking app for iPhone, iPad and Apple Watch, built with SwiftUI, SwiftData and MapKit. Record a hike, import a GPX file or draw a trail, then walk it and read its elevation profile. Download the offline map of any country before you go, free and with no account, and the map is there with no signal.
 
-There is no OpenHikes account and no server holding your hikes: they live on the device and sync through your own private iCloud database. The one exception is sharing a hike, which publishes it to a public database that other hikers browse. [The privacy policy](https://zsomborrajki.github.io/OpenHikes/privacy/) says exactly what that sends.
+There is no OpenHikes account and no server holding your hikes: they live on the device and sync through your own private iCloud database. The exceptions are the two ways to share a hike: publishing it to the community, where a person reviews it before other hikers can browse it, and sharing a link, which anybody who has it can open at openhikes.app until you stop sharing it, even after you delete the app. [The privacy policy](https://zsomborrajki.github.io/OpenHikes/privacy/) says exactly what each sends.
 
 ## Features
 
