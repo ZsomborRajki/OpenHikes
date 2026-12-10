@@ -2,7 +2,7 @@
 //  RecordingEnduranceWalk.swift
 //  OpenHikesTests
 //
-//  The simulated hike ``RecordingEnduranceTests`` drives, and the tolerances
+//  The simulated hike `RecordingEnduranceTests.swift` drives, and the tolerances
 //  it holds the pipeline to. Separated from the tests themselves only because
 //  the two together are longer than one file is allowed to be.
 //

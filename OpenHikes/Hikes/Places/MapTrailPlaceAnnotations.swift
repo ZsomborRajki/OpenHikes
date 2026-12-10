@@ -24,7 +24,7 @@
 //  so a map of forty of them reads at a glance.
 //
 //  Built out of `MKMarkerAnnotationView` for the reason
-//  ``MapPhotoAnnotations`` gives: the balloon, the drop, the shadow and the
+//  `MapPhotoAnnotations.swift` gives: the balloon, the drop, the shadow and the
 //  decluttering are already drawn, and what is app-specific is the glyph.
 //
 

@@ -153,7 +153,7 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         /// margin round it, copied out of the trails archive the tile server
         /// lists. Every square it covers is a tile of it, an empty one
         /// included, so a square that is no tile of it is one it says
-        /// nothing about (``OfflineCountryArchives/trailCell(named:)``).
+        /// nothing about (``OfflineCountryArchives/trailCells(named:)``).
         /// Added to builds already listed: a build that does not know the
         /// role leaves the file off the list it chooses a download from.
         case trails = "trails"

@@ -6,7 +6,7 @@
 //  the public database, through a reviewer's queue, and back down onto the
 //  hike it belongs to.
 //
-//  The shapes deliberately mirror ``CommunityPayload``'s, one for one —
+//  The shapes deliberately mirror `CommunityPayload.swift`'s, one for one —
 //  ``CommunityPhotoDraft`` is ``CommunitySubmissionDraft`` with the route and
 //  the prose taken out, ``CommunityPendingPhotos`` is
 //  ``CommunityPendingSubmission`` with the same, and

@@ -190,7 +190,7 @@ struct InfoPlistContractTests {
     /// All three modes, and an exact set. `location` is what keeps a
     /// recording, or a walk with junction warnings on, running with the phone
     /// in a pocket; `audio` is what lets a warning be spoken there (see
-    /// ``JunctionVoice``); `remote-notification` is what lets CloudKit pushes
+    /// `JunctionVoice.swift`); `remote-notification` is what lets CloudKit pushes
     /// arrive. A mode added here is a mode App Review asks about, so this
     /// fails on an addition as well as on a loss.
     @Test("the background modes are exactly the three the app uses")

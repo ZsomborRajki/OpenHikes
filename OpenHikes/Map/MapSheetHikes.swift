@@ -521,7 +521,7 @@ private extension MapSheetHikes {
                         }
                 }
                 .onMove { offsets, destination in
-                    // See ``MapSheetCommunitySection/moveCommunity(_:from:to:)``
+                    // See ``MapSheetHikes/moveCommunity(_:from:to:)``
                     // for why the drop and not the drag.
                     HapticMoment.rowMoved.play()
                     HikeListOrder.move(arranged, from: offsets, to: destination)

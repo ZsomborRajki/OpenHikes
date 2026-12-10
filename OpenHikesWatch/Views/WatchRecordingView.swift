@@ -75,7 +75,7 @@ struct WatchRecordingView: View {
         .navigationTitle("Record")
         .navigationBarTitleDisplayMode(.inline)
         // Every moment this watch has to offer, off one phase — see
-        // ``WatchRecordingHaptics``. On the body rather than in a leaf of its
+        // `WatchRecordingHaptics.swift`. On the body rather than in a leaf of its
         // own, because this body already reads `phase` and says above that it
         // may; the phone's screen needs the boundary and this one does not.
         .sensoryFeedback(trigger: model.recorder.phase) { old, new in

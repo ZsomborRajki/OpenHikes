@@ -28,7 +28,7 @@
 //
 //  Both halves of that have moved. The map draws every shared hike in the
 //  answer, and draws *this* one properly, from the full route loaded here —
-//  see ``MapCommunityRoutes`` and ``CommunityBrowser/previewLoaded(_:of:)``.
+//  see `MapCommunityRoutes.swift` and ``CommunityBrowser/previewLoaded(_:of:)``.
 //  So the sketch is gone, and what replaces it is the thing the sketch could
 //  never show: the hike detail screen's own page, off the same route and out
 //  of the same types. ``ElevationChartView`` at the top, ``StatSummary``
@@ -768,7 +768,7 @@ private extension CommunityHikeView {
                 // published hike's profile came from the hiker who walked it;
                 // a curated route's came from the Copernicus DEM, read from the
                 // elevation squares when this screen opened, because
-                // OpenStreetMap carries none — see ``CuratedElevation`` and
+                // OpenStreetMap carries none — see `CuratedElevation.swift` and
                 // ``ElevationCredit``. Under the chart rather than beside the
                 // ODbL credit below, so the sentence sits with the thing it is
                 // about, and drawn only when a chart is: a credit for a chart
@@ -947,7 +947,7 @@ private extension CommunityHikeView {
             // nothing to compute.
             browser.previewLoaded(detail.route, of: listing)
             // And where its photographs were taken, which the strip below can
-            // only count — see ``MapCommunityPhotoAnnotations``. Alongside the
+            // only count — see `MapCommunityPhotoAnnotations.swift`. Alongside the
             // line rather than after the analysis, for the same reason: it is
             // already in hand and costs nothing to hand over.
             publishPhotoPins(detail)

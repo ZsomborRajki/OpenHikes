@@ -25,7 +25,7 @@
 //
 //  None of them is anything to tell the hiker about, and none of them is an
 //  answer. ``CloudKitCommunityTransport`` rethrows the last two as a
-//  `CancellationError`, so a caller of a ``CommunityTransport`` can catch
+//  `CancellationError`, so a caller of a ``CommunityTransporting`` can catch
 //  that; everything closer to the wire asks this.
 //
 
