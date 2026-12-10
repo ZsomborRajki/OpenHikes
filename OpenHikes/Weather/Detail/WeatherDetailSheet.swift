@@ -187,9 +187,10 @@ struct WeatherDetailView: View {
         // Separate from the credits' task rather than sequenced behind it:
         // the two are independent round trips, and a title should not wait on
         // Apple Weather's legal marks to appear. See
-        // ``WeatherManager/resolvePlace()`` for why the lookup happens on
-        // the sheet opening rather than when the subject changes.
-        .task { await weather.resolvePlace() }
+        // ``WeatherManager/resolvePlace()`` for why the lookup happens while
+        // the sheet is open rather than when the subject changes, and
+        // `WeatherPlaceLookup.swift` for when it is made again.
+        .weatherPlaceLookup(weather)
     }
 
     /// The sheet's one column: the reading, or why there is none, and
