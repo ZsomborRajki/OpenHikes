@@ -96,7 +96,7 @@ nonisolated enum VectorTilePatterns {
     }
 
     /// The red hatch Carto lays over military land and over a danger area,
-    /// with everything else it draws there (``VectorTileStyle/restricted(kind:)``).
+    /// with everything else it draws there (``VectorTileStyle/restricted(kind:z:)``).
     static func hatch(kind: String) -> Pattern {
         Pattern(kind == "danger_area" ? "danger_red_hatch" : "military_red_hatch")
     }

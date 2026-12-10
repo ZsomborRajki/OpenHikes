@@ -8,7 +8,7 @@
 //  Three readers ask the first question, each choosing among the answers by a
 //  rule of its own: the recorder keeps the nearest few as a fix's candidates
 //  (``TrailMatcherGraphIndex/candidates(for:)``), the trail maker the nearest
-//  one as a leg's end (``TrailLegRouter``), and a breakdown the nearest with a
+//  one as a leg's end (`TrailLegRouter.swift`), and a breakdown the nearest with a
 //  bias towards the way it was already on (``TrailBreakdownAnalyzer``). The
 //  projection itself is written here once, so a fix to it reaches all three.
 //  The two that route from the spot, the recorder and the maker, read the

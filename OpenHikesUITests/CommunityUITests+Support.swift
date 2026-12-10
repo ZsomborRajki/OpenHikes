@@ -194,7 +194,7 @@ extension XCTestCase {
     }
 
     /// Selects the Community half of the sheet's picker, which is also the
-    /// browse session's opt-in — see ``MapSheetCommunitySection``.
+    /// browse session's opt-in — see `MapSheetCommunitySection.swift`.
     /// The segments are matched on the app rather than through the picker's
     /// own identifier. A `Picker` puts that identifier on a container the
     /// accessibility tree exposes inconsistently — reliably on a freshly drawn

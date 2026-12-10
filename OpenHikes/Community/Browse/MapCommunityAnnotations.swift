@@ -193,7 +193,7 @@ extension MapView.Coordinator {
     ///
     /// Still not the hiker's *own* route tint, which is a different thing
     /// entirely and belongs to the hike they selected. These stay underneath
-    /// it, faded — see ``MapCommunityRoutes``.
+    /// it, faded — see `MapCommunityRoutes.swift`.
     func communityAnnotationView(
         for annotation: CommunityMapAnnotation,
         on mapView: MKMapView

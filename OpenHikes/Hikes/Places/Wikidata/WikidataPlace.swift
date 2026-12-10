@@ -95,7 +95,7 @@ nonisolated struct WikidataPlace: Equatable, Sendable {
 nonisolated struct WikipediaArticle: Equatable, Sendable {
     var title: String
     /// The article's opening, as plain text, bounded the way prose arriving
-    /// from elsewhere is — see ``WikidataQuery/article(from:)``.
+    /// from elsewhere is — see ``WikidataQuery/article(from:language:)``.
     var extract: String
     /// The article itself, on the Wikipedia it was read from.
     var url: URL

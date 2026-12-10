@@ -9,7 +9,7 @@
 //  control drawn independently would only be *approximately* level with the
 //  first, and the drift would show up at the detents nobody tests by hand.
 //
-//  Where it sits relative to the credit line is ``MapCoordinatorTests+Attribution``'s
+//  Where it sits relative to the credit line is `MapCoordinatorTests+Attribution.swift`'s
 //  subject, including the case where there is no line to sit above.
 //
 //  The other half is the pill's own reason to be hidden. There is nothing to

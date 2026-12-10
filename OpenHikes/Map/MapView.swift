@@ -253,16 +253,16 @@ struct MapView: MapViewRepresentable, Equatable {
         coordinator.locationAccessPrompt = locationAccessPrompt
         coordinator.weatherFocus = weatherFocus
         // The map asks the community question and now draws its answer too —
-        // see ``MapCommunityAnnotations``. Observed here rather than handed
+        // see `MapCommunityAnnotations.swift`. Observed here rather than handed
         // down, so a nearby result landing moves MapKit's annotations and no
         // SwiftUI view.
         coordinator.observeCommunityPins(community, on: mapView)
         // And where the open preview's photographs were taken, which is the
         // half of a shared hike's pictures the strip on the sheet cannot say —
-        // see ``MapCommunityPhotoAnnotations``.
+        // see `MapCommunityPhotoAnnotations.swift`.
         coordinator.observeCommunityPhotoPins(community, on: mapView)
         // And where they go, which is the half a pin cannot say — see
-        // ``MapCommunityRoutes``. The recognizer goes on with them: MapKit
+        // `MapCommunityRoutes.swift`. The recognizer goes on with them: MapKit
         // hit-tests annotations and never overlays, so without it every line
         // here — theirs and the hiker's own — would be scenery. One
         // recognizer answers for both; see `MapCoordinator+RouteTap.swift`.

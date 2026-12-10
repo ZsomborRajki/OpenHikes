@@ -8,7 +8,7 @@
 //  Three claims, and they are the whole of the placement. It sits on the
 //  leading edge at the same inset the camera pill takes. Its bottom is the row
 //  the sheet drives, level with the "my location" button opposite it — which
-//  ``MapCoordinatorTests+SheetInsets`` holds across a whole drag. And the
+//  `MapCoordinatorTests+SheetInsets.swift` holds across a whole drag. And the
 //  camera pill sits directly above it, a small fixed gap up, whatever the line
 //  itself is doing: one credit or three, one row or two.
 //

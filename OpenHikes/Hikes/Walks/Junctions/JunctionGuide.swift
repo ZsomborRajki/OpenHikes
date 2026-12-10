@@ -19,7 +19,7 @@
 //  screen that nobody is walking, not through a pause, and not beside a
 //  recording, which ends any walk. Then it takes fixes of its own, because a
 //  warning has to come before the fork whether or not the phone is in a
-//  pocket — see ``JunctionLocationFeed`` for what that costs and why. Off,
+//  pocket — see `JunctionLocationFeed.swift` for what that costs and why. Off,
 //  paused or ended, the feed stops and nothing is said.
 //
 //  And only while there is something to say. The feed starts once the
@@ -102,8 +102,8 @@ final class JunctionGuide {
     /// - Parameters:
     ///   - graph: the trail graph the junctions are read from. `nil` finds
     ///     none, and the guide says nothing.
-    ///   - feed: where fixes come from — see ``JunctionLocationFeed``.
-    ///   - voice: what they are said through — see ``JunctionVoice``.
+    ///   - feed: where fixes come from — see `JunctionLocationFeed.swift`.
+    ///   - voice: what they are said through — see `JunctionVoice.swift`.
     init(
         walk: TrailWalkSession,
         graph: (any TrailGraphProviding)?,

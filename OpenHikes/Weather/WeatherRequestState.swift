@@ -19,7 +19,7 @@
 //  them; a hiker who asks where they are is looking at the badge for the
 //  answer, and is owed a newer one than a reading that is merely not old
 //  yet; a reading that has simply expired can wait for its deadline. One
-//  floor per reason, in ``minimumInterval(for:policy:)``, is the whole of it.
+//  floor per reason, in ``minimumInterval(for:of:policy:)``, is the whole of it.
 //
 
 import Foundation

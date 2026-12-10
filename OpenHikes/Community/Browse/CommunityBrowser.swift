@@ -139,8 +139,8 @@ final class CommunityBrowser {
     /// **Empty while the tab is away, over rows that are still held.** The
     /// rows outlive ``stopBrowsing()`` so that coming back costs nothing; what
     /// must not outlive it is the *drawing* of them, because the map reads
-    /// this and has no other signal. ``MapCommunityAnnotations`` and
-    /// ``MapCommunityRoutes`` observe it directly, so pins and lines for a
+    /// this and has no other signal. `MapCommunityAnnotations.swift` and
+    /// `MapCommunityRoutes.swift` observe it directly, so pins and lines for a
     /// list nobody is looking at would otherwise sit over *My Hikes* until the
     /// hiker came back. Retained and hidden, exactly the way a blocked
     /// author's hike is.
@@ -256,7 +256,7 @@ final class CommunityBrowser {
     ///
     /// Read by the *Search this area* pill, which draws it as a spinner in
     /// place of its glyph and stops answering taps while it is true. See
-    /// ``MapCommunitySearchControl``.
+    /// `MapCommunitySearchControl.swift`.
     var isSearching: Bool { state == .loading || state == .refreshing }
     /// Whether the hiker has asked for shared hikes at all.
     ///
@@ -279,7 +279,7 @@ final class CommunityBrowser {
     /// about them: that they were refused, or that this area has none.
     ///
     /// Observed, and drawn beside the *Search this area* pill rather than over
-    /// the rows — see ``MapCommunitySearchControl``. It is not a
+    /// the rows — see `MapCommunitySearchControl.swift`. It is not a
     /// ``CommunityBrowseState``: the request succeeded, the list underneath is
     /// real, and the button stays enabled, because the one thing a
     /// rate-limited hiker can still usefully do is search this area for the
@@ -729,7 +729,7 @@ final class CommunityBrowser {
     ///
     /// A write to the value the pill draws rather than a flag on the control,
     /// so the caption and the model cannot disagree about whether there is
-    /// anything to say — see ``MapCommunitySearchControl``.
+    /// anything to say — see `MapCommunitySearchControl.swift`.
     func dismissCuratedNotice() { curatedNotice = nil }
 
     /// Asks again about the current region, ignoring the thresholds.

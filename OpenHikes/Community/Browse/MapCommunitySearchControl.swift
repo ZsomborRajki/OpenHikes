@@ -745,7 +745,7 @@ extension MapView {
     /// the two controls that ride the sheet: this one answers a question about
     /// the region on screen, so it belongs at the top where the most map is
     /// visible, and the sheet never reaches it. Its own visibility is the
-    /// whole of its behaviour — see ``MapCommunitySearchControl``.
+    /// whole of its behaviour — see `MapCommunitySearchControl.swift`.
     ///
     /// The tap tells the browser what is on screen before it asks, with the
     /// sheet where it is at that moment: a settle measures the map above the
