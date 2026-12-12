@@ -55,6 +55,14 @@
 //  Health, and writes the line as a replacement would. An edit made while
 //  it is owed takes its place, as it takes an older edit's.
 //
+//  Except for a line Health was never asked for: the hike's mark
+//  (``HikeLocalState/wroteToHealth``) is set before any write begins, so a
+//  hike without it has nothing of this app's in Health to take out, and the
+//  delete is not made. That is what lets a hiker who said no in the meantime
+//  answer the write itself, which forgets the line as a refusal, rather than
+//  be asked by a delete that this app may not make, every time the app
+//  comes to the front.
+//
 //  ## Every edit files, the switch or not
 //
 //  An edit saved with the switch off asks Health nothing, and one whose hike
@@ -160,16 +168,18 @@ enum RouteEditWorkout {
             forgetOwed(owed.filing, of: hikeID, in: health.container)
             return
         }
-        do {
-            try await health.writer.deleteWorkoutToReplace(of: hikeID)
-        } catch {
-            logger.error(
-                """
-                Health kept what it holds of a hike owed a workout \(hikeID, privacy: .private): \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
-            return
+        if owed.healthWasAsked {
+            do {
+                try await health.writer.deleteWorkoutToReplace(of: hikeID)
+            } catch {
+                logger.error(
+                    """
+                    Health kept what it holds of a hike owed a workout \(hikeID, privacy: .private): \
+                    \(error.localizedDescription, privacy: .public)
+                    """
+                )
+                return
+            }
         }
         if await !HikeWorkoutExport.write(request, with: health.writer, filingInto: health.container).isOwed {
             forgetOwed(owed.filing, of: hikeID, in: health.container)
@@ -211,12 +221,17 @@ enum RouteEditWorkout {
 
     // MARK: What is owed
 
-    /// A line an edit owes Health a workout of, the distance it carries, and
-    /// which filing it is.
+    /// A line owed Health a workout of, an edit's replacement or a first
+    /// write that has not landed, the distance it carries, and which filing
+    /// it is.
     nonisolated struct OwedLine: Sendable {
         let route: [RouteCoordinate]
         let distanceMeters: Double
         let filing: UUID
+        /// Whether Health has been asked to write the hike, and so may hold
+        /// something of this app's to take out first — see *A first write
+        /// owed too* in this file's header.
+        let healthWasAsked: Bool
     }
 
     /// The owed columns of a hike's sidecar as an edit found them.
@@ -319,7 +334,8 @@ enum RouteEditWorkout {
             return OwedLine(
                 route: state.owedWorkoutRoute,
                 distanceMeters: state.owedWorkoutDistanceMeters,
-                filing: filing
+                filing: filing,
+                healthWasAsked: state.wroteToHealth
             )
         } catch {
             logger.error(

@@ -80,7 +80,7 @@ struct HikeWorkoutExportCommitTests {
 
         #expect(harness.writer.written.count == 1)
         #expect(harness.writer.written.first?.route == recovered.route)
-        #expect(harness.writer.deletedToReplace == [sessionID], "out before in")
+        #expect(harness.writer.deletedToReplace.isEmpty, "Health was asked nothing before the process ended")
         #expect(Self.isOwed(recovered, on: harness) == false)
     }
 

@@ -43,9 +43,13 @@
 //  own stamps, pauses, length and climb — because the barometer's totals and
 //  the moment Stop was pressed went with the recording.
 //
-//  A first write that a retry or an edit has already made is not made again
-//  (``export(_:owing:with:filingInto:)``): a walk from the watch can be
-//  waiting behind its republish while a return to the foreground writes it.
+//  A first write is made only as the first thing asked of Health for its
+//  hike (``export(_:owing:with:filingInto:)``). A walk from the watch can be
+//  waiting behind its republish while a return to the foreground writes it,
+//  and that retry can fail having left part of itself in Health, or land
+//  and fail to file that it did, so its line stays owed. The first write has
+//  no delete before it, so it leaves the line to the next retry, which
+//  takes out whatever carries the hike's identifier before it writes.
 //
 //  ## What is not owed
 //
@@ -53,8 +57,17 @@
 //  settings say no to workouts (``HikeWorkoutFailure/notAuthorized``), or the
 //  hike is gone. A question the system could not put is not one
 //  (``HikeWorkoutFailure/notDetermined``), and neither is anything else that
-//  fails. With the switch off nothing is filed, and a line owed when it went
-//  off waits for it, as an edit's does.
+//  fails (``Outcome``), so a new kind of failure is sorted there. With the
+//  switch off nothing is filed, and a line owed when it went off waits for
+//  it, as an edit's does.
+//
+//  A line whose earlier write may have left part of itself in Health is the
+//  exception: a hiker who then says no stops this app from taking that part
+//  out, so the retry's delete is refused and the line stays owed, as an
+//  edit's does, to be made whole once they let it. A line never yet asked
+//  for (``HikeLocalState/wroteToHealth`` unset) has nothing of this app's in
+//  Health, so the retry writes it without a delete first, and a refusal
+//  there forgets it — see ``RouteEditWorkout/retryOwed(through:)``.
 //
 
 import Foundation
@@ -257,7 +270,10 @@ enum HikeWorkoutExport {
     /// A filing no longer owed is a write already made, by a retry that came
     /// first, or one an edit's newer line has taken the place of, whose own
     /// write is the one to make. Neither is made again: this write has no
-    /// delete before it, so a second would be a second workout.
+    /// delete before it, so a second would be a second workout. Nor is a
+    /// filing still owed after a retry came first and asked Health anything,
+    /// which may have left part of itself there: the next retry makes it,
+    /// out before in.
     ///
     /// - Parameter filing: What ``FirstWrite/init(staging:in:)`` filed, or
     ///   `nil` for a write owed nowhere, which is made as it always was.
@@ -274,12 +290,16 @@ enum HikeWorkoutExport {
         RouteEditWorkout.forgetOwed(filing, of: hikeID, in: container)
     }
 
-    /// Whether `filing` is still the line the hike owes. A sidecar that
-    /// could not be read says nothing, and the write is made: a workout this
-    /// app may have to take back is better than a walk Health never gets.
+    /// Whether `filing` is still the line the hike owes, and Health has been
+    /// asked nothing for the hike yet: the write is first or not at all,
+    /// because it has no delete before it — see *Owed until it lands* in
+    /// this file's header. A sidecar that could not be read says nothing,
+    /// and the write is made: a workout this app may have to take back is
+    /// better than a walk Health never gets.
     private static func isStillOwed(_ filing: UUID, of hikeID: UUID, in context: ModelContext) -> Bool {
         do {
-            return try HikeLocalState.fetchExisting(for: hikeID, in: context)?.owedWorkoutFiling == filing
+            guard let state = try HikeLocalState.fetchExisting(for: hikeID, in: context) else { return false }
+            return state.owedWorkoutFiling == filing && !state.wroteToHealth
         } catch {
             logger.error(
                 """
