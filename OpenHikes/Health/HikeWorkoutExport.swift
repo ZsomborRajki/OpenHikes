@@ -22,11 +22,16 @@
 //  is filed on the hike's sidecar as owed before Health hears anything, in
 //  the columns an edit's replacement files in
 //  (``HikeLocalState/owedWorkoutRoute``), and taken off once Health has it.
-//  A walk from the watch files it in the import's own save, because its
-//  receipt and the library's republish come before its export and the
-//  process can end there. A recording files it in a save of its own
-//  straight after the hike's, with nothing between the two that could end
-//  it.
+//
+//  Filed in the save that keeps the hike, never one after it: a walk from
+//  the watch in the import's own (``WatchWalkImport``), whose receipt and
+//  republish come before its export, and a recording in Stop's
+//  (``FirstWrite/init(staging:in:)``). A process can be ended between two
+//  saves even with nothing suspending between them, and a hike committed
+//  without its filing owes Health nothing: the next launch's recovery finds
+//  it saved and writes nothing, and the retry finds nothing owed. A save
+//  that is refused takes the filing back with the hike
+//  (``FirstWrite/rollBack(in:)``).
 //
 //  What is owed is written again with an edit's replacements, at each
 //  return to the foreground and only while the switch is on
@@ -160,41 +165,88 @@ enum HikeWorkoutExport {
 
     // MARK: A first write
 
-    /// Files `request`'s line on its hike's sidecar as the workout the hike
-    /// owes Health, and saves it, before Health hears anything — see *Owed
-    /// until it lands* in this file's header.
-    ///
-    /// - Returns: The filing, for ``export(_:owing:with:filingInto:)`` to
-    ///   take off once Health has it, or `nil` when the sidecar could not be
-    ///   read. That write is made all the same and owed nowhere, as every
-    ///   first write was before.
-    static func owe(_ request: HikeWorkoutRequest, in context: ModelContext) -> UUID? {
-        let state: HikeLocalState
-        do {
-            state = try HikeLocalState.forHike(request.hikeID, in: context)
-        } catch {
-            logger.error(
-                """
-                Could not file the workout \(request.hikeID, privacy: .private) owes Health: \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
-            return nil
+    /// A hike's first write, its line filed on the hike's sidecar for the
+    /// save that keeps the hike to commit — see ``init(staging:in:)``.
+    struct FirstWrite {
+        /// What the write asks Health for.
+        let request: HikeWorkoutRequest
+        /// The filing, for ``export(_:owing:with:filingInto:)`` to take off
+        /// once Health has it, or `nil` when the sidecar could not be read.
+        /// That write is made all the same and owed nowhere, as every first
+        /// write was before.
+        let filing: UUID?
+        /// What the sidecar held before the filing.
+        private let before: Before
+
+        /// Files `request`'s line on its hike's sidecar as the workout the
+        /// hike owes Health, in `context`, for the save that keeps the hike
+        /// to commit with it — see *Owed until it lands* in this file's
+        /// header. Never saved here: a hike committed a moment before its
+        /// filing is one a process ended in that moment left owing nothing.
+        ///
+        /// The sidecar is made only after a fetch that answered there is
+        /// none, as ``HikeLocalState/forHike(_:in:)`` makes it, so that a
+        /// refused save can be told whether to take the row out or give it
+        /// back.
+        init(staging request: HikeWorkoutRequest, in context: ModelContext) {
+            self.request = request
+            let existing: HikeLocalState?
+            do {
+                existing = try HikeLocalState.fetchExisting(for: request.hikeID, in: context)
+            } catch {
+                logger.error(
+                    """
+                    Could not file the workout \(request.hikeID, privacy: .private) owes Health: \
+                    \(error.localizedDescription, privacy: .public)
+                    """
+                )
+                filing = nil
+                before = .unread
+                return
+            }
+            let state: HikeLocalState
+            if let existing {
+                state = existing
+                before = .held(
+                    existing,
+                    route: existing.owedWorkoutRoute,
+                    distanceMeters: existing.owedWorkoutDistanceMeters,
+                    filing: existing.owedWorkoutFiling
+                )
+            } else {
+                state = HikeLocalState(hikeID: request.hikeID)
+                context.insert(state)
+                before = .made(state)
+            }
+            filing = state.oweWorkout(of: request.route, distanceMeters: request.distanceMeters)
         }
-        let filing = state.oweWorkout(of: request.route, distanceMeters: request.distanceMeters)
-        do {
-            try context.save()
-        } catch {
-            // Still filed in the context, whose next save commits it: the
-            // mark's, before Health hears anything, if no other does first.
-            logger.error(
-                """
-                Could not save the workout \(request.hikeID, privacy: .private) owes Health: \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
+
+        /// Takes the filing back out of `context`, for a save that refused
+        /// the hike. A hike that was not kept owes nothing, and a draft that
+        /// can still be saved keeps the sidecar it had. Left in the context,
+        /// the filing would be committed by its next save, and the retry
+        /// would write a walk the library does not hold.
+        func rollBack(in context: ModelContext) {
+            switch before {
+            case .unread:
+                break
+            case .made(let made):
+                context.delete(made)
+            case let .held(state, route, distanceMeters, filing):
+                state.owedWorkoutRoute = route
+                state.owedWorkoutDistanceMeters = distanceMeters
+                state.owedWorkoutFiling = filing
+            }
         }
-        return filing
+
+        private enum Before {
+            /// The sidecar could not be read, and nothing was filed.
+            case unread
+            /// The hike had none, and this one was made for the filing.
+            case made(HikeLocalState)
+            /// The hike's sidecar, and the line it owed before, if any.
+            case held(HikeLocalState, route: [RouteCoordinate], distanceMeters: Double, filing: UUID?)
+        }
     }
 
     /// Writes a hike's first workout, and takes `filing` off its sidecar
@@ -207,8 +259,8 @@ enum HikeWorkoutExport {
     /// write is the one to make. Neither is made again: this write has no
     /// delete before it, so a second would be a second workout.
     ///
-    /// - Parameter filing: What ``owe(_:in:)`` filed, or `nil` for a write
-    ///   owed nowhere, which is made as it always was.
+    /// - Parameter filing: What ``FirstWrite/init(staging:in:)`` filed, or
+    ///   `nil` for a write owed nowhere, which is made as it always was.
     static func export(
         _ request: HikeWorkoutRequest,
         owing filing: UUID?,
