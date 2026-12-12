@@ -117,7 +117,9 @@ the `HikeLink` type, with no index and its four grants, and
 `cktool` and promoted that day. `CD_HikeShareLink`'s shape is inferred and
 not yet seen coming out of a build's save. Both also carry `CD_shareLinks`
 on `CD_Hike`, promoted the same day for an earlier shape of the links,
-which nothing writes and a production field cannot be deleted.
+which nothing writes and a production field cannot be deleted. Both carry
+`CD_symbol` on `CD_Hike` as well: builds through 1.7.5 write it, the same
+symbol name on every hike, and nothing later reads or writes it.
 Both have the two trail-square record
 types, `CuratedTrailCell` and `CuratedTrailManifest`, neither with an index.
 Both hold the same build of all four sets of squares, from OpenStreetMap as of
@@ -126,11 +128,11 @@ Both hold the same build of all four sets of squares, from OpenStreetMap as of
 `places1_manifest` and `graph1_manifest`. Builds v1.5-1 to v1.7-1 read them,
 and nothing later does (*The public database's copies of the squares*). Both
 have a column for every attribute in `MirroredCloudKitSchema.recordTypes`.
-The only live columns the contract does not name are SwiftData's own
-`CD_entityName`, the to-one reference columns that the contract lists as
-relationships, and the `CD_route_ckAsset`, `CD_rawRoute_ckAsset` and
-`CD_originalRoute_ckAsset` asset fields of the three external-storage
-attributes. Re-export before believing these numbers, and update this
+Besides `CD_shareLinks` and `CD_symbol`, the only live columns the contract
+does not name are SwiftData's own `CD_entityName`, the to-one reference
+columns that the contract lists as relationships, and the
+`CD_route_ckAsset`, `CD_rawRoute_ckAsset` and `CD_originalRoute_ckAsset`
+asset fields of the three external-storage attributes. Re-export before believing these numbers, and update this
 paragraph when they move. Deployment facts live here, not in code.
 
 ## The tile server

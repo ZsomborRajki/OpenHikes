@@ -68,7 +68,6 @@ struct HikePersistenceTests {
                 routeWidth: 7,
                 routeLinePatternID: RouteLinePattern.dotted.rawValue,
                 routeBorderHex: "#FFFFFFCC",
-                symbol: "mountain.2",
                 route: Fixture.ridgeRoute,
                 rawRoute: Array(Fixture.ridgeRoute.reversed()),
                 isRecording: true,
@@ -105,7 +104,6 @@ struct HikePersistenceTests {
         #expect([reopened.tintHex, reopened.routeBorderHex] == ["#FF9500FF", "#FFFFFFCC"])
         #expect(reopened.routeWidth == 7)
         #expect(reopened.routeLinePattern == .dotted)
-        #expect(reopened.symbol == "mountain.2")
         #expect(reopened.rawRoute == Array(Fixture.ridgeRoute.reversed()))
         #expect(reopened.isRecording)
         #expect(reopened.ownsRecordingDraft)
