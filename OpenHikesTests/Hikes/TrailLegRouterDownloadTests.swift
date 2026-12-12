@@ -22,10 +22,12 @@
 //    answer to be asked again**, since the graph it was worked out over may
 //    be the one from before — the server's answer for a region included,
 //    when it was still out as the area opened.
+//  - **A leg asked about once an area has opened is worked out over it**,
+//    and does not wait on a request for its region sent before.
 //  - **An area going leaves a leg as a router made afresh draws it**: the
 //    provider keeps what it read out of the newer build that went.
 //
-//  The first, the server's answer and the area going through the real
+//  The first, the server's answers and the area going through the real
 //  provider and squares over stub downloads, the rest through a stub
 //  provider, and never the network — see *Deliberate test seams*.
 //
@@ -36,67 +38,6 @@ import Foundation
 import OpenHikesData
 import Synchronization
 import Testing
-
-/// The tile server's archive, whole and with nothing in it, whose answer for
-/// one region is held until the case lets it go: a request still out as an
-/// area holding the region opens. A continuation, never a clock, so a loaded
-/// machine cannot answer it first.
-nonisolated private final class HeldTrailGraphServer: TrailCellFetching, Sendable {
-    private struct State {
-        var isAsked = false
-        var askedWaiters: [CheckedContinuation<Void, Never>] = []
-        var isAnswering = false
-        var held: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let name: String
-    private let state = Mutex(State())
-
-    init(holding name: String) {
-        self.name = name
-    }
-
-    /// Returns once the held region has been asked for.
-    func untilAsked() async {
-        await withCheckedContinuation { continuation in
-            let isAsked = state.withLock { state in
-                if !state.isAsked { state.askedWaiters.append(continuation) }
-                return state.isAsked
-            }
-            if isAsked { continuation.resume() }
-        }
-    }
-
-    /// Lets the held request answer, and every later one through.
-    func answer() {
-        let held = state.withLock { state in
-            state.isAnswering = true
-            defer { state.held = [] }
-            return state.held
-        }
-        held.forEach { $0.resume() }
-    }
-
-    @concurrent
-    func fetch(cellsNamed names: [String]) async -> TrailCellFetch {
-        if names.contains(name) {
-            await withCheckedContinuation { continuation in
-                let (waiters, passes) = state.withLock { state in
-                    state.isAsked = true
-                    defer { state.askedWaiters = [] }
-                    if !state.isAnswering { state.held.append(continuation) }
-                    return (state.askedWaiters, state.isAnswering)
-                }
-                waiters.forEach { $0.resume() }
-                if passes { continuation.resume() }
-            }
-        }
-        return TrailCellFetch(
-            manifest: .complete,
-            cells: Dictionary(uniqueKeysWithValues: names.map { ($0, TrailCellFetch.Cell.absent) })
-        )
-    }
-}
 
 /// Two regions either side of a line of longitude, each answered from a
 /// graph of its own, and the moment an area holding each came down.
@@ -389,6 +330,51 @@ struct TrailLegRouterDownloadTests {
         #expect(after.snap == .snapped, "asked again, over the area's path")
         #expect(after == fresh)
         #expect(downloads.reads == 1, "the region is read out of the area once, and kept")
+    }
+
+    /// The other way round: a request for the region went out before an
+    /// area holding a path there opened, for a recording or a leg given up
+    /// on, and is still out when the leg is asked about. The leg's ground
+    /// already names the area, so the answer it is kept under has to be the
+    /// area's, and not that request's.
+    @Test(
+        "a leg asked about once an area opened is worked out over it, not over a request sent before",
+        .timeLimit(.minutes(1))
+    )
+    func requestFromBeforeTheArea() async throws {
+        let directory = Self.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = TestClock()
+        let downloads = StubDownloadedRegions()
+        let name = OverpassTrailGraphDownloadsTests.name
+        let server = HeldTrailGraphServer(holding: name)
+        let provider = Self.provider(in: directory, downloads: downloads, clock: clock, server: server)
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.pathEnds
+        let region = try #require(provider.region(containing: ends.startCoordinate))
+
+        let earlier = Task { try await provider.prefetch(around: ends.startCoordinate) }
+        await server.untilAsked()
+        clock.advance(by: 60)
+        downloads.install(Self.pathSquare, as: name, at: clock.now)
+        clock.advance(by: 60)
+        let asking = Task { await router.route(ends) }
+        // Until the leg has joined the request from before, or read the area
+        // without it: the request answers only once a leg that joined it
+        // would be handed that answer.
+        while await provider.waiterCount(for: region) < 2, downloads.reads == 0 {
+            await Task.yield()
+        }
+        server.answer()
+        try await earlier.value
+        let first = try #require(await asking.value)
+        let second = try #require(await router.route(ends))
+        let fresh = try #require(await OverpassTrailLegRouter(provider: provider).route(ends))
+
+        #expect(first.snap == .snapped, "over the area's path")
+        #expect(second == first)
+        #expect(fresh == first, "as a router made now draws it")
+        #expect(server.requests == 1, "the server was asked only before the area opened")
     }
 
     // MARK: An area going

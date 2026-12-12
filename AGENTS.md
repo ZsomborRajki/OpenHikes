@@ -525,7 +525,7 @@ is promoted, and stamps the version at build time: the tags, not
   one device's work. The maker routes legs one at a time through one worker,
   since nineteen parallel Overpass requests earn a `429`, and nothing on that
   path may block drawing. A leg the router settled is asked again once an
-  area holding its regions comes down, goes or is replaced
+  area holding its regions comes down or is replaced
   (`OverpassTrailLegRouter`).
 - **In the maker, a stop goes into the leg it is on, and otherwise onto the
   end of the route** (`TrailStopPlacement.swift`), by the owner's decision:
@@ -1831,7 +1831,7 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   Overpass, in both, which share its deadline (`OverpassRetryDeadline`).
 - **A downloaded area's regions are read first** (*The offline countries*),
   before the library's own squares and the server. A region a provider kept
-  from before the download came is no longer current
+  or was still fetching from before the download came is no longer current
   (`TrailGraphSquareLibrary.downloadSupersedes(_:readOver:)`), a route's
   regions past the network's budget are read from downloads alone
   (`TrailGraphProviding.maximumAssembledRegions`), and a walk whose
