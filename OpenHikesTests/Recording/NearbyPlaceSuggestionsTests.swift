@@ -232,7 +232,11 @@ private struct NearbySource: TrailPointSourcing {
         return live
     }
 
-    func cachedPlaces(near _: CommunitySearchArea, limit _: Int) -> [TrailPlace] {
+    func cachedPlaces(
+        near _: CommunitySearchArea,
+        showing _: Set<TrailPlaceSymbol>,
+        limit _: Int
+    ) -> [TrailPlace] {
         stored
     }
 }

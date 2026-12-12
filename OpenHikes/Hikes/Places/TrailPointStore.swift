@@ -136,15 +136,24 @@ nonisolated extension TrailPointStore {
         })
     }
 
-    /// Stored places standing within `area`, nearest its centre first.
+    /// Stored places standing within `area`, drawn as one of `symbols` or as
+    /// none, nearest its centre first.
     ///
     /// **This is what a refused search draws, and it does not claim to be the
     /// answer** — see this file's header. Nearest the *centre* rather than
     /// nearest the line, because a file on disk can be sorted by nothing else;
     /// which of these are worth a pin is decided against the drawing
     /// afterwards, by ``TrailPointRanking``, which is why the caller asks for
-    /// more of them than it will draw.
-    func places(near area: CommunitySearchArea, limit: Int) -> [TrailPlace] {
-        files.values(near: area, limit: limit, at: \.clCoordinate)
+    /// more of them than it will draw. Of the kinds asked for before `limit`
+    /// is spent, for the reason
+    /// ``TrailPointSourcing/cachedPlaces(near:showing:limit:)`` gives.
+    func places(
+        near area: CommunitySearchArea,
+        showing symbols: Set<TrailPlaceSymbol>,
+        limit: Int
+    ) -> [TrailPlace] {
+        files.values(near: area, limit: limit, at: \.clCoordinate) { place in
+            place.symbol.map(symbols.contains) ?? true
+        }
     }
 }
