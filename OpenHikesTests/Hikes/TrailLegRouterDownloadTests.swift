@@ -8,7 +8,7 @@
 //  The router keeps every settled answer for as long as the app runs, and a
 //  download changes what the provider reads of the regions it holds: a
 //  region kept from the server or Overpass gives way to the download's
-//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``), and a region
+//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``), and a region
 //  that could not be fetched is read off the device. The claims held still
 //  here:
 //
@@ -20,11 +20,14 @@
 //    came down elsewhere: asking twice stays free.
 //  - **An area that comes down while a leg is being asked about leaves that
 //    answer to be asked again**, since the graph it was worked out over may
-//    be the one from before.
+//    be the one from before — the server's answer for a region included,
+//    when it was still out as the area opened.
+//  - **An area going leaves a leg as a router made afresh draws it**: the
+//    provider keeps what it read out of the newer build that went.
 //
-//  The first through the real provider and squares over stub downloads, the
-//  rest through a stub provider, and never the network — see *Deliberate
-//  test seams*.
+//  The first, the server's answer and the area going through the real
+//  provider and squares over stub downloads, the rest through a stub
+//  provider, and never the network — see *Deliberate test seams*.
 //
 
 import CoreLocation
@@ -33,6 +36,67 @@ import Foundation
 import OpenHikesData
 import Synchronization
 import Testing
+
+/// The tile server's archive, whole and with nothing in it, whose answer for
+/// one region is held until the case lets it go: a request still out as an
+/// area holding the region opens. A continuation, never a clock, so a loaded
+/// machine cannot answer it first.
+nonisolated private final class HeldTrailGraphServer: TrailCellFetching, Sendable {
+    private struct State {
+        var isAsked = false
+        var askedWaiters: [CheckedContinuation<Void, Never>] = []
+        var isAnswering = false
+        var held: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let name: String
+    private let state = Mutex(State())
+
+    init(holding name: String) {
+        self.name = name
+    }
+
+    /// Returns once the held region has been asked for.
+    func untilAsked() async {
+        await withCheckedContinuation { continuation in
+            let isAsked = state.withLock { state in
+                if !state.isAsked { state.askedWaiters.append(continuation) }
+                return state.isAsked
+            }
+            if isAsked { continuation.resume() }
+        }
+    }
+
+    /// Lets the held request answer, and every later one through.
+    func answer() {
+        let held = state.withLock { state in
+            state.isAnswering = true
+            defer { state.held = [] }
+            return state.held
+        }
+        held.forEach { $0.resume() }
+    }
+
+    @concurrent
+    func fetch(cellsNamed names: [String]) async -> TrailCellFetch {
+        if names.contains(name) {
+            await withCheckedContinuation { continuation in
+                let (waiters, passes) = state.withLock { state in
+                    state.isAsked = true
+                    defer { state.askedWaiters = [] }
+                    if !state.isAnswering { state.held.append(continuation) }
+                    return (state.askedWaiters, state.isAnswering)
+                }
+                waiters.forEach { $0.resume() }
+                if passes { continuation.resume() }
+            }
+        }
+        return TrailCellFetch(
+            manifest: .complete,
+            cells: Dictionary(uniqueKeysWithValues: names.map { ($0, TrailCellFetch.Cell.absent) })
+        )
+    }
+}
 
 /// Two regions either side of a line of longitude, each answered from a
 /// graph of its own, and the moment an area holding each came down.
@@ -167,6 +231,39 @@ struct TrailLegRouterDownloadTests {
         TrailLegEnds(from: TrailWaypoint(coordinate: start), to: TrailWaypoint(coordinate: end))
     }
 
+    // MARK: The provider a launch builds
+
+    /// The two ends of `TrailGraphSquareLibraryTests.localPath`, the path an
+    /// area brings in the cases through the real provider, in the region
+    /// `OverpassTrailGraphDownloadsTests.name` names.
+    private static let pathEnds = ends(
+        CLLocationCoordinate2D(latitude: 47.630, longitude: 12.86),
+        CLLocationCoordinate2D(latitude: 47.631, longitude: 12.86)
+    )
+    /// The region holding that path, as a download holds it.
+    private static let pathSquare = OverpassTrailGraphDownloadsTests.square
+
+    /// The trail maker's provider over `server` and `downloads`, keeping its
+    /// regions in `directory`, with Overpass out of reach.
+    private static func provider(
+        in directory: URL,
+        downloads: StubDownloadedRegions,
+        clock: TestClock,
+        server: any TrailCellFetching = StubTrailCellDatabase()
+    ) -> OverpassTrailGraphProvider {
+        OverpassTrailGraphProvider(
+            directory: directory,
+            clock: clock.read,
+            squares: TrailGraphSquareLibrary(database: server, downloads: downloads, clock: clock.read),
+            transport: { _ in throw URLError(.notConnectedToInternet) }
+        )
+    }
+
+    private static func scratchDirectory() -> URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("trail-leg-router-downloads-\(UUID().uuidString)")
+    }
+
     // MARK: A download over the leg's ground
 
     /// The issue's own sequence, through the provider a launch builds: the
@@ -175,36 +272,18 @@ struct TrailLegRouterDownloadTests {
     /// there.
     @Test("a leg settled with no mapped path follows the path an area downloaded since brings")
     func downloadBringsAPath() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-leg-router-downloads-\(UUID().uuidString)")
+        let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let downloads = StubDownloadedRegions()
-        let provider = OverpassTrailGraphProvider(
-            directory: directory,
-            clock: clock.read,
-            // The server's archive, whole, with nothing in the region.
-            squares: TrailGraphSquareLibrary(
-                database: StubTrailCellDatabase(),
-                downloads: downloads,
-                clock: clock.read
-            ),
-            transport: { _ in throw URLError(.notConnectedToInternet) }
-        )
+        // The server's archive, whole, with nothing in the region.
+        let provider = Self.provider(in: directory, downloads: downloads, clock: clock)
         let router = OverpassTrailLegRouter(provider: provider)
-        // The two ends of the path the area brings.
-        let ends = Self.ends(
-            CLLocationCoordinate2D(latitude: 47.630, longitude: 12.86),
-            CLLocationCoordinate2D(latitude: 47.631, longitude: 12.86)
-        )
+        let ends = Self.pathEnds
 
         let before = try #require(await router.route(ends))
         clock.advance(by: 60)
-        downloads.install(
-            TrailGraphSquareFile(ways: [TrailGraphSquareLibraryTests.localPath]).encoded(),
-            as: OverpassTrailGraphDownloadsTests.name,
-            at: clock.now
-        )
+        downloads.install(Self.pathSquare, as: OverpassTrailGraphDownloadsTests.name, at: clock.now)
         clock.advance(by: 60)
         let after = try #require(await router.route(ends))
         let fresh = try #require(await OverpassTrailLegRouter(provider: provider).route(ends))
@@ -276,5 +355,83 @@ struct TrailLegRouterDownloadTests {
         #expect(before.snap == .unmapped(.noPathBetween))
         #expect(provider.reads == 2, "the leg is asked about again")
         #expect(after.snap == .snapped)
+    }
+
+    /// The same through the provider a launch builds, where it is the
+    /// provider's copy of the region that would keep the ground from before:
+    /// the server's answer, with nothing in the region, is still out as an
+    /// area holding a path there opens, and lands after the area's arrival.
+    @Test(
+        "a leg asked about while the server's answer was out as an area opened follows the area's path",
+        .timeLimit(.minutes(1))
+    )
+    func downloadUnderTheServersAnswer() async throws {
+        let directory = Self.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = TestClock()
+        let downloads = StubDownloadedRegions()
+        let server = HeldTrailGraphServer(holding: OverpassTrailGraphDownloadsTests.name)
+        let provider = Self.provider(in: directory, downloads: downloads, clock: clock, server: server)
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.pathEnds
+
+        let asking = Task { await router.route(ends) }
+        await server.untilAsked()
+        clock.advance(by: 60)
+        downloads.install(Self.pathSquare, as: OverpassTrailGraphDownloadsTests.name, at: clock.now)
+        clock.advance(by: 60)
+        server.answer()
+        let before = try #require(await asking.value)
+        let after = try #require(await router.route(ends))
+        let fresh = try #require(await OverpassTrailLegRouter(provider: provider).route(ends))
+
+        #expect(before.snap == .unmapped(.noPathBetween), "the server's answer, from before the area")
+        #expect(after.snap == .snapped, "asked again, over the area's path")
+        #expect(after == fresh)
+        #expect(downloads.reads == 1, "the region is read out of the area once, and kept")
+    }
+
+    // MARK: An area going
+
+    /// Two areas hold the region: the newer build, with a path there, came
+    /// down first, and an older one without it came down later, so the
+    /// region's arrival is the older one's while the newer build serves it.
+    /// The newer area then goes: the older one serves the region, and its
+    /// arrival is unchanged. The leg is not asked again, and need not be:
+    /// the provider keeps the region it read out of the newer build, so a
+    /// router made afresh over it draws the leg the same way. Only a
+    /// provider that never read the region would read the older build.
+    @Test("an area going leaves a leg as a router made afresh draws it, over the newer build the provider keeps")
+    func areaGoingLeavesTheLeg() async throws {
+        let directory = Self.scratchDirectory()
+        let elsewhere = Self.scratchDirectory()
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.removeItem(at: elsewhere)
+        }
+        let clock = TestClock()
+        let downloads = StubDownloadedRegions()
+        let name = OverpassTrailGraphDownloadsTests.name
+        let installedAt = clock.now
+        downloads.install(Self.pathSquare, as: name, at: installedAt)
+        clock.advance(by: 60)
+        let provider = Self.provider(in: directory, downloads: downloads, clock: clock)
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.pathEnds
+
+        let before = try #require(await router.route(ends))
+        clock.advance(by: 60)
+        // What the region reads as once the newer area has gone: the older
+        // build, with the arrival it had all along.
+        downloads.install(OverpassTrailGraphDownloadsTests.empty, as: name, at: installedAt)
+        let after = try #require(await router.route(ends))
+        let fresh = try #require(await OverpassTrailLegRouter(provider: provider).route(ends))
+        let cold = Self.provider(in: elsewhere, downloads: downloads, clock: clock)
+        let afresh = try #require(await OverpassTrailLegRouter(provider: cold).route(ends))
+
+        #expect(before.snap == .snapped, "over the newer build's path")
+        #expect(after == before, "not asked again")
+        #expect(fresh == after, "as a router made now over the same provider draws it")
+        #expect(afresh.snap == .unmapped(.noPathBetween), "precondition: the older build has no path there")
     }
 }

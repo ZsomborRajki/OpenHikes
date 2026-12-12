@@ -80,7 +80,7 @@ nonisolated protocol TrailGraphProviding: Sendable {
     /// where none does: what a reader that keeps answers worked out over a
     /// region compares, because an area coming down, going or replaced by
     /// another build changes what the region reads as
-    /// (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``). Read from
+    /// (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``). Read from
     /// the downloads' directories alone, so it may be asked on every answer —
     /// see ``OverpassTrailLegRouter``.
     func downloadArrival(of region: TrailGraphRegion) -> Date?
@@ -285,6 +285,12 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let graph: TrailGraph
         /// `nil` in every file written before formats were counted.
         var format: Int?
+        /// When the download that held the region as it was asked for came
+        /// onto the device: `nil` where none did, and in every file written
+        /// before this was kept, which a download holding the region now
+        /// has read again once. What ``isCurrent(_:for:)`` dates the copy
+        /// by, never `fetchedAt`.
+        var downloadArrival: Date?
     }
 
     private struct BoundingBox: Sendable {
@@ -472,7 +478,9 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let capturedEndpoint = endpoint
         let capturedTransport = transport
         let capturedSquares = squares
-        let task = Task { [weak self] () throws -> TrailGraph in
+        // The download read before anything is asked, so an area that opens
+        // while the request is out leaves this copy dated as from before it.
+        let task = Task { [weak self, arrival = squares?.downloadArrival(of: key)] () throws -> TrailGraph in
             do {
                 let region = try await Self.fetchRegion(
                     key,
@@ -483,7 +491,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                     transport: capturedTransport
                 )
                 try Task.checkCancellation()
-                try await self?.finishFetch(of: region.graph, fetchedAt: region.fetchedAt, for: key, fetchID: fetchID)
+                try await self?.finishFetch(of: region, over: arrival, for: key, fetchID: fetchID)
                 return region.graph
             } catch {
                 // A `429` is recorded where Overpass sent it, in
@@ -504,18 +512,21 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// downloaded for a caller that has since gone away is still recorded once
     /// — and once only, however many waiters there were.
     ///
-    /// - Parameter fetchedAt: When what the region was read from was fetched,
-    ///   for a region read out of a square fetched before it, which expires
-    ///   with the square — see ``TrailGraphSquareLibrary``. `nil` for one
-    ///   Overpass has just answered.
+    /// - Parameter region: The region's graph, and when what it was read
+    ///   from was fetched, for a region read out of a square fetched before
+    ///   it, which expires with the square — see ``TrailGraphSquareLibrary``.
+    ///   `nil` for one Overpass has just answered.
+    /// - Parameter arrival: The download that held the region as the fetch
+    ///   began, read then — see ``CachedGraph/downloadArrival``.
     private func finishFetch(
-        of graph: TrailGraph,
-        fetchedAt: Date?,
+        of region: (graph: TrailGraph, fetchedAt: Date?),
+        over arrival: Date?,
         for key: TrailGraphRegion,
         fetchID: UUID
     ) throws {
         clearFetch(key, fetchID: fetchID)
-        let cached = CachedGraph(fetchedAt: fetchedAt ?? clock(), graph: graph, format: Self.cacheFormat)
+        var cached = CachedGraph(fetchedAt: region.fetchedAt ?? clock(), graph: region.graph, format: Self.cacheFormat)
+        cached.downloadArrival = arrival
         remember(cached, for: key)
         try write(cached, for: key)
         OverpassCache.trim(directory, keeping: Self.maximumCacheFiles, at: clock())
@@ -664,14 +675,15 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     }
 
     /// Whether `cached` is `key`'s graph as it stands: of this format,
-    /// younger than ``OverpassCache/lifetime``, and read since any download
-    /// that holds the region came onto the device. One read before is read
+    /// younger than ``OverpassCache/lifetime``, and not asked for before a
+    /// download that holds the region came onto the device. One asked for
+    /// before, a request still out as the download opened included, is read
     /// again out of the download, and stands meanwhile as an expired copy
-    /// does (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``).
+    /// does (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``).
     private func isCurrent(_ cached: CachedGraph, for key: TrailGraphRegion) -> Bool {
         cached.format == Self.cacheFormat
             && clock().timeIntervalSince(cached.fetchedAt) <= OverpassCache.lifetime
-            && squares?.downloadSupersedes(key, readAt: cached.fetchedAt) != true
+            && squares?.downloadSupersedes(key, readOver: cached.downloadArrival) != true
     }
 
     private func write(

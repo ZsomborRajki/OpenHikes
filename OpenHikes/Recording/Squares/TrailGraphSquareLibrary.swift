@@ -41,10 +41,17 @@
 //  does not hold. So a region it kept from before a download arrived, from
 //  the server, from Overpass or from an earlier build of the area, is no
 //  longer current once a download holds it
-//  (``downloadSupersedes(_:readAt:)``), and is read again out of the
+//  (``downloadSupersedes(_:readOver:)``), and is read again out of the
 //  download. And a route longer than the provider may ask the network
 //  about is still given every region a download holds
 //  (``downloadedGraph(for:)``), which costs no request.
+//
+//  A kept region is dated by the download that held it as it was asked
+//  for, never by when its answer landed. A request out to the server or
+//  Overpass as an area opens lands after the area's arrival, and an area's
+//  arrival is stamped before its archives open, so a copy read in either
+//  gap would be dated later than the download it never read, and kept as
+//  current for a month.
 //
 //  ## A square, and the regions waiting on it
 //
@@ -403,19 +410,28 @@ actor TrailGraphSquareLibrary {
 // MARK: - What a download holds
 
 extension TrailGraphSquareLibrary {
-    /// Whether a download holds `region`, and came onto this device after a
-    /// copy of it read at `readAt`: a copy the provider kept from the server,
-    /// from Overpass or from an earlier build of the area, which the download
-    /// now answers for. Synchronous, for the provider to ask each time it
-    /// reads a region it keeps; it reads the archives' directories alone.
-    nonisolated func downloadSupersedes(_ region: TrailGraphRegion, readAt: Date) -> Bool {
-        downloadArrival(of: region).map { $0 > readAt } ?? false
+    /// Whether a download holds `region` that came onto this device after
+    /// the one a kept copy of it was read over: a copy the provider kept
+    /// from the server, from Overpass or from an earlier build of the area,
+    /// which the download now answers for. Synchronous, for the provider to
+    /// ask each time it reads a region it keeps; it reads the archives'
+    /// directories alone.
+    ///
+    /// - Parameter arrival: The ``downloadArrival(of:)`` read just before
+    ///   the copy was asked for, `nil` where no download held the region
+    ///   then. Two arrivals are compared, never an arrival and a moment the
+    ///   copy was read: see the file header. A download going supersedes
+    ///   nothing: a copy read out of one is of the newest build that held
+    ///   the region, no older than any build left.
+    nonisolated func downloadSupersedes(_ region: TrailGraphRegion, readOver arrival: Date?) -> Bool {
+        guard let current = downloadArrival(of: region) else { return false }
+        return arrival.map { current > $0 } ?? true
     }
 
     /// When a download that holds `region` came onto this device, or `nil`
-    /// where none does: what ``downloadSupersedes(_:readAt:)`` dates a kept
-    /// copy against, and what a reader keeping answers worked out over the
-    /// region compares instead (``OverpassTrailLegRouter``).
+    /// where none does: what ``downloadSupersedes(_:readOver:)`` dates a
+    /// kept copy against, and what a reader keeping answers worked out over
+    /// the region compares (``OverpassTrailLegRouter``).
     nonisolated func downloadArrival(of region: TrailGraphRegion) -> Date? {
         guard let downloads,
               let square = TrailGraphSquareGrid.square(

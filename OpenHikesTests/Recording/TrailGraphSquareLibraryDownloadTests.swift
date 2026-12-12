@@ -100,7 +100,7 @@ struct TrailGraphSquareLibraryDownloadTests {
         #expect(database.requests.isEmpty)
     }
 
-    @Test("a copy read before a download that holds its region came is superseded, and one read since is not")
+    @Test("a copy asked for before a download that holds its region came is superseded, and one since is not")
     func supersededByALaterDownload() {
         let downloads = StubDownloadedRegions()
         let library = TrailGraphSquareLibrary(
@@ -109,13 +109,14 @@ struct TrailGraphSquareLibraryDownloadTests {
             layout: .routing
         )
         let arrival = Date(timeIntervalSince1970: 1_800_000_000)
-        #expect(!library.downloadSupersedes(Self.region, readAt: arrival.addingTimeInterval(-60)), "no download yet")
+        #expect(!library.downloadSupersedes(Self.region, readOver: nil), "no download yet")
 
         downloads.install(Self.square, as: Self.name, at: arrival)
 
-        #expect(library.downloadSupersedes(Self.region, readAt: arrival.addingTimeInterval(-60)))
-        #expect(!library.downloadSupersedes(Self.region, readAt: arrival.addingTimeInterval(60)))
+        #expect(library.downloadSupersedes(Self.region, readOver: nil), "asked for with no download")
+        #expect(library.downloadSupersedes(Self.region, readOver: arrival.addingTimeInterval(-60)), "an earlier one")
+        #expect(!library.downloadSupersedes(Self.region, readOver: arrival), "asked for over this one")
         let elsewhere = TrailGraphRegion(zoom: 12, x: Self.region.x + 1, y: Self.region.y)
-        #expect(!library.downloadSupersedes(elsewhere, readAt: .distantPast), "no download holds it")
+        #expect(!library.downloadSupersedes(elsewhere, readOver: nil), "no download holds it")
     }
 }

@@ -1832,7 +1832,7 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
 - **A downloaded area's regions are read first** (*The offline countries*),
   before the library's own squares and the server. A region a provider kept
   from before the download came is no longer current
-  (`TrailGraphSquareLibrary.downloadSupersedes(_:readAt:)`), a route's
+  (`TrailGraphSquareLibrary.downloadSupersedes(_:readOver:)`), a route's
   regions past the network's budget are read from downloads alone
   (`TrailGraphProviding.maximumAssembledRegions`), and a walk whose
   junctions are not found yet reads them again when the downloads open

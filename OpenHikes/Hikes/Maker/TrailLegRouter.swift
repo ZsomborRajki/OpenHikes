@@ -60,18 +60,23 @@
 //  **An answer stands only on the ground it was worked out over.** A
 //  download changes what the provider reads of every region it holds — a
 //  region kept from the server or Overpass gives way to the download's
-//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``), and one that
-//  could not be fetched is read off the device — and the router would
+//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``), and one
+//  that could not be fetched is read off the device — and the router would
 //  otherwise go on answering from before it for as long as the app runs. So
 //  each answer is kept with when an area holding each region of its
 //  corridor came down, read before the provider is asked, and is asked again
-//  once that differs: an area came down over the leg, went, or was replaced
-//  by another build. Both kinds of settled answer go that way, the one
-//  worked out over every region the leg crosses and the one drawn along half
-//  a graph while a region could not be fetched. Per region, so an area
+//  once that differs: an area came down over the leg, or was replaced by
+//  another build. Both kinds of settled answer go that way, the one worked
+//  out over every region the leg crosses and the one drawn along half a
+//  graph while a region could not be fetched. Per region, so an area
 //  elsewhere costs a leg nothing; and only a download, which the device
 //  itself can date. The network giving that missing region later, or a
 //  region refreshed after a month, leaves an answer as it was, as before.
+//
+//  An area going changes nothing the provider reads, whether or not the
+//  date moves with it: the provider keeps what it read out of the area as
+//  current, the newest build that held the region, and so a router made
+//  afresh draws the leg as the one that kept it.
 //
 //  One built index is kept beside it, keyed on the graph it was built over.
 //  Consecutive legs of one walk are in one area, so the second leg onwards
