@@ -65,6 +65,16 @@ struct WatchPayloadShapeTests {
         )
     }
 
+    @Test("the sent trail request's wire shape is unchanged")
+    func sentTrailRequestShapeIsUnchanged() throws {
+        try expectShape(
+            of: Fixture.sentTrailRequest,
+            named: "WatchSentTrailRequest",
+            versionedBy: "WatchSentTrailRequest.currentSchemaVersion",
+            matches: ["hikeIDs[]: string", "librarySentAt: number", "schemaVersion: number"]
+        )
+    }
+
     @Test("the library request's wire shape is unchanged")
     func libraryRequestShapeIsUnchanged() throws {
         try expectShape(
@@ -91,6 +101,11 @@ struct WatchPayloadShapeTests {
                 "junctionWarningsEnabled: bool",
                 "schemaVersion: number",
                 "sentAt: number",
+                "sentHikes[].date: number",
+                "sentHikes[].distanceMeters: number",
+                "sentHikes[].durationSeconds: number",
+                "sentHikes[].id: string",
+                "sentHikes[].name: string",
             ]
         )
     }
@@ -216,6 +231,8 @@ struct WatchPayloadShapeTests {
         case .libraryDigest: try WatchLink.message(Fixture.libraryDigest)
         case .trailRequest: try WatchLink.message(Fixture.trailRequest)
         case .trailPackage: try WatchLink.message(Fixture.trailPackage)
+        case .sentTrail: try WatchLink.message(sentTrail: Fixture.trailPackage)
+        case .sentTrailRequest: try WatchLink.message(Fixture.sentTrailRequest)
         case .recordedWalk: try WatchLink.message(Fixture.recordedWalk)
         case .walkReceipt: try WatchLink.message(Fixture.walkReceipt)
         case .libraryRequest: try WatchLink.message(Fixture.libraryRequest)
@@ -234,6 +251,7 @@ struct WatchPayloadShapeTests {
         static let everyPayload: [PayloadShapeFixture.Named] = [
             PayloadShapeFixture.Named(name: "WatchTrailPackage", value: trailPackage),
             PayloadShapeFixture.Named(name: "WatchTrailRequest", value: trailRequest),
+            PayloadShapeFixture.Named(name: "WatchSentTrailRequest", value: sentTrailRequest),
             PayloadShapeFixture.Named(name: "WatchLibraryDigest", value: libraryDigest),
             PayloadShapeFixture.Named(name: "WatchLibraryRequest", value: libraryRequest),
             PayloadShapeFixture.Named(name: "WatchRecordedWalk", value: recordedWalk),
@@ -263,6 +281,8 @@ struct WatchPayloadShapeTests {
 
         static let libraryRequest = WatchLibraryRequest()
 
+        static let sentTrailRequest = WatchSentTrailRequest(hikeIDs: [hikeID], librarySentAt: stamp)
+
         static let libraryDigest = WatchLibraryDigest(
             hikes: [
                 SharedHikeSummary(
@@ -275,7 +295,16 @@ struct WatchPayloadShapeTests {
             ],
             sentAt: stamp,
             autoPauseEnabled: false,
-            junctionWarningsEnabled: true
+            junctionWarningsEnabled: true,
+            sentHikes: [
+                SharedHikeSummary(
+                    id: hikeID,
+                    name: "Thumsee Loop",
+                    date: stamp,
+                    distanceMeters: 8420.5,
+                    durationSeconds: 9450.5
+                ),
+            ]
         )
 
         static let recordedWalk = WatchRecordedWalk(

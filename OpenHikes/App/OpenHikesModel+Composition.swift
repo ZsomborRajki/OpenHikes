@@ -210,7 +210,7 @@ extension OpenHikesModel {
     /// by a feed, so neither wants a background context of its own.
     ///
     /// Unguarded by ``AppLaunchEnvironment/isRunningTests``, unlike
-    /// ``makeWatchLink(container:recorder:defaults:)``. A hosted suite gets
+    /// ``makeWatchLink(container:recorder:defaults:storageIsDurable:)``. A hosted suite gets
     /// whatever container the host built, which for a test launch is
     /// in-memory, so there is nothing here that could reach the developer's
     /// own disk — and UI automation needs the maker to work for the same
@@ -339,10 +339,15 @@ extension OpenHikesModel {
     /// Handed the recorder's own Health writer rather than a second one, so
     /// a walk from the watch and a walk from this phone reach Health through
     /// the same object and under the same `nil` — see ``makeWorkoutWriter()``.
+    ///
+    /// `storageIsDurable` is false for a launch on the in-memory fallback,
+    /// which must not tell the watch its library is empty — see
+    /// ``WatchLibraryPublication``.
     static func makeWatchLink(
         container: ModelContainer,
         recorder: HikeRecorder,
-        defaults: UserDefaults
+        defaults: UserDefaults,
+        storageIsDurable: Bool
     ) -> WatchSessionCoordinator? {
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
         let healthExport = WatchWalkHealthExport(recorder: recorder, container: container, defaults: defaults)
@@ -352,7 +357,8 @@ extension OpenHikesModel {
             container: container,
             defaults: defaults,
             healthExport: healthExport,
-            trailGraph: recorder.trailGraphProvider
+            trailGraph: recorder.trailGraphProvider,
+            storageIsDurable: storageIsDurable
         )
     }
 }
