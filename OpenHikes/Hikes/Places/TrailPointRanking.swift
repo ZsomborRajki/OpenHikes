@@ -142,8 +142,8 @@ nonisolated enum TrailPointRanking {
     /// a perfectly ordinary thing to do: marking the hut before drawing the
     /// walk to it is the most useful order to work in. It is also the one
     /// order of a place search's other answers, the places kept on the device
-    /// (``TrailPointSourcing/cachedPlaces(near:limit:)``) and those of a kept
-    /// square (``PlaceSquareLibrary/keptPlaces(near:limit:)``), so that a
+    /// (``TrailPointSourcing/cachedPlaces(near:showing:limit:)``) and those of a kept
+    /// square (``PlaceSquareLibrary/keptPlaces(near:showing:limit:)``), so that a
     /// change to how places are ordered is made once and every answer orders
     /// the same places alike.
     static func nearest(

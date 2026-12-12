@@ -144,6 +144,8 @@ extension WeatherPlaceNameTests {
     /// begin at another zone's midnight. Arizona keeps no summer time and Utah
     /// does, so in July Utah's Saturday begins at 06:00Z, which in Arizona is
     /// still Friday: named in the old zone, every row is a weekday early.
+    /// Asked by hand here; that the open sheet asks by itself as Utah's
+    /// reading lands is `WeatherPlaceLookupTests`' (#1991).
     @Test("a trail followed across a zone border is asked about again")
     func aTrailFollowedAcrossABorder() async {
         let names = StubPlaceNames(answer: "Colorado City")

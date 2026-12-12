@@ -247,6 +247,7 @@ struct PlaceSquareLibraryTests {
                 coordinate: CLLocationCoordinate2D(latitude: 47.705, longitude: 13.0),
                 radiusMeters: 3000
             ),
+            showing: Self.everything,
             limit: 10
         )
 
@@ -332,7 +333,7 @@ struct PlaceSquareLibraryTests {
 
         let first = try await library.places(in: [Self.valley], showing: Self.everything)
         _ = try await library.places(in: [Self.valley], showing: Self.everything)
-        let kept = await library.keptPlaces(near: Self.valleyArea, limit: 10)
+        let kept = await library.keptPlaces(near: Self.valleyArea, showing: Self.everything, limit: 10)
 
         guard case .uncovered = first else {
             Issue.record("a set that is part of the world answered: \(first)")
@@ -436,10 +437,10 @@ extension PlaceSquareLibraryTests {
             Self.valleySquare: Self.found([Self.summit, Self.spring, Self.hut, Self.carPark, Self.farFall]),
         ])
         let library = Self.makeLibrary(database, directory: directory)
-        let nothingYet = await library.keptPlaces(near: Self.valleyArea, limit: 10)
+        let nothingYet = await library.keptPlaces(near: Self.valleyArea, showing: Self.everything, limit: 10)
         _ = try await library.places(in: [Self.valley], showing: [.summit])
 
-        let kept = await library.keptPlaces(near: Self.valleyArea, limit: 2)
+        let kept = await library.keptPlaces(near: Self.valleyArea, showing: Self.everything, limit: 2)
 
         #expect(nothingYet.isEmpty)
         #expect(

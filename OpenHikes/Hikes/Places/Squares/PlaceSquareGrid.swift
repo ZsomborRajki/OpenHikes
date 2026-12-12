@@ -33,7 +33,7 @@
 //  ``TrailPointQuery/maximumRadiusMeters`` — reads one to four squares, and
 //  each one kept is 111 by 76 km of places at 47°N on the device, for *Add
 //  Place* to offer where there is no signal. See
-//  ``PlaceSquareLibrary/keptPlaces(near:limit:)``.
+//  ``PlaceSquareLibrary/keptPlaces(near:showing:limit:)``.
 //
 //  A node is filed under the square it stands in, and a way or a relation — a
 //  hut, a campsite — under every square the box around it touches. So a search
