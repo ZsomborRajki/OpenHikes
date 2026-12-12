@@ -103,17 +103,29 @@ public struct WatchTrailSelection: Equatable, Sendable {
         wantedHikeID = package.hikeID
     }
 
+    /// Whether a trail the phone sent unasked should be drawn now in place
+    /// of `held`, rather than wait on the watch until the hiker opens it.
+    ///
+    /// Only the trail the hiker last opened, whose screen may be waiting on
+    /// it, and only as ``WatchSentTrailShelf/takes(_:over:)`` allows. Tell
+    /// ``took(_:)`` when it is: from then an answer to the request made
+    /// before it lands is taken only if it is a later read, by
+    /// ``accepts(_:replacing:)``.
+    public func takesSent(_ package: WatchTrailPackage, replacing held: WatchTrailPackage?) -> Bool {
+        wantedHikeID == package.hikeID && WatchSentTrailShelf.takes(package, over: held)
+    }
+
     /// Which trail to ask about again now that `digest` has landed, if any.
     ///
     /// The wanted one when there is one, rather than the one held: asking
     /// cancels every trail request still queued, so re-asking for the held
     /// trail while another is on its way would withdraw the request the
-    /// hiker's screen is waiting on. A trail no longer on the list is not
-    /// asked about — it may have been deleted, and a hiker following it still
-    /// has the line.
+    /// hiker's screen is waiting on. A trail no longer on the list, among the
+    /// newest or as sent, is not asked about — it may have been deleted, and
+    /// a hiker following it still has the line.
     public func refreshTarget(holding held: WatchTrailPackage?, in digest: WatchLibraryDigest) -> UUID? {
         guard let hikeID = wantedHikeID ?? held?.hikeID,
-              digest.hikes.contains(where: { $0.id == hikeID })
+              digest.hikes.contains(where: { $0.id == hikeID }) || digest.isSent(hikeID)
         else { return nil }
         return hikeID
     }

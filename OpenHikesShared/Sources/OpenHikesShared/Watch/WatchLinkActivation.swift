@@ -21,6 +21,8 @@
 //  * **A trail request** is the latest one, as it is in `WCSession`'s own
 //    queue. It is kept whole, because an answer is matched on its identity —
 //    see ``WatchTrailSelection``.
+//  * **A request for sent trails** is one, with every one made folded in, as
+//    it is in `WCSession`'s queue — see ``WatchSentTrailRequest``.
 //  * **A finished walk** does not wait here at all. It is already on the disk
 //    queue, which outlives this process, so all it needs is not to be marked:
 //    ``WatchWalkDelivery/offer(_:at:on:isCrossing:transfer:)`` turns it away,
@@ -64,11 +66,15 @@ public struct WatchLinkActivation: Equatable, Sendable {
         public let asksForLibrary: Bool
         /// The latest trail request that could not be sent. Send it unchanged.
         public let trailRequest: WatchTrailRequest?
+        /// The sent trails asked for while nothing could be sent, every one
+        /// of them in one request, or `nil`.
+        public var sentTrailRequest: WatchSentTrailRequest?
     }
 
     private var stage = Stage.notStarted
     private var isLibraryRequestHeld = false
     private var heldTrailRequest: WatchTrailRequest?
+    private var heldSentTrailRequest: WatchSentTrailRequest?
 
     public init() {
         // Not started: nothing may cross and nothing is waiting yet.
@@ -102,6 +108,14 @@ public struct WatchLinkActivation: Equatable, Sendable {
         heldTrailRequest = request
     }
 
+    /// Keeps a request for sent trails for the activation callback, with
+    /// any held before folded in: each asks for trails the watch lacks, and
+    /// none of them asks for the others' — see
+    /// ``WatchSentTrailRequest/merging(_:)``.
+    public mutating func hold(_ request: WatchSentTrailRequest) {
+        heldSentTrailRequest = request.merging(heldSentTrailRequest.map { [$0] } ?? [])
+    }
+
     /// The delegate answered.
     ///
     /// - Parameter activated: whether the session's state is `.activated`.
@@ -119,7 +133,12 @@ public struct WatchLinkActivation: Equatable, Sendable {
         defer {
             isLibraryRequestHeld = false
             heldTrailRequest = nil
+            heldSentTrailRequest = nil
         }
-        return Release(asksForLibrary: isLibraryRequestHeld, trailRequest: heldTrailRequest)
+        return Release(
+            asksForLibrary: isLibraryRequestHeld,
+            trailRequest: heldTrailRequest,
+            sentTrailRequest: heldSentTrailRequest
+        )
     }
 }

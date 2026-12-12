@@ -617,15 +617,17 @@ extension HikeIntentCoordinator {
     /// Reads the elapsed clock the row stores, ``Hike/durationSeconds``, and
     /// never the route.
     ///
-    /// This reaches every finished hike in the library at launch, and the
-    /// hike just saved, on the main actor, when a recording stops inside an
-    /// intent's execution budget. A route is external storage decoded whole,
-    /// even to find its first and last stamps (#1025).
+    /// This reaches every finished hike in the library at launch, the hike
+    /// just saved, on the main actor, when a recording stops inside an
+    /// intent's execution budget, and a hike sent to the watch from its
+    /// screen, whose row the watch lists by this same rule. A route is
+    /// external storage decoded whole, even to find its first and last
+    /// stamps (#1025).
     ///
     /// The answer is the one the hike's detail screen gives: the column is
     /// written by the rule `HikeRouteStatistics` measures *Duration* by, first
     /// stamped point to last and `nil` unless the clock actually ran.
-    nonisolated private static func report(for hike: Hike) -> FinishedHikeReport {
+    nonisolated static func report(for hike: Hike) -> FinishedHikeReport {
         FinishedHikeReport(
             id: hike.id,
             title: hike.displayTitle,
