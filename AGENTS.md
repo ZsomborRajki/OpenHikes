@@ -1901,7 +1901,10 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   watch never takes it for the answer a screen is waiting on. A send stays
   owed on the list until `transferUserInfo` has taken its trail, and a launch
   sends again what an earlier one owed (`WatchSentHikes.trailsOwed`). The
-  watch keeps the latest read it has of a sent trail, an answer included.
+  watch asks for each listed trail it keeps no copy of, and for all of them
+  when the junction warnings come on (`WatchSentTrailRequest`), and keeps
+  the latest read it has of one, an answer included. A launch whose storage
+  is not durable sends the watch no library (`WatchLibraryPublication`).
 - **No transfer leaves before activation completes**, because
   `transferUserInfo` on a session that has not activated is a programmer
   error (`WatchLinkActivation` on the watch, `WatchSessionActivation` on the

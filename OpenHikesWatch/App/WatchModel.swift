@@ -541,9 +541,11 @@ final class WatchModel {
     /// The first moment a walk can go, and the drain a launch out of range
     /// depends on: no reachability change is coming, and a transfer queued now
     /// crosses by itself when the phone is back. The link has already sent the
-    /// requests that waited for this.
+    /// requests that waited for this. A sent trail missing from the last run
+    /// is asked for here, since no library may come.
     private func linkActivated(isReachable: Bool) {
         drainQueue()
+        askForSentTrails(replacing: nil)
         if !isReachable { phoneLost() }
     }
 
@@ -640,6 +642,7 @@ extension WatchModel {
         // order can be. Dropped rather than applied: a list that went
         // backwards would lose a trail the hiker saved this morning.
         guard digest.sentAt >= library.sentAt else { return }
+        let previous = library
         library = digest
         store.save(digest)
         recorder.setAutoPauseEnabled(digest.isAutoPauseOn)
@@ -654,6 +657,22 @@ extension WatchModel {
             link.requestTrail(selection.refresh(hikeID, holding: trail))
         }
         letGoOfSentTrails(under: digest)
+        askForSentTrails(replacing: previous)
+    }
+
+    /// Asks the phone for each trail the library lists as sent that this
+    /// watch keeps no copy of, and for every one when `previous` had the
+    /// junction warnings off and the library has them on — see
+    /// ``WatchSentTrailShelf/trailsToAsk(under:replacing:keeping:)``.
+    /// `previous` is `nil` at an activation, which asks for what is missing.
+    private func askForSentTrails(replacing previous: WatchLibraryDigest?) {
+        let hikeIDs = WatchSentTrailShelf.trailsToAsk(
+            under: library,
+            replacing: previous,
+            keeping: store.sentTrailIDs()
+        )
+        guard !hikeIDs.isEmpty else { return }
+        link.requestSentTrails(WatchSentTrailRequest(hikeIDs: hikeIDs, librarySentAt: library.sentAt))
     }
 
     /// Makes `package` the trail drawn, matched against and kept on disk.

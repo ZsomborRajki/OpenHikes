@@ -28,8 +28,9 @@
 //    see, so keeping only the newest package could keep the one it drops.
 //  * **A trail the hiker sent** from the phone waits apart from the
 //    answers, because it crosses under a kind of its own, and once per hike,
-//    as last read: the watch keeps the latest read of a sent trail and
-//    nothing earlier (``WatchSentTrailShelf``).
+//    the latest read of it, whichever read finished last: the watch keeps
+//    the latest read of a sent trail and nothing earlier
+//    (``WatchSentTrailShelf``).
 //  * **A receipt** waits once per walk. A second receipt for the same walk
 //    says nothing the first does not.
 //
@@ -108,9 +109,12 @@ public struct WatchSessionActivation: Equatable, Sendable {
     }
 
     /// Keeps a trail the hiker sent for the next activation, in place of an
-    /// earlier read of the same hike already held.
+    /// earlier read of the same hike already held, and not in place of a
+    /// later one: two reads of one hike can finish in either order, when the
+    /// first waits on a trail graph download.
     public mutating func hold(sent package: WatchTrailPackage) {
         if let index = heldSentTrails.firstIndex(where: { $0.hikeID == package.hikeID }) {
+            guard package.sentAt >= heldSentTrails[index].sentAt else { return }
             heldSentTrails[index] = package
         } else {
             heldSentTrails.append(package)

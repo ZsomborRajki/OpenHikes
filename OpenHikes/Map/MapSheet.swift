@@ -696,6 +696,9 @@ private func delete(_ hike: Hike, among hikes: [Hike]) {
     // After the commit: the sidecar column went with the hike, and what is
     // left is the session's memory of it and the pin on the tracker.
     appModel.walkSession.discardWalk(forDeletedHike: hike.id)
+    // Off the watch, which lets go of the trail sent to it, and off the
+    // list of hikes sent, whose place it would otherwise hold.
+    appModel.watchLink?.removeFromWatch(hikeID)
     // The deleted hike's links, stopped now, and at every launch until they
     // are — see ``HikeLinkSharing``.
     if let context, let hikeLinks = appModel.hikeLinks {

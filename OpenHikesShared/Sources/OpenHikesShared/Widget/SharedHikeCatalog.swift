@@ -78,9 +78,12 @@ public struct SharedHikeCatalog: Codable, Equatable, Sendable {
     /// ``suggestions(limit:)`` takes its prefix from. Sorted by the writer so
     /// no reader has to.
     public let hikes: [SharedHikeSummary]
-    /// When the app last wrote this. Carried for diagnostics rather than for
-    /// any decision: nothing here expires, because a stale list is still a
-    /// better picker than no picker.
+    /// When the app began the read this was written from. Nothing here
+    /// expires by it, because a stale list is still a better picker than no
+    /// picker. One decision reads it: a hike sent to the watch and missing
+    /// from a catalogue read after the send is gone, and one missing from a
+    /// catalogue read before is not — see ``WatchSentHikes/rows(in:)``. So it
+    /// is stamped as the read starts, never as it ends.
     public let writtenAt: Date
 
     public init(hikes: [SharedHikeSummary], writtenAt: Date = .now) {

@@ -21,6 +21,9 @@ struct WatchLinkTests {
         #expect(try WatchLink.trailPackage(from: WatchLink.message(package)) == package)
         #expect(try WatchLink.sentTrail(from: WatchLink.message(sentTrail: package)) == package)
 
+        let keep = WatchSentTrailRequest(hikeIDs: [Fixture.hikeID], librarySentAt: Date(timeIntervalSince1970: 1000))
+        #expect(try WatchLink.sentTrailRequest(from: WatchLink.message(keep)) == keep)
+
         let walk = try #require(Fixture.walk)
         #expect(try WatchLink.recordedWalk(from: WatchLink.message(walk)) == walk)
 
@@ -42,6 +45,16 @@ struct WatchLinkTests {
     func kindIsReadableAlone() throws {
         let message = try WatchLink.message(WatchTrailRequest(hikeID: Fixture.hikeID))
         #expect(WatchLink.kind(of: message) == .trailRequest)
+    }
+
+    @Test("A sent trail names its hike and its read without its body being read")
+    func sentTrailStampIsReadableWithoutItsBody() throws {
+        var message = try WatchLink.message(sentTrail: Fixture.package)
+        message["body"] = Data()
+        let stamp = try #require(WatchLink.sentTrailStamp(in: message))
+        #expect(stamp.hikeID == Fixture.package.hikeID)
+        #expect(stamp.readAt == Fixture.package.sentAt)
+        #expect(WatchLink.sentTrailStamp(in: try WatchLink.message(Fixture.package)) == nil, "an answer is not a send")
     }
 
     @Test("A recorded walk names its session without its recording being read")

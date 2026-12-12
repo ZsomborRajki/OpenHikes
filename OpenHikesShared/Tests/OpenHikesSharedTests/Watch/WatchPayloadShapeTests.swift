@@ -65,6 +65,16 @@ struct WatchPayloadShapeTests {
         )
     }
 
+    @Test("the sent trail request's wire shape is unchanged")
+    func sentTrailRequestShapeIsUnchanged() throws {
+        try expectShape(
+            of: Fixture.sentTrailRequest,
+            named: "WatchSentTrailRequest",
+            versionedBy: "WatchSentTrailRequest.currentSchemaVersion",
+            matches: ["hikeIDs[]: string", "librarySentAt: number", "schemaVersion: number"]
+        )
+    }
+
     @Test("the library request's wire shape is unchanged")
     func libraryRequestShapeIsUnchanged() throws {
         try expectShape(
@@ -222,6 +232,7 @@ struct WatchPayloadShapeTests {
         case .trailRequest: try WatchLink.message(Fixture.trailRequest)
         case .trailPackage: try WatchLink.message(Fixture.trailPackage)
         case .sentTrail: try WatchLink.message(sentTrail: Fixture.trailPackage)
+        case .sentTrailRequest: try WatchLink.message(Fixture.sentTrailRequest)
         case .recordedWalk: try WatchLink.message(Fixture.recordedWalk)
         case .walkReceipt: try WatchLink.message(Fixture.walkReceipt)
         case .libraryRequest: try WatchLink.message(Fixture.libraryRequest)
@@ -240,6 +251,7 @@ struct WatchPayloadShapeTests {
         static let everyPayload: [PayloadShapeFixture.Named] = [
             PayloadShapeFixture.Named(name: "WatchTrailPackage", value: trailPackage),
             PayloadShapeFixture.Named(name: "WatchTrailRequest", value: trailRequest),
+            PayloadShapeFixture.Named(name: "WatchSentTrailRequest", value: sentTrailRequest),
             PayloadShapeFixture.Named(name: "WatchLibraryDigest", value: libraryDigest),
             PayloadShapeFixture.Named(name: "WatchLibraryRequest", value: libraryRequest),
             PayloadShapeFixture.Named(name: "WatchRecordedWalk", value: recordedWalk),
@@ -268,6 +280,8 @@ struct WatchPayloadShapeTests {
         static let trailRequest = WatchTrailRequest(hikeID: hikeID, heldRevision: "1v8k2j3m9q0x")
 
         static let libraryRequest = WatchLibraryRequest()
+
+        static let sentTrailRequest = WatchSentTrailRequest(hikeIDs: [hikeID], librarySentAt: stamp)
 
         static let libraryDigest = WatchLibraryDigest(
             hikes: [

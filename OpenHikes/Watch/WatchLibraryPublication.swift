@@ -14,6 +14,12 @@
 //  nothing pending a later notification carrying the same switch had nothing
 //  to send again.
 //
+//  A launch on the in-memory fallback sends nothing. Its store holds no
+//  hikes, so its library would list none, and nothing sent to the watch
+//  either: the watch would empty its list and let go of every trail kept for
+//  it, and the next launch would list them again with nothing left to draw.
+//  The watch keeps the library it has until a launch that can read one.
+//
 //  A value with the write handed in, so a suite can refuse one and accept
 //  the next; `WatchSessionCoordinator` hands in the session's own, and tries
 //  again on activation, when the watch comes to the front, and on every
@@ -24,6 +30,9 @@ import Foundation
 import OpenHikesShared
 
 struct WatchLibraryPublication {
+    /// False for a launch whose store is the in-memory fallback, which
+    /// offers nothing — see this file's header.
+    let storageIsDurable: Bool
     /// The library last handed over, sent again when only a switch changed.
     private(set) var latest: SharedHikeCatalog?
     /// Whether ``latest`` still has to reach the watch: it came before the
@@ -37,8 +46,14 @@ struct WatchLibraryPublication {
     private(set) var sentJunctionWarnings: Bool?
     // swiftlint:enable discouraged_optional_boolean
 
-    /// `catalog` is the library now, and waits for ``flush(defaults:write:)``.
+    init(storageIsDurable: Bool = true) {
+        self.storageIsDurable = storageIsDurable
+    }
+
+    /// `catalog` is the library now, and waits for ``flush(defaults:write:)``,
+    /// unless the launch's storage is not durable.
     mutating func offer(_ catalog: SharedHikeCatalog) {
+        guard storageIsDurable else { return }
         latest = catalog
         isPending = true
     }

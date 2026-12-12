@@ -307,7 +307,9 @@ final class OpenHikesModel {
         self.selectedLine = selectedLine
         selectedLineStoreWatch = SelectedLineStoreWatch { selectedLine.refresh() }
         routeShading = RouteShading(provider: trailGraphProvider, defaults: defaults, lines: selectedLine)
-        watchLink = Self.makeWatchLink(container: container, recorder: hikeRecorder, defaults: defaults)
+        watchLink = Self.makeWatchLink(
+            container: container, recorder: hikeRecorder, defaults: defaults, storageIsDurable: startupIssue == nil
+        )
         communityBlocks = CommunityBlockList(defaults: defaults)
         community = Self.makeCommunityBrowser(transport: communityTransport, blocks: communityBlocks, maker: trailMaker)
         // The same transport the browser got, or the same `nil`: a launch that

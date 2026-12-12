@@ -26,6 +26,15 @@
 //  and is kept for a trail listed as sent before the trail sent has landed,
 //  and a sent trail landing behind a later answer keeps that answer.
 //
+//  ## A copy missing is asked for
+//
+//  The phone sends a trail once and cannot see whether it landed, so the
+//  watch asks for each one its library lists as sent with no copy kept,
+//  after every library and at every activation, and for every one listed
+//  when the junction warnings come on
+//  (``trailsToAsk(under:replacing:keeping:)``, ``WatchSentTrailRequest``).
+//  The phone leaves out a copy already on its way.
+//
 //  ## Opening one draws the copy kept
 //
 //  The point of keeping it: opened out of range, the trail is drawn and
@@ -95,6 +104,22 @@ public enum WatchSentTrailShelf {
     ) -> Bool {
         guard kept != nil || library.isSent(answer.hikeID) else { return false }
         return replaces(kept, with: answer)
+    }
+
+    /// The sent trails to ask the phone for once `library` has replaced
+    /// `previous`, while the watch keeps copies of `kept`, in the library's
+    /// order: each one `library` lists as sent with no copy kept, and, when
+    /// `library` turns the junction warnings on, each one it lists, because a
+    /// copy read with them off carries no junctions to tap at. `previous` is
+    /// `nil` at an activation, which asks only for what is missing.
+    public static func trailsToAsk(
+        under library: WatchLibraryDigest,
+        replacing previous: WatchLibraryDigest?,
+        keeping kept: [UUID]
+    ) -> [UUID] {
+        let warningsCameOn = library.isJunctionWarningsOn && previous.map { !$0.isJunctionWarningsOn } ?? false
+        let keptIDs = Set(kept)
+        return library.sent.map(\.id).filter { warningsCameOn || !keptIDs.contains($0) }
     }
 
     /// Whether the copy `kept` of a sent trail should be drawn in place of

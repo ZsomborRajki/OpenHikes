@@ -95,6 +95,35 @@ struct WatchSentTrailShelfTests {
         #expect(WatchSentTrailShelf.copy(keeping: again, kept: answer, held: answer) == again)
     }
 
+    // MARK: Asking for a copy missing
+
+    @Test("the watch asks for each trail listed as sent that it keeps no copy of, in the library's order")
+    func asksForTheTrailsItLacks() {
+        let library = Fixture.library(sent: [Fixture.trailC, Fixture.trailA, Fixture.trailB], at: 30)
+        let asked = WatchSentTrailShelf.trailsToAsk(under: library, replacing: .empty, keeping: [Fixture.trailA])
+        #expect(asked == [Fixture.trailC, Fixture.trailB])
+        #expect(WatchSentTrailShelf.trailsToAsk(under: library, replacing: nil, keeping: [Fixture.trailA]) == asked)
+        let keepingAll = [Fixture.trailA, Fixture.trailB, Fixture.trailC]
+        #expect(WatchSentTrailShelf.trailsToAsk(under: library, replacing: nil, keeping: keepingAll).isEmpty)
+    }
+
+    @Test("a library turning the junction warnings on asks for every trail listed as sent, kept or not")
+    func warningsComingOnAskForEveryCopy() {
+        let off = WatchLibraryDigest(hikes: [], sentAt: Fixture.at(10), junctionWarningsEnabled: false)
+        let on = WatchLibraryDigest(
+            hikes: [],
+            sentAt: Fixture.at(20),
+            junctionWarningsEnabled: true,
+            sentHikes: [Fixture.row(Fixture.trailA), Fixture.row(Fixture.trailB)]
+        )
+        let kept = [Fixture.trailA]
+        let asked = WatchSentTrailShelf.trailsToAsk(under: on, replacing: off, keeping: kept)
+        #expect(asked == [Fixture.trailA, Fixture.trailB])
+        // Already on, or at an activation: only what is missing.
+        #expect(WatchSentTrailShelf.trailsToAsk(under: on, replacing: on, keeping: kept) == [Fixture.trailB])
+        #expect(WatchSentTrailShelf.trailsToAsk(under: on, replacing: nil, keeping: kept) == [Fixture.trailB])
+    }
+
     // MARK: Opening
 
     @Test("opening a sent trail draws the copy kept, whatever other trail is held")

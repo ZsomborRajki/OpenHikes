@@ -25,6 +25,9 @@
 //    a watch that may be asleep or out of reach, and is kept to follow with the
 //    phone gone. A kind of its own, so it is never taken for the answer a
 //    screen is waiting on — see ``WatchSentTrailShelf``.
+//  * **A request for sent trails** the watch lacks goes out as a user-info
+//    transfer, as a trail request does, and one still queued is folded into
+//    the next — see ``WatchSentTrailRequest``.
 //  * **The phone's own recording** arrives as a message and is dropped when
 //    it cannot be delivered, which is the right shape for the one payload
 //    here that is only meaningful *now*: a reading queued while the watch app
@@ -183,6 +186,28 @@ final class PhoneLink: NSObject {
             outstanding.cancel()
         }
         transfer { try WatchLink.message(request) }
+    }
+
+    /// Asks the phone for the trails sent to this watch that it keeps no
+    /// copy of, or none read with the junction warnings on.
+    ///
+    /// A transfer, so asking out of range is asking later. One still queued
+    /// is cancelled and folded into this one, rather than replaced: it may
+    /// ask for a trail this one does not, such as a copy to refresh when the
+    /// warnings came on.
+    func requestSentTrails(_ request: WatchSentTrailRequest) {
+        guard activation.allowsTransfers else {
+            activation.hold(request)
+            return
+        }
+        var queued: [WatchSentTrailRequest] = []
+        for outstanding in session?.outstandingUserInfoTransfers ?? []
+        where WatchLink.kind(of: outstanding.userInfo) == .sentTrailRequest {
+            if let earlier = try? WatchLink.sentTrailRequest(from: outstanding.userInfo) { queued.append(earlier) }
+            outstanding.cancel()
+        }
+        let merged = request.merging(queued)
+        transfer { try WatchLink.message(merged) }
     }
 
     /// Sends a finished walk. Guaranteed delivery, and the receipt is what
@@ -374,6 +399,7 @@ final class PhoneLink: NSObject {
         }
         if release.asksForLibrary { requestLibrary() }
         if let request = release.trailRequest { requestTrail(request) }
+        if let request = release.sentTrailRequest { requestSentTrails(request) }
         onDelivery?(.activated(isReachable: reachable))
     }
 }
@@ -476,7 +502,7 @@ nonisolated extension PhoneLink: WCSessionDelegate {
             case .commandOutcome:
                 let outcome = try WatchLink.commandOutcome(from: message)
                 onMainActor { [weak self] in self?.onDelivery?(.commandAnswer(.answered(outcome))) }
-            case .recordingCommand, .recordedWalk, .trailRequest:
+            case .recordingCommand, .recordedWalk, .sentTrailRequest, .trailRequest:
                 // The watch's own outgoing kinds. Arriving here means the
                 // phone echoed one back, which nothing does; ignoring it is
                 // the whole of the correct response.
