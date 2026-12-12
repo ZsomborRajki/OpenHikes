@@ -2,13 +2,13 @@
 //  TrailListRow.swift
 //  OpenHikes
 //
-//  The row shape every list in this app uses: something round on the left, a
+//  The row shape every list in this app uses: a small mark on the left, a
 //  title with an optional badge and a subtitle beside it, and a chevron at the
 //  end.
 //
 //  Three lists draw it — the library, a trail's history, and the community
 //  search results — and they drew it three times. The measurements agreed by
-//  hand: a 38-point leading circle, twelve points to the text, two between the
+//  hand: a 38-point leading mark, twelve points to the text, two between the
 //  two lines, six between a badge and the subtitle, a capsule at 0.22 of the
 //  tint, and a subheadline semibold chevron in tertiary. Any one of those
 //  drifting is a list that looks like two lists.
@@ -28,9 +28,9 @@
 //  exception: what differs is the words, which is what a label is for.
 //
 //  The leading view is the caller's, because it is the one genuinely
-//  different part — a glyph in a hike's tint, a glyph in a listing's, a
-//  coverage ring — and it is hidden from VoiceOver here rather than there, so
-//  a new leading view cannot forget to be.
+//  different part — a hike's own line on its tint (``HikeRowMark``), a glyph
+//  in a listing's, a coverage ring — and it is hidden from VoiceOver here
+//  rather than there, so a new leading view cannot forget to be.
 //
 
 import SwiftUI
@@ -41,7 +41,7 @@ import SwiftUI
 /// and a generic type cannot hold a static stored property. The same shape
 /// ``PhotoCalloutMetrics`` takes, for a version of the same reason.
 enum TrailListRowMetrics {
-    /// The round thing on the left, in points square.
+    /// The mark on the left, in points square.
     ///
     /// Sized and hidden by the row: it is decoration in every list that has
     /// one, and what it says is said again in words by the title or the
@@ -120,7 +120,7 @@ struct TrailListRow<Leading: View>: View {
     }
 }
 
-/// The filled circle with a symbol in it that two of the three rows lead with.
+/// The filled circle with a symbol in it that a shared hike's row leads with.
 ///
 /// The colour is the row's own rather than the app's, so a page of results is
 /// not a column of identical circles and a row matches the line and the pin

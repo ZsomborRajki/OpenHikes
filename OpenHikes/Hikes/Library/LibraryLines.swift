@@ -73,6 +73,15 @@
 //  is the map's decision rather than this file's, so a selection costs no
 //  read here.
 //
+//  ## The rows draw them too
+//
+//  A hike's row in the list leads with its line (``HikeRowMark``), and the
+//  outline read for the map is the line it draws: no second read, and no
+//  route decoded for a list. A row does not read ``lines``, which changes
+//  with every batch that lands and would redraw every row on screen for each.
+//  Each row asks for its own hike's line (``rowLine(of:)``), an object of its
+//  own, so a line landing redraws that hike's row and no other.
+//
 
 import Algorithms
 import CoreLocation
@@ -97,6 +106,21 @@ nonisolated struct LibraryLine: Identifiable, Equatable, Sendable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.hikeID == rhs.hikeID && lhs.tintHex == rhs.tintHex && lhs.revision == rhs.revision
+    }
+}
+
+/// One hike's line as its row draws it: an object a hike, so that a row
+/// reading its own is redrawn by its own line alone. See *The rows draw them
+/// too* in the file header.
+@MainActor
+@Observable
+final class HikeRowLine {
+    /// The line, or `nil` while it has not been read, and for a hike that
+    /// has none. Written by ``LibraryLines`` and nothing else.
+    var sketch: HikeLineSketch?
+
+    init(sketch: HikeLineSketch?) {
+        self.sketch = sketch
     }
 }
 
@@ -153,6 +177,8 @@ final class LibraryLines {
     /// Each hike's outline as last read, by hike.
     @ObservationIgnored private var outlines: [UUID: Outline] = [:]
     @ObservationIgnored private var reads = 0
+    /// The line of each hike whose row has asked for it: see ``rowLine(of:)``.
+    @ObservationIgnored private var rowLines: [UUID: HikeRowLine] = [:]
 
     private struct Outline {
         let runs: [[CLLocationCoordinate2D]]
@@ -167,6 +193,25 @@ final class LibraryLines {
     /// drawn properly and pushed, or left alone when its screen is already up.
     func open(hikeID: UUID) {
         openRequests.open(hikeID: hikeID)
+    }
+
+    /// The line of `hikeID` as its row draws it, kept true as ``lines`` is:
+    /// empty until the hike's line has been read, and for a recording's
+    /// draft, which has none.
+    ///
+    /// The same object each time it is asked for, so a row that reads its
+    /// sketch is redrawn when its own hike's line lands or changes and by
+    /// nothing else here. See the file header.
+    func rowLine(of hikeID: UUID) -> HikeRowLine {
+        if let kept = rowLines[hikeID] { return kept }
+        let made = HikeRowLine(sketch: outlines[hikeID].flatMap(Self.sketch))
+        rowLines[hikeID] = made
+        return made
+    }
+
+    /// An outline as a row draws it, or `nil` for one with no line in it.
+    private static func sketch(of outline: Outline) -> HikeLineSketch? {
+        outline.runs.isEmpty ? nil : HikeLineSketch(outline: outline.runs)
     }
 
     /// Keeps ``lines`` true for as long as the calling task runs: every line
@@ -216,6 +261,12 @@ final class LibraryLines {
             guard !Task.isCancelled else { return }
             let listedIDs = Set(listed.map(\.id))
             outlines = outlines.filter { listedIDs.contains($0.key) }
+            // Emptied, never let go: a row keeps the object it was handed, so
+            // a hike saved after this listing was made, whose row has already
+            // asked, must find the same one when its line lands.
+            for (hikeID, rowLine) in rowLines where !listedIDs.contains(hikeID) {
+                rowLine.sketch = nil
+            }
             let isStale = isFirstPass
             isFirstPass = false
             let due = listed
@@ -256,7 +307,9 @@ final class LibraryLines {
             switch read[hikeID] {
             case .line(let runs):
                 reads += 1
-                outlines[hikeID] = Outline(runs: runs, revision: reads)
+                let outline = Outline(runs: runs, revision: reads)
+                outlines[hikeID] = outline
+                rowLines[hikeID]?.sketch = Self.sketch(of: outline)
             case .gone:
                 break // The next listing takes it off the map.
             case .failed, nil:

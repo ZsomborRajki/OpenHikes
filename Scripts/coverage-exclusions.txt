@@ -347,6 +347,7 @@ OpenHikes/Hikes/Detail/HikeSegmentList.swift
 OpenHikes/Hikes/Trail/HikeDifficultySection.swift
 OpenHikes/Hikes/Places/HikePlaceSection.swift
 OpenHikes/Hikes/Library/HikeRow.swift
+OpenHikes/Hikes/Library/HikeRowMark.swift
 OpenHikes/Hikes/Library/DoneReorderingButton.swift
 OpenHikes/Hikes/Trail/HikeSurfaceSection.swift
 OpenHikes/Hikes/Walks/HikeWalkHistory.swift
