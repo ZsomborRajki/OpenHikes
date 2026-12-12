@@ -680,21 +680,28 @@ extension WatchModel {
     /// never swaps the trail under a map in use.
     private func keepSent(_ package: WatchTrailPackage) {
         guard WatchSentTrailShelf.keeps(package.hikeID, sentAt: package.sentAt, under: library),
-              WatchSentTrailShelf.replaces(store.loadSentTrail(package.hikeID), with: package)
+              let copy = WatchSentTrailShelf.copy(
+                  keeping: package,
+                  kept: store.loadSentTrail(package.hikeID),
+                  held: trail
+              )
         else {
             Self.logger.debug("Dropped a sent trail the library has taken off, or an older read of one kept")
             return
         }
-        store.saveSent(package)
+        store.saveSent(copy)
         if selection.takesSent(package, replacing: trail) { take(package) }
     }
 
-    /// An answer for a trail kept as sent replaces the copy kept, so the
-    /// trail opened again out of range is the route as last edited.
+    /// An answer for a trail kept or listed as sent replaces the copy kept,
+    /// so the trail opened again out of range is the route as last edited,
+    /// even when the answer lands before the trail sent does.
     private func refreshSentCopy(with package: WatchTrailPackage) {
-        guard let kept = store.loadSentTrail(package.hikeID),
-              WatchSentTrailShelf.replaces(kept, with: package)
-        else { return }
+        guard WatchSentTrailShelf.keeps(
+            answer: package,
+            kept: store.loadSentTrail(package.hikeID),
+            under: library
+        ) else { return }
         store.saveSent(package)
     }
 

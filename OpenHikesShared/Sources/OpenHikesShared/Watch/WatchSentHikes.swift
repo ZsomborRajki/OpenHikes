@@ -39,6 +39,18 @@
 //  forget every send for good; read through, a deleted hike only holds a
 //  place until later sends push it out.
 //
+//  ## A send owes the watch its trail until the session has taken it
+//
+//  The row is written at once, and the trail follows when it has been read
+//  and packaged, which can wait on a trail graph being downloaded for its
+//  junctions. Once `transferUserInfo` has taken it, the system queues it
+//  across relaunches of either app; until then this list is the only thing
+//  that remembers it. So each entry says whether its trail is still owed
+//  (``Entry/owesTrail``), and a launch sends again every trail an earlier
+//  launch still owed (``trailsOwed(sentBefore:)``). Without that, a phone
+//  closed while it read the trail left the watch listing the hike as sent,
+//  with no route kept for it.
+//
 //  Kept on the phone in `UserDefaults`, and never synced: a watch is paired
 //  with one phone.
 //
@@ -53,14 +65,20 @@ public struct WatchSentHikes: Codable, Equatable, Sendable {
     /// see ``WatchTrailPackage``'s header for what one weighs.
     public static let budget = 10
 
-    /// One send: the hike as it was when it went, and when that was.
+    /// One send: the hike as it was when it went, when that was, and whether
+    /// its trail has reached the session yet.
     public struct Entry: Codable, Equatable, Sendable {
         public let hike: SharedHikeSummary
         public let sentAt: Date
+        /// Whether this send's trail has yet to be handed to Watch
+        /// Connectivity. True from the send until a read made since it has
+        /// been — see this file's header.
+        public internal(set) var owesTrail: Bool
 
-        public init(hike: SharedHikeSummary, sentAt: Date) {
+        public init(hike: SharedHikeSummary, sentAt: Date, owesTrail: Bool = true) {
             self.hike = hike
             self.sentAt = sentAt
+            self.owesTrail = owesTrail
         }
     }
 
@@ -89,6 +107,32 @@ public struct WatchSentHikes: Codable, Equatable, Sendable {
         let before = entries.count
         entries.removeAll { $0.hike.id == hikeID }
         return entries.count != before
+    }
+
+    /// Notes that the session has taken `hikeID`'s trail, as read at
+    /// `readAt`, and answers whether that changed the list.
+    ///
+    /// A read made before the hike's latest send belongs to an earlier send,
+    /// so it leaves the latest one owed: the read that send started is still
+    /// on its way, and if it never arrives a later launch sends it again.
+    @discardableResult public mutating func handedOver(_ hikeID: UUID, readAt: Date) -> Bool {
+        guard let index = entries.firstIndex(where: { $0.hike.id == hikeID }),
+              entries[index].owesTrail,
+              readAt >= entries[index].sentAt
+        else { return false }
+        entries[index].owesTrail = false
+        return true
+    }
+
+    /// The hikes whose trail is still owed and that were sent before `date`,
+    /// in the order they were sent.
+    ///
+    /// For a launch that began at `date`: a send it made itself is being read
+    /// by a task of its own, and sending that one again would only send the
+    /// same trail twice. One sent before is owed by a launch that ended
+    /// before the session took it.
+    public func trailsOwed(sentBefore date: Date) -> [UUID] {
+        entries.reversed().filter { $0.owesTrail && $0.sentAt < date }.map(\.hike.id)
     }
 
     /// The rows the library carries, in the list's order: each hike as

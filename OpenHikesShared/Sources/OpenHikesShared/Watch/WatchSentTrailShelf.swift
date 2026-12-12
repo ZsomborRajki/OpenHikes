@@ -17,6 +17,15 @@
 //  it, so it says nothing, and the trail stays until a later library does.
 //  Both stamps are the phone's clock, so they compare.
 //
+//  ## The copy kept is the latest read the watch has
+//
+//  A sent trail is read on the phone when the hiker presses Send, and
+//  packaged after, which can wait on a trail graph download; an answer to
+//  the watch's own request can be read later and land first. So whichever
+//  lands, the copy kept is the later read of the two: an answer replaces it,
+//  and is kept for a trail listed as sent before the trail sent has landed,
+//  and a sent trail landing behind a later answer keeps that answer.
+//
 //  ## Opening one draws the copy kept
 //
 //  The point of keeping it: opened out of range, the trail is drawn and
@@ -49,6 +58,43 @@ public enum WatchSentTrailShelf {
     public static func replaces(_ kept: WatchTrailPackage?, with arriving: WatchTrailPackage) -> Bool {
         guard let kept else { return true }
         return arriving.sentAt > kept.sentAt
+    }
+
+    /// What to keep as the sent trail `arriving` lands, or `nil` for
+    /// nothing: the latest read the watch has of that trail, which is
+    /// `held` when that is the same trail read later, and otherwise
+    /// `arriving`, if it is later than the copy `kept`.
+    ///
+    /// `held` is the trail drawn, and so the answer to a request: one that
+    /// crossed ahead of the trail sent, which is still read and packaged on
+    /// the phone after the hiker has opened it here. Kept in its place, the
+    /// send's earlier read would be the route this trail opens on out of
+    /// range.
+    public static func copy(
+        keeping arriving: WatchTrailPackage,
+        kept: WatchTrailPackage?,
+        held: WatchTrailPackage?
+    ) -> WatchTrailPackage? {
+        var latest = arriving
+        if let held, held.hikeID == arriving.hikeID, held.sentAt > arriving.sentAt { latest = held }
+        return replaces(kept, with: latest) ? latest : nil
+    }
+
+    /// Whether `answer`, the reply to a request, is kept as the copy of a
+    /// sent trail: a later read than the copy `kept`, and of a trail the
+    /// watch keeps a copy of or `library` lists as sent.
+    ///
+    /// Listed with no copy kept is a trail sent whose own package has not
+    /// landed yet. The answer is kept then too, so that package, an earlier
+    /// read when the route was edited since, cannot become the copy kept
+    /// (``copy(keeping:kept:held:)``).
+    public static func keeps(
+        answer: WatchTrailPackage,
+        kept: WatchTrailPackage?,
+        under library: WatchLibraryDigest
+    ) -> Bool {
+        guard kept != nil || library.isSent(answer.hikeID) else { return false }
+        return replaces(kept, with: answer)
     }
 
     /// Whether the copy `kept` of a sent trail should be drawn in place of

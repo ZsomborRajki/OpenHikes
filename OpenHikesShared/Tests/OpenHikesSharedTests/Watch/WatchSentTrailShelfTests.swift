@@ -4,8 +4,9 @@
 //
 //  What the watch does with a trail the phone sent it (#1992): which copies
 //  it keeps, as the library it holds lists them, which arrival replaces the
-//  copy kept, and when opening the trail draws the copy kept rather than the
-//  trail held. The watch has no test bundle, so `WatchModel` only asks these.
+//  copy kept, whichever of a trail sent and an answer lands first, and when
+//  opening the trail draws the copy kept rather than the trail held. The
+//  watch has no test bundle, so `WatchModel` only asks these.
 //
 
 import Foundation
@@ -49,6 +50,49 @@ struct WatchSentTrailShelfTests {
         #expect(WatchSentTrailShelf.replaces(kept, with: Fixture.package(Fixture.trailA, at: 30)))
         #expect(!WatchSentTrailShelf.replaces(kept, with: Fixture.package(Fixture.trailA, at: 10)))
         #expect(!WatchSentTrailShelf.replaces(kept, with: Fixture.package(Fixture.trailA, at: 20)))
+    }
+
+    // MARK: The latest read
+
+    @Test("an answer for a trail listed as sent is kept before the trail sent lands, which cannot then replace it")
+    func answerAheadOfTheSendIsKept() {
+        // Sent at 10 and still being packaged; edited, opened here, and
+        // answered with a read at 30, which lands first.
+        let library = Fixture.library(sent: [Fixture.trailA], at: 10)
+        let answer = Fixture.package(Fixture.trailA, at: 30, title: "Edited")
+        #expect(WatchSentTrailShelf.keeps(answer: answer, kept: nil, under: library))
+
+        let sent = Fixture.package(Fixture.trailA, at: 10)
+        #expect(WatchSentTrailShelf.copy(keeping: sent, kept: answer, held: answer) == nil)
+        #expect(WatchSentTrailShelf.copy(keeping: sent, kept: answer, held: nil) == nil)
+    }
+
+    @Test("an answer is kept only for a trail kept or listed as sent, and only as a later read")
+    func answerIsKeptOnlyForASentTrail() {
+        let listingB = Fixture.library(sent: [Fixture.trailB], at: 10)
+        let answer = Fixture.package(Fixture.trailA, at: 30)
+        #expect(!WatchSentTrailShelf.keeps(answer: answer, kept: nil, under: listingB))
+        #expect(!WatchSentTrailShelf.keeps(answer: answer, kept: nil, under: .empty))
+        // A copy kept is a sent trail a library has not taken off yet.
+        let earlier = Fixture.package(Fixture.trailA, at: 20)
+        let later = Fixture.package(Fixture.trailA, at: 40)
+        #expect(WatchSentTrailShelf.keeps(answer: answer, kept: earlier, under: .empty))
+        #expect(!WatchSentTrailShelf.keeps(answer: answer, kept: later, under: .empty))
+    }
+
+    @Test("a trail sent that lands behind a later answer keeps the answer's read")
+    func sentTrailBehindALaterAnswerKeepsTheAnswer() {
+        let sent = Fixture.package(Fixture.trailA, at: 10)
+        let answer = Fixture.package(Fixture.trailA, at: 30, title: "Edited")
+        #expect(WatchSentTrailShelf.copy(keeping: sent, kept: nil, held: answer) == answer)
+        // Another trail held, or an earlier read of this one, says nothing.
+        let other = Fixture.package(Fixture.trailB, at: 30)
+        let older = Fixture.package(Fixture.trailA, at: 5)
+        #expect(WatchSentTrailShelf.copy(keeping: sent, kept: nil, held: other) == sent)
+        #expect(WatchSentTrailShelf.copy(keeping: sent, kept: nil, held: older) == sent)
+        // Sent again since, it is the latest read.
+        let again = Fixture.package(Fixture.trailA, at: 40)
+        #expect(WatchSentTrailShelf.copy(keeping: again, kept: answer, held: answer) == again)
     }
 
     // MARK: Opening

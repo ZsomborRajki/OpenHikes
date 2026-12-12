@@ -23,6 +23,8 @@
 //    it is deleted — see ``WatchSentHikes`` (#1992). By `transferUserInfo`,
 //    as an answer goes, because it is sent before a trip, to land on a watch
 //    that may be asleep or out of reach, and must outlast the app closing.
+//    Until the session has taken the trail the list owes it, and a launch
+//    sends again what an earlier one still owed.
 //  * Takes a ``WatchRecordedWalk`` and keeps it, then sends a receipt so the
 //    watch can let go of it — and writes it to Health, through
 //    ``WatchWalkHealthExport``, because the watch threw its own workout away.
@@ -118,9 +120,13 @@ final class WatchSessionCoordinator: NSObject {
     /// or a Mac, whose session is unsupported and never activates. Read by
     /// a hike's screen, which offers *Send to Apple Watch* only then.
     private(set) var isWatchAppInstalled = false
+    /// The hikes sent to the watch, by id. Read by a hike's screen, which
+    /// offers to take its hike off. Only which hikes, so a trail reaching the
+    /// session, which changes ``sentHikes`` and not this, draws nothing.
+    private(set) var sentHikeIDs: Set<UUID>
     /// The hikes sent to the watch, as ``SettingsKey/watchSentHikes`` keeps
-    /// them. Read by a hike's screen, which offers to take its hike off.
-    private(set) var sentHikes: WatchSentHikes
+    /// them, with whether each trail is still owed to the session.
+    @ObservationIgnored private var sentHikes: WatchSentHikes
 
     @ObservationIgnored private let container: ModelContainer
     /// The phone's recording, as the watch sees and drives it. Built lazily
@@ -170,6 +176,10 @@ final class WatchSessionCoordinator: NSObject {
     /// Whether the session can take a transfer, and the packages and receipts
     /// that finished while it could not. See ``WatchSessionActivation``.
     @ObservationIgnored private var activation = WatchSessionActivation()
+    /// When this launch read the list of hikes sent, until its first
+    /// activation has sent again every trail sent before then that is still
+    /// owed — see ``WatchSentHikes/trailsOwed(sentBefore:)``. `nil` after.
+    @ObservationIgnored private var owedTrailsSentBefore: Date? = .now
     #endif
 
     init(
@@ -182,7 +192,9 @@ final class WatchSessionCoordinator: NSObject {
         self.healthExport = healthExport
         self.defaults = defaults
         self.trailGraph = trailGraph
-        sentHikes = WatchSentHikes.stored(in: defaults)
+        let stored = WatchSentHikes.stored(in: defaults)
+        sentHikes = stored
+        sentHikeIDs = Set(stored.entries.map(\.hike.id))
         super.init()
         #if canImport(WatchConnectivity)
         preferenceObservation.observe(defaults: defaults) { [weak self] in
@@ -265,6 +277,10 @@ final class WatchSessionCoordinator: NSObject {
     /// it rather than taking it for the trail a screen is waiting on. Sent
     /// again, it goes to the top of the list and the watch keeps the newer
     /// read.
+    ///
+    /// The entry owes the watch its trail until the session has taken a read
+    /// made since, so a phone closed while the trail is read sends it at its
+    /// next launch — see ``WatchSentHikes``.
     func sendToWatch(_ hike: SharedHikeSummary) {
         sentHikes.send(hike, at: .now)
         sentHikes.store(in: defaults)
@@ -282,10 +298,18 @@ final class WatchSessionCoordinator: NSObject {
 
     /// Sends the library again, with the list as it now stands.
     private func sentHikesChanged() {
+        sentHikeIDs = Set(sentHikes.entries.map(\.hike.id))
         #if canImport(WatchConnectivity)
         library.sentHikesChanged()
         flushLibrary()
         #endif
+    }
+
+    /// The session has taken `package`, a trail sent to keep, which it queues
+    /// from here across relaunches: the list no longer owes it.
+    private func trailHandedOver(_ package: WatchTrailPackage) {
+        guard sentHikes.handedOver(package.hikeID, readAt: package.sentAt) else { return }
+        sentHikes.store(in: defaults)
     }
 
     // MARK: Answering the watch
@@ -436,7 +460,8 @@ final class WatchSessionCoordinator: NSObject {
             activation.hold(sent: package)
             return
         }
-        transfer { try WatchLink.message(sentTrail: package) }
+        guard transfer({ try WatchLink.message(sentTrail: package) }) else { return }
+        trailHandedOver(package)
         #endif
     }
 
@@ -512,16 +537,22 @@ final class WatchSessionCoordinator: NSObject {
     ///
     /// Encoding fails only on a non-finite `Double` — a route carrying a `nan`
     /// latitude — which is worth a log and is not worth a crash.
-    private func transfer(_ build: () throws -> [String: Any]) {
+    ///
+    /// - Returns: whether the session took the message.
+    @discardableResult private func transfer(_ build: () throws -> [String: Any]) -> Bool {
         #if canImport(WatchConnectivity)
-        guard let session else { return }
+        guard let session else { return false }
         do {
             session.transferUserInfo(try build())
+            return true
         } catch {
             Self.logger.error(
                 "A message to the watch could not be encoded: \(error.localizedDescription, privacy: .public)"
             )
+            return false
         }
+        #else
+        return false
         #endif
     }
 
@@ -542,6 +573,20 @@ final class WatchSessionCoordinator: NSObject {
         for package in release.packages { send(package) }
         for package in release.sentTrails { send(sent: package) }
         for receipt in release.receipts { send(receipt) }
+        sendOwedTrails()
+    }
+
+    /// Sends again, once a launch, every trail an earlier launch sent and
+    /// never handed to the session: it was closed while the trail was read,
+    /// or before the session could take it, and the list is all that
+    /// remembers the send. Read again now, so the watch keeps the route as
+    /// it stands. What this launch sent itself is on its way already.
+    private func sendOwedTrails() {
+        guard let launchedAt = owedTrailsSentBefore else { return }
+        owedTrailsSentBefore = nil
+        for hikeID in sentHikes.trailsOwed(sentBefore: launchedAt) {
+            sendTrail(WatchTrailRequest(hikeID: hikeID), unasked: true)
+        }
     }
     #endif
 }

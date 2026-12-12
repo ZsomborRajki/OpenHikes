@@ -42,21 +42,25 @@ struct WatchSentHikesPublicationTests {
         #expect(digest.hikes.count == WatchLibraryDigest.hikeBudget)
         #expect(!digest.hikes.contains { $0.id == old.id })
         #expect(digest.sent.map(\.id) == [old.id])
-        #expect(coordinator.sentHikes.contains(old.id))
+        #expect(coordinator.sentHikeIDs.contains(old.id))
     }
 
-    @Test("a send outlasts the launch, and a removal takes the hike off the next library")
+    @Test("a send outlasts the launch, still owing its trail, and a removal takes the hike off the next library")
     func sendIsKeptAndRemoved() throws {
         let defaults = try Self.defaults()
         let container = try Fixture.modelContainer()
         let hike = Self.row()
         WatchSessionCoordinator(container: container, defaults: defaults).sendToWatch(hike)
 
+        // No session took the trail here, as none takes one from a phone
+        // closed while it is read: the next launch finds it owed, to send.
         let relaunched = WatchSessionCoordinator(container: container, defaults: defaults)
-        #expect(relaunched.sentHikes.contains(hike.id))
+        #expect(relaunched.sentHikeIDs.contains(hike.id))
+        #expect(WatchSentHikes.stored(in: defaults).trailsOwed(sentBefore: .now) == [hike.id])
         relaunched.removeFromWatch(hike.id)
 
-        #expect(!relaunched.sentHikes.contains(hike.id))
+        #expect(!relaunched.sentHikeIDs.contains(hike.id))
+        #expect(WatchSentHikes.stored(in: defaults).trailsOwed(sentBefore: .now).isEmpty)
         let catalog = SharedHikeCatalog(hikes: [hike])
         #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).sent.isEmpty)
     }

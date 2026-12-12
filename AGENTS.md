@@ -1898,7 +1898,10 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   library lists it as sent** (`WatchSentHikes`, `WatchSentTrailShelf`). The
   phone's list is the one authority and crosses whole on the library beside
   the newest hikes; the trail crosses under its own kind, `sentTrail`, so the
-  watch never takes it for the answer a screen is waiting on.
+  watch never takes it for the answer a screen is waiting on. A send stays
+  owed on the list until `transferUserInfo` has taken its trail, and a launch
+  sends again what an earlier one owed (`WatchSentHikes.trailsOwed`). The
+  watch keeps the latest read it has of a sent trail, an answer included.
 - **No transfer leaves before activation completes**, because
   `transferUserInfo` on a session that has not activated is a programmer
   error (`WatchLinkActivation` on the watch, `WatchSessionActivation` on the

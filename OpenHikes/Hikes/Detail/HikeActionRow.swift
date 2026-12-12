@@ -311,7 +311,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             }
         }
         .accessibilityIdentifier("hike-send-to-watch")
-        if watch.sentHikes.contains(hike.id) {
+        if watch.sentHikeIDs.contains(hike.id) {
             Button(role: .destructive) {
                 watch.removeFromWatch(hike.id)
             } label: {

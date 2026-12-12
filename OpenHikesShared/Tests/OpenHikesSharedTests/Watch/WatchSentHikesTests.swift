@@ -5,7 +5,8 @@
 //  The phone's list of hikes the hiker sent to the watch (#1992): what a send
 //  and a removal do to it, how many it keeps, and which rows the library then
 //  carries — a hike the catalogue no longer holds is gone only when the
-//  catalogue was read after it was sent.
+//  catalogue was read after it was sent — and which trails it still owes the
+//  watch, for a launch to send again.
 //
 
 import Foundation
@@ -82,17 +83,70 @@ struct WatchSentHikesTests {
         #expect(sent.rows(in: .empty).map(\.id) == [Fixture.trailA])
     }
 
-    @Test("the list reads back as it was written")
+    @Test("the list reads back as it was written, with the trails still owed")
     func roundTrips() throws {
         var sent = WatchSentHikes()
         sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
+        sent.send(Fixture.row(Fixture.trailB), at: Fixture.at(20))
+        sent.handedOver(Fixture.trailB, readAt: Fixture.at(20))
         let decoded = try JSONDecoder().decode(WatchSentHikes.self, from: JSONEncoder().encode(sent))
         #expect(decoded == sent)
+        #expect(decoded.trailsOwed(sentBefore: .distantFuture) == [Fixture.trailA])
+    }
+
+    // MARK: The trail owed
+
+    @Test("a send owes the watch its trail until the session takes a read made since")
+    func sendOwesItsTrail() {
+        var sent = WatchSentHikes()
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
+
+        // A read from before this send belongs to an earlier one.
+        let earlierRead = sent.handedOver(Fixture.trailA, readAt: Fixture.at(5))
+        #expect(!earlierRead)
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
+
+        let readSince = sent.handedOver(Fixture.trailA, readAt: Fixture.at(10))
+        #expect(readSince)
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)).isEmpty)
+        let again = sent.handedOver(Fixture.trailA, readAt: Fixture.at(20))
+        let notListed = sent.handedOver(Fixture.trailB, readAt: Fixture.at(20))
+        #expect(!again, "nothing left to change")
+        #expect(!notListed, "a hike not on the list")
+    }
+
+    @Test("sending a hike again owes its trail again, until the new read is taken")
+    func sendingAgainOwesTheTrailAgain() {
+        var sent = WatchSentHikes()
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
+        sent.handedOver(Fixture.trailA, readAt: Fixture.at(10))
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(30))
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
+
+        // The first send's read, still on its way, leaves the second owed.
+        sent.handedOver(Fixture.trailA, readAt: Fixture.at(15))
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
+    }
+
+    @Test("a launch sends again only what an earlier launch owed, in the order it was sent")
+    func launchSendsAgainWhatAnEarlierOneOwed() {
+        var sent = WatchSentHikes()
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
+        sent.send(Fixture.row(Fixture.trailB), at: Fixture.at(20))
+        sent.send(Fixture.row(Fixture.trailC), at: Fixture.at(40))
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(30)) == [Fixture.trailA, Fixture.trailB])
+
+        sent.handedOver(Fixture.trailA, readAt: Fixture.at(35))
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(30)) == [Fixture.trailB])
+        sent.remove(Fixture.trailB)
+        #expect(sent.trailsOwed(sentBefore: Fixture.at(30)).isEmpty)
     }
 
     enum Fixture {
         static let trailA = UUID(uuidString: "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA") ?? UUID()
         static let trailB = UUID(uuidString: "BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB") ?? UUID()
+        static let trailC = UUID(uuidString: "CCCCCCCC-CCCC-CCCC-CCCC-CCCCCCCCCCCC") ?? UUID()
         static let epoch = Date(timeIntervalSince1970: 1_700_000_000)
 
         static func at(_ seconds: TimeInterval) -> Date {
