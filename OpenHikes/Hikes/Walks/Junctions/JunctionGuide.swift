@@ -29,6 +29,18 @@
 //  or when the downloaded areas open (``downloadsDidChange()``): a walk
 //  adopted at launch reads its graph while they are still being opened.
 //
+//  A graph read with a region missing — the next area not downloaded yet,
+//  or out of signal — is partly owed. The junctions it holds are said, and
+//  the line is read again until a read covers it all: when the downloads
+//  open, and when the app comes to the front if a region could not be
+//  fetched, since one past the network's budget only a download can bring.
+//  Each read keeps what has been said on the walk
+//  (``JunctionAnnouncer/replacingJunctions(with:)``), and each junction
+//  found before on ground the new read could not reach, an area deleted or
+//  a copy evicted since (``TrailJunctionFinder/find(along:from:keeping:)``).
+//  A line read whole is not read again, junctions or none, and a read that
+//  finds none stops the feed.
+//
 //  A hiker more than ``parkOffRouteMeters`` from the line has left it: driven
 //  home, most often, with the walk still following, since in a pocket on
 //  When In Use nothing else matches it and a walk is abandoned only after
@@ -92,9 +104,14 @@ final class JunctionGuide {
         /// for near: a hiker walks a few metres between fixes.
         var lastDistance: Double?
         var preparation: Task<Void, Never>?
-        /// The line or its graph could not be read: tried again when the app
-        /// next comes to the front.
+        /// The line or its graph could not be read, or a region of the graph
+        /// could not be fetched: tried again when the app next comes to the
+        /// front.
         var isOwed = false
+        /// The junctions were found on a graph that lacked a region the line
+        /// crosses: tried again when the downloads open, keeping what was
+        /// found.
+        var isPartial = false
         /// Whether the feed is running for this walk.
         var isListening = false
     }
@@ -165,30 +182,38 @@ final class JunctionGuide {
     /// for the fixes that reach them — for a suite to wait on.
     var isGuiding: Bool { guided?.announcer != nil }
 
-    /// Whether the walk's junctions could not be found and are asked for
-    /// again at the next ``sceneDidBecomeActive()`` — for a suite to wait on.
+    /// Whether the walk's junctions, or some of them, could not be found for
+    /// want of the network, and are asked for again at the next
+    /// ``sceneDidBecomeActive()`` — for a suite to wait on.
     var isOwed: Bool { guided?.isOwed == true }
 
-    /// The app came to the front. Junctions that could not be found are
-    /// asked for again, and a feed parked far from the line listens again:
-    /// the walk's own feeds have just had their say on whether it is still a
-    /// walk, and if the hiker is still far off, the first fix parks it again.
+    /// Whether the walk's line and junctions are being read — for a suite to
+    /// see that a callback asked for nothing.
+    var isReading: Bool { guided?.preparation != nil }
+
+    /// The app came to the front. A feed parked far from the line listens
+    /// again, even while the line is being read again: the walk's own feeds
+    /// have just had their say on whether it is still a walk, and if the
+    /// hiker is still far off, the first fix parks it again. And junctions
+    /// that could not be found for want of the network are asked for again.
     func sceneDidBecomeActive() {
-        guard let current = guided, current.preparation == nil else { return }
-        if current.isOwed {
-            prepare(hikeID: current.hikeID)
-        } else if !current.isListening, current.announcer?.junctions.isEmpty == false {
+        guard let current = guided else { return }
+        if !current.isListening, current.announcer?.junctions.isEmpty == false {
             listen()
+        }
+        if current.isOwed, current.preparation == nil {
+            prepare(hikeID: current.hikeID)
         }
     }
 
     /// The downloaded areas were opened anew: the launch's first opening,
     /// which a walk adopted at launch can start reading its graph before, or
     /// an area that came down during the walk. A walk whose junctions are not
-    /// found yet, owed or still being read, reads them again, since the graph
-    /// may be on the device now; one already guided keeps what it found.
+    /// found yet, owed or still being read, or were found on a graph that
+    /// lacked part of the line, reads them again, since the graph may be on
+    /// the device now; one guided on the whole line keeps what it found.
     func downloadsDidChange() {
-        guard let current = guided, current.announcer == nil else { return }
+        guard let current = guided, current.announcer == nil || current.isPartial else { return }
         current.preparation?.cancel()
         prepare(hikeID: current.hikeID)
     }
@@ -229,31 +254,52 @@ final class JunctionGuide {
     /// Reads the walk's line and finds its junctions, off the main actor.
     private func prepare(hikeID: UUID) {
         guided?.isOwed = false
+        let earlier = guided?.announcer?.junctions ?? []
         guided?.preparation = Task { [weak self, walk, graph] in
-            var read: (line: RouteProfile, junctions: [TrailJunction])?
+            var read: (line: RouteProfile, found: TrailJunctionFinder.Found)?
             if let line = await walk.lineForJunctions(),
-               let found = try? await TrailJunctionFinder.junctions(along: line, from: graph) {
+               let found = try? await TrailJunctionFinder.find(along: line, from: graph, keeping: earlier) {
                 read = (line, found)
             }
             guard !Task.isCancelled, let self, guided?.hikeID == hikeID else { return }
             guided?.preparation = nil
             guard let read else {
-                // A read that failed is not a line without junctions.
+                // A read that failed is not a line without junctions. A walk
+                // guided on part of its graph keeps what it found there, and
+                // is still partial.
                 guided?.isOwed = true
                 Self.logger.info("A walk's junctions could not be found; asking again in the foreground")
                 return
             }
-            prepared(read.line, junctions: read.junctions)
+            prepared(read.line, found: read.found)
         }
     }
 
     /// The walk's line and junctions, found: from here on its fixes are
-    /// matched and its junctions announced, if it has any.
-    private func prepared(_ line: RouteProfile, junctions found: [TrailJunction]) {
+    /// matched and its junctions announced, if it has any. Found again over
+    /// more of the graph, they replace those found before, less those kept
+    /// where the new read could not reach, and what has been said stays said.
+    private func prepared(_ line: RouteProfile, found: TrailJunctionFinder.Found) {
+        let before = guided?.announcer
         guided?.profile = line
-        guided?.announcer = JunctionAnnouncer(junctions: found, direction: walk.travelDirection)
-        Self.logger.info("Guiding a walk past \(found.count, privacy: .public) junctions")
-        if !found.isEmpty { listen() }
+        guided?.announcer = before?.replacingJunctions(with: found.junctions)
+            ?? JunctionAnnouncer(junctions: found.junctions, direction: walk.travelDirection)
+        guided?.isPartial = found.isPartial
+        guided?.isOwed = found.awaitsNetwork
+        Self.logger.info(
+            "Guiding a walk past \(found.junctions.count, privacy: .public) junctions; partial: \(found.isPartial)"
+        )
+        if found.junctions.isEmpty {
+            // Read again with nothing left to say: no feed for it.
+            if guided?.isListening == true {
+                guided?.isListening = false
+                feed.stop()
+            }
+        } else if before?.junctions.isEmpty != false {
+            // A walk that had junctions is listening already, or parked far
+            // from the line until the app comes back, and stays so.
+            listen()
+        }
     }
 
     private func listen() {

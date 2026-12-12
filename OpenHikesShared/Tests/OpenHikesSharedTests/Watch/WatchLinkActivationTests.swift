@@ -116,6 +116,20 @@ struct WatchLinkActivationTests {
         #expect(release?.trailRequest?.id == latest.id)
     }
 
+    @Test("requests for sent trails held before activation go as one, asking for every trail any of them did")
+    func sentTrailRequestsAreFoldedIntoOne() throws {
+        let first = UUID()
+        let second = UUID()
+        var activation = Self.activating()
+        activation.hold(WatchSentTrailRequest(hikeIDs: [first, second], librarySentAt: Date(timeIntervalSince1970: 10)))
+        activation.hold(WatchSentTrailRequest(hikeIDs: [second], librarySentAt: Date(timeIntervalSince1970: 20)))
+
+        let answer = activation.finished(activated: true)
+        let request = try #require(answer?.sentTrailRequest)
+        #expect(request.hikeIDs == [second, first])
+        #expect(request.librarySentAt == Date(timeIntervalSince1970: 20))
+    }
+
     @Test("an answer repeated after a success releases nothing and drains nothing")
     func secondSuccessReleasesNothing() {
         var activation = Self.activating()

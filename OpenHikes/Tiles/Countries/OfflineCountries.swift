@@ -31,10 +31,10 @@
 //
 //  One kind of file still comes unasked: what every download takes, where a
 //  build already listed gained it after an area was down, as the day hikes'
-//  squares and the trail graph's regions were (``bringGainedFiles()``). It
-//  is no switch's: megabytes for the day hikes, and for the trail graph up
-//  to a quarter of the map in a dense country, which the owner chose to
-//  bring all the same.
+//  squares, the trail graph's regions and the places' squares were
+//  (``bringGainedFiles()``). It is no switch's: megabytes for the day hikes
+//  and the places, and for the trail graph up to a quarter of the map in a
+//  dense country, which the owner chose to bring all the same.
 //
 //  A download is `.speculative`, as a bulk tile download is: it waits for
 //  Wi-Fi, and it is refused outright in Low Power Mode or while the device is
@@ -173,6 +173,9 @@ final class OfflineCountries {
     /// same staging path, so ``bringGainedFiles()`` waits for the launch's
     /// own.
     @ObservationIgnored private var isRecovering = false
+    /// The launch's opening of the archives, which a launch with none has
+    /// nothing to wait for: see ``launchOpening(within:)``.
+    @ObservationIgnored private(set) lazy var launchOpened = LaunchOpening(isOpen: archives == nil)
 
     nonisolated static let logger = Logger(subsystem: "OpenHikes", category: "OfflineCountries")
     /// Room left over on the volume after a download, so an area never takes
@@ -222,8 +225,9 @@ final class OfflineCountries {
     var isAvailable: Bool { server != nil && holdings != .unreadable }
 
     /// Brings to every area down, and not coming down, the files its build
-    /// has gained on the list that every download takes: its day hikes and
-    /// its trail graph, where it came down before its build listed them.
+    /// has gained on the list that every download takes: its day hikes, its
+    /// trail graph and its places, where it came down before its build
+    /// listed them.
     /// Never what a switch decides, which only the hiker's tap brings
     /// (``extend(_:)``). An area
     /// the server has a newer build of is left for its update: the server
@@ -681,6 +685,7 @@ extension OfflineCountries {
             archives.replace(with: opened.countries)
             archivesDidChange()
             downloadsDidOpen()
+            launchOpened.open()
         }
     }
 
@@ -746,6 +751,7 @@ extension OfflineCountries {
                 archivesDidChange()
                 downloadsDidOpen()
             }
+            launchOpened.open()
         }
         await resumePending(waiting)
         recovering = []

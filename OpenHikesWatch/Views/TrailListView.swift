@@ -9,6 +9,11 @@
 //  the phone for its geometry; the trail that arrives opens as a map in
 //  ``TrailMapScreen``.
 //
+//  The trails the hiker sent from the phone come first, under a heading of
+//  their own, whatever their age: they are the ones picked for the walk
+//  ahead, kept on this watch to open with the phone out of range (#1992).
+//  The newest hikes follow, less those, so no trail is listed twice.
+//
 
 import Foundation
 import OpenHikesShared
@@ -19,29 +24,41 @@ struct TrailListView: View {
 
     var body: some View {
         List {
-            if model.library.hikes.isEmpty {
+            if model.library.hikes.isEmpty, model.library.sent.isEmpty {
                 emptyState
+                if model.queuedWalkCount > 0 { queuedFooter }
             } else {
-                ForEach(model.library.hikes) { hike in
-                    // The request is made by the destination rather than by
-                    // the row, so a trail opened from anywhere asks the same
-                    // way — and so a row is an ordinary `NavigationLink` with
-                    // the traits the system gives one.
-                    //
-                    // A *value* rather than a closure, so the same destination
-                    // can be reached by pushing onto the stack's path instead
-                    // of by tapping. `WatchRootView` owns the path and the
-                    // `navigationDestination` that resolves this.
-                    NavigationLink(
-                        value: WatchTrailDestination(hikeID: hike.id, name: hike.name)
-                    ) {
-                        TrailRow(hike: hike)
+                if !model.library.sent.isEmpty {
+                    Section("Sent from iPhone") {
+                        rows(model.library.sent)
                     }
                 }
+                Section {
+                    rows(model.library.unsentHikes)
+                    if model.queuedWalkCount > 0 { queuedFooter }
+                }
             }
-            if model.queuedWalkCount > 0 { queuedFooter }
         }
         .navigationTitle("Trails")
+    }
+
+    private func rows(_ hikes: [SharedHikeSummary]) -> some View {
+        ForEach(hikes) { hike in
+            // The request is made by the destination rather than by
+            // the row, so a trail opened from anywhere asks the same
+            // way — and so a row is an ordinary `NavigationLink` with
+            // the traits the system gives one.
+            //
+            // A *value* rather than a closure, so the same destination
+            // can be reached by pushing onto the stack's path instead
+            // of by tapping. `WatchRootView` owns the path and the
+            // `navigationDestination` that resolves this.
+            NavigationLink(
+                value: WatchTrailDestination(hikeID: hike.id, name: hike.name)
+            ) {
+                TrailRow(hike: hike)
+            }
+        }
     }
 
     /// Three different absences, said as three different sentences. A hiker

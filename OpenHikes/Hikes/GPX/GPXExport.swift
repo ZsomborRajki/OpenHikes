@@ -325,7 +325,9 @@ nonisolated private extension GPXExport {
     /// the shutter fired, which is a fact about the walk; when a place was
     /// *marked* is a fact about the planning, and stamping it would tell a
     /// reader that a hiker stood at that spring on the evening they drew the
-    /// route from their sofa.
+    /// route from their sofa. It is also how the importer tells a place the
+    /// hiker called *Photo*, with no symbol to say what it is, from a
+    /// photograph — see ``GPXImport/isPhotograph(symbol:name:isTimed:photographName:)``.
     static func appendPlaces(_ track: Track, to xml: inout String) {
         for place in track.places {
             let latitude = place.latitude.formatted(coordinateStyle)

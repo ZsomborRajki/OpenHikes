@@ -29,7 +29,11 @@ final class LaunchLibraryPublishTests {
     nonisolated final class Log: Sendable {
         nonisolated struct Entries: Sendable {
             var reads = 0
+            /// When each read began, by the wall clock, which the catalogue
+            /// must not be stamped after.
+            var readStarts: [Date] = []
             var catalogs: [[FinishedHikeReport]] = []
+            var catalogStamps: [Date] = []
             var spotlights: [[FinishedHikeReport]] = []
         }
 
@@ -70,6 +74,26 @@ final class LaunchLibraryPublishTests {
         #expect(recorded.spotlights == recorded.catalogs)
     }
 
+    /// A hike sent to the watch while the read ran may be missing from the
+    /// catalogue, which then must not read as a catalogue made after the
+    /// send, or the watch is told the hike is gone — see
+    /// `WatchSentHikes.rows(in:)`.
+    @Test("the catalogue is stamped as the read begins, not as it ends")
+    func catalogIsStampedAtTheReadsStart() async throws {
+        try insertHike(title: "Thumsee Loop")
+        let log = Log()
+
+        await SharedHikeCatalogPublisher.publishLibrary(
+            from: coordinator(reading: countingReads(into: log)),
+            to: consumers(into: log)
+        )
+
+        let recorded = log.recorded
+        let stamp = try #require(recorded.catalogStamps.first)
+        let fetched = try #require(recorded.readStarts.first)
+        #expect(stamp <= fetched)
+    }
+
     /// An empty list would replace the catalogue and the index with an empty
     /// library; a failed read must leave both as they were.
     @Test("a library that cannot be read reaches neither the catalogue nor Spotlight")
@@ -100,7 +124,10 @@ final class LaunchLibraryPublishTests {
     private func countingReads(into log: Log) -> LibraryTotalsSweep.Reads {
         LibraryTotalsSweep.Reads(
             hikes: { context in
-                log.record { $0.reads += 1 }
+                log.record { entries in
+                    entries.reads += 1
+                    entries.readStarts.append(.now)
+                }
                 return try LibraryTotalsSweep.Reads.store.hikes(context)
             },
             walks: LibraryTotalsSweep.Reads.store.walks
@@ -109,7 +136,12 @@ final class LaunchLibraryPublishTests {
 
     private func consumers(into log: Log) -> SharedHikeCatalogPublisher.LibraryConsumers {
         SharedHikeCatalogPublisher.LibraryConsumers(
-            catalog: { reports in log.record { $0.catalogs.append(reports) } },
+            catalog: { reports, readAt in
+                log.record { entries in
+                    entries.catalogs.append(reports)
+                    entries.catalogStamps.append(readAt)
+                }
+            },
             spotlight: { reports in log.record { $0.spotlights.append(reports) } }
         )
     }
