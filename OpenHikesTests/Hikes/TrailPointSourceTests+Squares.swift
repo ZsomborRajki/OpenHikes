@@ -130,7 +130,11 @@ extension TrailPointSourceTests {
         let (keeping, _) = Squares.makeSource(world, squares: squares)
         _ = try await keeping.places(near: Squares.area)
 
-        let cached = await source.cachedPlaces(near: Squares.area, limit: 10)
+        let cached = await source.cachedPlaces(
+            near: Squares.area,
+            showing: PlaceSquareLibraryTests.everything,
+            limit: 10
+        )
 
         #expect(await overpass.requestCount == 1)
         #expect(cached.compactMap(\.osm?.elementID).sorted() == [1, 2, 9])

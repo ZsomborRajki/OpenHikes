@@ -132,14 +132,15 @@ struct PlaceSearchOfflineTests {
 
     private static func searchThisArea(
         with source: TrailPointSource,
-        hiding hidden: Set<TrailPlaceSymbol>
+        hiding hidden: Set<TrailPlaceSymbol>,
+        over map: MKCoordinateRegion = region
     ) async -> (finder: TrailPointFinder, delivered: Delivered) {
         let filter = TrailPlaceFilter(defaults: nil)
         for symbol in hidden { filter.setShows(false, symbol) }
         let finder = TrailPointFinder(source: source, filter: filter)
         let delivered = Delivered()
         finder.onFound { delivered.batches.append($0) }
-        finder.regionDidSettle(region)
+        finder.regionDidSettle(map)
         finder.search(along: [], avoiding: [])
         await finder.task?.value
         return (finder, delivered)
@@ -188,7 +189,11 @@ struct PlaceSearchOfflineTests {
             let network = NoSignal(reading: try await Self.downloadedArea(in: directory), in: directory)
             let area = NearbyPlaceSuggestions.area(around: Self.atTheHut)
 
-            let before = await network.source.cachedPlaces(near: area, limit: TrailPointQuery.maximumStoredResults)
+            let before = await network.source.cachedPlaces(
+                near: area,
+                showing: Set(TrailPlaceSymbol.allCases),
+                limit: TrailPointQuery.maximumStoredResults
+            )
             let finder = NearbyPlaceFinder()
             await finder.start(around: Self.atTheHut, excluding: [], from: network.source).value
 
@@ -212,6 +217,43 @@ struct PlaceSearchOfflineTests {
             #expect(delivered.batches.last?.isEmpty == true)
             #expect(finder.notice == .outage(.unavailable))
             #expect(await network.overpass.requestCount == 1)
+        }
+    }
+
+    /// A map that reaches past the download has no whole answer with no
+    /// signal, so the search is refused and stands in with what the device
+    /// holds. Those are read of the kinds switched on, before any limit is
+    /// spent: read of every kind, the car parks nearest the middle took the
+    /// whole stand-in, and the finder then filtered them all out, leaving the
+    /// map empty under the caption.
+    @Test("a refused search stands in with the download's places of the kinds switched on, however many others")
+    func refusedSearchStandsInWithTheKindsShown() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            typealias Valley = PlaceSquareLibraryTests
+            // More car parks round the middle of the map than a stand-in
+            // reads, and one summit further out, all in the downloaded square.
+            var places = (0..<(TrailPointQuery.maximumStoredResults + 50)).map { index in
+                Valley.node(
+                    1000 + Int64(index),
+                    47.62 + Double(index % 10) * 0.0004,
+                    12.97 - Double(index / 10) * 0.0004,
+                    ["amenity": "parking"]
+                )
+            }
+            places.append(Valley.node(1, 47.63, 12.93, ["natural": "peak", "name": "Watzmann"]))
+            let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: PlaceSquareFile(places: places).encoded()])
+            let network = NoSignal(reading: downloads, in: directory)
+            // In the downloaded square, reaching over 13°E into one it lacks.
+            let map = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 47.62, longitude: 12.97),
+                span: MKCoordinateSpan(latitudeDelta: 0.04, longitudeDelta: 0.1)
+            )
+
+            let (finder, delivered) = await Self.searchThisArea(with: network.source, hiding: [.parking], over: map)
+
+            #expect(network.squares.requests == [[Valley.eastSquare]], "the map reaches past the download")
+            #expect(finder.notice == .outage(.unavailable))
+            #expect(delivered.batches.last?.compactMap(\.osm?.elementID) == [1], "the summit stands in")
         }
     }
 }

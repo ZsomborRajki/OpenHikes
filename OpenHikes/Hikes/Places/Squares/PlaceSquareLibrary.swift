@@ -49,9 +49,10 @@
 //  **What arrived is kept**, whatever the rest did, and so is a square with
 //  no record in a set that is the whole world, as a square with no places in
 //  it — see ``TrailCellStore``. What is kept, and what a download holds, is
-//  also what ``keptPlaces(near:limit:)`` reads, with no request at all: what
-//  *Add Place* offers before its search answers, and what a refused search
-//  draws, which is a download's places where a search reaches past it. A
+//  also what ``keptPlaces(near:showing:limit:)`` reads, with no request at
+//  all: what *Add Place* offers before its search answers, and what a
+//  refused search draws, which is a download's places where a search reaches
+//  past it, of the kinds switched on. A
 //  square is read from the disk for each search rather than held in memory:
 //  the largest, 16,478 places, decodes in 4 ms on a Mac, 44 in a Debug build,
 //  and *Places Around Trail* asks one stretch at a time.
@@ -177,24 +178,29 @@ nonisolated struct PlaceSquareLibrary: Sendable {
         return .places(found)
     }
 
-    /// The places of every kind the squares already on this device hold
-    /// within `area`, a download's and those kept, nearest its middle first,
-    /// asking for nothing.
+    /// The places drawn as one of `symbols` that the squares already on this
+    /// device hold within `area`, a download's and those kept, nearest its
+    /// middle first, asking for nothing.
     ///
     /// Every square held was read from a set that was the whole world, so for
     /// the ground it covers this is what a search would have answered, as it
     /// stood when the square was fetched or cut. Ground with no square held
     /// answers nothing, which is not a claim that nothing is there: see
-    /// ``TrailPointSourcing/cachedPlaces(near:limit:)`` for where this is
-    /// used, and why that is enough.
+    /// ``TrailPointSourcing/cachedPlaces(near:showing:limit:)`` for where
+    /// this is used, why that is enough, and why the kinds are chosen before
+    /// the nearest `limit`.
     @concurrent
-    func keptPlaces(near area: CommunitySearchArea, limit: Int) async -> [TrailPlace] {
+    func keptPlaces(
+        near area: CommunitySearchArea,
+        showing symbols: Set<TrailPlaceSymbol>,
+        limit: Int
+    ) async -> [TrailPlace] {
         let names = Self.recordNames(covering: CuratedTrailQuery.searchBoxes(for: area))
         guard limit > 0, names.count <= Self.maximumSquaresPerSearch else { return [] }
         // By where the pin stands, as the store's places are: see
         // ``CommunitySearchArea/contains(_:)``.
         let squares = heldSquares(names).squares.values
-        let inArea = Self.places(in: squares, showing: Set(TrailPlaceSymbol.allCases)) { pin, _ in
+        let inArea = Self.places(in: squares, showing: symbols) { pin, _ in
             area.contains(pin)
         }
         return TrailPointRanking.nearest(inArea, to: area.coordinate, limit: limit)
