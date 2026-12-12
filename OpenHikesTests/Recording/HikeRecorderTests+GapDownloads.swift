@@ -28,6 +28,7 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 import RealModule
+import SwiftData
 import Synchronization
 import Testing
 
@@ -97,6 +98,22 @@ private enum CornerGap {
             ]
         )
         return TrailGraphSquareFile(ways: [shortcut]).encoded()
+    }
+
+    /// The north-west region as the server had it before the area came
+    /// down: the path's first way, which runs on into the south-west region,
+    /// tagged as a street.
+    static var firstWayAsStreetSquare: Data {
+        let street = TrailGraphSquareFile.Way(
+            id: 1,
+            highway: "residential",
+            tags: [.name: "Valley Road"],
+            nodes: [
+                TrailGraphSquareLibraryTests.node(1, before.latitude, before.longitude),
+                TrailGraphSquareLibraryTests.node(2, bends[0].latitude, bends[0].longitude),
+            ]
+        )
+        return TrailGraphSquareFile(ways: [street]).encoded()
     }
 
     /// Whether `route` runs through both bends, in the south-west region.
@@ -220,6 +237,73 @@ extension HikeRecorderTests {
         #expect(CornerGap.followsThePath(hike.route), "the stretch follows the path the download holds")
     }
 
+    /// The provider kept the north-west region from the server, which no
+    /// download holds, with the path's first way, which runs on into the
+    /// south-west region, as a street. The download's copy of that way, a
+    /// path, is the one Stop reads, or the stretch has no trail to follow
+    /// out of the north-west region.
+    @Test("Stop keeps a download's copy of a way over the copy the provider kept of a region beside it")
+    func stopKeepsTheDownloadsCopyOfAWay() async throws {
+        let northWestName = RoutingGraphArchive.squareName(
+            for: TrailGraphSquare(x: CornerGap.northWest.x, y: CornerGap.northWest.y)
+        )
+        let database = StubTrailCellDatabase(cells: [northWestName: .found(CornerGap.firstWayAsStreetSquare)])
+        let provider = cornerGapProvider(
+            database: database,
+            downloads: StubDownloadedRegions([CornerGap.southWestName: CornerGap.pathSquare]),
+            overpass: GapOverpass()
+        )
+        try await provider.prefetch(around: CornerGap.before)
+        let kept = try await provider.cachedGraph(covering: [CornerGap.before])
+        try #require(kept?.edges.map(\.highway) == ["residential"])
+        database.fail(with: URLError(.notConnectedToInternet))
+        let recorder = try await recordCornerGap(over: provider)
+
+        let hike = try await recorder.stop()
+
+        #expect(CornerGap.followsThePath(hike.route), "the stretch follows the path, its first way the download's")
+    }
+
+    /// Stop finished the journal and the app ended before the save, so the
+    /// next launch's recovery saves it, and can get there before the
+    /// downloaded areas have opened: it waits for them, which here is when
+    /// the area holding the path comes to be read.
+    @Test("A Stop the launch's recovery saves waits for the downloads to open, and bridges the stretch from them")
+    func recoveredStopWaitsForTheDownloads() async throws {
+        let database = StubTrailCellDatabase()
+        database.fail(with: URLError(.notConnectedToInternet))
+        let downloads = StubDownloadedRegions()
+        let provider = cornerGapProvider(database: database, downloads: downloads, overpass: GapOverpass())
+        let journal = TrackJournal(directory: directory, clock: clock.read)
+        try await journal.start(sessionID: UUID(), startedAt: clock.now)
+        for (index, end) in [CornerGap.before, CornerGap.after].enumerated() {
+            if index > 0 { clock.advance(by: 3600) }
+            try await journal.append(RecordingPoint(
+                latitude: end.latitude,
+                longitude: end.longitude,
+                timestamp: clock.now,
+                horizontalAccuracy: 8
+            ))
+        }
+        try await journal.finish(at: clock.now)
+        let recorder = makeRecorder(
+            trailGraphProvider: provider,
+            trailGraphNetworkDecision: { _ in .denied("no connection") }
+        )
+        var waited = false
+        recorder.downloadsOpened = { [clock] in
+            downloads.install(CornerGap.pathSquare, as: CornerGap.southWestName, at: clock.now)
+            waited = true
+        }
+
+        await recorder.recoverOpenSession()
+
+        let hike = try #require(try context.fetch(FetchDescriptor<Hike>()).first)
+        #expect(waited, "the recovery waited for the downloads")
+        #expect(!hike.isRecording)
+        #expect(CornerGap.followsThePath(hike.route), "the stretch follows the path the download holds")
+    }
+
     /// Fourteen fixes two hours apart, each a region east of the one before,
     /// so every leg is a lost stretch and the corridor names fourteen
     /// regions: the first four held by a download, the other ten not.
@@ -278,7 +362,7 @@ extension HikeRecorderTests {
     /// A recording with the network refused across the corner stretch: a fix
     /// in the north-west region, an hour without one, and a fix in the
     /// south-east one, each region refused for want of signal as its fix
-    /// arrived.
+    /// arrived, or read from the provider's cache where it keeps it.
     private func recordCornerGap(over provider: OverpassTrailGraphProvider) async throws -> HikeRecorder {
         let recorder = makeRecorder(
             trailGraphProvider: provider,
@@ -290,9 +374,12 @@ extension HikeRecorderTests {
         source.deliver(fix(latitude: CornerGap.before.latitude, longitude: CornerGap.before.longitude))
         clock.advance(by: 3600)
         source.deliver(fix(latitude: CornerGap.after.latitude, longitude: CornerGap.after.longitude))
-        await settleDelegateHop(until: "both fixes' regions to be refused for want of signal") {
+        await settleDelegateHop(until: "both fixes' regions to be refused for want of signal, or read") {
             ends.allSatisfy { region in
-                if case .waiting? = recorder.trailGraphPrefetchStates[region] { true } else { false }
+                switch recorder.trailGraphPrefetchStates[region] {
+                case .waiting, .loaded: true
+                default: false
+                }
             }
         }
         return recorder

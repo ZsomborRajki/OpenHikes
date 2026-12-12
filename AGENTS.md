@@ -1823,7 +1823,9 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   carries the roads too.
 - **Stop reads a lost stretch's downloaded regions with no signal**: ahead
   of the network policy, and outside the cap and budget its requests spend
-  (`HikeRecorder+Persistence.swift`).
+  (`HikeRecorder+Persistence.swift`). A Stop the launch's recovery saves
+  waits a few seconds for the downloads to open first
+  (`HikeRecorder.downloadsOpened`, `OfflineCountries.launchOpening(within:)`).
 - **The providers keep their regions apart**: the recorder's in
   `TrailGraphTrails`, which builds v1.5-1 to v1.7-1 filled from the public
   database's trails-only squares (`graph1_z10_<x>_<y>`), and the maker's in
