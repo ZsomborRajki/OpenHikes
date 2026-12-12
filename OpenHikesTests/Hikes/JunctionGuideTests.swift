@@ -21,7 +21,7 @@ import Testing
 
 /// Fixes the suite hands in, and whether the guide asked for any.
 @MainActor
-private final class HeldJunctionFeed: JunctionLocationFeeding {
+final class HeldJunctionFeed: JunctionLocationFeeding {
     private(set) var isRunning = false
     private var deliver: (@MainActor (JunctionFix) -> Void)?
 
@@ -117,7 +117,7 @@ private actor OpeningJunctionGraph: TrailGraphProviding {
 
 /// What the guide said.
 @MainActor
-private final class HeardJunctionVoice: JunctionSpeaking {
+final class HeardJunctionVoice: JunctionSpeaking {
     private(set) var sentences: [String] = []
     private(set) var stops = 0
 
@@ -128,22 +128,23 @@ private final class HeardJunctionVoice: JunctionSpeaking {
 @MainActor
 @Suite("Junction guide")
 struct JunctionGuideTests {
-    private let context: ModelContext
+    // Not private, for `JunctionGuideTests+PartialGraph.swift`.
+    let context: ModelContext
     private let defaults: UserDefaults
     private let clock = TestClock()
-    private let feed = HeldJunctionFeed()
-    private let voice = HeardJunctionVoice()
+    let feed = HeldJunctionFeed()
+    let voice = HeardJunctionVoice()
 
     init() throws {
         context = ModelContext(try Fixture.modelContainer())
         defaults = try #require(UserDefaults(suiteName: "JunctionGuideTests-\(UUID().uuidString)"))
     }
 
-    private func walk() -> TrailWalkSession {
+    func walk() -> TrailWalkSession {
         TrailWalkSession(context: context, clock: clock.read)
     }
 
-    private func guide(
+    func guide(
         for walk: TrailWalkSession,
         graph: any TrailGraphProviding = StubTrailGraphProvider(graph: JunctionFixture.fork)
     ) -> JunctionGuide {
