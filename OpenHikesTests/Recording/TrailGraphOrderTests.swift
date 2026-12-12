@@ -78,4 +78,44 @@ struct TrailGraphOrderTests {
 
         #expect(second.merging(first) == TrailGraph(sorting: Self.nodes, edges: Self.edges))
     }
+
+    /// Three graphs that share a node and an edge, each with its own copy of
+    /// them, as two regions do along their edge: merged at once, they are the
+    /// graphs merged one at a time, the last one's copy kept.
+    @Test("merging several graphs at once keeps what merging them one at a time keeps")
+    func mergingSeveralAtOnceIsMergingThemInTurn() throws {
+        let shared = (node: Int64(2), edge: TrailGraphEdgeID(wayID: 10, segmentIndex: 1))
+        let ownNodes = Self.nodes.filter { $0.id != shared.node }
+        let ownEdges = Self.edges.filter { $0.id != shared.edge }
+        let graphs = ownNodes.indices.map { index in
+            let copy = Double(index + 1)
+            return TrailGraph(
+                sorting: [
+                    TrailGraphNode(id: shared.node, coordinate: CLLocationCoordinate2D(latitude: 46, longitude: copy)),
+                    ownNodes[index],
+                ],
+                edges: [
+                    TrailGraphEdge(id: shared.edge, fromNodeID: 2, toNodeID: 3, lengthMeters: copy),
+                    ownEdges[index],
+                ]
+            )
+        }
+        let last = try #require(graphs.last)
+        let inTurn = graphs.dropFirst().reduce(graphs[0]) { $0.merging($1) }
+
+        let merged = TrailGraph(merging: graphs)
+
+        #expect(merged == inTurn)
+        #expect(merged.nodes.map(\.id) == [1, 2, 3, 4], "each node once, in order")
+        #expect(merged.edges.count == Self.edges.count, "each edge once")
+        #expect(
+            merged.nodes.first { $0.id == shared.node } == last.nodes.first { $0.id == shared.node },
+            "the last graph's copy of the shared node"
+        )
+        #expect(
+            merged.edges.first { $0.id == shared.edge } == last.edges.first { $0.id == shared.edge },
+            "the last graph's copy of the shared edge"
+        )
+        #expect(TrailGraph(merging: []) == .empty)
+    }
 }

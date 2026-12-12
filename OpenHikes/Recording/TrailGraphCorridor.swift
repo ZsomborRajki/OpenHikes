@@ -72,15 +72,18 @@ nonisolated enum TrailGraphCorridor {
     /// Ceiling on the regions one stretch names between its two fixes, so a
     /// corrupt pair on opposite sides of the world cannot become an
     /// unbounded walk.
-    /// Fewer than that are downloaded, by ``maximumGapRegions``; the rest are
-    /// read from the cache, if they are in it, for the graph the recording is
+    /// Those a downloaded area holds are read off the device, up to
+    /// ``TrailGraphProviding/maximumAssembledRegions`` of them; of the others,
+    /// fewer are downloaded, by ``maximumGapRegions``, and the rest are read
+    /// from the cache, if they are in it, for the graph the recording is
     /// matched against.
     static let maximumRegionsPerGap = 32
 
     /// Highest number of regions one recording will download to close its
     /// gaps. Deliberately below ``TrailGraphProviding/maximumPrefetchRegions``,
     /// because unlike a hike being opened for analysis this runs while the
-    /// hiker waits for Stop to finish.
+    /// hiker waits for Stop to finish. A region a downloaded area holds is
+    /// read off the device instead, and is not one of them.
     static let maximumGapRegions = 8
 
     /// A point in each region the stretches `points` lost their fixes across

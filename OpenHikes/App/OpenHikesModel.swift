@@ -341,6 +341,7 @@ final class OpenHikesModel {
         // own while it adopts the walk under way: a walk that read its graph
         // before they opened reads it again once they have.
         offlineCountries.downloadsDidOpen = { [weak junctionGuide] in junctionGuide?.downloadsDidChange() }
+        letRecoveryWaitForDownloads()
         startLaunchWork()
         // Last, because both halves need dependencies built above: the
         // recorder answers the precedence question the walk's reminder asks,
@@ -376,6 +377,15 @@ final class OpenHikesModel {
         // ``TrailWalkSession/restoreAtLaunch(now:)``.
         if !AppLaunchEnvironment.isRunningTests, startupIssue == nil {
             walkSession.restoreAtLaunch()
+        }
+    }
+
+    /// Has a Stop the recorder's recovery saves, which reads its trail graph
+    /// once, wait a while for the downloads to open: see
+    /// ``HikeRecorder/downloadsOpened``.
+    private func letRecoveryWaitForDownloads() {
+        hikeRecorder.downloadsOpened = { [offlineCountries] in
+            await offlineCountries.launchOpening(within: HikeRecorder.downloadsOpeningBudget)
         }
     }
 
