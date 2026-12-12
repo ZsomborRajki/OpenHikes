@@ -207,7 +207,7 @@ extension HikeRecorderTests {
         // Far enough to be a different region, slow enough that
         // ``RecordingFixPolicy`` accepts it. The clock has to move before the
         // fix is built: ``fix(latitude:longitude:accuracy:speed:)`` stamps it
-        // with ``clock/now``, and a displacement in no time is rejected.
+        // with ``TestClock/now``, and a displacement in no time is rejected.
         clock.advance(by: 4000)
         let second = fix(latitude: 47.63, longitude: 12.96)
         source.deliver(second)

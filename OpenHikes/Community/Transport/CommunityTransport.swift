@@ -212,12 +212,12 @@ nonisolated extension CommunityFailure {
 /// conformance is what owns the cursor, so it is the only place that can spend
 /// another page; see ``CommunityPageBudget`` for how many it may spend.
 ///
-/// A `Set<String>` of ``CommunityListing/authorID`` rather than the block list
-/// itself: this protocol is `Sendable` and every requirement is `@concurrent`,
-/// while ``CommunityBlockList`` is a main-actor `@Observable` reference. A
-/// snapshot taken at the moment the request is made is also the right value —
-/// a block made while one is in flight is applied by the read-time filter, not
-/// by rewinding the query.
+/// A `Set<String>` of ``CommunityListing/blockableAuthorID`` rather than the
+/// block list itself: this protocol is `Sendable` and every requirement is
+/// `@concurrent`, while ``CommunityBlockList`` is a main-actor `@Observable`
+/// reference. A snapshot taken at the moment the request is made is also the
+/// right value — a block made while one is in flight is applied by the
+/// read-time filter, not by rewinding the query.
 nonisolated protocol CommunityTransporting: Sendable {
     /// Uploads `draft` and returns the submission's record name.
     ///

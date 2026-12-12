@@ -16,7 +16,7 @@
 //  library lists as sent with no copy kept (``WatchSentTrailShelf``), and the
 //  phone sends it again by the door a send takes, unless a copy has gone
 //  since that library was written
-//  (``WatchSentHikes/answersRequest(for:askedUnder:)``).
+//  (``WatchSentHikes/answersRequest(for:askedUnder:onItsWay:)``).
 //
 //  The same request refreshes the copies kept when the junction warnings
 //  come on, since a trail read with them off carries none, and out of range

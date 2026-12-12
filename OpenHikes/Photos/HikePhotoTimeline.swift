@@ -235,8 +235,8 @@ nonisolated struct HikePhotoTimeline: Sendable {
     /// keeps it off the end, so `- 1` lands on a fix that has a successor. A
     /// route is tens of thousands of points and a library scan asks this once
     /// per candidate photo, so it is a binary search rather than a walk — the
-    /// same `partitioningIndex` ``RouteProfile`` and ``MapState`` already
-    /// index their sorted arrays with, rather than a fourth hand-written one.
+    /// same `partitioningIndex` ``RouteProfile`` already indexes its sorted
+    /// arrays with, rather than one more written by hand.
     private func pairIndex(containing date: Date) -> Int {
         fixes.partitioningIndex { $0.timestamp > date } - 1
     }

@@ -195,7 +195,7 @@ struct TrailStopNamerTests {
         namer.nameUnnamed(in: points)
         await settleAsked(stub, 1)
         // What every edit to the line does — see
-        // ``TrailDraftController.commitLine()``.
+        // ``TrailDraftController/commitLine()``.
         namer.nameUnnamed(in: points)
         namer.nameUnnamed(in: points)
 

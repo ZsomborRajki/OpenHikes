@@ -32,8 +32,9 @@ import OpenHikesData
 /// A closed set rather than the raw string, because the value is rendered as a
 /// swatch and an unknown colour has to degrade to *no swatch* rather than to a
 /// default one — a red blaze drawn grey is worse than a blaze drawn as text.
-/// The vocabulary is the one `osmc:symbol` documents; anything outside it is
-/// ``other``, which keeps the name and drops the swatch.
+/// The vocabulary is the one `osmc:symbol` documents. For a colour outside
+/// it, ``init(osmColor:)`` answers `nil`, so the waymark keeps its number, if
+/// it has one, and draws no swatch.
 nonisolated enum WaymarkColor: String, CaseIterable, Hashable, Sendable {
     case black = "black"
     case blue = "blue"

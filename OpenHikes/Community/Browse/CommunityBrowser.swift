@@ -871,10 +871,11 @@ final class CommunityBrowser {
 
     /// Asks the transport about `area`, and nothing else.
     ///
-    /// Split out from ``commit(_:)`` because a block refill needs the request
-    /// without any of the rest of it: re-asking the question already on screen
-    /// must not re-commit a region, clear an offer, or restart a geocode for
-    /// an area whose name has not changed. See ``refreshAfterBlock()``.
+    /// Split out from ``commit(_:from:)`` because a block refill needs the
+    /// request without any of the rest of it: re-asking the question already
+    /// on screen must not re-commit a region, clear an offer, or restart a
+    /// geocode for an area whose name has not changed. See
+    /// ``refreshAfterBlock()``.
     ///
     /// The exclusion set is read here rather than passed in, which is what
     /// makes the refill carry the author who was just blocked.

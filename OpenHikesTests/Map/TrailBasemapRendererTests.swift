@@ -120,7 +120,7 @@ final class TrailBasemapRendererTests {
 
     /// What a snapshot would have produced, had one been taken. The bytes name
     /// the image they stand for so a manifest entry can be traced back to the
-    /// call that produced it — see ``renderedBytes(for:)``, which is how the
+    /// call that produced it — see ``renderedBytes(for:_:)``, which is how the
     /// assertions spell the same thing.
     ///
     /// The pixel dimensions come from the renderer's own

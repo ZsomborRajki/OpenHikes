@@ -264,7 +264,7 @@ extension HikeDetailView {
     ///
     /// An upload the review queue was never told about is decided before any
     /// of that, and is not a case of the switch: its submission's name is
-    /// already on the hike, so ``publication`` reads *waiting for review* for
+    /// already on the hike, so `publication` reads *waiting for review* for
     /// it — the one state it must be told apart from. See ``unfinishedControl``.
     @ViewBuilder
     private func communityControl(

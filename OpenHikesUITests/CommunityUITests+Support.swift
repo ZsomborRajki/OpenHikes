@@ -70,7 +70,7 @@ nonisolated enum SeededContribution {
 }
 
 /// Which stand-in database a scenario asks for. Mirrors
-/// ``SeededCommunityTransport.Scenario``.
+/// ``SeededCommunityTransport/Scenario``.
 nonisolated enum SeededCommunityScenario: String {
     /// ``curated``, plus photographs from Wikimedia Commons along its two
     /// routes — the only way to reach them from automation, and kept out of
