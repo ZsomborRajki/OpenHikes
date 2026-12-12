@@ -27,8 +27,9 @@ nonisolated extension GPXImport {
     /// name is a word anyone may give a place, and only a photograph carries
     /// a `<time>`: no place this app writes does
     /// (``GPXExport/appendPlaces(_:to:)``). So a waypoint called *Photo* with
-    /// no time is the place it can only be, rather than a photograph dropped
-    /// for want of one.
+    /// no time is far likelier the place our exporter writes than one of our
+    /// photographs that another reader stripped of both its symbol and its
+    /// time, which could not be kept without its time anyway.
     ///
     /// `photographName` is this device's word for one, the name ``GPXExport``
     /// writes. A parameter so a suite can ask about every language's word.
