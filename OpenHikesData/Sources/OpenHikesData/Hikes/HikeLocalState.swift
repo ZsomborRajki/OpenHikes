@@ -94,8 +94,9 @@ public final class HikeLocalState {
     /// files are; that ordering is argued in `HikeDeletion.swift`.
     public var wroteToHealth: Bool = false
 
-    /// The line of the workout an edit owes this device's Health, or empty
-    /// when it owes none — see `RouteEditWorkout`.
+    /// The line of the workout this device's Health is owed, or empty when
+    /// it is owed none: an edit's replacement, or a hike's first write that
+    /// has not landed — see `RouteEditWorkout` and `HikeWorkoutExport`.
     ///
     /// An edit takes the hike's workout out before it writes the new one, so
     /// a write that fails, or that this process never comes back to finish,
@@ -104,7 +105,9 @@ public final class HikeLocalState {
     /// workout, so the write can be made again. Kept rather than worked out
     /// again from the hike, because the workout's line is not always the
     /// hike's: an edit that took the line's clock away writes the workout
-    /// from the line before it (`EditedLine.workoutRoute`).
+    /// from the line before it (`EditedLine.workoutRoute`). A first write is
+    /// filed here before Health hears anything, for the same reason: one
+    /// Health could not take is made again rather than lost.
     ///
     /// Device-local for the reason ``wroteToHealth`` is, and gone with this
     /// row when the hike is deleted, which is what keeps a retry from
@@ -114,7 +117,7 @@ public final class HikeLocalState {
     /// The distance that workout carries.
     public var owedWorkoutDistanceMeters: Double = 0
 
-    /// Which edit's line is owed, and the mark that one is: `nil` when none
+    /// Which filing's line is owed, and the mark that one is: `nil` when none
     /// is. A scalar to fetch by, so finding what is owed does not read a
     /// line, and new at every filing, so a write of one line never takes a
     /// newer one off.
