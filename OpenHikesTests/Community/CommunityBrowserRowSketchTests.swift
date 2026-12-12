@@ -1,0 +1,85 @@
+//
+//  CommunityBrowserRowSketchTests.swift
+//  OpenHikesTests
+//
+//  The line a shared hike's row leads with: the outline the map draws for the
+//  same listing, fitted for a row as it lands and dropped with it. See
+//  `CommunityOutline.swift`.
+//
+//  What the map gets to draw is `CommunityBrowserRouteLinesTests`' question.
+//  This one is the row's: the same answer, small, and none where no line
+//  came.
+//
+
+import CoreLocation
+import Foundation
+import MapKit
+@testable import OpenHikes
+import OpenHikesData
+import Testing
+
+@MainActor
+@Suite("Community browser row sketches")
+struct CommunityBrowserRowSketchTests {
+    private static let region = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
+        span: MKCoordinateSpan(latitudeDelta: 0.2, longitudeDelta: 0.2)
+    )
+
+    /// North-east in two legs far longer than a row can thin away.
+    private static let outline = [
+        RouteCoordinate(latitude: 47.63, longitude: 12.86),
+        RouteCoordinate(latitude: 47.64, longitude: 12.86),
+        RouteCoordinate(latitude: 47.64, longitude: 12.88),
+    ]
+
+    /// A browser holding a page of published hikes and the outlines given.
+    private func loaded(
+        _ listings: [CommunityListing],
+        outlines: [String: [RouteCoordinate]]
+    ) async -> CommunityBrowser {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success(listings)
+        transport.outlinesResult = .success(outlines)
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(Self.region)
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+        return browser
+    }
+
+    @Test("a nearby answer brings each row the line the map draws, and a hike with no shape has none")
+    func anAnswerBringsEachRowItsLine() async throws {
+        let browser = await loaded(
+            [.stub(id: "ridge"), .stub(id: "summit", submissionID: "submission-2")],
+            outlines: ["ridge": Self.outline]
+        )
+
+        let sketch = try #require(browser.rowSketch(of: "ridge"))
+        #expect(sketch == HikeLineSketch(route: Self.outline))
+        #expect(sketch.runs.map(\.count) == [3], "one run, with the corner a row can show")
+        #expect(browser.routeLines.map(\.id) == ["ridge"], "the same listing the map has a line for")
+        #expect(browser.rowSketch(of: "summit") == nil)
+        #expect(browser.rowSketch(of: "never-listed") == nil)
+    }
+
+    /// The row's line is kept with the outline, so nothing has to remember
+    /// to take it away.
+    @Test("a row's line goes with its outline")
+    func aRowLineGoesWithItsOutline() async {
+        let ridge = CommunityListing.stub(id: "ridge")
+        let browser = await loaded([ridge], outlines: ["ridge": Self.outline])
+        #expect(browser.rowSketch(of: "ridge") != nil)
+
+        browser.forgetTakenDown(ridge)
+
+        #expect(browser.rowSketch(of: "ridge") == nil)
+    }
+
+    @Test("an outline with no line in it gives its row nothing to draw")
+    func anOutlineWithNoLineHasNoSketch() {
+        #expect(CommunityOutline(route: []).sketch == nil)
+        #expect(CommunityOutline(route: [Self.outline[0]]).sketch == nil)
+        #expect(CommunityOutline(route: Self.outline).route.count == Self.outline.count, "the map's line is kept whole")
+    }
+}

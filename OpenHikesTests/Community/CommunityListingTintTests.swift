@@ -4,7 +4,7 @@
 //
 //  The colour a shared hike is drawn in.
 //
-//  Four places read ``CommunityListing/tint`` — the row's circle, the map pin,
+//  Four places read ``CommunityListing/tint`` — the row's tile, the map pin,
 //  the line under it and the graph on the preview — and none of them can be
 //  read back from a rendered view. What can be asserted is the property they
 //  all share a source in, and the one thing that would break all four at once:

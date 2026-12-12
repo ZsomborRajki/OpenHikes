@@ -3,7 +3,8 @@
 //  OpenHikes
 //
 //  A hike's line as its row draws it: the shape of the walk, small, in white
-//  on the hike's colour.
+//  on the hike's colour. A shared hike's row draws its line the same way, so
+//  the two lists read as one — see ``TrailLineTile``.
 //
 //  The row used to lead with a hiking figure in a circle, the same figure on
 //  every row, so the only thing the mark said about a hike was its colour.
@@ -32,6 +33,7 @@
 
 import CoreGraphics
 import CoreLocation
+import OpenHikesData
 import OpenHikesShared
 
 nonisolated struct HikeLineSketch: Equatable, Sendable {
@@ -66,6 +68,15 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
         }
         let cut = TrailRuns(pointCount: points.count, pauseIndices: pauses)
         runs = WalkShareRouteShape(fitting: points, walked: [], cutAt: cut).trail.map { Self.simplified($0) }
+    }
+
+    /// Fits a line that has not been through the library: a shared hike's.
+    ///
+    /// Thinned and cut at its pauses as the library thins a hike's own
+    /// (``LibraryLineOutline``), then fitted, so both lists' rows draw a line
+    /// by one rule and a long one costs a row no more than a short one.
+    init(route: [RouteCoordinate]) {
+        self.init(outline: LibraryLineOutline.runs(of: route))
     }
 
     /// `points` without those that stand within `tolerance` of the line that

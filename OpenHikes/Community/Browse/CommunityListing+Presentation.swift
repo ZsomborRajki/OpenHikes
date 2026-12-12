@@ -13,7 +13,7 @@
 import SwiftUI
 
 nonisolated extension CommunityListing {
-    /// This listing's own colour: the row's circle, the pin on the map, the
+    /// This listing's own colour: the row's tile, the pin on the map, the
     /// line under it, and the graph on the screen that opens from either.
     ///
     /// Every one of those used to be the app's tint, on the argument that a

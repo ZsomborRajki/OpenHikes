@@ -130,8 +130,8 @@ struct RouteTintTests {
     }
 
     /// What the fixed saturation and brightness buy. A white glyph sits on
-    /// these inside a map pin and a row's circle, and a 2-point line drawn in
-    /// one has to read over a satellite tile.
+    /// these inside a map pin, a white line on a row's tile, and a 2-point
+    /// line drawn in one has to read over a satellite tile.
     @Test("every hue comes out at the palette's saturation and brightness")
     func everyHueIsLegible() {
         #if canImport(UIKit)

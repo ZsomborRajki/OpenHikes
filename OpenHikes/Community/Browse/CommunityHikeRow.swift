@@ -14,6 +14,12 @@
 //  already in the library — the two things that decide whether the hiker
 //  taps it.
 //
+//  It leads with what a local row leads with: its own line on a tile of its
+//  own colour (``TrailLineTile``). It was a symbol in a circle, a signpost
+//  for a curated route and a walker for somebody's hike, and the owner asked
+//  for the two lists to lead alike. What told the two kinds apart is still
+//  said in words, in the subtitle: who walked it, or its shape and waymark.
+//
 
 import Foundation
 import SwiftUI
@@ -25,27 +31,24 @@ struct CommunityHikeRow: View {
     /// a search is better served by "Saved" than by an import that silently
     /// does nothing.
     var isImported: Bool
+    /// Where the row's line is read from: the browser that listed it. `nil`
+    /// for a row with no line to wait for, a submission in the review queue.
+    ///
+    /// Held and handed on, never read here: the line is read by
+    /// ``CommunityRowMark``, so an outline landing redraws the tile alone.
+    var browser: CommunityBrowser?
 
     var body: some View {
         TrailListRow(
             title: listing.title,
             // The listing's colour, which is what ``HikeRow`` does with its own
             // status capsule: the badge belongs to the row it is in, and a row
-            // whose circle and capsule disagree reads as two things.
+            // whose tile and capsule disagree reads as two things.
             badge: isImported ? TrailListRow.Badge(title: String(localized: "Saved"), tint: listing.tint) : nil,
             subtitle: subtitle,
             identifier: "community-hike-row"
         ) {
-            // A different glyph for a curated route, because the two rows are
-            // different things and the badge alone is easy to miss at a
-            // glance: a signpost for a waymarked trail nobody walked yet, and
-            // a walker for somebody's hike. Spoken as a word rather than a
-            // picture in ``subtitle``, which is why the glyph itself is
-            // hidden.
-            TrailListRowGlyph(
-                systemName: listing.isCurated ? "signpost.right" : "figure.hiking",
-                tint: listing.tint
-            )
+            CommunityRowMark(listing: listing, browser: browser)
         }
     }
 
@@ -90,5 +93,30 @@ struct CommunityHikeRow: View {
             )
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// What a shared hike's row leads with: its line, as a hike's own row does.
+///
+/// The leaf that reads the line, so that the row and the list that builds it
+/// do not: the outlines land a moment after the rows, in a request of their
+/// own (``CommunityBrowser/rowSketch(of:)``).
+///
+/// Until a row's line has arrived the tile carries a route symbol, and keeps
+/// it where no line is coming: a hike found by its name alone, a curated
+/// route whose line was refused, a submission waiting for review. The same
+/// symbol for a curated route and a shared hike, because once the lines are
+/// up the tiles are alike too.
+struct CommunityRowMark: View {
+    /// The symbol the map's own route button wears.
+    private static let routeSymbol = "point.topleft.down.to.point.bottomright.curvepath"
+
+    let listing: CommunityListing
+    let browser: CommunityBrowser?
+
+    var body: some View {
+        TrailLineTile(sketch: browser?.rowSketch(of: listing.id), tint: listing.tint) {
+            TrailLineTileSymbol(systemName: Self.routeSymbol)
+        }
     }
 }

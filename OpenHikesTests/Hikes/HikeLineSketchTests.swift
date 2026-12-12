@@ -17,6 +17,7 @@ import CoreGraphics
 import CoreLocation
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import RealModule
 import Testing
 
@@ -75,6 +76,23 @@ struct HikeLineSketchTests {
         Self.expectPoint(sketch.runs.first?.last, x: 0.25, y: 0)
         Self.expectPoint(sketch.runs.last?.first, x: 0.75, y: 0)
         Self.expectPoint(sketch.runs.last?.last, x: 0.75, y: 1)
+    }
+
+    /// A shared hike's line has not been through the library, so it is
+    /// thinned and cut on its way in, by the library's own rule.
+    @Test("a stored line is cut at its pauses and fitted as the library's outline of it is")
+    func aStoredLineIsFittedAsItsOutlineIs() {
+        let route = [
+            RouteCoordinate(latitude: Self.south, longitude: Self.west),
+            RouteCoordinate(latitude: Self.north, longitude: Self.west),
+            RouteCoordinate(latitude: Self.north, longitude: Self.east, boundary: .paused),
+            RouteCoordinate(latitude: Self.south, longitude: Self.east),
+        ]
+
+        let sketch = HikeLineSketch(route: route)
+
+        #expect(sketch == HikeLineSketch(outline: LibraryLineOutline.runs(of: route)))
+        #expect(sketch.runs.map(\.count) == [2, 2], "two walked pieces, and nothing across the pause")
     }
 
     @Test("a run of one point is no line, and an outline with none has no sketch to draw")

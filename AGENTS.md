@@ -514,7 +514,9 @@ is promoted, and stamps the version at build time: the tags, not
   trail do not stack into a solid line. A hike's row in the list leads with
   the same outline (`HikeRowMark`), asked for by hike
   (`LibraryLines.rowLine(of:)`): a row never reads `lines`, which every line
-  that lands publishes again, and never a route.
+  that lands publishes again, and never a route. A shared hike's row leads
+  with its line the same way (`CommunityRowMark`, `CommunityOutline`), read
+  by the row's own leaf and never by the list that builds the rows.
 - **A drawn trail is an ordinary `Hike`.** `TrailDraftSave` writes the same row
   a GPX import does and nothing more: no stops, no chosen ways and no travel
   mode, by the owner's decision. The library is lines with walks on them, so a

@@ -173,7 +173,10 @@ final class CommunityBrowser {
     /// own, so folding them together would mean either withholding rows until
     /// the geometry landed or inventing an empty route for a hike that has
     /// one. Kept beside the rows, read through them.
-    private var nearbyOutlines: [String: [RouteCoordinate]] = [:]
+    ///
+    /// Each with the line as its row draws it, worked out as it lands — see
+    /// ``CommunityOutline``.
+    private var nearbyOutlines: [String: CommunityOutline] = [:]
 
     /// The hike whose preview is open, once its route has loaded.
     ///
@@ -939,7 +942,7 @@ final class CommunityBrowser {
                 // keyed on a listing nobody holds draws nothing but is a line
                 // of state nothing will ever clear.
                 let wanted = Set(nearbyResults.map(\.id))
-                nearbyOutlines.merge(outlines.filter { wanted.contains($0.key) }) { _, new in new }
+                nearbyOutlines.merge(CommunityOutline.made(of: outlines, among: wanted)) { _, new in new }
             } catch let error where RequestCancellation.covers(error) {
                 return
             } catch {
@@ -1352,7 +1355,7 @@ extension CommunityBrowser {
     var routeLines: [CommunityRouteLine] {
         var lines = nearbyListings.compactMap { listing -> CommunityRouteLine? in
             guard listing.id != previewedRoute?.id,
-                  let outline = nearbyOutlines[listing.id],
+                  let outline = nearbyOutlines[listing.id]?.route,
                   outline.count >= 2
             else { return nil }
             return CommunityRouteLine(
@@ -1366,6 +1369,15 @@ extension CommunityBrowser {
         }
         return lines
     }
+
+    /// A listed hike's line as its row draws it, or `nil` until its outline
+    /// has arrived, and for a row whose line was never asked for: one found
+    /// by its name alone, or one waiting in the review queue.
+    ///
+    /// Read by the row's own leaf (``CommunityRowMark``), never by the list
+    /// that builds the rows: an outline landing redraws the tiles and
+    /// nothing above them.
+    func rowSketch(of listingID: String) -> HikeLineSketch? { nearbyOutlines[listingID]?.sketch }
 
     /// The pins the map stands where the open preview's photographs were
     /// taken.
