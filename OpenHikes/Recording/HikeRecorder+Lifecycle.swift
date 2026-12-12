@@ -81,6 +81,9 @@ extension HikeRecorder {
         nameStartPlace(at: session.points.first?.coordinate)
         if session.metadata.endedAt != nil {
             phase = .saving
+            // Its graph is read once, and this can run ahead of the downloaded
+            // areas' opening — see ``downloadsOpened``.
+            await downloadsOpened?()
             do {
                 _ = try await finishPreparedSession(session, journal: journal)
             } catch {

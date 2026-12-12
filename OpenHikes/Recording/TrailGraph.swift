@@ -104,11 +104,9 @@ nonisolated struct TrailGraph: Codable, Equatable, Sendable {
     }
 
     /// Both graphs, each node and edge once: where the two hold the same id,
-    /// `other`'s copy, because `keyed(by:)` keeps the last value it meets.
+    /// `other`'s copy — see ``init(merging:)``.
     func merging(_ other: Self) -> Self {
-        let nodesByID = chain(nodes, other.nodes).keyed(by: \.id)
-        let edgesByID = chain(edges, other.edges).keyed(by: \.id)
-        return Self(sorting: nodesByID.values, edges: edgesByID.values)
+        Self(merging: [self, other])
     }
 }
 
@@ -125,6 +123,20 @@ nonisolated extension TrailGraph {
         self.init(
             nodes: nodes.sorted { $0.id < $1.id },
             edges: edges.sorted { $0.id < $1.id }
+        )
+    }
+
+    /// Every one of `graphs`, each node and edge once: where several hold the
+    /// same id, the copy of the last that holds it, because `keyed(by:)`
+    /// keeps the last value it meets.
+    ///
+    /// One table and one sort for them all. Folding ``merging(_:)`` over many
+    /// graphs sorts everything gathered so far at every step, which over a
+    /// recording's downloaded regions grows with the square of their count.
+    init(merging graphs: [Self]) {
+        self.init(
+            sorting: graphs.lazy.flatMap(\.nodes).keyed(by: \.id).values,
+            edges: graphs.lazy.flatMap(\.edges).keyed(by: \.id).values
         )
     }
 }
