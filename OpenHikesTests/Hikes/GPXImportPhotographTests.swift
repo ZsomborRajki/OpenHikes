@@ -270,27 +270,55 @@ struct GPXImportPhotographTests {
     }
 
     /// `GPXExport.photographName` is the exporting device's word, read back
-    /// in the importing device's, so every language's word is held to the
-    /// rule the English one is, read out of the app's own tables.
+    /// in the importing device's, so every language's word, written by a
+    /// device in any language and read on a device in any other, is held to
+    /// the rule the English one is, read out of the app's own tables.
     @Test("every language's word for a photograph names a place beside a place's symbol or with no time")
     func everyLanguagesWordFollowsTheRule() throws {
-        let words = try Bundle.main.localizations.filter { $0 != "Base" }.map { language in
+        let words = try Self.photographWords()
+        #expect(words.contains { $0.word != GPXExport.photographSymbol }, "a word other than the symbol is asked")
+
+        for file in words {
+            for device in words {
+                let pair = "\(file.language) file \(file.word), \(device.language) device \(device.word)"
+                func isPhotograph(symbol: String?, isTimed: Bool) -> Bool {
+                    GPXImport.isPhotograph(
+                        symbol: symbol, name: file.word, isTimed: isTimed, photographName: device.word
+                    )
+                }
+                let water = TrailPlaceSymbol.water.rawValue
+                #expect(!isPhotograph(symbol: water, isTimed: false), "\(pair): a place")
+                #expect(!isPhotograph(symbol: water, isTimed: true), "\(pair): a place with a time")
+                #expect(!isPhotograph(symbol: nil, isTimed: false), "\(pair): a place of no kind")
+                #expect(isPhotograph(symbol: GPXExport.photographSymbol, isTimed: true), "\(pair): a photograph")
+                // The name alone is a photograph only as one of the two words
+                // the importing device reads: the symbol, or its own word.
+                let isOneOfOurs = [GPXExport.photographSymbol, device.word].contains { word in
+                    file.word.caseInsensitiveCompare(word) == .orderedSame
+                }
+                #expect(isPhotograph(symbol: nil, isTimed: true) == isOneOfOurs, "\(pair): the name and a time")
+            }
+        }
+    }
+
+    /// Each language's word for *Photo*, out of the app's own `.lproj`
+    /// tables, as `MapStyleCardNameTests` reads the map names.
+    private static func photographWords() throws -> [(language: String, word: String)] {
+        try Bundle.main.localizations.filter { $0 != "Base" }.map { language in
             let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "\(language)")
             let bundle = try #require(Bundle(path: path))
             return (language, bundle.localizedString(forKey: "Photo", value: nil, table: nil))
         }
-        #expect(words.contains { $0.1 != GPXExport.photographSymbol }, "a word other than the symbol is asked")
+    }
 
-        for (language, word) in words {
-            func isPhotograph(symbol: String?, isTimed: Bool) -> Bool {
-                GPXImport.isPhotograph(symbol: symbol, name: word, isTimed: isTimed, photographName: word)
-            }
-            let water = TrailPlaceSymbol.water.rawValue
-            #expect(!isPhotograph(symbol: water, isTimed: false), "\(language): \(word), a place")
-            #expect(!isPhotograph(symbol: water, isTimed: true), "\(language): \(word), a place with a time")
-            #expect(!isPhotograph(symbol: nil, isTimed: false), "\(language): \(word), a place of no kind")
-            #expect(isPhotograph(symbol: nil, isTimed: true), "\(language): \(word), an older file's photograph")
-            #expect(isPhotograph(symbol: GPXExport.photographSymbol, isTimed: true), "\(language): \(word)")
-        }
+    /// A file written in one language and read on a device in another: the
+    /// name is not the importing device's word, so with no symbol it is a
+    /// place, and a place's symbol outranks a word that is.
+    @Test("a word another language writes is not a photograph without the symbol")
+    func anotherLanguagesWordIsNotAPhotograph() {
+        #expect(!GPXImport.isPhotograph(symbol: nil, name: "Foto", isTimed: true, photographName: "Photo"))
+        #expect(!GPXImport.isPhotograph(symbol: nil, name: "Foto", isTimed: true, photographName: "Fotó"))
+        #expect(!GPXImport.isPhotograph(symbol: "Water", name: "Photo", isTimed: true, photographName: "Foto"))
+        #expect(GPXImport.isPhotograph(symbol: nil, name: "Foto", isTimed: true, photographName: "Foto"))
     }
 }
