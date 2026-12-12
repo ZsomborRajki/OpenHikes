@@ -17,9 +17,10 @@
 //
 //  An area's day hikes are here too, for the Community tab's search to read
 //  before it asks the tile server (``trailCells(named:)``), its heights, for
-//  a line with none (``elevationSquares(_:)``), and its trail graph, for a
+//  a line with none (``elevationSquares(_:)``), its trail graph, for a
 //  recording, a walk's junctions and the trail maker
-//  (``trailGraphSquare(named:)``).
+//  (``trailGraphSquare(named:)``), and its places, for a place search to
+//  read before the tile server and Overpass (``placeSquares(named:)``).
 //
 //  The cache files a drawn tile under the provider's key, which says nothing
 //  of the build it was drawn from, so a tile drawn before a country's build
@@ -57,6 +58,8 @@ nonisolated final class OfflineCountryArchives: Sendable {
         var elevation: PMTilesArchive?
         /// The trail graph's regions of it, where its download brought them.
         var routing: PMTilesArchive?
+        /// The places' squares round it, where its download brought them.
+        var places: PMTilesArchive?
     }
 
     /// What a country holds for a tile: the archive tile it is drawn from,
@@ -182,22 +185,37 @@ nonisolated final class OfflineCountryArchives: Sendable {
         squares(named: [name], of: .routing, in: \.routing)[name]
     }
 
+    /// The places' squares of `names` that a downloaded area covers, by
+    /// name, each its ``PlaceSquareFile``'s bytes: an empty square's too,
+    /// which its file holds as a square with no places. A name missing from
+    /// the answer is a square no area here covers, or whose file could not
+    /// be read. Of two areas that cover a square, the newer build's answers,
+    /// as for the day hikes.
+    func placeSquares(named names: [String]) -> [String: Data] {
+        squares(named: names, of: .places, in: \.places)
+    }
+
     /// When the trail graph's region named `name` came onto this device in a
     /// download that holds it: the area's install, or the moment this launch
     /// put another build of it in place, whichever is later, by the rule
     /// ``redraws(_:drawnAt:)`` reads; the latest of them where two areas hold
-    /// it. `nil` where no download holds the region. Read from the archives'
-    /// directories, never a tile's bytes, so a provider may ask it each time
-    /// it reads a region it keeps: one kept from before is not the download's.
+    /// it. `nil` where no download holds the region.
+    ///
+    /// Whether an area holds the region is its trail graph file's to say,
+    /// the file ``trailGraphSquare(named:)`` reads the region out of, and
+    /// never the area's bounds: those are its map's, and the trail graph is
+    /// cut with a wider margin round the outline than the map
+    /// (`Scripts/offline-countries.sh`), so a region past the map's edge is
+    /// the download's too, and a copy kept from before it came is not.
+    /// Read from the file's directories, never a tile's bytes, so a provider
+    /// may ask it each time it reads a region it keeps.
     func trailGraphSquareArrival(named name: String) -> Date? {
         guard let tile = SquareArchive.routing.tile(named: name) else { return nil }
         let held = countries.withLock { $0 }
         guard !held.isEmpty else { return nil }
         let stamps = replacedAt.withLock { $0 }
-        let address = VectorTileAddress(z: tile.zoom, x: tile.x, y: tile.y)
         let arrivals = held.compactMap { country -> Date? in
             guard let routing = country.routing, let record = country.record,
-                  Self.box(of: address, meets: country.bounds),
                   (try? routing.contains(z: tile.zoom, x: tile.x, y: tile.y)) == true
             else { return nil }
             return max(record.installedAt, stamps[country.id] ?? record.installedAt)

@@ -36,6 +36,8 @@ struct TrailPointStoreTests {
     static let center = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.99)
     static let day: TimeInterval = 24 * 60 * 60
     static let kilometer: Double = 1000
+    /// Every kind of place, for a case about something other than kinds.
+    static let everyKind = Set(TrailPlaceSymbol.allCases)
     private static let metersPerDegreeLatitude: Double = 111_320
 
     /// A directory per case. Removed by the case that made it, so a failure
@@ -90,7 +92,7 @@ extension TrailPointStoreTests {
 
         store.save([spring])
 
-        let nearby = store.places(near: Self.area(radiusMeters: Self.kilometer), limit: 10)
+        let nearby = store.places(near: Self.area(radiusMeters: Self.kilometer), showing: Self.everyKind, limit: 10)
         #expect(nearby.map(\.name) == ["Kalte Quelle"])
         #expect(nearby.first?.symbol == .water)
     }
@@ -107,7 +109,7 @@ extension TrailPointStoreTests {
 
         store.save([spring, TrailPlace(latitude: Self.center.latitude, longitude: Self.center.longitude)])
 
-        let nearby = store.places(near: Self.area(radiusMeters: Self.kilometer), limit: 10)
+        let nearby = store.places(near: Self.area(radiusMeters: Self.kilometer), showing: Self.everyKind, limit: 10)
         #expect(nearby.map(\.osm) == [spring.osm], "and a place with no element is not filed at all")
     }
 
@@ -122,7 +124,7 @@ extension TrailPointStoreTests {
 
         store.save([Self.found(1, metersNorth: 20 * Self.kilometer)])
 
-        #expect(store.places(near: Self.area(radiusMeters: Self.kilometer), limit: 10).isEmpty)
+        #expect(store.places(near: Self.area(radiusMeters: Self.kilometer), showing: Self.everyKind, limit: 10).isEmpty)
     }
 
     /// Nearest the middle of the map first, which is the only order a
@@ -139,9 +141,32 @@ extension TrailPointStoreTests {
             Self.found(3, metersNorth: 2 * Self.kilometer, name: "Middle"),
         ])
 
-        let nearest = store.places(near: Self.area(radiusMeters: 5 * Self.kilometer), limit: 2)
+        let nearest = store.places(near: Self.area(radiusMeters: 5 * Self.kilometer), showing: Self.everyKind, limit: 2)
 
         #expect(nearest.map(\.name) == ["Near", "Middle"])
+    }
+
+    /// The kinds asked for are chosen before the nearest are counted, so a
+    /// kind the caller has switched off never takes the place of one it
+    /// would draw, and a place drawn as none is kept, as the callers keep it.
+    @Test("only the kinds asked for are offered, and they are counted against the limit alone")
+    func theKindsAskedForComeBeforeTheLimit() {
+        let directory = Self.scratch()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = TrailPointStore(directory: directory, clock: { .now })
+        var cairn = Self.found(4, metersNorth: 1.5 * Self.kilometer, name: "Cairn")
+        cairn.symbol = nil
+        store.save([
+            Self.found(1, metersNorth: 100, symbol: .parking, name: "Car park"),
+            Self.found(2, metersNorth: 200, symbol: .parking, name: "Other car park"),
+            Self.found(3, metersNorth: Self.kilometer, symbol: .summit, name: "Summit"),
+            cairn,
+            Self.found(5, metersNorth: 2 * Self.kilometer, name: "Spring"),
+        ])
+
+        let nearest = store.places(near: Self.area(radiusMeters: 5 * Self.kilometer), showing: [.summit], limit: 2)
+
+        #expect(nearest.map(\.name) == ["Summit", "Cairn"])
     }
 
     /// Thirty days is the trust and the thirty-first is a re-fetch, for the
@@ -157,10 +182,13 @@ extension TrailPointStoreTests {
         let area = Self.area(radiusMeters: Self.kilometer)
 
         clock.advance(by: OverpassCache.lifetime - Self.day)
-        #expect(!store.places(near: area, limit: 10).isEmpty, "inside the horizon it is still trusted")
+        #expect(
+            !store.places(near: area, showing: Self.everyKind, limit: 10).isEmpty,
+            "inside the horizon it is still trusted"
+        )
 
         clock.advance(by: Self.day * 2)
-        #expect(store.places(near: area, limit: 10).isEmpty)
+        #expect(store.places(near: area, showing: Self.everyKind, limit: 10).isEmpty)
     }
 }
 
@@ -180,7 +208,7 @@ extension TrailPointStoreTests {
         store.save([Self.found(1, name: "Spring")])
         store.save([Self.found(1, name: "Kalte Quelle")])
 
-        let nearby = store.places(near: Self.area(radiusMeters: Self.kilometer), limit: 10)
+        let nearby = store.places(near: Self.area(radiusMeters: Self.kilometer), showing: Self.everyKind, limit: 10)
         #expect(nearby.map(\.name) == ["Kalte Quelle"], "the newer reading wins")
         #expect(Self.fileCount(in: directory) == 1)
     }
@@ -213,7 +241,7 @@ extension TrailPointStoreTests {
 
         #expect(Self.fileCount(in: directory) == 1, "it is still written, and written here")
         #expect(
-            !store.places(near: Self.area(radiusMeters: Self.kilometer), limit: 10).isEmpty,
+            !store.places(near: Self.area(radiusMeters: Self.kilometer), showing: Self.everyKind, limit: 10).isEmpty,
             "and it is still readable"
         )
     }
@@ -252,7 +280,11 @@ extension TrailPointStoreTests {
         }
 
         #expect(Self.fileCount(in: directory) == TrailPointStore.maximumFiles)
-        let nearest = store.places(near: Self.area(radiusMeters: Self.kilometer / 2), limit: overflow)
+        let nearest = store.places(
+            near: Self.area(radiusMeters: Self.kilometer / 2),
+            showing: Self.everyKind,
+            limit: overflow
+        )
         #expect(
             nearest.count == overflow,
             "the five written last are the five closest, and all of them survived"

@@ -17,6 +17,7 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import RealModule
+import Synchronization
 import Testing
 
 @MainActor
@@ -232,6 +233,22 @@ struct TrailPlaceCorridorSearchTests {
         #expect(outcome.outage != nil)
     }
 
+    /// A stand-in reads the device's places nearest the middle of a stretch,
+    /// so it is asked for the kinds switched on: of every kind, the car parks
+    /// round the middle could take the whole of it from a spring further out.
+    @Test("a refused stretch's stand-in is asked for the kinds switched on")
+    func refusalAsksForTheKindsShown() async throws {
+        let source = RefusingSource(stored: [])
+        var shown = Set(TrailPlaceSymbol.allCases)
+        shown.remove(.parking)
+
+        _ = try await TrailPlaceCorridorSearch.search(along: Line.short, excluding: [], from: source, showing: shown)
+
+        let asked = source.asked
+        #expect(!asked.isEmpty)
+        #expect(asked.allSatisfy { $0 == shown })
+    }
+
     @Test("kinds switched off are left out of what is kept")
     func switchedOffKindsAreLeftOut() async throws {
         let spring = Self.place(1, latitude: 47.605)
@@ -320,6 +337,16 @@ private struct AnsweringSource: TrailPointSourcing {
 
 private struct RefusingSource: TrailPointSourcing {
     let stored: [TrailPlace]
+    private let record = Asked()
+
+    /// The kinds each stand-in was asked for, in order.
+    var asked: [Set<TrailPlaceSymbol>] { record.kinds.withLock { $0 } }
+
+    /// A reference box, because the conformance is `Sendable` and the record
+    /// is the point of the stub.
+    private final class Asked: Sendable {
+        let kinds = Mutex<[Set<TrailPlaceSymbol>]>([])
+    }
 
     /// What a gateway in front of a busy Overpass answers with.
     private static let gatewayTimeout = 504
@@ -328,7 +355,12 @@ private struct RefusingSource: TrailPointSourcing {
         throw TrailGraphProviderError.server(statusCode: Self.gatewayTimeout)
     }
 
-    func cachedPlaces(near _: CommunitySearchArea, limit _: Int) -> [TrailPlace] {
-        stored
+    func cachedPlaces(
+        near _: CommunitySearchArea,
+        showing symbols: Set<TrailPlaceSymbol>,
+        limit _: Int
+    ) -> [TrailPlace] {
+        record.kinds.withLock { $0.append(symbols) }
+        return stored
     }
 }

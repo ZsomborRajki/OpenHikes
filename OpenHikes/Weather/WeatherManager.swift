@@ -472,6 +472,20 @@ final class WeatherManager {
         return resolvedPlace.place
     }
 
+    /// What ``resolvePlace()`` would be asked about now, for the detail sheet
+    /// to key its lookup on — see ``WeatherPlaceQuestion``. `nil` where there
+    /// is nothing to ask: no subject, or the hiker's own.
+    ///
+    /// The reading's source from ``cache``, and never ``readingSource(of:)``'s
+    /// fallback to the badge's subject, whose trail follows the hiker before
+    /// a reading does: keyed on that, every step before the first reading
+    /// lands would be a geocode.
+    var placeQuestion: WeatherPlaceQuestion? {
+        guard let subject = state.subject else { return nil }
+        if case .me = subject { return nil }
+        return WeatherPlaceQuestion(subjectKey: subject.key, readingSource: cache[subject.key]?.subject)
+    }
+
     /// The subject `subject`'s reading was requested for — ``cache``'s rather
     /// than the badge's — which is where that reading's days begin at
     /// midnight.
@@ -523,19 +537,23 @@ final class WeatherManager {
     /// Looks up the city the current subject's forecast is for, and its time
     /// zone, if it is the kind of subject that borrows them.
     ///
-    /// **Called when the detail sheet opens, not when the subject changes.**
-    /// Only the sheet draws the name, and a hiker who selects six trails
-    /// looking for the right one should not spend six geocodes on titles
-    /// nobody asked to see — the same bargain
-    /// ``CommunityNearbyScope/publishedOnly`` strikes for Overpass.
+    /// **Called by the detail sheet while it is open, not when the subject
+    /// changes.** Only the sheet draws the name, and a hiker who selects six
+    /// trails looking for the right one should not spend six geocodes on
+    /// titles nobody asked to see — the same bargain
+    /// ``CommunityNearbyScope/publishedOnly`` strikes for Overpass. The sheet
+    /// calls this as it opens, and again whenever ``placeQuestion`` moves
+    /// under it — see ``WeatherPlaceQuestion``.
     ///
     /// Idempotent and cheap on the second call: a cached city is published
-    /// without a round trip, so reopening the sheet costs nothing. The
-    /// exception is a trail whose reading has since been fetched somewhere
-    /// else, because its focus follows the hiker — see ``places``. That one is
-    /// asked about again, and a sheet left open across the fetch draws the
-    /// hike's name and the reader's zone until it is: for a trail that follows
-    /// the hiker, the zone they are standing in.
+    /// without a round trip, so reopening the sheet costs nothing, and a call
+    /// made while the same place is being asked about waits for that answer
+    /// (``placeLookup``). The exception is a trail whose reading has since
+    /// been fetched somewhere else, because its focus follows the hiker — see
+    /// ``places``. That one is asked about again, as its reading lands under
+    /// an open sheet, which draws the hike's name and the reader's zone until
+    /// the answer does: for a trail that follows the hiker, the zone they are
+    /// standing in.
     func resolvePlace() async {
         guard let subject = state.subject else { return }
         // ``WeatherSubject/me`` is *here*, which the sheet says by saying
@@ -549,9 +567,7 @@ final class WeatherManager {
         // Where the reading was fetched rather than where the badge is: the
         // days on the sheet begin at midnight there.
         let source = readingSource(of: subject)
-        guard let placeNames, var place = await placeNames.place(at: source.coordinate) else {
-            return
-        }
+        guard var place = await lookUpPlace(of: source) else { return }
         // A searched place keeps its zone and nothing else. It is already a
         // place the hiker named by searching for it, and replacing what they
         // typed with its administrative parent would be answering a question
@@ -562,6 +578,39 @@ final class WeatherManager {
         places[key] = (source, place)
         places.touch(key, keepingInFront: nil, limit: WeatherRequestState.trackedSubjectLimit)
         resolvedPlace = (source, place)
+    }
+
+    /// The geocode out now, and the subject of the reading it is about.
+    ///
+    /// The sheet's lookup restarts whenever ``placeQuestion`` moves, and it
+    /// moves when the first reading lands, often for the very spot the sheet
+    /// opened on and is still asking about: the title is asked of the trail
+    /// where the badge found it, and the reading is fetched there too. Asking
+    /// again would cancel the geocode out and send the same one, a second
+    /// round trip against the geocoder's rate limit with the title waiting on
+    /// it. So a lookup of the same place joins this one.
+    @ObservationIgnored private var placeLookup: PlaceLookup?
+
+    private typealias PlaceLookup = (source: WeatherSubject, answer: Task<WeatherPlaceDescription?, Never>)
+
+    /// What the geocoder says about where `source` was fetched, asked once
+    /// however many lookups wait on it — see ``placeLookup``.
+    ///
+    /// The geocode runs in a task of its own rather than the caller's. The
+    /// sheet's `.task(id:)` cancels the lookup it restarts, and a geocode
+    /// cancelled with it would answer nothing to the lookup that joined it.
+    private func lookUpPlace(of source: WeatherSubject) async -> WeatherPlaceDescription? {
+        guard let placeNames else { return nil }
+        if let placeLookup, placeLookup.source == source {
+            return await placeLookup.answer.value
+        }
+        let answer = Task { await placeNames.place(at: source.coordinate) }
+        placeLookup = (source, answer)
+        let place = await answer.value
+        if placeLookup?.answer == answer {
+            placeLookup = nil
+        }
+        return place
     }
 
     /// Puts the stored reading back on the badge, once, after the first frame.
