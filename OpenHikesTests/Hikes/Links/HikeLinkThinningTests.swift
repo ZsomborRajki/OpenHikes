@@ -113,6 +113,29 @@ struct HikeLinkThinningTests {
         #expect(misdrawn.isEmpty)
     }
 
+    @Test("a short run out to a spot and back is drawn out and back, never from its start to the same spot")
+    func closedRunsCoverGround() throws {
+        // A hundred long runs, each followed by one of three points that ends
+        // where it began: a stride that skipped its middle point drew it
+        // from a spot to itself, which is nothing.
+        var runs = Self.walk((0..<200).map { $0.isMultiple(of: 2) ? 1200 : 3 })
+        for run in runs.indices where !run.isMultiple(of: 2) {
+            runs[run][2].latitude = runs[run][0].latitude
+            runs[run][2].longitude = runs[run][0].longitude
+        }
+        let route = runs.flatMap(\.self)
+        let made = try HikeLinkDocument.make(from: Self.source(route))
+        #expect(made.data.count <= HikeLinkDocument.maximumBytes)
+
+        let drawn = try Self.drawn(made.data)
+        #expect(drawn.points.count < route.count)
+        #expect(drawn.lines.count == runs.count)
+        let collapsed = zip(drawn.lines, runs).filter { line, run in
+            run.count == 3 && !line.contains { Self.isSameSpot($0, run[1]) }
+        }
+        #expect(collapsed.isEmpty)
+    }
+
     @Test("a line with more runs than a document holds lets the shortest go, whole, and joins none across a pause")
     func shortestRunsGiveWay() throws {
         // Forty thousand runs of a leg each, in fifty lengths: their ends and
