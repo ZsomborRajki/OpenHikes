@@ -111,7 +111,7 @@ struct PlaceSquareLibraryDownloadTests {
         let library = Self.makeLibrary(database, downloads: downloads)
 
         let answer = try await library.places(in: [Valley.straddling], showing: Valley.everything)
-        let held = await library.keptPlaces(near: Valley.valleyArea, limit: 10)
+        let held = await library.keptPlaces(near: Valley.valleyArea, showing: Valley.everything, limit: 10)
 
         guard case .unreachable = answer else {
             Issue.record("a search past the download gave an answer with no signal: \(answer)")
@@ -157,9 +157,31 @@ struct PlaceSquareLibraryDownloadTests {
         let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.farFall])])
 
         let held = await Self.makeLibrary(database, downloads: downloads)
-            .keptPlaces(near: Valley.valleyArea, limit: 10)
+            .keptPlaces(near: Valley.valleyArea, showing: Valley.everything, limit: 10)
 
         #expect(held.compactMap(\.osm?.elementID) == [1], "the waterfall stands outside the area")
         #expect(database.requests.isEmpty)
+    }
+
+    /// What a refused search stands in with is read of the kinds switched on,
+    /// before the nearest are counted, so the car parks round the middle of
+    /// the area do not take a summit's place and leave nothing to offer once
+    /// parking is filtered out.
+    @Test("the places a download holds are read of the kinds asked for, before the nearest are counted")
+    func keptPlacesOfTheKindsAsked() async {
+        let database = StubTrailCellDatabase()
+        // Car parks all round the middle of the area, and the summit at its
+        // southern edge, further out than every one of them.
+        let carParks = (0..<12).map { index in
+            Valley.node(100 + Int64(index), 47.62 + Double(index) * 0.0005, 12.90, ["amenity": "parking"])
+        }
+        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes(carParks + [Valley.summit])])
+        var shown = Valley.everything
+        shown.remove(.parking)
+
+        let held = await Self.makeLibrary(database, downloads: downloads)
+            .keptPlaces(near: Valley.valleyArea, showing: shown, limit: 10)
+
+        #expect(held.compactMap(\.osm?.elementID) == [1])
     }
 }

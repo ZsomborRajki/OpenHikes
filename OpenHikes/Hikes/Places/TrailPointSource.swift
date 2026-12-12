@@ -31,7 +31,7 @@
 //  there are none; only where they have no answer is Overpass asked, exactly
 //  as before there were squares. What the squares hold on this device, a
 //  download's and those kept, is read beside the store wherever the store
-//  is: see ``cachedPlaces(near:limit:)``.
+//  is: see ``cachedPlaces(near:showing:limit:)``.
 //
 //  The manners — the rate-limit gate, the one retry a busy answer gets, the
 //  `User-Agent`, the reading of a `200` carrying a `remark` — are
@@ -77,8 +77,8 @@ nonisolated protocol TrailPointSourcing: Sendable {
     @concurrent
     func places(near area: CommunitySearchArea, showing symbols: Set<TrailPlaceSymbol>) async throws -> [TrailPlace]
 
-    /// Places already on this device standing within `area`, nearest its
-    /// centre first, asking nothing of Overpass.
+    /// Places already on this device standing within `area`, drawn as one
+    /// of `symbols`, nearest its centre first, asking nothing of Overpass.
     ///
     /// **What a refused search draws instead of nothing.** It makes no claim
     /// to be the area's places — nothing records which areas have been
@@ -87,10 +87,21 @@ nonisolated protocol TrailPointSourcing: Sendable {
     /// same bargain ``CuratedTrailSourcing/cachedTrails(near:limit:)`` makes
     /// one feature over, and for the same reasons.
     ///
+    /// **Of the kinds asked for, before `limit` is spent.** A download holds
+    /// every kind, so read of all of them, the car parks nearest the middle
+    /// of the map would take the whole stand-in from a summit further out,
+    /// and a caller with parking switched off would then filter them all
+    /// away and draw nothing. A place drawn as no symbol is kept, as the
+    /// callers' own filters keep one.
+    ///
     /// Never throws. A cache with nothing in it is an answer, and this is
     /// reached on a path where something has already failed.
     @concurrent
-    func cachedPlaces(near area: CommunitySearchArea, limit: Int) async -> [TrailPlace]
+    func cachedPlaces(
+        near area: CommunitySearchArea,
+        showing symbols: Set<TrailPlaceSymbol>,
+        limit: Int
+    ) async -> [TrailPlace]
 }
 
 nonisolated extension TrailPointSourcing {
@@ -100,7 +111,11 @@ nonisolated extension TrailPointSourcing {
     /// stand-ins a suite runs against reach no network, so there is nothing
     /// for them to have failed to reach and nothing for them to fall back to.
     @concurrent
-    func cachedPlaces(near area: CommunitySearchArea, limit: Int) async -> [TrailPlace] { [] }
+    func cachedPlaces(
+        near area: CommunitySearchArea,
+        showing symbols: Set<TrailPlaceSymbol>,
+        limit: Int
+    ) async -> [TrailPlace] { [] }
 }
 
 /// Places from the public Overpass API.
@@ -195,9 +210,13 @@ nonisolated struct TrailPointSource: TrailPointSourcing {
     /// beside the store, and a place both hold is offered once, from its
     /// square.
     @concurrent
-    func cachedPlaces(near area: CommunitySearchArea, limit: Int) async -> [TrailPlace] {
-        let kept = await squares?.keptPlaces(near: area, limit: limit) ?? []
-        let stored = store?.places(near: area, limit: limit) ?? []
+    func cachedPlaces(
+        near area: CommunitySearchArea,
+        showing symbols: Set<TrailPlaceSymbol>,
+        limit: Int
+    ) async -> [TrailPlace] {
+        let kept = await squares?.keptPlaces(near: area, showing: symbols, limit: limit) ?? []
+        let stored = store?.places(near: area, showing: symbols, limit: limit) ?? []
         guard !kept.isEmpty else { return stored }
         return Self.merged(kept: kept, stored: stored, around: area.coordinate, limit: limit)
     }
