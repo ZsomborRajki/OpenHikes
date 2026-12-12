@@ -223,4 +223,102 @@ struct GPXImportPhotographTests {
 
         #expect(track.photographs.count == 1)
     }
+
+    // MARK: A place called Photo
+
+    /// One of the eight place symbols is the file saying what the waypoint
+    /// is, and a hiker may call a spring *Photo*, so the symbol outranks the
+    /// name, a time or not (#1988).
+    @Test("a place's symbol outranks a photograph's name")
+    func placeSymbolOutranksThePhotographName() throws {
+        let track = try imported(Self.file(waypoint: nil, symbol: TrailPlaceSymbol.water.rawValue))
+
+        #expect(track.photographs.isEmpty)
+        #expect(track.places.count == 1)
+        #expect(track.places.first?.symbol == .water)
+        #expect(track.places.first?.name == GPXExport.photographName)
+    }
+
+    /// The name alone is a word anyone may give a place. It calls a waypoint
+    /// a photograph only beside the capture time every photograph carries
+    /// and no place this app writes does.
+    @Test("a photograph's name with no symbol and no time is a place")
+    func untimedPhotographNameIsAPlace() throws {
+        let untimed = """
+            <wpt lat="\(Self.photographLatitude)" lon="\(Self.photographLongitude)">
+                <name>\(GPXExport.photographName)</name>
+                <desc>Behind the hut</desc>
+            </wpt>
+        """
+
+        let track = try imported(Self.file(waypoint: untimed))
+
+        #expect(track.photographs.isEmpty)
+        #expect(track.places.count == 1)
+        #expect(track.places.first?.note == "Behind the hut")
+    }
+
+    /// A reader that swapped our symbol for one of its own kept the name and
+    /// the time, and that is still a photograph: only a symbol a place can
+    /// claim outranks the name.
+    @Test("a symbol this app does not know leaves the name to decide")
+    func unknownSymbolLeavesTheNameToDecide() throws {
+        let track = try imported(Self.file(waypoint: nil, symbol: "Flag, Blue"))
+
+        #expect(track.photographs.count == 1)
+        #expect(track.places.isEmpty)
+    }
+
+    /// `GPXExport.photographName` is the exporting device's word, read back
+    /// in the importing device's, so every language's word, written by a
+    /// device in any language and read on a device in any other, is held to
+    /// the rule the English one is, read out of the app's own tables.
+    @Test("every language's word for a photograph names a place beside a place's symbol or with no time")
+    func everyLanguagesWordFollowsTheRule() throws {
+        let words = try Self.photographWords()
+        #expect(words.contains { $0.word != GPXExport.photographSymbol }, "a word other than the symbol is asked")
+
+        for file in words {
+            for device in words {
+                let pair = "\(file.language) file \(file.word), \(device.language) device \(device.word)"
+                func isPhotograph(symbol: String?, isTimed: Bool) -> Bool {
+                    GPXImport.isPhotograph(
+                        symbol: symbol, name: file.word, isTimed: isTimed, photographName: device.word
+                    )
+                }
+                let water = TrailPlaceSymbol.water.rawValue
+                #expect(!isPhotograph(symbol: water, isTimed: false), "\(pair): a place")
+                #expect(!isPhotograph(symbol: water, isTimed: true), "\(pair): a place with a time")
+                #expect(!isPhotograph(symbol: nil, isTimed: false), "\(pair): a place of no kind")
+                #expect(isPhotograph(symbol: GPXExport.photographSymbol, isTimed: true), "\(pair): a photograph")
+                // The name alone is a photograph only as one of the two words
+                // the importing device reads: the symbol, or its own word.
+                let isOneOfOurs = [GPXExport.photographSymbol, device.word].contains { word in
+                    file.word.caseInsensitiveCompare(word) == .orderedSame
+                }
+                #expect(isPhotograph(symbol: nil, isTimed: true) == isOneOfOurs, "\(pair): the name and a time")
+            }
+        }
+    }
+
+    /// Each language's word for *Photo*, out of the app's own `.lproj`
+    /// tables, as `MapStyleCardNameTests` reads the map names.
+    private static func photographWords() throws -> [(language: String, word: String)] {
+        try Bundle.main.localizations.filter { $0 != "Base" }.map { language in
+            let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "\(language)")
+            let bundle = try #require(Bundle(path: path))
+            return (language, bundle.localizedString(forKey: "Photo", value: nil, table: nil))
+        }
+    }
+
+    /// A file written in one language and read on a device in another: the
+    /// name is not the importing device's word, so with no symbol it is a
+    /// place, and a place's symbol outranks a word that is.
+    @Test("a word another language writes is not a photograph without the symbol")
+    func anotherLanguagesWordIsNotAPhotograph() {
+        #expect(!GPXImport.isPhotograph(symbol: nil, name: "Foto", isTimed: true, photographName: "Photo"))
+        #expect(!GPXImport.isPhotograph(symbol: nil, name: "Foto", isTimed: true, photographName: "Fotó"))
+        #expect(!GPXImport.isPhotograph(symbol: "Water", name: "Photo", isTimed: true, photographName: "Foto"))
+        #expect(GPXImport.isPhotograph(symbol: nil, name: "Foto", isTimed: true, photographName: "Foto"))
+    }
 }

@@ -1841,6 +1841,11 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.
+- **Stop reads a lost stretch's downloaded regions with no signal**: ahead
+  of the network policy, and outside the cap and budget its requests spend
+  (`HikeRecorder+Persistence.swift`). A Stop the launch's recovery saves
+  waits a few seconds for the downloads to open first
+  (`HikeRecorder.downloadsOpened`, `OfflineCountries.launchOpening(within:)`).
 - **The providers keep their regions apart**: the recorder's in
   `TrailGraphTrails`, which builds v1.5-1 to v1.7-1 filled from the public
   database's trails-only squares (`graph1_z10_<x>_<y>`), and the maker's in
@@ -1914,6 +1919,20 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   than none. Everything else goes by `transferUserInfo`, because `sendMessage`
   fails out of range. `WatchLink` is the only encoder, with one function pair
   per `WatchMessageKind`.
+- **A trail sent from the phone's hike screen is kept on the watch while the
+  library lists it as sent** (`WatchSentHikes`, `WatchSentTrailShelf`). The
+  phone's list is the one authority and crosses whole on the library beside
+  the newest hikes; the trail crosses under its own kind, `sentTrail`, so the
+  watch never takes it for the answer a screen is waiting on. A send stays
+  owed on the list until `transferUserInfo` has taken its trail, and a launch
+  sends again what an earlier one owed (`WatchSentHikes.trailsOwed`). The
+  watch asks for each listed trail it keeps no copy of, and for all of them
+  when the junction warnings come on (`WatchSentTrailRequest`), and keeps
+  the latest read it has of one, an answer included. The phone answers only
+  for a trail not being read or queued, and a copy that fails on its way is
+  owed again (`WatchSentTrailCancellations`). A launch whose storage is not
+  durable sends the watch no library and takes no walk from it
+  (`WatchLibraryPublication`, `WatchSessionCoordinator.keep(_:)`).
 - **No transfer leaves before activation completes**, because
   `transferUserInfo` on a session that has not activated is a programmer
   error (`WatchLinkActivation` on the watch, `WatchSessionActivation` on the

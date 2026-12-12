@@ -58,3 +58,53 @@ extension OfflineCountries {
         return opening
     }
 }
+
+// MARK: - The launch's opening
+
+extension OfflineCountries {
+    /// Returns once the launch has opened the archives, or once `bound` has
+    /// passed, whichever is first; at once for a launch with no archives.
+    ///
+    /// For a reader that runs at launch and reads once: until the archives
+    /// open they hold nothing, and a read would take every area for one
+    /// with nothing downloaded. A recording the launch's recovery saves
+    /// reads its trail graph so (``HikeRecorder/downloadsOpened``). A reader
+    /// that can read again is told instead (``downloadsDidOpen``), and never
+    /// waits. A launch that cannot read the index opens nothing, and its
+    /// reader goes on at the bound.
+    func launchOpening(within bound: Duration) async {
+        await launchOpened.wait(atMost: bound)
+    }
+
+    /// Whether the archives have opened since the launch, and who is waiting
+    /// for them to.
+    final class LaunchOpening {
+        private var isOpen: Bool
+        private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+
+        init(isOpen: Bool) {
+            self.isOpen = isOpen
+        }
+
+        /// Lets every waiter go, and every later one at once.
+        func open() {
+            isOpen = true
+            let opened = waiters.values
+            waiters = [:]
+            opened.forEach { $0.resume() }
+        }
+
+        /// Returns once ``open()`` is called, or once `bound` has passed.
+        func wait(atMost bound: Duration) async {
+            guard !isOpen else { return }
+            let id = UUID()
+            await withCheckedContinuation { continuation in
+                waiters[id] = continuation
+                Task { [weak self] in
+                    try? await Task.sleep(for: bound)
+                    self?.waiters.removeValue(forKey: id)?.resume()
+                }
+            }
+        }
+    }
+}

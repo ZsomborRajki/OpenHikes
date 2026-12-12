@@ -38,6 +38,11 @@
 //  every build of it reads the kind and the bytes and nothing else, so a newer
 //  watch's extra key and an older watch's missing one look the same to it.
 //
+//  A trail sent from the phone carries its hike and the time it was read the
+//  same way, for the phone: sending a later read, or taking the hike off, it
+//  cancels the copies of that hike still in its queue. The watch reads only
+//  the bytes.
+//
 //  ## Version checking is the link's job, not the receiver's
 //
 //  The two sides of this link are different binaries that a hiker updates
@@ -75,6 +80,17 @@ public enum WatchMessageKind: String, Codable, Sendable, CaseIterable {
     case recordedWalk = "recordedWalk"
     /// Watch → phone. A button on the watch, for the phone's recorder.
     case recordingCommand = "recordingCommand"
+    /// Phone → watch. A trail the hiker sent from the phone's hike screen,
+    /// asked for by nobody on the watch, to keep there while the library
+    /// lists it as sent — see ``WatchSentTrailShelf``. A ``WatchTrailPackage``
+    /// like an answer, under a kind of its own so the watch never takes one
+    /// for the other: an answer replaces the trail a screen is waiting on, a
+    /// sent trail waits until the hiker opens it.
+    case sentTrail = "sentTrail"
+    /// Watch → phone. "Send me these sent trails again, to keep": the ones
+    /// the library lists as sent and the watch keeps no copy of — see
+    /// ``WatchSentTrailRequest``. Answered as ``sentTrail``.
+    case sentTrailRequest = "sentTrailRequest"
     /// Phone → watch. The trail's geometry, answering a request.
     case trailPackage = "trailPackage"
     /// Watch → phone. "Send me this trail's line."
@@ -116,6 +132,11 @@ public enum WatchLink {
     static let bodyKey = "body"
     /// A recorded walk's session, beside its bytes. See this file's header.
     static let sessionKey = "session"
+    /// A sent trail's hike and when it was read, beside its bytes, for the
+    /// phone to find the copies of one hike still queued without decoding
+    /// each — see ``sentTrailStamp(in:)``.
+    static let hikeKey = "hike"
+    static let readAtKey = "readAt"
 
     /// Reads a versioned payload back out, refusing a format this build does
     /// not know before any field is interpreted.
@@ -200,6 +221,41 @@ public extension WatchLink {
 
     static func trailPackage(from message: [String: Any]) throws(WatchLinkFailure) -> WatchTrailPackage {
         try payload(WatchTrailPackage.self, of: .trailPackage, from: message)
+    }
+
+    /// The one kind whose payload type another kind shares, so its writer
+    /// takes a label: a package sent unasked is not the answer to a request.
+    static func message(sentTrail package: WatchTrailPackage) throws -> [String: Any] {
+        var message = try message(.sentTrail, package)
+        message[hikeKey] = package.hikeID.uuidString
+        message[readAtKey] = package.sentAt.timeIntervalSince1970
+        return message
+    }
+
+    static func sentTrail(from message: [String: Any]) throws(WatchLinkFailure) -> WatchTrailPackage {
+        try payload(WatchTrailPackage.self, of: .sentTrail, from: message)
+    }
+
+    /// Which hike a sent trail is and when it was read, from beside its
+    /// bytes, or `nil` for any other kind. For the phone, which looks through
+    /// its own queue for an earlier copy of the same hike to cancel when it
+    /// sends a later one, or takes the hike off.
+    static func sentTrailStamp(in message: [String: Any]) -> WatchSentTrailStamp? {
+        guard kind(of: message) == .sentTrail,
+              let hikeID = (message[hikeKey] as? String).flatMap(UUID.init(uuidString:)),
+              let readAt = message[readAtKey] as? TimeInterval
+        else { return nil }
+        return WatchSentTrailStamp(hikeID: hikeID, readAt: Date(timeIntervalSince1970: readAt))
+    }
+
+    static func message(_ request: WatchSentTrailRequest) throws -> [String: Any] {
+        try message(.sentTrailRequest, request)
+    }
+
+    static func sentTrailRequest(
+        from message: [String: Any]
+    ) throws(WatchLinkFailure) -> WatchSentTrailRequest {
+        try payload(WatchSentTrailRequest.self, of: .sentTrailRequest, from: message)
     }
 
     static func message(_ walk: WatchRecordedWalk) throws -> [String: Any] {
