@@ -24,8 +24,8 @@ extension TrailJunctionRegionTests {
     /// the finder still searches so far north, and which runs through 27
     /// regions, its ends' two among them, more than the network's budget.
     private static let farNorth = (
-        start: CLLocationCoordinate2D(latitude: 80.0, longitude: 15.000_24),
-        end: CLLocationCoordinate2D(latitude: 80.4, longitude: 15.000_24)
+        start: CLLocationCoordinate2D(latitude: 80.0, longitude: 15.00024),
+        end: CLLocationCoordinate2D(latitude: 80.4, longitude: 15.00024)
     )
 
     private static let farNorthLine = RouteProfile(route: [farNorth.start, farNorth.end].map(RouteCoordinate.init))
@@ -79,7 +79,7 @@ extension TrailJunctionRegionTests {
         return graphs
     }
 
-    @Test("a leg through more regions than the network's budget reads the rest from a download, and its fork is said")
+    @Test("a leg through more regions than the network's budget reads the rest from a download, where its fork is")
     func longLegReadsPastTheNetworkBudgetFromDownloads() async throws {
         let regions = Self.farNorthRegions
         let budget = OverpassTrailGraphProvider.maximumPrefetchRegions
@@ -96,7 +96,7 @@ extension TrailJunctionRegionTests {
         #expect(await provider.downloadedRegions() == Array(regions.dropFirst(budget)))
     }
 
-    @Test("a leg through more regions than the network's budget asks the network for no more, and keeps the fork found past it")
+    @Test("a leg through more regions than the network's budget asks the network for no more, and keeps a fork past it")
     func longLegKeepsTheNetworkBudget() async throws {
         let regions = Self.farNorthRegions
         let budget = OverpassTrailGraphProvider.maximumPrefetchRegions
@@ -119,7 +119,7 @@ extension TrailJunctionRegionTests {
         #expect(found.junctions == earlier)
     }
 
-    @Test("a region a walked leg crosses between points that could not be fetched leaves the line partial, and keeps its fork")
+    @Test("a region crossed between two points that could not be fetched leaves the line partial, and keeps its fork")
     func unreadRegionBetweenPointsIsMissing() async throws {
         let whole = TrailJunctionFinder.junctions(along: Self.line, in: JunctionFixture.fork(inRegion: 0))
         try #require(whole.count == 1, "precondition: the fork is on the line")

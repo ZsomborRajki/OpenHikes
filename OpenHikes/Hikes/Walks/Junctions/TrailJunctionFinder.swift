@@ -173,32 +173,6 @@ nonisolated enum TrailJunctionFinder {
         )
     }
 
-    /// The regions a junction was read from: its node, up to
-    /// ``nodeReachMeters`` off the line, and its ways ``armMeters`` out from
-    /// that. A square far smaller than a region, so its corners name every
-    /// region it overlaps, once each is brought back across the
-    /// antimeridian, past which a provider names no region.
-    private static func ground(
-        of junction: TrailJunction,
-        along profile: RouteProfile,
-        in provider: any TrailGraphProviding
-    ) -> Set<TrailGraphRegion> {
-        guard let center = profile.coordinate(atDistance: junction.distanceMeters) else { return [] }
-        let reach = nodeReachMeters + armMeters
-        let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
-        let longitudeReach = reach / max(
-            RouteGeometry.metersPerDegreeLongitude(atLatitude: center.latitude),
-            minimumLongitudeScale * RouteGeometry.metersPerDegreeLatitude
-        )
-        let corners = [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)].map { north, east in
-            CLLocationCoordinate2D(
-                latitude: center.latitude + north * latitudeReach,
-                longitude: RouteGeometry.normalizedLongitude(center.longitude + east * longitudeReach)
-            )
-        }
-        return Set(corners.compactMap(provider.region(containing:)))
-    }
-
     /// How far along `profile`'s line each junction it passes is: every node
     /// three trails share that the line goes by, whether or not there is
     /// anything to say there. What a stretch pulled onto another path is
@@ -513,5 +487,35 @@ nonisolated enum TrailJunctionFinder {
                 return RouteGeometry.bearing(from: node.coordinate, to: end)
             }
         }
+    }
+}
+
+// MARK: - The ground a junction was read from
+
+nonisolated extension TrailJunctionFinder {
+    /// The regions a junction was read from: its node, up to
+    /// ``nodeReachMeters`` off the line, and its ways ``armMeters`` out from
+    /// that. A square far smaller than a region, so its corners name every
+    /// region it overlaps, once each is brought back across the
+    /// antimeridian, past which a provider names no region.
+    private static func ground(
+        of junction: TrailJunction,
+        along profile: RouteProfile,
+        in provider: any TrailGraphProviding
+    ) -> Set<TrailGraphRegion> {
+        guard let center = profile.coordinate(atDistance: junction.distanceMeters) else { return [] }
+        let reach = nodeReachMeters + armMeters
+        let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
+        let longitudeReach = reach / max(
+            RouteGeometry.metersPerDegreeLongitude(atLatitude: center.latitude),
+            minimumLongitudeScale * RouteGeometry.metersPerDegreeLatitude
+        )
+        let corners = [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)].map { north, east in
+            CLLocationCoordinate2D(
+                latitude: center.latitude + north * latitudeReach,
+                longitude: RouteGeometry.normalizedLongitude(center.longitude + east * longitudeReach)
+            )
+        }
+        return Set(corners.compactMap(provider.region(containing:)))
     }
 }

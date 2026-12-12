@@ -16,7 +16,7 @@
 //
 //  ## The provider spends its own budgets
 //
-//  That is the order a provider spends them in
+//  That is the order a provider spends its budgets in
 //  (``TrailGraphProviding/assembledGraph(covering:)``): the network's on the
 //  first ``TrailGraphProviding/maximumPrefetchRegions`` regions the line
 //  reaches, so a line asks for no more than it did and spends what it asks
