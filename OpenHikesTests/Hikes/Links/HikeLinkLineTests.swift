@@ -111,6 +111,68 @@ struct HikeLinkLineTests {
         #expect(tight.trailRuns.walkedRuns.count == 2)
     }
 
+    /// Points along a meridian at `latitudes`, a pause arriving at each of
+    /// `pausedAt`.
+    private static func route(latitudes: [Double], pausedAt: Set<Int>) -> [RouteCoordinate] {
+        latitudes.indices.map { index in
+            RouteCoordinate(
+                latitude: latitudes[index],
+                longitude: 12,
+                elevation: 500,
+                timestamp: nil,
+                boundary: pausedAt.contains(index) ? .paused : nil
+            )
+        }
+    }
+
+    /// Whether every walked run of `route` reaches a second spot as the
+    /// document writes one: a run from a spot to the same spot draws nothing.
+    private static func everyRunCoversGround(_ route: [RouteCoordinate]) -> Bool {
+        route.trailRuns.walkedRuns.allSatisfy { run in
+            Set(route[run].map { point in
+                [point.latitude, point.longitude].map { Int(($0 * HikeLinkLine.coordinateFactor).rounded()) }
+            }).count > 1
+        }
+    }
+
+    @Test("a run that ends where it began keeps the point farthest from there, so it is drawn out and back")
+    func thinningClosedRun() {
+        // Three runs of three points, the middle one out to point 4 and back
+        // (PR #2004's review): the stride kept the outer runs' middles and
+        // dropped point 4, so the middle run was drawn from a spot to itself.
+        let route = Self.route(
+            latitudes: [47, 47.0001, 47.0002, 47.0005, 47.0007, 47.0005, 47.001, 47.0011, 47.0012],
+            pausedAt: [3, 6]
+        )
+        let thinned = HikeLinkLine.thinned(route, toAtMost: 8)
+        #expect(thinned.contains(route[4]))
+        #expect(thinned.trailRuns.walkedRuns.count == 3)
+        #expect(Self.everyRunCoversGround(thinned))
+
+        // With room for the stride, the turn is kept beside it.
+        let long = Self.route(
+            latitudes: (0..<20).map { 47 + Double($0) * 1e-4 } + [47.003, 47.0035, 47.003]
+                + (0..<20).map { 47.004 + Double($0) * 1e-4 },
+            pausedAt: [20, 23]
+        )
+        let strided = HikeLinkLine.thinned(long, toAtMost: 12)
+        #expect(strided.count == 12)
+        #expect(strided.contains(long[21]))
+        #expect(Self.everyRunCoversGround(strided))
+    }
+
+    @Test("a run that ends where it began costs three points when runs give way, and is kept whole or not at all")
+    func thinningClosedRunGivesWay() {
+        // A short run, a long run out and back, and a short run: the long
+        // one is kept by its ends and its turn, and the first short one gives
+        // way.
+        let route = Self.route(latitudes: [47, 47.0001, 47.0005, 47.002, 47.0005, 47.003, 47.0031], pausedAt: [2, 5])
+        let thinned = HikeLinkLine.thinned(route, toAtMost: 5)
+        #expect(thinned.map(\.latitude) == [0, 2, 3, 4, 6].map { route[$0].latitude })
+        #expect(thinned.trailRuns.walkedRuns == [1..<4])
+        #expect(Self.everyRunCoversGround(thinned))
+    }
+
     @Test("a run that gives way leaves its pause on the next point kept, the line's last point too")
     func thinningRunGivesWay() {
         let route = Self.route(heights: Array(repeating: 500, count: 8), pausedAt: [6])

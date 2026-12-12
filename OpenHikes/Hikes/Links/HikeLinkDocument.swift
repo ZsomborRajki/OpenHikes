@@ -243,7 +243,7 @@ nonisolated extension HikeLinkDocument {
 
     /// The document's bytes, with its line thinned until they fit: points,
     /// heights, seconds and breaks together, every walked run kept a line
-    /// for as long as the budget holds its two ends
+    /// for as long as the budget holds the points that draw it
     /// (``HikeLinkLine/thinned(_:toAtMost:)`` says which points stay). The
     /// figures stay the whole line's.
     ///
