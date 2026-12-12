@@ -110,15 +110,93 @@ nonisolated enum TrailJunctionFinder {
         along profile: RouteProfile,
         from provider: (any TrailGraphProviding)?
     ) async throws -> [TrailJunction] {
-        guard let provider, profile.coordinates.count > 1 else { return [] }
-        let coordinates = corridor(along: profile)
-        let graph = if await provider.hasCompleteCachedGraph(covering: coordinates) {
-            try await provider.cachedGraph(covering: coordinates)
-        } else {
-            try await provider.graph(covering: coordinates)
+        try await find(along: profile, from: provider).junctions
+    }
+
+    /// What ``find(along:from:)`` found.
+    struct Found: Sendable {
+        let junctions: [TrailJunction]
+        /// Whether the graph lacked ground the line crosses, which a later
+        /// read could add: ``AssembledTrailGraph/isPartial``. A junction there
+        /// is missing from ``junctions``, not absent from the trail.
+        let isPartial: Bool
+        /// Whether some of that ground is a region that could not be fetched,
+        /// which the network coming back can fill. A region past the
+        /// network's budget only a download can.
+        let awaitsNetwork: Bool
+    }
+
+    /// ``junctions(along:from:)``, saying whether they were found on the
+    /// whole line's graph, for a caller that keeps what it found and reads
+    /// the line again when the rest could be had (``JunctionGuide``).
+    ///
+    /// - Parameter earlier: what an earlier read of the same line found.
+    ///   Each of those this read does not find again, within
+    ///   ``JunctionAnnouncer/sameJunctionMeters``, is kept where it stands
+    ///   on ground this read could not reach
+    ///   (``AssembledTrailGraph/missingRegions``): its area deleted since, or
+    ///   its copy evicted out of signal, which says nothing about the fork.
+    ///   Where this read reached all of its ground, what it found stands.
+    @concurrent
+    static func find(
+        along profile: RouteProfile,
+        from provider: (any TrailGraphProviding)?,
+        keeping earlier: [TrailJunction] = []
+    ) async throws -> Found {
+        guard let provider, profile.coordinates.count > 1 else {
+            return Found(junctions: [], isPartial: false, awaitsNetwork: false)
         }
-        guard let graph else { return [] }
-        return junctions(along: profile, in: graph)
+        let coordinates = corridor(along: profile)
+        let graph: TrailGraph?
+        var missing: Set<TrailGraphRegion> = []
+        var isPartial = false
+        var awaitsNetwork = false
+        if await provider.hasCompleteCachedGraph(covering: coordinates) {
+            graph = try await provider.cachedGraph(covering: coordinates)
+        } else {
+            let assembled = try await provider.assembledGraph(covering: coordinates)
+            graph = try assembled.graphUnlessNothingCouldBeRead()
+            missing = assembled.missingRegions
+            isPartial = assembled.isPartial
+            awaitsNetwork = assembled.failure != nil
+        }
+        let found = graph.map { junctions(along: profile, in: $0) } ?? []
+        let kept = earlier.filter { junction in
+            !found.contains { abs($0.distanceMeters - junction.distanceMeters) <= JunctionAnnouncer.sameJunctionMeters }
+                && !ground(of: junction, along: profile, in: provider).isDisjoint(with: missing)
+        }
+        let merged = (found + kept).sorted { $0.distanceMeters < $1.distanceMeters }
+        return Found(
+            junctions: Array(merged.prefix(junctionBudget)),
+            isPartial: isPartial,
+            awaitsNetwork: awaitsNetwork
+        )
+    }
+
+    /// The regions a junction was read from: its node, up to
+    /// ``nodeReachMeters`` off the line, and its ways ``armMeters`` out from
+    /// that. A square far smaller than a region, so its corners name every
+    /// region it overlaps, once each is brought back across the
+    /// antimeridian, past which a provider names no region.
+    private static func ground(
+        of junction: TrailJunction,
+        along profile: RouteProfile,
+        in provider: any TrailGraphProviding
+    ) -> Set<TrailGraphRegion> {
+        guard let center = profile.coordinate(atDistance: junction.distanceMeters) else { return [] }
+        let reach = nodeReachMeters + armMeters
+        let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
+        let longitudeReach = reach / max(
+            RouteGeometry.metersPerDegreeLongitude(atLatitude: center.latitude),
+            minimumLongitudeScale * RouteGeometry.metersPerDegreeLatitude
+        )
+        let corners = [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)].map { north, east in
+            CLLocationCoordinate2D(
+                latitude: center.latitude + north * latitudeReach,
+                longitude: RouteGeometry.normalizedLongitude(center.longitude + east * longitudeReach)
+            )
+        }
+        return Set(corners.compactMap(provider.region(containing:)))
     }
 
     /// How far along `profile`'s line each junction it passes is: every node

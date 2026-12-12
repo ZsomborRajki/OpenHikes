@@ -83,27 +83,101 @@ extension HikeRecorder {
     /// open by per-region timeouts. Whatever landed inside the budget is used
     /// and the rest of the route keeps its GPS geometry, which is the same
     /// partial answer this pipeline gives everywhere else.
+    ///
+    /// A region a downloaded area holds is no download: it is read off the
+    /// device first, with or without a connection, and spends neither the
+    /// cap nor the budget, which are left to the regions that need a request
+    /// — see ``downloadedTrailGraph(corridor:provider:)``. A stretch lost in
+    /// a valley the hiker downloaded is the likeliest to be stopped with no
+    /// signal, and with none the network policy refuses every request.
     private func trailGraph(
         covering points: [RecordingPoint]
     ) async -> TrailGraph? {
         guard let trailGraphProvider else { return nil }
         let corridor = TrailGraphCorridor.coordinates(bridging: points)
-        if !corridor.isEmpty {
+        let downloaded = await downloadedTrailGraph(
+            corridor: corridor,
+            provider: trailGraphProvider
+        )
+        if !downloaded.unheld.isEmpty {
             await downloadTrailGraph(
-                corridor: corridor,
+                corridor: downloaded.unheld,
                 provider: trailGraphProvider
             )
         }
+        // A region read out of a download is the download's, never a copy the
+        // provider kept from before it came (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``),
+        // so the cache is asked for the rest alone, and the two merge on
+        // OpenStreetMap's node ids.
+        let covering = points.map(\.coordinate) + corridor
+        let elsewhere = downloaded.regions.isEmpty ? covering : covering.filter { coordinate in
+            trailGraphProvider.region(containing: coordinate)
+                .map { !downloaded.regions.contains($0) } ?? true
+        }
+        var graph: TrailGraph?
         do {
-            return try await trailGraphProvider.cachedGraph(
-                covering: points.map(\.coordinate) + corridor
-            )
+            graph = try await trailGraphProvider.cachedGraph(covering: elsewhere)
         } catch {
             Self.logger.error(
                 "Cached trail graph could not be loaded: \(error.localizedDescription, privacy: .public)"
             )
-            return nil
         }
+        guard !downloaded.graphs.isEmpty else { return graph }
+        let cached = graph.map { [$0] } ?? []
+        return await Self.trailGraphOffMain(merging: cached + downloaded.graphs)
+    }
+
+    /// `graphs` as one graph, the last one's copy where several hold an id
+    /// (``TrailGraph/init(merging:)``), without occupying the main actor:
+    /// there can be ``TrailGraphProviding/maximumAssembledRegions`` of them,
+    /// and Stop's progress is on screen. `@concurrent` as
+    /// ``RecordingPreparation/normalizedPointsOffMain(_:)`` is, so the work
+    /// stays in the caller's task.
+    @concurrent
+    nonisolated private static func trailGraphOffMain(merging graphs: [TrailGraph]) async -> TrailGraph {
+        assertOffMainThread("A recording's trail graph must be merged off the main thread")
+        return TrailGraph(merging: graphs)
+    }
+
+    /// The graph of each region of `corridor` a downloaded area holds, read
+    /// off the device, for the caller to merge once and off the main actor
+    /// (``trailGraphOffMain(merging:)``); which regions those were; and a
+    /// point in each of the others, in the corridor's order, for
+    /// ``downloadTrailGraph(corridor:provider:)`` to ask the network about.
+    ///
+    /// Asks no network policy, because it makes no request
+    /// (``TrailGraphProviding/downloadedGraph(around:)``), and keeps nothing
+    /// in the provider's cache, as a route's regions past the network's
+    /// budget are not kept (``TrailGraphProviding/assembledGraph(covering:)``).
+    /// Bounded as those are, by
+    /// ``TrailGraphProviding/maximumAssembledRegions``, because every region
+    /// read is held in memory at once.
+    private func downloadedTrailGraph(
+        corridor: [CLLocationCoordinate2D],
+        provider: some TrailGraphProviding
+    ) async -> (
+        graphs: [TrailGraph],
+        regions: Set<TrailGraphRegion>,
+        unheld: [CLLocationCoordinate2D]
+    ) {
+        var graphs: [TrailGraph] = []
+        var regions: Set<TrailGraphRegion> = []
+        var unheld: [CLLocationCoordinate2D] = []
+        let firsts = provider.firstCoordinatePerRegion(
+            in: corridor,
+            limit: type(of: provider).maximumAssembledRegions
+        )
+        for coordinate in firsts {
+            guard !Task.isCancelled else { break }
+            guard let region = provider.region(containing: coordinate),
+                  let held = await provider.downloadedGraph(around: coordinate) else {
+                unheld.append(coordinate)
+                continue
+            }
+            graphs.append(held)
+            regions.insert(region)
+        }
+        return (graphs, regions, unheld)
     }
 
     private func downloadTrailGraph(
@@ -161,15 +235,13 @@ extension HikeRecorder {
         )
         if let existing = try existingHike(sessionID: hikeID) {
             guard existing.isRecording else { return existing }
-            let finalized = try finalizeDraft(
+            return try finalizeDraft(
                 existing,
                 session: session,
                 prepared: prepared,
                 customName: customName,
                 suggestedTitle: suggestedTitle
             )
-            exportToHealth(finalized, session: session, prepared: prepared)
-            return finalized
         }
 
         let hike = Hike(
@@ -192,29 +264,30 @@ extension HikeRecorder {
             session: session,
             prepared: prepared
         )
+        let firstWrite = oweHealth(hikeID, session: session, prepared: prepared)
         do {
             try saveModelContext(container.mainContext)
-            exportToHealth(hike, session: session, prepared: prepared)
+            exportToHealth(firstWrite)
             return hike
         } catch {
+            firstWrite?.rollBack(in: container.mainContext)
             discardRecordedWalk(walk)
             container.mainContext.delete(hike)
             throw .save(error.localizedDescription)
         }
     }
 
-    /// Writes the hike to Health, if the hiker asked for that.
+    /// Files the workout the hike owes Health, if the hiker asked for that,
+    /// for the save that keeps the hike to commit with it.
     ///
-    /// **After** the save, and only after a successful one: Health is a second
-    /// store and it must never hold a walk this app does not. Fire-and-forget
-    /// because the hiker is waiting for their hike to appear and a Health
-    /// round trip is not something to make them wait on — and because there is
-    /// nothing to report. A failed write can still leave something in Health,
-    /// and unlike a file written outside SwiftData nothing can sweep for it,
-    /// because Health cannot be read. So its owner is filed first:
-    /// ``HikeWorkoutExport/write(_:with:filingInto:)`` marks the hike before
-    /// Health hears anything, and the hike's deletion takes back whatever the
-    /// write left, by the hike's own identifier.
+    /// **Owed before it is asked for** (#1990), so a write Health could not
+    /// take, or one this process never finished, is made again at the next
+    /// return to the foreground — see *Owed until it lands* in
+    /// `HikeWorkoutExport.swift`. Staged in the hike's own save, never one
+    /// after it: a process ended between the two would leave a saved hike
+    /// owing nothing, which the next launch's recovery does not write
+    /// either. Each caller takes it back with the hike if that save is
+    /// refused (``HikeWorkoutExport/FirstWrite/rollBack(in:)``).
     ///
     /// The ascent and descent come off the accumulator rather than from the
     /// saved line: they are barometrically fused where the device had a
@@ -226,19 +299,19 @@ extension HikeRecorder {
     /// The workout ends when the hiker pressed Stop, and its pauses come off
     /// the saved line — see ``HikeWorkoutPauses`` for why not off the
     /// journal's own pause list.
-    private func exportToHealth(
-        _ hike: Hike,
+    private func oweHealth(
+        _ hikeID: UUID,
         session: TrackJournalSession,
         prepared: PreparedRecording
-    ) {
-        guard let workoutWriter, HikeWorkoutExport.isEnabled(in: defaults) else { return }
+    ) -> HikeWorkoutExport.FirstWrite? {
+        guard workoutWriter != nil, HikeWorkoutExport.isEnabled(in: defaults) else { return nil }
         let endedAt = HikeWorkoutPauses.end(
             stoppedAt: session.metadata.endedAt,
             startedAt: prepared.startedAt,
             route: prepared.route
         )
         let request = HikeWorkoutRequest(
-            hikeID: hike.id,
+            hikeID: hikeID,
             startedAt: prepared.startedAt,
             endedAt: endedAt,
             pauses: HikeWorkoutPauses.pauses(in: prepared.route, from: prepared.startedAt, to: endedAt),
@@ -252,13 +325,34 @@ extension HikeRecorder {
             ),
             route: prepared.route
         )
-        workoutQueue.enqueue(for: hike.id) { [container] in
-            await HikeWorkoutExport.write(request, with: workoutWriter, filingInto: container)
+        return HikeWorkoutExport.FirstWrite(staging: request, in: container.mainContext)
+    }
+
+    /// Writes the hike to Health, once the save that filed what it owes
+    /// Health has landed.
+    ///
+    /// **After** the save, and only after a successful one: Health is a second
+    /// store and it must never hold a walk this app does not. Fire-and-forget
+    /// because the hiker is waiting for their hike to appear and a Health
+    /// round trip is not something to make them wait on — and because there is
+    /// nothing to report. A failed write can still leave something in Health,
+    /// and unlike a file written outside SwiftData nothing can sweep for it,
+    /// because Health cannot be read. So its owner is filed first:
+    /// ``HikeWorkoutExport/write(_:with:filingInto:)`` marks the hike before
+    /// Health hears anything, and the hike's deletion takes back whatever the
+    /// write left, by the hike's own identifier.
+    private func exportToHealth(_ firstWrite: HikeWorkoutExport.FirstWrite?) {
+        guard let firstWrite, let workoutWriter else { return }
+        let request = firstWrite.request
+        let filing = firstWrite.filing
+        workoutQueue.enqueue(for: request.hikeID) { [container] in
+            await HikeWorkoutExport.export(request, owing: filing, with: workoutWriter, filingInto: container)
         }
     }
 
     /// Finishes the draft this recording has been writing into, in the one
-    /// commit that also writes the walk it was.
+    /// commit that also writes the walk it was and the workout it owes
+    /// Health.
     ///
     /// Every field it touches is read back first, because a refused save has
     /// to leave a draft that is still recordable — see the rollback below and
@@ -306,10 +400,13 @@ extension HikeRecorder {
             session: session,
             prepared: prepared
         )
+        let firstWrite = oweHealth(existing.id, session: session, prepared: prepared)
         do {
             try saveModelContext(container.mainContext)
+            exportToHealth(firstWrite)
             return existing
         } catch {
+            firstWrite?.rollBack(in: container.mainContext)
             discardRecordedWalk(walk)
             existing.distanceMeters = previousDistance
             existing.date = previousDate

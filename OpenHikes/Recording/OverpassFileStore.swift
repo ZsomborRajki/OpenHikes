@@ -142,7 +142,7 @@ nonisolated protocol OverpassFileEntry: Codable, Sendable {
 ///   not hidden, so `.skipsHiddenFiles` does not keep it out of a listing,
 ///   and whole but not yet renamed it decodes. Both listings keep only names
 ///   with ``OverpassCache/fileExtension``, which every file here is given and
-///   no staged file is: ``values(near:limit:at:)`` never opens a staged file,
+///   no staged file is: ``values(near:limit:at:where:)`` never opens a staged file,
 ///   so a value being saved is not in its answer twice, and the trim never
 ///   counts one toward the ceiling. A save killed before the rename leaves
 ///   its staged file behind, and the trim deletes that once it is
@@ -250,10 +250,15 @@ nonisolated extension OverpassFileStore {
     /// re-stamps a hit: these are what the hiker is looking at. The files that
     /// were read and rejected for standing in another valley are left alone —
     /// a file this opened and did not offer is not one anybody used.
+    ///
+    /// - Parameter isWanted: Which values may be offered at all, asked before
+    ///   the nearest `limit` are taken, so a value the caller would throw
+    ///   away never takes the place of one it wants.
     func values(
         near area: CommunitySearchArea,
         limit: Int,
-        at coordinate: (Entry.Value) -> CLLocationCoordinate2D
+        at coordinate: (Entry.Value) -> CLLocationCoordinate2D,
+        where isWanted: (Entry.Value) -> Bool = { _ in true }
     ) -> [Entry.Value] {
         guard limit > 0,
               let listed = try? FileManager.default.contentsOfDirectory(
@@ -275,7 +280,8 @@ nonisolated extension OverpassFileStore {
         let within = files.compactMap { url -> (url: URL, value: Entry.Value, distance: Double)? in
             guard let data = try? Data(contentsOf: url),
                   let stored = try? JSONDecoder().decode(Entry.self, from: data),
-                  now.timeIntervalSince(stored.fetchedAt) <= OverpassCache.lifetime
+                  now.timeIntervalSince(stored.fetchedAt) <= OverpassCache.lifetime,
+                  isWanted(stored.value)
             else { return nil }
             let point = coordinate(stored.value)
             guard area.contains(point) else { return nil }

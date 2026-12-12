@@ -288,7 +288,10 @@ final class TrailPointFinder {
         // Filtered here as well as in the request, before the ranking spends
         // any of its forty on a kind that is switched off: the store answers
         // with whatever it kept, under the symbol it was drawn as when it was
-        // kept, and a source is only asked to leave the others out.
+        // kept, and a source is only asked to leave the others out. A refusal's
+        // stand-in is asked for the same kinds, so that none of the places it
+        // reads goes to a kind this then throws away (see
+        // ``TrailPointSourcing/cachedPlaces(near:showing:limit:)``).
         let wanted = { (place: TrailPlace) in place.symbol.map(symbols.contains) ?? true }
         do {
             let found = try await source.places(near: area, showing: symbols).filter(wanted)
@@ -298,7 +301,8 @@ final class TrailPointFinder {
             )
         } catch {
             guard let outage = CuratedTrailOutage(error) else { return .cancelled }
-            let stored = await source.cachedPlaces(near: area, limit: TrailPointQuery.maximumStoredResults)
+            let stored = await source
+                .cachedPlaces(near: area, showing: symbols, limit: TrailPointQuery.maximumStoredResults)
                 .filter(wanted)
             return .refused(
                 outage,

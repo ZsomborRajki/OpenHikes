@@ -52,6 +52,17 @@
 //  ``imminentMeters`` early, the next one's turn would be heard while the
 //  first fork was still in front of them, and taken there.
 //
+//  ## A line read again
+//
+//  The phone may find a line's junctions on a graph that lacked part of it,
+//  and find the rest mid-walk. The announcer then takes the whole list in
+//  place of its own (``replacingJunctions(with:)``) and keeps what it has
+//  heard and said, so the hiker hears nothing twice. A junction is the same
+//  one in both lists by its distance along the line, which both measured
+//  the same way on the same line, to within ``sameJunctionMeters``: a node
+//  read from Overpass, to seven decimal places, and from the squares, to
+//  six, stands a few centimetres apart.
+//
 
 import Foundation
 
@@ -135,6 +146,10 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     /// How far from a junction a hiker has to be, either way, for its cues to
     /// be said again on the next pass.
     public static let rearmMeters: Double = 250
+    /// How far apart along the line two reads of the same line may put one
+    /// junction: see this file's header. Far closer than two junctions a
+    /// hiker could tell apart.
+    public static let sameJunctionMeters: Double = 1
 
     /// The junctions along the line, ordered by distance.
     public let junctions: [TrailJunction]
@@ -153,7 +168,8 @@ public struct JunctionAnnouncer: Sendable, Equatable {
         let direction: RouteTravelDirection
     }
 
-    private enum Stage: Sendable, Equatable {
+    /// In the order they are said.
+    private enum Stage: Sendable, Comparable {
         case ahead
         case imminent
     }
@@ -195,6 +211,33 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     public mutating func forgetPosition() {
         anchorMeters = nil
         reversalRun = 0
+    }
+
+    /// This announcer with `junctions` in place of its own, for the same
+    /// line read again over more of its graph: which way the hiker is going
+    /// and where they were are kept, and so is what has been said about each
+    /// junction `junctions` holds at the same distance, within
+    /// ``sameJunctionMeters``, so no cue is said twice and a turn said still
+    /// holds the next junction back. See this file's header.
+    public func replacingJunctions(with junctions: [TrailJunction]) -> Self {
+        var replaced = Self(junctions: junctions, direction: direction)
+        replaced.anchorMeters = anchorMeters
+        replaced.reversalRun = reversalRun
+        for (key, stage) in spoken {
+            guard let index = replaced.index(ofJunctionAt: self.junctions[key.index].distanceMeters) else { continue }
+            let replacedKey = SpokenKey(index: index, direction: key.direction)
+            replaced.spoken[replacedKey] = max(replaced.spoken[replacedKey] ?? stage, stage)
+        }
+        return replaced
+    }
+
+    /// The junction nearest `distance` along the line, if one is within
+    /// ``sameJunctionMeters`` of it.
+    private func index(ofJunctionAt distance: Double) -> Int? {
+        let offset = { (index: Int) in abs(junctions[index].distanceMeters - distance) }
+        return junctions.indices
+            .filter { offset($0) <= Self.sameJunctionMeters }
+            .min { offset($0) < offset($1) }
     }
 
     private mutating func updateDirection(at distance: Double) {

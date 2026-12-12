@@ -759,6 +759,13 @@ is promoted, and stamps the version at build time: the tags, not
   and `HikePhotoStore.reclaimOrphans(claimedBy:)` sweep from a *complete* claim
   set. A failed fetch sweeps nothing. A downloaded country's owner is an index
   of its own (*The offline countries*).
+- **A hike's Health workout is owed from the save that keeps the hike**
+  (`HikeWorkoutExport`), never from a save after it, and a refused save takes
+  it back with the hike. Stop stages it (`HikeWorkoutExport.FirstWrite`), a
+  walk from the watch files it in its import's save, and
+  `RouteEditWorkout.retryOwed(through:)` writes what is still owed. Only a
+  failure that can pass stays owed (`HikeWorkoutExport.Outcome`), so a new
+  `HikeWorkoutFailure` case is sorted there.
 - **Persisted identifiers are stable:**
   - provider IDs, `SettingsKey` strings, the container and App Group IDs, the
     widget kind, the tile-key shape and the deep-link format
@@ -1126,6 +1133,22 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   (`DownloadedTrailGraphSquares`, `TrailGraphSquareLibrary`), and an area
   already down brings it at the next read of the list. A build already up
   gains it through `Scripts/offline-countries.sh routing`, then `upload`.
+- **An area carries its places** (`OfflineCountryManifest.Role.places`), an
+  eighth file every download takes with no switch, by the owner's decision:
+  the places archive's squares within a place search's reach past the map
+  (`Scripts/lib/offline-countries/Places.swift`), so a place search there is
+  answered with no signal and asks neither the tile server nor Overpass. It
+  is on the day hikes' terms: an empty square is a tile of it, the library
+  reads it before the squares it keeps and the server
+  (`DownloadedPlaceSquares`, `PlaceSquareLibrary`), and an area already down
+  brings it at the next read of the list. A build already up gains it
+  through `Scripts/offline-countries.sh places`, then `upload`.
+- **A square is a download's where its own file holds it**, never where
+  the area's bounds reach: those are the map's, cut with a narrower margin
+  than the day hikes, the heights, the trail graph or the places. What a
+  download holds and when it came are both read from the files that hold
+  the square, never from the bounds
+  (`OfflineCountryArchives.trailGraphSquareArrival(named:)`).
 - **Cut on the server, read in place.** `Scripts/offline-countries.sh` cuts
   each area out of the archives the map draws; its header is the procedure.
   A build is named for the later of its archives' days. Its files go under
@@ -1787,7 +1810,8 @@ square of the `places` archive, named `places1_<row>_<col>`.
 `PlaceSquareGrid` argues the size and has the measurements.
 
 - **The squares first, Overpass second** (`TrailPointSource`, through
-  `PlaceSquareLibrary`), on the trail squares' terms.
+  `PlaceSquareLibrary`), on the trail squares' terms. A downloaded area's
+  squares are read first (*The offline countries*).
 - **The tool keeps the kinds and the tags in lists of its own**
   (`PlaceSquareFile.kinds` and `keptTagKeys`), because it cannot compile
   `TrailPointQuery`. `PlaceSquareFileTests` holds them to the query's kinds
@@ -1816,11 +1840,19 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   (`TrailGraphSquareLibrary.downloadSupersedes(_:readAt:)`), a route's
   regions past the network's budget are read from downloads alone
   (`TrailGraphProviding.maximumAssembledRegions`), and a walk whose
-  junctions are not found yet reads them again when the downloads open
-  (`JunctionGuide.downloadsDidChange()`).
+  junctions are not found yet, or were found on a graph missing a region
+  (`AssembledTrailGraph.isPartial`), reads them again when the downloads
+  open (`JunctionGuide.downloadsDidChange()`), keeping what it has said and
+  what it found on ground the new read could not reach
+  (`TrailJunctionFinder.find(along:from:keeping:)`).
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.
+- **Stop reads a lost stretch's downloaded regions with no signal**: ahead
+  of the network policy, and outside the cap and budget its requests spend
+  (`HikeRecorder+Persistence.swift`). A Stop the launch's recovery saves
+  waits a few seconds for the downloads to open first
+  (`HikeRecorder.downloadsOpened`, `OfflineCountries.launchOpening(within:)`).
 - **The providers keep their regions apart**: the recorder's in
   `TrailGraphTrails`, which builds v1.5-1 to v1.7-1 filled from the public
   database's trails-only squares (`graph1_z10_<x>_<y>`), and the maker's in
@@ -1894,6 +1926,20 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   than none. Everything else goes by `transferUserInfo`, because `sendMessage`
   fails out of range. `WatchLink` is the only encoder, with one function pair
   per `WatchMessageKind`.
+- **A trail sent from the phone's hike screen is kept on the watch while the
+  library lists it as sent** (`WatchSentHikes`, `WatchSentTrailShelf`). The
+  phone's list is the one authority and crosses whole on the library beside
+  the newest hikes; the trail crosses under its own kind, `sentTrail`, so the
+  watch never takes it for the answer a screen is waiting on. A send stays
+  owed on the list until `transferUserInfo` has taken its trail, and a launch
+  sends again what an earlier one owed (`WatchSentHikes.trailsOwed`). The
+  watch asks for each listed trail it keeps no copy of, and for all of them
+  when the junction warnings come on (`WatchSentTrailRequest`), and keeps
+  the latest read it has of one, an answer included. The phone answers only
+  for a trail not being read or queued, and a copy that fails on its way is
+  owed again (`WatchSentTrailCancellations`). A launch whose storage is not
+  durable sends the watch no library and takes no walk from it
+  (`WatchLibraryPublication`, `WatchSessionCoordinator.keep(_:)`).
 - **No transfer leaves before activation completes**, because
   `transferUserInfo` on a session that has not activated is a programmer
   error (`WatchLinkActivation` on the watch, `WatchSessionActivation` on the
