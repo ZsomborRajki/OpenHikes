@@ -117,6 +117,14 @@ final class HikeRecorder: NSObject {
     /// closure the composition root sets, as the reminders'
     /// `hasActiveRecording` is, because the session is built after this.
     @ObservationIgnored var recordingDidSave: ((UUID) -> Void)?
+    /// What a Stop the launch's recovery saves waits for before it reads its
+    /// trail graph: the launch's opening of the downloaded areas, for at
+    /// most ``downloadsOpeningBudget``. The recovery starts as this is built,
+    /// ahead of that opening, and a lost stretch read before it is saved
+    /// straight across ground the hiker downloaded. Set by the composition
+    /// root, as ``recordingDidSave`` is, because the areas are built after
+    /// this; `nil` waits for nothing.
+    @ObservationIgnored var downloadsOpened: (() async -> Void)?
     @ObservationIgnored let journal: TrackJournal?
     @ObservationIgnored let powerMonitor: PowerStateMonitor
     /// The profile the recorder last asked its source for. Kept here rather
@@ -287,6 +295,11 @@ final class HikeRecorder: NSObject {
     /// short enough that a hiker who finished in a valley with no signal
     /// still gets their hike saved promptly.
     nonisolated static let gapGraphDownloadBudget: Duration = .seconds(20)
+    /// How long a Stop the launch's recovery saves waits for the downloaded
+    /// areas to open (``downloadsOpened``): what opening them takes, with
+    /// room, and nothing a hiker who opened the app to find the hike would
+    /// wait long on.
+    nonisolated static let downloadsOpeningBudget: Duration = .seconds(5)
 
     var isActive: Bool {
         switch phase {

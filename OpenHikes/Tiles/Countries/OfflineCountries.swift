@@ -173,6 +173,9 @@ final class OfflineCountries {
     /// same staging path, so ``bringGainedFiles()`` waits for the launch's
     /// own.
     @ObservationIgnored private var isRecovering = false
+    /// The launch's opening of the archives, which a launch with none has
+    /// nothing to wait for: see ``launchOpening(within:)``.
+    @ObservationIgnored private(set) lazy var launchOpened = LaunchOpening(isOpen: archives == nil)
 
     nonisolated static let logger = Logger(subsystem: "OpenHikes", category: "OfflineCountries")
     /// Room left over on the volume after a download, so an area never takes
@@ -682,6 +685,7 @@ extension OfflineCountries {
             archives.replace(with: opened.countries)
             archivesDidChange()
             downloadsDidOpen()
+            launchOpened.open()
         }
     }
 
@@ -747,6 +751,7 @@ extension OfflineCountries {
                 archivesDidChange()
                 downloadsDidOpen()
             }
+            launchOpened.open()
         }
         await resumePending(waiting)
         recovering = []
