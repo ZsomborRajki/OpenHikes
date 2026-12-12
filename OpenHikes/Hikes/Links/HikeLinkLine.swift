@@ -26,27 +26,40 @@
 //  and the reader draws what is left as the line cut at its breaks: a piece
 //  of two points or more as a line, one of a single point as nothing. So the
 //  line is thinned by its pieces (``TrailRuns/pieces``), the walked runs and
-//  the lone fixes between two pauses. Every piece keeps its anchors: its
-//  first and last point, which keeps a point either side of every break and
-//  every run a line, and, for a run that ends where it began as the document
-//  writes a point, its point farthest from there, without which the reader
-//  would draw it from a spot to itself, as nothing (``anchors(of:in:)``). The
-//  stride (`decimatedIndices(count:maxPoints:keeping:)`, the widget's and the
+//  the lone fixes between two pauses. Every piece keeps its anchors
+//  (``anchors(of:in:)``): its first and last point, which keeps a point
+//  either side of every break and every run a line, and, for a run that
+//  turned back, its turn. The stride
+//  (`decimatedIndices(count:maxPoints:keeping:)`, the widget's and the
 //  watch's) spends the rest of the budget on the points between. A stride
 //  over the whole line kept one point of a run shorter than the stride, or
 //  none, and carried its pause onto the next point kept: a walk of short
 //  runs could reach the reader with no walked leg left (#1989).
 //
-//  Where the anchors of every piece come to more than the budget, whole
-//  pieces give way by how far was walked along each, the least first and
-//  equal lengths in route order: a lone fix, which draws nothing, before any
-//  run that covers ground. A run kept is drawn straight between its two
-//  ends, or out to its farthest point and back where it ends where it began,
-//  which is the one run that costs three points. A piece that gave way is
-//  left out, and the pause before it opens the next point kept, so no two
-//  runs are ever joined across the stretch between them. The line's first
-//  and last points stay whatever gives way, because the reader puts its
-//  start and finish there.
+//  A run kept by its ends alone is drawn as the straight line between them,
+//  which for a walk out to a viewpoint and back is a stub of a few metres,
+//  or, where the two ends are one spot as the document writes a point,
+//  nothing at all. So a run whose ends are closer together than half the
+//  way its farthest point is from its start (``turnBackFraction``) has
+//  turned back, and keeps that point as well: it is drawn out and back. A
+//  run that bends without coming back is drawn by its ends.
+//
+//  Where the anchors of every piece come to more than the budget, pieces
+//  are taken by how far was walked along each, the most first and equal
+//  lengths in route order, and each is kept whole if its anchors still fit
+//  and left out if not, so a run too big for what is left leaves it to the
+//  shorter ones after it. A lone fix, which draws nothing, comes after any
+//  run that covers ground. A run that turned back is the one that costs
+//  three points. A piece left out leaves the pause before it on the next
+//  point kept, so no two runs are ever joined across the stretch between
+//  them. The line's first and last points stay whatever is left out,
+//  because the reader puts its start and finish there, so the runs they
+//  belong to cost a point less.
+//
+//  ``HikeLinkDocument`` asks for fewer points until its document fits, and
+//  tries the anchors alone (``anchorCount(of:)``) before any budget below
+//  them, so no run is left out of a document that holds every run's
+//  anchors.
 //
 
 import Foundation
@@ -103,8 +116,8 @@ nonisolated struct HikeLinkLine: Encodable, Equatable, Sendable {
 nonisolated extension HikeLinkLine {
     /// `route` in at most `budget` points, and never fewer than two: the
     /// anchors of every piece and the stride between them, or, where those
-    /// anchors are more than `budget`, the anchors of the longest pieces that
-    /// fit. See this file's header.
+    /// anchors are more than `budget`, the anchors of the longest pieces
+    /// that fit. See this file's header.
     static func thinned(_ route: [RouteCoordinate], toAtMost budget: Int) -> [RouteCoordinate] {
         let maxPoints = max(2, budget)
         guard route.count > maxPoints else { return route }
@@ -119,36 +132,51 @@ nonisolated extension HikeLinkLine {
         return points(of: route, at: kept)
     }
 
-    /// The points that draw `piece` as what it is, in ascending order: its
-    /// first and its last, and, where those two are one spot as the document
-    /// writes a point, the piece's point farthest from there, the first of
-    /// equals, unless every point is that spot. The reader draws a run kept
-    /// by its ends as the straight line between them, so a run that ends
-    /// where it began would be drawn from a spot to itself, which is nothing.
-    private static func anchors(of piece: Range<Int>, in route: [RouteCoordinate]) -> [Int] {
-        let first = piece.lowerBound, last = piece.upperBound - 1
-        guard first < last else { return [first] }
-        let spot = HikeLinkPolyline.position(of: route[first], factor: coordinateFactor)
-        guard last > first + 1, HikeLinkPolyline.position(of: route[last], factor: coordinateFactor) == spot else {
-            return [first, last]
-        }
-        let start = route[first].clCoordinate
-        var turn: Int?
-        var farthest = 0.0
-        for index in (first + 1)..<last {
-            let meters = RouteGeometry.distanceMeters(from: start, to: route[index].clCoordinate)
-            if meters > farthest, HikeLinkPolyline.position(of: route[index], factor: coordinateFactor) != spot {
-                turn = index
-                farthest = meters
-            }
-        }
-        return turn.map { [first, $0, last] } ?? [first, last]
+    /// How many points the anchors of every piece of `route` come to: the
+    /// fewest that keep every walked run, as ``thinned(_:toAtMost:)`` keeps
+    /// them given exactly this many.
+    static func anchorCount(of route: [RouteCoordinate]) -> Int {
+        route.trailRuns.pieces.reduce(0) { $0 + anchors(of: $1, in: route).count }
     }
 
-    /// The line's two ends, and the `anchors` of each of `pieces` by how far
-    /// was walked along it, longest first and equal lengths in route order,
-    /// until the next would take more than `maxPoints`: it and every piece
-    /// after it give way. In ascending order.
+    /// How close together a run's two ends are, as a share of how far its
+    /// farthest point is from its start, for the run to have turned back.
+    /// Half: a walk that came most of the way back is drawn out and back,
+    /// and one that bends on its way somewhere is drawn by its ends. See
+    /// this file's header.
+    static let turnBackFraction = 0.5
+
+    /// The points that draw `piece` as what it is, in ascending order: its
+    /// first and its last, and, for a run that turned back, its turn. The
+    /// turn is the point farthest from the first, the first of equals,
+    /// among those the document writes elsewhere; the run turned back where
+    /// its two ends are one spot as the document writes a point, or closer
+    /// together than ``turnBackFraction`` of the way to the turn.
+    static func anchors(of piece: Range<Int>, in route: [RouteCoordinate]) -> [Int] {
+        let first = piece.lowerBound, last = piece.upperBound - 1
+        guard first < last else { return [first] }
+        guard last > first + 1 else { return [first, last] }
+        let spot = HikeLinkPolyline.position(of: route[first], factor: coordinateFactor)
+        let start = route[first].clCoordinate
+        var turn: Int?
+        var reach = 0.0
+        for index in (first + 1)..<last {
+            let meters = RouteGeometry.distanceMeters(from: start, to: route[index].clCoordinate)
+            if meters > reach, HikeLinkPolyline.position(of: route[index], factor: coordinateFactor) != spot {
+                turn = index
+                reach = meters
+            }
+        }
+        guard let turn else { return [first, last] }
+        let chord = RouteGeometry.distanceMeters(from: start, to: route[last].clCoordinate)
+        let endsAsOne = HikeLinkPolyline.position(of: route[last], factor: coordinateFactor) == spot
+        return endsAsOne || chord < reach * turnBackFraction ? [first, turn, last] : [first, last]
+    }
+
+    /// The line's two ends, and the `anchors` of each of `pieces` taken by
+    /// how far was walked along it, longest first and equal lengths in route
+    /// order: each piece whose anchors still fit within `maxPoints`, and
+    /// none of one whose anchors do not. In ascending order.
     private static func anchorsOfLongest(
         _ pieces: [Range<Int>],
         anchors: [[Int]],
@@ -173,7 +201,7 @@ nonisolated extension HikeLinkLine {
             // A piece's anchors are distinct points, so each one not yet
             // kept adds one.
             let added = anchors[piece].count { !isKept[$0] }
-            guard keptCount + added <= maxPoints else { break }
+            guard keptCount + added <= maxPoints else { continue }
             for index in anchors[piece] { isKept[index] = true }
             keptCount += added
         }
