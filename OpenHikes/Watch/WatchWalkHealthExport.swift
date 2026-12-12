@@ -20,6 +20,12 @@
 //  import writes nothing, for the rule `HikeRecorder` keeps: Health must never
 //  hold a walk this app does not.
 //
+//  So a write Health could not take is never made again by an arrival, and
+//  the receipt has gone by then, as it should: it is for the save, not for
+//  Health. The walk's line is owed from the save that keeps it instead, and
+//  made again at the next return to the foreground (#1990) — see *Owed until
+//  it lands* in `HikeWorkoutExport.swift`.
+//
 //  ## Whose figures
 //
 //  The saved hike's distance and line, for the reason ``WatchWalkImport``
@@ -60,14 +66,25 @@ struct WatchWalkHealthExport {
     /// ended hours before the phone heard of it is usually not.
     let weatherState: () -> WeatherBadgeState
 
+    /// Whether the hiker asked for walks in Health, read at each arrival:
+    /// what the import is told, so the walk's line is owed from the save
+    /// that keeps it — see ``WatchWalkImport/store(_:in:owingHealth:ledger:save:)``.
+    var isAsked: Bool { HikeWorkoutExport.isEnabled(in: defaults) }
+
     /// Writes the walk to Health if this arrival saved it and the hiker asked
-    /// for that; otherwise does nothing.
+    /// for that; otherwise does nothing. A write Health could not take stays
+    /// owed, and is made again at the next return to the foreground — see
+    /// *Owed until it lands* in `HikeWorkoutExport.swift`.
     func export(_ walk: WatchRecordedWalk, after outcome: WatchWalkImportOutcome) async {
-        guard case .imported(let saved) = outcome,
-              HikeWorkoutExport.isEnabled(in: defaults) else { return }
+        guard case .imported(let saved) = outcome, isAsked else { return }
         let request = request(for: walk, savedAs: saved)
         await queue.enqueue(for: saved.hikeID) { [writer, container] in
-            await HikeWorkoutExport.write(request, with: writer, filingInto: container)
+            await HikeWorkoutExport.export(
+                request,
+                owing: saved.owedWorkoutFiling,
+                with: writer,
+                filingInto: container
+            )
         }.value
     }
 

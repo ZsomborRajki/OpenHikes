@@ -328,7 +328,8 @@ struct HikeHealthExportTests {
             savesToHealth: Switch,
             startedAt: Date,
             weather: WeatherBadgeState,
-            pausedSeconds: TimeInterval
+            pausedSeconds: TimeInterval,
+            saveModelContext: @escaping (ModelContext) throws -> Void = { try $0.save() }
         ) throws {
             self.startedAt = startedAt
             self.pausedSeconds = pausedSeconds
@@ -345,6 +346,7 @@ struct HikeHealthExportTests {
             writer = stub
             recorder = HikeRecorder(
                 container: container,
+                saveModelContext: saveModelContext,
                 source: StubRecordingLocationSource(),
                 defaults: defaults,
                 powerMonitor: PowerStateMonitor(

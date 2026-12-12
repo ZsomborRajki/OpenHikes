@@ -761,6 +761,13 @@ is promoted, and stamps the version at build time: the tags, not
   and `HikePhotoStore.reclaimOrphans(claimedBy:)` sweep from a *complete* claim
   set. A failed fetch sweeps nothing. A downloaded country's owner is an index
   of its own (*The offline countries*).
+- **A hike's Health workout is owed from the save that keeps the hike**
+  (`HikeWorkoutExport`), never from a save after it, and a refused save takes
+  it back with the hike. Stop stages it (`HikeWorkoutExport.FirstWrite`), a
+  walk from the watch files it in its import's save, and
+  `RouteEditWorkout.retryOwed(through:)` writes what is still owed. Only a
+  failure that can pass stays owed (`HikeWorkoutExport.Outcome`), so a new
+  `HikeWorkoutFailure` case is sorted there.
 - **Persisted identifiers are stable:**
   - provider IDs, `SettingsKey` strings, the container and App Group IDs, the
     widget kind, the tile-key shape and the deep-link format
@@ -1835,8 +1842,11 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   (`TrailGraphSquareLibrary.downloadSupersedes(_:readOver:)`), a route's
   regions past the network's budget are read from downloads alone
   (`TrailGraphProviding.maximumAssembledRegions`), and a walk whose
-  junctions are not found yet reads them again when the downloads open
-  (`JunctionGuide.downloadsDidChange()`).
+  junctions are not found yet, or were found on a graph missing a region
+  (`AssembledTrailGraph.isPartial`), reads them again when the downloads
+  open (`JunctionGuide.downloadsDidChange()`), keeping what it has said and
+  what it found on ground the new read could not reach
+  (`TrailJunctionFinder.find(along:from:keeping:)`).
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.
