@@ -122,13 +122,27 @@ extension HikeRecorder {
                 "Cached trail graph could not be loaded: \(error.localizedDescription, privacy: .public)"
             )
         }
-        guard let read = downloaded.graph else { return graph }
-        return graph?.merging(read) ?? read
+        guard !downloaded.graphs.isEmpty else { return graph }
+        let cached = graph.map { [$0] } ?? []
+        return await Self.trailGraphOffMain(merging: cached + downloaded.graphs)
     }
 
-    /// Every region of `corridor` a downloaded area holds, read off the
-    /// device and merged, which regions those were, and a point in each of
-    /// the others, in the corridor's order, for
+    /// `graphs` as one graph, the last one's copy where several hold an id
+    /// (``TrailGraph/init(merging:)``), without occupying the main actor:
+    /// there can be ``TrailGraphProviding/maximumAssembledRegions`` of them,
+    /// and Stop's progress is on screen. `@concurrent` as
+    /// ``RecordingPreparation/normalizedPointsOffMain(_:)`` is, so the work
+    /// stays in the caller's task.
+    @concurrent
+    nonisolated private static func trailGraphOffMain(merging graphs: [TrailGraph]) async -> TrailGraph {
+        assertOffMainThread("A recording's trail graph must be merged off the main thread")
+        return TrailGraph(merging: graphs)
+    }
+
+    /// The graph of each region of `corridor` a downloaded area holds, read
+    /// off the device, for the caller to merge once and off the main actor
+    /// (``trailGraphOffMain(merging:)``); which regions those were; and a
+    /// point in each of the others, in the corridor's order, for
     /// ``downloadTrailGraph(corridor:provider:)`` to ask the network about.
     ///
     /// Asks no network policy, because it makes no request
@@ -142,11 +156,11 @@ extension HikeRecorder {
         corridor: [CLLocationCoordinate2D],
         provider: some TrailGraphProviding
     ) async -> (
-        graph: TrailGraph?,
+        graphs: [TrailGraph],
         regions: Set<TrailGraphRegion>,
         unheld: [CLLocationCoordinate2D]
     ) {
-        var graph: TrailGraph?
+        var graphs: [TrailGraph] = []
         var regions: Set<TrailGraphRegion> = []
         var unheld: [CLLocationCoordinate2D] = []
         let firsts = provider.firstCoordinatePerRegion(
@@ -160,10 +174,10 @@ extension HikeRecorder {
                 unheld.append(coordinate)
                 continue
             }
-            graph = graph?.merging(held) ?? held
+            graphs.append(held)
             regions.insert(region)
         }
-        return (graph, regions, unheld)
+        return (graphs, regions, unheld)
     }
 
     private func downloadTrailGraph(
