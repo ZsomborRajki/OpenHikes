@@ -1835,7 +1835,9 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   (`TrailGraphProviding.maximumAssembledRegions`), and a walk whose
   junctions are not found yet, or were found on a graph missing a region
   (`AssembledTrailGraph.isPartial`), reads them again when the downloads
-  open (`JunctionGuide.downloadsDidChange()`), keeping what it has said.
+  open (`JunctionGuide.downloadsDidChange()`), keeping what it has said and
+  what it found on ground the new read could not reach
+  (`TrailJunctionFinder.find(along:from:keeping:)`).
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.

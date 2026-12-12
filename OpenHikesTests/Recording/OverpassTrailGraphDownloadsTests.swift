@@ -177,6 +177,7 @@ struct OverpassTrailGraphDownloadsTests {
 
         #expect(assembled.failure == nil)
         #expect(!assembled.isPartial)
+        #expect(assembled.missingRegions.isEmpty)
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Far Route"])
         #expect(database.requests.isEmpty)
         #expect(overpass.requests == 0)
@@ -205,6 +206,8 @@ struct OverpassTrailGraphDownloadsTests {
 
         #expect(assembled.failure == nil, "nothing was asked for the last region")
         #expect(assembled.isPartial)
+        let lastRegion = try #require(regions.last)
+        #expect(assembled.missingRegions == [lastRegion])
         #expect(assembled.graph != nil, "the regions a download holds are read")
         #expect(overpass.requests == 0)
     }

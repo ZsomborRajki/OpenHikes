@@ -114,8 +114,8 @@ nonisolated extension TrailGraphProviding {
     }
 
     /// What ``graph(covering:)`` assembles, with the first region that could
-    /// not be fetched kept beside it rather than dropped, and whether a
-    /// region is missing from it (``AssembledTrailGraph/isPartial``).
+    /// not be fetched kept beside it rather than dropped, and the regions
+    /// missing from it (``AssembledTrailGraph/missingRegions``).
     ///
     /// For the trail maker, which answers a leg the graph cannot join with
     /// *no mapped path here* and keeps that answer: drawn from a graph with a
@@ -127,6 +127,7 @@ nonisolated extension TrailGraphProviding {
         covering coordinates: [CLLocationCoordinate2D]
     ) async throws -> AssembledTrailGraph {
         var firstFailure: (any Error)?
+        var missingRegions: Set<TrailGraphRegion> = []
         let regions = firstCoordinatePerRegion(
             in: coordinates,
             limit: Self.maximumAssembledRegions
@@ -136,23 +137,23 @@ nonisolated extension TrailGraphProviding {
                 try await prefetch(around: coordinate)
             } catch {
                 firstFailure = firstFailure ?? error
+                if let missing = region(containing: coordinate) { missingRegions.insert(missing) }
             }
         }
 
         var graph = try await cachedGraph(covering: coordinates)
-        var skippedRegion = false
         // Past the network's budget, a region a download holds is read off
         // the device and merged here rather than kept, so a long route does
         // not push the regions kept for a recording out of the cache.
         for coordinate in regions.dropFirst(Self.maximumPrefetchRegions) {
             try Task.checkCancellation()
             guard let downloaded = await downloadedGraph(around: coordinate) else {
-                skippedRegion = true
+                if let missing = region(containing: coordinate) { missingRegions.insert(missing) }
                 continue
             }
             graph = graph?.merging(downloaded) ?? downloaded
         }
-        return AssembledTrailGraph(graph: graph, failure: firstFailure, skippedRegion: skippedRegion)
+        return AssembledTrailGraph(graph: graph, failure: firstFailure, missingRegions: missingRegions)
     }
 
     /// The first coordinate in each distinct region `coordinates` fall in, in
@@ -190,17 +191,18 @@ nonisolated struct AssembledTrailGraph: Sendable {
     /// Beside a graph, it means the graph may lack that region, or hold only
     /// an expired copy of it: what it shows of that ground was not checked.
     let failure: (any Error)?
-    /// Whether a region past ``TrailGraphProviding/maximumPrefetchRegions``,
-    /// which only a download is read for, is held by none and so is not in
-    /// the graph. Not a failure: nothing was asked.
-    let skippedRegion: Bool
+    /// The regions the route crosses that this assembly could not read
+    /// afresh, and a later read could: each one whose fetch failed, which
+    /// the graph lacks or holds only an expired copy of, and each one past
+    /// ``TrailGraphProviding/maximumPrefetchRegions``, which only a download
+    /// is read for, that none holds — not a failure, since nothing was asked.
+    /// Past ``TrailGraphProviding/maximumAssembledRegions`` nothing is read,
+    /// ever, so none of those is named.
+    let missingRegions: Set<TrailGraphRegion>
 
     /// Whether the graph may lack ground the route crosses that a later read
-    /// could add: a region that could not be fetched, or one past the
-    /// network's budget that no download holds yet. Past
-    /// ``TrailGraphProviding/maximumAssembledRegions`` nothing is read, ever,
-    /// so that is not counted.
-    var isPartial: Bool { failure != nil || skippedRegion }
+    /// could add: ``missingRegions``.
+    var isPartial: Bool { failure != nil || !missingRegions.isEmpty }
 
     /// The graph as ``TrailGraphProviding/graph(covering:)`` hands it on:
     /// whatever could be assembled, and the first failure thrown only when

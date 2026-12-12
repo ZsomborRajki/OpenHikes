@@ -33,8 +33,10 @@
 //  or out of signal — is partly owed. The junctions it holds are said, and
 //  the line is read again on the same two occasions until a read covers it
 //  all, keeping what has been said on the walk
-//  (``JunctionAnnouncer/replacingJunctions(with:)``). A line read whole is
-//  not read again, junctions or none.
+//  (``JunctionAnnouncer/replacingJunctions(with:)``), and each junction
+//  found before on ground the new read could not reach, an area deleted or
+//  a copy evicted since (``TrailJunctionFinder/find(along:from:keeping:)``).
+//  A line read whole is not read again, junctions or none.
 //
 //  A hiker more than ``parkOffRouteMeters`` from the line has left it: driven
 //  home, most often, with the walk still following, since in a pocket on
@@ -246,10 +248,11 @@ final class JunctionGuide {
     /// Reads the walk's line and finds its junctions, off the main actor.
     private func prepare(hikeID: UUID) {
         guided?.isOwed = false
+        let earlier = guided?.announcer?.junctions ?? []
         guided?.preparation = Task { [weak self, walk, graph] in
             var read: (line: RouteProfile, found: TrailJunctionFinder.Found)?
             if let line = await walk.lineForJunctions(),
-               let found = try? await TrailJunctionFinder.find(along: line, from: graph) {
+               let found = try? await TrailJunctionFinder.find(along: line, from: graph, keeping: earlier) {
                 read = (line, found)
             }
             guard !Task.isCancelled, let self, guided?.hikeID == hikeID else { return }
@@ -268,8 +271,8 @@ final class JunctionGuide {
 
     /// The walk's line and junctions, found: from here on its fixes are
     /// matched and its junctions announced, if it has any. Found again over
-    /// more of the graph, they replace those found before, and what has been
-    /// said stays said.
+    /// more of the graph, they replace those found before, less those kept
+    /// where the new read could not reach, and what has been said stays said.
     private func prepared(_ line: RouteProfile, found: TrailJunctionFinder.Found) {
         let before = guided?.announcer
         guided?.profile = line
