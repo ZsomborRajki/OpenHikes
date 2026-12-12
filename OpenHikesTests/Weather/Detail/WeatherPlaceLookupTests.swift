@@ -42,6 +42,32 @@ private final class BorderPlaceNames: WeatherPlaceNaming {
     }
 }
 
+/// Answers only when the test lets it, as a geocoder still out on the network
+/// does, and answers nothing to a lookup cancelled meanwhile, as
+/// ``WeatherPlaceNaming`` says a cancelled request does.
+@MainActor
+private final class HeldPlaceNames: WeatherPlaceNaming {
+    private let answer: WeatherPlaceDescription
+    private var held: [CheckedContinuation<Void, Never>] = []
+    private(set) var asked: [CLLocationCoordinate2D] = []
+
+    init(_ answer: WeatherPlaceDescription) {
+        self.answer = answer
+    }
+
+    func place(at coordinate: CLLocationCoordinate2D) async -> WeatherPlaceDescription? {
+        asked.append(coordinate)
+        await withCheckedContinuation { held.append($0) }
+        return Task.isCancelled ? nil : answer
+    }
+
+    func answerAll() {
+        let waiting = held
+        held = []
+        waiting.forEach { $0.resume() }
+    }
+}
+
 /// The lookup the sheet applies, and nothing else of the sheet.
 private struct LookupProbe: View {
     let weather: WeatherManager
@@ -285,5 +311,47 @@ extension WeatherPlaceLookupTests {
         manager.applyUITestSnapshot(reading(capturedAt: .now), subject: .me(Self.coloradoCity))
 
         #expect(manager.placeQuestion == nil)
+    }
+}
+
+// MARK: - One question at a time
+
+extension WeatherPlaceLookupTests {
+    /// The sheet opens on a trail whose first reading is on its way, and asks
+    /// the geocoder about the trail for its title. WeatherKit answers first,
+    /// for the same spot, which moves the key while the geocode is still out:
+    /// the lookup is cancelled and started again, as `.task(id:)` does. The
+    /// second lookup waits for the first one's answer, rather than cancelling
+    /// it and sending the same question again with the title waiting on it.
+    ///
+    /// Driven by hand rather than through a hosted sheet, because nothing a
+    /// hosted sheet shows says when the restarted lookup has reached the
+    /// geocode, and an answer let through before that would pass without the
+    /// fix. `Task.immediate`, iOS 26's, runs each lookup that far before
+    /// handing back; the lookup it drives is the same code on every release.
+    /// Watched failing with the geocode asked of the caller again, and with
+    /// the join kept but the geocode run in the caller's own task, cancelled
+    /// with it.
+    @available(iOS 26.0, *)
+    @Test("a reading landing for the place being asked about joins the lookup")
+    func aReadingLandingMidLookupJoinsIt() async {
+        let names = HeldPlaceNames(Self.town("Colorado City", zone: "America/Phoenix"))
+        let manager = WeatherManager(placeNames: names, widgetPublisher: .inert)
+        manager.focus(on: arizona, willRequest: true)
+        let opened = manager.placeQuestion
+        let opening = Task.immediate { @MainActor in await manager.resolvePlace() }
+        await settleDelegateHop(until: "the geocoder was asked about the trail") { names.asked.count == 1 }
+
+        manager.applyUITestSnapshot(reading(capturedAt: .now), subject: arizona)
+        #expect(manager.placeQuestion != opened, "precondition: the key moved, so the sheet restarts its lookup")
+        opening.cancel()
+        let restarted = Task.immediate { @MainActor in await manager.resolvePlace() }
+        names.answerAll()
+        await opening.value
+        await restarted.value
+
+        #expect(names.asked.count == 1, "one geocode for one place")
+        #expect(manager.cityName == "Colorado City")
+        #expect(manager.forecastTimeZone?.identifier == "America/Phoenix")
     }
 }
