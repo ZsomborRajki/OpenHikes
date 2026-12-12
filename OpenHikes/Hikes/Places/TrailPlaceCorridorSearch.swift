@@ -33,7 +33,7 @@
 //  source's own ``OverpassConversation`` paces them.
 //
 //  A stretch that is refused is answered from what this device already keeps
-//  (``TrailPointSourcing/cachedPlaces(near:limit:)``), and the refusal is
+//  (``TrailPointSourcing/cachedPlaces(near:showing:limit:)``), and the refusal is
 //  reported alongside whatever was found — the maker's rule that a refusal
 //  never throws away what did arrive.
 //
@@ -242,7 +242,11 @@ nonisolated enum TrailPlaceCorridorSearch {
             } catch {
                 guard let refusal = CuratedTrailOutage(error) else { throw CancellationError() }
                 outage = outage ?? refusal
-                found += await source.cachedPlaces(near: area, limit: TrailPointQuery.maximumStoredResults)
+                found += await source.cachedPlaces(
+                    near: area,
+                    showing: symbols,
+                    limit: TrailPointQuery.maximumStoredResults
+                )
             }
         }
         let wanted = found.filter { place in place.symbol.map(symbols.contains) ?? true }

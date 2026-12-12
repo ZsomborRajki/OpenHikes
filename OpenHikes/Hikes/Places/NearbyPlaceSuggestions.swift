@@ -14,7 +14,7 @@
 //  ## The device's store first, then the network, and neither may block
 //
 //  A hiker is usually somewhere the signal is poor. So what this device
-//  already keeps near here — ``TrailPointSourcing/cachedPlaces(near:limit:)``,
+//  already keeps near here — ``TrailPointSourcing/cachedPlaces(near:showing:limit:)``,
 //  filled by every earlier search — is offered at once, and a live answer
 //  replaces it if one arrives. A refused or slow search leaves *add my own*
 //  exactly as usable as it was; a place added then can be matched later from
@@ -105,7 +105,11 @@ final class NearbyPlaceFinder {
         let longitude = coordinate.longitude
         let search = Task { [weak self] in
             let here = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            let stored = await source.cachedPlaces(near: area, limit: TrailPointQuery.maximumStoredResults)
+            let stored = await source.cachedPlaces(
+                near: area,
+                showing: Set(TrailPlaceSymbol.allCases),
+                limit: TrailPointQuery.maximumStoredResults
+            )
             guard let self, !Task.isCancelled else { return }
             suggestions = NearbyPlaceSuggestions.suggestions(from: stored, around: here, excluding: held)
             do {
