@@ -137,14 +137,15 @@ struct WalkSummaryView: View {
     /// The place-card title row the hike detail opens with.
     private var header: some View {
         PlaceCardHeader {
-            if let hike {
-                HikeHeaderSymbol(hike: hike)
-            }
-        } title: {
             Text(hike?.displayTitle ?? String(localized: "Hike"))
                 .accessibilityAddTraits(.isHeader)
         } subtitle: {
-            Text(walk.startedAt.formatted(date: .complete, time: .shortened))
+            let started = walk.startedAt.formatted(date: .complete, time: .shortened)
+            if let hike {
+                HikeHeaderSubtitle(hike: hike, text: started)
+            } else {
+                Text(started)
+            }
         }
     }
 

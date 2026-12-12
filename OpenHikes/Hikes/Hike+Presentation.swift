@@ -44,7 +44,7 @@ extension Hike {
     }
 
     /// Tint forced fully opaque — used everywhere except the map line (graph,
-    /// list-row circle, header icon, highlight dot), so transparency reads only
+    /// list-row tile, header dot, highlight dot), so transparency reads only
     /// on the route itself.
     var tintOpaque: Color { tint.opaque }
 }

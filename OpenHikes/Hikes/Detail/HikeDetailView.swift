@@ -556,10 +556,14 @@ private extension HikeDetailView {
 
     // MARK: Header
 
-    /// The place-card title row: the hike's mark, its name, and its day —
-    /// with the hours it ran between, once the line has been read and has a
-    /// clock (``HikeDetailFigures/walkedText``). They were the *Start* and
+    /// The place-card title row: the hike's name, and under it the hike's
+    /// colour, what kind of line it is and its day — with the hours it ran
+    /// between, once the line has been read and has a clock
+    /// (``HikeDetailFigures/subtitle(_:onDay:)``). They were the *Start* and
     /// *End* rows that closed the statistics.
+    ///
+    /// No mark beside the name, as a Maps place card has none: it was the
+    /// hiking figure every hike had, and took a line of a long name's width.
     ///
     /// The title is a view of its own, and must stay one: this is built inside
     /// the card's `ScrollViewReader`, and the rename field's binding made here
@@ -567,11 +571,9 @@ private extension HikeDetailView {
     /// ``HikeTitleEditor``.
     private var header: some View {
         PlaceCardHeader {
-            HikeHeaderSymbol(hike: hike)
-        } title: {
             HikeTitleEditor(hike: hike, interaction: interaction)
         } subtitle: {
-            Text(figures?.walkedText ?? hike.date.formatted(date: .abbreviated, time: .omitted))
+            HikeHeaderSubtitle(hike: hike, text: HikeDetailFigures.subtitle(figures, onDay: hike.date))
         }
     }
 

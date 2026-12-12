@@ -19,7 +19,7 @@ import Testing
 
 @Suite("Hike detail figures")
 struct HikeDetailFiguresTests {
-    private static let start = Date(timeIntervalSince1970: 1_757_000_000)
+    static let start = Date(timeIntervalSince1970: 1_757_000_000)
     private static let distanceMeters = 8000.0
 
     /// A fix an hour and two kilometres apart, up and over: a clock to divide
