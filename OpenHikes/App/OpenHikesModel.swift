@@ -211,7 +211,7 @@ final class OpenHikesModel {
     /// preview's; see ``HikingRouteSquares/forThisLaunch()``.
     let hikingRouteSquares: HikingRouteSquares?
     /// The link to a paired Apple Watch, or `nil` for a launch that must not
-    /// open one — see ``makeWatchLink(container:recorder:defaults:)``.
+    /// open one — see ``makeWatchLink(container:recorder:defaults:storageIsDurable:)``.
     ///
     /// Held here rather than built where it is used because it is long-lived
     /// and has exactly one instance: `WCSession.default` is a singleton, its
@@ -271,9 +271,7 @@ final class OpenHikesModel {
         junctionGuide = JunctionGuide.forThisLaunch(walk: session, graph: trailGraphProvider, defaults: defaults)
         // And the recorder says when a draft stops being one, so the hiker
         // standing at the end of a recording is not walking it again.
-        hikeRecorder.recordingDidSave = { [weak session] hikeID in
-            session?.recordingDidSave(hikeID: hikeID)
-        }
+        hikeRecorder.recordingDidSave = { [weak session] in session?.recordingDidSave(hikeID: $0) }
         // And the session says when a walk starts, which the retry of a
         // *Record Instead* whose start failed must not reach over — see
         // ``HikeRecorder/unclaimedSeed``.

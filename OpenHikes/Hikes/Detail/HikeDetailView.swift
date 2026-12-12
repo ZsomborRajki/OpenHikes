@@ -78,7 +78,7 @@ struct HikeDetailView: View {
     var hikeLinks: HikeLinkSharing?
     /// Where *Send to Apple Watch* sends this hike's trail, or `nil` for a
     /// launch with no watch link — see
-    /// ``OpenHikesModel/makeWatchLink(container:recorder:defaults:)``. A
+    /// ``OpenHikesModel/makeWatchLink(container:recorder:defaults:storageIsDurable:)``. A
     /// dependency for the reason ``communityTransport`` is one.
     var watchLink: WatchSessionCoordinator?
     /// Pushes the full-space viewer for a tapped thumbnail.

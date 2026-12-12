@@ -43,7 +43,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// ``OpenHikesModel/makeHikeLinkPublisher()``.
     let hikeLinks: HikeLinkSharing?
     /// The watch link, or `nil` for a launch with none — every hosted suite
-    /// and UI run, see ``OpenHikesModel/makeWatchLink(container:recorder:defaults:)``.
+    /// and UI run, see ``OpenHikesModel/makeWatchLink(container:recorder:defaults:storageIsDurable:)``.
     /// *Send to Apple Watch* is offered only while it has a watch with
     /// OpenHikes on it.
     let watch: WatchSessionCoordinator?

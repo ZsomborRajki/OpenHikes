@@ -210,7 +210,7 @@ extension OpenHikesModel {
     /// by a feed, so neither wants a background context of its own.
     ///
     /// Unguarded by ``AppLaunchEnvironment/isRunningTests``, unlike
-    /// ``makeWatchLink(container:recorder:defaults:)``. A hosted suite gets
+    /// ``makeWatchLink(container:recorder:defaults:storageIsDurable:)``. A hosted suite gets
     /// whatever container the host built, which for a test launch is
     /// in-memory, so there is nothing here that could reach the developer's
     /// own disk — and UI automation needs the maker to work for the same
