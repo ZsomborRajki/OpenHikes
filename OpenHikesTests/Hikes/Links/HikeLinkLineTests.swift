@@ -135,8 +135,8 @@ struct HikeLinkLineTests {
         }
     }
 
-    @Test("a run that ends where it began keeps the point farthest from there, so it is drawn out and back")
-    func thinningClosedRun() {
+    @Test("a run that turns back keeps the point farthest from its start, so it is drawn out and back")
+    func thinningRunTurningBack() {
         // Three runs of three points, the middle one out to point 4 and back
         // (PR #2004's review): the stride kept the outer runs' middles and
         // dropped point 4, so the middle run was drawn from a spot to itself.
@@ -148,6 +148,14 @@ struct HikeLinkLineTests {
         #expect(thinned.contains(route[4]))
         #expect(thinned.trailRuns.walkedRuns.count == 3)
         #expect(Self.everyRunCoversGround(thinned))
+
+        // A fix back is never on the very spot it left: 222 m out and back
+        // to 3 m from the start, drawn by its ends alone, was a 3 m line.
+        let nearly = Self.route(
+            latitudes: [47, 47.0001, 47.0002, 47.0005, 47.0025, 47.000527, 47.001, 47.0011, 47.0012],
+            pausedAt: [3, 6]
+        )
+        #expect(HikeLinkLine.thinned(nearly, toAtMost: 8).contains(nearly[4]))
 
         // With room for the stride, the turn is kept beside it.
         let long = Self.route(
@@ -161,8 +169,8 @@ struct HikeLinkLineTests {
         #expect(Self.everyRunCoversGround(strided))
     }
 
-    @Test("a run that ends where it began costs three points when runs give way, and is kept whole or not at all")
-    func thinningClosedRunGivesWay() {
+    @Test("a run that turns back costs three points when runs give way, and is kept whole or not at all")
+    func thinningTurningRunGivesWay() {
         // A short run, a long run out and back, and a short run: the long
         // one is kept by its ends and its turn, and the first short one gives
         // way.
@@ -184,5 +192,26 @@ struct HikeLinkLineTests {
         #expect(thinned.trailRuns.walkedRuns == [0..<2])
         // Two points are as thin as a line gets.
         #expect(HikeLinkLine.thinned(route, toAtMost: 1).count == 2)
+    }
+
+    @Test("a run that does not fit leaves the rest of the budget to the shorter runs after it")
+    func thinningSkipsARunThatDoesNotFit() {
+        // A run of 30 m from the start, one 111 m out and back, one of 50 m,
+        // and one of a metre to the finish (PR #2004's review). Stopping at
+        // the first run that did not fit dropped every run after it.
+        let route = Self.route(
+            latitudes: [47, 47.00027, 47.001, 47.002, 47.001, 47.003, 47.00345, 47.004, 47.004009],
+            pausedAt: [2, 5, 7]
+        )
+        // The 50 m run needs two more points than the turning run leaves,
+        // and the start's run one.
+        let six = HikeLinkLine.thinned(route, toAtMost: 6)
+        #expect(six.map(\.latitude) == [0, 1, 2, 3, 4, 8].map { route[$0].latitude })
+        #expect(six.trailRuns.walkedRuns == [0..<2, 2..<5])
+        // The turning run needs five with the line's ends, so the 50 m run
+        // is drawn rather than none.
+        let four = HikeLinkLine.thinned(route, toAtMost: 4)
+        #expect(four.map(\.latitude) == [0, 5, 6, 8].map { route[$0].latitude })
+        #expect(four.trailRuns.walkedRuns == [1..<3])
     }
 }

@@ -242,16 +242,22 @@ nonisolated extension HikeLinkDocument {
     }
 
     /// The document's bytes, with its line thinned until they fit: points,
-    /// heights, seconds and breaks together, every walked run kept a line
-    /// for as long as the budget holds the points that draw it
+    /// heights, seconds and breaks together, and every walked run kept a
+    /// line whenever a document of the points that draw every run fits
     /// (``HikeLinkLine/thinned(_:toAtMost:)`` says which points stay). The
     /// figures stay the whole line's.
     ///
     /// Each try asks for fewer points by how far over the budget the last
     /// one was, so a long recording fits in a few encodings rather than one
-    /// per point dropped.
+    /// per point dropped. A try that would ask for fewer than those points
+    /// (``HikeLinkLine/anchorCount(of:)``) asks for exactly them first: a
+    /// shrink by the overshoot and its margin passes below them whenever
+    /// they alone come within the margin of the budget, and runs would give
+    /// way that all fit.
     private static func fitted(_ document: inout Self, route: [RouteCoordinate]) throws(HikeLinkFailure) -> Data {
         var budget = min(route.count, maximumPoints)
+        // Read only once a try is over, since a line that fits needs none.
+        var anchors: Int?
         while true {
             if budget < route.count {
                 let thinned = HikeLinkLine.thinned(route, toAtMost: budget)
@@ -266,6 +272,10 @@ nonisolated extension HikeLinkDocument {
             let overBy = Double(data.count) / Double(maximumBytes)
             let fewer = Int((Double(points) / (overBy * thinningMargin)).rounded(.down))
             budget = max(2, min(points - 1, fewer))
+            let floor = anchors ?? HikeLinkLine.anchorCount(of: route)
+            anchors = floor
+            // Still fewer than this try, so the loop ends all the same.
+            if points > floor, budget < floor { budget = floor }
         }
     }
 

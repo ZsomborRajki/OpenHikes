@@ -113,14 +113,14 @@ struct HikeLinkThinningTests {
         #expect(misdrawn.isEmpty)
     }
 
-    @Test("a short run out to a spot and back is drawn out and back, never from its start to the same spot")
-    func closedRunsCoverGround() throws {
+    @Test("a short run out to a spot and back is drawn out and back, never as the few metres between its ends")
+    func runsTurningBackCoverGround() throws {
         // A hundred long runs, each followed by one of three points that ends
-        // where it began: a stride that skipped its middle point drew it
-        // from a spot to itself, which is nothing.
+        // where it began, or two metres short of it: a stride that skipped
+        // its middle point drew it from a spot to itself, or to beside it.
         var runs = Self.walk((0..<200).map { $0.isMultiple(of: 2) ? 1200 : 3 })
         for run in runs.indices where !run.isMultiple(of: 2) {
-            runs[run][2].latitude = runs[run][0].latitude
+            runs[run][2].latitude = runs[run][0].latitude + (run % 4 == 1 ? 0 : 2e-5)
             runs[run][2].longitude = runs[run][0].longitude
         }
         let route = runs.flatMap(\.self)
@@ -161,11 +161,35 @@ struct HikeLinkThinningTests {
         }
         #expect(misdrawn.isEmpty)
 
-        // And the runs kept are the longest.
+        // And the runs kept are the longest, but for the first and the last,
+        // which cost a point each: the line keeps its start and its finish
+        // whatever gives way, so either fits where no other run does.
         let lengths = runs.map { $0[1].legMeters(from: $0[0]) }
         let keptRuns = Set(kept)
-        let shortestKept = keptRuns.map { lengths[$0] }.min() ?? 0
-        let longestGone = runs.indices.filter { !keptRuns.contains($0) }.map { lengths[$0] }.max() ?? 0
+        let middle = runs.indices.dropFirst().dropLast()
+        let shortestKept = middle.filter { keptRuns.contains($0) }.map { lengths[$0] }.min() ?? 0
+        let longestGone = middle.filter { !keptRuns.contains($0) }.map { lengths[$0] }.max() ?? 0
         #expect(shortestKept >= longestGone)
+    }
+
+    @Test("a line whose runs all fit by their ends keeps every run, however far over its first try was")
+    func runsThatFitByTheirEndsAllStay() throws {
+        // Runs of three points, whose ends come to 98% of a document: the
+        // whole line is about half as much again. Shrinking each try by its
+        // overshoot cut below the ends, and runs gave way that all fitted.
+        func ends(of runs: Int) -> (route: [RouteCoordinate], ends: [RouteCoordinate]) {
+            let route = Self.walk(Array(repeating: 3, count: runs)).flatMap(\.self)
+            return (route, HikeLinkLine.thinned(route, toAtMost: 2 * runs))
+        }
+        let sample = 10_000
+        let sampleBytes = try HikeLinkDocument.make(from: Self.source(ends(of: sample).ends)).data.count
+        let runs = Int(Double(sample) * 0.98 * Double(HikeLinkDocument.maximumBytes) / Double(sampleBytes))
+        let line = ends(of: runs)
+        let endsOnly = try Self.drawn(HikeLinkDocument.make(from: Self.source(line.ends)).data)
+        try #require(endsOnly.points.count == 2 * runs, "the ends alone fit, unthinned")
+
+        let drawn = try Self.drawn(HikeLinkDocument.make(from: Self.source(line.route)).data)
+        #expect(drawn.points.count < line.route.count)
+        #expect(drawn.lines.count == runs)
     }
 }
