@@ -202,6 +202,22 @@ struct JunctionAnnouncerTests {
         #expect(after.map(\.at) == [1000])
     }
 
+    @Test("a junction read again a few centimetres along is the one already said, and one two metres along another")
+    func replacedListMatchesAJunctionALittleOff() {
+        var announcer = JunctionAnnouncer(junctions: [Self.fork])
+        #expect(Self.walk(&announcer, from: 800, to: 985).count == 2, "precondition: both of the fork's cues are said")
+        let moved = { (meters: Double) in
+            TrailJunction(distanceMeters: 1000 + meters, towardsEnd: .keepLeft, towardsStart: .turnRight)
+        }
+
+        var nearby = announcer.replacingJunctions(with: [moved(0.04)])
+        var apart = announcer.replacingJunctions(with: [moved(2)])
+
+        // A node read to six places in one source and seven in another.
+        #expect(Self.walk(&nearby, from: 986, to: 1050).isEmpty)
+        #expect(Self.walk(&apart, from: 986, to: 1050).map(\.at) == [986])
+    }
+
     @Test("a list read again before a junction's distance is said still says it")
     func replacedListSaysWhatWasNotSaid() {
         var announcer = JunctionAnnouncer(junctions: [], direction: .towardsEnd)

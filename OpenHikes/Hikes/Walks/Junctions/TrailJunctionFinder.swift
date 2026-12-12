@@ -113,6 +113,10 @@ nonisolated enum TrailJunctionFinder {
         /// read could add: ``AssembledTrailGraph/isPartial``. A junction there
         /// is missing from ``junctions``, not absent from the trail.
         let isPartial: Bool
+        /// Whether some of that ground is a region that could not be fetched,
+        /// which the network coming back can fill. A region past the
+        /// network's budget only a download can.
+        let awaitsNetwork: Bool
     }
 
     /// ``junctions(along:from:)``, saying whether they were found on the
@@ -120,8 +124,9 @@ nonisolated enum TrailJunctionFinder {
     /// the line again when the rest could be had (``JunctionGuide``).
     ///
     /// - Parameter earlier: what an earlier read of the same line found.
-    ///   Each of those this read does not find again is kept where it
-    ///   stands on ground this read could not reach
+    ///   Each of those this read does not find again, within
+    ///   ``JunctionAnnouncer/sameJunctionMeters``, is kept where it stands
+    ///   on ground this read could not reach
     ///   (``AssembledTrailGraph/missingRegions``): its area deleted since, or
     ///   its copy evicted out of signal, which says nothing about the fork.
     ///   Where this read reached all of its ground, what it found stands.
@@ -131,11 +136,14 @@ nonisolated enum TrailJunctionFinder {
         from provider: (any TrailGraphProviding)?,
         keeping earlier: [TrailJunction] = []
     ) async throws -> Found {
-        guard let provider, profile.coordinates.count > 1 else { return Found(junctions: [], isPartial: false) }
+        guard let provider, profile.coordinates.count > 1 else {
+            return Found(junctions: [], isPartial: false, awaitsNetwork: false)
+        }
         let coordinates = profile.coordinates
         let graph: TrailGraph?
         var missing: Set<TrailGraphRegion> = []
         var isPartial = false
+        var awaitsNetwork = false
         if await provider.hasCompleteCachedGraph(covering: coordinates) {
             graph = try await provider.cachedGraph(covering: coordinates)
         } else {
@@ -143,21 +151,26 @@ nonisolated enum TrailJunctionFinder {
             graph = try assembled.graphUnlessNothingCouldBeRead()
             missing = assembled.missingRegions
             isPartial = assembled.isPartial
+            awaitsNetwork = assembled.failure != nil
         }
         let found = graph.map { junctions(along: profile, in: $0) } ?? []
-        let foundAt = Set(found.map(\.distanceMeters))
         let kept = earlier.filter { junction in
-            !foundAt.contains(junction.distanceMeters)
+            !found.contains { abs($0.distanceMeters - junction.distanceMeters) <= JunctionAnnouncer.sameJunctionMeters }
                 && !ground(of: junction, along: profile, in: provider).isDisjoint(with: missing)
         }
         let merged = (found + kept).sorted { $0.distanceMeters < $1.distanceMeters }
-        return Found(junctions: Array(merged.prefix(junctionBudget)), isPartial: isPartial)
+        return Found(
+            junctions: Array(merged.prefix(junctionBudget)),
+            isPartial: isPartial,
+            awaitsNetwork: awaitsNetwork
+        )
     }
 
     /// The regions a junction was read from: its node, up to
     /// ``nodeReachMeters`` off the line, and its ways ``armMeters`` out from
     /// that. A square far smaller than a region, so its corners name every
-    /// region it overlaps.
+    /// region it overlaps, once each is brought back across the
+    /// antimeridian, past which a provider names no region.
     private static func ground(
         of junction: TrailJunction,
         along profile: RouteProfile,
@@ -173,7 +186,7 @@ nonisolated enum TrailJunctionFinder {
         let corners = [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)].map { north, east in
             CLLocationCoordinate2D(
                 latitude: center.latitude + north * latitudeReach,
-                longitude: center.longitude + east * longitudeReach
+                longitude: RouteGeometry.normalizedLongitude(center.longitude + east * longitudeReach)
             )
         }
         return Set(corners.compactMap(provider.region(containing:)))

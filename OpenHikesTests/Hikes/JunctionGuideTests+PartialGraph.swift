@@ -18,70 +18,6 @@ import Testing
 
 // swiftlint:disable no_magic_numbers
 
-/// A graph in two regions, split along a line of latitude: the southern one
-/// answers, and the northern one refuses as ground with no signal and
-/// nothing downloaded does, until the suite says it has arrived. The suite
-/// can take the southern one away too, as an offline map deleted, or a copy
-/// evicted, with no signal to fetch it again does, or change what it holds.
-///
-/// What a region it refused leaves behind is nothing: a stub that answered
-/// ``cachedGraph(covering:)`` for it after a failed prefetch would hand the
-/// guide the whole graph on its first read.
-private actor HalfReadJunctionGraph: TrailGraphProviding {
-    private static let south = TrailGraphRegion(zoom: 12, x: 1, y: 1)
-    private static let north = TrailGraphRegion(zoom: 12, x: 1, y: 0)
-
-    private let boundaryLatitude: Double
-    private var graphs: [TrailGraphRegion: TrailGraph]
-    private var refused: Set<TrailGraphRegion> = [north]
-
-    /// - Parameter boundaryLatitude: where the regions meet; a point on it
-    ///   is in the northern one.
-    init(south: TrailGraph, north: TrailGraph, boundaryLatitude: Double) {
-        self.boundaryLatitude = boundaryLatitude
-        graphs = [Self.south: south, Self.north: north]
-    }
-
-    /// The northern region comes down.
-    func arrive() { refused.remove(Self.north) }
-
-    /// The southern region holds `graph` from now on, or can no longer be
-    /// read at all.
-    func changeSouth(to graph: TrailGraph?) {
-        graphs[Self.south] = graph
-        if graph == nil { refused.insert(Self.south) } else { refused.remove(Self.south) }
-    }
-
-    nonisolated func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? {
-        coordinate.latitude < boundaryLatitude ? Self.south : Self.north
-    }
-
-    func prefetch(around coordinate: CLLocationCoordinate2D) throws {
-        guard let region = region(containing: coordinate), refused.contains(region) else { return }
-        throw URLError(.notConnectedToInternet)
-    }
-
-    func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? {
-        var merged: TrailGraph?
-        for region in readable(coordinates) {
-            guard let graph = graphs[region] else { continue }
-            merged = merged?.merging(graph) ?? graph
-        }
-        return merged
-    }
-
-    func hasCompleteCachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> Bool {
-        readable(coordinates).count == Set(coordinates.compactMap(region(containing:))).count
-    }
-
-    /// The regions `coordinates` cross that can be read now, south first.
-    private func readable(_ coordinates: [CLLocationCoordinate2D]) -> [TrailGraphRegion] {
-        Set(coordinates.compactMap(region(containing:)))
-            .subtracting(refused)
-            .sorted { $0.y > $1.y }
-    }
-}
-
 extension JunctionGuideTests {
     /// ``JunctionFixture/fork`` with its stem in the southern region and both
     /// arms, the fork's node with them, in the northern: read alone, the
@@ -90,9 +26,9 @@ extension JunctionGuideTests {
     /// - Parameter boundaryNorth: how far north of the fork, in metres, the
     ///   regions meet; south of it, the fork is a few steps into the
     ///   northern region and its stem crosses into the southern.
-    private static func forkWithItsArmsMissing(boundaryNorth: Double = 0) -> HalfReadJunctionGraph {
+    static func forkWithItsArmsMissing(boundaryNorth: Double = 0) -> RegionJunctionGraph {
         let fork = JunctionFixture.fork
-        return HalfReadJunctionGraph(
+        return RegionJunctionGraph(
             south: TrailGraph(
                 nodes: fork.nodes.filter { $0.id <= 1 },
                 edges: fork.edges.filter { $0.toNodeID == 1 }
@@ -174,41 +110,40 @@ extension JunctionGuideTests {
     /// Two forks 800 m apart along one line: up a stem to a fork that keeps
     /// left of a way bearing off north-north-east, in the southern region, on
     /// to a second fork in the northern, and left again there.
-    private static func twoForks() -> (graph: HalfReadJunctionGraph, route: [RouteCoordinate]) {
-        let graph = HalfReadJunctionGraph(
-            south: twoForksSouth(withTheWayOff: true),
-            north: TrailGraph(
-                nodes: twoForkNodes.filter { [1, 2, 3, 4].contains($0.id) },
-                edges: [
-                    JunctionFixture.edge(way: 0, index: 1, from: 1, to: 2),
-                    JunctionFixture.edge(way: 0, index: 2, from: 2, to: 3),
-                    JunctionFixture.edge(way: 2, index: 0, from: 2, to: 4),
-                ]
-            ),
+    static func twoForks() -> RegionJunctionGraph {
+        RegionJunctionGraph(
+            south: twoForksSouth(),
+            north: twoForksNorth(),
             boundaryLatitude: JunctionFixture.at(0, 0).latitude
         )
-        let route = [
-            JunctionFixture.at(0, -800), JunctionFixture.at(0, -400),
-            JunctionFixture.at(0, 400), JunctionFixture.at(-140, 800),
-        ].map(RouteCoordinate.init)
-        return (graph, route)
     }
 
-    private static let twoForkNodes = [
-        TrailGraphNode(id: 0, coordinate: JunctionFixture.at(0, -800)),
-        TrailGraphNode(id: 1, coordinate: JunctionFixture.at(0, -400)),
-        TrailGraphNode(id: 2, coordinate: JunctionFixture.at(0, 400)),
-        TrailGraphNode(id: 3, coordinate: JunctionFixture.at(-140, 800)),
-        TrailGraphNode(id: 4, coordinate: JunctionFixture.at(140, 800)),
-        TrailGraphNode(id: 5, coordinate: JunctionFixture.at(140, 0)),
-    ]
+    static let twoForksRoute = [
+        JunctionFixture.at(0, -800), JunctionFixture.at(0, -400),
+        JunctionFixture.at(0, 400), JunctionFixture.at(-140, 800),
+    ].map(RouteCoordinate.init)
+
+    /// The nodes of ``twoForks()``, the first fork's moved `firstForkShift`
+    /// metres north along the line, as a region read from another source
+    /// moves a node by a few centimetres.
+    private static func twoForkNodes(firstForkShift: Double) -> [TrailGraphNode] {
+        [
+            TrailGraphNode(id: 0, coordinate: JunctionFixture.at(0, -800)),
+            TrailGraphNode(id: 1, coordinate: JunctionFixture.at(0, -400 + firstForkShift)),
+            TrailGraphNode(id: 2, coordinate: JunctionFixture.at(0, 400)),
+            TrailGraphNode(id: 3, coordinate: JunctionFixture.at(-140, 800)),
+            TrailGraphNode(id: 4, coordinate: JunctionFixture.at(140, 800)),
+            TrailGraphNode(id: 5, coordinate: JunctionFixture.at(140, 0)),
+        ]
+    }
 
     /// The southern region of ``twoForks()``: the stem as far as the second
     /// fork, and the way bearing off at the first unless it is gone, which
     /// takes the first fork with it.
-    private static func twoForksSouth(withTheWayOff: Bool) -> TrailGraph {
+    static func twoForksSouth(withTheWayOff: Bool = true, firstForkShift: Double = 0) -> TrailGraph {
         TrailGraph(
-            nodes: twoForkNodes.filter { [0, 1, 2].contains($0.id) || withTheWayOff && $0.id == 5 },
+            nodes: twoForkNodes(firstForkShift: firstForkShift)
+                .filter { [0, 1, 2].contains($0.id) || withTheWayOff && $0.id == 5 },
             edges: [
                 JunctionFixture.edge(way: 0, index: 0, from: 0, to: 1),
                 JunctionFixture.edge(way: 0, index: 1, from: 1, to: 2),
@@ -216,9 +151,22 @@ extension JunctionGuideTests {
         )
     }
 
-    private func startWalkingTheTwoForks(_ session: TrailWalkSession, route: [RouteCoordinate]) {
-        let hike = Fixture.hike(in: context, title: "Two Forks", route: route)
-        session.start(hike: hike, profile: RouteProfile(route: route))
+    /// The northern region of ``twoForks()``: the second fork and the way
+    /// back to the first.
+    static func twoForksNorth(firstForkShift: Double = 0) -> TrailGraph {
+        TrailGraph(
+            nodes: twoForkNodes(firstForkShift: firstForkShift).filter { [1, 2, 3, 4].contains($0.id) },
+            edges: [
+                JunctionFixture.edge(way: 0, index: 1, from: 1, to: 2),
+                JunctionFixture.edge(way: 0, index: 2, from: 2, to: 3),
+                JunctionFixture.edge(way: 2, index: 0, from: 2, to: 4),
+            ]
+        )
+    }
+
+    func startWalkingTheTwoForks(_ session: TrailWalkSession) {
+        let hike = Fixture.hike(in: context, title: "Two Forks", route: Self.twoForksRoute)
+        session.start(hike: hike, profile: RouteProfile(route: Self.twoForksRoute))
     }
 
     /// ``twoForks()`` with only the first fork's region read. The first
@@ -226,10 +174,10 @@ extension JunctionGuideTests {
     /// on to the second.
     @Test("what was said before the rest of the graph came is not said again, and the next fork is")
     func spokenCuesSurviveTheSecondRead() async {
-        let (graph, route) = Self.twoForks()
+        let graph = Self.twoForks()
         let session = walk()
         let guide = guide(for: session, graph: graph)
-        startWalkingTheTwoForks(session, route: route)
+        startWalkingTheTwoForks(session)
         guide.toggle()
         await settleDelegateHop(until: "the first fork is found") { guide.isGuiding }
         #expect(guide.junctions.count == 1, "precondition: only the first fork's region was read")
@@ -256,10 +204,10 @@ extension JunctionGuideTests {
     /// its copy evicted, out of signal. What was found and said there stands.
     @Test("a fork found before is kept, with what was said of it, when the next read has lost its region")
     func forkFoundBeforeOutlivesItsRegion() async {
-        let (graph, route) = Self.twoForks()
+        let graph = Self.twoForks()
         let session = walk()
         let guide = guide(for: session, graph: graph)
-        startWalkingTheTwoForks(session, route: route)
+        startWalkingTheTwoForks(session)
         guide.toggle()
         await settleDelegateHop(until: "the first fork is found") { guide.isGuiding }
         for north in stride(from: -800.0, through: -540, by: 5) {
@@ -286,10 +234,10 @@ extension JunctionGuideTests {
     /// The second fork's region is still missing, and the first fork goes.
     @Test("a fork the next read no longer finds in a region it read afresh is let go, though another is missing")
     func forkGoneFromARegionReadAgainIsLetGo() async {
-        let (graph, route) = Self.twoForks()
+        let graph = Self.twoForks()
         let session = walk()
         let guide = guide(for: session, graph: graph)
-        startWalkingTheTwoForks(session, route: route)
+        startWalkingTheTwoForks(session)
         guide.toggle()
         await settleDelegateHop(until: "the first fork is found") { guide.isGuiding }
         #expect(guide.junctions.count == 1, "precondition: only the first fork's region was read")
@@ -299,6 +247,7 @@ extension JunctionGuideTests {
         await settleDelegateHop(until: "the line is read again") { !guide.isReading }
 
         #expect(guide.junctions.isEmpty)
+        #expect(!feed.isRunning, "a line with nothing to say keeps no feed")
     }
 
     /// A fork 10 m inside the northern region, its stem coming up from the

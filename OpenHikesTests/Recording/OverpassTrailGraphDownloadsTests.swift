@@ -144,6 +144,21 @@ struct OverpassTrailGraphDownloadsTests {
         #expect(overpass.requests == 0)
     }
 
+    /// A region holding one path, named Far Route, from `coordinate`.
+    private static func farSquare(around coordinate: CLLocationCoordinate2D) -> Data {
+        TrailGraphSquareFile(ways: [
+            TrailGraphSquareFile.Way(
+                id: 99,
+                highway: "path",
+                tags: [.hikingRoute: "Far Route"],
+                nodes: [
+                    TrailGraphSquareLibraryTests.node(991, coordinate.latitude, coordinate.longitude),
+                    TrailGraphSquareLibraryTests.node(992, coordinate.latitude + 0.001, coordinate.longitude + 0.001),
+                ]
+            ),
+        ]).encoded()
+    }
+
     /// A route through one more region than the provider may ask the network
     /// about, every region downloaded, and a path in the last: with no
     /// signal, the last region is read off the device all the same.
@@ -154,18 +169,8 @@ struct OverpassTrailGraphDownloadsTests {
         let count = OverpassTrailGraphProvider.maximumPrefetchRegions + 1
         let regions = (0..<count).map { TrailGraphRegion(zoom: 12, x: Self.region.x + $0, y: Self.region.y) }
         let middles = regions.map(Self.middle(of:))
-        let last = try #require(middles.last)
-        let farPath = TrailGraphSquareFile.Way(
-            id: 99,
-            highway: "path",
-            tags: [.hikingRoute: "Far Route"],
-            nodes: [
-                TrailGraphSquareLibraryTests.node(991, last.latitude, last.longitude),
-                TrailGraphSquareLibraryTests.node(992, last.latitude + 0.001, last.longitude + 0.001),
-            ]
-        )
         var held = Dictionary(uniqueKeysWithValues: regions.map { (Self.name(of: $0), Self.empty) })
-        held[Self.name(of: try #require(regions.last))] = TrailGraphSquareFile(ways: [farPath]).encoded()
+        held[Self.name(of: try #require(regions.last))] = Self.farSquare(around: try #require(middles.last))
         let database = StubTrailCellDatabase()
         database.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
@@ -209,6 +214,35 @@ struct OverpassTrailGraphDownloadsTests {
         let lastRegion = try #require(regions.last)
         #expect(assembled.missingRegions == [lastRegion])
         #expect(assembled.graph != nil, "the regions a download holds are read")
+        #expect(overpass.requests == 0)
+    }
+
+    /// The same route with its last region in no download, but kept by the
+    /// provider from the tile server, as a recording through it keeps it:
+    /// the graph holds it as it stands, and lacks nothing.
+    @Test("a region past the network's budget that the provider has kept is not missing")
+    func pastTheNetworkBudgetKept() async throws {
+        let directory = Self.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let regions = (0...OverpassTrailGraphProvider.maximumPrefetchRegions).map { step in
+            TrailGraphRegion(zoom: 12, x: Self.region.x + step, y: Self.region.y)
+        }
+        let lastRegion = try #require(regions.last)
+        let last = Self.middle(of: lastRegion)
+        let held = Dictionary(uniqueKeysWithValues: regions.dropLast().map { (Self.name(of: $0), Self.empty) })
+        let database = StubTrailCellDatabase(cells: [Self.name(of: lastRegion): .found(Self.farSquare(around: last))])
+        let overpass = UnreachableOverpass()
+        let provider = Self.provider(
+            in: directory, database: database, downloads: StubDownloadedRegions(held), overpass: overpass
+        )
+        try await provider.prefetch(around: last)
+        database.fail(with: URLError(.notConnectedToInternet))
+
+        let assembled = try await provider.assembledGraph(covering: regions.map(Self.middle(of:)))
+
+        #expect(assembled.missingRegions.isEmpty)
+        #expect(!assembled.isPartial)
+        #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Far Route"])
         #expect(overpass.requests == 0)
     }
 }

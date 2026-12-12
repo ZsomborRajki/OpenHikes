@@ -144,11 +144,16 @@ nonisolated extension TrailGraphProviding {
         var graph = try await cachedGraph(covering: coordinates)
         // Past the network's budget, a region a download holds is read off
         // the device and merged here rather than kept, so a long route does
-        // not push the regions kept for a recording out of the cache.
+        // not push the regions kept for a recording out of the cache. One
+        // kept anyway, as a recording through it keeps it, is in the graph
+        // already, and missing only once it has expired.
         for coordinate in regions.dropFirst(Self.maximumPrefetchRegions) {
             try Task.checkCancellation()
             guard let downloaded = await downloadedGraph(around: coordinate) else {
-                if let missing = region(containing: coordinate) { missingRegions.insert(missing) }
+                if await !hasCompleteCachedGraph(covering: [coordinate]),
+                   let missing = region(containing: coordinate) {
+                    missingRegions.insert(missing)
+                }
                 continue
             }
             graph = graph?.merging(downloaded) ?? downloaded
@@ -195,7 +200,8 @@ nonisolated struct AssembledTrailGraph: Sendable {
     /// afresh, and a later read could: each one whose fetch failed, which
     /// the graph lacks or holds only an expired copy of, and each one past
     /// ``TrailGraphProviding/maximumPrefetchRegions``, which only a download
-    /// is read for, that none holds — not a failure, since nothing was asked.
+    /// is read for, that none holds and the cache holds no current copy of —
+    /// not a failure, since nothing was asked.
     /// Past ``TrailGraphProviding/maximumAssembledRegions`` nothing is read,
     /// ever, so none of those is named.
     let missingRegions: Set<TrailGraphRegion>
