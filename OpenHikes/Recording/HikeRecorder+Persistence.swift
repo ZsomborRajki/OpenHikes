@@ -106,7 +106,7 @@ extension HikeRecorder {
             )
         }
         // A region read out of a download is the download's, never a copy the
-        // provider kept from before it came (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``),
+        // provider kept from before it came (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``),
         // so the cache is asked for the rest alone, and the two merge on
         // OpenStreetMap's node ids.
         let covering = points.map(\.coordinate) + corridor

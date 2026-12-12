@@ -18,7 +18,7 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
 
     private let mode: TrailTravelMode
     private let calculate: Calculate
-    private var cache = TrailLegAnswerCache()
+    private var cache = TrailLegAnswerCache<TrailLegRoute>()
 
     init(mode: TrailTravelMode, calculate: @escaping Calculate = DirectionsTrailLegRouter.calculate) {
         precondition(mode != .hiking)

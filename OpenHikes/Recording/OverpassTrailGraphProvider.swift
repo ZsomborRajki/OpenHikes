@@ -76,6 +76,15 @@ nonisolated protocol TrailGraphProviding: Sendable {
     /// `nil` where none does. What ``assembledGraph(covering:)`` reads a
     /// route's regions from past ``maximumPrefetchRegions``.
     func downloadedGraph(around coordinate: CLLocationCoordinate2D) async -> TrailGraph?
+    /// When a download that holds `region` came onto this device, or `nil`
+    /// where none does: what a reader that keeps answers worked out over a
+    /// region compares, because an area coming down over it or replaced by
+    /// another build changes what the region reads as
+    /// (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``), and one
+    /// going changes nothing the provider reads. Read from the downloads'
+    /// directories alone, so it may be asked on every answer — see
+    /// ``OverpassTrailLegRouter``.
+    func downloadArrival(of region: TrailGraphRegion) -> Date?
 }
 
 nonisolated extension TrailGraphProviding {
@@ -95,6 +104,9 @@ nonisolated extension TrailGraphProviding {
 
     /// None: a provider with no downloads to read. One that has them says so.
     func downloadedGraph(around _: CLLocationCoordinate2D) -> TrailGraph? { nil }
+
+    /// None, for the same provider.
+    func downloadArrival(of _: TrailGraphRegion) -> Date? { nil }
 
     /// Downloads whatever the route crosses that isn't cached yet, then
     /// returns the merged graph.
@@ -306,13 +318,12 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let graph: TrailGraph
         /// `nil` in every file written before formats were counted.
         var format: Int?
-    }
-
-    private struct BoundingBox: Sendable {
-        let south: Double
-        let west: Double
-        let north: Double
-        let east: Double
+        /// When the download that held the region as it was asked for came
+        /// onto the device: `nil` where none did, and in every file written
+        /// before this was kept, which a download holding the region now
+        /// has read again once. What ``isCurrent(_:for:)`` dates the copy
+        /// by, never `fetchedAt`.
+        var downloadArrival: Date?
     }
 
     /// One shared download, plus the callers currently waiting on it.
@@ -320,6 +331,16 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let id: UUID
         let task: Task<TrailGraph, Error>
         var waiters: Set<UUID>
+    }
+
+    /// What a fetch is shared by: its region, and the download that held the
+    /// region as it began (``CachedGraph/downloadArrival``). A question asked
+    /// once an area holding the region has opened starts a fetch of its own
+    /// rather than joining one sent before, whose answer is of the ground
+    /// from before — see ``joinFetch(for:startingIfNeeded:)``.
+    private struct FetchKey: Hashable {
+        let region: TrailGraphRegion
+        let arrival: Date?
     }
 
     private let directory: URL
@@ -333,7 +354,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// back, and ``remember(_:for:)`` drops from the front past
     /// ``maximumMemoryRegions``.
     private var memory: OrderedDictionary<TrailGraphRegion, CachedGraph> = [:]
-    private var inFlight: [TrailGraphRegion: InFlightFetch] = [:]
+    private var inFlight: [FetchKey: InFlightFetch] = [:]
     /// Overpass's `429`, which may be shared with the launch's other
     /// provider — see ``OverpassRetryDeadline``.
     private let retryDeadline: OverpassRetryDeadline
@@ -381,11 +402,21 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         return await squares.downloadedGraph(for: key)
     }
 
+    nonisolated func downloadArrival(of region: TrailGraphRegion) -> Date? {
+        squares?.downloadArrival(of: region)
+    }
+
     func prefetch(around coordinate: CLLocationCoordinate2D) async throws {
         guard let key = region(containing: coordinate) else { return }
         if try cachedGraph(for: key, allowExpired: false) != nil { return }
         try Task.checkCancellation()
-        _ = try await joinFetch(for: key, startingIfNeeded: true)
+        _ = try await joinFetch(for: fetchKey(for: key), startingIfNeeded: true)
+    }
+
+    /// `region`, with the download that holds it now, read before anything
+    /// is asked about it.
+    private func fetchKey(for region: TrailGraphRegion) -> FetchKey {
+        FetchKey(region: region, arrival: squares?.downloadArrival(of: region))
     }
 
     // MARK: In-flight fetches
@@ -403,8 +434,13 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// exists to deduplicate: a live recording and a route measurement can be
     /// waiting on the same region, and one giving up must not cancel the
     /// other's download.
+    ///
+    /// Shared only over the same download (``FetchKey``): a request sent
+    /// before an area holding the region opened answers for the ground from
+    /// before it, and a caller that read the area's arrival would keep that
+    /// answer under the area's.
     private func joinFetch(
-        for key: TrailGraphRegion,
+        for key: FetchKey,
         startingIfNeeded: Bool
     ) async throws -> TrailGraph? {
         let fetch: InFlightFetch
@@ -477,14 +513,14 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// download goes, which cancels the download only if it was the last.
     private func abandonWait(
         _ waiterID: UUID,
-        from key: TrailGraphRegion,
+        from key: FetchKey,
         fetchID: UUID
     ) {
         resumeWaiter(waiterID, with: .failure(CancellationError()))
         releaseWaiter(waiterID, from: key, fetchID: fetchID)
     }
 
-    private func beginFetch(for key: TrailGraphRegion) -> InFlightFetch {
+    private func beginFetch(for key: FetchKey) -> InFlightFetch {
         let fetchID = UUID()
         let capturedEndpoint = endpoint
         let capturedTransport = transport
@@ -492,7 +528,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let task = Task { [weak self] () throws -> TrailGraph in
             do {
                 let region = try await Self.fetchRegion(
-                    key,
+                    key.region,
                     squares: capturedSquares,
                     refusal: { [weak self] in await self?.overpassRefusalDelay() },
                     refused: { [weak self] delay in await self?.recordOverpassRefusal(delay) ?? delay },
@@ -500,7 +536,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                     transport: capturedTransport
                 )
                 try Task.checkCancellation()
-                try await self?.finishFetch(of: region.graph, fetchedAt: region.fetchedAt, for: key, fetchID: fetchID)
+                try await self?.finishFetch(of: region, for: key, fetchID: fetchID)
                 return region.graph
             } catch {
                 // A `429` is recorded where Overpass sent it, in
@@ -521,31 +557,37 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// downloaded for a caller that has since gone away is still recorded once
     /// — and once only, however many waiters there were.
     ///
-    /// - Parameter fetchedAt: When what the region was read from was fetched,
-    ///   for a region read out of a square fetched before it, which expires
-    ///   with the square — see ``TrailGraphSquareLibrary``. `nil` for one
-    ///   Overpass has just answered.
+    /// - Parameter region: The region's graph, and when what it was read
+    ///   from was fetched, for a region read out of a square fetched before
+    ///   it, which expires with the square — see ``TrailGraphSquareLibrary``.
+    ///   `nil` for one Overpass has just answered.
+    /// - Parameter key: The region, and the download that held it as the
+    ///   fetch began, read then — see ``CachedGraph/downloadArrival``. A copy
+    ///   a download already supersedes as it lands is not kept, or one sent
+    ///   before an area opened could land after the area's own read and take
+    ///   its place.
     private func finishFetch(
-        of graph: TrailGraph,
-        fetchedAt: Date?,
-        for key: TrailGraphRegion,
+        of region: (graph: TrailGraph, fetchedAt: Date?),
+        for key: FetchKey,
         fetchID: UUID
     ) throws {
         clearFetch(key, fetchID: fetchID)
-        let cached = CachedGraph(fetchedAt: fetchedAt ?? clock(), graph: graph, format: Self.cacheFormat)
-        remember(cached, for: key)
-        try write(cached, for: key)
+        guard squares?.downloadSupersedes(key.region, readOver: key.arrival) != true else { return }
+        var cached = CachedGraph(fetchedAt: region.fetchedAt ?? clock(), graph: region.graph, format: Self.cacheFormat)
+        cached.downloadArrival = key.arrival
+        remember(cached, for: key.region)
+        try write(cached, for: key.region)
         OverpassCache.trim(directory, keeping: Self.maximumCacheFiles, at: clock())
     }
 
-    private func clearFetch(_ key: TrailGraphRegion, fetchID: UUID) {
+    private func clearFetch(_ key: FetchKey, fetchID: UUID) {
         guard inFlight[key]?.id == fetchID else { return }
         inFlight[key] = nil
     }
 
     private func releaseWaiter(
         _ waiterID: UUID,
-        from key: TrailGraphRegion,
+        from key: FetchKey,
         fetchID: UUID
     ) {
         guard var fetch = inFlight[key], fetch.id == fetchID else { return }
@@ -556,16 +598,6 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         }
         inFlight[key] = nil
         fetch.task.cancel()
-    }
-
-    /// How many callers are currently waiting on the download for `region`.
-    ///
-    /// A test seam, like the injectable transport and clock above: the
-    /// reference counting is the whole reason one caller's cancellation does
-    /// not stop another's download, and it is otherwise unobservable. Nothing
-    /// in the app reads it.
-    func waiterCount(for region: TrailGraphRegion) -> Int {
-        inFlight[region]?.waiters.count ?? 0
     }
 
     func cachedGraph(
@@ -582,7 +614,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                 allowExpired: false
             ) {
                 resolvedGraph = cached.graph
-            } else if inFlight[key] != nil {
+            } else if case let fetching = fetchKey(for: key), inFlight[fetching] != nil {
                 do {
                     // Joins as a waiter rather than awaiting the task
                     // directly: a measurement reading the cache and a
@@ -590,7 +622,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                     // download, and the recording stopping must not cancel it
                     // out from under the measurement.
                     resolvedGraph = try await joinFetch(
-                        for: key,
+                        for: fetching,
                         startingIfNeeded: false
                     )
                 } catch {
@@ -681,14 +713,15 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     }
 
     /// Whether `cached` is `key`'s graph as it stands: of this format,
-    /// younger than ``OverpassCache/lifetime``, and read since any download
-    /// that holds the region came onto the device. One read before is read
+    /// younger than ``OverpassCache/lifetime``, and not asked for before a
+    /// download that holds the region came onto the device. One asked for
+    /// before, a request still out as the download opened included, is read
     /// again out of the download, and stands meanwhile as an expired copy
-    /// does (``TrailGraphSquareLibrary/downloadSupersedes(_:readAt:)``).
+    /// does (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``).
     private func isCurrent(_ cached: CachedGraph, for key: TrailGraphRegion) -> Bool {
         cached.format == Self.cacheFormat
             && clock().timeIntervalSince(cached.fetchedAt) <= OverpassCache.lifetime
-            && squares?.downloadSupersedes(key, readAt: cached.fetchedAt) != true
+            && squares?.downloadSupersedes(key, readOver: cached.downloadArrival) != true
     }
 
     private func write(
@@ -718,6 +751,18 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
 }
 
 extension OverpassTrailGraphProvider {
+    /// How many callers are currently waiting on the downloads for
+    /// `region`: the one sent before an area holding it opened and the one
+    /// sent since, where both are out.
+    ///
+    /// A test seam, like the injectable transport and clock above: the
+    /// reference counting is the whole reason one caller's cancellation does
+    /// not stop another's download, and it is otherwise unobservable. Nothing
+    /// in the app reads it.
+    func waiterCount(for region: TrailGraphRegion) -> Int {
+        inFlight.reduce(0) { count, fetch in count + (fetch.key.region == region ? fetch.value.waiters.count : 0) }
+    }
+
     /// Where the provider for everything but the trail maker keeps its
     /// regions: apart from the maker's, because builds before this one filled
     /// it from the public database's squares, whose regions hold no roads,
@@ -801,14 +846,9 @@ private extension OverpassTrailGraphProvider {
         endpoint: URL,
         transport: Transport
     ) async throws -> TrailGraph {
-        let box = BoundingBox(
-            south: SlippyTileMath.lat(y: key.y + 1, z: key.zoom),
-            west: SlippyTileMath.lon(x: key.x, z: key.zoom),
-            north: SlippyTileMath.lat(y: key.y, z: key.zoom),
-            east: SlippyTileMath.lon(x: key.x + 1, z: key.zoom)
-        )
+        // The squares read a region out of a square by the same box.
         let request = OverpassRequest.post(
-            query(for: box),
+            query(for: TrailGraphSquareLibrary.bounds(of: key)),
             to: endpoint,
             awaiting: queryTimeoutSeconds
         )
@@ -816,7 +856,7 @@ private extension OverpassTrailGraphProvider {
         return try decodeGraph(from: OverpassRequest.body(of: response))
     }
 
-    nonisolated private static func query(for box: BoundingBox) -> String {
+    nonisolated private static func query(for box: TrailGraphSquareLibrary.Bounds) -> String {
         let bounds = "\(box.south),\(box.west),\(box.north),\(box.east)"
         return """
         [out:json][timeout:\(queryTimeoutSeconds)];
