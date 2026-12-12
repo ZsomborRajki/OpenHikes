@@ -274,7 +274,11 @@ struct TrailPointSourceTests {
         let (source, _) = Self.makeSource([Self.ok(Self.body)], directory: directory)
 
         let answered = try await source.places(near: Self.area)
-        let kept = await source.cachedPlaces(near: Self.area, limit: TrailPointQuery.maximumStoredResults)
+        let kept = await source.cachedPlaces(
+            near: Self.area,
+            showing: Set(TrailPlaceSymbol.allCases),
+            limit: TrailPointQuery.maximumStoredResults
+        )
 
         #expect(answered.count == kept.count)
         #expect(Set(kept.map(\.displayName)) == Set(answered.map(\.displayName)))
@@ -289,7 +293,11 @@ struct TrailPointSourceTests {
 
         _ = try await source.places(near: Self.area)
 
-        let kept = await source.cachedPlaces(near: Self.area, limit: TrailPointQuery.maximumStoredResults)
+        let kept = await source.cachedPlaces(
+            near: Self.area,
+            showing: Set(TrailPlaceSymbol.allCases),
+            limit: TrailPointQuery.maximumStoredResults
+        )
         #expect(kept.isEmpty)
     }
 }
