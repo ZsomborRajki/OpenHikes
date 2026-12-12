@@ -21,13 +21,13 @@ import Testing
 
 @Suite("Trail junctions in regions between a line's points")
 struct TrailJunctionRegionTests {
-    private static func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion {
+    static func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion {
         TrailGraphRegion(containing: coordinate, zoom: TrailGraphSquareGrid.regionZoom)
     }
 
     /// Five regions in a row: a fork in the second and the fourth, and the
     /// trail with no junction on it in the others.
-    private static func provider() -> GridTrailGraphProvider {
+    static func provider() -> GridTrailGraphProvider {
         GridTrailGraphProvider(graphs: [
             JunctionFixture.region(-1): JunctionFixture.trail(inRegion: -1),
             JunctionFixture.region(0): JunctionFixture.fork(inRegion: 0),
@@ -40,7 +40,7 @@ struct TrailJunctionRegionTests {
     /// One leg walked across the region of the first fork, with a point
     /// either side of it and none in it, then a pause across the region of
     /// the second, and a few hundred metres walked.
-    private static let line = RouteProfile(route: JunctionFixture.line(
+    static let line = RouteProfile(route: JunctionFixture.line(
         [
             JunctionFixture.inRegion(-1),
             JunctionFixture.inRegion(1),

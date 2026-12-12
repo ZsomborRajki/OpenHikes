@@ -12,10 +12,22 @@
 //  provider never reads that region, and the fork goes unsaid even with the
 //  region downloaded. So each walked leg also names the regions it runs
 //  through between its two points, walked through the grid as a drawn leg's
-//  are (``TrailGraphCorridor``), in the order the line reaches them. That is
-//  the order a provider fetches in and caps at, so a line asks for no more
-//  than it did (``TrailGraphProviding/maximumPrefetchRegions``), and spends
-//  what it asks on its own ground from the start.
+//  are (``TrailGraphCorridor``), in the order the line reaches them.
+//
+//  ## The provider spends its own budgets
+//
+//  That is the order a provider spends them in
+//  (``TrailGraphProviding/assembledGraph(covering:)``): the network's on the
+//  first ``TrailGraphProviding/maximumPrefetchRegions`` regions the line
+//  reaches, so a line asks for no more than it did and spends what it asks
+//  on its own ground from the start, and a download's on the rest, up to
+//  ``TrailGraphProviding/maximumAssembledRegions``. So a leg names every
+//  region it crosses and leaves the cutting to the provider. Capped here at
+//  the network's budget, a leg far north, where the regions are shortest,
+//  left out a region a downloaded area holds, and the fork in it. A region
+//  named here that cannot be read is one the graph lacks
+//  (``AssembledTrailGraph/missingRegions``), as a point's region would be,
+//  and a walk reads the line again for it.
 //
 //  Two kinds of leg name nothing between their ends, because no junction is
 //  looked for along them (``passes(along:of:)``). A paused leg is a drive or
@@ -36,8 +48,9 @@ nonisolated extension TrailJunctionFinder {
     /// walked leg arriving at it runs through on the way — see this file's
     /// header.
     ///
-    /// A leg names at most as many regions as one route fetches, which a leg
-    /// short enough to be searched passes only far from the equator.
+    /// A leg names at most as many regions as one line's graph is ever
+    /// assembled from, a backstop that a leg short enough to be searched,
+    /// whose cells are bounded, never comes near.
     static func corridor(along profile: RouteProfile) -> [CLLocationCoordinate2D] {
         let distances = profile.distances
         var corridor: [CLLocationCoordinate2D] = []
@@ -57,7 +70,7 @@ nonisolated extension TrailJunctionFinder {
                 corridor += TrailGraphCorridor.regionCenters(
                     between: previous.point,
                     and: point,
-                    limit: OverpassTrailGraphProvider.maximumPrefetchRegions
+                    limit: OverpassTrailGraphProvider.maximumAssembledRegions
                 )
             }
             corridor.append(point)
