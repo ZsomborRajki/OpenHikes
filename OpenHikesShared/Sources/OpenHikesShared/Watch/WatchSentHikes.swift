@@ -57,10 +57,12 @@
 //  way, the hiker pairs another watch or puts the app on it again, or a
 //  library let the copy go. So the watch asks for every trail its library
 //  lists as sent and it keeps no copy of (``WatchSentTrailRequest``), and the
-//  phone sends it again unless a copy has gone since that library was
-//  written (``answersRequest(for:askedUnder:)``): that one is still on its
-//  way, and the library is written before the trail of a send is read, so a
-//  send is never answered twice.
+//  phone sends it again unless a copy is on its way
+//  (``answersRequest(for:askedUnder:onItsWay:)``): being read, or still in
+//  the session's queue, or handed over since that library was written, so
+//  landed after the watch asked. The library is written before the trail of
+//  a send is read, so a send is never answered twice. A copy that fails on
+//  its way is owed again (``WatchSentTrailCancellations``).
 //
 //  Kept on the phone in `UserDefaults`, and never synced: a watch is paired
 //  with one phone.
@@ -161,13 +163,16 @@ public struct WatchSentHikes: Codable, Equatable, Sendable {
     }
 
     /// Whether to send `hikeID`'s trail again to a watch that keeps no copy
-    /// of it, and said so under the library written at `librarySentAt`: a
-    /// hike on the list whose trail is still owed, or was last handed over
-    /// before that library was written. One handed over since is on its
-    /// way, and would arrive twice. The caller leaves out a trail it is
-    /// reading now.
-    public func answersRequest(for hikeID: UUID, askedUnder librarySentAt: Date) -> Bool {
-        guard let entry = entries.first(where: { $0.hike.id == hikeID }) else { return false }
+    /// of it, and said so under the library written at `librarySentAt`.
+    ///
+    /// Never while a copy is on its way (`onItsWay`): being read now, or
+    /// still in the session's queue, which a library republished while the
+    /// watch app was closed can overtake. Otherwise a hike on the list whose
+    /// trail is still owed, or was last handed over before that library was
+    /// written: one handed over since has landed after the watch asked, and
+    /// would arrive twice.
+    public func answersRequest(for hikeID: UUID, askedUnder librarySentAt: Date, onItsWay: Bool) -> Bool {
+        guard !onItsWay, let entry = entries.first(where: { $0.hike.id == hikeID }) else { return false }
         return entry.owesTrail || (entry.handedOverAt ?? .distantPast) < librarySentAt
     }
 

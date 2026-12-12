@@ -1903,8 +1903,11 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   sends again what an earlier one owed (`WatchSentHikes.trailsOwed`). The
   watch asks for each listed trail it keeps no copy of, and for all of them
   when the junction warnings come on (`WatchSentTrailRequest`), and keeps
-  the latest read it has of one, an answer included. A launch whose storage
-  is not durable sends the watch no library (`WatchLibraryPublication`).
+  the latest read it has of one, an answer included. The phone answers only
+  for a trail not being read or queued, and a copy that fails on its way is
+  owed again (`WatchSentTrailCancellations`). A launch whose storage is not
+  durable sends the watch no library and takes no walk from it
+  (`WatchLibraryPublication`, `WatchSessionCoordinator.keep(_:)`).
 - **No transfer leaves before activation completes**, because
   `transferUserInfo` on a session that has not activated is a programmer
   error (`WatchLinkActivation` on the watch, `WatchSessionActivation` on the

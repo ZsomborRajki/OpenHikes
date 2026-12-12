@@ -132,8 +132,24 @@ struct WatchStore: Sendable {
 
     /// The copy kept of a sent trail, or `nil` for none or one this build
     /// cannot read.
+    ///
+    /// One this build cannot decode, written by an earlier one, is deleted:
+    /// the watch asks the phone for each sent trail it keeps no file of, and
+    /// a file kept that nothing can read would never be asked for again. A
+    /// file that could not be read at all is left, since that says nothing
+    /// about what is in it.
     func loadSentTrail(_ hikeID: UUID) -> WatchTrailPackage? {
-        read(from: sentURL(hikeID), WatchStoredFile.trailPackage(from:))
+        let url = sentURL(hikeID)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        do throws(SharedPayloadReadFailure) {
+            return try WatchStoredFile.trailPackage(from: data)
+        } catch {
+            Self.logger.error(
+                "A sent trail could not be decoded and goes: \(String(describing: error), privacy: .public)"
+            )
+            removeSentTrail(hikeID)
+            return nil
+        }
     }
 
     func saveSent(_ package: WatchTrailPackage) {

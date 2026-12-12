@@ -117,9 +117,13 @@ final class WatchSessionCoordinator: NSObject {
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "WatchLink")
 
     /// Whether a watch is paired and has OpenHikes on it. Never on an iPad
-    /// or a Mac, whose session is unsupported and never activates. Read by
-    /// a hike's screen, which offers *Send to Apple Watch* only then.
+    /// or a Mac, whose session is unsupported and never activates.
     private(set) var isWatchAppInstalled = false
+    /// Whether a hike's screen offers *Send to Apple Watch*: a watch has
+    /// OpenHikes on it, and this launch's store is durable. A send from the
+    /// in-memory fallback would push a real hike off the list for one that
+    /// is gone when the app quits.
+    var offersSending: Bool { isWatchAppInstalled && storageIsDurable }
     /// The hikes sent to the watch, by id. Read by a hike's screen, which
     /// offers to take its hike off. Only which hikes, so a trail reaching the
     /// session, which changes ``sentHikes`` and not this, draws nothing.
@@ -165,9 +169,10 @@ final class WatchSessionCoordinator: NSObject {
     /// every trail sent off the watch, and sends no trail again for a send it
     /// cannot read (``WatchLibraryPublication``).
     @ObservationIgnored private let storageIsDurable: Bool
-    /// The sent trails being read now, which the watch asking for one leaves
-    /// alone: it is on its way.
-    @ObservationIgnored private var sentTrailsReading: Set<UUID> = []
+    /// How many reads of each sent trail are under way, which the watch
+    /// asking for one leaves alone: it is on its way. Counted, because a
+    /// hiker can send one again while the first read runs.
+    @ObservationIgnored private var sentTrailsReading: [UUID: Int] = [:]
 
     #if canImport(WatchConnectivity)
     @ObservationIgnored private var session: WCSession?
@@ -184,6 +189,10 @@ final class WatchSessionCoordinator: NSObject {
     /// Whether the session can take a transfer, and the packages and receipts
     /// that finished while it could not. See ``WatchSessionActivation``.
     @ObservationIgnored private var activation = WatchSessionActivation()
+    /// The copies of sent trails this phone cancelled itself, which the
+    /// session reporting as failed owes nothing — see
+    /// ``WatchSentTrailCancellations``.
+    @ObservationIgnored private var cancellations = WatchSentTrailCancellations()
     /// When this launch read the list of hikes sent, until its first
     /// activation has sent again every trail sent before then that is still
     /// owed — see ``WatchSentHikes/trailsOwed(sentBefore:)``. `nil` after,
@@ -299,10 +308,21 @@ final class WatchSessionCoordinator: NSObject {
         }
     }
 
-    private func keep(_ walk: WatchRecordedWalk) {
+    /// Imports a walk from the watch and, once it is saved, sends the receipt
+    /// that lets the watch delete it. Answers whether it took the walk.
+    ///
+    /// Not on a launch whose store is the in-memory fallback: the walk would
+    /// be saved where it is gone when the app quits, and the receipt would
+    /// have the watch delete the only copy. Refused, the watch keeps it and
+    /// offers it again at the next launch.
+    @discardableResult func keep(_ walk: WatchRecordedWalk) -> Bool {
+        guard storageIsDurable else {
+            Self.logger.error("A walk from the watch arrived on the in-memory store; no receipt, so the watch keeps it")
+            return false
+        }
         guard importsInFlight.insert(walk.sessionID).inserted else {
             Self.logger.debug("A walk from the watch arrived while the same one was still being saved")
-            return
+            return false
         }
         Task { [container] in
             let outcome = await WatchWalkImport.store(walk, in: container)
@@ -323,6 +343,7 @@ final class WatchSessionCoordinator: NSObject {
             // nor the watch's list should be held behind that prompt.
             await healthExport?.export(walk, after: outcome)
         }
+        return true
     }
 
     /// Republishes the catalogue after this coordinator changed the library.
@@ -584,10 +605,11 @@ extension WatchSessionCoordinator {
     /// own kind — see ``WatchMessageKind/sentTrail``. A hike that is gone
     /// owes the watch nothing more; a read that failed stays owed.
     private func sendKept(_ hikeID: UUID) {
-        sentTrailsReading.insert(hikeID)
+        sentTrailsReading[hikeID, default: 0] += 1
         Task { [container, trailGraph = isJunctionWarningsOn ? trailGraph : nil] in
             let read = await WatchTrailPackaging.sentTrail(of: hikeID, from: container, graph: trailGraph)
-            sentTrailsReading.remove(hikeID)
+            let reading = (sentTrailsReading[hikeID] ?? 1) - 1
+            sentTrailsReading[hikeID] = reading > 0 ? reading : nil
             switch read {
             case .package(let package):
                 send(sent: package)
@@ -600,20 +622,36 @@ extension WatchSessionCoordinator {
     }
 
     /// The watch lacks trails its library lists as sent: sends again each
-    /// one the list does not have on its way already — see
-    /// ``WatchSentHikes/answersRequest(for:askedUnder:)``. Owed until the
-    /// session takes it, as a send is. Nothing from a launch whose storage is
-    /// not durable, whose store holds none of them.
+    /// one that is not on its way already, being read or in the session's
+    /// queue — see ``WatchSentHikes/answersRequest(for:askedUnder:onItsWay:)``.
+    /// Owed until the session takes it, as a send is. Nothing from a launch
+    /// whose storage is not durable, whose store holds none of them.
     func answer(_ request: WatchSentTrailRequest) {
         guard storageIsDurable else { return }
+        let queued = queuedSentTrails
         let asked = request.hikeIDs.filter { hikeID in
-            !sentTrailsReading.contains(hikeID)
-                && sentHikes.answersRequest(for: hikeID, askedUnder: request.librarySentAt)
+            sentHikes.answersRequest(
+                for: hikeID,
+                askedUnder: request.librarySentAt,
+                onItsWay: sentTrailsReading[hikeID] != nil || queued.contains(hikeID)
+            )
         }
         guard !asked.isEmpty else { return }
         for hikeID in asked { sentHikes.owe(hikeID) }
         sentHikes.store(in: defaults)
         for hikeID in asked { sendKept(hikeID) }
+    }
+
+    /// The hikes with a copy of their sent trail still in the session's
+    /// queue, on its way to the watch.
+    private var queuedSentTrails: Set<UUID> {
+        #if canImport(WatchConnectivity)
+        Set((session?.outstandingUserInfoTransfers ?? []).compactMap { transfer in
+            WatchLink.sentTrailStamp(in: transfer.userInfo)?.hikeID
+        })
+        #else
+        []
+        #endif
     }
 
     /// Whether the junction warnings switch is on, as the watch is sent it.
@@ -624,6 +662,8 @@ extension WatchSessionCoordinator {
 
     private func send(sent package: WatchTrailPackage) {
         #if canImport(WatchConnectivity)
+        // Taken off while it was read or held: nothing to send.
+        guard sentHikes.contains(package.hikeID) else { return }
         guard allowsTransfers else {
             activation.hold(sent: package)
             return
@@ -651,8 +691,19 @@ extension WatchSessionCoordinator {
             WatchLink.sentTrailStamp(in: transfer.userInfo).map { $0.readAt > readAt } ?? false
         }
         guard !isLaterQueued else { return false }
-        for transfer in queued { transfer.cancel() }
+        for transfer in queued {
+            if let stamp = WatchLink.sentTrailStamp(in: transfer.userInfo) { cancellations.cancelled(stamp) }
+            transfer.cancel()
+        }
         return true
+    }
+
+    /// The session gave up on the copy stamped `stamp`. Unless this phone
+    /// cancelled it, the trail is owed again: the next launch sends it, and
+    /// so does the watch asking for it.
+    func sentTrailTransferFailed(_ stamp: WatchSentTrailStamp) {
+        guard cancellations.failureOwesTrail(stamp), sentHikes.owe(stamp.hikeID) else { return }
+        sentHikes.store(in: defaults)
     }
 
     /// Sends again, once a launch, every trail an earlier launch sent and
@@ -783,6 +834,15 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         deliver(message)
+    }
+
+    /// A transfer the phone queued has finished, delivered or not. Only a
+    /// sent trail that failed is worth anything here — see
+    /// ``WatchSessionCoordinator/sentTrailTransferFailed(_:)``.
+    func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+        guard let error, let stamp = WatchLink.sentTrailStamp(in: userInfoTransfer.userInfo) else { return }
+        Self.logger.debug("A sent trail did not reach the watch: \(error.localizedDescription, privacy: .public)")
+        onMainActor { [weak self] in self?.sentTrailTransferFailed(stamp) }
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {

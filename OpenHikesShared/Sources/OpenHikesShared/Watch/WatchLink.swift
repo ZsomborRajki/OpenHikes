@@ -240,12 +240,12 @@ public extension WatchLink {
     /// bytes, or `nil` for any other kind. For the phone, which looks through
     /// its own queue for an earlier copy of the same hike to cancel when it
     /// sends a later one, or takes the hike off.
-    static func sentTrailStamp(in message: [String: Any]) -> (hikeID: UUID, readAt: Date)? {
+    static func sentTrailStamp(in message: [String: Any]) -> WatchSentTrailStamp? {
         guard kind(of: message) == .sentTrail,
               let hikeID = (message[hikeKey] as? String).flatMap(UUID.init(uuidString:)),
               let readAt = message[readAtKey] as? TimeInterval
         else { return nil }
-        return (hikeID, Date(timeIntervalSince1970: readAt))
+        return WatchSentTrailStamp(hikeID: hikeID, readAt: Date(timeIntervalSince1970: readAt))
     }
 
     static func message(_ request: WatchSentTrailRequest) throws -> [String: Any] {

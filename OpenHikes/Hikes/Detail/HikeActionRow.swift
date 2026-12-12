@@ -101,10 +101,10 @@ struct HikeActionRow<OfflineTile: View>: View {
     private var hasRoute: Bool { line.pointCount > 1 }
 
     /// The watch link while a paired watch has OpenHikes on it, which is
-    /// never on an iPad or a Mac — see
-    /// ``WatchSessionCoordinator/isWatchAppInstalled``.
+    /// never on an iPad or a Mac, and the store is durable — see
+    /// ``WatchSessionCoordinator/offersSending``.
     private var sendingWatch: WatchSessionCoordinator? {
-        guard let watch, watch.isWatchAppInstalled else { return nil }
+        guard let watch, watch.offersSending else { return nil }
         return watch
     }
 
