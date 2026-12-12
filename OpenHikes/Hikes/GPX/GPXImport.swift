@@ -467,17 +467,6 @@ nonisolated enum GPXImport {
         )
     }
 
-    /// A `<sym>` read as one of the eight, case-insensitively.
-    ///
-    /// Case-insensitive because a symbol name is a lookup key in somebody
-    /// else's table rather than text this app wrote — the same reason
-    /// ``isPhotographLabel(_:)`` is.
-    private static func symbol(named raw: String) -> TrailPlaceSymbol? {
-        TrailPlaceSymbol.allCases.first { candidate in
-            candidate.rawValue.caseInsensitiveCompare(raw) == .orderedSame
-        }
-    }
-
     /// A `<wpt>` read as a photograph, or `nil` for one that is not.
     ///
     /// Recognised by `<sym>` first and `<name>` second, matching what
@@ -485,7 +474,9 @@ nonisolated enum GPXImport {
     /// which they keep: `<sym>` is the one that means *what kind of waypoint
     /// this is* and is the reading intended, but a reader that drops symbols
     /// it has no glyph for and keeps the label would otherwise lose the round
-    /// trip through no fault of the file.
+    /// trip through no fault of the file. The name is not asked beside a
+    /// place's symbol, nor without a time — see
+    /// ``isPhotograph(symbol:name:isTimed:photographName:)``.
     ///
     /// Case-insensitive, because a symbol name is a lookup key in somebody
     /// else's table rather than text this app wrote.
@@ -538,18 +529,9 @@ nonisolated enum GPXImport {
     /// Its own question since Phase 4, because two readings now depend on it:
     /// a photograph is one thing, and everything that is *not* a photograph is
     /// a marked place. One predicate is what keeps a `<wpt>` from being read
-    /// as both.
+    /// as both. The rule is ``isPhotograph(symbol:name:isTimed:photographName:)``.
     private static func isPhotograph(_ waypoint: ParsedPoint) -> Bool {
-        [waypoint.symbol, waypoint.name].compacted().contains(where: isPhotographLabel)
-    }
-
-    /// Whether one `<sym>` or `<name>` is the label ``GPXExport`` writes.
-    ///
-    /// Case-insensitive, because a symbol name is a lookup key in somebody
-    /// else's table rather than text this app wrote.
-    private static func isPhotographLabel(_ label: String) -> Bool {
-        label.caseInsensitiveCompare(GPXExport.photographSymbol) == .orderedSame
-            || label.caseInsensitiveCompare(GPXExport.photographName) == .orderedSame
+        isPhotograph(symbol: waypoint.symbol, name: waypoint.name, isTimed: waypoint.time != nil)
     }
 
     private static func nonEmpty(_ string: String?) -> String? {

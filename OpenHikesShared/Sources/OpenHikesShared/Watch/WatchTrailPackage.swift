@@ -289,6 +289,10 @@ public struct WatchLibraryRequest: SharedPayload, Equatable {
 /// picker row shows. It is deliberately **not** the routes: see
 /// ``SharedHikeCatalog``, whose header makes this argument for the App
 /// Group, and which applies with more force over a Bluetooth link.
+///
+/// Two lists: the newest ``hikeBudget`` hikes, and the ones the hiker sent
+/// to the watch from the phone's hike screen whatever their age — see
+/// ``WatchSentHikes``.
 public struct WatchLibraryDigest: SharedPayload, Equatable {
     public static let currentSchemaVersion = 1
 
@@ -322,17 +326,29 @@ public struct WatchLibraryDigest: SharedPayload, Equatable {
     /// ``isJunctionWarningsOn``. Here for the reasons ``autoPauseEnabled``
     /// is.
     public var junctionWarningsEnabled: Bool? // swiftlint:disable:this discouraged_optional_boolean
+    /// The hikes the hiker sent to the watch from the phone, most recently
+    /// sent first, at most ``WatchSentHikes/budget``: listed, and their
+    /// trails kept on the watch, whether or not they are among ``hikes``.
+    /// The watch keeps a sent trail exactly as long as this lists it — see
+    /// ``WatchSentTrailShelf``. Read through ``sent``.
+    ///
+    /// Optional, and beside the others, for the reasons ``autoPauseEnabled``
+    /// is: a phone a build behind sends none, and a watch a build behind
+    /// ignores the key. Empty would refuse an older phone's whole library.
+    public var sentHikes: [SharedHikeSummary]? // swiftlint:disable:this discouraged_optional_collection
 
     public init(
         hikes: [SharedHikeSummary],
         sentAt: Date = .now,
         autoPauseEnabled: Bool? = nil, // swiftlint:disable:this discouraged_optional_boolean
-        junctionWarningsEnabled: Bool? = nil // swiftlint:disable:this discouraged_optional_boolean
+        junctionWarningsEnabled: Bool? = nil, // swiftlint:disable:this discouraged_optional_boolean
+        sentHikes: [SharedHikeSummary]? = nil // swiftlint:disable:this discouraged_optional_collection
     ) {
         self.hikes = hikes
         self.sentAt = sentAt
         self.autoPauseEnabled = autoPauseEnabled
         self.junctionWarningsEnabled = junctionWarningsEnabled
+        self.sentHikes = sentHikes
         schemaVersion = Self.currentSchemaVersion
     }
 
@@ -347,4 +363,20 @@ public struct WatchLibraryDigest: SharedPayload, Equatable {
     /// there is one, as the phone's `SettingsDefault.junctionWarningsEnabled`
     /// is.
     public var isJunctionWarningsOn: Bool { junctionWarningsEnabled ?? false }
+
+    /// The hikes sent to the watch, most recently sent first, or none from a
+    /// phone that has not said.
+    public var sent: [SharedHikeSummary] { sentHikes ?? [] }
+
+    /// The newest hikes, less the ones listed as sent, which the watch lists
+    /// apart, above them: a trail is listed once.
+    public var unsentHikes: [SharedHikeSummary] {
+        let sentIDs = Set(sent.map(\.id))
+        return hikes.filter { !sentIDs.contains($0.id) }
+    }
+
+    /// Whether `hikeID` is listed as sent to the watch.
+    public func isSent(_ hikeID: UUID) -> Bool {
+        sent.contains { $0.id == hikeID }
+    }
 }

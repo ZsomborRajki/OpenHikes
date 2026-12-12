@@ -111,10 +111,16 @@ nonisolated enum SharedHikeCatalogPublisher {
     /// A failed read reaches no consumer. A library that could not be read is
     /// not an empty one, and handing either an empty list would delete every
     /// entry it holds.
+    ///
+    /// The catalogue is stamped as the read starts, not as it ends: a hike
+    /// sent to the watch while the read ran may be missing from it, and only
+    /// a catalogue read after a send may say the hike is gone — see
+    /// ``WatchSentHikes/rows(in:)``.
     static func publishLibrary(
         from coordinator: HikeIntentCoordinator,
         to consumers: LibraryConsumers
     ) async {
+        let readAt = Date.now
         let reports: [FinishedHikeReport]
         do {
             reports = try await coordinator.finishedHikes()
@@ -124,7 +130,7 @@ nonisolated enum SharedHikeCatalogPublisher {
             )
             return
         }
-        await consumers.catalog(reports)
+        await consumers.catalog(reports, readAt)
         await consumers.spotlight(reports)
     }
 
@@ -138,8 +144,9 @@ nonisolated enum SharedHikeCatalogPublisher {
         from coordinator: HikeIntentCoordinator,
         watch: WatchSessionCoordinator? = nil
     ) async {
+        let readAt = Date.now
         do {
-            await saveCatalog(try await coordinator.finishedHikes(), watch: watch)
+            await saveCatalog(try await coordinator.finishedHikes(), readAt: readAt, watch: watch)
         } catch {
             Self.logger.debug(
                 "Hike catalog publish failed: \(error.localizedDescription, privacy: .public)"
@@ -147,11 +154,14 @@ nonisolated enum SharedHikeCatalogPublisher {
         }
     }
 
+    /// - Parameter readAt: when the read of `reports` began, which the
+    ///   catalogue is stamped with.
     private static func saveCatalog(
         _ reports: [FinishedHikeReport],
+        readAt: Date,
         watch: WatchSessionCoordinator?
     ) async {
-        let catalog = Self.catalog(from: reports)
+        let catalog = Self.catalog(from: reports, writtenAt: readAt)
         SharedStore.saveHikeCatalog(catalog)
         if let watch { await watch.publish(catalog) }
     }
@@ -165,8 +175,8 @@ nonisolated enum SharedHikeCatalogPublisher {
     /// rather than against a matcher of its own (#1029). It reads nothing:
     /// `reports` is the reading the sweep already made, which at launch
     /// ``publishLibrary(from:to:)`` hands to Spotlight too.
-    static func catalog(from reports: [FinishedHikeReport]) -> SharedHikeCatalog {
-        SharedHikeCatalog(hikes: reports.map(HikeEntity.summary(of:)))
+    static func catalog(from reports: [FinishedHikeReport], writtenAt: Date = .now) -> SharedHikeCatalog {
+        SharedHikeCatalog(hikes: reports.map(HikeEntity.summary(of:)), writtenAt: writtenAt)
     }
 
     /// A trail snapshot for each hike a placed widget is pinned to, and
@@ -335,14 +345,14 @@ nonisolated enum SharedHikeCatalogPublisher {
     /// index, none of which a suite may touch.
     nonisolated struct LibraryConsumers: Sendable {
         /// The App Group's catalogue the widget's picker reads, and the
-        /// watch's copy of it.
-        let catalog: @Sendable ([FinishedHikeReport]) async -> Void
+        /// watch's copy of it, with when the read began.
+        let catalog: @Sendable ([FinishedHikeReport], Date) async -> Void
         /// The app's Spotlight entries.
         let spotlight: @Sendable ([FinishedHikeReport]) async -> Void
 
         static func live(watch: WatchSessionCoordinator?) -> Self {
             Self(
-                catalog: { await SharedHikeCatalogPublisher.saveCatalog($0, watch: watch) },
+                catalog: { await SharedHikeCatalogPublisher.saveCatalog($0, readAt: $1, watch: watch) },
                 spotlight: { await HikeSpotlightIndex.replaceEntries(with: $0) }
             )
         }
