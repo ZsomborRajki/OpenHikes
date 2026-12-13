@@ -304,13 +304,6 @@
     ]
   },
   {
-    "path": "OpenHikes/Map/MapCoordinator+CountryOutlines.swift",
-    "reason": "The AccentColor asset name.",
-    "literals": [
-      "\"AccentColor\""
-    ]
-  },
-  {
     "path": "OpenHikes/Photos/HikeCommonsPhotos.swift",
     "reason": "A device-local staging directory name.",
     "literals": [
