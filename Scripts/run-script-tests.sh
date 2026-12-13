@@ -4599,7 +4599,9 @@ if expect_status 0 \
     && expect_contains "$report" "| OpenHikesView | 2 | 2.0 | State<Optional<Hike>> ×1, unexplained ×1 |" "the per-view table" \
     && expect_contains "$report" "| GlassStack<…> | 1 |" "the per-view table" \
     && expect_absent "$report" "MainMenuItemHost" "the report" \
-    && expect_absent "$report" "State<Bool>" "the report"; then
+    && expect_absent "$report" "State<Bool>" "the report" \
+    && expect_absent "$report" "busy on average" "the report" \
+    && expect_absent "$report" "| CPU |" "the report"; then
     pass
 fi
 
@@ -4681,6 +4683,43 @@ if expect_status 0 \
     && expect_contains "$report" "| MapScreenAlerts | 3 | 3.0 | Binding<Bool> (prints unchanged) ×1, unexplained ×2 |" "the per-view table" \
     && expect_contains "$report" "| OpenHikesView | 2 | 2.0 | State<Optional<Hike>> ×1, unexplained ×1 |" "the per-view table" \
     && expect_absent "$report" "| 3 | MapScreenAlerts |" "the hot spots"; then
+    pass
+fi
+
+# A busy machine moves counts as well as times, and another simulator's
+# bodies, left out above, say nothing of a build beside the recording, which
+# draws none. So the script writes down how busy the CPU was while it
+# records, and the report reads each test's average from it: the readings in
+# the test's window, here 20, 90 and 40 from the launch on, in the opening
+# line, the test's heading, the hot spots and the comparison. A window that
+# holds no reading takes the last one before it.
+loaded_run="$trace_fixture/loaded"
+mkdir -p "$loaded_run/render.trace" "$loaded_run/run.xcresult"
+cat > "$loaded_run/cpu.txt" <<'CPU'
+cores 16
+1791484380 10
+1791484384 20
+1791484386 90
+1791484390 40
+CPU
+STUB_TRACE_DIR="$trace_fixture" \
+    run_script "render-trace says how busy the machine was during each test" \
+        "$render_trace" --report "$loaded_run" --baseline "$trace_fixture/baseline.tsv"
+report="$(cat "$loaded_run/report.md" 2>/dev/null || true)"
+if expect_status 0 \
+    && expect_contains "$report" "The machine's CPU, 16 cores, was 50% busy on average in the quietest test run and 50% in the busiest." "the report" \
+    && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 7 bodies, 7.0 ms, CPU 50% busy" "the test's heading" \
+    && expect_contains "$report" '| 3 | MapScreenAlerts | OpenHikesUITests/testOne() | 2. Tap "Done" Button | Binding<Bool> (prints unchanged) ×2, unexplained ×1 | 50% |' "the hot spots" \
+    && expect_contains "$report" "| OpenHikesUITests/testOne() | MapScreenAlerts | 2 | 4 | +2 | 50% |" "the comparison"; then
+    pass
+fi
+printf 'cores 16\n1791484380 31\n' > "$loaded_run/cpu.txt"
+STUB_TRACE_DIR="$trace_fixture" \
+    run_script "render-trace takes the last CPU reading before a test that holds none" \
+        "$render_trace" --report "$loaded_run"
+report="$(cat "$loaded_run/report.md" 2>/dev/null || true)"
+if expect_status 0 \
+    && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 7 bodies, 7.0 ms, CPU 31% busy" "the test's heading"; then
     pass
 fi
 

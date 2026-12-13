@@ -26,6 +26,11 @@
 # activity in the result bundle; Scripts/lib/render-trace-report.swift does
 # that and writes the report.
 #
+# How busy the machine's CPU was is written down beside them, once a second:
+# a busy machine moves the counts as well as the times, and the report says
+# how busy it was during each test, so a change in a test that ran on a busy
+# machine is not read as the code's. See `watch_machine_cpu`.
+#
 # A count is not a verdict. A step that pushes a screen evaluates every view on
 # it, and should; a step that taps a toggle and re-evaluates the map screen's
 # root has found something. The report says which properties changed to make
@@ -164,6 +169,9 @@ analyse() {
     if [[ -s "$directory/processes.txt" ]]; then
         arguments+=(--processes "$directory/processes.txt")
     fi
+    if [[ -s "$directory/cpu.txt" ]]; then
+        arguments+=(--cpu "$directory/cpu.txt")
+    fi
     arguments+=("${module_filter[@]+"${module_filter[@]}"}")
     # Compiled with optimisation rather than run as a script, because the
     # interpreter runs the code that handles each of a recording's millions
@@ -263,6 +271,7 @@ xcrun simctl bootstatus "$device_udid" -b >/dev/null
 xctrace_pid=""
 waiter_pid=""
 watcher_pid=""
+cpu_watcher_pid=""
 stop_recording() {
     if [[ -n "$waiter_pid" ]]; then
         kill "$waiter_pid" 2>/dev/null || true
@@ -275,10 +284,14 @@ stop_recording() {
         wait "$xctrace_pid" 2>/dev/null || true
         xctrace_pid=""
     fi
-    # It stops on its own once Instruments has, which is what it watches.
+    # They stop on their own once Instruments has, which is what they watch.
     if [[ -n "$watcher_pid" ]]; then
         wait "$watcher_pid" 2>/dev/null || true
         watcher_pid=""
+    fi
+    if [[ -n "$cpu_watcher_pid" ]]; then
+        wait "$cpu_watcher_pid" 2>/dev/null || true
+        cpu_watcher_pid=""
     fi
 }
 trap stop_recording EXIT
@@ -303,6 +316,28 @@ watch_app_processes() {
             >> "$output/processes.txt"
         sleep 0.5
     done
+}
+
+# How busy the machine's CPU is, for as long as the recording lasts, into
+# cpu.txt: the core count, then once a second the share of the machine that
+# was not idle, with the second it ended. Leaving out another simulator's
+# bodies leaves its work on the cores, and a build or a unit run beside the
+# recording draws no body at all and still takes them; either moves this
+# run's counts — see `MachineLoad` in Scripts/lib/render-trace-report.swift.
+# `iostat` rather than the load average, which on macOS counts threads
+# waiting on the disk and read 28 while the cores were nine-tenths idle.
+watch_machine_cpu() {
+    printf 'cores %s\n' "$(sysctl -n hw.logicalcpu)" > "$output/cpu.txt"
+    # A second's "us sy id" a line, under two lines of headings. The first
+    # figures are the average since the machine started, so they are passed.
+    local seen=0 user system idle
+    iostat -n 0 -w 1 | while read -r user system idle _; do
+        kill -0 "$xctrace_pid" 2>/dev/null || break
+        [[ "$idle" =~ ^[0-9]+$ ]] || continue
+        seen=$((seen + 1))
+        (( seen > 1 )) || continue
+        printf '%s %s\n' "$(date +%s)" "$((100 - idle))" >> "$output/cpu.txt"
+    done || true
 }
 
 # Started before Instruments so that it cannot miss the notice, which
@@ -343,6 +378,8 @@ waiter_pid=""
 : > "$output/processes.txt"
 watch_app_processes &
 watcher_pid=$!
+watch_machine_cpu &
+cpu_watcher_pid=$!
 
 # Serial whatever the selection, because the recording is of this one device:
 # a parallel run's clones are simulators Instruments is not watching.
