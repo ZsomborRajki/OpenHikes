@@ -269,6 +269,7 @@ struct WalkShareRouteBox: View {
         }
         guard let start = shape.trail.first?.first, let finish = shape.trail.last?.last else { return }
         let radius = line * Self.markShare
+        let solid = Self.solid(casing, in: context.environment)
         func mark(at point: CGPoint, filled: Bool) {
             let center = drawn(point)
             let dot = Path(ellipseIn: CGRect(
@@ -277,14 +278,23 @@ struct WalkShareRouteBox: View {
                 width: radius * 2,
                 height: radius * 2
             ))
-            context.fill(dot, with: .color(filled ? color : casing.opacity(1)))
-            context.stroke(dot, with: .color(filled ? casing.opacity(1) : color), lineWidth: edge * Self.markRingShare)
+            context.fill(dot, with: .color(filled ? color : solid))
+            context.stroke(dot, with: .color(filled ? solid : color), lineWidth: edge * Self.markRingShare)
         }
         // A loop ends on its start, and one mark says both.
         if hypot(drawn(finish).x - drawn(start).x, drawn(finish).y - drawn(start).y) > radius * 2 {
             mark(at: finish, filled: false)
         }
         mark(at: start, filled: true)
+    }
+
+    /// `casing` with none of its see-through: the marks' colour, which the
+    /// picture must not show through, as it does not through the map's.
+    /// `opacity(1)` would multiply what the casing has, and keep it.
+    static func solid(_ casing: Color, in environment: EnvironmentValues) -> Color {
+        var resolved = casing.resolve(in: environment)
+        resolved.opacity = 1
+        return Color(resolved)
     }
 }
 

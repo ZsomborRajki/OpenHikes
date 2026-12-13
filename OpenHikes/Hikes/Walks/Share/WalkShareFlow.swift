@@ -77,7 +77,9 @@ struct WalkShareFlow: View {
     ///
     /// Both halves are safe to run again, which a turn of the phone does:
     /// the flow is presented afresh by the new host, on the same session,
-    /// while the first one's work is cancelled wherever it had got to.
+    /// while the first one's work is cancelled wherever it had got to. The
+    /// first picture is the editor's own work, which no turn cancels — see
+    /// ``WalkShareEditorModel/openOnFirstPicture(_:load:)``.
     private func open() async {
         guard let walk = session.walk else { return }
         if session.editor == nil {
@@ -92,16 +94,14 @@ struct WalkShareFlow: View {
                 mapRenderer: WalkShareMap.forThisLaunch()
             )
         }
-        guard let editor = session.editor, editor.pictureSource == nil, editor.loadingSource == nil else { return }
-        let photos = Self.offered(walk.hike?.orderedPhotos ?? [], walkedFrom: walk.startedAt, to: walk.endedAt)
-        if let first = photos.first {
-            await editor.show(.photo(first.id), reportsFailure: false) {
-                await WalkSharePictureLoading.image(of: first, in: store)
-            }
-        }
-        // No photographs, or one this device has no file for: the map.
-        if editor.pictureSource == nil, editor.loadingSource == nil, !Task.isCancelled {
-            await editor.showMap()
+        guard let editor = session.editor else { return }
+        // A flow presented again after a turn: a finger that was down on
+        // the one it replaced lifted with it.
+        editor.endGestures()
+        let first = Self.offered(walk.hike?.orderedPhotos ?? [], walkedFrom: walk.startedAt, to: walk.endedAt).first
+        editor.openOnFirstPicture(first.map { .photo($0.id) }) { [store] in
+            guard let first else { return nil }
+            return await WalkSharePictureLoading.image(of: first, in: store)
         }
     }
 

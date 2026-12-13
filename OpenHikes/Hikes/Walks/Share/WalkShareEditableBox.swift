@@ -91,6 +91,9 @@ struct WalkShareEditableBox: View {
         // From the gesture's own state, which also ends when a gesture is
         // taken away rather than finished.
         .onChange(of: isMoving) { _, isMoving in model.noteArranging(isMoving) }
+        // A box taken away mid-gesture, as the route box is when a map lands
+        // under it, hears no end of it.
+        .onDisappear { if isMoving { model.noteArranging(false) } }
     }
 
     /// Measured in the window rather than in the box: the box follows the
@@ -206,17 +209,24 @@ struct WalkShareEditablePhoto: View {
             model.settlePinch()
             model.settlePicture()
         }
+        // Taken away mid-gesture, by a turn of the phone, it hears no end.
+        .onDisappear { model.endGestures() }
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Photo")
         .accessibilityHint("Hides the box options")
-        // The pan and the zoom, for VoiceOver, one step at a time.
-        .accessibilityAction(named: "Zoom In") { model.zoomPhoto(in: true) }
-        .accessibilityAction(named: "Zoom Out") { model.zoomPhoto(in: false) }
-        .accessibilityAction(named: "Move Up") { model.stepPhoto(.up) }
-        .accessibilityAction(named: "Move Down") { model.stepPhoto(.down) }
-        .accessibilityAction(named: "Move Left") { model.stepPhoto(.left) }
-        .accessibilityAction(named: "Move Right") { model.stepPhoto(.right) }
+        // The pan and the zoom, for VoiceOver, one step at a time, and only
+        // where the picture can be moved: a map and the plain card cannot.
+        .accessibilityActions {
+            if model.canFramePicture {
+                Button("Zoom In") { model.zoomPhoto(in: true) }
+                Button("Zoom Out") { model.zoomPhoto(in: false) }
+                Button("Move Up") { model.stepPhoto(.up) }
+                Button("Move Down") { model.stepPhoto(.down) }
+                Button("Move Left") { model.stepPhoto(.left) }
+                Button("Move Right") { model.stepPhoto(.right) }
+            }
+        }
         .accessibilityIdentifier("walk-share-picture")
     }
 

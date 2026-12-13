@@ -52,6 +52,7 @@ final class WalkShareSession {
 
     private func clear() {
         generation += 1
+        editor?.close()
         editor = nil
         walk = nil
     }

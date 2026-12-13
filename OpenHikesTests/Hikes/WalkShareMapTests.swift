@@ -89,12 +89,12 @@ struct WalkShareMapTests {
     }
 
     @Test("with no map to be had, the trail is drawn on the hike's colour where a map would have it")
-    func posterDrawsTheTrail() throws {
+    func posterDrawsTheTrail() async throws {
         // One line down the middle of the unit square, top to bottom.
         let shape = WalkShareRouteShape(trail: [[CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 1)]], walked: [])
         let request = WalkShareMapRequest(track: .empty, shape: shape, format: .story, tint: .systemGreen)
 
-        let poster = WalkShareMap.poster(request)
+        let poster = await WalkShareMap.poster(request)
         let image = try #require(poster.cgImage)
         let size = WalkShareMap.pointSize(for: .story)
         let frame = WalkShareMap.trailFrame(on: size)

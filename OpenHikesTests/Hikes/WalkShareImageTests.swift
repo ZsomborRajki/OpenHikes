@@ -161,6 +161,30 @@ struct WalkShareImageTests {
         #expect(onRed.red < 235, "under the backing's dark tint")
     }
 
+    /// `casing.opacity(1)` kept the casing's own see-through, so the ring at
+    /// the end of the line showed the line and the picture through it.
+    @Test("the marks at the route's ends are solid, so nothing shows through them")
+    func routeMarksAreSolid() throws {
+        let box = WalkShareRouteBox(
+            shape: WalkShareFixture.card().shape,
+            style: .bare,
+            color: .white,
+            casing: .black.opacity(WalkShareLineColor.darkCasingOpacity),
+            metric: 1
+        )
+        let renderer = ImageRenderer(content: box.background(.white))
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        // The diagonal ends at the bottom right of the square, inset by twice
+        // the line's width, inside the bare padding.
+        let line: CGFloat = 4.5
+        let padding = WalkShareBacking.barePadding
+        let end = padding + WalkShareRouteBox.naturalSide - line * 2
+        let finish = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: end * 2, y: end * 2)))
+
+        #expect(finish.red < 30 && finish.green < 30 && finish.blue < 30, "the casing's black, solid: \(finish)")
+    }
+
     @Test("a box the hiker hid is not on the picture")
     func hiddenBoxesAreNotDrawn() async throws {
         let picture = await Self.picture(WalkShareFixture.photo(size: Self.canvas))

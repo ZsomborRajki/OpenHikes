@@ -96,7 +96,10 @@ struct WalkShareLegibilityTests {
         )
         let expected = white * (1 - WalkShareMetrics.backingOpacity) * 255
 
-        #expect(abs(Double(ground) - expected) < 6, "\(ground) of 255, tinted \(expected)")
+        #expect(
+            CGFloat(ground).isApproximatelyEqual(to: expected, absoluteTolerance: 6),
+            "\(ground) of 255, tinted \(expected)"
+        )
     }
 
     @Test("the tint is as dark as white text needs over the ground, and never lighter than the frost's own")
@@ -123,6 +126,23 @@ struct WalkShareLegibilityTests {
         #expect(ground.brightest(in: CGRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)) > 0.99, "reaching the white")
         #expect(ground.brightest(in: CGRect(x: 2, y: 0, width: 1, height: 1)) == 0, "off the picture")
         #expect(ground.brightest(in: CGRect(x: CGFloat.nan, y: 0, width: 1, height: 1)) == 0)
+    }
+
+    @Test("the ground's rows are read from the top")
+    func groundIsReadTopDown() throws {
+        let size = CGSize(width: 20, height: 40)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let whiteOverBlack = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height / 2))
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 0, y: size.height / 2, width: size.width, height: size.height / 2))
+        }
+        let ground = try #require(WalkShareGround(whiteOverBlack))
+
+        #expect(ground.brightest(in: CGRect(x: 0, y: 0, width: 1, height: 0.45)) > 0.99, "white along the top")
+        #expect(ground.brightest(in: CGRect(x: 0, y: 0.55, width: 1, height: 0.45)) < 0.01, "black along the bottom")
     }
 
     @Test("a box's place on the card is found on the picture however it is framed")

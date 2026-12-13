@@ -162,7 +162,12 @@ nonisolated enum WalkShareMap {
 
     /// The trail on the hike's own color, at the size and place a map would
     /// have drawn it: what *Map* gives when there is no map to be had.
-    static func poster(_ request: WalkShareMapRequest) -> PhotoImage {
+    ///
+    /// Off the main actor, as the map is: it is a bitmap the export's width,
+    /// a few tens of milliseconds to draw.
+    @concurrent
+    static func poster(_ request: WalkShareMapRequest) async -> PhotoImage {
+        assertOffMainThread("A share card's map poster must be drawn off the main thread")
         let size = pointSize(for: request.format)
         let frame = trailFrame(on: size)
         // The unit square the trail was fitted into, as large as the frame

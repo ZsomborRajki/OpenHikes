@@ -68,6 +68,9 @@ final class WalkShareEditorModel {
     /// The shape the map on its way is drawn for, while one is. The map on
     /// the card says its own (``WalkSharePicture/mapFormat``).
     @ObservationIgnored private var pendingMapFormat: WalkShareFormat?
+    /// The card being put on its first picture, once asked — see
+    /// ``openOnFirstPicture(_:load:)``. Readable so a suite can wait on it.
+    @ObservationIgnored private(set) var opening: Task<Void, Never>?
 
     /// - Parameter mapRenderer: what draws the map under the trail, or `nil`
     ///   for a launch that asks for none and gets the trail on the hike's
@@ -245,51 +248,6 @@ final class WalkShareEditorModel {
         }
     }
 
-    // MARK: - Without a gesture
-
-    // VoiceOver's way to arrange the card, which has no drag or pinch. Each
-    // goes through ``place(_:at:)`` and ``resize(_:to:)`` like a gesture's
-    // end does, so it is kept on the card by the same rules. `boxSize` is the
-    // box as drawn now, which only the box itself has measured.
-
-    func step(_ widget: WalkShareWidget, _ step: WalkShareStep, boxSize: CGSize) {
-        place(
-            widget,
-            at: WalkShareLayout.stepped(center: layout[widget].center, step, boxSize: boxSize, canvas: canvasSize)
-        )
-    }
-
-    func center(_ widget: WalkShareWidget, boxSize: CGSize) {
-        place(
-            widget,
-            at: WalkShareLayout.centered(center: layout[widget].center, boxSize: boxSize, canvas: canvasSize)
-        )
-    }
-
-    /// One ``WalkShareLayout/scaleStep`` larger, or smaller when `larger` is
-    /// false — and pulled back onto the card at the size that makes it, as a
-    /// pinch against an edge is.
-    func rescale(_ widget: WalkShareWidget, larger: Bool, boxSize: CGSize) {
-        let before = layout[widget].scale
-        let step = WalkShareLayout.scaleStep
-        resize(widget, to: larger ? before * step : before / step)
-        let ratio = layout[widget].scale / before
-        settleResize(of: widget, boxSize: CGSize(width: boxSize.width * ratio, height: boxSize.height * ratio))
-    }
-
-    /// Where `widget` is drawn and how big it is, as VoiceOver says it after
-    /// a step: the ninth of the card and the scale, never points.
-    func spokenPlacement(of widget: WalkShareWidget, boxSize: CGSize) -> String {
-        let placement = layout[widget]
-        let center = WalkShareLayout.drawnCenter(of: placement.center, boxSize: boxSize, canvas: canvasSize)
-        let region = WalkShareLayout.region(of: center, canvas: canvasSize).spoken
-        let size = placement.scale.formatted(.percent.precision(.fractionLength(0)))
-        return String(
-            localized: "\(region), at \(size)",
-            comment: "VoiceOver, after a share card box moves: where it is (Top left…), then its size (125%)"
-        )
-    }
-
     // MARK: - The picture
 
     /// The framing the picture is drawn at: the finger's, while one is
@@ -319,6 +277,21 @@ final class WalkShareEditorModel {
         guard let live = livePhotoFrame else { return }
         photoFrame = live
         livePhotoFrame = nil
+    }
+
+    /// Ends whatever gesture was under way as its fingers lifting would: the
+    /// picture where it was moved, the selected box at the size it was
+    /// pinched to, and nothing being arranged.
+    ///
+    /// For a view taken away mid-gesture, which hears no end of it: a box
+    /// that goes when a map lands under it, or the whole editor turned with
+    /// the phone, which presents it again on this model. Left as it was, the
+    /// card drew a framing that is not the one sent, and no box showed its
+    /// options again.
+    func endGestures() {
+        settlePinch()
+        settlePicture()
+        noteArranging(false)
     }
 
     /// The photograph moved one step under the card. *Up* shows more of what
@@ -396,6 +369,36 @@ final class WalkShareEditorModel {
         if selection == .route, !isShown(.route) { selection = nil }
     }
 
+    /// Puts a new card on its first picture: `first`, the walk's own first
+    /// photograph, where it can be opened, and the map where there is none
+    /// or it cannot.
+    ///
+    /// Once for a card, and in a task of the card's own rather than the
+    /// view's. A turn of the phone presents the flow again on this editor
+    /// and cancels the work of the one it replaced, and a first picture
+    /// cancelled half way left the card on neither: the photo came back as
+    /// none, the map was not asked for by work that had been cancelled, and
+    /// the flow presented again had found the photo still on its way.
+    func openOnFirstPicture(
+        _ first: WalkSharePictureSource?,
+        load: @escaping @MainActor () async -> PhotoImage?
+    ) {
+        guard opening == nil, pictureSource == nil, loadingSource == nil else { return }
+        opening = Task {
+            if let first {
+                await show(first, reportsFailure: false, load: load)
+            }
+            // A choice the hiker made meanwhile is the card's picture.
+            guard pictureSource == nil, loadingSource == nil, !Task.isCancelled else { return }
+            await showMap()
+        }
+    }
+
+    /// The card was closed: what it was opening on lands nowhere.
+    func close() {
+        opening?.cancel()
+    }
+
     /// Puts the card on the trail's map, in the card's shape: Apple's map
     /// where it can be had, and the trail on the hike's colour where not.
     func showMap() async {
@@ -407,7 +410,8 @@ final class WalkShareEditorModel {
         )
         let renderer = mapRenderer
         await show(.map, mapFormat: request.format, reportsFailure: true) {
-            await renderer?(request) ?? WalkShareMap.poster(request)
+            if let map = await renderer?(request) { return map }
+            return await WalkShareMap.poster(request)
         }
     }
 
