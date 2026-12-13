@@ -32,16 +32,37 @@ nonisolated struct WalkSharePicture: Sendable {
     /// ``image`` small and blurred, drawn under a box's card backing with the
     /// same framing, so it lines up with the picture around the box.
     let blurred: PhotoImage
-    /// Whether this is the trail on a map. A map is drawn to the card's own
+    /// The card's shape this was drawn for, when it is the trail on a map,
+    /// and `nil` for any other picture. A map is drawn to the card's own
     /// shape with the trail fitted on it and its maker's mark in a corner, so
     /// it is neither moved nor zoomed, and the route box, which would draw
-    /// the same line twice, stays off it.
-    let isMap: Bool
+    /// the same line twice, stays off it. On a card of another shape it
+    /// would be cut, its mark with it, so it is drawn again.
+    let mapFormat: WalkShareFormat?
+
+    /// How bright ``blurred`` is, which is what a card backing's figures
+    /// stand on, or `nil` where it could not be read and the backing keeps
+    /// its light tint — see ``WalkShareFrostLayer``.
+    let ground: WalkShareGround?
+
+    /// Whether this is the trail on a map — see ``mapFormat``.
+    var isMap: Bool { mapFormat != nil }
 
     /// The picture with its blurred copy made, off the main actor.
+    ///
+    /// - Parameter mapFormat: the card's shape a map was drawn for, or `nil`
+    ///   for a picture that is not a map.
     @concurrent
-    static func make(from image: PhotoImage, isMap: Bool) async -> Self {
-        Self(image: image, blurred: WalkShareBlur.blurred(image) ?? image, isMap: isMap)
+    static func make(from image: PhotoImage, mapFormat: WalkShareFormat? = nil) async -> Self {
+        let copy = WalkShareBlur.blurred(image)
+        return Self(
+            image: image,
+            blurred: copy ?? image,
+            mapFormat: mapFormat,
+            // Read from the copy only, which UIKit drew upright: the picture
+            // itself can carry an orientation its pixels do not.
+            ground: copy.flatMap(WalkShareGround.init)
+        )
     }
 }
 

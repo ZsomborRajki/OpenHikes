@@ -100,8 +100,8 @@ private struct WalkShareStage: View {
                 if card.width > 0 {
                     WalkShareCanvas(size: card) {
                         WalkShareEditablePhoto(model: model, size: card)
-                    } frost: {
-                        WalkShareEditableFrost(model: model, size: card)
+                    } frost: { patches in
+                        WalkShareEditableFrost(model: model, size: card, patches: patches)
                     } box: { widget in
                         WalkShareBoxSlot(widget: widget, model: model, size: card)
                     }

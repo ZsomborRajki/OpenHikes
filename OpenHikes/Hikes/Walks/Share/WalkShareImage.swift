@@ -50,8 +50,8 @@ nonisolated struct WalkShareImage: Transferable, Sendable {
         guard canvas.width > 0, canvas.height > 0 else { return nil }
         let renderer = ImageRenderer(content: WalkShareCanvas(size: canvas) {
             WalkSharePictureLayer(picture: picture, frame: photoFrame, tint: card.tint, size: canvas)
-        } frost: {
-            WalkSharePictureLayer(picture: picture, blurred: true, frame: photoFrame, tint: card.tint, size: canvas)
+        } frost: { patches in
+            WalkShareFrostLayer(picture: picture, frame: photoFrame, tint: card.tint, size: canvas, patches: patches)
         } box: { widget in
             if !layout.hidden.contains(widget) {
                 WalkSharePlacedBox(widget: widget, card: card, layout: layout, size: canvas)

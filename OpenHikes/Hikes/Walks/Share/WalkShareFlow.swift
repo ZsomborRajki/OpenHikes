@@ -52,7 +52,7 @@ struct WalkShareFlow: View {
                     )
                 } else {
                     // The walk's drawings are being made: a moment, on a
-                    // line already read.
+                    // line already read, or once the line has been.
                     ProgressView()
                         .controlSize(.large)
                         .tint(.white)
@@ -81,7 +81,11 @@ struct WalkShareFlow: View {
     private func open() async {
         guard let walk = session.walk else { return }
         if session.editor == nil {
-            guard let card = await makeCard(of: walk) else { return }
+            // The card is made once, so not from a line still being read: a
+            // walk ended from the map opens its hike and its summary at
+            // once, and a card made before the line landed would keep no
+            // trail and no climb for as long as it is open.
+            guard await line.landedLine() != nil, let card = await makeCard(of: walk) else { return }
             session.editor = WalkShareEditorModel(
                 card: card,
                 defaults: appModel.defaults,

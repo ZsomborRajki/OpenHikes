@@ -134,7 +134,7 @@ struct WalkShareButton: View {
             Label("Share", systemImage: "square.and.arrow.up")
         }
         .accessibilityLabel("Share hike card")
-        .disabled(model.canvasSize == .zero)
+        .disabled(!model.isReadyToShare)
         .accessibilityIdentifier("walk-share-send")
     }
 }

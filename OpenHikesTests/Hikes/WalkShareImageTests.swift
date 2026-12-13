@@ -26,7 +26,7 @@ struct WalkShareImageTests {
     private static let margin = canvas.width * WalkShareLayout.edgeMargin
 
     private static func picture(_ image: PhotoImage) async -> WalkSharePicture {
-        await WalkSharePicture.make(from: image, isMap: false)
+        await WalkSharePicture.make(from: image)
     }
 
     /// The card drawn, and how many pixels of it one of the card's points is.

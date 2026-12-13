@@ -65,8 +65,9 @@ final class WalkShareEditorModel {
     /// Which choice of picture is the latest. A picture that lands after a
     /// newer choice was made is dropped.
     @ObservationIgnored private var pictureGeneration = 0
-    /// The shape the map shown, or on its way, was drawn for.
-    @ObservationIgnored private var mapFormat: WalkShareFormat?
+    /// The shape the map on its way is drawn for, while one is. The map on
+    /// the card says its own (``WalkSharePicture/mapFormat``).
+    @ObservationIgnored private var pendingMapFormat: WalkShareFormat?
 
     /// - Parameter mapRenderer: what draws the map under the trail, or `nil`
     ///   for a launch that asks for none and gets the trail on the hike's
@@ -358,17 +359,33 @@ final class WalkShareEditorModel {
         reportsFailure: Bool = true,
         load: () async -> PhotoImage?
     ) async {
+        await show(source, mapFormat: nil, reportsFailure: reportsFailure, load: load)
+    }
+
+    /// ``show(_:reportsFailure:load:)``, with the shape a map is drawn for.
+    private func show(
+        _ source: WalkSharePictureSource,
+        mapFormat: WalkShareFormat?,
+        reportsFailure: Bool,
+        load: () async -> PhotoImage?
+    ) async {
         pictureGeneration += 1
         let generation = pictureGeneration
         loadingSource = source
+        pendingMapFormat = mapFormat
         var loaded: WalkSharePicture?
         if let image = await load() {
-            loaded = await WalkSharePicture.make(from: image, isMap: source == .map)
+            loaded = await WalkSharePicture.make(from: image, mapFormat: mapFormat)
         }
         guard generation == pictureGeneration else { return }
         loadingSource = nil
+        pendingMapFormat = nil
         guard let loaded else {
             if reportsFailure { loadFailed = true }
+            // The card keeps the picture it had, and that can be a map of a
+            // shape changed while this was loading, which the change left
+            // alone as an older choice.
+            if mapFormat == nil { await redrawMapIfShown() }
             return
         }
         picture = loaded
@@ -388,9 +405,8 @@ final class WalkShareEditorModel {
             format: layout.format,
             tint: UIColor(card.tint)
         )
-        mapFormat = request.format
         let renderer = mapRenderer
-        await show(.map) {
+        await show(.map, mapFormat: request.format, reportsFailure: true) {
             await renderer?(request) ?? WalkShareMap.poster(request)
         }
     }
@@ -399,10 +415,23 @@ final class WalkShareEditorModel {
     /// one, draws it again when the shape changes. Any other picture only
     /// shows a different part of itself.
     func redrawMapIfShown() async {
-        // A different picture already on its way is the newer choice.
-        let wantsMap = loadingSource == .map || (pictureSource == .map && loadingSource == nil)
-        guard wantsMap, mapFormat != layout.format else { return }
+        let format = layout.format
+        if loadingSource == .map {
+            guard pendingMapFormat != format else { return }
+        } else {
+            // A different picture already on its way is the newer choice.
+            guard loadingSource == nil, let shown = picture?.mapFormat, shown != format else { return }
+        }
         await showMap()
+    }
+
+    /// Whether the card can be sent as it stands: measured, and not on a map
+    /// drawn for another shape, which would be cut, its maker's mark with
+    /// it. A card in that state has a map of its own shape on the way.
+    var isReadyToShare: Bool {
+        guard canvasSize != .zero else { return false }
+        guard let mapFormat = picture?.mapFormat else { return true }
+        return mapFormat == layout.format
     }
 
     /// The card as it stands, for the share sheet.

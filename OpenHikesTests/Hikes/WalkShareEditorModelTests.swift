@@ -296,4 +296,33 @@ struct WalkShareEditorModelTests {
         await model.redrawMapIfShown()
         #expect(asked.all == [.story, .square], "a photograph is not replaced by a map")
     }
+
+    /// The square map is dropped for the photo chosen while it was drawn,
+    /// and the photo then cannot be opened: the card is left on the story's
+    /// map, which a square would cut, its maker's mark with it.
+    @Test("a map left on the card in another shape is drawn again, and is not sent until it is")
+    func aMapOfAnotherShapeIsDrawnAgain() async throws {
+        let held = WalkShareHeldMap()
+        defer { held.release() }
+        let (model, _) = try WalkShareFixture.model(
+            suite: "WalkShareEditorModelTests.mapShape",
+            mapRenderer: held.renderer
+        )
+        await model.showMap()
+        #expect(model.isReadyToShare)
+
+        model.setFormat(.square)
+        #expect(!model.isReadyToShare, "a story's map is not sent as a square")
+        let squareMap = Task { await model.redrawMapIfShown() }
+        await settleDelegateHop(until: "the square map is being drawn") { held.isHolding }
+        await model.show(.photo(UUID())) { nil }
+        held.release()
+        await squareMap.value
+
+        #expect(model.loadFailed)
+        #expect(held.all == [.story, .square, .square], "drawn again once the photo could not be opened")
+        #expect(model.picture?.mapFormat == .square)
+        #expect(model.picture?.image.size == WalkShareMap.pointSize(for: .square))
+        #expect(model.isReadyToShare)
+    }
 }

@@ -16,15 +16,17 @@ import SwiftUI
 /// What both styles put round a box: the frosted card with room inside it,
 /// or a little room and nothing else.
 ///
-/// A card's frost is not drawn here. This says where the box is
-/// (``WalkShareFrostKey``), and the canvas draws the picture's blurred copy
-/// there, under the dark tint and the hairline this adds.
+/// A card's frost and its tint are not drawn here. This says where the box
+/// is (``WalkShareFrostKey``), and the canvas draws the picture's blurred
+/// copy there under a dark tint (``WalkShareFrostLayer``), under the
+/// hairline this adds.
 struct WalkShareBacking: ViewModifier {
     let style: WalkShareBoxStyle
     let metric: CGFloat
-    /// Whether bare content gets a slight shadow: text does, to keep its
-    /// edges on a bright patch, and a line has its own casing instead.
-    var isShadowed = false
+    /// Whether the box is white text. On a card, its tint is darkened as far
+    /// as the picture under it needs; bare, it gets a slight shadow to keep
+    /// its letters' edges on a bright patch. A line has a casing instead.
+    var isText = false
 
     static let cardPadding: CGFloat = 14
     static let barePadding: CGFloat = 6
@@ -42,7 +44,6 @@ struct WalkShareBacking: ViewModifier {
             let shape = RoundedRectangle(cornerRadius: Self.cornerRadius * metric)
             content
                 .padding(Self.cardPadding * metric)
-                .background(.black.opacity(WalkShareMetrics.backingOpacity), in: shape)
                 .overlay {
                     shape.strokeBorder(
                         .white.opacity(Self.hairlineOpacity),
@@ -50,13 +51,13 @@ struct WalkShareBacking: ViewModifier {
                     )
                 }
                 .anchorPreference(key: WalkShareFrostKey.self, value: .bounds) { bounds in
-                    [WalkShareFrostPatch(bounds: bounds, cornerRadius: Self.cornerRadius * metric)]
+                    [WalkShareFrostPatch(bounds: bounds, cornerRadius: Self.cornerRadius * metric, isText: isText)]
                 }
         case .bare:
             content
                 .padding(Self.barePadding * metric)
                 .shadow(
-                    color: .black.opacity(isShadowed ? WalkShareMetrics.shadowOpacity : 0),
+                    color: .black.opacity(isText ? WalkShareMetrics.shadowOpacity : 0),
                     radius: 3 * metric,
                     y: 1 * metric
                 )
@@ -156,7 +157,7 @@ struct WalkShareStatsBox: View {
             }
         }
         .foregroundStyle(.white)
-        .modifier(WalkShareBacking(style: style, metric: metric, isShadowed: true))
+        .modifier(WalkShareBacking(style: style, metric: metric, isText: true))
         // Straight on the picture, the figures stand on a scrim the canvas
         // draws from the card's nearer edge — see ``WalkShareScrim``.
         .anchorPreference(key: WalkShareScrimKey.self, value: .bounds) { style == .bare ? $0 : nil }
@@ -318,6 +319,24 @@ struct WalkShareElevationBox: View {
         .accessibilityLabel("Elevation")
     }
 
+    /// The ground under each of `runs`, down to `floor`: one closed shape a
+    /// run, from the floor under its first point, along it, and down to the
+    /// floor under its last.
+    ///
+    /// One list of points, because `addLines` begins a shape of its own: a
+    /// move to the floor before it was a shape with nothing in it, and the
+    /// close drew from the floor straight back up to the run's first point,
+    /// leaving a triangle under a level run.
+    static func ground(under runs: [[CGPoint]], floor: CGFloat) -> Path {
+        Path { path in
+            for points in runs {
+                guard let first = points.first, let last = points.last else { continue }
+                path.addLines([CGPoint(x: first.x, y: floor)] + points + [CGPoint(x: last.x, y: floor)])
+                path.closeSubpath()
+            }
+        }
+    }
+
     private func draw(in context: inout GraphicsContext, size: CGSize) {
         let line = Self.lineWidth * metric
         let edge = WalkShareRouteBox.casingWidth * metric
@@ -330,16 +349,7 @@ struct WalkShareElevationBox: View {
                 path.addLines(points.map(drawn))
             }
         }
-        // The ground under each run, down to the box's floor.
-        let ground = Path { path in
-            for points in shape.profile {
-                guard let first = points.first, let last = points.last else { continue }
-                path.move(to: CGPoint(x: drawn(first).x, y: size.height))
-                path.addLines(points.map(drawn))
-                path.addLine(to: CGPoint(x: drawn(last).x, y: size.height))
-                path.closeSubpath()
-            }
-        }
+        let ground = Self.ground(under: shape.profile.map { $0.map(drawn) }, floor: size.height)
         func paint(in context: GraphicsContext, fill: CGFloat, opacity: CGFloat) {
             let round = StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round)
             let cased = StrokeStyle(lineWidth: line + edge * 2, lineCap: .round, lineJoin: .round)

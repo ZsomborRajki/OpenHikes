@@ -4,7 +4,8 @@
 //
 //  Where the darkening under a share card's bare figures falls: from the
 //  card's edge for figures near one, to a little past them, and as a band of
-//  its own behind figures in the middle of the picture.
+//  its own behind figures in the middle of the picture — at its darkest
+//  across the whole of the figures.
 //
 
 import CoreGraphics
@@ -50,21 +51,46 @@ struct WalkShareScrimTests {
         #expect(scrim.band.maxY < Self.canvas.height * 0.75, "the bottom of the photograph is left as it is")
     }
 
-    @Test("a band is clear at both ends and darkest behind the figures; an edge is darkest at its edge")
-    func gradientsRunTheRightWay() {
-        func darkness(_ stops: [Gradient.Stop]) -> [Double] {
-            stops.map { Double($0.color.resolve(in: EnvironmentValues()).opacity) }
+    /// A ramp that ran on through the figures left the name at the top of
+    /// them on a fifth of the darkness, grey on a white sky.
+    @Test(
+        "it is darkest across the whole of the figures, and fades only outside them",
+        arguments: [
+            CGRect(x: 18, y: 600, width: 300, height: 100),
+            CGRect(x: 18, y: 40, width: 300, height: 100),
+            CGRect(x: 18, y: 350, width: 300, height: 100),
+        ]
+    )
+    func darkestAcrossTheFigures(box: CGRect) {
+        let scrim = WalkShareScrim(under: box, on: Self.canvas)
+        let stops = WalkShareScrimLayer.stops(for: scrim)
+        let shades = stops.map { Double($0.color.resolve(in: EnvironmentValues()).opacity) }
+        let darkest = shades.max() ?? 0
+        let top = (box.minY - scrim.band.minY) / scrim.band.height
+        let bottom = (box.maxY - scrim.band.minY) / scrim.band.height
+        // The darkness at `location`, between the stops either side of it.
+        func darkness(at location: CGFloat) -> Double {
+            guard let after = stops.firstIndex(where: { $0.location >= location }) else { return shades.last ?? 0 }
+            guard after > 0, stops[after].location > stops[after - 1].location else { return shades[after] }
+            let along = (location - stops[after - 1].location) / (stops[after].location - stops[after - 1].location)
+            return shades[after - 1] + (shades[after] - shades[after - 1]) * Double(along)
         }
-        let bottom = darkness(WalkShareScrimLayer.stops(for: .bottom))
-        let top = darkness(WalkShareScrimLayer.stops(for: .top))
-        let band = darkness(WalkShareScrimLayer.stops(for: .middle))
 
-        #expect(bottom.first == 0 && bottom == bottom.sorted(), "darkening downwards")
-        #expect(top.last == 0 && top == top.sorted(by: >), "darkening upwards")
-        #expect(band.first == 0 && band.last == 0)
-        #expect((band.max() ?? 0) < (bottom.max() ?? 0), "lighter than an edge, since it lies across the picture")
-        let locations = WalkShareScrimLayer.stops(for: .middle).map(\.location)
+        #expect(darkest.isApproximatelyEqual(to: Double(WalkShareScrim.strength), absoluteTolerance: 1e-6))
+        for share in stride(from: 0.0, through: 1.0, by: 0.1) {
+            let location = top + (bottom - top) * share
+            #expect(darkness(at: location).isApproximatelyEqual(to: darkest, absoluteTolerance: 1e-6), "at \(location)")
+        }
+        let locations = stops.map(\.location)
         #expect(locations == locations.sorted(), "its stops are in order")
+        switch scrim.edge {
+        case .bottom:
+            #expect(shades.first == 0 && shades == shades.sorted(), "darkening downwards to the edge")
+        case .top:
+            #expect(shades.last == 0 && shades == shades.sorted(by: >), "darkening upwards to the edge")
+        case .middle:
+            #expect(shades.first == 0 && shades.last == 0, "clear at both ends")
+        }
     }
 
     @Test("it never reaches past the card")

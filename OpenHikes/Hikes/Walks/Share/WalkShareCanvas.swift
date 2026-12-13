@@ -17,7 +17,7 @@
 //  as nothing in the picture. A box's card backing is frosted all the same:
 //  the picture's own blurred copy (``WalkSharePicture/blurred``) drawn over
 //  the whole card and cut to the boxes that ask for it, which is an ordinary
-//  image and looks the same in both. The boxes say where they are through an
+//  image and looks the same in both — see ``WalkShareFrostLayer``. The boxes say where they are through an
 //  anchor, which the renderer resolves in its one pass as the editor does on
 //  every frame of a drag.
 //
@@ -70,26 +70,31 @@ nonisolated enum WalkShareMetrics {
     /// above and below it: an upright card's signature takes under half.
     static let signatureShare: CGFloat = 0.7
 
-    /// How dark the tint over a box's frosted backing is.
+    /// How dark the tint over a box's frosted backing is where the picture
+    /// under it is dark enough for that, as most are.
     static let backingOpacity: CGFloat = 0.26
+
+    /// The brightest the picture may be under the white figures, as the grey
+    /// of the same luminance, 0 for black to 1 for white. Over it the
+    /// smallest of them, the figures' names at ``WalkShareStatsBox``'s label
+    /// opacity, stand at 4.5:1, which is what WCAG asks of small text. The
+    /// scrim under bare figures and the tint over the figures' frost both
+    /// darken the picture to it, compositing as the canvas does, on the
+    /// encoded values.
+    static let legibleGround: CGFloat = 0.38
+
+    /// How dark the tint over a card backing of white text is, over ground
+    /// as bright as `brightness` (``WalkShareGround``): ``backingOpacity``
+    /// where that keeps it at ``legibleGround``, and as much darker as it
+    /// takes where the picture is brighter.
+    static func backingOpacity(over brightness: CGFloat) -> CGFloat {
+        guard brightness.isFinite, brightness > legibleGround else { return backingOpacity }
+        return min(1, max(backingOpacity, 1 - legibleGround / brightness))
+    }
     /// How dark the shadow under text drawn straight onto the picture is.
     /// Slight: the scrim under the figures carries them, and this only keeps
     /// a letter's edge on a bright patch.
     static let shadowOpacity: CGFloat = 0.35
-}
-
-/// Where a box with a card backing is, for the frosted layer under it.
-struct WalkShareFrostPatch {
-    let bounds: Anchor<CGRect>
-    let cornerRadius: CGFloat
-}
-
-struct WalkShareFrostKey: PreferenceKey {
-    static let defaultValue: [WalkShareFrostPatch] = []
-
-    static func reduce(value: inout [WalkShareFrostPatch], nextValue: () -> [WalkShareFrostPatch]) {
-        value.append(contentsOf: nextValue())
-    }
 }
 
 /// Where the figures are when they are drawn straight onto the picture, for
@@ -105,9 +110,9 @@ struct WalkShareScrimKey: PreferenceKey {
 struct WalkShareCanvas<Picture: View, Frost: View, Box: View>: View {
     let size: CGSize
     @ViewBuilder let picture: () -> Picture
-    /// The picture's blurred copy, framed exactly as the picture is. Only
-    /// the parts under a box's card backing are drawn.
-    @ViewBuilder let frost: () -> Frost
+    /// What shows through each box's card backing, handed where each is:
+    /// the picture's blurred copy under a tint (``WalkShareFrostLayer``).
+    @ViewBuilder let frost: ([WalkShareFrostPlacement]) -> Frost
     @ViewBuilder let box: (WalkShareWidget) -> Box
 
     var body: some View {
@@ -122,19 +127,14 @@ struct WalkShareCanvas<Picture: View, Frost: View, Box: View>: View {
         // Back to front: the picture, the scrim, the frost, then the boxes.
         .backgroundPreferenceValue(WalkShareFrostKey.self) { patches in
             GeometryReader { proxy in
-                frost()
-                    .mask {
-                        ZStack(alignment: .topLeading) {
-                            ForEach(patches.indices, id: \.self) { index in
-                                let frame = proxy[patches[index].bounds]
-                                RoundedRectangle(cornerRadius: patches[index].cornerRadius)
-                                    .frame(width: frame.width, height: frame.height)
-                                    .position(x: frame.midX, y: frame.midY)
-                            }
-                        }
-                        .frame(width: size.width, height: size.height, alignment: .topLeading)
-                    }
-                    .allowsHitTesting(false)
+                frost(patches.map { patch in
+                    WalkShareFrostPlacement(
+                        frame: proxy[patch.bounds],
+                        cornerRadius: patch.cornerRadius,
+                        isText: patch.isText
+                    )
+                })
+                .allowsHitTesting(false)
             }
         }
         .backgroundPreferenceValue(WalkShareScrimKey.self) { anchor in

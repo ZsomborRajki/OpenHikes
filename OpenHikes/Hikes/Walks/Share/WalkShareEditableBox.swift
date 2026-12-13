@@ -238,19 +238,20 @@ struct WalkShareEditablePhoto: View {
     }
 }
 
-/// The picture's blurred copy, framed as the picture is at every moment of
-/// a drag, which is what shows through a box's card backing.
+/// The frost under the card backings, framed as the picture is at every
+/// moment of a drag — see ``WalkShareFrostLayer``.
 struct WalkShareEditableFrost: View {
     let model: WalkShareEditorModel
     let size: CGSize
+    let patches: [WalkShareFrostPlacement]
 
     var body: some View {
-        WalkSharePictureLayer(
+        WalkShareFrostLayer(
             picture: model.picture,
-            blurred: true,
             frame: model.shownPhotoFrame,
             tint: model.card.tint,
-            size: size
+            size: size,
+            patches: patches
         )
     }
 }

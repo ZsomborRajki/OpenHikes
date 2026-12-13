@@ -4,7 +4,8 @@
 //
 //  The trail's heights as the share card draws them: fitted into a unit box
 //  with the high point at the top, cut at a pause, with the stretches the
-//  walk covered as shares of the trail's length.
+//  walk covered as shares of the trail's length, and the ground under each
+//  run filled down to the box's floor.
 //
 
 import CoreGraphics
@@ -12,6 +13,7 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import RealModule
+import SwiftUI
 import Testing
 
 @Suite("Walk share elevation shape")
@@ -94,5 +96,21 @@ struct WalkShareElevationShapeTests {
         #expect(shape.walked[0].upperBound.isApproximatelyEqual(to: 0.25, absoluteTolerance: 1e-9))
         #expect(shape.walked[1].lowerBound.isApproximatelyEqual(to: 0.5, absoluteTolerance: 1e-9))
         #expect(shape.walked[1].upperBound == 1, "held to the trail's end")
+    }
+
+    /// The fill under a level run was a triangle: a move to the floor before
+    /// the run's points began a shape of its own, and the close went from
+    /// the floor under the last point straight back up to the first.
+    @Test("the ground under each run is filled down to the floor, level or not, and not between runs")
+    func groundReachesTheFloor() {
+        let level = [CGPoint(x: 10, y: 20), CGPoint(x: 50, y: 20), CGPoint(x: 90, y: 20)]
+        let climb = [CGPoint(x: 110, y: 40), CGPoint(x: 150, y: 10)]
+        let ground = WalkShareElevationBox.ground(under: [level, climb], floor: 60)
+
+        for spot in [CGPoint(x: 12, y: 58), CGPoint(x: 50, y: 40), CGPoint(x: 88, y: 58), CGPoint(x: 112, y: 58)] {
+            #expect(ground.contains(spot), "filled at \(spot)")
+        }
+        #expect(!ground.contains(CGPoint(x: 50, y: 15)), "nothing above the line")
+        #expect(!ground.contains(CGPoint(x: 100, y: 58)), "nothing in the pause between runs")
     }
 }

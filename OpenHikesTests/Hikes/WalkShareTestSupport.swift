@@ -135,4 +135,38 @@ nonisolated final class WalkShareMapAsks: Sendable {
     }
 }
 
+/// A stub map renderer that answers every request at once but the second,
+/// which it holds until ``release()``: a map still being drawn when the
+/// hiker makes another choice.
+nonisolated final class WalkShareHeldMap: Sendable {
+    private let formats = Mutex<[WalkShareFormat]>([])
+    private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
+
+    var all: [WalkShareFormat] { formats.withLock { $0 } }
+    /// Whether the second request is waiting to be answered.
+    var isHolding: Bool { held.withLock { $0 != nil } }
+
+    var renderer: WalkShareMapRendering {
+        { request in
+            let count = self.formats.withLock { asked in
+                asked.append(request.format)
+                return asked.count
+            }
+            if count == 2 {
+                await withCheckedContinuation { continuation in
+                    self.held.withLock { $0 = continuation }
+                }
+            }
+            return WalkShareFixture.photo(size: WalkShareMap.pointSize(for: request.format))
+        }
+    }
+
+    func release() {
+        held.withLock { continuation in
+            continuation?.resume()
+            continuation = nil
+        }
+    }
+}
+
 // swiftlint:enable no_magic_numbers

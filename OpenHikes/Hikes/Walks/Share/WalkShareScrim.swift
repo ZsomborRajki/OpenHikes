@@ -7,6 +7,12 @@
 //  figures are near one, faded to nothing a little past them, and a band
 //  across the card behind figures that are near neither.
 //
+//  It is at its darkest across the whole of the figures, and fades only
+//  outside them. A ramp that ran through the box left the name at the top
+//  of it on a fifth of the darkness, grey on white over snow or a pale sky
+//  (about 1.7:1). At its darkest it brings even white to
+//  ``WalkShareMetrics/legibleGround``.
+//
 //  It replaces a shadow under each letter, which could not carry white text
 //  over a pale sky, and the grey slab the figures used to stand on. It is
 //  part of the card, drawn by the one canvas, so the export has it exactly
@@ -32,12 +38,15 @@ nonisolated struct WalkShareScrim: Equatable, Sendable {
     /// The band it covers, in the card's points: the card's full width, and
     /// as tall as it takes to fade to nothing past the figures.
     let band: CGRect
+    /// The figures, in the card's points: where it is darkest throughout.
+    let figures: CGRect
 
     /// How far past the figures it reaches before it is gone, as a share of
     /// their height.
     static let feather: CGFloat = 0.9
-    /// How dark it is where it is darkest.
-    static let strength: CGFloat = 0.62
+    /// How dark it is where it is darkest: dark enough for white figures
+    /// on white.
+    static let strength: CGFloat = 1 - WalkShareMetrics.legibleGround
     /// How near an edge of the card the figures have to be, as a share of
     /// the card's height, for the darkening to come from that edge.
     static let reach: CGFloat = 0.2
@@ -49,6 +58,7 @@ nonisolated struct WalkShareScrim: Equatable, Sendable {
     /// of their own: a gradient from an edge would have to darken half the
     /// photograph to reach them.
     init(under box: CGRect, on canvas: CGSize) {
+        figures = box
         let fade = box.height * Self.feather
         let above = max(0, box.minY - fade)
         let below = min(canvas.height, box.maxY + fade)
@@ -72,9 +82,10 @@ struct WalkShareScrimLayer: View {
     let size: CGSize
 
     /// Eased rather than a straight ramp, which shows its far end as a line
-    /// across a plain sky. From where it is clear to where it is darkest.
-    /// The two points between clear and darkest: where along the way each
-    /// is, and how much of the darkness it has.
+    /// across a plain sky. From where it is clear to where it is darkest,
+    /// which is where the figures begin. The two points between clear and
+    /// darkest: where along the way each is, and how much of the darkness it
+    /// has.
     private static let earlyLocation: CGFloat = 0.3
     private static let earlyShare: CGFloat = 0.2
     private static let lateLocation: CGFloat = 0.65
@@ -82,12 +93,9 @@ struct WalkShareScrimLayer: View {
     private static let ramp: [(location: CGFloat, share: CGFloat)] = [
         (0, 0), (earlyLocation, earlyShare), (lateLocation, lateShare), (1, 1),
     ]
-    /// A band is lighter than an edge: it lies across the picture's middle.
-    private static let bandShare: CGFloat = 0.75
-
     var body: some View {
         if let scrim, scrim.band.height > 0 {
-            LinearGradient(stops: Self.stops(for: scrim.edge), startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: Self.stops(for: scrim), startPoint: .top, endPoint: .bottom)
                 .frame(width: scrim.band.width, height: scrim.band.height)
                 .position(x: scrim.band.midX, y: scrim.band.midY)
                 .frame(width: size.width, height: size.height)
@@ -96,22 +104,27 @@ struct WalkShareScrimLayer: View {
         }
     }
 
-    /// The gradient's stops from the band's top to its bottom.
-    static func stops(for edge: WalkShareScrim.Edge) -> [Gradient.Stop] {
+    /// The gradient's stops from the band's top to its bottom: the ramp up
+    /// over the band above the figures, darkest across them, and the ramp
+    /// down over the band below. A scrim from an edge is darkest from that
+    /// edge to the figures too.
+    static func stops(for scrim: WalkShareScrim) -> [Gradient.Stop] {
+        let band = scrim.band
+        guard band.height > 0 else { return [] }
+        func location(of y: CGFloat) -> CGFloat {
+            min(max((y - band.minY) / band.height, 0), 1)
+        }
         func stop(_ share: CGFloat, at location: CGFloat) -> Gradient.Stop {
             Gradient.Stop(color: .black.opacity(share * WalkShareScrim.strength), location: location)
         }
-        switch edge {
-        case .bottom:
-            return ramp.map { stop($0.share, at: $0.location) }
-        case .top:
-            return ramp.reversed().map { stop($0.share, at: 1 - $0.location) }
-        case .middle:
-            // The ramp up over the first third, held behind the figures, and
-            // the ramp down over the last.
-            let third: CGFloat = 1.0 / 3
-            return ramp.map { stop($0.share * bandShare, at: $0.location * third) }
-                + ramp.reversed().map { stop($0.share * bandShare, at: 1 - $0.location * third) }
+        let top = location(of: scrim.figures.minY)
+        let bottom = location(of: scrim.figures.maxY)
+        let rampUp = ramp.map { stop($0.share, at: $0.location * top) }
+        let rampDown = ramp.reversed().map { stop($0.share, at: bottom + (1 - $0.location) * (1 - bottom)) }
+        switch scrim.edge {
+        case .bottom: return rampUp + [stop(1, at: 1)]
+        case .top: return [stop(1, at: 0)] + rampDown
+        case .middle: return rampUp + rampDown
         }
     }
 }
