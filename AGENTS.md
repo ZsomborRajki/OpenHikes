@@ -1847,6 +1847,13 @@ trail squares' terms. `RoutingGraphArchive` argues the design.
   open (`JunctionGuide.downloadsDidChange()`), keeping what it has said and
   what it found on ground the new read could not reach
   (`TrailJunctionFinder.find(along:from:keeping:)`).
+- **A line's graph is read over the regions its walked legs cross**, not
+  only the regions its points are in, one point a region, and only the
+  provider caps them, by its network and download budgets: a cap before it
+  leaves out a region a download holds (`TrailGraphCorridor+Line.swift`).
+  Its junctions are read over every region a walked leg the finder searches
+  crosses (`TrailJunctionFinder.corridor(along:for:)`), and its surfaces
+  and grades over every region a walked leg crosses (`HikeTrailAnalysis`).
 - **A reader that wants trails keeps the trail edges**
   (`TrailGraphEdge.isTrail`), as it always did with an Overpass answer, which
   carries the roads too.
