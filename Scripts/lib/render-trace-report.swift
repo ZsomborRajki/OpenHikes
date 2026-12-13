@@ -45,7 +45,7 @@
 //    swift Scripts/lib/render-trace-report.swift \
 //      --trace <recording.trace> --result-bundle <run.xcresult> \
 //      --output <directory> [--baseline <earlier bodies.tsv>] [--module <prefix>]
-//      [--processes <file of the app's process ids>]
+//      [--processes <file of the app's process ids>] [--cpu <cpu.txt>]
 //
 
 import Foundation
@@ -63,6 +63,9 @@ struct Options {
     /// The app's process ids on the recorded simulator, one a line. Without
     /// it every process is counted — see ``ProcessFilter``.
     var processes: String?
+    /// How busy the machine's CPU was while it recorded, or `nil` for a
+    /// recording made before the script wrote it down — see ``MachineLoad``.
+    var cpu: String?
 }
 
 func fail(_ message: String) -> Never {
@@ -87,6 +90,7 @@ func parseOptions() -> Options {
         case "--baseline": options.baseline = value(for: argument)
         case "--module": options.modulePrefix = value(for: argument)
         case "--processes": options.processes = value(for: argument)
+        case "--cpu": options.cpu = value(for: argument)
         default: fail("unknown argument \(argument)")
         }
     }
@@ -448,6 +452,80 @@ struct ProcessFilter {
     }
 }
 
+// MARK: - The machine's load
+
+/// How busy the machine's CPU was while it recorded: the share of it that was
+/// not idle, read once a second by `Scripts/render-trace.sh` into `cpu.txt`.
+///
+/// A busy machine moves counts, not only times. A view's `.equatable()` is
+/// not consulted until AttributeGraph has built that type's comparison
+/// layout, which it does on a background queue, and until then every pass
+/// runs the body. On a quiet machine that is a pass or none after a type
+/// first appears in a launch; on a busy one it has been seconds. One photo
+/// test traced at 19% busy and again with every core spun at 100% evaluated
+/// 111 bodies at its launch and then 206, and within three of the quiet
+/// run in every other step.
+///
+/// The report leaves another simulator's bodies out, but that says nothing
+/// of a build or a unit run beside the recording, which draws none and takes
+/// the same cores. A full run made while another session built and tested
+/// showed the elevation chart's marks running on every frame of a swipe in
+/// five tests that never did so alone, and nothing in the report could say
+/// how busy the machine had been then. This does.
+///
+/// The share of the CPU rather than the load average, which on macOS counts
+/// threads waiting on the disk: it read 28 on this machine while its cores
+/// were nine-tenths idle. And a test's average rather than its peak, because
+/// a launch of the app is a busy second of its own on any machine.
+struct MachineLoad {
+    let cores: Int?
+    /// In time order: the second each reading ended, in seconds since 1970
+    /// as the result bundle's steps are, and the percentage not idle.
+    let readings: [(time: Double, busy: Double)]
+
+    /// "cores 16", then one "<seconds> <percent busy>" a reading.
+    static func load(from file: String) -> Self {
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else {
+            fail("could not read the machine's CPU from \(file)")
+        }
+        var cores: Int?
+        var readings: [(time: Double, busy: Double)] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let fields = line.split(separator: " ")
+            guard fields.count == 2 else { continue }
+            if fields[0] == "cores" {
+                cores = Int(fields[1])
+            } else if let time = Double(fields[0]), let busy = Double(fields[1]) {
+                readings.append((time, busy))
+            }
+        }
+        return Self(cores: cores, readings: readings.sorted { $0.time < $1.time })
+    }
+
+    /// The average of the readings taken from `start` until `end`, or, for a
+    /// window too short to hold one, the last reading before it.
+    func busy(from start: Double, to end: Double) -> Double? {
+        var total = 0.0
+        var count = 0
+        var before: Double?
+        for reading in readings {
+            if reading.time < start {
+                before = reading.busy
+                continue
+            }
+            if reading.time >= end { break }
+            total += reading.busy
+            count += 1
+        }
+        return count > 0 ? total / Double(count) : before
+    }
+
+    /// "23%", or nothing where nothing was read.
+    static func describe(_ busy: Double?) -> String {
+        busy.map { String(format: "%.0f%%", $0) } ?? ""
+    }
+}
+
 // MARK: - The result bundle
 
 struct Step {
@@ -460,6 +538,9 @@ struct TestRun {
     let identifier: String
     let result: String
     let steps: [Step]
+    /// Where the attempt ended, its start plus the duration the result bundle
+    /// gives it, or nil where it gives none.
+    let end: Double?
     var start: Double { steps.first?.start ?? 0 }
 }
 
@@ -468,6 +549,7 @@ func testRuns(in bundle: String) -> [TestRun] {
         let nodeType: String
         let nodeIdentifier: String?
         let result: String?
+        let durationInSeconds: Double?
         let children: [Node]?
     }
     struct Tests: Decodable { let testNodes: [Node] }
@@ -498,6 +580,11 @@ func testRuns(in bundle: String) -> [TestRun] {
             "--test-id", identifier, "--path", bundle,
         ])
         guard let activities = try? decoder.decode(Activities.self, from: data) else { continue }
+        // A retried test gives each attempt's duration on a repetition of its
+        // own, in the order they ran, and its own figure is their average; a
+        // test run once gives its duration itself.
+        let repetitions = testCase.children?.filter { $0.nodeType == "Repetition" } ?? []
+        let durations = repetitions.isEmpty ? [testCase.durationInSeconds] : repetitions.map(\.durationInSeconds)
         // A retried test keeps its name for the attempt that decided it, the
         // last, and an earlier one is named apart: a baseline compares one
         // attempt with one attempt, and a test retried in only one of two
@@ -508,7 +595,13 @@ func testRuns(in bundle: String) -> [TestRun] {
             }
             guard !steps.isEmpty else { continue }
             let name = number + 1 < activities.testRuns.count ? "\(identifier) (attempt \(number + 1))" : identifier
-            runs.append(TestRun(identifier: name, result: testCase.result ?? "unknown", steps: steps))
+            let duration = durations.count == activities.testRuns.count ? durations[number] : nil
+            runs.append(TestRun(
+                identifier: name,
+                result: testCase.result ?? "unknown",
+                steps: steps,
+                end: duration.map { steps[0].start + $0 }
+            ))
         }
     }
     return runs.sorted { $0.start < $1.start }
@@ -727,12 +820,14 @@ struct StepTally {
     let step: String
     let view: String
     let tally: Tally
+    /// How busy the machine's CPU was during the test — see ``MachineLoad``.
+    let load: Double?
 }
 
 /// Per test and view, what changed against an earlier `bodies.tsv`. Only
 /// tests present in both are compared — a test that did not run in one of
 /// them says nothing about the change.
-func comparison(with baselinePath: String, current: [String: [String: Tally]]) -> String {
+func comparison(with baselinePath: String, current: [String: [String: Tally]], loads: [String: Double]) -> String {
     guard let text = try? String(contentsOfFile: baselinePath, encoding: .utf8) else {
         fail("could not read the baseline \(baselinePath)")
     }
@@ -759,7 +854,14 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]]) -
     let wasTotal = lines.reduce(0) { $0 + $1.was }
     let nowTotal = lines.reduce(0) { $0 + $1.now }
     output += "\(compared) test(s) compared. Across the views that changed: \(wasTotal) → \(nowTotal) bodies.\n\n"
-    output += "| Test | View | Before | After | Δ |\n|---|---|---:|---:|---:|\n"
+    let showsLoad = !loads.isEmpty
+    if showsLoad {
+        output += "*CPU* is this run's: how busy the machine's CPU was, on average, during the test. "
+        output += "Trace a test that ran on a busy machine alone before reading its change as the code's.\n\n"
+        output += "| Test | View | Before | After | Δ | CPU |\n|---|---|---:|---:|---:|---:|\n"
+    } else {
+        output += "| Test | View | Before | After | Δ |\n|---|---|---:|---:|---:|\n"
+    }
     let ranked = lines.sorted { lhs, rhs in
         let left = abs(lhs.now - lhs.was)
         let right = abs(rhs.now - rhs.was)
@@ -767,7 +869,8 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]]) -
     }
     for line in ranked {
         let delta = line.now - line.was
-        output += "| \(cell(line.test)) | \(cell(line.view)) | \(line.was) | \(line.now) | \(delta > 0 ? "+" : "")\(delta) |\n"
+        output += "| \(cell(line.test)) | \(cell(line.view)) | \(line.was) | \(line.now) | \(delta > 0 ? "+" : "")\(delta) |"
+        output += showsLoad ? " \(MachineLoad.describe(loads[line.test])) |\n" : "\n"
     }
     return output + "\n"
 }
@@ -811,11 +914,14 @@ func main() {
     )
     let runs = testRuns(in: options.resultBundle)
     guard !runs.isEmpty else { fail("the result bundle names no test that ran") }
+    let machineLoad = options.cpu.map(MachineLoad.load(from:))
 
     var tsv = "test\tstep\tview\tbodies\tnanoseconds\tunexplained\n"
     var overall: [String: Tally] = [:]
     var perTest: [String: [String: Tally]] = [:]
     var hotSpots: [StepTally] = []
+    /// How busy the CPU was during each test, the busiest of its attempts.
+    var loads: [String: Double] = [:]
     var sections = ""
     var cursor = 0
 
@@ -838,10 +944,16 @@ func main() {
             cursor += 1
         }
         perTest[testRun.identifier] = testTally
+        // The CPU is read over the attempt alone, from its start for as long
+        // as the result bundle says it took. The saving of the trace after
+        // the last test, or anything between two, is not a test's.
+        let load = machineLoad?.busy(from: testRun.start, to: min(end, testRun.end ?? end))
+        if let load { loads[testRun.identifier] = max(loads[testRun.identifier] ?? load, load) }
 
         let runTotal = stepTallies.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.count } }
         let runTime = stepTallies.reduce(0.0) { $0 + $1.values.reduce(0.0) { $0 + $1.nanoseconds } }
-        sections += "### \(testRun.identifier) — \(testRun.result), \(runTotal) bodies, \(milliseconds(runTime)) ms\n\n"
+        sections += "### \(testRun.identifier) — \(testRun.result), \(runTotal) bodies, \(milliseconds(runTime)) ms"
+        sections += load.map { ", CPU \(MachineLoad.describe($0)) busy\n\n" } ?? "\n\n"
         sections += "| Step | Bodies | Views |\n|---|---:|---|\n"
         for (stepPosition, step) in testRun.steps.enumerated() where !stepTallies[stepPosition].isEmpty {
             let title = "\(stepPosition). \(step.title)"
@@ -850,7 +962,7 @@ func main() {
             let field = title.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
             for (view, tally) in stepTallies[stepPosition].sorted(by: { $0.key < $1.key }) {
                 tsv += "\(testRun.identifier)\t\(field)\t\(view)\t\(tally.count)\t\(Int(tally.nanoseconds))\t\(tally.unexplained)\n"
-                hotSpots.append(StepTally(test: testRun.identifier, step: title, view: view, tally: tally))
+                hotSpots.append(StepTally(test: testRun.identifier, step: title, view: view, tally: tally, load: load))
             }
         }
         sections += "\n"
@@ -879,6 +991,13 @@ func main() {
             report += "\(excluded.unmatched) event(s) could not be placed in a process and were kept.\n\n"
         }
     }
+    if let quietest = loads.values.min(), let busiest = loads.values.max() {
+        let cores = machineLoad?.cores.map { ", \($0) cores," } ?? ""
+        report += "The machine's CPU\(cores) was \(MachineLoad.describe(quietest)) busy on average in the quietest "
+        report += "test run and \(MachineLoad.describe(busiest)) in the busiest. A busy machine moves counts as well "
+        report += "as times, so each test's heading says how busy it was, and so does *CPU* in the hot spots and "
+        report += "against a baseline.\n\n"
+    }
     report += "*Why* names the dynamic properties of a view's type updated since its previous body, "
     report += "each counted once per body it preceded — one body can have several, so a row's causes "
     report += "do not add up to its bodies. "
@@ -887,7 +1006,7 @@ func main() {
     report += "where `Self._logChanges()` goes next.\n\n"
 
     if let baseline = options.baseline {
-        report += comparison(with: baseline, current: perTest)
+        report += comparison(with: baseline, current: perTest, loads: loads)
     }
 
     report += "## Hot spots: one view, one step, three or more bodies\n\n"
@@ -896,9 +1015,13 @@ func main() {
     if hot.isEmpty {
         report += "None.\n\n"
     } else {
-        report += "| Bodies | View | Test | Step | Why |\n|---:|---|---|---|---|\n"
+        let showsLoad = machineLoad != nil
+        report += showsLoad
+            ? "| Bodies | View | Test | Step | Why | CPU |\n|---:|---|---|---|---|---:|\n"
+            : "| Bodies | View | Test | Step | Why |\n|---:|---|---|---|---|\n"
         for spot in hot.prefix(60) {
-            report += "| \(spot.tally.count) | \(cell(spot.view)) | \(cell(spot.test)) | \(cell(shortened(spot.step, to: 70))) | \(cell(spot.tally.why)) |\n"
+            report += "| \(spot.tally.count) | \(cell(spot.view)) | \(cell(spot.test)) | \(cell(shortened(spot.step, to: 70))) | \(cell(spot.tally.why)) |"
+            report += showsLoad ? " \(MachineLoad.describe(spot.load)) |\n" : "\n"
         }
         if hot.count > 60 { report += "\n\(hot.count - 60) more in bodies.tsv.\n" }
         report += "\n"

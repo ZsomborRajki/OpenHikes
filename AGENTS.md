@@ -1395,6 +1395,12 @@ checkout's own build, as `run-ui-tests.sh` takes them
   `Self._logChanges()` to it next.
 - The trace facility is one per machine, so the script refuses to start while
   another `xctrace record` runs.
+- **A recording says how busy the machine was.** A busy CPU moves counts as
+  well as times: until AttributeGraph has built a view type's comparison
+  layout, which load delays, `.equatable()` is not consulted and the body runs
+  on every pass (`MachineLoad`). Each test's *CPU* is in its heading, the hot
+  spots and the comparison. Trace a test that ran on a busy machine alone
+  before reading its change as the code's.
 - Durations come from a Debug build on a simulator. They are comparable between
   runs but are not frame budgets; use device Instruments for frame time and
   energy.
