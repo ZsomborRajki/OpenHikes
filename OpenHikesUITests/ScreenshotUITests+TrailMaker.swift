@@ -98,10 +98,11 @@ extension ScreenshotUITests {
     /// Auronzo, under the south faces to Rifugio Lavaredo, over the saddle to
     /// the Dreizinnenhütte and the view the walk is for, and back under the
     /// north faces by the Langalm, which Apple's map knows by its Italian
-    /// name. Each title is how Apple's own entry for the place begins.
+    /// name. Each title is how Apple's own entry for the place begins, and
+    /// Apple's entry for Rifugio Lavaredo begins with its German name.
     private static let searchedStops = [
         SearchedStop(row: "trail-draft-open-start", query: "Rifugio Auronzo", title: "Rifugio Auronzo"),
-        SearchedStop(row: "trail-draft-open-destination", query: "Rifugio Lavaredo", title: "Rifugio Lavaredo"),
+        SearchedStop(row: "trail-draft-open-destination", query: "Rifugio Lavaredo", title: "Lavaredo Hütte"),
         SearchedStop(row: "trail-draft-add-stop", query: "Dreizinnenhutte", title: "Dreizinnenhütte"),
         SearchedStop(row: "trail-draft-add-stop", query: "Malga Langalm", title: "malga Grava Longa"),
     ]

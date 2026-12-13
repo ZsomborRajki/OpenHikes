@@ -759,42 +759,31 @@ because the app is genuinely gone.
 ## The home page
 
 The site's home page, `docs/index.html`, shows five iPhone frames and watch
-frames 03 and 04, as WebP copies in `docs/images/`. The five are from a set
-shot before this one, in light appearance, and the page's files keep the
-names that set gave them:
+frames 03 and 04, as WebP copies in `docs/images/` under the frames' own
+names. The phone's five are, in the page's order, `04-following-the-trail`,
+`02-recording-a-hike`, `06-draw-your-own-trail`, `03-nearby-trails` and
+`05-choose-your-map`.
 
-| On the page | This set's frame |
-|---|---|
-| `04-following-the-trail.webp` | `04-following-the-trail` |
-| `05-recording-a-hike.webp` | `02-recording-a-hike` |
-| `08-draw-your-own-trail.webp` | `06-draw-your-own-trail` |
-| `03-nearby-trails.webp` | `03-nearby-trails` |
-| `07-choose-your-map.webp` | `05-choose-your-map` |
-
-Remake all five together, never one beside the others: a dark frame beside a
-light one is two sets. Remade from this set, the recording and the followed
-trail are on the two dark maps, which are OpenHikes Pro, and the drawn trail
-is in the Dolomites, so read the page's words beside its pictures again and
-change each frame's `alt` text to what it now shows. Frames 01, 08 and 10 are
-not among the five: they carry the stock photographs, which stay out of this
-repository's history (*Photographs*). The *Map Modes* frame shows the other
-maps' previews beside OpenStreetMap's, credited in its own bottom row, so the
-page's footer says they are credited there.
+Remake all seven together, never one beside the others: a frame from one
+reshoot beside a frame from another is two sets. A frame renumbered in the
+set is renamed on the page too, in its `<img>` and in the `screenshot` list
+of the page's structured data. Frames 01, 08 and 10 are not among the five:
+they carry the stock photographs, which stay out of this repository's history
+(*Photographs*). The recording and the followed trail are on the two dark
+maps, which are OpenHikes Pro, so the page's Pro paragraph names them. The
+frames' maps carry the credits the app draws on them, and the *Map Modes*
+frame shows the other maps' previews, credited in its own bottom row, so the
+page's footer names the first and says the second are credited there.
 
 After a reshoot, remake the copies from the new sets with `cwebp`, from
-Homebrew's `webp`, under the names the page asks for:
+Homebrew's `webp`:
 
 ```sh
 phone=Screenshots/Output/iphone_18_pro_max_en_ie_YYYY_MM_DD
-while read -r frame page; do
-  cwebp -q 82 -m 6 -sharp_yuv -resize 600 0 "$phone/$frame.png" -o "docs/images/$page.webp"
-done <<'FRAMES'
-04-following-the-trail 04-following-the-trail
-02-recording-a-hike 05-recording-a-hike
-06-draw-your-own-trail 08-draw-your-own-trail
-03-nearby-trails 03-nearby-trails
-05-choose-your-map 07-choose-your-map
-FRAMES
+for frame in 02-recording-a-hike 03-nearby-trails 04-following-the-trail \
+  05-choose-your-map 06-draw-your-own-trail; do
+  cwebp -q 82 -m 6 -sharp_yuv -resize 600 0 "$phone/$frame.png" -o "docs/images/$frame.webp"
+done
 watch=Screenshots/Output/apple_watch_ultra_4_49mm_en_ie_YYYY_MM_DD
 for frame in 03-how-much-is-left 04-recording-from-the-wrist; do
   cwebp -q 85 -m 6 -sharp_yuv "$watch/$frame.png" -o "docs/images/watch-$frame.webp"
