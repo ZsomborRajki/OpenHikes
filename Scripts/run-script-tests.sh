@@ -4578,7 +4578,7 @@ cat > "$trace_fixture/properties.xml" <<'XML'
 XML
 
 cat > "$trace_fixture/tests.json" <<'JSON'
-{"testNodes":[{"children":[{"children":[{"children":[{"name":"testOne()","nodeIdentifier":"OpenHikesUITests/testOne()","nodeType":"Test Case","result":"Passed"}],"name":"OpenHikesUITests","nodeType":"Test Suite","result":"Passed"}],"name":"OpenHikesUITests","nodeType":"UI test bundle","result":"Passed"}],"name":"OpenHikes","nodeType":"Test Plan","result":"Passed"}]}
+{"testNodes":[{"children":[{"children":[{"children":[{"name":"testOne()","nodeIdentifier":"OpenHikesUITests/testOne()","nodeType":"Test Case","result":"Passed","durationInSeconds":4.5}],"name":"OpenHikesUITests","nodeType":"Test Suite","result":"Passed"}],"name":"OpenHikesUITests","nodeType":"UI test bundle","result":"Passed"}],"name":"OpenHikes","nodeType":"Test Plan","result":"Passed"}]}
 JSON
 
 cat > "$trace_fixture/activities.json" <<'JSON'
@@ -4690,9 +4690,10 @@ fi
 # bodies, left out above, say nothing of a build beside the recording, which
 # draws none. So the script writes down how busy the CPU was while it
 # records, and the report reads each test's average from it: the readings in
-# the test's window, here 20, 90 and 40 from the launch on, in the opening
-# line, the test's heading, the hot spots and the comparison. A window that
-# holds no reading takes the last one before it.
+# the test's window, here 20 and 90 from the launch until the 4.5 seconds the
+# test took are up, in the opening line, the test's heading, the hot spots and
+# the comparison. The 40 after the test is not its. A window that holds no
+# reading takes the last one before it.
 loaded_run="$trace_fixture/loaded"
 mkdir -p "$loaded_run/render.trace" "$loaded_run/run.xcresult"
 cat > "$loaded_run/cpu.txt" <<'CPU'
@@ -4707,10 +4708,10 @@ STUB_TRACE_DIR="$trace_fixture" \
         "$render_trace" --report "$loaded_run" --baseline "$trace_fixture/baseline.tsv"
 report="$(cat "$loaded_run/report.md" 2>/dev/null || true)"
 if expect_status 0 \
-    && expect_contains "$report" "The machine's CPU, 16 cores, was 50% busy on average in the quietest test run and 50% in the busiest." "the report" \
-    && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 7 bodies, 7.0 ms, CPU 50% busy" "the test's heading" \
-    && expect_contains "$report" '| 3 | MapScreenAlerts | OpenHikesUITests/testOne() | 2. Tap "Done" Button | Binding<Bool> (prints unchanged) ×2, unexplained ×1 | 50% |' "the hot spots" \
-    && expect_contains "$report" "| OpenHikesUITests/testOne() | MapScreenAlerts | 2 | 4 | +2 | 50% |" "the comparison"; then
+    && expect_contains "$report" "The machine's CPU, 16 cores, was 55% busy on average in the quietest test run and 55% in the busiest." "the report" \
+    && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 7 bodies, 7.0 ms, CPU 55% busy" "the test's heading" \
+    && expect_contains "$report" '| 3 | MapScreenAlerts | OpenHikesUITests/testOne() | 2. Tap "Done" Button | Binding<Bool> (prints unchanged) ×2, unexplained ×1 | 55% |' "the hot spots" \
+    && expect_contains "$report" "| OpenHikesUITests/testOne() | MapScreenAlerts | 2 | 4 | +2 | 55% |" "the comparison"; then
     pass
 fi
 printf 'cores 16\n1791484380 31\n' > "$loaded_run/cpu.txt"
@@ -4720,6 +4721,40 @@ STUB_TRACE_DIR="$trace_fixture" \
 report="$(cat "$loaded_run/report.md" 2>/dev/null || true)"
 if expect_status 0 \
     && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 7 bodies, 7.0 ms, CPU 31% busy" "the test's heading"; then
+    pass
+fi
+
+# A retried test gives each attempt's duration on a repetition of its own, and
+# its own figure is their average. Each attempt is read over its own seconds:
+# the first from 383 for 4.5, the retry from 389 for 2, so the 90s between
+# them and after the last, while the trace is saved, are neither's.
+retried_fixture="$work/render-trace-retried"
+retried_run="$retried_fixture/run"
+mkdir -p "$retried_run/render.trace" "$retried_run/run.xcresult"
+cp "$trace_fixture/toc.xml" "$trace_fixture/bodies.xml" "$trace_fixture/properties.xml" "$retried_fixture/"
+cat > "$retried_fixture/tests.json" <<'JSON'
+{"testNodes":[{"children":[{"children":[{"children":[{"name":"testOne()","nodeIdentifier":"OpenHikesUITests/testOne()","nodeType":"Test Case","result":"Passed","durationInSeconds":3.25,"children":[{"name":"First Run","nodeIdentifier":"1","nodeType":"Repetition","result":"Failed","durationInSeconds":4.5},{"name":"Retry 1","nodeIdentifier":"2","nodeType":"Repetition","result":"Passed","durationInSeconds":2.0}]}],"name":"OpenHikesUITests","nodeType":"Test Suite","result":"Passed"}],"name":"OpenHikesUITests","nodeType":"UI test bundle","result":"Passed"}],"name":"OpenHikes","nodeType":"Test Plan","result":"Passed"}]}
+JSON
+cat > "$retried_fixture/activities.json" <<'JSON'
+{"testIdentifier":"OpenHikesUITests/testOne()","testRuns":[{"activities":[{"title":"Start Test at 2026-10-08 20:33:03.000","startTime":1791484383.0},{"title":"Open tappium.com.OpenHikes","startTime":1791484384.0},{"title":"Tap \"Done\" Button","startTime":1791484386.0}]},{"activities":[{"title":"Start Test at 2026-10-08 20:33:09.000","startTime":1791484389.0},{"title":"Open tappium.com.OpenHikes","startTime":1791484389.5}]}]}
+JSON
+cat > "$retried_run/cpu.txt" <<'CPU'
+cores 16
+1791484384 10
+1791484386 10
+1791484388 90
+1791484390 10
+1791484392 90
+1791484394 90
+CPU
+STUB_TRACE_DIR="$retried_fixture" \
+    run_script "render-trace reads each attempt's CPU over its own seconds, not those between or after" \
+        "$render_trace" --report "$retried_run"
+report="$(cat "$retried_run/report.md" 2>/dev/null || true)"
+if expect_status 0 \
+    && expect_contains "$report" "was 10% busy on average in the quietest test run and 10% in the busiest." "the report" \
+    && expect_contains "$report" "### OpenHikesUITests/testOne() (attempt 1) — Passed, 7 bodies, 7.0 ms, CPU 10% busy" "the first attempt's heading" \
+    && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 0 bodies, 0.0 ms, CPU 10% busy" "the retry's heading"; then
     pass
 fi
 

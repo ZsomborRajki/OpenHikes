@@ -538,6 +538,9 @@ struct TestRun {
     let identifier: String
     let result: String
     let steps: [Step]
+    /// Where the attempt ended, its start plus the duration the result bundle
+    /// gives it, or nil where it gives none.
+    let end: Double?
     var start: Double { steps.first?.start ?? 0 }
 }
 
@@ -546,6 +549,7 @@ func testRuns(in bundle: String) -> [TestRun] {
         let nodeType: String
         let nodeIdentifier: String?
         let result: String?
+        let durationInSeconds: Double?
         let children: [Node]?
     }
     struct Tests: Decodable { let testNodes: [Node] }
@@ -576,6 +580,11 @@ func testRuns(in bundle: String) -> [TestRun] {
             "--test-id", identifier, "--path", bundle,
         ])
         guard let activities = try? decoder.decode(Activities.self, from: data) else { continue }
+        // A retried test gives each attempt's duration on a repetition of its
+        // own, in the order they ran, and its own figure is their average; a
+        // test run once gives its duration itself.
+        let repetitions = testCase.children?.filter { $0.nodeType == "Repetition" } ?? []
+        let durations = repetitions.isEmpty ? [testCase.durationInSeconds] : repetitions.map(\.durationInSeconds)
         // A retried test keeps its name for the attempt that decided it, the
         // last, and an earlier one is named apart: a baseline compares one
         // attempt with one attempt, and a test retried in only one of two
@@ -586,7 +595,13 @@ func testRuns(in bundle: String) -> [TestRun] {
             }
             guard !steps.isEmpty else { continue }
             let name = number + 1 < activities.testRuns.count ? "\(identifier) (attempt \(number + 1))" : identifier
-            runs.append(TestRun(identifier: name, result: testCase.result ?? "unknown", steps: steps))
+            let duration = durations.count == activities.testRuns.count ? durations[number] : nil
+            runs.append(TestRun(
+                identifier: name,
+                result: testCase.result ?? "unknown",
+                steps: steps,
+                end: duration.map { steps[0].start + $0 }
+            ))
         }
     }
     return runs.sorted { $0.start < $1.start }
@@ -929,7 +944,10 @@ func main() {
             cursor += 1
         }
         perTest[testRun.identifier] = testTally
-        let load = machineLoad?.busy(from: testRun.start, to: end)
+        // The CPU is read over the attempt alone, from its start for as long
+        // as the result bundle says it took. The saving of the trace after
+        // the last test, or anything between two, is not a test's.
+        let load = machineLoad?.busy(from: testRun.start, to: min(end, testRun.end ?? end))
         if let load { loads[testRun.identifier] = max(loads[testRun.identifier] ?? load, load) }
 
         let runTotal = stepTallies.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.count } }
