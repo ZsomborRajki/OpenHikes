@@ -59,10 +59,21 @@
 //  trail could not move the badge, not even to a reading already cached for
 //  it, and when the first answer finally landed it went on the badge over
 //  the trail the hiker was looking at. So each request is a task of its
-//  own, one per subject, whose answer comes back to the loop as a seventh
-//  wake to be counted against that subject's freshness or backoff — and
+//  own, one per subject, whose answer comes back to the loop to be counted
+//  against that subject's freshness or backoff — and
 //  ``WeatherManager/update(for:inFront:)`` shows it only if its subject is
 //  still the one in front.
+//
+//  **An answer is counted by the next pass, whatever woke it.** The request
+//  leaves it in an inbox in the same turn as its reading reaches the badge,
+//  and wakes the loop with a seventh wake, so that there is a next pass.
+//  Carried in the wake, it was counted only when `merge` got round to that
+//  wake, which hands its streams' elements over in no order between them:
+//  a press of the location button made once the reading was on screen
+//  could be heard first, find its request still out, and be refused. With
+//  the standard floor that press is refused anyway, a moment after a
+//  reading, so only a suite whose floor is none saw it
+//  (`WeatherPollAskTests`, which failed on CI that way).
 //
 //  The requests are children of a task group around the loop, rather than
 //  tasks of their own, so that cancelling the poll cancels them at once. The
@@ -80,8 +91,9 @@ import Foundation
 /// separate because "the hiker moved" also has to be *applied* to the focus
 /// before anything is asked about it.
 private enum WeatherWake: Sendable {
-    /// A request the loop sent came back — see this file's header.
-    case answered(WeatherAnswer)
+    /// A request the loop sent came back, and left its answer in the
+    /// loop's ``WeatherAnswerInbox`` — see this file's header.
+    case answered
     /// The hiker asked where they are — see ``WeatherFocus/focusOnHiker(at:)``,
     /// which has moved the subject already. Carries the key of the subject
     /// the ask was about, which a search or a selection may have replaced by
@@ -103,6 +115,22 @@ private struct WeatherAnswer: Sendable {
     let at: Date
 }
 
+/// The answers that have landed since the loop last counted them — see
+/// *An answer is counted by the next pass* in this file's header.
+private final class WeatherAnswerInbox {
+    private var landed: [WeatherAnswer] = []
+
+    func put(_ answer: WeatherAnswer) {
+        landed.append(answer)
+    }
+
+    /// Every answer put here since the last take, oldest first.
+    func take() -> [WeatherAnswer] {
+        defer { landed.removeAll() }
+        return landed
+    }
+}
+
 extension OpenHikesModel {
     /// Whether the hiker is out in the weather, and on what — the gate on the
     /// severe-weather banner.
@@ -120,7 +148,8 @@ extension OpenHikesModel {
         let (dueDates, dueDatesContinuation) = AsyncStream<Void>.makeStream(
             bufferingPolicy: .bufferingNewest(1)
         )
-        let (answers, answersContinuation) = AsyncStream<WeatherAnswer>.makeStream()
+        let (answers, answersContinuation) = AsyncStream<Void>.makeStream()
+        let inbox = WeatherAnswerInbox()
         var dueTask: Task<Void, Never>?
         // The subjects whose request is out: one each, so a subject the hiker
         // comes back to while its forecast is on its way is not asked twice.
@@ -143,7 +172,7 @@ extension OpenHikesModel {
                 // Once false and once true: `hasFix` is written at the first
                 // fix and never again.
                 observedValues { self.locationManager.hasFix }.map { _ in WeatherWake.firstFix },
-                answers.map { WeatherWake.answered($0) }
+                answers.map { _ in WeatherWake.answered }
             ),
             merge(
                 dueDates.map { _ in WeatherWake.expiry },
@@ -159,9 +188,10 @@ extension OpenHikesModel {
         // ``WeatherManager/update(for:inFront:)``.
         await withDiscardingTaskGroup { requests in
             for await wake in wakes {
-                if case .answered(let answer) = wake {
-                    asking.remove(answer.key)
-                    record(answer, in: &state, policy: policy)
+                // Before anything else, whatever this wake is — see this
+                // file's header.
+                countAnswers(in: inbox, into: &state, asking: &asking, policy: policy)
+                if case .answered = wake {
                     // A fresh reading for the subject on the badge is as much
                     // news to a hiker out in the weather as a focus is.
                     await weatherManager.announceStandingAlerts(during: weatherAlertSession)
@@ -201,7 +231,7 @@ extension OpenHikesModel {
 
                 if willRequest {
                     asking.insert(key)
-                    requests.addTask(operation: request(for: subject, answeringTo: answersContinuation))
+                    requests.addTask(operation: request(for: subject, into: inbox, waking: answersContinuation))
                 }
                 // Every pass too: a focus that lands on a cached reading is as
                 // much news to a hiker who just started recording as a fresh
@@ -270,13 +300,34 @@ extension OpenHikesModel {
     /// A request about `subject`, for the loop to run beside it rather than
     /// in it, that hands its answer back to the loop — see this file's
     /// header.
+    ///
+    /// The answer goes into `inbox` with nothing awaited after
+    /// ``WeatherManager/update(for:inFront:)`` returns, so in the same turn
+    /// as that call put the reading on the badge: whatever the hiker does
+    /// once they can see it reaches a pass that has counted it.
     private func request(
         for subject: WeatherSubject,
-        answeringTo answers: AsyncStream<WeatherAnswer>.Continuation
+        into inbox: WeatherAnswerInbox,
+        waking answers: AsyncStream<Void>.Continuation
     ) -> @MainActor @Sendable () async -> Void {
         { [weatherManager, weatherFocus] in
             let succeeded = await weatherManager.update(for: subject, inFront: weatherFocus.subject)
-            answers.yield(WeatherAnswer(key: subject.key, succeeded: succeeded, at: .now))
+            inbox.put(WeatherAnswer(key: subject.key, succeeded: succeeded, at: .now))
+            answers.yield()
+        }
+    }
+
+    /// Counts every answer that has landed in `inbox`, each against its own
+    /// subject, and takes it off the requests that are out.
+    private func countAnswers(
+        in inbox: WeatherAnswerInbox,
+        into state: inout WeatherRequestState,
+        asking: inout Set<String>,
+        policy: WeatherPollingPolicy
+    ) {
+        for answer in inbox.take() {
+            asking.remove(answer.key)
+            record(answer, in: &state, policy: policy)
         }
     }
 
