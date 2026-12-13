@@ -568,6 +568,10 @@ struct PropertyUpdate {
 struct Excluded {
     /// Bodies from another process, by process.
     var bodies: [Int32: Int] = [:]
+    /// When each of those bodies ran, on the clock the steps are read on, in
+    /// order once ``evaluations(_:updates:origin:modulePrefix:filter:excluded:)``
+    /// is done — see ``Beside``.
+    var bodyTimes: [Double] = []
     /// Property updates from another process, by process.
     var updates: [Int32: Int] = [:]
     /// Events no instant in the trace named a process for, which were kept.
@@ -643,14 +647,19 @@ func evaluations(
         guard row["view-module"]?.display.hasPrefix(modulePrefix) == true,
               let view = row["view-type"]?.display else { continue }
         let start = row["start"]?.raw ?? ""
-        guard excluded.admits(start, into: \.bodies, filter: filter) else { continue }
+        let time = origin + (Double(start) ?? 0) / 1_000_000_000
+        guard excluded.admits(start, into: \.bodies, filter: filter) else {
+            excluded.bodyTimes.append(time)
+            continue
+        }
         result.append(Evaluation(
-            time: origin + (Double(start) ?? 0) / 1_000_000_000,
+            time: time,
             view: trimmed(view, keeping: 0),
             nanoseconds: Double(row["duration"]?.raw ?? "") ?? 0
         ))
     }
     result.sort { $0.time < $1.time }
+    excluded.bodyTimes.sort()
 
     // Both in time order: each view type's pending updates go to its next
     // body. By type rather than by instance, because the trace names no
@@ -727,12 +736,48 @@ struct StepTally {
     let step: String
     let view: String
     let tally: Tally
+    /// Another simulator's bodies during the same step — see ``Beside``.
+    let beside: Int
+}
+
+/// How many of another simulator's bodies ran during each test and each
+/// step: whether this one was recorded on a quiet machine.
+///
+/// A body from another process is left out of every count, but the work it
+/// stands for was not: another session's UI tests take the same cores, and a
+/// recording made beside them moves this one's counts as well as its times.
+/// That makes load a reason to set a change aside, and it has to be a
+/// measured one. A full run made while another session's tests ran showed
+/// the elevation chart's marks running on every frame of a scroll, 30 to 54
+/// times a swipe, in five tests, where the three of them in one class ran
+/// them at most twice a step traced alone. Load was the obvious reading, and
+/// it was wrong: none of the
+/// other simulator's bodies ran during any of the five. Counted beside the
+/// tests and steps a reader judges, the question is answered in the report
+/// rather than guessed at.
+struct Beside {
+    var tests: [String: Int] = [:]
+    /// By test, then by step position.
+    var steps: [String: [Int: Int]] = [:]
+
+    var isEmpty: Bool { tests.isEmpty }
+
+    func count(of test: String) -> Int { tests[test] ?? 0 }
+    func count(of test: String, step: Int) -> Int { steps[test]?[step] ?? 0 }
+
+    /// "beside 3 bodies from another simulator", or nothing.
+    static func phrase(_ count: Int) -> String {
+        count == 0 ? "" : "beside \(count) \(count == 1 ? "body" : "bodies") from another simulator"
+    }
+
+    /// The trailing cell a table row takes: the count, or empty for none.
+    static func cell(_ count: Int) -> String { count == 0 ? "" : "\(count)" }
 }
 
 /// Per test and view, what changed against an earlier `bodies.tsv`. Only
 /// tests present in both are compared — a test that did not run in one of
 /// them says nothing about the change.
-func comparison(with baselinePath: String, current: [String: [String: Tally]]) -> String {
+func comparison(with baselinePath: String, current: [String: [String: Tally]], beside: Beside) -> String {
     guard let text = try? String(contentsOfFile: baselinePath, encoding: .utf8) else {
         fail("could not read the baseline \(baselinePath)")
     }
@@ -759,7 +804,15 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]]) -
     let wasTotal = lines.reduce(0) { $0 + $1.was }
     let nowTotal = lines.reduce(0) { $0 + $1.now }
     output += "\(compared) test(s) compared. Across the views that changed: \(wasTotal) → \(nowTotal) bodies.\n\n"
-    output += "| Test | View | Before | After | Δ |\n|---|---|---:|---:|---:|\n"
+    let busy = Set(lines.map(\.test)).filter { beside.count(of: $0) > 0 }.count
+    if busy > 0 {
+        output += "\(busy) of the tests with a change ran beside another simulator, which moves counts: "
+        output += "*Beside* is how many of the other simulator's bodies ran during the test. Trace such a test "
+        output += "alone before reading its change as the code's.\n\n"
+        output += "| Test | View | Before | After | Δ | Beside |\n|---|---|---:|---:|---:|---:|\n"
+    } else {
+        output += "| Test | View | Before | After | Δ |\n|---|---|---:|---:|---:|\n"
+    }
     let ranked = lines.sorted { lhs, rhs in
         let left = abs(lhs.now - lhs.was)
         let right = abs(rhs.now - rhs.was)
@@ -767,7 +820,8 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]]) -
     }
     for line in ranked {
         let delta = line.now - line.was
-        output += "| \(cell(line.test)) | \(cell(line.view)) | \(line.was) | \(line.now) | \(delta > 0 ? "+" : "")\(delta) |\n"
+        output += "| \(cell(line.test)) | \(cell(line.view)) | \(line.was) | \(line.now) | \(delta > 0 ? "+" : "")\(delta) |"
+        output += busy > 0 ? " \(Beside.cell(beside.count(of: line.test))) |\n" : "\n"
     }
     return output + "\n"
 }
@@ -816,8 +870,10 @@ func main() {
     var overall: [String: Tally] = [:]
     var perTest: [String: [String: Tally]] = [:]
     var hotSpots: [StepTally] = []
+    var beside = Beside()
     var sections = ""
     var cursor = 0
+    var besideCursor = 0
 
     for (position, testRun) in runs.enumerated() {
         // A traced run is serial, so a test's window ends where the next one
@@ -839,9 +895,24 @@ func main() {
         }
         perTest[testRun.identifier] = testTally
 
+        // The other simulator's bodies in the same window, by the same steps.
+        let others = excluded.bodyTimes
+        while besideCursor < others.count, others[besideCursor] < testRun.start { besideCursor += 1 }
+        var besideStep = 0
+        while besideCursor < others.count, others[besideCursor] < end {
+            while besideStep + 1 < testRun.steps.count, testRun.steps[besideStep + 1].start <= others[besideCursor] {
+                besideStep += 1
+            }
+            beside.tests[testRun.identifier, default: 0] += 1
+            beside.steps[testRun.identifier, default: [:]][besideStep, default: 0] += 1
+            besideCursor += 1
+        }
+
         let runTotal = stepTallies.reduce(0) { $0 + $1.values.reduce(0) { $0 + $1.count } }
         let runTime = stepTallies.reduce(0.0) { $0 + $1.values.reduce(0.0) { $0 + $1.nanoseconds } }
-        sections += "### \(testRun.identifier) — \(testRun.result), \(runTotal) bodies, \(milliseconds(runTime)) ms\n\n"
+        sections += "### \(testRun.identifier) — \(testRun.result), \(runTotal) bodies, \(milliseconds(runTime)) ms"
+        let besideTest = Beside.phrase(beside.count(of: testRun.identifier))
+        sections += besideTest.isEmpty ? "\n\n" : ", \(besideTest)\n\n"
         sections += "| Step | Bodies | Views |\n|---|---:|---|\n"
         for (stepPosition, step) in testRun.steps.enumerated() where !stepTallies[stepPosition].isEmpty {
             let title = "\(stepPosition). \(step.title)"
@@ -850,7 +921,13 @@ func main() {
             let field = title.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
             for (view, tally) in stepTallies[stepPosition].sorted(by: { $0.key < $1.key }) {
                 tsv += "\(testRun.identifier)\t\(field)\t\(view)\t\(tally.count)\t\(Int(tally.nanoseconds))\t\(tally.unexplained)\n"
-                hotSpots.append(StepTally(test: testRun.identifier, step: title, view: view, tally: tally))
+                hotSpots.append(StepTally(
+                    test: testRun.identifier,
+                    step: title,
+                    view: view,
+                    tally: tally,
+                    beside: beside.count(of: testRun.identifier, step: stepPosition)
+                ))
             }
         }
         sections += "\n"
@@ -870,7 +947,11 @@ func main() {
             let updates = excluded.updates.values.reduce(0, +)
             let processes = Set(excluded.bodies.keys).union(excluded.updates.keys).count
             report += "**\(bodies) bodies and \(updates) property updates from \(processes) other process(es) "
-            report += "were left out**: another simulator was running these views while this one was recorded.\n\n"
+            report += "were left out**: another simulator was running these views while this one was recorded"
+            report += beside.isEmpty
+                ? ".\n\n"
+                : ", during \(beside.tests.count) of the \(runs.count) test run(s). Load moves counts, so each "
+                    + "of those runs says how many of the other simulator's bodies ran beside it.\n\n"
         }
         // The filter's own health: an event no instant in the trace places is
         // kept, so a join that has stopped matching would otherwise quietly
@@ -887,7 +968,7 @@ func main() {
     report += "where `Self._logChanges()` goes next.\n\n"
 
     if let baseline = options.baseline {
-        report += comparison(with: baseline, current: perTest)
+        report += comparison(with: baseline, current: perTest, beside: beside)
     }
 
     report += "## Hot spots: one view, one step, three or more bodies\n\n"
@@ -896,9 +977,14 @@ func main() {
     if hot.isEmpty {
         report += "None.\n\n"
     } else {
-        report += "| Bodies | View | Test | Step | Why |\n|---:|---|---|---|---|\n"
-        for spot in hot.prefix(60) {
-            report += "| \(spot.tally.count) | \(cell(spot.view)) | \(cell(spot.test)) | \(cell(shortened(spot.step, to: 70))) | \(cell(spot.tally.why)) |\n"
+        let shown = hot.prefix(60)
+        let busy = shown.contains { $0.beside > 0 }
+        report += busy
+            ? "| Bodies | View | Test | Step | Why | Beside |\n|---:|---|---|---|---|---:|\n"
+            : "| Bodies | View | Test | Step | Why |\n|---:|---|---|---|---|\n"
+        for spot in shown {
+            report += "| \(spot.tally.count) | \(cell(spot.view)) | \(cell(spot.test)) | \(cell(shortened(spot.step, to: 70))) | \(cell(spot.tally.why)) |"
+            report += busy ? " \(Beside.cell(spot.beside)) |\n" : "\n"
         }
         if hot.count > 60 { report += "\n\(hot.count - 60) more in bodies.tsv.\n" }
         report += "\n"

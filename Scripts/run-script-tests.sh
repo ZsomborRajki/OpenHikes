@@ -4599,7 +4599,9 @@ if expect_status 0 \
     && expect_contains "$report" "| OpenHikesView | 2 | 2.0 | State<Optional<Hike>> ×1, unexplained ×1 |" "the per-view table" \
     && expect_contains "$report" "| GlassStack<…> | 1 |" "the per-view table" \
     && expect_absent "$report" "MainMenuItemHost" "the report" \
-    && expect_absent "$report" "State<Bool>" "the report"; then
+    && expect_absent "$report" "State<Bool>" "the report" \
+    && expect_absent "$report" "beside" "the report" \
+    && expect_absent "$report" "| Beside |" "the report"; then
     pass
 fi
 
@@ -4681,6 +4683,40 @@ if expect_status 0 \
     && expect_contains "$report" "| MapScreenAlerts | 3 | 3.0 | Binding<Bool> (prints unchanged) ×1, unexplained ×2 |" "the per-view table" \
     && expect_contains "$report" "| OpenHikesView | 2 | 2.0 | State<Optional<Hike>> ×1, unexplained ×1 |" "the per-view table" \
     && expect_absent "$report" "| 3 | MapScreenAlerts |" "the hot spots"; then
+    pass
+fi
+
+# A body another simulator ran is left out of every count, but the machine
+# still did that work beside this run, and load moves counts as well as
+# times. So the report says how many of its bodies ran during each test and
+# each step, wherever a change is judged: the hot spots, the comparison with
+# a baseline, and each test's heading. Here the tap's last body is the other
+# process's, after the alerts' three, which stay a hot spot beside it.
+beside_fixture="$work/render-trace-beside"
+cp -R "$trace_fixture" "$beside_fixture"
+cat > "$beside_fixture/kdebug.xml" <<'XML'
+<?xml version="1.0"?>
+<trace-query-result>
+<node xpath='//trace-toc[1]/run[1]/data[1]/table[1]'><schema name="kdebug"><col><mnemonic>time</mnemonic><name>Timestamp</name></col><col><mnemonic>thread</mnemonic><name>Thread</name></col></schema><row><event-time id="1" fmt="00:01.500.000">1500000000</event-time><thread id="2" fmt="Main Thread (0x1) (OpenHikes, pid: 4242)"><tid id="3" fmt="0x1">1</tid><process id="4" fmt="OpenHikes (4242)"><pid id="5" fmt="4242">4242</pid></process></thread></row>
+<row><event-time id="6" fmt="00:01.600.000">1600000000</event-time><thread ref="2"/></row>
+<row><event-time id="7" fmt="00:01.700.000">1700000000</event-time><thread ref="2"/></row>
+<row><event-time id="8" fmt="00:03.500.000">3500000000</event-time><thread ref="2"/></row>
+<row><event-time id="9" fmt="00:03.600.000">3600000000</event-time><thread ref="2"/></row>
+<row><event-time id="10" fmt="00:03.700.000">3700000000</event-time><thread ref="2"/></row>
+<row><event-time id="11" fmt="00:03.800.000">3800000000</event-time><thread id="12" fmt="Main Thread (0x9) (OpenHikes, pid: 5151)"><tid id="13" fmt="0x9">9</tid><process id="14" fmt="OpenHikes (5151)"><pid id="15" fmt="5151">5151</pid></process></thread></row>
+</node></trace-query-result>
+XML
+beside_run="$beside_fixture/filtered"
+STUB_TRACE_DIR="$beside_fixture" \
+    run_script "render-trace says how many of another simulator's bodies ran beside each test and step" \
+        "$render_trace" --report "$beside_run" --baseline "$trace_fixture/baseline.tsv"
+report="$(cat "$beside_run/report.md" 2>/dev/null || true)"
+if expect_status 0 \
+    && expect_contains "$report" "while this one was recorded, during 1 of the 1 test run(s)." "the report" \
+    && expect_contains "$report" "1 of the tests with a change ran beside another simulator" "the comparison" \
+    && expect_contains "$report" "| OpenHikesUITests/testOne() | MapScreenAlerts | 2 | 4 | +2 | 1 |" "the comparison" \
+    && expect_contains "$report" '| 3 | MapScreenAlerts | OpenHikesUITests/testOne() | 2. Tap "Done" Button | Binding<Bool> (prints unchanged) ×1, unexplained ×2 | 1 |' "the hot spots" \
+    && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 6 bodies, 6.0 ms, beside 1 body from another simulator" "the test's heading"; then
     pass
 fi
 

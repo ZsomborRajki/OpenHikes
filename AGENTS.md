@@ -1395,6 +1395,11 @@ checkout's own build, as `run-ui-tests.sh` takes them
   `Self._logChanges()` to it next.
 - The trace facility is one per machine, so the script refuses to start while
   another `xctrace record` runs.
+- **A run made beside another simulator says so.** Its bodies are left out of
+  the counts, but not the load they made, which moves counts. *Beside*, in the
+  hot spots, against the baseline and in each test's heading, is how many of
+  them ran then. Read it before putting a change down to load, and trace a
+  test that has any alone before reading its change as the code's.
 - Durations come from a Debug build on a simulator. They are comparable between
   runs but are not frame budgets; use device Instruments for frame time and
   energy.
