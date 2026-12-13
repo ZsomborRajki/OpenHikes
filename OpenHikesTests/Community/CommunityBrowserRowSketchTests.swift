@@ -76,6 +76,36 @@ struct CommunityBrowserRowSketchTests {
         #expect(browser.rowSketch(of: "ridge") == nil)
     }
 
+    /// Dropping every outline for a new answer blinked each row still on the
+    /// page back to the route symbol until its line came again, and asked
+    /// again about hikes whose lines were already in hand.
+    @Test("a row still listed in a new answer keeps its line, and is not asked about again")
+    func aRowStillListedKeepsItsLine() async {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([.stub(id: "ridge"), .stub(id: "summit", submissionID: "submission-2")])
+        transport.outlinesResult = .success(["ridge": Self.outline, "summit": Self.outline])
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(Self.region)
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+        let ridge = browser.rowSketch(of: "ridge")
+        #expect(ridge != nil)
+
+        transport.listingsResult = .success([.stub(id: "ridge"), .stub(id: "lake", submissionID: "submission-3")])
+        // Nothing for the ridge: had it been dropped and asked for again, it
+        // would have no line now.
+        transport.outlinesResult = .success(["lake": Self.outline])
+        browser.retry()
+        await settleRequests(of: browser)
+
+        #expect(transport.recording.nearbyRequests.count == 2, "a second answer landed")
+        #expect(browser.rowSketch(of: "ridge") == ridge)
+        #expect(browser.rowSketch(of: "lake") != nil)
+        #expect(browser.rowSketch(of: "summit") == nil, "a listing the new page does not hold loses its line")
+        #expect(transport.recording.outlineRequests.last == ["lake"])
+        #expect(Set(browser.routeLines.map(\.id)) == ["ridge", "lake"])
+    }
+
     @Test("an outline with no line in it gives its row nothing to draw")
     func anOutlineWithNoLineHasNoSketch() {
         #expect(CommunityOutline(route: []).sketch == nil)

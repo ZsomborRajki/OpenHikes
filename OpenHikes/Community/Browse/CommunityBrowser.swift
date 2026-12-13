@@ -903,30 +903,34 @@ final class CommunityBrowser {
     /// accepted page, not once per row: one fetch carries the lot, which is
     /// what ``CommunitySchema/Submission/routeOutline`` exists to allow.
     ///
-    /// The outlines already held are dropped first rather than merged into.
-    /// They describe the *previous* answer, and a pan to the next valley that
-    /// kept them would leave the map drawing trails that are no longer in the
-    /// list beside it.
+    /// The outlines of listings the new page does not hold are dropped
+    /// first. They describe the *previous* answer, and a pan to the next
+    /// valley that kept them would leave the map drawing trails that are no
+    /// longer in the list beside it.
     ///
-    /// Except with `keepingHeld`, which is the merged answer landing over its
-    /// own first half: those rows' lines are already drawn or already asked
-    /// for, and dropping them would blink every one of those lines off the map
-    /// and back for the sake of a second request about the same hikes. Only
-    /// the rows nobody has asked about yet — the other half — are asked for,
-    /// and lines for rows the page no longer holds still go.
+    /// A listing the new page still holds keeps its outline, and is not asked
+    /// about again: its line is the same, and dropping it would blink the
+    /// line off the map, and its row's tile back to the route symbol, for the
+    /// length of a request about the same hike (*Search this area* over an
+    /// overlapping area, *Try Again*, the refill after a block). A request
+    /// still out for the previous answer is cancelled, and what it had not
+    /// brought yet is asked for again.
+    ///
+    /// With `keepingHeld`, the merged answer landing over its own first half,
+    /// the request still out is kept too: those rows' lines are already drawn
+    /// or already asked for. Only the rows nobody has asked about yet — the
+    /// other half — are asked for.
     ///
     /// Failing is silent, like the publication check and for the same reason:
     /// nobody asked for this, there is nothing on screen that reports it, and
     /// what a hiker is left with is the pins and rows they already had.
     private func requestOutlines(for listings: [CommunityListing], keepingHeld: Bool = false) {
-        if keepingHeld {
-            let held = Set(listings.map(\.id))
-            nearbyOutlines = nearbyOutlines.filter { held.contains($0.key) }
-        } else {
+        let held = Set(listings.map(\.id))
+        nearbyOutlines = nearbyOutlines.filter { held.contains($0.key) }
+        if !keepingHeld {
             outlineTasks.forEach { $0.cancel() }
             outlineTasks = []
-            outlinedIDs = []
-            nearbyOutlines = [:]
+            outlinedIDs = Set(nearbyOutlines.keys)
         }
         let unasked = listings.filter { !outlinedIDs.contains($0.id) }
         guard let transport, !unasked.isEmpty else { return }

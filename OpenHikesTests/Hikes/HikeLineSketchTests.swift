@@ -19,6 +19,7 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import RealModule
+import SwiftUI
 import Testing
 
 @Suite("Hike line sketch")
@@ -92,6 +93,23 @@ struct HikeLineSketchTests {
         #expect(sketch.runs.map(\.count) == [2, 2], "two walked pieces, and nothing across the pause")
         let pieces = [Array(route[0...1]), Array(route[2...3])].map { $0.map(\.clCoordinate) }
         #expect(sketch == HikeLineSketch(outline: pieces))
+    }
+
+    /// A fix that is no place on the earth would stretch the square to
+    /// reach it, and draw a spike to where it is not.
+    @Test("a fix that is no place on the earth is left out of its run")
+    func anInvalidFixIsLeftOut() {
+        let route = [
+            RouteCoordinate(latitude: Self.south, longitude: Self.west),
+            RouteCoordinate(latitude: .nan, longitude: Self.west),
+            RouteCoordinate(latitude: Self.north, longitude: Self.west),
+            RouteCoordinate(latitude: 91, longitude: Self.east),
+            RouteCoordinate(latitude: Self.north, longitude: Self.east),
+        ]
+        let valid = [route[0], route[2], route[4]]
+
+        #expect(HikeLineSketch(route: route) == HikeLineSketch(route: valid))
+        #expect(HikeLineSketch(route: valid) == HikeLineSketch(outline: [Self.corner]))
     }
 
     /// A walk in `pieces` pieces, each a short way north, every other one at
@@ -206,5 +224,17 @@ struct HikeLineSketchTests {
         Self.expectPoint(drawn.origin, x: 50, y: 20, "the line's own west and north edges")
         #expect(Double(drawn.width).isApproximatelyEqual(to: 20, absoluteTolerance: Self.tolerance))
         #expect(Double(drawn.height).isApproximatelyEqual(to: 40, absoluteTolerance: Self.tolerance))
+    }
+
+    @Test("the tile's two shapes draw the sketch's line, and a dot centred where the walk began")
+    func theTileShapesDrawTheSketch() {
+        let sketch = HikeLineSketch(outline: [Self.corner])
+        let tile = CGRect(x: 10, y: 20, width: 100, height: 40)
+
+        #expect(HikeLineSketchLine(sketch: sketch).path(in: tile).cgPath == sketch.path(in: tile))
+        let dot = HikeLineSketchStart(sketch: sketch, size: 6).path(in: tile).boundingRect
+        Self.expectPoint(CGPoint(x: dot.midX, y: dot.midY), x: 50, y: 60, "the south-west end, laid into the tile")
+        #expect(Double(dot.width).isApproximatelyEqual(to: 6, absoluteTolerance: Self.tolerance))
+        #expect(HikeLineSketchStart(sketch: HikeLineSketch(outline: []), size: 6).path(in: tile).isEmpty)
     }
 }

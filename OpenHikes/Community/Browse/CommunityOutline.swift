@@ -7,9 +7,11 @@
 //  small on the listing's colour, as a hike's own row does (``TrailLineTile``).
 //
 //  The row's drawing is worked out here, once, when the outline lands, and
-//  never by the row. A published hike's outline is a hundred points or so,
-//  but a curated route's is its whole line, and thinning and fitting that in
-//  a row's body would be paid again by every row each time the list is drawn.
+//  never by the row. An outline is at most
+//  ``CommunityRouteOutline/maximumPoints`` points, a curated route's thinned
+//  to the same budget as a published one's, but fitting and thinning it in a
+//  row's body would still be paid again by every row each time the list is
+//  drawn.
 //
 //  Kept with the route rather than in a table of its own beside it, so that
 //  wherever an outline is dropped, replaced or filtered its drawing goes with
