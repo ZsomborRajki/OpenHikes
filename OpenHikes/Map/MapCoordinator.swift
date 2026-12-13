@@ -954,7 +954,7 @@ extension MapView.Coordinator {
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
         // The map's tiles and the hiking routes over them, and the countries
         // *Offline Maps* outlines over both.
-        if let renderer = groundRenderer(for: overlay) ?? countryOutlineRenderer(for: overlay) {
+        if let renderer = groundRenderer(for: overlay) ?? countryOutlineRenderer(for: overlay, on: mapView) {
             return renderer
         }
         // Every hike in the library but the selected one, in one overlay —

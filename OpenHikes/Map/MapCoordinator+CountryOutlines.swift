@@ -13,6 +13,16 @@
 //  overlays are rebuilt only when the areas listed or their outlines change;
 //  and choosing a row draws again only the areas whose look it changed.
 //
+//  Coloured by the map, not by the phone. The outline is the accent colour,
+//  whose dark variant is a bright green for a dark page, and a renderer's
+//  colours resolve against the app's appearance when it draws. A dark-mode
+//  phone over the OpenHikes map, which draws a light page at every hour, so
+//  outlined its countries in that bright green, and the outline of an area
+//  not chosen in a pale grey, on a page made for neither. So each colour is
+//  resolved against the map's own traits, as the trail maker's line is
+//  (`MapTrailDraftTint.swift`), and every outline is drawn again when they
+//  change.
+//
 
 import MapKit
 
@@ -59,6 +69,16 @@ extension MapView.Coordinator {
         countryOutlineMap.isObserving = true
         countryOutlineMap.outlines = outlines
         trackCountryOutlines(outlines, on: mapView)
+        #if os(iOS)
+        // Both ways the map turns over: another map chosen, which moves its
+        // override, and the phone turning over under Apple's map, which it
+        // follows. See the file header.
+        mapView.registerForTraitChanges(
+            [UITraitUserInterfaceStyle.self]
+        ) { [weak self] (map: MKMapView, _: UITraitCollection) in
+            self?.restyleCountryOutlines(on: map)
+        }
+        #endif
     }
 
     private func trackCountryOutlines(_ outlines: OfflineCountryOutlines, on mapView: MKMapView) {
@@ -103,7 +123,19 @@ extension MapView.Coordinator {
             guard countryOutlineMap.looks[polygon.countryID] != look,
                   let renderer = countryOutlineMap.renderers[ObjectIdentifier(polygon)]
             else { continue }
-            style(renderer, as: look, for: polygon.countryID)
+            style(renderer, as: look, for: polygon.countryID, on: mapView)
+            renderer.setNeedsDisplay()
+        }
+    }
+
+    /// Draws every outline again in the colours the map now calls for,
+    /// whatever its look was.
+    private func restyleCountryOutlines(on mapView: MKMapView) {
+        guard let outlines = countryOutlineMap.outlines else { return }
+        for polygon in countryOutlineMap.polygons {
+            guard let renderer = countryOutlineMap.renderers[ObjectIdentifier(polygon)] else { continue }
+            let look = Self.countryOutlineLook(of: polygon.countryID, outlines: outlines)
+            style(renderer, as: look, for: polygon.countryID, on: mapView)
             renderer.setNeedsDisplay()
         }
     }
@@ -115,12 +147,12 @@ extension MapView.Coordinator {
     }
 
     /// The renderer for one of the outlines, or `nil` for any other overlay.
-    func countryOutlineRenderer(for overlay: MKOverlay) -> MKOverlayRenderer? {
+    func countryOutlineRenderer(for overlay: MKOverlay, on mapView: MKMapView) -> MKOverlayRenderer? {
         guard let polygon = overlay as? OfflineCountryPolygon else { return nil }
         let renderer = MKMultiPolygonRenderer(multiPolygon: polygon)
         if let outlines = countryOutlineMap.outlines {
             let look = Self.countryOutlineLook(of: polygon.countryID, outlines: outlines)
-            style(renderer, as: look, for: polygon.countryID)
+            style(renderer, as: look, for: polygon.countryID, on: mapView)
         }
         countryOutlineMap.renderers[ObjectIdentifier(polygon)] = renderer
         return renderer
@@ -136,11 +168,18 @@ extension MapView.Coordinator {
         )
     }
 
-    private func style(_ renderer: MKMultiPolygonRenderer, as look: CountryOutlineMapState.Look, for id: String) {
+    private func style(
+        _ renderer: MKMultiPolygonRenderer,
+        as look: CountryOutlineMapState.Look,
+        for id: String,
+        on mapView: MKMapView
+    ) {
         countryOutlineMap.looks[id] = look
         #if os(iOS)
-        let tint = UIColor(named: "AccentColor") ?? .systemGreen
-        renderer.strokeColor = look.isSelected || look.isInstalled ? tint : .secondaryLabel
+        let traits = Self.mapTraits(of: mapView)
+        let tint = Self.accentAsset.resolvedColor(with: traits)
+        let plain = UIColor.secondaryLabel.resolvedColor(with: traits)
+        renderer.strokeColor = look.isSelected || look.isInstalled ? tint : plain
         renderer.fillColor = tint.withAlphaComponent(
             look.isInstalled ? Self.installedFill : (look.isSelected ? Self.selectedFill : 0)
         )

@@ -44,7 +44,7 @@ extension MapView.Coordinator {
     /// over the map, came out grey and stayed grey: a layer holds a `CGColor`,
     /// and nothing un-dims it when the sheet goes.
     static func trailDraftTint(on mapView: MKMapView) -> UIColor {
-        accentAsset.resolvedColor(with: trailDraftTraits(of: mapView))
+        accentAsset.resolvedColor(with: mapTraits(of: mapView))
     }
 
     /// What is written on that accent: the number inside a pin.
@@ -54,12 +54,14 @@ extension MapView.Coordinator {
     /// one. White on both was 1.5 to 1 against the bright green, which left
     /// the numbers unreadable on Apple's map in dark mode, pin 1 among them.
     static func trailDraftInk(on mapView: MKMapView) -> UIColor {
-        UIColor.systemBackground.resolvedColor(with: trailDraftTraits(of: mapView))
+        UIColor.systemBackground.resolvedColor(with: mapTraits(of: mapView))
     }
 
     /// The appearance the map is showing, or about to: its override where it
-    /// has one, read before the traits for the reason above.
-    private static func trailDraftTraits(of mapView: MKMapView) -> UITraitCollection {
+    /// has one, read before the traits for the reason above. Whatever else
+    /// draws a resolved colour over the map resolves it here too, as
+    /// *Offline Maps*' outlines do (`MapCoordinator+CountryOutlines.swift`).
+    static func mapTraits(of mapView: MKMapView) -> UITraitCollection {
         let override = mapView.overrideUserInterfaceStyle
         return override == .unspecified
             ? mapView.traitCollection
