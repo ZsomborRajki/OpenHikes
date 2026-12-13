@@ -38,6 +38,13 @@
 //  The graph for a day's walk is tens of thousands of nodes. ``junctions(along:in:)``
 //  indexes the junction nodes in a grid and walks the line once against it.
 //
+//  ## Read over the ground the line covers
+//
+//  Not only over the regions its points are in: a sparse line runs through
+//  regions it keeps no point in, and a fork there is on it too. Each walked
+//  leg the finder searches names the regions it crosses
+//  (`TrailJunctionFinder+Corridor.swift`).
+//
 
 import Algorithms
 import CoreLocation
@@ -139,7 +146,7 @@ nonisolated enum TrailJunctionFinder {
         guard let provider, profile.coordinates.count > 1 else {
             return Found(junctions: [], isPartial: false, awaitsNetwork: false)
         }
-        let coordinates = profile.coordinates
+        let coordinates = corridor(along: profile, for: provider)
         let graph: TrailGraph?
         var missing: Set<TrailGraphRegion> = []
         var isPartial = false
@@ -166,32 +173,6 @@ nonisolated enum TrailJunctionFinder {
         )
     }
 
-    /// The regions a junction was read from: its node, up to
-    /// ``nodeReachMeters`` off the line, and its ways ``armMeters`` out from
-    /// that. A square far smaller than a region, so its corners name every
-    /// region it overlaps, once each is brought back across the
-    /// antimeridian, past which a provider names no region.
-    private static func ground(
-        of junction: TrailJunction,
-        along profile: RouteProfile,
-        in provider: any TrailGraphProviding
-    ) -> Set<TrailGraphRegion> {
-        guard let center = profile.coordinate(atDistance: junction.distanceMeters) else { return [] }
-        let reach = nodeReachMeters + armMeters
-        let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
-        let longitudeReach = reach / max(
-            RouteGeometry.metersPerDegreeLongitude(atLatitude: center.latitude),
-            minimumLongitudeScale * RouteGeometry.metersPerDegreeLatitude
-        )
-        let corners = [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)].map { north, east in
-            CLLocationCoordinate2D(
-                latitude: center.latitude + north * latitudeReach,
-                longitude: RouteGeometry.normalizedLongitude(center.longitude + east * longitudeReach)
-            )
-        }
-        return Set(corners.compactMap(provider.region(containing:)))
-    }
-
     /// How far along `profile`'s line each junction it passes is: every node
     /// three trails share that the line goes by, whether or not there is
     /// anything to say there. What a stretch pulled onto another path is
@@ -206,7 +187,7 @@ nonisolated enum TrailJunctionFinder {
         from provider: (any TrailGraphProviding)?
     ) async throws -> [Double] {
         guard let provider, profile.coordinates.count > 1 else { return [] }
-        let coordinates = profile.coordinates
+        let coordinates = corridor(along: profile, for: provider)
         let graph = if await provider.hasCompleteCachedGraph(covering: coordinates) {
             try await provider.cachedGraph(covering: coordinates)
         } else {
@@ -412,6 +393,34 @@ nonisolated enum TrailJunctionFinder {
             _ end: CLLocationCoordinate2D,
             within reach: Double
         ) -> [Int64] {
+            guard let (low, high) = Self.searchedCells(start, end, within: reach) else { return [] }
+            var found: [Int64] = []
+            for row in low.row...high.row {
+                for column in low.column...high.column {
+                    found.append(contentsOf: cells[Cell(row: row, column: Self.wrapped(column))] ?? [])
+                }
+            }
+            return found
+        }
+
+        /// Whether ``junctionNodes(near:_:within:)`` searches a leg from
+        /// `start` to `end` at all: one that would search more cells than a
+        /// leg may is kilometres long, and no junction is found along it.
+        static func searches(
+            _ start: CLLocationCoordinate2D,
+            _ end: CLLocationCoordinate2D,
+            within reach: Double
+        ) -> Bool {
+            searchedCells(start, end, within: reach) != nil
+        }
+
+        /// The lowest and highest cells a leg from `start` to `end`, widened
+        /// by `reach` metres, overlaps, or `nil` for a leg too long to search.
+        private static func searchedCells(
+            _ start: CLLocationCoordinate2D,
+            _ end: CLLocationCoordinate2D,
+            within reach: Double
+        ) -> (low: Cell, high: Cell)? {
             let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
             let longitudeReach = reach / max(
                 RouteGeometry.metersPerDegreeLongitude(atLatitude: start.latitude),
@@ -433,14 +442,8 @@ nonisolated enum TrailJunctionFinder {
             ))
             let rows = high.row - low.row + 1
             let columns = high.column - low.column + 1
-            guard rows * columns <= TrailJunctionFinder.maximumCellsPerLeg else { return [] }
-            var found: [Int64] = []
-            for row in low.row...high.row {
-                for column in low.column...high.column {
-                    found.append(contentsOf: cells[Cell(row: row, column: Self.wrapped(column))] ?? [])
-                }
-            }
-            return found
+            guard rows * columns <= TrailJunctionFinder.maximumCellsPerLeg else { return nil }
+            return (low, high)
         }
 
         /// The bearing of each trail leaving `node`, read where it has run
@@ -484,5 +487,35 @@ nonisolated enum TrailJunctionFinder {
                 return RouteGeometry.bearing(from: node.coordinate, to: end)
             }
         }
+    }
+}
+
+// MARK: - The ground a junction was read from
+
+nonisolated extension TrailJunctionFinder {
+    /// The regions a junction was read from: its node, up to
+    /// ``nodeReachMeters`` off the line, and its ways ``armMeters`` out from
+    /// that. A square far smaller than a region, so its corners name every
+    /// region it overlaps, once each is brought back across the
+    /// antimeridian, past which a provider names no region.
+    private static func ground(
+        of junction: TrailJunction,
+        along profile: RouteProfile,
+        in provider: any TrailGraphProviding
+    ) -> Set<TrailGraphRegion> {
+        guard let center = profile.coordinate(atDistance: junction.distanceMeters) else { return [] }
+        let reach = nodeReachMeters + armMeters
+        let latitudeReach = reach / RouteGeometry.metersPerDegreeLatitude
+        let longitudeReach = reach / max(
+            RouteGeometry.metersPerDegreeLongitude(atLatitude: center.latitude),
+            minimumLongitudeScale * RouteGeometry.metersPerDegreeLatitude
+        )
+        let corners = [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)].map { north, east in
+            CLLocationCoordinate2D(
+                latitude: center.latitude + north * latitudeReach,
+                longitude: RouteGeometry.normalizedLongitude(center.longitude + east * longitudeReach)
+            )
+        }
+        return Set(corners.compactMap(provider.region(containing:)))
     }
 }

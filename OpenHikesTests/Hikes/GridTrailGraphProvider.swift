@@ -15,13 +15,18 @@ import Foundation
 ///
 /// What the stubs in `TrailGraphProviderStubs.swift` cannot show: which of
 /// the real grid's regions a leg's corridor names. A region never fetched is
-/// one the cache does not hold, as in ``OverpassTrailGraphProvider``.
+/// one the cache does not hold, as in ``OverpassTrailGraphProvider``. A
+/// region in `downloads` is also read off the device, as a downloaded area's
+/// is past the network's budget, without being fetched or kept.
 actor GridTrailGraphProvider: TrailGraphProviding {
     private let graphs: [TrailGraphRegion: TrailGraph]
+    private let downloads: Set<TrailGraphRegion>
     private var fetched: [TrailGraphRegion] = []
+    private var readFromDownloads: [TrailGraphRegion] = []
 
-    init(graphs: [TrailGraphRegion: TrailGraph]) {
+    init(graphs: [TrailGraphRegion: TrailGraph], downloads: Set<TrailGraphRegion> = []) {
         self.graphs = graphs
+        self.downloads = downloads
     }
 
     nonisolated func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? {
@@ -55,7 +60,19 @@ actor GridTrailGraphProvider: TrailGraphProviding {
         Set(coordinates.compactMap(region(containing:))).isSubset(of: fetched)
     }
 
+    func downloadedGraph(around coordinate: CLLocationCoordinate2D) -> TrailGraph? {
+        guard let region = region(containing: coordinate), downloads.contains(region) else { return nil }
+        readFromDownloads.append(region)
+        return graphs[region]
+    }
+
     func fetchedRegions() -> [TrailGraphRegion] {
         fetched
+    }
+
+    /// The regions read off the device rather than fetched, in the order
+    /// they were read.
+    func downloadedRegions() -> [TrailGraphRegion] {
+        readFromDownloads
     }
 }
