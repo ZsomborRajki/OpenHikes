@@ -13,6 +13,12 @@
     },
     "%@ · %@ left" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · zbývá %2$@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -113,6 +119,12 @@
     },
     "%@ hiked" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ujito %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -207,6 +219,12 @@
     },
     "%@ long" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délka %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -301,6 +319,12 @@
     },
     "%@ percent complete" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokončeno %@ %%"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -395,6 +419,12 @@
     },
     "%@ percent hiked" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ujito %@ %%"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -489,6 +519,12 @@
     },
     "%@ remaining" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zbývá %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -583,6 +619,12 @@
     },
     "%@%@ · %@ left" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · zbývá %3$@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -683,6 +725,36 @@
     },
     "%lld pts" : {
       "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld b."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld b."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld b."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld b."
+                }
+              }
+            }
+          }
+        },
         "de" : {
           "variations" : {
             "plural" : {
@@ -1053,6 +1125,12 @@
     },
     "Ascent" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoupání"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1147,6 +1225,12 @@
     },
     "Average speed" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Průměrná rychlost"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1242,6 +1326,12 @@
     "Cancel" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1336,6 +1426,12 @@
     },
     "Complete" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokončeno"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1430,6 +1526,12 @@
     },
     "Distance" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vzdálenost"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1525,6 +1627,12 @@
     "Done" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotovo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1619,6 +1727,12 @@
     },
     "Elapsed" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uplynulo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1713,6 +1827,12 @@
     },
     "Elevation" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadmořská výška"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1807,6 +1927,12 @@
     },
     "Finished" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukončeno"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1902,6 +2028,12 @@
     "Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1996,6 +2128,12 @@
     },
     "Hike Recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam túry"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2090,6 +2228,12 @@
     },
     "Hiked" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ujito"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2184,6 +2328,12 @@
     },
     "Length" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délka"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2278,6 +2428,12 @@
     },
     "Off trail" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mimo trasu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2372,6 +2528,12 @@
     },
     "OpenHikes" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2466,6 +2628,12 @@
     },
     "OpenHikes couldn’t do that." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuto akci se nepodařilo provést."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2561,6 +2729,12 @@
     "OpenHikes needs your location before it can record a hike." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes potřebuje vaši polohu, aby mohla zaznamenat túru."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2655,6 +2829,12 @@
     },
     "Pause" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastavit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2750,6 +2930,12 @@
     "Pause Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastavit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2844,6 +3030,12 @@
     },
     "Paused" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaveno"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2938,6 +3130,12 @@
     },
     "Paused · " : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaveno · "
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3033,6 +3231,12 @@
     "Pauses the hike being recorded, from its Lock Screen panel." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaví zaznamenávanou túru z jejího panelu na zamčené obrazovce."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3128,6 +3332,12 @@
     "Recording" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3222,6 +3432,12 @@
     },
     "Recording Hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probíhá záznam túry"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3316,6 +3532,12 @@
     },
     "Recording Paused" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam pozastaven"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3410,6 +3632,12 @@
     },
     "Remaining" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zbývá"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3504,6 +3732,12 @@
     },
     "Resume" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3599,6 +3833,12 @@
     "Resume Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat v túře"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3694,6 +3934,12 @@
     "Resumes the paused hike, from its Lock Screen panel." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnoví pozastavenou túru z jejího panelu na zamčené obrazovce."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3788,6 +4034,12 @@
     },
     "Select a trail" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyberte trasu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3882,6 +4134,12 @@
     },
     "Select a trail in OpenHikes" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyberte trasu v OpenHikes"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3977,6 +4235,12 @@
     "Shows a trail you choose, or your selected trail, or a hike currently being recorded." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukazuje trasu, kterou zvolíte, nebo vaši vybranou trasu, případně túru, která se právě zaznamenává."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4071,6 +4335,12 @@
     },
     "Shows your selected trail or a hike currently being recorded." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukazuje vybranou trasu nebo túru, která se právě zaznamenává."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4165,6 +4435,12 @@
     },
     "Start Hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahájit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4259,6 +4535,12 @@
     },
     "Start or stop recording a hike." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spustí nebo zastaví záznam túry."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4353,6 +4635,12 @@
     },
     "Stop" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zastavit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4447,6 +4735,12 @@
     },
     "Stop Hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zastavit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4541,6 +4835,12 @@
     },
     "That hike isn’t recording any more." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tato túra se už nezaznamenává."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4635,6 +4935,12 @@
     },
     "Time left" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zbývající čas"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4730,6 +5036,12 @@
     "Toggle Hike Recording" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přepnout záznam túry"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4824,6 +5136,12 @@
     },
     "Track points" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Body stopy"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4918,6 +5236,12 @@
     },
     "Trail" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasa"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5012,6 +5336,12 @@
     },
     "Trail length" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délka trasy"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5106,6 +5436,12 @@
     },
     "Turn on Precise Location in Settings to carry on." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chcete-li pokračovat, zapněte v Nastavení přesnou polohu."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5201,6 +5537,12 @@
     "walk.percentHiked" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ujito %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",

@@ -31,6 +31,12 @@
       "comment" : "Privacy - Health Share Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes při záznamu túry čte tep ze Zdraví, aby ho hodinky mohly během túry ukazovat. Nic jiného ze Zdraví nečte."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -133,6 +139,12 @@
       "comment" : "Privacy - Health Update Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Při záznamu na hodinkách spouští OpenHikes ve Zdraví turistické cvičení, díky kterému záznam běží i při vypnutém displeji. Samotné cvičení se neukládá – dokončenou túru uloží váš iPhone."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -235,6 +247,12 @@
       "comment" : "Privacy - Location When In Use Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes používá vaši polohu k zobrazení toho, kde na sledované trase jste, a k záznamu vaší túry."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -337,6 +355,12 @@
       "comment" : "Privacy - Motion Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes používá snímače pohybu ke zpřesnění nadmořské výšky zaznamenané na túře."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
