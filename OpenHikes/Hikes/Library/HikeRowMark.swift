@@ -8,10 +8,11 @@
 //
 //  ## Where the line comes from
 //
-//  The outline the library keeps of every hike for the map (``LibraryLines``),
-//  through an object of this hike's own (``LibraryLines/rowLine(of:)``). So a
-//  list reads no route, and a line landing redraws this view for its hike and
-//  nothing above it: the row, the list and the sheet do not read the line.
+//  The read the library makes of every hike's line for the map
+//  (``LibraryLines``), which fits the row's line as well, through an object
+//  of this hike's own (``LibraryLines/rowLine(of:)``). So a list reads no
+//  route, and a line landing redraws this view for its hike and nothing above
+//  it: the row, the list and the sheet do not read the line.
 //
 //  ## A hike with no line to draw
 //

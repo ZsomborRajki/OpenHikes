@@ -177,7 +177,7 @@ extension LibraryLinesTests {
         let read = await LibraryLines.readLines([hike.id, missing], in: container)
 
         let line = try #require(read[hike.id])
-        guard case .line(let runs) = line, let start = runs.first?.first else {
+        guard case .line(let runs, _) = line, let start = runs.first?.first else {
             Issue.record("a hike with a row reads as \(line)")
             return
         }

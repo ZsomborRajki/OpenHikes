@@ -7,10 +7,10 @@
 //  `HikeLineSketch.swift`.
 //
 //  The fit is the share card's, held to its own figures by
-//  `WalkShareRouteShapeTests`. What is held here is what the row adds: an
-//  outline's runs go in as runs, so a pause stays a gap, a weave narrower
-//  than the row's line is taken out, and the square is laid into a tile by
-//  its shorter side.
+//  `WalkShareRouteShapeTests`. What is held here is what the row adds: a
+//  line's runs go in as runs, so every pause stays a gap a row can see, a
+//  weave narrower than the row's line is taken out, and the square is laid
+//  into a tile by its shorter side.
 //
 
 import CoreGraphics
@@ -78,10 +78,8 @@ struct HikeLineSketchTests {
         Self.expectPoint(sketch.runs.last?.last, x: 0.75, y: 1)
     }
 
-    /// A shared hike's line has not been through the library, so it is
-    /// thinned and cut on its way in, by the library's own rule.
-    @Test("a stored line is cut at its pauses and fitted as the library's outline of it is")
-    func aStoredLineIsFittedAsItsOutlineIs() {
+    @Test("a stored line is cut at its pauses")
+    func aStoredLineIsCutAtItsPauses() {
         let route = [
             RouteCoordinate(latitude: Self.south, longitude: Self.west),
             RouteCoordinate(latitude: Self.north, longitude: Self.west),
@@ -91,8 +89,59 @@ struct HikeLineSketchTests {
 
         let sketch = HikeLineSketch(route: route)
 
-        #expect(sketch == HikeLineSketch(outline: LibraryLineOutline.runs(of: route)))
         #expect(sketch.runs.map(\.count) == [2, 2], "two walked pieces, and nothing across the pause")
+        let pieces = [Array(route[0...1]), Array(route[2...3])].map { $0.map(\.clCoordinate) }
+        #expect(sketch == HikeLineSketch(outline: pieces))
+    }
+
+    /// A walk in `pieces` pieces, each a short way north, every other one at
+    /// a place eleven kilometres north of the first: more pauses than the
+    /// map's outline keeps as breaks, each one a gap a row can see.
+    static func walkedAtTwoPlaces(pieces: Int) -> [RouteCoordinate] {
+        (0..<pieces).flatMap { piece in
+            let latitude = piece.isMultiple(of: 2) ? south : south + 0.1
+            return [
+                RouteCoordinate(latitude: latitude, longitude: west, boundary: piece == 0 ? nil : .paused),
+                RouteCoordinate(latitude: latitude + 0.001, longitude: west),
+                RouteCoordinate(latitude: latitude + 0.002, longitude: west + 0.001),
+            ]
+        }
+    }
+
+    /// The map's outline closes every pause past its budget, which a row
+    /// drew as a line between two places nobody walked between.
+    @Test("a line in more pieces than the map keeps breaks for is drawn with every gap open")
+    func everyPauseStaysAGap() {
+        let pieces = LibraryLineOutline.pauseBudget + 2
+        let route = Self.walkedAtTwoPlaces(pieces: pieces)
+
+        let sketch = HikeLineSketch(route: route)
+
+        #expect(LibraryLineOutline.runs(of: route).count < pieces, "the map's outline closes a pause")
+        #expect(sketch.runs.count == pieces)
+        let across = sketch.runs.filter { run in run.contains { $0.y < 0.5 } && run.contains { $0.y > 0.5 } }
+        #expect(across.isEmpty, "no line is drawn from one place to the other")
+    }
+
+    /// Under the line's round ends either way, and a file cut end to end
+    /// into a thousand pieces would otherwise be a thousand lines in a row.
+    @Test("a gap narrower than a row can show is closed, and one it can show is not")
+    func anUnseenGapIsClosed() {
+        let unseen = HikeLineSketch.tolerance / 4
+        let seen = HikeLineSketch.tolerance * 4
+        let runs = [
+            [CGPoint(x: 0, y: 0.5), CGPoint(x: 0.3, y: 0.5)],
+            [CGPoint(x: 0.3 + unseen, y: 0.5), CGPoint(x: 0.6, y: 0.5)],
+            [CGPoint(x: 0.6, y: 0.5), CGPoint(x: 0.7, y: 0.5)],
+            [CGPoint(x: 0.7 + seen, y: 0.5), CGPoint(x: 1, y: 0.5)],
+        ]
+
+        let closed = HikeLineSketch.closingUnseenGaps(runs)
+
+        #expect(closed == [
+            [runs[0][0], runs[0][1], runs[1][0], runs[1][1], runs[2][1]],
+            runs[3],
+        ], "a gap of nothing is not drawn as a point twice")
     }
 
     @Test("a run of one point is no line, and an outline with none has no sketch to draw")

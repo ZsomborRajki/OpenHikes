@@ -512,9 +512,11 @@ is promoted, and stamps the version at build time: the tags, not
   only when its row is saved, never by observing `route`. One overlay and one
   renderer draw them all (`LibraryLinesRenderer`), so hikes over the same
   trail do not stack into a solid line. A hike's row in the list leads with
-  the same outline (`HikeRowMark`), asked for by hike
-  (`LibraryLines.rowLine(of:)`): a row never reads `lines`, which every line
-  that lands publishes again, and never a route. A shared hike's row leads
+  its line, fitted in the same read from the route with every pause cut
+  (`HikeLineSketch`), never from the map's outline, which joins the pauses
+  past its budget. It is asked for by hike (`LibraryLines.rowLine(of:)`): a
+  row never reads `lines`, which every line that lands publishes again, and
+  never a route. A shared hike's row leads
   with its line the same way (`CommunityRowMark`, `CommunityOutline`), read
   by the row's own leaf and never by the list that builds the rows.
 - **A drawn trail is an ordinary `Hike`.** `TrailDraftSave` writes the same row

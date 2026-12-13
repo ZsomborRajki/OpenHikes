@@ -13,6 +13,7 @@ import CoreGraphics
 import Foundation
 @testable import OpenHikes
 import RealModule
+import SwiftUI
 import Testing
 
 @Suite("Walk share layout")
@@ -35,6 +36,36 @@ struct WalkShareLayoutTests {
         let usable = Self.canvas.height * (1 - WalkShareLayout.wordmarkBand)
 
         #expect(bottom.y + Self.box.height / 2 <= usable + 1e-9)
+    }
+
+    /// The unit grows with the card's width and the band with its height, so
+    /// on a card on its side the signature used to stand taller than its
+    /// band, and the card's bottom edge cut the icon off. Measured as drawn,
+    /// so a taller name or icon is held to the band too.
+    @Test(
+        "the signature stands inside the band along the bottom, however wide the card",
+        arguments: [
+            CGSize(width: 402, height: 874),
+            CGSize(width: 874, height: 402),
+            CGSize(width: 1376, height: 1032),
+            CGSize(width: 1032, height: 1376),
+        ]
+    )
+    func theSignatureFitsItsBand(card: CGSize) {
+        let unit = WalkShareMetrics.signatureUnit(for: card)
+        let drawn = UIHostingController(rootView: WalkShareWordmark(unit: unit))
+            .sizeThatFits(in: CGSize(width: CGFloat.infinity, height: .infinity))
+        let band = card.height * WalkShareLayout.wordmarkBand
+
+        #expect(drawn.height <= band * WalkShareMetrics.signatureShare + 0.5, "\(drawn.height) in a \(band) band")
+        #expect(drawn.width < card.width)
+    }
+
+    @Test("an upright card's signature grows with the card, as everything else on it does")
+    func anUprightSignatureKeepsTheCardsUnit() {
+        for card in [CGSize(width: 402, height: 874), CGSize(width: 1032, height: 1376)] {
+            #expect(WalkShareMetrics.signatureUnit(for: card) == WalkShareMetrics.unit(for: card))
+        }
     }
 
     @Test("a box wider than the card is centred on it")

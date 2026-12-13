@@ -14,9 +14,9 @@ import SwiftData
 import Testing
 
 extension LibraryLinesTests {
-    /// What a row draws of the line the map holds for `hikeID`.
-    private static func sketch(of hikeID: UUID, in stage: LibraryLinesStage) -> HikeLineSketch? {
-        stage.library.line(of: hikeID).map { HikeLineSketch(outline: $0.runs) }
+    /// What a row draws of `hike`'s line.
+    private static func sketch(of hike: Hike) -> HikeLineSketch {
+        HikeLineSketch(route: hike.route)
     }
 
     @Test("a row that asks before its line is read is handed the line when it lands")
@@ -32,7 +32,7 @@ extension LibraryLinesTests {
 
         await settleDelegateHop(until: "the row's line lands") { asked.sketch != nil }
         #expect(stage.library.rowLine(of: hike.id) === asked, "a row keeps the object it was handed")
-        #expect(asked.sketch == Self.sketch(of: hike.id, in: stage), "the line the map draws, and no other read")
+        #expect(asked.sketch == Self.sketch(of: hike), "the hike's line, read with the map's and no other read")
         #expect(stage.reads.count(of: hike.id) == 1)
     }
 
@@ -49,7 +49,7 @@ extension LibraryLinesTests {
         let asked = stage.library.rowLine(of: hike.id)
 
         #expect(asked.sketch != nil)
-        #expect(asked.sketch == Self.sketch(of: hike.id, in: stage))
+        #expect(asked.sketch == Self.sketch(of: hike))
     }
 
     /// The reason a row has an object of its own: the lines are published
@@ -80,10 +80,32 @@ extension LibraryLinesTests {
         await editedRow.settle()
         await otherRow.settle()
 
-        #expect(editedLine.sketch == Self.sketch(of: edited.id, in: stage))
+        #expect(editedLine.sketch == Self.sketch(of: edited))
         #expect(editedRow.count == 1)
         #expect(otherRow.count == 0, "the lines were published again, and its own did not change")
-        #expect(otherLine.sketch == Self.sketch(of: other.id, in: stage))
+        #expect(otherLine.sketch == Self.sketch(of: other))
+    }
+
+    /// The map's outline closes the pauses past its budget, and a row drew
+    /// the join as trail. The row's line is fitted from the route in the
+    /// same read instead.
+    @Test("a row keeps open every gap the map's outline closes")
+    func aRowKeepsEveryGap() async throws {
+        let stage = try LibraryLinesStage()
+        let main = stage.container.mainContext
+        let pieces = LibraryLineOutline.pauseBudget + 2
+        let hike = Fixture.hike(in: main, route: HikeLineSketchTests.walkedAtTwoPlaces(pieces: pieces))
+        try main.save()
+        let asked = stage.library.rowLine(of: hike.id)
+        stage.start()
+        defer { stage.stop() }
+
+        await settleDelegateHop(until: "the row's line lands") { asked.sketch != nil }
+
+        let drawn = try #require(stage.library.line(of: hike.id))
+        #expect(drawn.runs.count < pieces, "the map's outline closes a pause")
+        #expect(asked.sketch?.runs.count == pieces)
+        #expect(stage.reads.count(of: hike.id) == 1)
     }
 
     @Test("a recording's draft has no line for its row until it stops")
@@ -103,7 +125,7 @@ extension LibraryLinesTests {
         recording.isRecording = false
         try main.save()
         await settleDelegateHop(until: "the finished recording's row has its line") { draft.sketch != nil }
-        #expect(draft.sketch == Self.sketch(of: recording.id, in: stage))
+        #expect(draft.sketch == Self.sketch(of: recording))
     }
 
     @Test("a deleted hike's row line is emptied, in the object its row holds")

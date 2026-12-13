@@ -8,24 +8,35 @@
 //
 //  The row used to lead with a hiking figure in a circle, the same figure on
 //  every row, so the only thing the mark said about a hike was its colour.
-//  The line is the one drawing a hike has that no other hike has, and the
-//  library already keeps a thinned copy of it for the map
-//  (``LibraryLineOutline``). This is that copy fitted into a unit square,
-//  once, so a row draws it at any size without projecting it again.
+//  The line is the one drawing a hike has that no other hike has. The
+//  library reads it for the map anyway, off the main actor, and fits it into
+//  a unit square in the same read, once, so a row draws it at any size
+//  without projecting it again and a list decodes no route.
 //
 //  The fit is ``WalkShareRouteShape``'s, the one the share card draws a trail
 //  with: equirectangular around the line's middle latitude, the longer side
 //  spanning the square, the line centred on the shorter. Nothing has to line
-//  up with it, as nothing does there. And the pauses stay cut, as they are in
-//  the outline: a paused leg is not trail (*The app* in AGENTS.md), so a walk
-//  taken in two pieces is two lines in the row as it is on the map.
+//  up with it, as nothing does there. And the pauses stay cut: a paused leg
+//  is not trail (*The app* in AGENTS.md), so a walk taken in two pieces is
+//  two lines in the row.
+//
+//  ## Every pause, not the map's
+//
+//  The map's outline (``LibraryLineOutline``) keeps only the
+//  ``LibraryLineOutline/pauseBudget`` longest pauses and joins the line
+//  across the rest, so that a file of a thousand `<trkseg>`s still fits its
+//  point budget. A row would draw those joins as trail: a file walked in
+//  pieces at two places drew a line between them. So a row's line is fitted
+//  from the hike's whole route (``init(route:)``), every pause cut, and the
+//  row's own budget is what it can show: a gap narrower than ``tolerance`` is
+//  under the line's round ends anyway, so it is drawn closed, and one a row
+//  can see stays open.
 //
 //  ## Simpler than the map's
 //
-//  The outline is thinned for a map, where a valley fills the screen. A row
-//  draws it in a square a few lines across, and every wiggle narrower than
-//  the line it is drawn with thickens that line into beads. So the fitted
-//  runs are thinned once more (``simplified(_:tolerance:)``), to the points
+//  A row draws the line in a square a few lines across, and every wiggle
+//  narrower than the line it is drawn with thickens that line into beads. So
+//  the fitted runs are thinned (``simplified(_:tolerance:)``) to the points
 //  that stand further from the line through their neighbours than a row can
 //  show. A switchback wider than the line survives, and a path's weave under
 //  the trees does not.
@@ -49,11 +60,11 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
     /// Where the walk began, which the row marks with a dot.
     var start: CGPoint? { runs.first?.first }
 
-    /// Fits an outline's runs into one unit square.
+    /// Fits a line's walked runs into one unit square.
     ///
-    /// - Parameter outline: The hike's line as ``LibraryLineOutline`` thinned
-    ///   and cut it. A run of fewer than two points is no line, and is left
-    ///   out of the drawing and of the fit.
+    /// - Parameter outline: The line cut at its pauses, one run a walked
+    ///   piece. A run of fewer than two points is no line, and is left out
+    ///   of the drawing and of the fit.
     init(outline: [[CLLocationCoordinate2D]]) {
         let lines = outline.filter { $0.count > 1 }
         let points = Array(lines.joined())
@@ -67,16 +78,42 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
             pauses.append(count)
         }
         let cut = TrailRuns(pointCount: points.count, pauseIndices: pauses)
-        runs = WalkShareRouteShape(fitting: points, walked: [], cutAt: cut).trail.map { Self.simplified($0) }
+        let fitted = WalkShareRouteShape(fitting: points, walked: [], cutAt: cut).trail
+        runs = Self.closingUnseenGaps(fitted).map { Self.simplified($0) }
     }
 
-    /// Fits a line that has not been through the library: a shared hike's.
+    /// Fits a stored line: a hike's own as the library reads it, or a
+    /// shared hike's.
     ///
-    /// Thinned and cut at its pauses as the library thins a hike's own
-    /// (``LibraryLineOutline``), then fitted, so both lists' rows draw a line
-    /// by one rule and a long one costs a row no more than a short one.
+    /// Cut at every one of its pauses, never at only the map's
+    /// (``LibraryLineOutline/pauseBudget``), so a gap the map closes to keep
+    /// its budget stays open in the row: see *Every pause, not the map's* in
+    /// the file header. A point that is not a place on the earth is left out
+    /// of its run.
     init(route: [RouteCoordinate]) {
-        self.init(outline: LibraryLineOutline.runs(of: route))
+        self.init(outline: route.trailRuns.walkedRuns.map { range in
+            route[range].map(\.clCoordinate).filter(CLLocationCoordinate2DIsValid)
+        })
+    }
+
+    /// `runs` with each gap narrower than ``tolerance`` closed: the run
+    /// after it joined onto the one before.
+    ///
+    /// Drawn with round ends a few times wider than that, such a gap is
+    /// covered either way. Closing it is what keeps a file cut into a
+    /// thousand pieces end to end a few lines in a row, not a thousand.
+    static func closingUnseenGaps(_ runs: [[CGPoint]]) -> [[CGPoint]] {
+        var closed: [[CGPoint]] = []
+        closed.reserveCapacity(runs.count)
+        for run in runs {
+            if let end = closed.last?.last, let resumed = run.first,
+               hypot(resumed.x - end.x, resumed.y - end.y) < tolerance {
+                closed[closed.count - 1].append(contentsOf: run.dropFirst(resumed == end ? 1 : 0))
+            } else {
+                closed.append(run)
+            }
+        }
+        return closed
     }
 
     /// `points` without those that stand within `tolerance` of the line that

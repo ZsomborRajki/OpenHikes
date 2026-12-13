@@ -44,6 +44,23 @@ nonisolated enum WalkShareMetrics {
         canvas.width / referenceWidth
     }
 
+    /// The signature's length: ``unit(for:)``, unless that would stand it
+    /// taller than ``signatureShare`` of the band along the bottom kept for
+    /// it (``WalkShareLayout/wordmarkBand``).
+    ///
+    /// The unit grows with the card's width and the band with its height,
+    /// so on a card wider than it is tall, a phone or an iPad on its side,
+    /// the icon outgrew the band and the card's bottom edge cut it off, in
+    /// the editor and in the picture sent.
+    static func signatureUnit(for canvas: CGSize) -> CGFloat {
+        let room = canvas.height * WalkShareLayout.wordmarkBand * signatureShare
+        return min(unit(for: canvas), room / WalkShareWordmark.height)
+    }
+
+    /// How much of the band's height the signature may take, the rest left
+    /// above and below it: an upright card's signature takes under half.
+    static let signatureShare: CGFloat = 0.7
+
     /// How dark a box's ``WalkShareBoxStyle/card`` backing is.
     static let backingOpacity: CGFloat = 0.38
     /// How dark the shadow under anything drawn straight onto the photograph is.
@@ -60,7 +77,7 @@ struct WalkShareCanvas<Photo: View, Box: View>: View {
             photo()
             box(.route)
             box(.stats)
-            WalkShareWordmark(unit: WalkShareMetrics.unit(for: size))
+            WalkShareWordmark(unit: WalkShareMetrics.signatureUnit(for: size))
                 .position(x: size.width / 2, y: size.height * (1 - WalkShareLayout.wordmarkBand / 2))
         }
         .frame(width: size.width, height: size.height)
@@ -324,13 +341,18 @@ struct WalkShareRouteBox: View {
 /// the icon, because an app icon set cannot be loaded as an image. Cut to an
 /// icon's corners here, since nothing masks it as the Home Screen does.
 struct WalkShareWordmark: View {
+    /// ``WalkShareMetrics/signatureUnit(for:)``.
     let unit: CGFloat
+
+    /// How tall the signature stands, in units: its icon's side, the
+    /// tallest thing in it.
+    nonisolated static let height: CGFloat = iconSize
 
     private static let opacity: CGFloat = 0.92
     /// The icon's side, against the name's 15: its capitals' height twice
     /// over and a little more, as an icon stands beside an app's name in a
     /// list.
-    private static let iconSize: CGFloat = 26
+    nonisolated private static let iconSize: CGFloat = 26
     /// An icon's corner at that size, a little under a quarter of its side.
     private static let iconCornerRadius: CGFloat = 6
     /// How strong the hairline round the icon is. Its ground is near black,
