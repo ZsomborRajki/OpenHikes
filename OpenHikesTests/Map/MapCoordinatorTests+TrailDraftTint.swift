@@ -35,7 +35,7 @@ extension MapCoordinatorTests {
     /// which is what the app draws in. `Color.accentColor` bridged to UIKit is
     /// not the same thing everywhere: resolved outside a view, iOS 18 hands
     /// back the system blue for it, where iOS 26 hands back the asset.
-    private static func accent(_ style: UIUserInterfaceStyle) -> [CGFloat] {
+    static func accent(_ style: UIUserInterfaceStyle) -> [CGFloat] {
         (UIColor(named: "AccentColor") ?? .clear)
             .resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
             .cgColor.components ?? []

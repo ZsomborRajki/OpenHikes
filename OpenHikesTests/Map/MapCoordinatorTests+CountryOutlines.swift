@@ -12,6 +12,9 @@ import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
 
 #if os(iOS)
 extension MapCoordinatorTests {
@@ -80,6 +83,66 @@ extension MapCoordinatorTests {
             austriaRenderer.lineWidth > plainWidth
         }
         #expect(sloveniaRenderer.lineWidth == plainWidth)
+    }
+
+    /// The OpenHikes map draws a light page at every hour, so a dark-mode
+    /// phone forces it light, and an outline resolved against the phone came
+    /// out in the dark variant's bright green over it. The map's appearance is
+    /// set by hand, as `MapCoordinatorTests+TrailDraftTint.swift` argues, and
+    /// both variants are asked, so an outline resolved against the test
+    /// process instead fails under one of them whichever the simulator is in.
+    @Test(
+        "an outline is coloured for the map it is drawn over, not for the phone",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func outlineColorsFollowTheMap(style: UIUserInterfaceStyle) async throws {
+        let outlines = OfflineCountryOutlines()
+        var view = mapView()
+        view.countryOutlines = outlines
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(view, coordinator)
+        map.overrideUserInterfaceStyle = style
+        defer { detach(map) }
+        let token = outlines.attach { _ in /* nothing chosen here */ }
+        outlines.show(Self.outlinedCountries(), installed: ["SI"], selected: nil, token: token)
+        await settleDelegateHop(until: "both countries are outlined") { polygons(on: map).count == 2 }
+        let austria = try #require(polygons(on: map).first { $0.countryID == "AT" })
+        let slovenia = try #require(polygons(on: map).first { $0.countryID == "SI" })
+        let austriaRenderer = try #require(coordinator.mapView(map, rendererFor: austria) as? MKMultiPolygonRenderer)
+        let sloveniaRenderer = try #require(coordinator.mapView(map, rendererFor: slovenia) as? MKMultiPolygonRenderer)
+        let plain = UIColor.secondaryLabel.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+
+        #expect(Self.accent(.light) != Self.accent(.dark), "the accent colour has no dark variant to tell apart")
+        #expect(sloveniaRenderer.strokeColor?.cgColor.components == Self.accent(style))
+        let fill = sloveniaRenderer.fillColor?.cgColor.components ?? []
+        #expect(Array(fill.prefix(3)) == Array(Self.accent(style).prefix(3)), "filled in the same variant")
+        #expect(austriaRenderer.strokeColor?.cgColor.components == plain.cgColor.components)
+    }
+
+    /// Choosing another map moves the map's appearance under outlines that
+    /// are already drawn, and a renderer holds the colours it was given.
+    @Test("an outline already drawn takes the new colours when the map turns over")
+    func outlineColorsFollowAMapThatTurnsOver() async throws {
+        let outlines = OfflineCountryOutlines()
+        var view = mapView()
+        view.countryOutlines = outlines
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(view, coordinator)
+        map.overrideUserInterfaceStyle = .light
+        map.updateTraitsIfNeeded()
+        defer { detach(map) }
+        let token = outlines.attach { _ in /* nothing chosen here */ }
+        outlines.show(Self.outlinedCountries(), installed: [], selected: "AT", token: token)
+        await settleDelegateHop(until: "both countries are outlined") { polygons(on: map).count == 2 }
+        let austria = try #require(polygons(on: map).first { $0.countryID == "AT" })
+        let renderer = try #require(coordinator.mapView(map, rendererFor: austria) as? MKMultiPolygonRenderer)
+        #expect(renderer.strokeColor?.cgColor.components == Self.accent(.light), "precondition: the light map's")
+
+        map.overrideUserInterfaceStyle = .dark
+        map.updateTraitsIfNeeded()
+        await settleDelegateHop(until: "the chosen outline is drawn in the dark map's accent") {
+            renderer.strokeColor?.cgColor.components == Self.accent(.dark)
+        }
     }
 
     /// Slovenia's outline as a later list corrects it, east of where the
