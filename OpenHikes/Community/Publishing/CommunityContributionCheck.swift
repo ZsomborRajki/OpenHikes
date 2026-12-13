@@ -43,9 +43,9 @@ import SwiftData
 /// half, for the reason a listing is one.
 ///
 /// Its own type rather than ``CommunityPublicationState`` under another name:
-/// a hike carries both at once — ``HikeDetailView+Community`` reads them side
-/// by side — and one type for the pair would let the two be passed the wrong
-/// way round.
+/// a hike carries both at once — `HikeDetailView+Community.swift` reads them
+/// side by side — and one type for the pair would let the two be passed the
+/// wrong way round.
 nonisolated enum CommunityContributionState: CommunityUploadState {
     case awaitingReview
     case notShared

@@ -96,7 +96,7 @@ public protocol HikeActivityControlHandling: Sendable {
 
 // `LiveActivityIntent` is `@available(macOS, unavailable)` and this package is
 // compiled for macOS by `swift test`, which is where its whole suite runs. The
-// split is the one ``HikeActivityAttributes+ActivityKit`` already makes and
+// split is the one `HikeActivityAttributes+ActivityKit.swift` already makes and
 // for the same reason: everything a test can assert — the action, the refusal
 // and the protocol — is above this line, and only the two types iOS needs to
 // hand the system are below it.

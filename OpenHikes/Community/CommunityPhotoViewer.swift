@@ -33,7 +33,7 @@
 //  What it does inherit is *where was this taken*, and that one earns its
 //  place twice over: a shared photograph carries a coordinate in the
 //  submission's pins, and the map behind this sheet is already drawing it —
-//  see ``MapCommunityPhotoAnnotations``. So the button frames the camera on
+//  see `MapCommunityPhotoAnnotations.swift`. So the button frames the camera on
 //  the pin rather than dropping a marker of its own, which is the one real
 //  difference from ``HikePhotoViewer``'s: the hiker's own gallery has to put
 //  a dot somewhere, and this one is being asked to go and look at a pin that

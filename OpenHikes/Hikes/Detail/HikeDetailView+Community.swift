@@ -264,8 +264,9 @@ extension HikeDetailView {
     ///
     /// An upload the review queue was never told about is decided before any
     /// of that, and is not a case of the switch: its submission's name is
-    /// already on the hike, so ``publication`` reads *waiting for review* for
-    /// it — the one state it must be told apart from. See ``unfinishedControl``.
+    /// already on the hike, so `publication` reads *waiting for review* for
+    /// it — the one state it must be told apart from. See
+    /// ``unfinishedControl(_:_:_:)``.
     @ViewBuilder
     private func communityControl(
         _ appearance: CommunityShareButtonAppearance,
@@ -398,12 +399,12 @@ extension HikeDetailView {
     /// anything to a published hike. See
     /// ``CommunityPhotoTarget/published(listingID:title:)``.
     ///
-    /// The three photo states are the same three ``contributionControl``
-    /// draws, and the middle one is missing on purpose rather than by
-    /// oversight: a set waiting for review must not be joined by a second set,
-    /// because neither can be withdrawn from here and the reviewer would be
-    /// looking at the same photographs twice. What that state offers instead
-    /// is the way to ask for them back.
+    /// The three photo states are the same three
+    /// ``contributionControl(_:_:_:)`` draws, and the middle one is missing on
+    /// purpose rather than by oversight: a set waiting for review must not be
+    /// joined by a second set, because neither can be withdrawn from here and
+    /// the reviewer would be looking at the same photographs twice. What that
+    /// state offers instead is the way to ask for them back.
     ///
     /// An amended *route* has no item any more, and that is a real loss stated
     /// plainly: the walk that is live is the walk that was sent. Sending a

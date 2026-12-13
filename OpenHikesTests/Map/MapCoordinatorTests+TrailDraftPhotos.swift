@@ -15,7 +15,7 @@ import OpenHikesData
 import Testing
 
 extension MapCoordinatorTests {
-    /// Inside the region ``makeMap`` frames, a hundred metres apart.
+    /// Inside the region ``makeMap(_:_:)`` frames, a hundred metres apart.
     private enum Camera {
         static let latitude: Double = 37.3350
         static let longitude: Double = -122.0300

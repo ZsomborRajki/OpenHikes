@@ -35,10 +35,10 @@
 //  a trail does not mean publishing an Apple Account. Two people may type the
 //  same name and one person may type a different one every time, so a list
 //  keyed on it would block a string rather than a person, and would fail open
-//  for anybody deliberately evading it. ``CommunityListing/authorID`` is the
-//  creator CloudKit stamps on the submission, denormalised onto the listing at
-//  publication so the browse query has it — see
-//  ``CommunitySchema/Listing/authorID``.
+//  for anybody deliberately evading it.
+//  ``CommunityListing/blockableAuthorID`` is the creator CloudKit stamps on
+//  the submission, denormalised onto the listing at publication so the browse
+//  query has it — see ``CommunitySchema/Listing/authorID``.
 //
 //  The name is kept alongside it anyway, and only for the Settings row: a list
 //  of opaque record names is one nobody can undo an entry in. It is a *label

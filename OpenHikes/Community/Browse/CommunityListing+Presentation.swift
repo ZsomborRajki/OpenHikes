@@ -5,7 +5,7 @@
 //  The colour a shared hike is drawn in, everywhere it is drawn.
 //
 //  Here rather than on ``CommunityListing`` itself for the reason
-//  ``Hike+Presentation`` is beside `Hike`: the payload types are what comes
+//  `Hike+Presentation.swift` is beside `Hike`: the payload types are what comes
 //  off CloudKit and out of Overpass, and they are Foundation-only. A `Color`
 //  is not part of what a listing *is*.
 //
@@ -29,7 +29,7 @@ nonisolated extension CommunityListing {
     ///
     /// What keeps these from being mistaken for the hiker's own route is not
     /// the colour and never really was: it is that they are drawn at half
-    /// strength, and underneath it. See ``MapCommunityRoutes``.
+    /// strength, and underneath it. See `MapCommunityRoutes.swift`.
     ///
     /// Derived from ``CommunityListing/id`` rather than stored, because there
     /// is nowhere to store it — a listing is a value fetched again by every

@@ -154,8 +154,8 @@ extension MapView.Coordinator {
             && !hasOpenCallout
         trailPointSearchControl.isSearching = controller.isSearchingArea
         // Busy and out of range are different states and only one of them is a
-        // policy — see ``MapCommunitySearchControl``, where the same pair of
-        // reasons shares one `isEnabled` for the same reason: a control can
+        // policy — see `MapCommunitySearchControl.swift`, where the same pair
+        // of reasons shares one `isEnabled` for the same reason: a control can
         // only be tapped or not, and the spinner is what tells them apart.
         trailPointSearchControl.isEnabled = controller.canSearchArea
         // Cleared along with the pill, so a caption never outlives the maker

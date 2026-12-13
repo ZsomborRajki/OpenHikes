@@ -10,8 +10,9 @@
 //  ceiling — reservations, eviction, the launch trim. This covers the
 //  *download's* side, which is a different decision made earlier: the cache
 //  refuses a tile that would not fit, one tile at a time, and by then the
-//  connection has already been spent. ``OfflineTileDownloader/spaceShortfall``
-//  is what turns that into a question asked before anything is fetched.
+//  connection has already been spent.
+//  ``OfflineTileDownloader/spaceShortfall(tiles:fetching:source:)`` is what
+//  turns that into a question asked before anything is fetched.
 //
 //  Every case here drives a ``QuotaBroker`` of its own. The live one reads
 //  `TileCache.shared` — the host app's real tile store, which no suite may

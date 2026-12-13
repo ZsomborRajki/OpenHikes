@@ -9,7 +9,7 @@
 //  this repository already makes elsewhere for the same reason — the half that
 //  *draws* takes the value it draws, and the half that reads a `Hike` stays on
 //  the screen that has one. See ``TrailSurfaceSection`` beside
-//  ``HikeSurfaceSection``, and ``ElevationChartView`` beside
+//  ``HikeTrailSection``, and ``ElevationChartView`` beside
 //  ``HikeElevationChart``.
 //
 //  It earns the split twice over here, because what the two screens must agree

@@ -751,12 +751,13 @@ nonisolated extension CloudKitCommunityTransport {
 nonisolated extension CloudKitCommunityTransport {
     /// One fetch for a whole page's worth of route outlines.
     ///
-    /// A fetch of record IDs and never a query, exactly like ``detail(for:)``:
-    /// the IDs come off listings a reviewer published, and
-    /// ``CommunitySchema/submissionType`` carries no index precisely so that
-    /// nothing can be enumerated. `desiredKeys` is what makes this affordable
-    /// — without it this would download every asset on every submission on
-    /// screen, which is the transfer ``CommunityListing`` exists to avoid.
+    /// A fetch of record IDs and never a query, exactly like
+    /// ``detail(for:downloadingInto:)``: the IDs come off listings a reviewer
+    /// published, and ``CommunitySchema/submissionType`` carries no index
+    /// precisely so that nothing can be enumerated. `desiredKeys` is what
+    /// makes this affordable — without it this would download every asset on
+    /// every submission on screen, which is the transfer ``CommunityListing``
+    /// exists to avoid.
     ///
     /// Several listings can name one submission — a reviewer who published the
     /// same upload twice — so the answer is spread back across every listing

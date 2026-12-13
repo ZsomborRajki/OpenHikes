@@ -4,11 +4,11 @@
 //
 //  The feature that shipped without a single test walking through it.
 //
-//  ``OpenHikesModel/makeCommunityTransport()`` hands back `nil` for any launch
-//  that is running tests, which takes the picker, the list, the preview and
-//  the share button with it — so every class in this bundle could pass while
-//  Community sat behind a door none of them could open, and that is exactly
-//  what was happening.
+//  ``OpenHikesModel/makeCommunityTransport(retryDeadline:)`` hands back `nil`
+//  for any launch that is running tests, which takes the picker, the list,
+//  the preview and the share button with it — so every class in this bundle
+//  could pass while Community sat behind a door none of them could open, and
+//  that is exactly what was happening.
 //
 //  What made that hard to fix is that there is no sandbox for the public
 //  database: a submission made from a test is a submission, in the developer's

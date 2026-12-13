@@ -21,7 +21,7 @@ import UIKit
 #endif
 
 extension MapCoordinatorTests {
-    /// A north-running line inside the region ``makeMap`` frames.
+    /// A north-running line inside the region ``makeMap(_:_:)`` frames.
     ///
     /// Its own copy rather than `MapCoordinatorTests+TrailDraft`'s `Ridge`,
     /// which is `private` and so file-scoped.

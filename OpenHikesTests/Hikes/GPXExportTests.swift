@@ -503,7 +503,7 @@ private extension GPXExportTests {
     }
 }
 
-/// Shared with ``GPXExportTests+FileName``, which stages files of its own.
+/// Shared with `GPXExportTests+FileName.swift`, which stages files of its own.
 extension GPXExportTests {
     /// A staged export and the directory it was given to itself.
     static func discardStagedExport(at url: URL) {

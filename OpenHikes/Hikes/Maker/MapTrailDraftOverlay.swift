@@ -554,7 +554,7 @@ extension MapView.Coordinator {
     /// one the hiker is working on — see ``syncTrailDraftLegs(_:on:)``, which
     /// adds it `.aboveLabels`: the raster tile overlay is opaque, so anything
     /// below that level is buried rather than faint. See
-    /// ``MapCommunityRoutes``.
+    /// `MapCommunityRoutes.swift`.
     ///
     /// **Always a line.** A drag reshapes the two lines either side of a point
     /// by index, so a leg that quietly contributed nothing here would shift

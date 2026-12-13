@@ -124,7 +124,7 @@ final class RecordingEntry {
             endWalk: { [weak walkSession] in
                 guard let walkSession else { return true }
                 let end = walkSession.end()
-                // Felt as the detail's End is — see ``WalkHaptics``.
+                // Felt as the detail's End is — see `WalkHaptics.swift`.
                 end.hapticMoment.play()
                 if case .refused = end { return false }
                 return true

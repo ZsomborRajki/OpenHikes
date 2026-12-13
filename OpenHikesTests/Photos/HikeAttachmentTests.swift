@@ -10,8 +10,10 @@
 //  Once the save detaches the object, `isDeleted` goes back to *false* and
 //  `modelContext` becomes nil instead. So a guard that asked only `isDeleted`
 //  would wave through every write to a hike the user had already deleted and
-//  saved — which is the whole window ``HikePhotoImport/add`` exists to close,
-//  since an import runs for seconds while the hikes list is one swipe away.
+//  saved — which is the whole window
+//  ``HikePhotoImport/add(_:to:coordinate:savesToPhotoLibrary:)`` exists to
+//  close, since an import runs for seconds while the hikes list is one swipe
+//  away.
 //
 //  These are properties of the framework rather than of this app, which is
 //  exactly why they are worth a test: nothing else here would notice them

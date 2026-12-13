@@ -62,7 +62,7 @@
 //  needed and is the point of doing it here: a reviewer deciding whether a
 //  picture belongs in a public list is deciding about a picture *of a place*,
 //  and the strip below can only say how many there are. See
-//  ``MapCommunityPhotoAnnotations``. The pins follow the removals — take a
+//  `MapCommunityPhotoAnnotations.swift`. The pins follow the removals — take a
 //  photograph out and its pin goes — so the map and the strip always describe
 //  the same set.
 //

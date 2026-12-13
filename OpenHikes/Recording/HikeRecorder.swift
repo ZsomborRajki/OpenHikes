@@ -231,8 +231,9 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var acceptedFixRevision: UInt64 = 0
     @ObservationIgnored var liveMatchWindow: [RecordingPoint] = []
     /// How far this walk has gone along each trail the live matcher could
-    /// name — see ``RecordingTrailNames``, and ``suggestedTitle`` for what it
-    /// is read for.
+    /// name — see ``RecordingTrailNames``, and
+    /// ``suggestedTitle(forDistance:shape:startedAt:)`` for what it is read
+    /// for.
     ///
     /// `@ObservationIgnored` like the window it is fed alongside, and for the
     /// same budget: this is written on every accepted fix, and an observed
@@ -242,7 +243,8 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var trailNames = RecordingTrailNames()
     /// The town this walk started in, once the geocoder has answered, and
     /// `nil` before that or when there was no town to give. See
-    /// ``nameStartPlace(at:)``, and ``suggestedTitle`` for where it stands in
+    /// ``nameStartPlace(at:)``, and
+    /// ``suggestedTitle(forDistance:shape:startedAt:)`` for where it stands in
     /// the walk's name.
     ///
     /// `@ObservationIgnored` for the reason ``trailNames`` is: nothing draws

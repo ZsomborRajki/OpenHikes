@@ -534,9 +534,9 @@ extension CuratedTrailSource {
         // inside a comparator: a full sort with a haversine on both sides runs
         // the trigonometry about fourteen hundred times over the hundred-odd
         // relations one Alpine box answers with, to keep twenty-five of them.
-        // `min(count:)` is the shape ``OverpassCache/trim(_:keeping:)`` already uses
-        // for the same question — *the k smallest, in order* — and it is what
-        // `sorted().prefix()` was spelling the long way.
+        // `min(count:)` is the shape ``OverpassCache/trim(_:keeping:at:)``
+        // already uses for the same question — *the k smallest, in order* — and
+        // it is what `sorted().prefix()` was spelling the long way.
         //
         // The squares' page arrives chosen by this measure and in this order
         // — see ``TrailCellLibrary`` — so for it this keeps every row where

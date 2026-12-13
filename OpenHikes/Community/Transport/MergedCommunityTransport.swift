@@ -105,7 +105,7 @@ nonisolated struct MergedCommunityTransport: CommunityTransporting {
     let published: any CommunityTransporting
     let curated: any CuratedTrailSourcing
     /// Where a curated route's heights come from, asked once when one is
-    /// on screen — see ``CuratedElevation`` and ``filledHeights(of:for:)``.
+    /// on screen — see `CuratedElevation.swift` and ``filledHeights(of:for:)``.
     ///
     /// Defaulted to the source that answers nothing rather than to the real
     /// one, so a caller that has not thought about it cannot reach the tile

@@ -32,7 +32,7 @@
 //  ## Its own file, and a suite
 //
 //  Out of the two forms rather than inside either, which is what lets a suite
-//  reach it: both are on ``Scripts/coverage-exclusions.txt`` because their
+//  reach it: both are on `Scripts/coverage-exclusions.txt` because their
 //  executable lines are SwiftUI bodies, and a number this load-bearing should
 //  not be exempt along with them. The view half of what was extracted with it
 //  is in `CommunitySharePhotoViews.swift`, which *is* body code and is

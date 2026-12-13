@@ -332,7 +332,7 @@ extension HikeArchive {
 /// app declares it opens, so handing over a zip is handing over something no
 /// GPX reader can see inside. The hiker sharing a route to their mapping app
 /// and the hiker rescuing their photographs want two different files, and each
-/// gets the one that works — see ``HikeDetailView/archiveButton``.
+/// gets the one that works — see ``HikeActionRow/archiveLink(_:)``.
 ///
 /// Nothing is written until a destination is picked, so offering the action
 /// costs nothing.

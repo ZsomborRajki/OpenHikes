@@ -4,7 +4,7 @@
 //
 //  Where the shared hikes in the list actually go.
 //
-//  ``MapCommunityAnnotations`` put the results on the map as pins, which
+//  `MapCommunityAnnotations.swift` put the results on the map as pins, which
 //  answered *where near here* and left the question a hiker is really asking
 //  untouched: a trail is a line before it is a point, and a marker on a
 //  trailhead says nothing about whether the walk behind it climbs the ridge or

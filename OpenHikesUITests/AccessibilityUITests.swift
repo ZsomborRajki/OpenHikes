@@ -102,12 +102,13 @@ nonisolated final class AccessibilityUITests: XCTestCase {
 
     /// The published hikes list, which no audit had ever seen.
     ///
-    /// ``OpenHikesModel/makeCommunityTransport()`` hands back `nil` for a test
-    /// launch, so the picker, the list and everything behind them were absent
-    /// from every sweep in this file — a screen full of somebody else's titles,
-    /// distances and credits, shipped without once being read the way a
-    /// screen reader reads it. `--ui-test-community=seeded` is what makes it
-    /// reachable; see ``SeededCommunityTransport``.
+    /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)`` hands back
+    /// `nil` for a test launch, so the picker, the list and everything behind
+    /// them were absent from every sweep in this file — a screen full of
+    /// somebody else's titles, distances and credits, shipped without once
+    /// being read the way a screen reader reads it.
+    /// `--ui-test-community=seeded` is what makes it reachable; see
+    /// ``SeededCommunityTransport``.
     @MainActor
     func testCommunityListPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .seeded)

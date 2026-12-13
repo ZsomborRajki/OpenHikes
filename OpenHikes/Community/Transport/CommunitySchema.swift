@@ -41,9 +41,10 @@
 //
 //  ## Why nobody may write a submission, including its author
 //
-//  Two things follow from ``CloudKitCommunityTransport/detail(for:)`` fetching
-//  the submission a listing names, and both are why `_creator` has read and
-//  not write.
+//  Two things follow from
+//  ``CloudKitCommunityTransport/detail(for:downloadingInto:)`` fetching the
+//  submission a listing names, and both are why `_creator` has read and not
+//  write.
 //
 //  **A submission is write-once.** If its author kept write access, approval
 //  would mean nothing: a modified client could replace the route, the

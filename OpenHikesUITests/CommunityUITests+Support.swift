@@ -70,7 +70,7 @@ nonisolated enum SeededContribution {
 }
 
 /// Which stand-in database a scenario asks for. Mirrors
-/// ``SeededCommunityTransport.Scenario``.
+/// ``SeededCommunityTransport/Scenario``.
 nonisolated enum SeededCommunityScenario: String {
     /// ``curated``, plus photographs from Wikimedia Commons along its two
     /// routes — the only way to reach them from automation, and kept out of
@@ -194,7 +194,7 @@ extension XCTestCase {
     }
 
     /// Selects the Community half of the sheet's picker, which is also the
-    /// browse session's opt-in — see ``MapSheetCommunitySection``.
+    /// browse session's opt-in — see `MapSheetCommunitySection.swift`.
     /// The segments are matched on the app rather than through the picker's
     /// own identifier. A `Picker` puts that identifier on a container the
     /// accessibility tree exposes inconsistently — reliably on a freshly drawn

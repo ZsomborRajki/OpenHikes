@@ -3,7 +3,7 @@
 //  OpenHikesTests
 //
 //  The background live fix on a route a pause has split (#1350): the same
-//  read ``WidgetFeedTests+Pauses.swift`` pins for the foreground, on the feed
+//  read `WidgetFeedTests+Pauses.swift` pins for the foreground, on the feed
 //  that works with the phone in a pocket. That feed matches heading-first,
 //  so it is asked both ways: cold, with nothing to go on, and with a course
 //  and the distance the last fix matched at, which is the two-step search a

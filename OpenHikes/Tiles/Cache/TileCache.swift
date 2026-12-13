@@ -216,8 +216,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// agree identifies a tile, and it's what the tiers file it under.
     private let inFlightFetches = Mutex([String: Task<FetchedTile?, Never>]())
 
-    /// Internal rather than private: ``TileCache+DiskReads`` publishes through
-    /// the same ordering, and `private` in an extension is file-scoped.
+    /// Internal rather than private: `TileCache+DiskReads.swift` publishes
+    /// through the same ordering, and `private` in an extension is file-scoped.
     struct MutationToken: Equatable {
         let global: UInt64
         let name: UInt64
@@ -1028,7 +1028,7 @@ nonisolated extension TileCache {
     /// while the hike went on claiming coverage whose bytes were gone. Age
     /// sends a durable tile to be *refreshed* on the next load instead; what
     /// bounds the durable tier is the per-provider ceiling in
-    /// ``TileCache+DurableQuota``, ``trimCache(claimedBy:limit:)``, and
+    /// `TileCache+DurableQuota.swift`, ``trimCache(claimedBy:limit:)``, and
     /// ``removeTiles(unclaimedBy:)`` — all of which go by what a hike claims
     /// rather than by how old it is.
     ///

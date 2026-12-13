@@ -90,7 +90,7 @@ final class WalkEndQuestion {
         let end = session.end()
         // From the outcome rather than from the phase going absent: kept,
         // dropped and refused are three different pieces of news and the
-        // phase carries none of them. See ``WalkHaptics``.
+        // phase carries none of them. See `WalkHaptics.swift`.
         end.hapticMoment.play()
         switch end {
         case let .kept(walk): endings.send(.walkKept(hikeID: walk.hikeID, walkID: walk.id))

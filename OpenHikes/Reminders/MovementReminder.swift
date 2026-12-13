@@ -196,7 +196,8 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
 /// Both are *background* actions: they run in this app's process without
 /// bringing it to the front, which is the point — the hiker's hands are busy
 /// and the phone is in a pocket, the same case
-/// ``RecordingIntents`` declares `IntentModes.background` for.
+/// ``PauseHikeRecordingIntent`` and ``ResumeHikeRecordingIntent`` declare
+/// `IntentModes.background` for.
 nonisolated enum MovementReminderAction: String, CaseIterable, Sendable {
     case pause = "pause"
     case resume = "resume"

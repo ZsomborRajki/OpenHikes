@@ -68,10 +68,11 @@
 //
 //  Left at two hundred anyway, for three reasons that agree. The chart plots
 //  at most ``RouteProfile/plottedSampleBudget`` points, so a denser request
-//  buys resolution the screen cannot draw. The climb
-//  is a *true reading at a coarser interval* rather than an interpolation of a
-//  finer-looking one, which is the same claim ``CuratedElevation`` makes about
-//  its own sampling. And finer is not automatically more accurate here: the
+//  buys resolution the screen cannot draw. The climb comes from the two
+//  hundred readings alone: the heights put on the points between them lie on
+//  a straight run between two readings and add nothing to it, as
+//  `CuratedElevation.swift` argues under *Read at two hundred points, written
+//  on all of them*. And finer is not automatically more accurate here: the
 //  App Store fixture's own heights, sampled densely and unsmoothed, put that
 //  walk's ascent 200 m high — see `Screenshots/README.md`.
 //

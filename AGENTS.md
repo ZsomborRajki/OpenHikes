@@ -1543,8 +1543,8 @@ is world-readable, because browsing needs no account.
 
 - **A suite must never reach the real transport.** There is no sandbox for a
   public database. Under `isRunningTests` (UI tests included),
-  `OpenHikesModel.makeCommunityTransport()` returns `nil`, which removes the
-  share button and the list. The only way past that is
+  `OpenHikesModel.makeCommunityTransport(retryDeadline:)` returns `nil`,
+  which removes the share button and the list. The only way past that is
   `--ui-test-community=<scenario>`, which selects the `DEBUG`-only
   `SeededCommunityTransport`.
 - **The feature is free**, including publishing and photo contributions.
@@ -1762,7 +1762,7 @@ packed and read on the same terms.
   them down is *The public database's copies of the squares* in
   `OPERATIONS.md`.
 - **No suite reaches any of the squares.** Each set's source is `nil` under
-  `isRunningTests`: `makeCommunityTransport()`,
+  `isRunningTests`: `makeCommunityTransport(retryDeadline:)`,
   `HikingRouteSquares.forThisLaunch()`, `makeTrailPointSource(squares:retryDeadline:)`,
   `TrailGraphSquareLibrary.forThisLaunch()` and
   `makeTrailElevationSource()`. The heights a map is shaded from are the
