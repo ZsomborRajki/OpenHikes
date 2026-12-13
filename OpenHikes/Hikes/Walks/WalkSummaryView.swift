@@ -94,9 +94,7 @@ struct WalkSummaryView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                // Waits for the profile: the card's line is drawn from it.
-                Button("Share", systemImage: "square.and.arrow.up") { share.start() }
-                    .disabled(profile == nil)
+                Button("Share", systemImage: "square.and.arrow.up") { share.start(walk) }
                     .accessibilityIdentifier("walk-share")
             }
         }
@@ -105,7 +103,9 @@ struct WalkSummaryView: View {
         // A rotation takes this view away with the cover still meant to be
         // up, so only a dismissal that cleared the flag closes the session.
         .fullScreenCover(isPresented: $share.isPresented, onDismiss: share.closed) {
-            WalkShareFlow(walk: walk, trail: profile, trailMatchesWalk: routeMatchesWalk, session: share)
+            // Handed the trail this screen has prepared, when it has, so the
+            // card does not walk the line again for its own drawings.
+            WalkShareFlow(line: line, prepared: trail, session: share)
         }
         // Keyed on the line as well as the walk, for the reason the hike's
         // own screen keys its work on its line (``ShownLine``): *Edit Route*

@@ -75,6 +75,8 @@ public enum HapticMoment: String, CaseIterable, Equatable, Sendable {
     case pinDropped = "pinDropped"
     /// *Texture.* A dragged row was let go in its new place.
     case rowMoved = "rowMoved"
+    /// *Texture.* A dragged box came onto a line it can sit on.
+    case snapped = "snapped"
     /// *Texture.* A tap that could have missed, and did not — a drawn route,
     /// a pin.
     case targetHit = "targetHit"
@@ -159,6 +161,8 @@ public extension HapticMoment {
         case .choiceChanged: .selection
         case .rowMoved:
             .impact(flexibility: .solid, intensity: Intensity.texture)
+        // The framework's own word for a dragged thing meeting a guide.
+        case .snapped: .alignment
         }
     }
 }
@@ -217,7 +221,9 @@ public extension HapticMoment {
                 .impactOccurred(intensity: Intensity.texture)
         case .pinDropped:
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        case .choiceChanged:
+        // UIKit has no generator for a dragged thing meeting a guide, so a
+        // snap shares the selection's tick here, which is the nearest it has.
+        case .choiceChanged, .snapped:
             UISelectionFeedbackGenerator().selectionChanged()
         case .rowMoved:
             UIImpactFeedbackGenerator(style: .medium)

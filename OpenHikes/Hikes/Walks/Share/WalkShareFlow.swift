@@ -2,220 +2,133 @@
 //  WalkShareFlow.swift
 //  OpenHikes
 //
-//  *Share* from a walk's summary: choose the photograph, then arrange the
-//  card over it.
+//  *Share* from a walk's summary, and *Share Picture* from a hike's own
+//  screen: the walk as a picture, arranged in ``WalkShareEditor``.
 //
-//  The photograph comes first because the card is drawn on it — there is no
-//  card without one. The hike's own photographs are offered first, the walk's
-//  before the rest, since those are the pictures of this walk; the library is
-//  one button below them for a picture the app never filed. Back from the
-//  editor is how a different photograph is chosen, and the layout survives
-//  the trip because it is remembered rather than held here.
+//  It opens straight on the card. The picture under it is the first of the
+//  walk's own photographs, or the trail on a map for a hike with none, so
+//  there is always a card to look at, and a different picture is one tap on
+//  the editor's strip. Choosing used to be a screen before the editor, and a
+//  hike with no photographs met a single button on an empty page.
+//
+//  The hike's own photographs are offered first, the walk's before the rest,
+//  since those are the pictures of this walk; the library is the strip's last
+//  tile, for a picture the app never filed. The layout is remembered rather
+//  than held here, so it is there on the next card.
 //
 
-import Algorithms
 import OpenHikesData
 import OpenHikesShared
-import PhotosUI
 import SwiftUI
 
 struct WalkShareFlow: View {
-    let walk: HikeWalk
-    /// The trail's profile, as the summary built it.
-    let trail: RouteProfile?
-    /// Whether ``trail`` is still the route the walk was walked along. When
-    /// it is not, the card draws the trail's outline without the covered
-    /// stretches and leaves the climb off — see ``WalkShareFigures``.
-    let trailMatchesWalk: Bool
-    /// Everything the flow has chosen so far, kept by the sheet so a turn of
-    /// the phone does not throw it away — see ``WalkShareSession``.
-    @Bindable var session: WalkShareSession
+    /// The hike's line as the screen that opened this read it. The walk's
+    /// figures and drawings are made from it here, off the main actor.
+    let line: ShownLine
+    /// The trail as a walk's summary prepared it, when this was opened from
+    /// one, so the line is not walked a second time.
+    var prepared: WalkSummaryTrail?
+    /// The walk and its card, kept by the sheet so a turn of the phone does
+    /// not throw them away — see ``WalkShareSession``.
+    let session: WalkShareSession
     var store: HikePhotoStore = .shared
 
     /// For its `defaults`, where the layout is remembered: the app's own, so
     /// a UI-testing launch's are fresh like every other setting it reads.
     @Environment(OpenHikesModel.self) private var appModel
-    @State private var pickedItem: PhotosPickerItem?
-
-    private static let thumbnailSide: CGFloat = 104
-
-    private var hike: Hike? { walk.hike }
-    /// The profile the walk's stretches are metres along, if it still exists.
-    private var walkedProfile: RouteProfile? { trailMatchesWalk ? trail : nil }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    libraryButton
-                    hikePhotos
+            Group {
+                if let editor = session.editor, let walk = session.walk {
+                    WalkShareEditor(
+                        model: editor,
+                        photos: Self.offered(
+                            walk.hike?.orderedPhotos ?? [],
+                            walkedFrom: walk.startedAt,
+                            to: walk.endedAt
+                        ),
+                        store: store
+                    )
+                } else {
+                    // The walk's drawings are being made: a moment, on a
+                    // line already read.
+                    ProgressView()
+                        .controlSize(.large)
+                        .tint(.white)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(.black)
                 }
-                .padding()
-                // The photographs only, never the bar: a library photo still
-                // in iCloud can take a long time to arrive, and Close has to
-                // work while it does.
-                .disabled(session.isLoading || session.shape == nil)
             }
-            .navigationTitle("Choose a Photo")
             #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     DismissButton(role: .close)
                 }
             }
-            .overlay {
-                if session.isLoading || session.shape == nil {
-                    ProgressView()
-                        .controlSize(.large)
-                }
-            }
-            .navigationDestination(isPresented: $session.isEditing) {
-                if let editor = session.editor {
-                    WalkShareEditor(model: editor)
-                }
-            }
-            .alert("This photo couldn’t be opened.", isPresented: $session.loadFailed) {
-                Button("OK", role: .cancel) { /* the alert's own dismissal */ }
-            }
         }
-        .task(id: walk.id) {
-            // Fitted once per share: a flow re-presented after a rotation
-            // finds it already here.
-            guard session.shape == nil else { return }
-            let generation = session.generation
-            let shape = await Self.shape(of: walk.coverage.ranges, along: trail, walked: trailMatchesWalk)
-            guard session.generation == generation else { return }
-            session.shape = shape
-        }
-        .onChange(of: pickedItem) { _, item in
-            guard let item else { return }
-            pickedItem = nil
-            Task { await open(item) }
-        }
+        .task { await open() }
     }
 
-    private var libraryButton: some View {
-        PhotosPicker(selection: $pickedItem, matching: .images, photoLibrary: .shared()) {
-            Label("Choose from Library", systemImage: "photo.on.rectangle")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .accessibilityIdentifier("walk-share-library")
-    }
-
-    @ViewBuilder private var hikePhotos: some View {
-        let photos = Self.offered(hike?.orderedPhotos ?? [], walkedFrom: walk.startedAt, to: walk.endedAt)
-        if !photos.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("This Hike’s Photos")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.thumbnailSide), spacing: 4)], spacing: 4) {
-                    ForEach(photos.indexed(), id: \.element.id) { index, photo in
-                        Button {
-                            Task { await open(photo) }
-                        } label: {
-                            HikePhotoThumbnail(
-                                photo: photo,
-                                store: store,
-                                size: Self.thumbnailSide,
-                                cornerRadius: 6,
-                                label: String(localized: "Photo \(index + 1)")
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("walk-share-photo-\(index)")
-                    }
-                }
-            }
-        }
-    }
-
-    /// The hike's photographs worth offering: the walk's own first, then the
-    /// rest, and none that was only ever a place in a `.gpx`.
+    /// Makes the card, then puts it on its first picture.
     ///
-    /// Nor a copy of a Wikimedia Commons photograph. The card is a new image
-    /// drawn over the picture and sent wherever the hiker shares it, and the
-    /// licence the picture came under asks for its author, the licence and a
-    /// link on anything made from it — none of which the card carries. See
-    /// ``HikePhoto/license``.
-    static func offered(_ photos: [HikePhoto], walkedFrom start: Date, to end: Date) -> [HikePhoto] {
-        let walkedSpan = start...max(start, end)
-        // `partitioned(by:)` answers (does not satisfy, satisfies), and each
-        // half keeps the hike's order.
-        let (others, walked) = photos.lazy
-            .filter { !$0.recordsPlaceOnly && $0.license == nil }
-            .partitioned { walkedSpan.contains($0.capturedAt) }
-        return walked + others
+    /// Both halves are safe to run again, which a turn of the phone does:
+    /// the flow is presented afresh by the new host, on the same session,
+    /// while the first one's work is cancelled wherever it had got to.
+    private func open() async {
+        guard let walk = session.walk else { return }
+        if session.editor == nil {
+            guard let card = await makeCard(of: walk) else { return }
+            session.editor = WalkShareEditorModel(
+                card: card,
+                defaults: appModel.defaults,
+                mapRenderer: WalkShareMap.forThisLaunch()
+            )
+        }
+        guard let editor = session.editor, editor.pictureSource == nil, editor.loadingSource == nil else { return }
+        let photos = Self.offered(walk.hike?.orderedPhotos ?? [], walkedFrom: walk.startedAt, to: walk.endedAt)
+        if let first = photos.first {
+            await editor.show(.photo(first.id), reportsFailure: false) {
+                await WalkSharePictureLoading.image(of: first, in: store)
+            }
+        }
+        // No photographs, or one this device has no file for: the map.
+        if editor.pictureSource == nil, editor.loadingSource == nil, !Task.isCancelled {
+            await editor.showMap()
+        }
     }
 
-    private func open(_ photo: HikePhoto) async {
+    /// What the card says about `walk`, or `nil` when this flow was closed
+    /// or turned away while it was being worked out.
+    private func makeCard(of walk: HikeWalk) async -> WalkShareCard? {
         let generation = session.generation
-        session.isLoading = true
-        defer { if session.generation == generation { session.isLoading = false } }
-        let result = await HikePhotoLoader.display(for: photo, in: store)
-        guard session.generation == generation else { return }
-        guard case .ready(let loaded) = result else {
-            session.loadFailed = true
-            return
+        let key = WalkSummaryRouteKey(walk: walk, line: line)
+        var trail = prepared.flatMap { $0.key == key ? $0 : nil }
+        if trail == nil, !key.route.isEmpty {
+            trail = try? await WalkSummaryTrail.prepare(along: key)
         }
-        edit(on: loaded.image)
-    }
-
-    private func open(_ item: PhotosPickerItem) async {
-        let generation = session.generation
-        session.isLoading = true
-        defer { if session.generation == generation { session.isLoading = false } }
-        var image: LoadedPhotoImage?
-        if let data = try? await item.loadTransferable(type: Data.self) {
-            image = await Self.decode(data)
-        }
-        guard session.generation == generation else { return }
-        guard let image else {
-            session.loadFailed = true
-            return
-        }
-        edit(on: image.image)
-    }
-
-    private func edit(on photo: PhotoImage) {
-        guard let shape = session.shape else { return }
-        let title = hike?.displayTitle ?? String(localized: "Hike")
-        let card = WalkShareCard(
-            photo: photo,
-            figures: WalkShareFigures(walk: walk, title: title, profile: walkedProfile),
-            shape: shape,
+        guard !Task.isCancelled, session.generation == generation else { return nil }
+        // Whether the trail is still the one the walk was walked along. When
+        // it is not, the card draws the trail's outline without the covered
+        // stretches and leaves the climb off — see ``WalkShareFigures``.
+        let matches = trail?.matches(walk, on: line) ?? false
+        let ranges = walk.coverage.ranges
+        let drawing = await Self.drawing(of: ranges, along: trail?.profile, walked: matches)
+        guard !Task.isCancelled, session.generation == generation else { return nil }
+        let hike = walk.hike
+        return WalkShareCard(
+            figures: WalkShareFigures(
+                walk: walk,
+                title: hike?.displayTitle ?? String(localized: "Hike"),
+                profile: matches ? trail?.profile : nil
+            ),
+            shape: drawing.shape,
+            elevation: drawing.elevation,
+            track: drawing.track,
             tint: hike?.tintOpaque ?? .green
         )
-        session.editor = WalkShareEditorModel(card: card, defaults: appModel.defaults)
-        session.isEditing = true
-    }
-
-    /// A picked photograph at the size the store keeps its own, upright.
-    @concurrent
-    private static func decode(_ data: Data) async -> LoadedPhotoImage? {
-        guard let image = PhotoDownsampling.image(from: data, maxPixelSize: HikePhotoStore.displayMaxPixelSize) else {
-            return nil
-        }
-        return LoadedPhotoImage(image: PhotoImage(cgImage: image))
-    }
-
-    /// The trail's outline with the walk's stretches over it, fitted once,
-    /// both cut at the trail's pauses.
-    ///
-    /// Off the main actor: a recorded trail is twenty thousand points, and
-    /// the stretches walk the covered part of them again.
-    @concurrent
-    static func shape(
-        of ranges: [ClosedRange<Double>],
-        along trail: RouteProfile?,
-        walked: Bool
-    ) async -> WalkShareRouteShape {
-        guard let trail else { return .empty }
-        let stretches = walked ? await WalkHighlight.segments(covering: ranges, along: trail) : []
-        return WalkShareRouteShape(fitting: trail.coordinates, walked: stretches, cutAt: trail.trailRuns)
     }
 }

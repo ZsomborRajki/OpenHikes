@@ -2,11 +2,12 @@
 //  WalkShareLayoutTests.swift
 //  OpenHikesTests
 //
-//  The rules that keep a share card's boxes on the card: never off an edge,
-//  never over the wordmark, pulled onto the middle when close to it, and a
-//  stats box that holds between one and four figures whatever the menu does.
-//  And the layout's memory, which has to survive a value it cannot read, and
-//  the names its line colours are offered by, in every language.
+//  What a share card's layout holds and keeps: boxes inside the card's
+//  margins and never over the wordmark, an arrangement for each shape, a
+//  stats box of between one and four figures whatever the menu does, and a
+//  memory that has to survive a value it cannot read — an earlier build's
+//  among them. And the names its line colours are offered by, in every
+//  language. How a dragged box lines up is `WalkShareSnapTests`.
 //
 
 import CoreGraphics
@@ -18,16 +19,17 @@ import Testing
 
 @Suite("Walk share layout")
 struct WalkShareLayoutTests {
-    private static let canvas = CGSize(width: 400, height: 800)
-    private static let box = CGSize(width: 100, height: 60)
+    private static let canvas = WalkShareFixture.canvas
+    private static let box = WalkShareFixture.box
+    private static let margin = WalkShareFixture.margin
 
-    @Test("a box dragged past an edge stops at it")
-    func clampsToTheEdges() {
+    @Test("a box dragged past an edge stops at the margin")
+    func clampsToTheMargins() {
         let topLeft = WalkShareLayout.clampedCenter(CGPoint(x: -50, y: -50), boxSize: Self.box, canvas: Self.canvas)
         let farRight = WalkShareLayout.clampedCenter(CGPoint(x: 900, y: 300), boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(topLeft == CGPoint(x: 50, y: 30))
-        #expect(farRight == CGPoint(x: 350, y: 300))
+        #expect(topLeft == CGPoint(x: Self.margin + 50, y: Self.margin + 30))
+        #expect(farRight == CGPoint(x: Self.canvas.width - Self.margin - 50, y: 300))
     }
 
     @Test("no box covers the wordmark along the bottom")
@@ -76,58 +78,56 @@ struct WalkShareLayoutTests {
         #expect(center.x == Self.canvas.width / 2)
     }
 
-    @Test("close to the middle snaps to it; further does not")
-    func snapsToTheMiddle() {
-        let near = WalkShareLayout.snapped(CGPoint(x: 205, y: 120), canvas: Self.canvas)
-        let far = WalkShareLayout.snapped(CGPoint(x: 240, y: 120), canvas: Self.canvas)
+    @Test("a first card has its figures bottom left and its route top right, whatever their size")
+    func standardSitsInTheCorners() {
+        let layout = WalkShareLayout.standard
+        let usable = Self.canvas.height * (1 - WalkShareLayout.wordmarkBand)
 
-        #expect(near.isSnapped)
-        #expect(near.center == CGPoint(x: 200, y: 120))
-        #expect(!far.isSnapped)
-        #expect(far.center == CGPoint(x: 240, y: 120))
+        for size in [Self.box, CGSize(width: 240, height: 130)] {
+            let stats = WalkShareLayout.drawnCenter(of: layout.stats.center, boxSize: size, canvas: Self.canvas)
+            let route = WalkShareLayout.drawnCenter(of: layout.route.center, boxSize: size, canvas: Self.canvas)
+
+            #expect(stats.x - size.width / 2 == Self.margin, "against the left margin")
+            #expect((stats.y + size.height / 2).isApproximatelyEqual(to: usable, absoluteTolerance: 1e-9))
+            #expect(route.x + size.width / 2 == Self.canvas.width - Self.margin, "against the right margin")
+            #expect(route.y - size.height / 2 == Self.margin)
+        }
+        #expect(layout.hidden == [.elevation], "the profile is the hiker's to switch on")
     }
 
-    @Test("a box that outgrew its stored centre is drawn on the card, and drags from there")
-    func dragsFromWhereTheBoxIsDrawn() {
-        // Stored flush with the left edge for a box half this wide.
-        let stored = CGPoint(x: 25.0 / Self.canvas.width, y: 0.5)
+    @Test("each shape keeps its own arrangement")
+    func shapesKeepTheirOwnArrangements() {
+        var layout = WalkShareLayout.standard
+        layout.stats.center = CGPoint(x: 0.4, y: 0.3)
 
-        let atRest = WalkShareLayout.target(center: stored, translation: .zero, boxSize: Self.box, canvas: Self.canvas)
-        let dragged = WalkShareLayout.target(
-            center: stored,
-            translation: CGSize(width: 30, height: 0),
-            boxSize: Self.box,
-            canvas: Self.canvas
-        )
+        layout.format = .square
+        #expect(layout.stats == WalkShareArrangement.standard(for: .square).stats)
+        layout.route.scale = 1.7
 
-        #expect(atRest.center == CGPoint(x: 50, y: 400))
-        #expect(!atRest.isSnapped)
-        #expect(dragged.center == CGPoint(x: 80, y: 400), "the finger's 30 points all move the box")
+        layout.format = .story
+        #expect(layout.stats.center == CGPoint(x: 0.4, y: 0.3))
+        #expect(layout.route == WalkShareArrangement.standard(for: .story).route)
     }
 
-    @Test("a box at rest near the middle is not snapped there, only a dragged one")
-    func snapsOnlyWhileDragged() {
-        let stored = CGPoint(x: 205 / Self.canvas.width, y: 0.5)
+    @Test("Reset Layout puts everything back but the card's shape")
+    func resetKeepsTheShape() {
+        var layout = WalkShareLayout.standard
+        layout.format = .portrait
+        layout.stats.center = CGPoint(x: 0.5, y: 0.5)
+        layout.statsStyle = .card
+        layout.hidden = [.route]
+        layout.showsDate = false
 
-        let atRest = WalkShareLayout.target(center: stored, translation: .zero, boxSize: Self.box, canvas: Self.canvas)
-        let nudged = WalkShareLayout.target(
-            center: stored,
-            translation: CGSize(width: 1, height: 0),
-            boxSize: Self.box,
-            canvas: Self.canvas
-        )
-
-        #expect(atRest.center.x.isApproximatelyEqual(to: 205, absoluteTolerance: 1e-9))
-        #expect(!atRest.isSnapped)
-        #expect(nudged.center.x == 200)
-        #expect(nudged.isSnapped)
+        var expected = WalkShareLayout.standard
+        expected.format = .portrait
+        #expect(layout.reset == expected)
     }
 
     @Test("a fifth figure is refused, and so is switching off the last")
     func figureLimits() {
         let full = WalkShareLayout.standard
         #expect(full.shownStats.count == WalkShareStat.maximumShown)
-        #expect(full.toggling(.date) == full)
+        #expect(full.toggling(.completion) == full)
 
         var single = full
         single.shownStats = [.time]
@@ -148,12 +148,16 @@ struct WalkShareLayoutTests {
         let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.remembers"))
         defaults.removePersistentDomain(forName: "WalkShareLayoutTests.remembers")
         var layout = WalkShareLayout.standard
+        layout.format = .square
         layout.stats.center = CGPoint(x: 0.25, y: 0.75)
         layout.routeStyle = .card
-        layout.lineColor = .trail
+        layout.lineColor = .black
+        layout.hidden = [.route]
+        layout.showsDate = false
         layout.remember(in: defaults)
 
         #expect(WalkShareLayout.remembered(in: defaults) == layout)
+        #expect(WalkShareLayout.isRemembered(in: defaults))
     }
 
     @Test("nothing remembered, or nothing readable, is the standard layout")
@@ -161,9 +165,29 @@ struct WalkShareLayoutTests {
         let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.unreadable"))
         defaults.removePersistentDomain(forName: "WalkShareLayoutTests.unreadable")
         #expect(WalkShareLayout.remembered(in: defaults) == .standard)
+        #expect(!WalkShareLayout.isRemembered(in: defaults))
 
         defaults.set(Data("not a layout".utf8), forKey: SettingsKey.walkShareLayout)
         #expect(WalkShareLayout.remembered(in: defaults) == .standard)
+        #expect(!WalkShareLayout.isRemembered(in: defaults))
+    }
+
+    /// A build before the card had a shape of its own stored two boxes on a
+    /// card the shape of its screen, and could count the date among the
+    /// figures. That is another card's arrangement, so it is left behind.
+    @Test("a layout an earlier build remembered reads as none")
+    func earlierLayoutIsStandard() throws {
+        let defaults = try #require(UserDefaults(suiteName: "WalkShareLayoutTests.earlier"))
+        defaults.removePersistentDomain(forName: "WalkShareLayoutTests.earlier")
+        let earlier = """
+        {"stats":{"center":[0.5,0.27],"scale":1},"route":{"center":[0.7,0.72],"scale":1.4},\
+        "statsStyle":"card","routeStyle":"bare","lineColor":"trail",\
+        "shownStats":["distance","ascent","time","date"]}
+        """
+        defaults.set(Data(earlier.utf8), forKey: SettingsKey.walkShareLayout)
+
+        #expect(WalkShareLayout.remembered(in: defaults) == .standard)
+        #expect(!WalkShareLayout.isRemembered(in: defaults), "so the next card opens as a first one does")
     }
 
     @Test("a remembered value outside the rules is brought back inside them")
@@ -172,18 +196,21 @@ struct WalkShareLayoutTests {
         defaults.removePersistentDomain(forName: "WalkShareLayoutTests.clamped")
         var layout = WalkShareLayout.standard
         layout.route.scale = 40
+        layout.square.stats.scale = 0
         layout.shownStats = []
         layout.remember(in: defaults)
 
         let restored = WalkShareLayout.remembered(in: defaults)
         #expect(restored.route.scale == WalkShareWidgetPlacement.scaleRange.upperBound)
+        #expect(restored.square.stats.scale == WalkShareWidgetPlacement.scaleRange.lowerBound, "in every shape")
         #expect(restored.shownStats == WalkShareStat.defaultShown)
+        #expect(restored.format == .story)
     }
 
     /// Resolved in each language the app ships, because the hosted tests run
     /// in English, where every option begins with a capital anyway.
     @Test(
-        "the picker offers each line colour as a word of its own, in every language",
+        "each line colour is named as a word of its own, in every language",
         arguments: StringCatalogTests.translations
     )
     func lineColorsAreNamedOnTheirOwn(language: String) {

@@ -7,11 +7,16 @@
 //
 //  The gesture's progress is this view's own `@GestureState`, so a drag
 //  re-renders this box and nothing above it; the model hears once, when the
-//  finger lifts. The box fills the whole card so it can draw the centre guide
+//  finger lifts. The box fills the whole card so it can draw its guides
 //  across it, but only the box itself takes touches — the rest of the layer
-//  is empty, and a touch there reaches the box or the photograph underneath.
+//  is empty, and a touch there reaches the box or the picture underneath.
+//
+//  A dragged box is pulled onto the lines it comes close to, and each one it
+//  lands on is drawn across the card and answered with a tick — see
+//  ``WalkShareLayout/target(center:translation:boxSize:canvas:others:)``.
 //
 
+import OpenHikesShared
 import SwiftUI
 
 struct WalkShareEditableBox: View {
@@ -33,31 +38,33 @@ struct WalkShareEditableBox: View {
     var body: some View {
         let placement = model.layout[widget]
         let range = WalkShareWidgetPlacement.scaleRange
-        let scale = min(max(placement.scale * magnification, range.lowerBound), range.upperBound)
-        let isDragging = translation != .zero
+        let isSelected = model.selection == widget
+        // A pinch on the picture resizes the selected box, from the model;
+        // one on the box itself is this view's own.
+        let pinch = magnification * (isSelected ? model.remotePinch ?? 1 : 1)
+        let scale = min(max(placement.scale * pinch, range.lowerBound), range.upperBound)
+        let isMoving = translation != .zero || magnification != 1
         let target = WalkShareLayout.target(
             center: placement.center,
             translation: translation,
             boxSize: boxSize,
-            canvas: size
+            canvas: size,
+            others: translation == .zero ? [] : model.frames(besides: widget)
         )
-        let isSelected = model.selection == widget
 
         ZStack(alignment: .topLeading) {
-            if isDragging, target.isSnapped {
-                Rectangle()
-                    .fill(.yellow)
-                    .frame(width: 1, height: size.height)
-                    .position(x: size.width / 2, y: size.height / 2)
-                    .allowsHitTesting(false)
-            }
+            WalkShareGuideLines(guides: target.guides, size: size)
             WalkShareBoxContent(
                 widget: widget,
                 card: model.card,
                 layout: model.layout,
-                metric: WalkShareMetrics.unit(for: size) * scale
+                metric: WalkShareMetrics.unit(for: size) * scale,
+                canvas: size
             )
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { boxSize = $0 }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { measured in
+                boxSize = measured
+                model.noteSize(measured, of: widget)
+            }
             .overlay {
                 if isSelected {
                     RoundedRectangle(cornerRadius: Self.outlineRadius * WalkShareMetrics.unit(for: size) * scale)
@@ -67,7 +74,7 @@ struct WalkShareEditableBox: View {
                 }
             }
             .contentShape(.rect)
-            .gesture(drag.simultaneously(with: pinch))
+            .gesture(drag.simultaneously(with: pinchGesture))
             .onTapGesture { model.selection = isSelected ? nil : widget }
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -77,6 +84,13 @@ struct WalkShareEditableBox: View {
             .position(target.center)
         }
         .frame(width: size.width, height: size.height)
+        // One tick as the box lands on a line, and none as it leaves.
+        .sensoryFeedback(trigger: target.guides) { old, new in
+            new.isEmpty || new == old ? nil : HapticMoment.snapped.feedback
+        }
+        // From the gesture's own state, which also ends when a gesture is
+        // taken away rather than finished.
+        .onChange(of: isMoving) { _, isMoving in model.noteArranging(isMoving) }
     }
 
     /// Measured in the window rather than in the box: the box follows the
@@ -86,19 +100,19 @@ struct WalkShareEditableBox: View {
         DragGesture(coordinateSpace: .global)
             .updating($translation) { value, state, _ in state = value.translation }
             .onEnded { value in
-                let placement = model.layout[widget]
                 let moved = WalkShareLayout.target(
-                    center: placement.center,
+                    center: model.layout[widget].center,
                     translation: value.translation,
                     boxSize: boxSize,
-                    canvas: size
+                    canvas: size,
+                    others: model.frames(besides: widget)
                 )
                 model.selection = widget
-                model.place(widget, at: moved.center)
+                model.place(widget, at: moved)
             }
     }
 
-    private var pinch: some Gesture {
+    private var pinchGesture: some Gesture {
         MagnifyGesture()
             .updating($magnification) { value, state, _ in state = value.magnification }
             .onEnded { value in
@@ -108,10 +122,31 @@ struct WalkShareEditableBox: View {
                 // card; this stores where it was drawn. `boxSize` is already
                 // the pinched size — it is measured every frame of the pinch —
                 // so it is not multiplied by the magnification again.
-                let placement = model.layout[widget]
-                let center = CGPoint(x: placement.center.x * size.width, y: placement.center.y * size.height)
-                model.place(widget, at: WalkShareLayout.clampedCenter(center, boxSize: boxSize, canvas: size))
+                model.settleResize(of: widget, boxSize: boxSize)
             }
+    }
+}
+
+/// The lines a dragged box is sitting on, drawn across the card.
+private struct WalkShareGuideLines: View {
+    let guides: WalkShareGuides
+    let size: CGSize
+
+    var body: some View {
+        if let x = guides.vertical {
+            Rectangle()
+                .fill(.yellow)
+                .frame(width: 1, height: size.height)
+                .position(x: x, y: size.height / 2)
+                .allowsHitTesting(false)
+        }
+        if let y = guides.horizontal {
+            Rectangle()
+                .fill(.yellow)
+                .frame(width: size.width, height: 1)
+                .position(x: size.width / 2, y: y)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -132,72 +167,90 @@ private struct WalkShareBoxActions: ViewModifier {
             .accessibilityAction(named: "Center") { act { model.center(widget, boxSize: boxSize) } }
             .accessibilityAction(named: "Larger") { act { model.rescale(widget, larger: true, boxSize: boxSize) } }
             .accessibilityAction(named: "Smaller") { act { model.rescale(widget, larger: false, boxSize: boxSize) } }
+            .accessibilityAction(named: "Hide") { model.setHidden(true, widget) }
     }
 
     private func act(_ change: () -> Void) {
         model.selection = widget
         change()
-        AccessibilityNotification.Announcement(model.spokenPlacement(of: widget)).post()
+        AccessibilityNotification.Announcement(model.spokenPlacement(of: widget, boxSize: boxSize)).post()
     }
 }
 
-/// The photograph under the boxes, which a drag pans and a pinch zooms, and a
+/// The picture under the boxes, which a drag pans and a pinch zooms, and a
 /// tap uses to put the selected box's controls away.
+///
+/// With a box selected, a pinch anywhere on the picture resizes that box
+/// instead: a box can be drawn smaller than two fingertips, and a pinch that
+/// has to land on it cannot be made.
 struct WalkShareEditablePhoto: View {
     let model: WalkShareEditorModel
     let size: CGSize
 
-    @GestureState private var translation: CGSize = .zero
-    @GestureState private var magnification: CGFloat = 1
+    /// Whether a gesture on the picture is under way, which ends when the
+    /// gesture is taken away as well as when it finishes.
+    @GestureState private var isActive = false
 
     var body: some View {
-        WalkSharePhotoLayer(photo: model.card.photo, frame: live(model.photoFrame), size: size)
-            .contentShape(.rect)
-            .gesture(pan.simultaneously(with: zoom))
-            .onTapGesture { model.selection = nil }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("Photo")
-            .accessibilityHint("Hides the box options")
-            // The pan and the zoom, for VoiceOver, one step at a time.
-            .accessibilityAction(named: "Zoom In") { model.zoomPhoto(in: true) }
-            .accessibilityAction(named: "Zoom Out") { model.zoomPhoto(in: false) }
-            .accessibilityAction(named: "Move Up") { model.stepPhoto(.up) }
-            .accessibilityAction(named: "Move Down") { model.stepPhoto(.down) }
-            .accessibilityAction(named: "Move Left") { model.stepPhoto(.left) }
-            .accessibilityAction(named: "Move Right") { model.stepPhoto(.right) }
+        WalkSharePictureLayer(
+            picture: model.picture,
+            frame: model.shownPhotoFrame,
+            tint: model.card.tint,
+            size: size
+        )
+        .contentShape(.rect)
+        .gesture(panAndZoom)
+        .onTapGesture { model.selection = nil }
+        .onChange(of: isActive) { _, isActive in
+            guard !isActive else { return }
+            model.settlePinch()
+            model.settlePicture()
+        }
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Photo")
+        .accessibilityHint("Hides the box options")
+        // The pan and the zoom, for VoiceOver, one step at a time.
+        .accessibilityAction(named: "Zoom In") { model.zoomPhoto(in: true) }
+        .accessibilityAction(named: "Zoom Out") { model.zoomPhoto(in: false) }
+        .accessibilityAction(named: "Move Up") { model.stepPhoto(.up) }
+        .accessibilityAction(named: "Move Down") { model.stepPhoto(.down) }
+        .accessibilityAction(named: "Move Left") { model.stepPhoto(.left) }
+        .accessibilityAction(named: "Move Right") { model.stepPhoto(.right) }
+        .accessibilityIdentifier("walk-share-picture")
     }
 
-    /// In the window's coordinates, for the reason the box's drag is.
-    private var pan: some Gesture {
-        DragGesture(coordinateSpace: .global)
-            .updating($translation) { value, state, _ in state = value.translation }
-            .onEnded { value in
-                model.setPhotoFrame(moved(model.photoFrame, by: value.translation, zoomedBy: 1))
+    /// One gesture of the two, so each change says how far the fingers have
+    /// both moved and spread. In the window's coordinates, for the reason the
+    /// box's drag is.
+    private var panAndZoom: some Gesture {
+        SimultaneousGesture(DragGesture(coordinateSpace: .global), MagnifyGesture())
+            .updating($isActive) { _, state, _ in state = true }
+            .onChanged { value in
+                let magnification = value.second?.magnification ?? 1
+                if model.selection != nil {
+                    // Two fingers resize the box; one does nothing to it.
+                    if value.second != nil { model.pinchSelection(by: magnification) }
+                } else {
+                    model.framePicture(movedBy: value.first?.translation ?? .zero, zoomedBy: magnification)
+                }
             }
     }
+}
 
-    private var zoom: some Gesture {
-        MagnifyGesture()
-            .updating($magnification) { value, state, _ in state = value.magnification }
-            .onEnded { value in
-                model.setPhotoFrame(moved(model.photoFrame, by: .zero, zoomedBy: value.magnification))
-            }
-    }
+/// The picture's blurred copy, framed as the picture is at every moment of
+/// a drag, which is what shows through a box's card backing.
+struct WalkShareEditableFrost: View {
+    let model: WalkShareEditorModel
+    let size: CGSize
 
-    private func live(_ frame: WalkSharePhotoFrame) -> WalkSharePhotoFrame {
-        moved(frame, by: translation, zoomedBy: magnification)
-    }
-
-    private func moved(
-        _ frame: WalkSharePhotoFrame,
-        by translation: CGSize,
-        zoomedBy magnification: CGFloat
-    ) -> WalkSharePhotoFrame {
-        guard size.width > 0, size.height > 0 else { return frame }
-        var moved = frame
-        moved.zoom *= magnification
-        moved.offset.dx += translation.width / size.width
-        moved.offset.dy += translation.height / size.height
-        return moved.clamped(image: model.card.photo.size, canvas: size)
+    var body: some View {
+        WalkSharePictureLayer(
+            picture: model.picture,
+            blurred: true,
+            frame: model.shownPhotoFrame,
+            tint: model.card.tint,
+            size: size
+        )
     }
 }

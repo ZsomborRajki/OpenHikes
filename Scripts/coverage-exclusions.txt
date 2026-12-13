@@ -305,6 +305,19 @@
 # measure and delete is `OfflineStorageActions`' (`OfflineStorageAccountingTests`),
 # and how its bar is divided is `StorageBreakdown`'s (`StorageBreakdownTests`).
 #
+# Two arrived on 2026-12-13, when a walk's share card got its shapes, its
+# strip of pictures and its options beside the box: the editor's controls
+# (`WalkShareControls`: the shape picker, the layout menu, the swatches) and
+# the strip (`WalkSharePhotoStrip`), all body code but the few lines that hand
+# a chosen photograph to the editor. What they change stays measured: the
+# layout and its rules are `WalkShareLayout`'s (`WalkShareLayoutTests`,
+# `WalkShareSnapTests`), what a choice of picture does is
+# `WalkShareEditorModel`'s (`WalkShareEditorModelTests`), and the card itself,
+# `WalkShareCanvas` and `WalkShareBoxes`, is drawn by `WalkShareImageTests`
+# and was never listed. `WalkShareFlow` was listed whole while it carried the
+# photographs it offers and the trail's drawing; those are
+# `WalkShareDrawing.swift` now, and measured.
+#
 # The UI suites still exist and still run locally:
 #
 #   Scripts/run-ui-tests.sh --all
@@ -367,9 +380,11 @@ OpenHikes/Hikes/Walks/OffTrailQuestionAlert.swift
 OpenHikes/Hikes/Walks/WalkControls.swift
 OpenHikes/Hikes/Walks/WalkRow.swift
 OpenHikes/Hikes/Walks/WalkSummaryView.swift
+OpenHikes/Hikes/Walks/Share/WalkShareControls.swift
 OpenHikes/Hikes/Walks/Share/WalkShareEditableBox.swift
 OpenHikes/Hikes/Walks/Share/WalkShareEditor.swift
 OpenHikes/Hikes/Walks/Share/WalkShareFlow.swift
+OpenHikes/Hikes/Walks/Share/WalkSharePhotoStrip.swift
 OpenHikes/Map/MapSheetHikes.swift
 OpenHikes/Map/MapSidePanel.swift
 OpenHikes/Map/Modes/HikingRoutesPicker.swift

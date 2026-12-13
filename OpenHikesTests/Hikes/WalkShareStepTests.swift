@@ -12,38 +12,18 @@ import CoreGraphics
 import Foundation
 @testable import OpenHikes
 import RealModule
-import SwiftUI
 import Testing
-import UIKit
 
 @Suite("Walk share steps")
 struct WalkShareStepTests {
-    private static let canvas = CGSize(width: 400, height: 800)
-    private static let box = CGSize(width: 100, height: 60)
+    private static let canvas = WalkShareFixture.canvas
+    private static let box = WalkShareFixture.box
+    private static let margin = WalkShareFixture.margin
     /// A twentieth of the card's shorter side.
     private static let step: CGFloat = 20
 
     private static func model(suite: String) throws -> WalkShareEditorModel {
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        let photo = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300)).image { _ in /* blank */ }
-        let card = WalkShareCard(
-            photo: photo,
-            figures: WalkShareFigures(
-                title: "Ridge Loop",
-                walkedMeters: 1000,
-                activeSeconds: 900,
-                ascentMeters: nil,
-                descentMeters: nil,
-                completion: 1,
-                startedAt: .now
-            ),
-            shape: .empty,
-            tint: .green
-        )
-        let model = WalkShareEditorModel(card: card, defaults: defaults)
-        model.setCanvasSize(canvas)
-        return model
+        try WalkShareFixture.model(suite: suite).model
     }
 
     @Test("each step moves a box a twentieth of the card's width", arguments: WalkShareStep.allCases)
@@ -55,12 +35,12 @@ struct WalkShareStepTests {
         #expect(moved.y == 400 + step.direction.dy * Self.step)
     }
 
-    @Test("a step past an edge stops at it, as a drag does")
-    func stepsStopAtTheEdge() {
-        let flush = CGPoint(x: 50 / Self.canvas.width, y: 0.5)
+    @Test("a step past a margin stops at it, as a drag does")
+    func stepsStopAtTheMargin() {
+        let flush = CGPoint(x: (Self.margin + 50) / Self.canvas.width, y: 0.5)
         let moved = WalkShareLayout.stepped(center: flush, .left, boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(moved == CGPoint(x: 50, y: 400))
+        #expect(moved == CGPoint(x: Self.margin + 50, y: 400))
     }
 
     @Test("a step never covers the wordmark")
@@ -78,7 +58,7 @@ struct WalkShareStepTests {
         let stored = CGPoint(x: 25 / Self.canvas.width, y: 0.5)
         let moved = WalkShareLayout.stepped(center: stored, .right, boxSize: Self.box, canvas: Self.canvas)
 
-        #expect(moved.x == 50 + Self.step)
+        #expect(moved.x == Self.margin + 50 + Self.step)
     }
 
     @Test("a step near the middle passes it rather than sticking to it")
@@ -115,6 +95,7 @@ struct WalkShareStepTests {
     @Test("a step through the model is stored as a share of the card")
     func modelSteps() throws {
         let model = try Self.model(suite: "WalkShareStepTests.step")
+        model.place(.stats, at: CGPoint(x: 200, y: 300))
         let before = model.layout.stats.center
 
         model.step(.stats, .down, boxSize: Self.box)
@@ -149,13 +130,26 @@ struct WalkShareStepTests {
         let grownHalfWidth = Self.box.width * WalkShareLayout.scaleStep / 2
         #expect(
             (model.layout.route.center.x * Self.canvas.width)
-                .isApproximatelyEqual(to: Self.canvas.width - grownHalfWidth, absoluteTolerance: 1e-9)
+                .isApproximatelyEqual(to: Self.canvas.width - Self.margin - grownHalfWidth, absoluteTolerance: 1e-9)
         )
     }
 
+    @Test("a box held against a margin stays held when it is resized")
+    func rescaleKeepsAHeldBoxHeld() throws {
+        let model = try Self.model(suite: "WalkShareStepTests.held")
+        let held = model.layout.stats.center
+        try #require(held == CGPoint(x: 0, y: 1), "a first card's figures are held bottom left")
+
+        model.rescale(.stats, larger: true, boxSize: Self.box)
+
+        #expect(model.layout.stats.center == held)
+        #expect(model.layout.stats.scale == WalkShareLayout.scaleStep)
+    }
+
     @Test("the photograph steps and zooms, and never shows past its edge")
-    func photoStepsAndZooms() throws {
+    func photoStepsAndZooms() async throws {
         let model = try Self.model(suite: "WalkShareStepTests.photo")
+        await model.show(.library) { WalkShareFixture.photo() }
 
         // A landscape photograph on an upright card fills its height exactly.
         model.stepPhoto(.up)
@@ -176,13 +170,25 @@ struct WalkShareStepTests {
         #expect(model.photoFrame.offset.dy == 0, "zoomed back out, it is as tall as the card again")
     }
 
+    @Test("a map is neither stepped nor zoomed, since it carries its maker's mark")
+    func mapStaysPut() async throws {
+        let model = try Self.model(suite: "WalkShareStepTests.map")
+        await model.showMap()
+
+        model.stepPhoto(.left)
+        model.zoomPhoto(in: true)
+
+        #expect(model.photoFrame == WalkSharePhotoFrame())
+        #expect(!model.canFramePicture)
+    }
+
     @Test("what VoiceOver says after a step names the ninth and the size")
     func spokenPlacement() throws {
         let model = try Self.model(suite: "WalkShareStepTests.spoken")
         model.place(.stats, at: CGPoint(x: 60, y: 40))
         model.resize(.stats, to: 1.5)
 
-        let spoken = model.spokenPlacement(of: .stats)
+        let spoken = model.spokenPlacement(of: .stats, boxSize: Self.box)
 
         #expect(spoken.hasPrefix(WalkShareRegion.topLeft.spoken))
         #expect(spoken.contains("150"))

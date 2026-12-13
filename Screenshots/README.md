@@ -269,10 +269,14 @@ fixture's daylight card, which has two hours of light left whenever it is
 shot.
 
 **10, the share card**, opens the summary of the walk that covered the whole
-trail, *Share*, and the sixth of its photographs — the viewing platform with
-the lake below — and shoots the editor with no box selected. This temporary
-hike is renamed to *Königssee via Kühroint* through the normal title editor
-first, so the card’s single title line can show the whole name.
+trail and *Share*, which puts the card on the first of the walk's
+photographs, then taps the sixth in the strip under it — the viewing platform
+with the lake below — and shoots the editor with no box selected: a first
+card opens with its figures selected, so the frame taps them once to put
+their options away. The card is a story's shape on every device, with the
+bar above it and the strip of pictures beside it. This temporary hike is
+renamed to *Königssee via Kühroint* through the normal title editor first,
+which keeps the card's name on one line.
 
 ## Capturing
 

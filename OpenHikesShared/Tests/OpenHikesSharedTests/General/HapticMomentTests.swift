@@ -29,7 +29,7 @@ struct HapticMomentTests {
 
     private static let quietMoments: [HapticMoment] = [
         .outcomeSucceeded, .outcomeFailed, .targetHit, .pinDropped, .choiceChanged,
-        .rowMoved,
+        .rowMoved, .snapped,
     ]
 
     @Test("Every moment belongs to exactly one tier")

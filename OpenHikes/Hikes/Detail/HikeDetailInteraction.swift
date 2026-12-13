@@ -21,6 +21,9 @@ final class HikeDetailInteraction {
     /// that has none, here so a turn of the phone does not ask again — see
     /// ``HikeCommonsPhotos``.
     let commonsPhotos = HikeCommonsPhotos()
+    /// *Share Picture*: the card of the hike's latest walk, here so a turn of
+    /// the phone keeps it — see ``WalkShareSession``.
+    let walkShare = WalkShareSession()
 }
 
 /// The two faces of the hike detail screen.

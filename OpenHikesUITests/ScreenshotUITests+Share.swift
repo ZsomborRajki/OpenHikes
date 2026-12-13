@@ -15,13 +15,15 @@ extension ScreenshotUITests {
     /// the walk, the viewing platform with the Königssee below it — the walk
     /// the card is about, seen from the walk.
     private static let sharePhotoIndex = 5
+    private static let shareStripSwipes = 6
 
     /// The walk the summary leads with, over one of its own photographs: the
     /// distance, the climb, the time and the average speed in one box, the line walked
     /// in another, and OpenHikes signed along the bottom.
     ///
-    /// The card editor as it opens, with no box selected, because that is the
-    /// picture a hiker sends. The photographs go in through the real library
+    /// The card editor with no box selected, because that is the picture a
+    /// hiker sends. The card is the same upright shape on every device, so
+    /// nothing is arranged for a wide one. The photographs go in through the real library
     /// and the real matcher, as frames 01 and 08's do, so the frame skips
     /// without the stamped library.
     @MainActor
@@ -50,24 +52,28 @@ extension ScreenshotUITests {
 
         let share = app.buttons["walk-share"]
         XCTAssertTrue(share.waitForExistence(timeout: UITestTimeout.navigation))
-        XCTAssertTrue(
-            share.wait(for: \.isEnabled, toEqual: true, timeout: UITestTimeout.existence),
-            "Share waits only for the trail's profile"
-        )
         share.tap()
+        let stats = waitForWalkShareCard(in: app)
 
+        // The strip draws only the pictures in view, so the sixth is swiped
+        // to before it can be tapped.
         let photo = app.buttons["walk-share-photo-\(Self.sharePhotoIndex)"]
-        XCTAssertTrue(
-            photo.waitForExistence(timeout: UITestTimeout.navigation),
-            "the hike's photographs should be offered for the card"
-        )
+        let strip = element("walk-share-pictures", in: app)
+        for _ in 0..<Self.shareStripSwipes where !photo.isHittable {
+            strip.swipeLeft(velocity: .slow)
+        }
+        XCTAssertTrue(photo.isHittable, "the hike's photographs should be offered for the card")
         photo.tap()
-        XCTAssertTrue(
-            walkShareBox(.stats, in: app).waitForExistence(timeout: UITestTimeout.navigation),
-            "the editor should open on the photograph"
-        )
+        XCTAssertTrue(waitUntilSelected(photo), "the card should move to the photograph")
         XCTAssertTrue(walkShareBox(.route, in: app).exists, "and the line walked beside the figures")
-        arrangeLandscapeShareCard(in: app)
+
+        // A first card opens with its figures selected; the frame is of the
+        // picture a hiker sends, so their options are put away.
+        let controls = element("walk-share-controls", in: app)
+        if controls.exists {
+            stats.tap()
+            XCTAssertTrue(controls.waitForNonExistence(timeout: UITestTimeout.navigation))
+        }
         capture(as: .share, of: app)
     }
 }
