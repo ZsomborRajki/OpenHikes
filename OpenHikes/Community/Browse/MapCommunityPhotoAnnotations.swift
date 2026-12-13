@@ -5,9 +5,9 @@
 //  Where the photographs of the hike being previewed were taken.
 //
 //  This is the half of a shared hike's photographs that was missing, and the
-//  gap was exactly the one `MapCommunityAnnotations.swift` closed for the list: a
-//  strip of pictures said *this walk has eight photographs* and nothing at all
-//  about which bend in the trail any of them is of. The pins are in the
+//  gap was exactly the one `MapCommunityAnnotations.swift` closed for the list:
+//  a strip of pictures said *this walk has eight photographs* and nothing at
+//  all about which bend in the trail any of them is of. The pins are in the
 //  payload already — ``CommunityPhotoPin`` carries a coordinate per picture,
 //  uploaded beside the images and downloaded with them — and until now nothing
 //  drew them, so the one thing the pins exist for was the one thing they were
@@ -37,7 +37,8 @@
 //  place that says where. Two pictures taken a few metres apart are also the
 //  ordinary case rather than the awkward one — a viewpoint gets photographed
 //  twice — so a hidden pin here is a picture the screen has no other way to
-//  place. The same argument `MapPhotoAnnotations.swift` makes for the hiker's own.
+//  place. The same argument `MapPhotoAnnotations.swift` makes for the hiker's
+//  own.
 //
 //  ## Why not ``PhotoMapAnnotation``
 //

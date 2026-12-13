@@ -28,15 +28,15 @@
 //
 //  Both halves of that have moved. The map draws every shared hike in the
 //  answer, and draws *this* one properly, from the full route loaded here —
-//  see `MapCommunityRoutes.swift` and ``CommunityBrowser/previewLoaded(_:of:)``.
-//  So the sketch is gone, and what replaces it is the thing the sketch could
-//  never show: the hike detail screen's own page, off the same route and out
-//  of the same types. ``ElevationChartView`` at the top, ``StatSummary``
-//  under it, then the photographs, then ``TrailSurfaceSection``
-//  and ``TrailDifficultySection`` — the order ``HikeDetailView`` puts them in,
-//  because what somebody deciding whether to keep a stranger's trail compares
-//  is *their* hike against *this* one, and two layouts would make that
-//  comparison work.
+//  see `MapCommunityRoutes.swift` and
+//  ``CommunityBrowser/previewLoaded(_:of:)``. So the sketch is gone, and what
+//  replaces it is the thing the sketch could never show: the hike detail
+//  screen's own page, off the same route and out of the same types.
+//  ``ElevationChartView`` at the top, ``StatSummary`` under it, then the
+//  photographs, then ``TrailSurfaceSection`` and ``TrailDifficultySection`` —
+//  the order ``HikeDetailView`` puts them in, because what somebody deciding
+//  whether to keep a stranger's trail compares is *their* hike against *this*
+//  one, and two layouts would make that comparison work.
 //
 //  Reused rather than rebuilt, and that is a constraint on this screen rather
 //  than a convenience: not one of those views takes a `Hike`. Each takes the
@@ -947,9 +947,9 @@ private extension CommunityHikeView {
             // nothing to compute.
             browser.previewLoaded(detail.route, of: listing)
             // And where its photographs were taken, which the strip below can
-            // only count — see `MapCommunityPhotoAnnotations.swift`. Alongside the
-            // line rather than after the analysis, for the same reason: it is
-            // already in hand and costs nothing to hand over.
+            // only count — see `MapCommunityPhotoAnnotations.swift`. Alongside
+            // the line rather than after the analysis, for the same reason: it
+            // is already in hand and costs nothing to hand over.
             publishPhotoPins(detail)
             // Started rather than awaited, so the round trip to Overpass runs
             // alongside the walk of the route below instead of behind it. It

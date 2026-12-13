@@ -119,8 +119,8 @@ final class JunctionGuide {
     /// - Parameters:
     ///   - graph: the trail graph the junctions are read from. `nil` finds
     ///     none, and the guide says nothing.
-    ///   - feed: where fixes come from — see `JunctionLocationFeed.swift`.
-    ///   - voice: what they are said through — see `JunctionVoice.swift`.
+    ///   - feed: where fixes come from — see ``JunctionLocationFeeding``.
+    ///   - voice: what they are said through — see ``JunctionSpeaking``.
     init(
         walk: TrailWalkSession,
         graph: (any TrailGraphProviding)?,

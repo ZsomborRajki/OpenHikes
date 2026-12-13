@@ -2,9 +2,9 @@
 //  RecordingEnduranceWalk.swift
 //  OpenHikesTests
 //
-//  The simulated hike `RecordingEnduranceTests.swift` drives, and the tolerances
-//  it holds the pipeline to. Separated from the tests themselves only because
-//  the two together are longer than one file is allowed to be.
+//  The simulated hike `RecordingEnduranceTests.swift` drives, and the
+//  tolerances it holds the pipeline to. Separated from the tests themselves
+//  only because the two together are longer than one file is allowed to be.
 //
 //  Every generated fix is built to clear ``RecordingFixPolicy`` outright — a
 //  walking pace well above the displacement gate and well below the speed cap,

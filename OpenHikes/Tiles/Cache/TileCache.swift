@@ -216,8 +216,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// agree identifies a tile, and it's what the tiers file it under.
     private let inFlightFetches = Mutex([String: Task<FetchedTile?, Never>]())
 
-    /// Internal rather than private: `TileCache+DiskReads.swift` publishes through
-    /// the same ordering, and `private` in an extension is file-scoped.
+    /// Internal rather than private: `TileCache+DiskReads.swift` publishes
+    /// through the same ordering, and `private` in an extension is file-scoped.
     struct MutationToken: Equatable {
         let global: UInt64
         let name: UInt64

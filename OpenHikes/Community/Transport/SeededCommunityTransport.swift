@@ -708,8 +708,8 @@ nonisolated extension SeededCommunityTransport {
     /// Where the lake hike's contributed photographs stand.
     ///
     /// The lake's own start rather than the bare trailhead, which is what this
-    /// was. `SeededCommunitySpread.swift` moved every listing off the trailhead so
-    /// the markers stop decluttering into one, and a contributed pin left
+    /// was. `SeededCommunitySpread.swift` moved every listing off the trailhead
+    /// so the markers stop decluttering into one, and a contributed pin left
     /// behind stands half a kilometre from the line it is a photograph of —
     /// with *Show on map* framing a piece of hillside that has no trail on it.
     /// That is the mismatch that file's header exists to forbid.

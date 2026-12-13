@@ -29,7 +29,7 @@ struct MapCoordinatorTests {
     private let highlight = RouteHighlight()
     private let walkHighlight = WalkHighlight()
     /// Never measures anything: no provider. The suite that does hands the
-    /// map its own — see `MapCoordinatorTests+DifficultyShading.swift`.
+    /// map its own — see `MapCoordinatorTests+RouteShading.swift`.
     private let routeShading = RouteShading(provider: nil)
     private let recordingTrace = RecordingTrace()
     /// Internal, like `mapController` below, so the tracking-button tests get

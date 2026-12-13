@@ -29,12 +29,14 @@ import OpenHikesData
 
 /// The colours OpenStreetMap's `osmc:symbol` draws a waymark in.
 ///
-/// A closed set rather than the raw string, because the value is rendered as a
-/// swatch and an unknown colour has to degrade to *no swatch* rather than to a
-/// default one — a red blaze drawn grey is worse than a blaze drawn as text.
-/// The vocabulary is the one `osmc:symbol` documents. For a colour outside
-/// it, ``init(osmColor:)`` answers `nil`, so the waymark keeps its number, if
-/// it has one, and draws no swatch.
+/// A closed set rather than the raw string, because the value is named in the
+/// waymark's text and an unknown colour has to degrade to *no colour* rather
+/// than to a default one — a red blaze called grey is worse than one called
+/// by its number. The vocabulary is the one `osmc:symbol` documents. For a
+/// colour outside it, ``init(osmColor:)`` answers `nil`, and the waymark
+/// takes the `colour` tag's instead
+/// (``TrailWaymark/init(osmcSymbol:color:reference:)``); with neither, it is
+/// its number alone, *Waymark 411*, or no waymark.
 nonisolated enum WaymarkColor: String, CaseIterable, Hashable, Sendable {
     case black = "black"
     case blue = "blue"

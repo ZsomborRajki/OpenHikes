@@ -201,11 +201,12 @@ struct PhotoLibraryMirrorTests {
     /// Where the mirror *runs*, which is the one thing about it that was a
     /// crash rather than a hitch.
     ///
-    /// ``HikePhotoImport/add`` is `@MainActor`, and under approachable
-    /// concurrency a bare `nonisolated async` callee runs on its caller's
-    /// executor — so a `save` that does not say otherwise is a main-thread
-    /// function wearing an `await`. That cost the real writer two things at
-    /// once: PhotoKit's first-touch daemon handshake on the main thread, which
+    /// ``HikePhotoImport/add(_:to:coordinate:savesToPhotoLibrary:)`` is
+    /// `@MainActor`, and under approachable concurrency a bare
+    /// `nonisolated async` callee runs on its caller's executor — so a `save`
+    /// that does not say otherwise is a main-thread function wearing an
+    /// `await`. That cost the real writer two things at once: PhotoKit's
+    /// first-touch daemon handshake on the main thread, which
     /// ``MainThreadWatchdog`` reported as a half-second stall, and a
     /// `performChanges` block that inherited main-actor isolation from the
     /// body it was written in. PhotoKit runs that block on

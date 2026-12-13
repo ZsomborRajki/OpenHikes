@@ -1110,7 +1110,8 @@ extension CommunityBrowser {
         about area: CommunitySearchArea?,
         matching title: CommunityTitleRequest?
     ) {
-        // The task this runs in is the one ``perform`` started, so a
+        // The task this runs in is the one
+        // ``perform(_:describing:about:matching:from:_:)`` started, so a
         // superseded or abandoned search is refused here as it is there.
         guard !Task.isCancelled else { return }
         guard question == .nearby, let area else {

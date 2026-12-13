@@ -54,7 +54,7 @@ nonisolated enum HikePhotoImport {
     ///   and checked here before anything is written.
     /// - Parameter matchEvidence: How the coordinate above was arrived at, for
     ///   the same case. `nil` for every photo the app itself placed.
-    /// - Parameter licence: The open licence a Wikimedia Commons photograph was
+    /// - Parameter license: The open licence a Wikimedia Commons photograph was
     ///   copied under — see ``HikePhotoLicense``. `nil` for everything else.
     /// - Parameter pinStillHolds: Asked last, once the bytes are on disk and
     ///   before anything is attached, whether `coordinate` still describes the
