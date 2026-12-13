@@ -313,7 +313,8 @@ extension MapSheetHikes {
         } label: {
             CommunityHikeRow(
                 listing: listing,
-                isImported: imported[listing.id] != nil
+                isImported: imported[listing.id] != nil,
+                browser: community
             )
                 .contentShape(.rect)
         }

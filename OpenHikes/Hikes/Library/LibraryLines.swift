@@ -73,6 +73,19 @@
 //  is the map's decision rather than this file's, so a selection costs no
 //  read here.
 //
+//  ## The rows draw them too
+//
+//  A hike's row in the list leads with its line (``HikeRowMark``), fitted in
+//  the read that thins the map's (``HikeLineSketch``): no second read, and no
+//  route decoded for a list. It is fitted from the route, never from the
+//  map's outline, which joins the line across the pauses past its budget,
+//  where a row would draw the join as trail.
+//
+//  A row does not read ``lines``, which changes with every batch that lands
+//  and would redraw every row on screen for each. Each row asks for its own
+//  hike's line (``rowLine(of:)``), an object of its own, so a line landing
+//  redraws that hike's row and no other.
+//
 
 import Algorithms
 import CoreLocation
@@ -100,6 +113,21 @@ nonisolated struct LibraryLine: Identifiable, Equatable, Sendable {
     }
 }
 
+/// One hike's line as its row draws it: an object a hike, so that a row
+/// reading its own is redrawn by its own line alone. See *The rows draw them
+/// too* in the file header.
+@MainActor
+@Observable
+final class HikeRowLine {
+    /// The line, or `nil` while it has not been read, and for a hike that
+    /// has none. Written by ``LibraryLines`` and nothing else.
+    var sketch: HikeLineSketch?
+
+    init(sketch: HikeLineSketch?) {
+        self.sketch = sketch
+    }
+}
+
 /// The library's lines, kept true for the map — see the file header.
 @MainActor
 @Observable
@@ -124,8 +152,10 @@ final class LibraryLines {
     /// that is gone are told apart, because only the first still owes a line:
     /// see the file header.
     nonisolated enum LineRead: Sendable {
-        /// The line, thinned and cut at its pauses: see ``LibraryLineOutline``.
-        case line([[CLLocationCoordinate2D]])
+        /// The line, thinned and cut at its pauses for the map (see
+        /// ``LibraryLineOutline``), and as its row draws it, or `nil` for a
+        /// line with nothing in it to draw.
+        case line([[CLLocationCoordinate2D]], sketch: HikeLineSketch?)
         /// No row: the hike has gone since it was listed.
         case gone
         /// The fetch failed, which says nothing about the row.
@@ -153,9 +183,13 @@ final class LibraryLines {
     /// Each hike's outline as last read, by hike.
     @ObservationIgnored private var outlines: [UUID: Outline] = [:]
     @ObservationIgnored private var reads = 0
+    /// The line of each hike whose row has asked for it: see ``rowLine(of:)``.
+    @ObservationIgnored private var rowLines: [UUID: HikeRowLine] = [:]
 
     private struct Outline {
         let runs: [[CLLocationCoordinate2D]]
+        /// The line as its row draws it: see *The rows draw them too*.
+        let sketch: HikeLineSketch?
         let revision: Int
     }
 
@@ -167,6 +201,20 @@ final class LibraryLines {
     /// drawn properly and pushed, or left alone when its screen is already up.
     func open(hikeID: UUID) {
         openRequests.open(hikeID: hikeID)
+    }
+
+    /// The line of `hikeID` as its row draws it, kept true as ``lines`` is:
+    /// empty until the hike's line has been read, and for a recording's
+    /// draft, which has none.
+    ///
+    /// The same object each time it is asked for, so a row that reads its
+    /// sketch is redrawn when its own hike's line lands or changes and by
+    /// nothing else here. See the file header.
+    func rowLine(of hikeID: UUID) -> HikeRowLine {
+        if let kept = rowLines[hikeID] { return kept }
+        let made = HikeRowLine(sketch: outlines[hikeID]?.sketch)
+        rowLines[hikeID] = made
+        return made
     }
 
     /// Keeps ``lines`` true for as long as the calling task runs: every line
@@ -216,6 +264,12 @@ final class LibraryLines {
             guard !Task.isCancelled else { return }
             let listedIDs = Set(listed.map(\.id))
             outlines = outlines.filter { listedIDs.contains($0.key) }
+            // Emptied, never let go: a row keeps the object it was handed, so
+            // a hike saved after this listing was made, whose row has already
+            // asked, must find the same one when its line lands.
+            for (hikeID, rowLine) in rowLines where !listedIDs.contains(hikeID) {
+                rowLine.sketch = nil
+            }
             let isStale = isFirstPass
             isFirstPass = false
             let due = listed
@@ -254,9 +308,10 @@ final class LibraryLines {
         var failed: Set<UUID> = []
         for hikeID in hikeIDs {
             switch read[hikeID] {
-            case .line(let runs):
+            case let .line(runs, sketch):
                 reads += 1
-                outlines[hikeID] = Outline(runs: runs, revision: reads)
+                outlines[hikeID] = Outline(runs: runs, sketch: sketch, revision: reads)
+                rowLines[hikeID]?.sketch = sketch
             case .gone:
                 break // The next listing takes it off the map.
             case .failed, nil:
@@ -296,7 +351,8 @@ nonisolated extension LibraryLines {
         }
     }
 
-    /// What was found of each of `hikeIDs`' lines, each thinned for the map.
+    /// What was found of each of `hikeIDs`' lines, each thinned for the map
+    /// and fitted for its row.
     /// A cancelled read leaves the rest out.
     ///
     /// A context per line, let go before the next is read, so the decoded
@@ -322,7 +378,9 @@ nonisolated extension LibraryLines {
     static func lineRead(fetching: () throws -> Hike?) -> LineRead {
         do {
             guard let hike = try fetching() else { return .gone }
-            return .line(LibraryLineOutline.runs(of: hike.route))
+            let route = hike.route
+            let sketch = HikeLineSketch(route: route)
+            return .line(LibraryLineOutline.runs(of: route), sketch: sketch.runs.isEmpty ? nil : sketch)
         } catch {
             logger.error("Could not read a library line: \(error.localizedDescription, privacy: .public)")
             return .failed

@@ -11,8 +11,9 @@
 //  rest describe something drawn higher up. The highest and the lowest point
 //  are the graph's, and are read on its readout (``ElevationChartReadout``).
 //  The first and the last moment are when the hike was, which is the line
-//  under its name (``walkedText``). What is left is a handful of figures
-//  (``grid``), and two that say how the line was made (``about``).
+//  under its name (``walkedText``), after what kind of line it is
+//  (``shape``). What is left is a handful of figures (``grid``), and two that
+//  say how the line was made (``about``).
 //
 //  A figure that moved beside what it describes must not be lost where that
 //  is not drawn. A track with one height has no graph, so its height stays
@@ -24,6 +25,7 @@
 //
 
 import Foundation
+import OpenHikesData
 
 nonisolated struct HikeDetailFigures: Sendable {
     let distance: Stat
@@ -45,6 +47,10 @@ nonisolated struct HikeDetailFigures: Sendable {
     /// with no clock. One moment, where the line has one clocked point, or
     /// the same moment on all of them.
     let walked: ClosedRange<Date>?
+    /// Whether the line is a loop, goes out and back or ends somewhere else,
+    /// for the line under the hike's name, or `nil` for a line with no shape
+    /// to name — see ``RouteShape``.
+    let shape: RouteShape?
     /// Whether the hike's graph is drawn, which is where the highest and the
     /// lowest point are read — see ``ElevationChartView/draws(_:)``.
     let hasGraph: Bool
@@ -87,5 +93,19 @@ nonisolated struct HikeDetailFigures: Sendable {
             return walked.lowerBound.formatted(date: .abbreviated, time: .shortened)
         }
         return (walked.lowerBound..<walked.upperBound).formatted(date: .abbreviated, time: .shortened)
+    }
+
+    /// The line under a hike's name: what kind of line it is, then when it
+    /// was — ``walkedText``, or the hike's day for a line with no clock.
+    ///
+    /// The kind leads because it is the one of the two the hike's row does
+    /// not say, and is left out, with its separator, where the line has no
+    /// shape to name.
+    ///
+    /// - Parameter figures: `nil` until the line has been read, when the line
+    ///   under the name says the hike's day alone.
+    static func subtitle(_ figures: Self?, onDay day: Date) -> String {
+        let when = figures?.walkedText ?? day.formatted(date: .abbreviated, time: .omitted)
+        return [figures?.shape?.displayName, when].compactMap(\.self).joined(separator: " · ")
     }
 }

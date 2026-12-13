@@ -44,6 +44,23 @@ nonisolated enum WalkShareMetrics {
         canvas.width / referenceWidth
     }
 
+    /// The signature's length: ``unit(for:)``, unless that would stand it
+    /// taller than ``signatureShare`` of the band along the bottom kept for
+    /// it (``WalkShareLayout/wordmarkBand``).
+    ///
+    /// The unit grows with the card's width and the band with its height,
+    /// so on a card wider than it is tall, a phone or an iPad on its side,
+    /// the icon outgrew the band and the card's bottom edge cut it off, in
+    /// the editor and in the picture sent.
+    static func signatureUnit(for canvas: CGSize) -> CGFloat {
+        let room = canvas.height * WalkShareLayout.wordmarkBand * signatureShare
+        return min(unit(for: canvas), room / WalkShareWordmark.height)
+    }
+
+    /// How much of the band's height the signature may take, the rest left
+    /// above and below it: an upright card's signature takes under half.
+    static let signatureShare: CGFloat = 0.7
+
     /// How dark a box's ``WalkShareBoxStyle/card`` backing is.
     static let backingOpacity: CGFloat = 0.38
     /// How dark the shadow under anything drawn straight onto the photograph is.
@@ -60,7 +77,7 @@ struct WalkShareCanvas<Photo: View, Box: View>: View {
             photo()
             box(.route)
             box(.stats)
-            WalkShareWordmark(unit: WalkShareMetrics.unit(for: size))
+            WalkShareWordmark(unit: WalkShareMetrics.signatureUnit(for: size))
                 .position(x: size.width / 2, y: size.height * (1 - WalkShareLayout.wordmarkBand / 2))
         }
         .frame(width: size.width, height: size.height)
@@ -315,18 +332,48 @@ struct WalkShareRouteBox: View {
     }
 }
 
-/// The fixed signature along the card's bottom edge.
+/// The fixed signature along the card's bottom edge: the app's icon, then its
+/// name.
+///
+/// The icon rather than a hiking figure, which is any hiking app's: the
+/// picture leaves the app, and the icon is what somebody who sees it would
+/// look for. It is an image set of its own (`AppIconMark`), a small copy of
+/// the icon, because an app icon set cannot be loaded as an image. Cut to an
+/// icon's corners here, since nothing masks it as the Home Screen does.
 struct WalkShareWordmark: View {
+    /// ``WalkShareMetrics/signatureUnit(for:)``.
     let unit: CGFloat
 
+    /// How tall the signature stands, in units: its icon's side, the
+    /// tallest thing in it.
+    nonisolated static let height: CGFloat = iconSize
+
     private static let opacity: CGFloat = 0.92
+    /// The icon's side, against the name's 15: its capitals' height twice
+    /// over and a little more, as an icon stands beside an app's name in a
+    /// list.
+    nonisolated private static let iconSize: CGFloat = 26
+    /// An icon's corner at that size, a little under a quarter of its side.
+    private static let iconCornerRadius: CGFloat = 6
+    /// How strong the hairline round the icon is. Its ground is near black,
+    /// so without one it has no edge on a dark photograph.
+    private static let iconEdgeOpacity: CGFloat = 0.3
 
     var body: some View {
-        Label("OpenHikes", systemImage: "figure.hiking")
-            .font(.system(size: 15 * unit, weight: .semibold, design: .rounded))
-            .foregroundStyle(.white.opacity(Self.opacity))
-            .shadow(color: .black.opacity(0.5), radius: 3 * unit, y: 1 * unit)
-            .fixedSize()
-            .accessibilityHidden(true)
+        let corner = RoundedRectangle(cornerRadius: Self.iconCornerRadius * unit, style: .continuous)
+        HStack(spacing: 8 * unit) {
+            Image(.appIconMark)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: Self.iconSize * unit, height: Self.iconSize * unit)
+                .clipShape(corner)
+                .overlay(corner.strokeBorder(.white.opacity(Self.iconEdgeOpacity), lineWidth: 0.5 * unit))
+            Text("OpenHikes")
+                .font(.system(size: 15 * unit, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(Self.opacity))
+        }
+        .shadow(color: .black.opacity(0.5), radius: 3 * unit, y: 1 * unit)
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 }

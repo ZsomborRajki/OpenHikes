@@ -73,6 +73,10 @@ nonisolated enum HikeDetailPreparation {
         let figures = makeFigures(
             distanceMeters: line.distanceMeters,
             statistics: statistics.finish(),
+            // Read off the whole line, here with the rest of the route-sized
+            // work: the rule a recording is named by, so a walk saved as a
+            // loop is a loop on its screen.
+            shape: RouteShape.of(route: line.route),
             hasGraph: ElevationChartView.draws(profile)
         )
         return HikeDetailPreparedContent(
@@ -106,6 +110,7 @@ nonisolated enum HikeDetailPreparation {
     private static func makeFigures(
         distanceMeters: Double,
         statistics: HikeRouteStatistics,
+        shape: RouteShape?,
         hasGraph: Bool
     ) -> HikeDetailFigures {
         HikeDetailFigures(
@@ -165,6 +170,7 @@ nonisolated enum HikeDetailPreparation {
                 Stat("End", formatted(date))
             },
             walked: walked(from: statistics.startDate, to: statistics.endDate),
+            shape: shape,
             hasGraph: hasGraph
         )
     }

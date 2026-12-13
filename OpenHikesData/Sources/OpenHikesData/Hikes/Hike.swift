@@ -81,8 +81,6 @@ public final class Hike {
     /// picks one, which the app draws in its default border, opaque black.
     /// "No border" is a colour faded to zero opacity.
     public var routeBorderHex: String = ""
-    /// SF Symbol shown in the row's colored circle.
-    public var symbol: String = "figure.hiking"
     /// Ordered track points making up the route.
     ///
     /// Stored externally so mirroring carries it as a `CKAsset` rather than as
@@ -407,7 +405,6 @@ public final class Hike {
         routeWidth: Double = 3,
         routeLinePatternID: String = RouteLinePattern.default.rawValue,
         routeBorderHex: String = RouteBorder.noneHex,
-        symbol: String = "figure.hiking",
         route: [RouteCoordinate] = [],
         rawRoute: [RouteCoordinate] = [],
         isRecording: Bool = false,
@@ -427,7 +424,6 @@ public final class Hike {
         self.routeWidth = routeWidth
         self.routeLinePatternID = routeLinePatternID
         self.routeBorderHex = routeBorderHex
-        self.symbol = symbol
         self.route = route
         durationSeconds = HikeRouteStatistics.duration(of: route)
         self.rawRoute = rawRoute

@@ -3,6 +3,7 @@
 //  OpenHikes
 //
 //  A single hike row, used both in the Hikes list and in search suggestions.
+//  It leads with the hike's own line on its colour: see ``HikeRowMark``.
 //
 //  A row whose hike is being recorded or walked carries a badge naming the
 //  phase — *Finding GPS*, *Recording*, *Paused*, *Active* — and the phase is
@@ -38,7 +39,7 @@ struct HikeRow: View {
             selectionTint: isSelected ? hike.tintOpaque : nil,
             identifier: "hike-row"
         ) {
-            TrailListRowGlyph(systemName: hike.symbol, tint: hike.tintOpaque)
+            HikeRowMark(hike: hike)
         }
     }
 }

@@ -173,7 +173,10 @@ final class CommunityBrowser {
     /// own, so folding them together would mean either withholding rows until
     /// the geometry landed or inventing an empty route for a hike that has
     /// one. Kept beside the rows, read through them.
-    private var nearbyOutlines: [String: [RouteCoordinate]] = [:]
+    ///
+    /// Each with the line as its row draws it, worked out as it lands — see
+    /// ``CommunityOutline``.
+    private var nearbyOutlines: [String: CommunityOutline] = [:]
 
     /// The hike whose preview is open, once its route has loaded.
     ///
@@ -901,30 +904,34 @@ final class CommunityBrowser {
     /// accepted page, not once per row: one fetch carries the lot, which is
     /// what ``CommunitySchema/Submission/routeOutline`` exists to allow.
     ///
-    /// The outlines already held are dropped first rather than merged into.
-    /// They describe the *previous* answer, and a pan to the next valley that
-    /// kept them would leave the map drawing trails that are no longer in the
-    /// list beside it.
+    /// The outlines of listings the new page does not hold are dropped
+    /// first. They describe the *previous* answer, and a pan to the next
+    /// valley that kept them would leave the map drawing trails that are no
+    /// longer in the list beside it.
     ///
-    /// Except with `keepingHeld`, which is the merged answer landing over its
-    /// own first half: those rows' lines are already drawn or already asked
-    /// for, and dropping them would blink every one of those lines off the map
-    /// and back for the sake of a second request about the same hikes. Only
-    /// the rows nobody has asked about yet — the other half — are asked for,
-    /// and lines for rows the page no longer holds still go.
+    /// A listing the new page still holds keeps its outline, and is not asked
+    /// about again: its line is the same, and dropping it would blink the
+    /// line off the map, and its row's tile back to the route symbol, for the
+    /// length of a request about the same hike (*Search this area* over an
+    /// overlapping area, *Try Again*, the refill after a block). A request
+    /// still out for the previous answer is cancelled, and what it had not
+    /// brought yet is asked for again.
+    ///
+    /// With `keepingHeld`, the merged answer landing over its own first half,
+    /// the request still out is kept too: those rows' lines are already drawn
+    /// or already asked for. Only the rows nobody has asked about yet — the
+    /// other half — are asked for.
     ///
     /// Failing is silent, like the publication check and for the same reason:
     /// nobody asked for this, there is nothing on screen that reports it, and
     /// what a hiker is left with is the pins and rows they already had.
     private func requestOutlines(for listings: [CommunityListing], keepingHeld: Bool = false) {
-        if keepingHeld {
-            let held = Set(listings.map(\.id))
-            nearbyOutlines = nearbyOutlines.filter { held.contains($0.key) }
-        } else {
+        let held = Set(listings.map(\.id))
+        nearbyOutlines = nearbyOutlines.filter { held.contains($0.key) }
+        if !keepingHeld {
             outlineTasks.forEach { $0.cancel() }
             outlineTasks = []
-            outlinedIDs = []
-            nearbyOutlines = [:]
+            outlinedIDs = Set(nearbyOutlines.keys)
         }
         let unasked = listings.filter { !outlinedIDs.contains($0.id) }
         guard let transport, !unasked.isEmpty else { return }
@@ -940,7 +947,7 @@ final class CommunityBrowser {
                 // keyed on a listing nobody holds draws nothing but is a line
                 // of state nothing will ever clear.
                 let wanted = Set(nearbyResults.map(\.id))
-                nearbyOutlines.merge(outlines.filter { wanted.contains($0.key) }) { _, new in new }
+                nearbyOutlines.merge(CommunityOutline.made(of: outlines, among: wanted)) { _, new in new }
             } catch let error where RequestCancellation.covers(error) {
                 return
             } catch {
@@ -1354,7 +1361,7 @@ extension CommunityBrowser {
     var routeLines: [CommunityRouteLine] {
         var lines = nearbyListings.compactMap { listing -> CommunityRouteLine? in
             guard listing.id != previewedRoute?.id,
-                  let outline = nearbyOutlines[listing.id],
+                  let outline = nearbyOutlines[listing.id]?.route,
                   outline.count >= 2
             else { return nil }
             return CommunityRouteLine(
@@ -1368,6 +1375,15 @@ extension CommunityBrowser {
         }
         return lines
     }
+
+    /// A listed hike's line as its row draws it, or `nil` until its outline
+    /// has arrived, and for a row whose line was never asked for: one found
+    /// by its name alone, or one waiting in the review queue.
+    ///
+    /// Read by the row's own leaf (``CommunityRowMark``), never by the list
+    /// that builds the rows: an outline landing redraws the tiles and
+    /// nothing above them.
+    func rowSketch(of listingID: String) -> HikeLineSketch? { nearbyOutlines[listingID]?.sketch }
 
     /// The pins the map stands where the open preview's photographs were
     /// taken.

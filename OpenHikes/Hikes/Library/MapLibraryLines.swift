@@ -68,7 +68,7 @@ struct LibraryLineDrawing {
     init(line: LibraryLine) {
         self.line = line
         let polylines = line.runs.map { MKPolyline(coordinates: $0, count: $0.count) }
-        // Opaque, as the hike's row circle is: the layer the lines are drawn
+        // Opaque, as the hike's row tile is: the layer the lines are drawn
         // in fades them, and a hike's own alpha belongs to its selected line.
         let tint = (Color(hex: line.tintHex) ?? RouteStyle.defaultTint).opaque
         #if os(macOS)

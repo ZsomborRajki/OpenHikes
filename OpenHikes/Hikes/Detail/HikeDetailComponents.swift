@@ -244,23 +244,32 @@ private struct WalkFigures: View {
     }
 }
 
-/// Keeps route-tint updates local to the header symbol.
-struct HikeHeaderSymbol: View {
-    private static let size: CGFloat = 56
-    private static let cornerRadius: CGFloat = 14
-
+/// The line under a hike's name, led by a dot of the hike's colour.
+///
+/// The colour was a tile beside the name, with the hiking figure every hike
+/// had in it. The figure said nothing and the tile cost a long name a line,
+/// so the name has the row to itself, as a Maps place card's does, and the
+/// colour is a dot here: enough to say which row and which line on the map
+/// this screen is.
+///
+/// A view of its own, so a new tint redraws the dot and nothing above it.
+struct HikeHeaderSubtitle: View {
     let hike: Hike
+    let text: String
+    /// About a capital's height in the subheadline the text is set in, and
+    /// scaled with it, so the dot stands on the baseline as a letter would.
+    @ScaledMetric(relativeTo: .subheadline) private var dotSize: CGFloat = 10
 
     var body: some View {
-        Image(systemName: hike.symbol)
-            .font(.system(size: 24, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: Self.size, height: Self.size)
-            .background(
-                hike.tintOpaque,
-                in: RoundedRectangle(cornerRadius: Self.cornerRadius)
-            )
-            .accessibilityHidden(true)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle()
+                .fill(hike.tintOpaque)
+                .frame(width: dotSize, height: dotSize)
+                // Decoration: the colour is the row's and the map line's,
+                // and neither is named by it.
+                .accessibilityHidden(true)
+            Text(text)
+        }
     }
 }
 

@@ -7,6 +7,9 @@
 //  Share and Close. The hike detail and a walk's summary both open with one,
 //  over the stats ``StatSummary`` draws.
 //
+//  A place's card leads with its symbol. A hike's has nothing before its
+//  name, as Maps has nothing before a place's.
+//
 
 import SwiftUI
 
@@ -55,6 +58,17 @@ extension PlaceCardHeader where Trailing == EmptyView {
         @ViewBuilder subtitle: () -> Subtitle
     ) {
         self.init(leading: leading, title: title, subtitle: subtitle) { EmptyView() }
+    }
+}
+
+extension PlaceCardHeader where Leading == EmptyView, Trailing == EmptyView {
+    /// A header that is its title and the line under it: a hike's, and a
+    /// finished walk's.
+    init(
+        @ViewBuilder title: () -> Title,
+        @ViewBuilder subtitle: () -> Subtitle
+    ) {
+        self.init(leading: { EmptyView() }, title: title, subtitle: subtitle, trailing: { EmptyView() })
     }
 }
 

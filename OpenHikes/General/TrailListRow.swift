@@ -2,13 +2,13 @@
 //  TrailListRow.swift
 //  OpenHikes
 //
-//  The row shape every list in this app uses: something round on the left, a
+//  The row shape every list in this app uses: a small mark on the left, a
 //  title with an optional badge and a subtitle beside it, and a chevron at the
 //  end.
 //
 //  Three lists draw it — the library, a trail's history, and the community
 //  search results — and they drew it three times. The measurements agreed by
-//  hand: a 38-point leading circle, twelve points to the text, two between the
+//  hand: a 38-point leading mark, twelve points to the text, two between the
 //  two lines, six between a badge and the subtitle, a capsule at 0.22 of the
 //  tint, and a subheadline semibold chevron in tertiary. Any one of those
 //  drifting is a list that looks like two lists.
@@ -28,9 +28,10 @@
 //  exception: what differs is the words, which is what a label is for.
 //
 //  The leading view is the caller's, because it is the one genuinely
-//  different part — a glyph in a hike's tint, a glyph in a listing's, a
-//  coverage ring — and it is hidden from VoiceOver here rather than there, so
-//  a new leading view cannot forget to be.
+//  different part — a hike's own line on its tint, a shared hike's on its
+//  own (``TrailLineTile`` for both), a coverage ring — and it is hidden from
+//  VoiceOver here rather than there, so a new leading view cannot forget to
+//  be.
 //
 
 import SwiftUI
@@ -41,12 +42,25 @@ import SwiftUI
 /// and a generic type cannot hold a static stored property. The same shape
 /// ``PhotoCalloutMetrics`` takes, for a version of the same reason.
 enum TrailListRowMetrics {
-    /// The round thing on the left, in points square.
+    /// The mark on the left, in points square.
     ///
     /// Sized and hidden by the row: it is decoration in every list that has
     /// one, and what it says is said again in words by the title or the
     /// subtitle.
     static let leadingSize: CGFloat = 38
+
+    /// The corner of a ``TrailLineTile``, a quarter of ``leadingSize``.
+    static let tileCornerRadius: CGFloat = 9.5
+    /// The clear edge between a tile and the square its line is fitted to.
+    static let tileInset: CGFloat = 7
+    /// How wide a tile's line is drawn.
+    static let tileLineWidth: CGFloat = 2
+    /// The dot where a tile's line begins, a little over two lines across.
+    static let tileStartDotSize: CGFloat = 4.5
+    /// The symbol a tile carries while it has no line, in points.
+    static let tileSymbolSize: CGFloat = 17
+    /// How long a line takes to come up over what stood in for it.
+    static let tileFadeSeconds: Double = 0.2
 
     /// How much colour a badge carries behind its label.
     ///
@@ -120,24 +134,73 @@ struct TrailListRow<Leading: View>: View {
     }
 }
 
-/// The filled circle with a symbol in it that two of the three rows lead with.
+/// The tile a hike's row and a shared hike's row lead with: the row's own
+/// line, in white on a rounded tile of the row's own colour, with a dot where
+/// the line begins.
 ///
-/// The colour is the row's own rather than the app's, so a page of results is
-/// not a column of identical circles and a row matches the line and the pin
-/// the map draws for the same trail.
-struct TrailListRowGlyph: View {
-    let systemName: String
+/// It was a symbol in a circle, the same symbol on every row of a list, so
+/// the mark said nothing about a row but its colour. The colour stays,
+/// because it is how a row is matched to the line and the pin the map draws
+/// for the same trail, and the symbol gives way to the one drawing no other
+/// row has. A tile rather than a circle, by the owner's decision, and because
+/// a line fitted to a square uses a square's corners.
+///
+/// The line is handed in already fitted (``HikeLineSketch``), by a leaf of
+/// the row's own that reads it — ``HikeRowMark``, ``CommunityRowMark`` — so a
+/// line landing redraws the tile and nothing above it. Until there is one the
+/// tile carries `standIn`, which the line fades in over.
+struct TrailLineTile<StandIn: View>: View {
+    let sketch: HikeLineSketch?
     let tint: Color
+    /// What the tile carries while it has no line: nothing, or a
+    /// ``TrailLineTileSymbol``.
+    @ViewBuilder let standIn: StandIn
+
+    var body: some View {
+        ZStack {
+            if let sketch {
+                ZStack {
+                    HikeLineSketchLine(sketch: sketch)
+                        .stroke(
+                            .white,
+                            style: StrokeStyle(
+                                lineWidth: TrailListRowMetrics.tileLineWidth,
+                                lineCap: .round,
+                                lineJoin: .round
+                            )
+                        )
+                    HikeLineSketchStart(sketch: sketch, size: TrailListRowMetrics.tileStartDotSize)
+                        .fill(.white)
+                }
+                .transition(.opacity)
+            } else {
+                standIn
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: TrailListRowMetrics.tileFadeSeconds), value: sketch == nil)
+        .padding(TrailListRowMetrics.tileInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            tint,
+            in: RoundedRectangle(cornerRadius: TrailListRowMetrics.tileCornerRadius, style: .continuous)
+        )
+        // Decoration: what it says is said again in words by the row's
+        // title or subtitle, and ``TrailListRow`` hides the leading view
+        // anyway. Stated here too so the tile is safe wherever it goes.
+        .accessibilityHidden(true)
+    }
+}
+
+/// A symbol as a ``TrailLineTile`` carries it in place of a line.
+struct TrailLineTileSymbol: View {
+    let systemName: String
 
     var body: some View {
         Image(systemName: systemName)
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: TrailListRowMetrics.tileSymbolSize, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(tint, in: Circle())
-            // Decoration: what it says is said again in words by the row's
-            // title or subtitle, and ``TrailListRow`` hides the leading view
-            // anyway. Stated here too so the glyph is safe wherever it goes.
+            // Decoration, as the tile it stands on is.
             .accessibilityHidden(true)
     }
 }
