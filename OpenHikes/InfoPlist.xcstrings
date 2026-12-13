@@ -16,6 +16,12 @@
     },
     "GPS Exchange File" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor GPX"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -112,6 +118,12 @@
       "comment" : "Privacy - Camera Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes používá fotoaparát, abyste mohli fotit během túry. Fotky se ukládají k dané túře a připnou se k bodu na trase, který jste měli vybraný."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -214,6 +226,12 @@
       "comment" : "Privacy - Health Share Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes se připojuje ke Zdraví, aby po zapnutí volby Ukládat túry do Zdraví ukládala dokončené túry jako cvičení i se vzdáleností a trasou. OpenHikes ze Zdraví ve vašem iPhonu nic nečte."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -316,6 +334,12 @@
       "comment" : "Privacy - Health Update Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po zapnutí volby Ukládat túry do Zdraví ukládá OpenHikes dokončené túry do Zdraví jako turistická cvičení i se vzdáleností a trasou. OpenHikes ze Zdraví ve vašem iPhonu nic nečte."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -418,6 +442,12 @@
       "comment" : "Privacy - Location Always and When In Use Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes používá polohu „Vždy“ jen tehdy, když v Nastavení zapnete Sledování trasy na pozadí, aby widget na ploše a živá aktivita ukazovaly váš postup na trase, i když aplikace není otevřená."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -520,6 +550,12 @@
       "comment" : "Privacy - Location When In Use Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes používá vaši polohu k zobrazení toho, kde jste na mapě, k záznamu túr, které se rozhodnete spustit, a při zapnutých upozorněních na rozcestí k tomu, aby řekla, kudy jít na každém rozcestí sledované trasy."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -622,6 +658,12 @@
       "comment" : "Privacy - Motion Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes používá snímače pohybu ke zpřesnění zaznamenané výšky, k odvození ušlé trasy v místech bez signálu GPS a k pozastavení záznamu, když se zastavíte."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -724,6 +766,12 @@
       "comment" : "Privacy - Photo Library Additions Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapněte „Ukládat i do Fotek“, chcete-li mít kopii každé fotky z túry ve své knihovně fotek, s údajem o tom, kdy a kde byla pořízena."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -826,6 +874,12 @@
       "comment" : "Privacy - Photo Library Usage Description",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes prohledává vaši knihovnu fotek, aby našla snímky, které jste pořídili na túře, a každý připnula k bodu na trase, kde jste stáli. Čte jen fotky pořízené během dané túry."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -928,6 +982,12 @@
       "comment" : "The precise-location purpose of the same name, in NSLocationTemporaryUsageDescriptionDictionary. Core Location looks the purpose key up in this table.",
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes potřebuje vaši přesnou polohu, aby mohla zaznamenat trasu, kterou jdete."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",

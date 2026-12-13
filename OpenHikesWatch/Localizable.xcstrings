@@ -13,6 +13,12 @@
     },
     "%@ in all" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celkem %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -107,6 +113,12 @@
     },
     "%@ of climb, %@ of descent" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoupání %1$@, klesání %2$@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -207,6 +219,36 @@
     },
     "%lld hikes waiting for your iPhone" : {
       "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld túry čekají na váš iPhone"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld túry čeká na váš iPhone"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld túra čeká na váš iPhone"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld túr čeká na váš iPhone"
+                }
+              }
+            }
+          }
+        },
         "de" : {
           "variations" : {
             "plural" : {
@@ -577,6 +619,36 @@
     },
     "%lld percent" : {
       "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld procenta"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld procenta"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld procento"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld procent"
+                }
+              }
+            }
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -743,6 +815,12 @@
     },
     "A hike was interrupted — see Record" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra byla přerušena – viz Záznam"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -837,6 +915,12 @@
     },
     "A workout couldn’t be started, so a recording wouldn’t survive the screen going dark." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepodařilo se spustit cvičení, takže by záznam nepřežil ztmavnutí displeje."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -931,6 +1015,12 @@
     },
     "Asking your iPhone for your trails…" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Načítají se trasy z iPhonu…"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1025,6 +1115,12 @@
     },
     "Auto-paused — recording resumes when you walk on." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automaticky pozastaveno – záznam bude pokračovat, až vyrazíte dál."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1119,6 +1215,12 @@
     },
     "Average Speed" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Průměrná rychlost"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1213,6 +1315,12 @@
     },
     "Avg Speed" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prům. rychlost"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1307,6 +1415,12 @@
     },
     "Bring your iPhone nearby, with OpenHikes installed, to send your trails over." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chcete-li přenést své trasy, přineste blízko iPhone s nainstalovanou aplikací OpenHikes."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1402,6 +1516,12 @@
     "Cancel" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1496,6 +1616,12 @@
     },
     "Climb" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoupání"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1590,6 +1716,12 @@
     },
     "Continue" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1684,6 +1816,12 @@
     },
     "Discard" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahodit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1778,6 +1916,12 @@
     },
     "Discard Hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahodit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1872,6 +2016,12 @@
     },
     "Discard this hike?" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahodit tuto túru?"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1966,6 +2116,12 @@
     },
     "Distance" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vzdálenost"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2061,6 +2217,12 @@
     "Done" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotovo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2155,6 +2317,12 @@
     },
     "Fetching this trail from your iPhone…" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Načítá se tato trasa z iPhonu…"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2249,6 +2417,12 @@
     },
     "Finding you on the trail…" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hledá se vaše místo na trase…"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2343,6 +2517,12 @@
     },
     "Finding your position…" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zjišťuje se vaše poloha…"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2437,6 +2617,12 @@
     },
     "Finish" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cíl"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2531,6 +2717,12 @@
     },
     "Follow your location" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sledovat vaši polohu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2626,6 +2818,12 @@
     "follow.done" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ujito"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2726,6 +2924,12 @@
     },
     "Go straight on at the junction" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na rozcestí pokračujte rovně"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2820,6 +3024,12 @@
     },
     "Heart" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tep"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2914,6 +3124,12 @@
     },
     "Hides this warning." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skryje toto upozornění."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3009,6 +3225,12 @@
     "Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3103,6 +3325,12 @@
     },
     "Hike Interrupted" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra přerušena"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3197,6 +3425,12 @@
     },
     "Hike Kept" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra zachována"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3291,6 +3525,12 @@
     },
     "Hike Not Saved" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra neuložena"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3385,6 +3625,12 @@
     },
     "Import a GPX file or record a hike on your iPhone, and it will appear here." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importujte soubor GPX nebo zaznamenejte túru na iPhonu a zobrazí se tady."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3479,6 +3725,12 @@
     },
     "Install OpenHikes on the iPhone paired with this watch to send trails across." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chcete-li přenášet trasy, nainstalujte OpenHikes na iPhone spárovaný s těmito hodinkami."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3573,6 +3825,12 @@
     },
     "It hasn’t been saved anywhere, so it can’t be recovered." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nikde se neuložila, takže ji nelze obnovit."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3667,6 +3925,12 @@
     },
     "Keep left at the fork" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na rozdvojení se držte vlevo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3761,6 +4025,12 @@
     },
     "Keep right at the fork" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na rozdvojení se držte vpravo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3855,6 +4125,12 @@
     },
     "Last hike not saved" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslední túra neuložena"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3949,6 +4225,12 @@
     },
     "Last on %@" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naposledy na trase: %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4043,6 +4325,12 @@
     },
     "Left" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zbývá"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4137,6 +4425,12 @@
     },
     "Location is off, so your position isn’t shown." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poloha je vypnutá, takže se vaše pozice nezobrazuje."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4231,6 +4525,12 @@
     },
     "Map of %@" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa: %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4325,6 +4625,12 @@
     },
     "No OpenHikes on Your iPhone" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na iPhonu není OpenHikes"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4419,6 +4725,12 @@
     },
     "No Trails Yet" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím žádné trasy"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4513,6 +4825,12 @@
     },
     "Not Recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nezaznamenává se"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4607,6 +4925,12 @@
     },
     "Off" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mimo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4702,6 +5026,12 @@
     "On" : {
       "comment" : "The Off figure for a hiker who is on the trail",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na trase"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4796,6 +5126,12 @@
     },
     "On Your iPhone" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na iPhonu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4890,6 +5226,12 @@
     },
     "OpenHikes needs location access to record a hike." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes potřebuje k záznamu túry přístup k poloze."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4984,6 +5326,12 @@
     },
     "OpenHikes needs permission to start a workout, which is what keeps a recording running." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes potřebuje povolení ke spuštění cvičení, které udržuje záznam v chodu."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5079,6 +5427,12 @@
     "OpenHikes needs your location before it can record a hike." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes potřebuje vaši polohu, aby mohla zaznamenat túru."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5173,6 +5527,12 @@
     },
     "Pause" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastavit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5268,6 +5628,12 @@
     "Pause Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastavit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5362,6 +5728,12 @@
     },
     "Pause recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastavit záznam"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5456,6 +5828,12 @@
     },
     "Pause recording on your iPhone" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastavit záznam na iPhonu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5550,6 +5928,12 @@
     },
     "Paused. The ground you cover now isn’t part of the hike." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaveno. Cesta, kterou teď jdete, není součástí túry."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5645,6 +6029,12 @@
     "Pauses the hike being recorded, from its Lock Screen panel." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaví zaznamenávanou túru z jejího panelu na zamčené obrazovce."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5739,6 +6129,12 @@
     },
     "Progress along the trail" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postup na trase"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5833,6 +6229,12 @@
     },
     "Record" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5927,6 +6329,12 @@
     },
     "Record This Hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaznamenat tuto túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6021,6 +6429,12 @@
     },
     "Recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probíhá záznam"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6115,6 +6529,12 @@
     },
     "Recording stopped at %@. Everything before then is kept." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam se zastavil v %@. Vše do té doby zůstalo zachováno."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6209,6 +6629,12 @@
     },
     "Records on this watch, with or without your iPhone. The hike goes to your iPhone when it’s back in range." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaznamenává na těchto hodinkách, s iPhonem i bez něj. Túra se do iPhonu přenese, až bude zase v dosahu."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6303,6 +6729,12 @@
     },
     "Resume" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6398,6 +6830,12 @@
     "Resume Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat v túře"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6492,6 +6930,12 @@
     },
     "Resume recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat v záznamu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6586,6 +7030,12 @@
     },
     "Resume recording on your iPhone" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat v záznamu na iPhonu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6681,6 +7131,12 @@
     "Resumes the paused hike, from its Lock Screen panel." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnoví pozastavenou túru z jejího panelu na zamčené obrazovce."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6775,6 +7231,12 @@
     },
     "Save Hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6869,6 +7331,12 @@
     },
     "Saving…" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukládání…"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6963,6 +7431,12 @@
     },
     "Sent from iPhone" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posláno z iPhonu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7057,6 +7531,12 @@
     },
     "Sent to your iPhone." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posláno do iPhonu."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7152,6 +7632,12 @@
     "Shows a trail you choose, or your selected trail, or a hike currently being recorded." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukazuje trasu, kterou zvolíte, nebo vaši vybranou trasu, případně túru, která se právě zaznamenává."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7246,6 +7732,12 @@
     },
     "Start" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spustit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7340,6 +7832,12 @@
     },
     "Start Hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahájit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7434,6 +7932,12 @@
     },
     "Starting…" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spouštění…"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7528,6 +8032,12 @@
     },
     "Stop" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zastavit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7622,6 +8132,12 @@
     },
     "Stop following your location" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přestat sledovat vaši polohu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7716,6 +8232,12 @@
     },
     "Stop recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zastavit záznam"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7810,6 +8332,12 @@
     },
     "Stop recording on your iPhone" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zastavit záznam na iPhonu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7904,6 +8432,12 @@
     },
     "That didn’t reach your iPhone." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nedostalo se to do iPhonu."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7998,6 +8532,12 @@
     },
     "That hike was too short to keep." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tato túra byla příliš krátká na to, aby se uložila."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8092,6 +8632,12 @@
     },
     "This watch can’t read the interrupted hike right now. Try again, or discard it to record a new one." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tyto hodinky teď nemohou přerušenou túru načíst. Zkuste to znovu, nebo ji zahoďte a zaznamenejte novou."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8186,6 +8732,12 @@
     },
     "This watch can’t start a workout, so a recording couldn’t stay running." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tyto hodinky nemohou spustit cvičení, takže záznam by nemohl běžet."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8280,6 +8832,12 @@
     },
     "This watch couldn’t discard the hike. Try again later." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tyto hodinky nemohly túru zahodit. Zkuste to znovu později."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8374,6 +8932,12 @@
     },
     "This watch is out of storage. Free up some space, then try again." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V těchto hodinkách došlo úložiště. Uvolněte trochu místa a zkuste to znovu."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8468,6 +9032,12 @@
     },
     "Time hiking" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čas na túře"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8563,6 +9133,12 @@
     "Toggle Hike Recording" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přepnout záznam túry"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8657,6 +9233,12 @@
     },
     "Trail" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasa"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8751,6 +9333,12 @@
     },
     "Trail figures" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Údaje trasy"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8845,6 +9433,12 @@
     },
     "Trails" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasy"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8939,6 +9533,12 @@
     },
     "Try Again" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkusit znovu"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9033,6 +9633,12 @@
     },
     "Turn left at the junction" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na rozcestí odbočte vlevo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9127,6 +9733,12 @@
     },
     "Turn right at the junction" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na rozcestí odbočte vpravo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9221,6 +9833,12 @@
     },
     "Turn sharp left at the junction" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na rozcestí odbočte ostře vlevo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9315,6 +9933,12 @@
     },
     "Turn sharp right at the junction" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na rozcestí odbočte ostře vpravo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9409,6 +10033,12 @@
     },
     "Turn the map as you hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natáčet mapu během túry"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9503,6 +10133,12 @@
     },
     "Waiting for Your iPhone" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čeká se na iPhone"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9597,6 +10233,12 @@
     },
     "Waiting for your iPhone to come back in range…" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čeká se, až bude iPhone zase v dosahu…"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9691,6 +10333,12 @@
     },
     "Waiting for your iPhone. It’ll go across on its own." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čeká se na iPhone. Přenese se to samo."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9785,6 +10433,12 @@
     },
     "Your iPhone couldn’t answer that." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone na to nemohl odpovědět."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9879,6 +10533,12 @@
     },
     "Your iPhone is out of range." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone je mimo dosah."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9973,6 +10633,12 @@
     },
     "Your iPhone is recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone zaznamenává"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",

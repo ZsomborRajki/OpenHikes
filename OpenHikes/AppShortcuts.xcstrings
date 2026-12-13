@@ -4,6 +4,16 @@
     "How far did I hike today in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Kolik jsem dnes ušel v ${applicationName}",
+              "Kolik jsem dnes ušla v ${applicationName}",
+              "Moje dnešní vzdálenost v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -156,6 +166,16 @@
     "How far have I hiked in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Kolik jsem už ušel v ${applicationName}",
+              "Kolik jsem už ušla v ${applicationName}",
+              "Jak mi jde túra v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -308,6 +328,16 @@
     "How long was my hike in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Jak dlouho trvala moje túra v ${applicationName}",
+              "Jak dlouhá byla moje túra v ${applicationName}",
+              "Shrň túru v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -473,6 +503,17 @@
     "Open a hike in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Otevři túru v ${applicationName}",
+              "Ukaž túru v ${applicationName}",
+              "Otevři ${hike} v ${applicationName}",
+              "Ukaž mi ${hike} v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -654,6 +695,15 @@
     "Pause my hike in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pozastav moji túru v ${applicationName}",
+              "Pozastav můj záznam v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -803,6 +853,16 @@
     "Record along a trail in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zaznamenávej po trase v ${applicationName}",
+              "Spusť záznam po trase ${hike} v ${applicationName}",
+              "Projdi ${hike} s ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -968,6 +1028,15 @@
     "Resume my hike in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pokračuj v mé túře v ${applicationName}",
+              "Pokračuj v záznamu v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -1117,6 +1186,16 @@
     "Start a hike in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Začni túru v ${applicationName}",
+              "Spusť záznam túry v ${applicationName}",
+              "Zaznamenej túru s ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -1282,6 +1361,16 @@
     "Stop my hike in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zastav moji túru v ${applicationName}",
+              "Ukonči moji túru v ${applicationName}",
+              "Ulož moji túru v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",
@@ -1447,6 +1536,15 @@
     "What was my last hike in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Jaká byla moje poslední túra v ${applicationName}",
+              "Ukaž moji poslední túru v ${applicationName}"
+            ]
+          }
+        },
         "de" : {
           "stringSet" : {
             "state" : "translated",

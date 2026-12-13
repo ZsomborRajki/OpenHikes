@@ -4,6 +4,12 @@
     "Cancel" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušit"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -99,6 +105,12 @@
     "Done" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotovo"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -194,6 +206,12 @@
     "Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -288,6 +306,12 @@
     },
     "OpenHikes" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -383,6 +407,12 @@
     "OpenHikes needs your location before it can record a hike." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes potřebuje vaši polohu, aby mohla zaznamenat túru."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -478,6 +508,12 @@
     "Pause Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastavit túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -572,6 +608,12 @@
     },
     "Paused" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaveno"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -666,6 +708,12 @@
     },
     "Paused, %@" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaveno, %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -761,6 +809,12 @@
     "Pauses the hike being recorded, from its Lock Screen panel." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaví zaznamenávanou túru z jejího panelu na zamčené obrazovce."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -855,6 +909,12 @@
     },
     "Recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probíhá záznam"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -949,6 +1009,12 @@
     },
     "Recording, %@" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probíhá záznam, %@"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1044,6 +1110,12 @@
     "Resume Hike" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračovat v túře"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1139,6 +1211,12 @@
     "Resumes the paused hike, from its Lock Screen panel." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnoví pozastavenou túru z jejího panelu na zamčené obrazovce."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1234,6 +1312,12 @@
     "Shows a trail you choose, or your selected trail, or a hike currently being recorded." : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukazuje trasu, kterou zvolíte, nebo vaši vybranou trasu, případně túru, která se právě zaznamenává."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1328,6 +1412,12 @@
     },
     "Start a recording, or see the one under way." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spusťte záznam, nebo si prohlédněte ten probíhající."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1422,6 +1512,12 @@
     },
     "Tap to record a hike" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klepnutím zaznamenáte túru"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1517,6 +1613,12 @@
     "Toggle Hike Recording" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přepnout záznam túry"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1612,6 +1714,12 @@
     "Trail" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasa"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",

@@ -3,9 +3,9 @@
 //  OpenHikesTests
 //
 //  The translations, German, French, Spanish, Italian, Russian, Polish,
-//  Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek, Hungarian and the
-//  Portuguese of Brazil and of Portugal, read out of the source tree like the
-//  rest of this suite.
+//  Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek, Hungarian, Czech and
+//  the Portuguese of Brazil and of Portugal, read out of the source tree like
+//  the rest of this suite.
 //  A key with no translation falls back to English without a word, and a
 //  translated value that drops or retypes a placeholder formats the wrong
 //  argument. Neither shows anywhere else, because the hosted tests run in
@@ -27,7 +27,7 @@ import Testing
 extension StringCatalogTests {
     /// The languages the app ships besides English, its development language.
     nonisolated static let translations = [
-        "de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "el", "hu", "pt-BR", "pt-PT",
+        "de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "el", "hu", "cs", "pt-BR", "pt-PT",
     ]
 
     /// The languages whose `one` form is handed more than 1. French and
@@ -39,13 +39,16 @@ extension StringCatalogTests {
     /// The languages that count in three forms, where English has two, with
     /// the plural forms each one's catalog entry needs. Russian, Polish and
     /// Ukrainian name their third form `many`; Romanian and Croatian name
-    /// their own `few` and have none called `many`.
+    /// their own `few` and have none called `many`. Czech counts 1, 2 to 4
+    /// and the rest in `one`, `few` and `other`, and keeps `many` for a
+    /// fraction, which a count never is but Xcode's editor asks for.
     nonisolated static let threeFormPlurals: [String: Set<String>] = [
         "ru": ["one", "few", "many", "other"],
         "pl": ["one", "few", "many", "other"],
         "uk": ["one", "few", "many", "other"],
         "ro": ["one", "few", "other"],
         "hr": ["one", "few", "other"],
+        "cs": ["one", "few", "many", "other"],
     ]
 
     @Test("every catalogued string is translated", arguments: Self.catalogFolders, Self.translations)
@@ -125,6 +128,8 @@ extension StringCatalogTests {
     /// «5 походу». Romanian counts 1 drumeție, 2 drumeții, 20 de drumeții,
     /// and one with no `few` would read „2 de drumeții”. Croatian counts
     /// 1 tura, 2 ture, 5 tura, and one with no `few` would read “2 tura”.
+    /// Czech counts 1 túra, 2 túry, 5 túr, and one with no `few` would read
+    /// „2 túr“.
     @Test(
         "a plural has every form where the language counts in three",
         arguments: Self.catalogFolders, Self.threeFormPlurals.keys.sorted()
