@@ -82,6 +82,15 @@
 //  left running until the hiker answered it would still move the badge for
 //  a poll that is gone.
 //
+//  **A cancelled poll takes no more passes.** `merge` can have handed the
+//  loop a wake before the cancel reached it, and by the time the loop runs
+//  it, a cancelled request can have left its answer in the inbox: `false`,
+//  which says nothing — see ``WeatherManager/update(for:inFront:)``.
+//  Counted, it was a failure, and a badge still waiting on a subject with
+//  nothing cached went from the spinner to unavailable, clearing the
+//  widget's reading with it. So each pass first asks whether its poll is
+//  still there.
+//
 
 import AsyncAlgorithms
 import CoreLocation
@@ -187,7 +196,9 @@ extension OpenHikesModel {
         // a request's answer reaches nothing: see
         // ``WeatherManager/update(for:inFront:)``.
         await withDiscardingTaskGroup { requests in
-            for await wake in wakes {
+            // Not a wake `merge` handed over before the cancel reached it —
+            // see *A cancelled poll* in this file's header.
+            for await wake in wakes where !Task.isCancelled {
                 // Before anything else, whatever this wake is — see this
                 // file's header.
                 countAnswers(in: inbox, into: &state, asking: &asking, policy: policy)
