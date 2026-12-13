@@ -146,7 +146,7 @@ nonisolated enum TrailJunctionFinder {
         guard let provider, profile.coordinates.count > 1 else {
             return Found(junctions: [], isPartial: false, awaitsNetwork: false)
         }
-        let coordinates = corridor(along: profile)
+        let coordinates = corridor(along: profile, for: provider)
         let graph: TrailGraph?
         var missing: Set<TrailGraphRegion> = []
         var isPartial = false
@@ -187,7 +187,7 @@ nonisolated enum TrailJunctionFinder {
         from provider: (any TrailGraphProviding)?
     ) async throws -> [Double] {
         guard let provider, profile.coordinates.count > 1 else { return [] }
-        let coordinates = corridor(along: profile)
+        let coordinates = corridor(along: profile, for: provider)
         let graph = if await provider.hasCompleteCachedGraph(covering: coordinates) {
             try await provider.cachedGraph(covering: coordinates)
         } else {

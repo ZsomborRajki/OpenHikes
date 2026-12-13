@@ -5,7 +5,8 @@
 //  The regions of the trail graph a straight line crosses: the line a drawn
 //  leg is between its two points, the line a recording's lost stretch is
 //  between the fixes either side of it, and each walked leg of a line whose
-//  junctions are read (``TrailJunctionFinder/corridor(along:)``).
+//  junctions are read or whose surfaces are measured
+//  (`TrailGraphCorridor+Line.swift`).
 //
 //  Prefetching during a walk can only ever request the region a fix arrived
 //  in. That is the wrong set for exactly the case that most needs a mapped

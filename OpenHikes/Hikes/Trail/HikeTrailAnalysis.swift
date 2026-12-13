@@ -115,12 +115,17 @@ nonisolated enum HikeTrailAnalysis {
     /// against a partial graph would report the former as unmapped trail,
     /// which is a wrong number rather than a missing one. Colouring is the
     /// exception ``difficultyRuns(route:provider:downloading:)`` explains.
+    ///
+    /// Over every region a walked leg runs through, not only those the
+    /// route's points are in, because the analyzer measures every walked leg
+    /// along its length, however long, and a sparse route's leg runs through
+    /// regions it keeps no point in (`TrailGraphCorridor+Line.swift`).
     private static func graph(
         covering route: [RouteCoordinate],
         provider: any TrailGraphProviding,
         downloading: Bool = true
     ) async -> TrailGraph? {
-        let coordinates = route.map(\.clCoordinate)
+        let coordinates = TrailGraphCorridor.coordinates(along: route, for: provider)
         guard downloading else {
             guard let cached = try? await provider.cachedGraph(covering: coordinates), !cached.isEmpty else {
                 return nil

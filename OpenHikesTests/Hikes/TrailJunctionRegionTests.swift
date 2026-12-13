@@ -116,11 +116,12 @@ struct TrailJunctionRegionTests {
     @Test("a point that names no place adds no region either side of it")
     func pointNamingNoPlace() {
         let nowhere = CLLocationCoordinate2D(latitude: .nan, longitude: .nan)
-        let broken = RouteProfile(route: JunctionFixture.line(
-            [JunctionFixture.inRegion(-1), nowhere, JunctionFixture.inRegion(1)]
-        ))
+        let ends = [JunctionFixture.inRegion(-1), JunctionFixture.inRegion(1)]
+        let broken = RouteProfile(route: JunctionFixture.line([ends[0], nowhere, ends[1]]))
 
-        #expect(TrailJunctionFinder.corridor(along: broken).count == 3)
+        let corridor = TrailJunctionFinder.corridor(along: broken, for: Self.provider())
+
+        #expect(corridor.map(Self.region(containing:)) == ends.map(Self.region(containing:)))
     }
 }
 
