@@ -14,10 +14,11 @@
 //  ``WalkToggleButton``, which is on screen at every detent.
 //
 //  *Share* is a menu: the route as a file, the route with its photographs
-//  where there are any, a link to it on openhikes.app, and the trail sent to
-//  the hiker's Apple Watch to keep. On a launch that can make no link, with
-//  no watch to send to and a hike with no photographs, it is the one file a
-//  tap sends — see ``shareTile``.
+//  where there are any, the hike's latest walk as a picture, a link to it on
+//  openhikes.app, and the trail sent to the hiker's Apple Watch to keep. On a
+//  launch that can make no link, with no watch to send to and a hike with no
+//  photographs and no walks, it is the one file a tap sends — see
+//  ``shareTile``.
 //
 //  The line is the screen's, read off the main actor (``ShownLine``): this
 //  row is drawn again by every save to the store, and reading `hike.route`
@@ -47,6 +48,10 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// *Send to Apple Watch* is offered only while it has a watch with
     /// OpenHikes on it.
     let watch: WatchSessionCoordinator?
+    /// *Share Picture*: the card of the hike's latest walk, kept by the
+    /// hike's screens rather than here so a turn of the phone does not close
+    /// it — see ``WalkShareSession``.
+    @Bindable var share: WalkShareSession
     let onZoom: () -> Void
     /// ``OfflineDownloadButton``, or nothing for a map that cannot bulk
     /// download. Handed in because the download belongs to the screen, which
@@ -68,6 +73,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     init(
         hike: Hike,
         line: ShownLine,
+        share: WalkShareSession,
         placeRows: HikePlaceRows? = nil,
         hikeLinks: HikeLinkSharing? = nil,
         watch: WatchSessionCoordinator? = nil,
@@ -79,6 +85,7 @@ struct HikeActionRow<OfflineTile: View>: View {
         self.placeRows = placeRows
         self.hikeLinks = hikeLinks
         self.watch = watch
+        self.share = share
         self.onZoom = onZoom
         self.offlineTile = offlineTile()
         _links = Query(filter: HikeShareLink.sharing(hike.id))
@@ -130,6 +137,21 @@ struct HikeActionRow<OfflineTile: View>: View {
         // beside its announcement: the menu closes on the tap, and the next
         // time it opens it offers to take the trail off again.
         .sensoryFeedback(HapticMoment.outcomeSucceeded.feedback, trigger: watchSends)
+        // On the row for the same reason, and from the sheet's contents,
+        // never beside it — see *Present modals from inside the sheet's
+        // contents* in `AGENTS.md`. A rotation takes this row away with the
+        // cover still meant to be up, so only a dismissal that cleared the
+        // flag closes the session.
+        .fullScreenCover(isPresented: $share.isPresented, onDismiss: share.closed) {
+            WalkShareFlow(line: line, session: share)
+        }
+    }
+
+    /// The walk *Share Picture* is about: the hike's latest, since the
+    /// picture a hiker wants on the way home is of the walk just made. An
+    /// earlier one is shared from its own summary, under *History*.
+    private var latestWalk: HikeWalk? {
+        hike.walks?.max { $0.startedAt < $1.startedAt }
     }
 
     private var zoomTile: some View {
@@ -175,13 +197,17 @@ struct HikeActionRow<OfflineTile: View>: View {
     @ViewBuilder private var shareTile: some View {
         let route = line.current?.route ?? []
         let sending = sendingWatch
-        if hike.hasPhotos || hikeLinks != nil || sending != nil {
+        let walk = latestWalk
+        if hike.hasPhotos || hikeLinks != nil || sending != nil || walk != nil {
             Menu {
                 gpxLink(route) {
                     Label("Share GPX File", systemImage: "square.and.arrow.up")
                 }
                 if hike.hasPhotos {
                     archiveLink(route)
+                }
+                if let walk {
+                    pictureButton(of: walk)
                 }
                 if let hikeLinks {
                     linkButtons(through: hikeLinks)
@@ -248,6 +274,26 @@ struct HikeActionRow<OfflineTile: View>: View {
         )
         // Named here for both of its forms: the tile says only *Share*.
         .accessibilityLabel("Share hike")
+    }
+
+    /// *Share Picture*: the walk's figures and line over a photograph or the
+    /// map, arranged before it is sent — see ``WalkShareFlow``.
+    ///
+    /// Here as well as on the walk's own summary, which is three screens
+    /// down from the hike: a hiker looking to share what they just walked
+    /// looks under *Share*.
+    private func pictureButton(of walk: HikeWalk) -> some View {
+        Button {
+            share.start(walk)
+        } label: {
+            Label {
+                Text("Share Picture")
+                Text("Your latest hike here, with its figures over a photo.")
+            } icon: {
+                Image(systemName: "photo")
+            }
+        }
+        .accessibilityIdentifier("hike-share-picture")
     }
 
     /// *Share Link*, and *Stop Sharing Link* once the hike has a link.

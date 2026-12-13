@@ -161,6 +161,20 @@ final class ShownLine {
         }
     }
 
+    /// The line on screen once the first read of it has landed: at once
+    /// when one has, and `nil` when the task waiting is cancelled first.
+    ///
+    /// For work made once from the line that can be asked for before it has
+    /// landed, such as a walk's share card: a walk ended from the map opens
+    /// the hike's screen and the walk's summary together, and the summary's
+    /// *Share* can be pressed while the line is still being read.
+    func landedLine() async -> SelectedLine.Line? {
+        for await hasLanded in observedValues({ [self] in current != nil }) where hasLanded {
+            return current
+        }
+        return nil
+    }
+
     /// The store watch that follows the hike for the reader the line's
     /// watch is armed on.
     private var followingWatch: SelectedLineStoreWatch? {

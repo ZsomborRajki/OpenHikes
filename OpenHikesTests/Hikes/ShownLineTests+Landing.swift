@@ -9,7 +9,8 @@
 //  for the same read and compares it off the main actor, set it a turn later.
 //  So the preparation lands the line with its work, the read's own landing
 //  then sets nothing, and a line read again that is the line on screen is
-//  not set again.
+//  not set again. Work made once from the line, such as a walk's share
+//  card, waits for it to land rather than taking a line not yet read.
 //
 //  Split from `ShownLineTests`, whose body is at its length limit.
 //
@@ -108,5 +109,31 @@ extension ShownLineTests {
 
         #expect(changes.count == 0, "the same line is not set again")
         #expect(shown.current?.route == Fixture.ridgeRoute)
+    }
+}
+
+extension ShownLineTests {
+    /// What a walk's share card waits on: it is made once from the line, and
+    /// can be asked for while the line is still being read.
+    @Test("work waiting for the line is handed it once it lands, and nothing once it stops waiting")
+    func waitingForTheLine() async throws {
+        let hike = try await saved("Waited")
+        let late = LateFetch(holding: 1)
+        defer { late.open() }
+        let selection = Self.selection(fetch: late.fetch)
+        try await select(hike, in: selection)
+        let shown = ShownLine()
+        shown.show(hike, selection: selection.lines, followedBy: selection.watch)
+        await settleDelegateHop(until: "the read is out") { late.isHolding }
+
+        let waiting = Task { await shown.landedLine()?.route }
+        let abandoned = Task { await shown.landedLine() }
+        abandoned.cancel()
+        #expect(await abandoned.value == nil, "a closed card stops waiting")
+        #expect(shown.current == nil, "the line is still being read")
+
+        late.open()
+        #expect(await waiting.value == Fixture.ridgeRoute, "handed the line once it lands, never nothing")
+        #expect(await shown.landedLine()?.route == Fixture.ridgeRoute, "and at once after")
     }
 }

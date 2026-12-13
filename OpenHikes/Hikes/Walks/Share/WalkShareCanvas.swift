@@ -2,11 +2,11 @@
 //  WalkShareCanvas.swift
 //  OpenHikes
 //
-//  The share card itself: the photograph filling it, the stats box, the route
-//  box, and the OpenHikes wordmark fixed along the bottom.
+//  The share card itself: the picture filling it, the boxes over it, and the
+//  OpenHikes wordmark fixed along the bottom.
 //
 //  One canvas draws both the editor and the exported picture, so what is sent
-//  is what was arranged. The editor hands it boxes and a photograph that take
+//  is what was arranged. The editor hands it boxes and a picture that take
 //  gestures; the export hands it the same boxes standing still, and renders
 //  the whole thing at the same point size with a larger pixel scale — which is
 //  why every length here is a multiple of ``WalkShareMetrics/unit(for:)``
@@ -14,22 +14,31 @@
 //
 //  Nothing here is drawn with a material or Liquid Glass. `ImageRenderer`
 //  draws neither, so a backing that looked frosted in the editor would arrive
-//  as nothing in the picture; the boxes' backing is a plain translucent fill
-//  for that reason, and looks the same in both.
+//  as nothing in the picture. A box's card backing is frosted all the same:
+//  the picture's own blurred copy (``WalkSharePicture/blurred``) drawn over
+//  the whole card and cut to the boxes that ask for it, which is an ordinary
+//  image and looks the same in both — see ``WalkShareFrostLayer``. The boxes say where they are through an
+//  anchor, which the renderer resolves in its one pass as the editor does on
+//  every frame of a drag.
 //
 
-import Algorithms
 import SwiftUI
 
-/// What a card is made of, fixed once the photograph is chosen.
+/// What a card says, fixed for as long as it is open: the figures and the
+/// drawings of the trail. The picture under them is the editor's to change
+/// (``WalkShareEditorModel/picture``).
 ///
-/// A value the export can carry off the main actor: the photograph is an
-/// already-decoded image, and everything else is figures and points.
+/// A value the export can carry off the main actor.
 nonisolated struct WalkShareCard: Sendable {
-    let photo: PhotoImage
     let figures: WalkShareFigures
     let shape: WalkShareRouteShape
-    /// The hike's tint, for ``WalkShareLineColor/trail``.
+    /// The trail's heights, or ``WalkShareElevationShape/empty`` for a trail
+    /// without any.
+    var elevation = WalkShareElevationShape.empty
+    /// The trail as coordinates, which a map is drawn from.
+    var track = WalkShareTrack.empty
+    /// The hike's tint, for ``WalkShareLineColor/trail`` and for a card with
+    /// no picture.
     let tint: Color
 }
 
@@ -61,40 +70,100 @@ nonisolated enum WalkShareMetrics {
     /// above and below it: an upright card's signature takes under half.
     static let signatureShare: CGFloat = 0.7
 
-    /// How dark a box's ``WalkShareBoxStyle/card`` backing is.
-    static let backingOpacity: CGFloat = 0.38
-    /// How dark the shadow under anything drawn straight onto the photograph is.
-    static let shadowOpacity: CGFloat = 0.55
+    /// How dark the tint over a box's frosted backing is where the picture
+    /// under it is dark enough for that, as most are.
+    static let backingOpacity: CGFloat = 0.26
+
+    /// The brightest the picture may be under the white figures, as the grey
+    /// of the same luminance, 0 for black to 1 for white. Over it the
+    /// smallest of them, the figures' names at ``WalkShareStatsBox``'s label
+    /// opacity, stand at 4.5:1, which is what WCAG asks of small text. The
+    /// scrim under bare figures and the tint over the figures' frost both
+    /// darken the picture to it, compositing as the canvas does, on the
+    /// encoded values.
+    static let legibleGround: CGFloat = 0.38
+
+    /// How dark the tint over a card backing of white text is, over ground
+    /// as bright as `brightness` (``WalkShareGround``): ``backingOpacity``
+    /// where that keeps it at ``legibleGround``, and as much darker as it
+    /// takes where the picture is brighter.
+    static func backingOpacity(over brightness: CGFloat) -> CGFloat {
+        guard brightness.isFinite, brightness > legibleGround else { return backingOpacity }
+        return min(1, max(backingOpacity, 1 - legibleGround / brightness))
+    }
+    /// How dark the shadow under text drawn straight onto the picture is.
+    /// Slight: the scrim under the figures carries them, and this only keeps
+    /// a letter's edge on a bright patch.
+    static let shadowOpacity: CGFloat = 0.35
 }
 
-struct WalkShareCanvas<Photo: View, Box: View>: View {
+/// Where the figures are when they are drawn straight onto the picture, for
+/// the scrim under them — see ``WalkShareScrim``.
+struct WalkShareScrimKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+struct WalkShareCanvas<Picture: View, Frost: View, Box: View>: View {
     let size: CGSize
-    @ViewBuilder let photo: () -> Photo
+    @ViewBuilder let picture: () -> Picture
+    /// What shows through each box's card backing, handed where each is:
+    /// the picture's blurred copy under a tint (``WalkShareFrostLayer``).
+    @ViewBuilder let frost: ([WalkShareFrostPlacement]) -> Frost
     @ViewBuilder let box: (WalkShareWidget) -> Box
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            photo()
-            box(.route)
-            box(.stats)
+            ForEach(WalkShareWidget.drawOrder, id: \.self) { widget in
+                box(widget)
+            }
             WalkShareWordmark(unit: WalkShareMetrics.signatureUnit(for: size))
                 .position(x: size.width / 2, y: size.height * (1 - WalkShareLayout.wordmarkBand / 2))
         }
         .frame(width: size.width, height: size.height)
+        // Back to front: the picture, the scrim, the frost, then the boxes.
+        .backgroundPreferenceValue(WalkShareFrostKey.self) { patches in
+            GeometryReader { proxy in
+                frost(patches.map { patch in
+                    WalkShareFrostPlacement(
+                        frame: proxy[patch.bounds],
+                        cornerRadius: patch.cornerRadius,
+                        isText: patch.isText
+                    )
+                })
+                .allowsHitTesting(false)
+            }
+        }
+        .backgroundPreferenceValue(WalkShareScrimKey.self) { anchor in
+            GeometryReader { proxy in
+                WalkShareScrimLayer(
+                    scrim: anchor.map { WalkShareScrim(under: proxy[$0], on: size) },
+                    size: size
+                )
+            }
+        }
+        .background { picture() }
         .clipped()
     }
 }
 
-/// The photograph, framed by `frame`.
+/// The picture, framed by `frame`.
 struct WalkSharePhotoLayer: View {
     let photo: PhotoImage
     let frame: WalkSharePhotoFrame
     let size: CGSize
+    /// The size the framing is worked out for, when `photo` is a smaller
+    /// copy of the picture that has to be drawn exactly over it.
+    var imageSize: CGSize?
 
     var body: some View {
-        let drawn = frame.drawnSize(of: photo.size, on: size)
+        let drawn = frame.drawnSize(of: imageSize ?? photo.size, on: size)
         Image(photoImage: photo)
             .resizable()
+            .interpolation(.high)
             .frame(width: drawn.width, height: drawn.height)
             .position(
                 x: size.width / 2 + frame.offset.dx * size.width,
@@ -106,6 +175,52 @@ struct WalkSharePhotoLayer: View {
     }
 }
 
+/// What a card with no picture yet is drawn on: the hike's own colour,
+/// darkening downwards, so the white figures can be read on any tint.
+struct WalkSharePlainLayer: View {
+    let tint: Color
+
+    private static let topShade = 0.3
+    private static let bottomShade = 0.72
+
+    var body: some View {
+        LinearGradient(
+            colors: [
+                tint.mix(with: .black, by: Self.topShade),
+                tint.mix(with: .black, by: Self.bottomShade),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .accessibilityHidden(true)
+    }
+}
+
+/// A card's picture standing still, or its plain ground when it has none:
+/// what the export draws, and the editor while nothing is moving it.
+struct WalkSharePictureLayer: View {
+    let picture: WalkSharePicture?
+    /// Draws the blurred copy rather than the picture.
+    var blurred = false
+    let frame: WalkSharePhotoFrame
+    let tint: Color
+    let size: CGSize
+
+    var body: some View {
+        if let picture {
+            WalkSharePhotoLayer(
+                photo: blurred ? picture.blurred : picture.image,
+                frame: frame,
+                size: size,
+                imageSize: picture.image.size
+            )
+        } else {
+            WalkSharePlainLayer(tint: tint)
+                .frame(width: size.width, height: size.height)
+        }
+    }
+}
+
 /// One box at its natural size times `scale`, unpositioned.
 struct WalkShareBoxContent: View {
     let widget: WalkShareWidget
@@ -113,18 +228,63 @@ struct WalkShareBoxContent: View {
     let layout: WalkShareLayout
     /// ``WalkShareMetrics/unit(for:)`` times the box's own scale.
     let metric: CGFloat
+    /// The card's size, which is what bounds how wide the figures may grow.
+    let canvas: CGSize
 
     var body: some View {
+        let color = layout.lineColor.color(tint: card.tint)
         switch widget {
         case .stats:
-            WalkShareStatsBox(figures: card.figures, shown: layout.shownStats, style: layout.statsStyle, metric: metric)
+            WalkShareStatsBox(
+                figures: card.figures,
+                shown: layout.shownStats,
+                showsDate: layout.showsDate,
+                style: layout.statsStyle,
+                metric: metric,
+                widthLimit: WalkShareLayout.safeFrame(on: canvas).width
+            )
         case .route:
             WalkShareRouteBox(
                 shape: card.shape,
                 style: layout.routeStyle,
-                color: layout.lineColor == .trail ? card.tint : .white,
+                color: color,
+                casing: layout.lineColor.casing,
                 metric: metric
             )
+        case .elevation:
+            WalkShareElevationBox(
+                shape: card.elevation,
+                style: layout.elevationStyle,
+                color: color,
+                casing: layout.lineColor.casing,
+                metric: metric
+            )
+        }
+    }
+}
+
+extension WalkShareLineColor {
+    /// Not quite black, which on a photograph reads as a hole in it.
+    private static let blackWhite: CGFloat = 0.08
+    /// How strong the edge round a light line is, and round the dark one.
+    static let darkCasingOpacity: CGFloat = 0.45
+    private static let lightCasingOpacity: CGFloat = 0.6
+
+    /// The colour a line of this choice is drawn in on a hike tinted `tint`.
+    func color(tint: Color) -> Color {
+        switch self {
+        case .white: .white
+        case .trail: tint
+        case .black: Color(white: Self.blackWhite)
+        }
+    }
+
+    /// The thin edge that keeps the line apart from the picture: dark round
+    /// a light line, light round the dark one.
+    var casing: Color {
+        switch self {
+        case .white, .trail: .black.opacity(Self.darkCasingOpacity)
+        case .black: .white.opacity(Self.lightCasingOpacity)
         }
     }
 }
@@ -143,7 +303,8 @@ struct WalkSharePlacedBox: View {
                 widget: widget,
                 card: card,
                 layout: layout,
-                metric: WalkShareMetrics.unit(for: size) * placement.scale
+                metric: WalkShareMetrics.unit(for: size) * placement.scale,
+                canvas: size
             )
         }
         .frame(width: size.width, height: size.height)
@@ -151,14 +312,15 @@ struct WalkSharePlacedBox: View {
 }
 
 /// Its one box centred on `center`, in the card's points, or as near it as
-/// the box can sit wholly on the card and clear of the wordmark — the clamp
-/// the editor draws with, at the box's size measured in the same pass.
+/// the box can sit inside the card's margins and clear of the wordmark — the
+/// clamp the editor draws with, at the box's size measured in the same pass.
 ///
-/// A stored centre is only known to fit the box it was stored for. The box
-/// that is exported can be bigger — a figure added since, the card backing,
-/// the remembered layout on another trail's longer name — and `ImageRenderer`
-/// draws one pass, with no measuring first, so the clamp has to be part of
-/// the layout rather than a position worked out beforehand.
+/// A stored centre is only known to fit the box it was stored for, and one
+/// held against a margin fits none. The box that is exported can be bigger —
+/// a figure added since, the card backing, the remembered layout on another
+/// trail's longer name — and `ImageRenderer` draws one pass, with no
+/// measuring first, so the clamp has to be part of the layout rather than a
+/// position worked out beforehand.
 private struct WalkShareBoxPosition: Layout {
     let center: CGPoint
 
@@ -175,160 +337,6 @@ private struct WalkShareBoxPosition: Layout {
             anchor: .center,
             proposal: ProposedViewSize(boxSize)
         )
-    }
-}
-
-// MARK: - The boxes
-
-/// The backing both boxes share in their ``WalkShareBoxStyle/card`` style, and
-/// the shadow that keeps them legible in ``WalkShareBoxStyle/bare``.
-private struct WalkShareBacking: ViewModifier {
-    let style: WalkShareBoxStyle
-    let metric: CGFloat
-
-    func body(content: Content) -> some View {
-        switch style {
-        case .card:
-            content
-                .padding(14 * metric)
-                .background(.black.opacity(WalkShareMetrics.backingOpacity), in: .rect(cornerRadius: 20 * metric))
-        case .bare:
-            content
-                .padding(6 * metric)
-                .shadow(color: .black.opacity(WalkShareMetrics.shadowOpacity), radius: 4 * metric, y: 1 * metric)
-        }
-    }
-}
-
-/// The trail's name over a two-column grid of the chosen figures.
-struct WalkShareStatsBox: View {
-    let figures: WalkShareFigures
-    let shown: [WalkShareStat]
-    let style: WalkShareBoxStyle
-    let metric: CGFloat
-
-    private static let titleWidth: CGFloat = 240
-    private static let columnSpacing: CGFloat = 22
-    private static let labelTracking: CGFloat = 0.6
-    private static let labelOpacity: CGFloat = 0.8
-    private static let valueSize: CGFloat = 26
-
-    var body: some View {
-        // A figure with nothing true to say leaves the box rather than
-        // printing a dash on somebody else's screen.
-        let rows = shown.compactMap { stat in figures.value(of: stat).map { (stat, $0) } }
-        VStack(alignment: .leading, spacing: 10 * metric) {
-            Text(figures.title)
-                .font(.system(size: 15 * metric, weight: .semibold))
-                .lineLimit(1)
-                .frame(maxWidth: Self.titleWidth * metric, alignment: .leading)
-                .fixedSize()
-            Grid(alignment: .leading, horizontalSpacing: Self.columnSpacing * metric, verticalSpacing: 10 * metric) {
-                ForEach(rows.chunks(ofCount: 2), id: \.startIndex) { pair in
-                    GridRow {
-                        ForEach(pair, id: \.0) { stat, value in
-                            figure(stat, value)
-                        }
-                    }
-                }
-            }
-        }
-        .foregroundStyle(.white)
-        .modifier(WalkShareBacking(style: style, metric: metric))
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hike Figures")
-        .accessibilityValue(figures.spokenSummary(of: shown))
-    }
-
-    private func figure(_ stat: WalkShareStat, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2 * metric) {
-            Text(stat.label.uppercased())
-                .font(.system(size: 10 * metric, weight: .semibold))
-                .tracking(Self.labelTracking * metric)
-                .opacity(Self.labelOpacity)
-            Text(value)
-                .font(.system(size: Self.valueSize * metric, weight: .bold, design: .rounded))
-                .monospacedDigit()
-        }
-        .lineLimit(1)
-        .fixedSize()
-    }
-}
-
-/// The trail's outline, faint, with the stretches the walk covered drawn
-/// over it — or the whole outline drawn firm when there are none to draw,
-/// which is a trail edited since the walk.
-struct WalkShareRouteBox: View {
-    let shape: WalkShareRouteShape
-    let style: WalkShareBoxStyle
-    let color: Color
-    let metric: CGFloat
-
-    /// The box's side at a scale of 1.
-    static let naturalSide: CGFloat = 150
-    private static let lineWidth: CGFloat = 4.5
-    /// The outline under the walked stretches: thinner, and see-through.
-    private static let outlineWidthShare: CGFloat = 0.6
-    private static let outlineOpacity: CGFloat = 0.35
-    /// The start dot's radius, and its dark ring, as shares of the line.
-    private static let startDotShare: CGFloat = 1.1
-    private static let startRingShare: CGFloat = 0.3
-    private static let startRingOpacity: CGFloat = 0.4
-
-    var body: some View {
-        let side = Self.naturalSide * metric
-        Canvas { context, size in
-            draw(in: &context, size: size)
-        }
-        .frame(width: side, height: side)
-        .modifier(WalkShareBacking(style: style, metric: metric))
-        .accessibilityElement()
-        .accessibilityLabel("Route")
-    }
-
-    private func draw(in context: inout GraphicsContext, size: CGSize) {
-        let line = Self.lineWidth * metric
-        // Inset by the line's own width so a stroke along the edge of the
-        // square is not cut in half.
-        let inset = line * 2
-        let box = CGRect(origin: .zero, size: size).insetBy(dx: inset, dy: inset)
-        // Each line its own subpath, so a paused transfer between two runs
-        // is not drawn, and the faint outline is one stroke that does not
-        // darken where its runs overlap.
-        func drawn(_ point: CGPoint) -> CGPoint {
-            CGPoint(x: box.minX + point.x * box.width, y: box.minY + point.y * box.height)
-        }
-        func path(_ lines: [[CGPoint]]) -> Path {
-            Path { path in
-                for points in lines {
-                    path.addLines(points.map(drawn))
-                }
-            }
-        }
-        let round = StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round)
-        let walkedAnything = !shape.walked.isEmpty
-        context.stroke(
-            path(shape.trail),
-            with: .color(color.opacity(walkedAnything ? Self.outlineOpacity : 1)),
-            style: walkedAnything
-                ? StrokeStyle(lineWidth: line * Self.outlineWidthShare, lineCap: .round, lineJoin: .round)
-                : round
-        )
-        for stretch in shape.walked {
-            context.stroke(path([stretch]), with: .color(color), style: round)
-        }
-        if let start = shape.trail.first?.first {
-            let center = drawn(start)
-            let radius = line * Self.startDotShare
-            let dot = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-            context.fill(Path(ellipseIn: dot), with: .color(color))
-            context.stroke(
-                Path(ellipseIn: dot),
-                with: .color(.black.opacity(Self.startRingOpacity)),
-                lineWidth: line * Self.startRingShare
-            )
-        }
     }
 }
 

@@ -30,6 +30,21 @@ nonisolated struct WalkSharePhotoFrame: Equatable, Sendable {
         return CGSize(width: image.width * fill, height: image.height * fill)
     }
 
+    /// The part of the photograph drawn at `rect` on a card of `canvas`
+    /// points, as shares of the photograph's width and height.
+    func share(of rect: CGRect, image: CGSize, canvas: CGSize) -> CGRect {
+        let drawn = drawnSize(of: image, on: canvas)
+        guard drawn.width > 0, drawn.height > 0 else { return .zero }
+        let originX = canvas.width / 2 + offset.dx * canvas.width - drawn.width / 2
+        let originY = canvas.height / 2 + offset.dy * canvas.height - drawn.height / 2
+        return CGRect(
+            x: (rect.minX - originX) / drawn.width,
+            y: (rect.minY - originY) / drawn.height,
+            width: rect.width / drawn.width,
+            height: rect.height / drawn.height
+        )
+    }
+
     /// This frame brought back inside the rule: zoom in range, and no edge of
     /// the photograph inside the card.
     func clamped(image: CGSize, canvas: CGSize) -> Self {

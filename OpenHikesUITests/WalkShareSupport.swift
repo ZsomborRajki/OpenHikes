@@ -2,7 +2,7 @@
 //  WalkShareSupport.swift
 //  OpenHikesUITests
 //
-//  The way onto a walk's share card, for the two suites that go there.
+//  The way onto a walk's share card, for the suites that go there.
 //
 //  Its own file for the reason `PlaceSupport.swift` is one: ``WalkUITests``
 //  is what drags the boxes about, and ``AccessibilityUITests`` needs only the
@@ -25,9 +25,11 @@ extension XCTestCase {
     }
 
     /// From the hike's walk history to *Share* on the walk's summary, which
-    /// opens on choosing a photograph.
+    /// opens the card on the first of the hike's photographs, with the rest
+    /// in the strip beside it. Returns the stats box, which is there once the
+    /// card is.
     @MainActor
-    func openWalkShare(in app: XCUIApplication) {
+    @discardableResult func openWalkShare(in app: XCUIApplication) -> XCUIElement {
         openHikeDetail(in: app)
         app.segmentedControls["walk-segment"].buttons["History"].tap()
         let row = app.descendants(matching: .any).matching(identifier: "walk-row").firstMatch
@@ -36,25 +38,18 @@ extension XCTestCase {
 
         let share = app.buttons["walk-share"]
         XCTAssertTrue(share.waitForExistence(timeout: UITestTimeout.navigation))
-        XCTAssertTrue(
-            share.wait(for: \.isEnabled, toEqual: true, timeout: UITestTimeout.existence),
-            "Share waits only for the trail's profile"
-        )
         share.tap()
-
-        XCTAssertTrue(
-            app.buttons["walk-share-photo-0"].waitForExistence(timeout: UITestTimeout.navigation),
-            "the hike's photos are offered"
-        )
+        return waitForWalkShareCard(in: app)
     }
 
-    /// The editor, opened from the photo chooser on the hike's first
-    /// photograph. Returns the stats box, which is there once the card is.
+    /// The card, once it is up and on a picture. Returns the stats box.
     @MainActor
-    @discardableResult func openWalkShareEditor(in app: XCUIApplication) -> XCUIElement {
-        app.buttons["walk-share-photo-0"].tap()
+    @discardableResult func waitForWalkShareCard(in app: XCUIApplication) -> XCUIElement {
         let stats = walkShareBox(.stats, in: app)
-        XCTAssertTrue(stats.waitForExistence(timeout: UITestTimeout.navigation), "the editor opens on the photo")
+        XCTAssertTrue(stats.waitForExistence(timeout: UITestTimeout.navigation), "Share opens straight on the card")
+        let first = app.buttons["walk-share-photo-0"]
+        XCTAssertTrue(first.waitForExistence(timeout: UITestTimeout.navigation), "the hike's photos are offered")
+        XCTAssertTrue(waitUntilSelected(first), "and the card is on the first of them")
         return stats
     }
 
@@ -64,8 +59,9 @@ extension XCTestCase {
     }
 }
 
-/// The two boxes on the card, by the name their identifiers carry.
+/// The boxes on the card, by the name their identifiers carry.
 nonisolated enum WalkShareBoxIdentifier: String {
+    case elevation = "elevation"
     case route = "route"
     case stats = "stats"
 }

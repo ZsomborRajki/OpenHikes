@@ -17,15 +17,19 @@ import UniformTypeIdentifiers
 
 nonisolated struct WalkShareImage: Transferable, Sendable {
     let card: WalkShareCard
+    /// What the card is drawn on, or `nil` for the hike's own colour.
+    var picture: WalkSharePicture?
+    /// With every box that is not on the card in ``WalkShareLayout/hidden``.
     let layout: WalkShareLayout
     let photoFrame: WalkSharePhotoFrame
-    /// The editor's size, in points. The export draws at exactly this size
-    /// and a larger pixel scale, which is what makes it the editor's picture.
+    /// The card's size in the editor, in points. The export draws at exactly
+    /// this size and a larger pixel scale, which is what makes it the
+    /// editor's picture. Its shape is the layout's
+    /// (``WalkShareLayout/format``), so the picture comes out that shape too.
     let canvas: CGSize
 
-    /// The picture's width in pixels: what a story or a feed shows full
-    /// width, and no more than the photograph underneath it can fill.
-    static let pixelWidth: CGFloat = 1080
+    /// The picture's width in pixels, whatever its shape.
+    static let pixelWidth = WalkShareFormat.pixelWidth
     static let quality: CGFloat = 0.9
 
     struct RenderFailed: Error {}
@@ -45,9 +49,13 @@ nonisolated struct WalkShareImage: Transferable, Sendable {
     func render() -> Data? {
         guard canvas.width > 0, canvas.height > 0 else { return nil }
         let renderer = ImageRenderer(content: WalkShareCanvas(size: canvas) {
-            WalkSharePhotoLayer(photo: card.photo, frame: photoFrame, size: canvas)
+            WalkSharePictureLayer(picture: picture, frame: photoFrame, tint: card.tint, size: canvas)
+        } frost: { patches in
+            WalkShareFrostLayer(picture: picture, frame: photoFrame, tint: card.tint, size: canvas, patches: patches)
         } box: { widget in
-            WalkSharePlacedBox(widget: widget, card: card, layout: layout, size: canvas)
+            if !layout.hidden.contains(widget) {
+                WalkSharePlacedBox(widget: widget, card: card, layout: layout, size: canvas)
+            }
         })
         renderer.scale = Self.pixelWidth / canvas.width
         renderer.isOpaque = true

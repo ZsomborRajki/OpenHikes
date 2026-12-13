@@ -26,7 +26,6 @@ import OpenHikesShared
 nonisolated enum WalkShareStat: String, Codable, Sendable {
     case ascent = "ascent"
     case completion = "completion"
-    case date = "date"
     case descent = "descent"
     case distance = "distance"
     case speed = "speed"
@@ -34,7 +33,11 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
 
     /// The order the menu offers them in and the box prints them in, which
     /// is how much a hiker is likely to want each rather than the alphabet.
-    static let menuOrder: [Self] = [.distance, .ascent, .time, .speed, .descent, .completion, .date]
+    ///
+    /// The walk's date is not one of them: it is printed under the trail's
+    /// name, where a date belongs, and costs none of the four places — see
+    /// ``WalkShareLayout/showsDate``.
+    static let menuOrder: [Self] = [.distance, .ascent, .time, .speed, .descent, .completion]
 
     /// How many the box holds. Past four it stops being a glance and the
     /// photograph starts losing to the numbers.
@@ -49,7 +52,6 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
         case .speed: String(localized: "Avg Speed")
         case .descent: String(localized: "Descent")
         case .completion: String(localized: "Completed")
-        case .date: String(localized: "Date")
         }
     }
 
@@ -63,7 +65,7 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
     var name: String {
         switch self {
         case .speed: String(localized: "Average Speed")
-        case .ascent, .completion, .date, .descent, .distance, .time: label
+        case .ascent, .completion, .descent, .distance, .time: label
         }
     }
 
@@ -75,7 +77,6 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
         case .speed: "speedometer"
         case .descent: "arrow.down.right"
         case .completion: "flag.checkered"
-        case .date: "calendar"
         }
     }
 }
@@ -121,15 +122,24 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
             return averageMetersPerSecond.map { WidgetFormat.speed(metersPerSecond: $0, locale: locale) }
         case .completion:
             return WidgetFormat.percent(completion, locale: locale)
-        case .date:
-            return startedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale))
         }
     }
 
-    /// What VoiceOver reads the stats box as: each of `shown` the box prints,
-    /// by its ``WalkShareStat/name``, and none it leaves off.
-    func spokenSummary(of shown: [WalkShareStat], locale: Locale = .autoupdatingCurrent) -> String {
-        shown.compactMap { stat in value(of: stat, locale: locale).map { "\(stat.name) \($0)" } }
+    /// The day the walk began, as the card prints it under the trail's name.
+    func dateText(locale: Locale = .autoupdatingCurrent) -> String {
+        startedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(locale))
+    }
+
+    /// What VoiceOver reads the stats box as: the date when the box prints
+    /// it, then each of `shown` the box prints, by its
+    /// ``WalkShareStat/name``, and none it leaves off.
+    func spokenSummary(
+        of shown: [WalkShareStat],
+        showsDate: Bool = false,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        let lead = showsDate ? [dateText(locale: locale)] : []
+        return (lead + shown.compactMap { stat in value(of: stat, locale: locale).map { "\(stat.name) \($0)" } })
             .joined(separator: ", ")
     }
 }

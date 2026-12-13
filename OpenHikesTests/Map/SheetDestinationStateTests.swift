@@ -87,38 +87,34 @@ struct SheetDestinationStateTests {
         let presentation = SheetPresentation()
         presentation.path = [.hike(hike), route]
         let share = presentation.walkShare(for: route)
-        share.start()
-        share.shape = .empty
-        share.isEditing = true
+        share.start(walk)
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
             #expect(presentation.walkShare(for: route) === share)
-            #expect(share.isPresented && share.isEditing)
+            #expect(share.isPresented && share.walk === walk)
         }
 
         let generation = share.generation
         share.isPresented = false
-        share.start()
-        #expect(share.generation != generation, "a load from the closed flow is told it is stale")
-        #expect(share.isPresented && !share.isEditing && share.shape == nil)
+        share.start(walk)
+        #expect(share.generation != generation, "work begun for the closed flow is told it is stale")
+        #expect(share.isPresented && share.editor == nil && share.walk === walk)
 
         share.editor = WalkShareEditorModel(
             card: WalkShareCard(
-                photo: PhotoImage(),
                 figures: WalkShareFigures(walk: walk, title: "Hike", profile: nil),
                 shape: .empty,
                 tint: .green
             ),
             defaults: try #require(UserDefaults(suiteName: "SheetDestinationStateTests.walkShare"))
         )
-        share.isEditing = true
         let shown = share.generation
         share.closed()
         #expect(share.editor != nil, "the old host's dismissal in a turn leaves the card alone")
         share.isPresented = false
         share.closed()
-        #expect(share.editor == nil && !share.isEditing, "closing lets the photograph go")
+        #expect(share.editor == nil && share.walk == nil, "closing lets the card and its picture go")
         #expect(share.generation != shown, "and a load still on its way lands nowhere")
 
         presentation.path.removeLast()

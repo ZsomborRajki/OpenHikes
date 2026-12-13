@@ -2,8 +2,8 @@
 //  OrientationUITests+WalkShare.swift
 //  OpenHikesUITests
 //
-//  A walk's share card through a turn of the phone: the photograph chosen and
-//  where it was put are still there after it, both ways round.
+//  A walk's share card through a turn of the phone: the card and the
+//  photograph chosen for it are still there after it, both ways round.
 //
 //  An `extension` for the reason `OrientationUITests+Gallery` is one.
 //
@@ -37,11 +37,13 @@ extension OrientationUITests {
         row.tap()
         let share = app.buttons["walk-share"]
         XCTAssertTrue(share.waitForExistence(timeout: UITestTimeout.navigation))
-        XCTAssertTrue(share.wait(for: \.isEnabled, toEqual: true, timeout: UITestTimeout.existence))
         share.tap()
-        let photo = app.buttons["walk-share-photo-0"]
-        XCTAssertTrue(photo.waitForExistence(timeout: UITestTimeout.navigation))
+        waitForWalkShareCard(in: app)
+        // A different photograph from the one the card opens on, so that
+        // what survives the turn is the hiker's choice.
+        let photo = app.buttons["walk-share-photo-1"]
         photo.tap()
+        XCTAssertTrue(waitUntilSelected(photo), "precondition: the card is on the second photograph")
         let send = app.buttons["walk-share-send"]
         XCTAssertTrue(send.waitForExistence(timeout: UITestTimeout.navigation), "precondition: the editor is open")
 
@@ -49,8 +51,9 @@ extension OrientationUITests {
         XCTAssertTrue(waitForLandscape(app))
         XCTAssertTrue(
             send.waitForExistence(timeout: UITestTimeout.navigation),
-            "turning to landscape keeps the card open on its photograph"
+            "turning to landscape keeps the card open"
         )
+        XCTAssertTrue(waitUntilSelected(photo), "on the photograph that was chosen")
 
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(waitForPortrait(app))
@@ -58,5 +61,6 @@ extension OrientationUITests {
             send.waitForExistence(timeout: UITestTimeout.navigation),
             "and turning back does too"
         )
+        XCTAssertTrue(waitUntilSelected(photo))
     }
 }

@@ -95,32 +95,6 @@ extension ScreenshotUITests {
         )
     }
 
-    @MainActor
-    func arrangeLandscapeShareCard(in app: XCUIApplication) {
-        let window = windowFrame(of: app)
-        guard window.width > window.height else { return }
-        let stats = walkShareBox(.stats, in: app)
-        let route = walkShareBox(.route, in: app)
-        let before = stats.frame
-        let margin = Self.landscapeContentMargin
-        let title = app.staticTexts["Share Hike"]
-        let titleBottom = title.exists ? title.frame.maxY : window.minY
-        let target = CGPoint(
-            x: window.minX + margin + before.width / 2,
-            y: max(before.midY + margin, titleBottom + margin + before.height / 2)
-        )
-        XCTAssertTrue(ScreenshotDisplayGesture.drag(
-            from: CGPoint(x: before.midX, y: before.midY), to: target, on: screenshotDisplay(in: app)
-        ))
-        let controls = element("walk-share-controls", in: app)
-        XCTAssertTrue(controls.waitForExistence(timeout: UITestTimeout.navigation))
-        stats.tap()
-        XCTAssertTrue(controls.waitForNonExistence(timeout: UITestTimeout.navigation))
-        // The route's square accessibility frame includes empty space beside
-        // its narrow line. Keep the figures left of that line's center.
-        XCTAssertLessThan(stats.frame.maxX, route.frame.midX, "the figures should sit beside the route")
-    }
-
     /// Element gestures can miss a Duo's display: ten zooms left the
     /// measured stroke unchanged. Target the capture's display explicitly
     /// whenever the device has two screens.

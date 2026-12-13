@@ -3,7 +3,7 @@
 //  OpenHikesUITests
 //
 //  The share screens that landed after #662 and that no sweep had seen
-//  (#794): a walk's share card, from choosing its photograph to the bar a
+//  (#794): a walk's share card, from the strip of its pictures to the bar a
 //  box's options are on, and the full-screen gallery on the community share
 //  form.
 //
@@ -25,13 +25,25 @@
 import XCTest
 
 extension AccessibilityUITests {
-    /// *Share* on a walk's summary: the library button and the hike's own
-    /// photographs as a grid of thumbnails.
+    /// The card as a first one opens: its shape and its layout in the bar,
+    /// the figures selected with their options beside them, and the strip of
+    /// pictures under the card.
     @MainActor
-    func testWalkSharePhotoChoicePassesAccessibilityAudit() throws {
+    func testWalkShareCardPassesAccessibilityAudit() throws {
         let app = launchWalkShare()
         openWalkShare(in: app)
+        XCTAssertTrue(
+            element("walk-share-controls", in: app).waitForExistence(timeout: UITestTimeout.existence),
+            "a first card opens with the figures' options up"
+        )
 
+        try audit(app)
+
+        tapWhenReady(app.buttons["walk-share-layout"])
+        XCTAssertTrue(
+            app.buttons["walk-share-reset"].waitForExistence(timeout: UITestTimeout.existence),
+            "Layout opens a menu of the boxes and the way back"
+        )
         try audit(app)
     }
 
@@ -43,8 +55,7 @@ extension AccessibilityUITests {
     @MainActor
     func testWalkShareEditorPassesAccessibilityAudit() throws {
         let app = launchWalkShare()
-        openWalkShare(in: app)
-        let stats = openWalkShareEditor(in: app)
+        let stats = openWalkShare(in: app)
         let controls = element("walk-share-controls", in: app)
 
         walkShareBox(.route, in: app).tap()
@@ -52,6 +63,7 @@ extension AccessibilityUITests {
             element("walk-share-line-color", in: app).waitForExistence(timeout: UITestTimeout.existence),
             "the route box's bar carries the line's colour"
         )
+        XCTAssertTrue(app.buttons["walk-share-line-color-white"].isSelected, "a first card's line is white")
         try audit(app)
 
         stats.tap()
@@ -72,6 +84,7 @@ extension AccessibilityUITests {
         )
         // A control's spoken name is the one it shows, so the menu spells it out.
         XCTAssertTrue(app.buttons["Average Speed"].exists, "the menu names the average in full")
+        XCTAssertTrue(app.buttons["Date"].exists, "and offers the date, which is printed under the name")
         try audit(app)
     }
 
