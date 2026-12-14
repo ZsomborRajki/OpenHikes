@@ -116,6 +116,12 @@ struct CommunityReviewQueueTests {
 
         queue.startBrowsing()
         queue.stopBrowsing()
+        // The transport answers off the main actor, so the abandoned request
+        // is counted only once it gets there, which can be after the second
+        // one has settled the queue.
+        await settleDelegateHop(until: "the abandoned request reached the transport") {
+            transport.recording.queueRequests == 1
+        }
         // Open before the second selection, so the replacement request is not
         // held behind the abandoned one.
         await gate.open()
@@ -368,6 +374,12 @@ struct CommunityReviewQueueTests {
         // still in flight when the first comes back.
         queue.stopBrowsing()
         queue.refresh()
+        // Both held at the transport before either may answer. Each is
+        // counted off the main actor, so without this the second could settle
+        // the queue before the first had even been asked.
+        await settleDelegateHop(until: "both requests reached the transport") {
+            transport.recording.queueRequests == 2
+        }
         await gate.open()
         await settle(queue)
 

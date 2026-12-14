@@ -79,7 +79,10 @@ nonisolated enum WalkShareMap {
     /// launch, which gets the poster.
     @MainActor
     static func forThisLaunch() -> WalkShareMapRendering? {
-        AppLaunchEnvironment.isRunningTests ? nil : { @Sendable request in await snapshot(request) }
+        // A guard rather than a conditional: Swift 6.3, which CodeQL compiles
+        // with, fails without a diagnostic on a closure beside a `nil`.
+        guard !AppLaunchEnvironment.isRunningTests else { return nil }
+        return { request in await snapshot(request) }
     }
 
     static func pointSize(for format: WalkShareFormat) -> CGSize {
