@@ -28,6 +28,7 @@ struct WalkSharePhotoStrip: View {
     let isUpright: Bool
 
     @State private var pickedItem: PhotosPickerItem?
+    @State private var isPickingFromLibrary = false
 
     static let tileSide: CGFloat = 56
     static let cornerRadius: CGFloat = 10
@@ -56,6 +57,12 @@ struct WalkSharePhotoStrip: View {
             }
         }
         .scrollIndicators(.hidden)
+        .photosPicker(
+            isPresented: $isPickingFromLibrary,
+            selection: $pickedItem,
+            matching: .images,
+            photoLibrary: .shared()
+        )
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
             pickedItem = nil
@@ -104,7 +111,12 @@ struct WalkSharePhotoStrip: View {
             .accessibilityIdentifier("walk-share-photo-\(index)")
         }
 
-        PhotosPicker(selection: $pickedItem, matching: .images, photoLibrary: .shared()) {
+        // A button that raises the picker, rather than a `PhotosPicker`, whose
+        // label is a `@Sendable` closure the tile cannot be built in under
+        // Swift 6.3, which CodeQL compiles with.
+        Button {
+            isPickingFromLibrary = true
+        } label: {
             WalkShareStripTile(source: .library, model: model) {
                 Color.white.opacity(Self.plainTileOpacity)
                 Image(systemName: "photo.on.rectangle")
