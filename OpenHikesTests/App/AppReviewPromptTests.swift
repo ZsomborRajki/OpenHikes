@@ -37,43 +37,50 @@ struct AppReviewPromptTests {
 
     // MARK: Walks
 
-    @Test(
-        "a walk that reached its trail's end, or covered it before End, finished it",
-        arguments: [
-            (TrailWalkEndReason.reachedEnd, TrailWalkPolicy.reachedEndFraction),
-            (.ended, TrailWalkPolicy.reachedEndFraction),
-            (.ended, 1),
-        ]
-    )
-    func finishedTrail(reason: TrailWalkEndReason, coveredFraction: Double) {
-        #expect(AppReviewPolicy.finishedTrail(reason, coveredFraction: coveredFraction))
+    @Test("a walk that reached its trail's end on its own finished it")
+    func reachedEndFinishedTrail() {
+        let fraction = TrailWalkPolicy.reachedEndFraction
+        #expect(AppReviewPolicy.finishedTrail(.reachedEnd, coveredFraction: fraction, ending: .other))
     }
 
     @Test(
-        "a walk ended partway, abandoned, ended by an edit or recorded did not finish a trail",
-        arguments: [
-            (TrailWalkEndReason?.some(.ended), 0.5),
-            (.abandoned, 1),
-            (.routeChanged, 1),
-            (.recorded, 1),
-            (nil, 1),
-        ]
+        "End and Save Hike finished the trail once the walk covered it",
+        arguments: [TrailWalkPolicy.reachedEndFraction, 1]
     )
-    func unfinishedTrail(reason: TrailWalkEndReason?, coveredFraction: Double) {
-        #expect(!AppReviewPolicy.finishedTrail(reason, coveredFraction: coveredFraction))
+    func endAndSaveFinishedTrail(coveredFraction: Double) {
+        #expect(AppReviewPolicy.finishedTrail(.ended, coveredFraction: coveredFraction, ending: .endAndSave))
     }
 
-    @Test("a kept walk asks only when it finished its trail")
+    @Test("End and Save Hike partway along did not finish the trail")
+    func endAndSavePartwayDidNot() {
+        #expect(!AppReviewPolicy.finishedTrail(.ended, coveredFraction: 0.5, ending: .endAndSave))
+    }
+
+    /// *Record Instead* and *End Hike and Record* close a walk as ended too,
+    /// for a recording that is starting.
+    @Test(
+        "a walk closed any other way did not finish its trail, a recording taking over included",
+        arguments: [TrailWalkEndReason?.some(.ended), .abandoned, .routeChanged, .recorded, nil]
+    )
+    func otherEndingsDidNot(reason: TrailWalkEndReason?) {
+        #expect(!AppReviewPolicy.finishedTrail(reason, coveredFraction: 1, ending: .other))
+    }
+
+    @Test("a kept walk asks only when it finished its trail, and how it was closed decides")
     func keptWalkAsksWhenFinished() throws {
         let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
         let context = ModelContext(container)
         let prompt = prompt()
 
-        prompt.walkWasKept(walk(in: context, covering: 500, of: 2000, reason: .ended))
+        prompt.walkWasKept(walk(in: context, covering: 2000, of: 2000, reason: .ended))
+        #expect(presenter.count == 0, "a whole trail handed to a recording is not a finish")
+        prompt.walkWasEndedAndSaved(walk(in: context, covering: 500, of: 2000, reason: .ended))
         #expect(presenter.count == 0, "a quarter of a trail is not a finish")
 
         prompt.walkWasKept(walk(in: context, covering: 2000, of: 2000, reason: .reachedEnd))
         #expect(presenter.count == 1)
+        prompt.walkWasEndedAndSaved(walk(in: context, covering: 2000, of: 2000, reason: .ended))
+        #expect(presenter.count == 2)
     }
 
     // MARK: Asking

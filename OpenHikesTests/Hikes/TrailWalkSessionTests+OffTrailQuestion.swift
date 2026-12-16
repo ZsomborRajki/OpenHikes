@@ -182,6 +182,31 @@ extension TrailWalkSessionTests {
         #expect(seed.points.last?.timestamp == row.endedAt)
     }
 
+    /// *Record Instead* closes the walk as an End does, for a recording that
+    /// is starting: no finish, however much of the trail the walk covered,
+    /// and no rating prompt over the recording's start. See
+    /// ``AppReviewPrompt``, wired here as ``OpenHikesModel`` wires it.
+    @Test("handing a walk that covered its trail to a recording asks for no rating")
+    func handOffAsksForNoRating() async throws {
+        let session = session()
+        var prompts = 0
+        let review = AppReviewPrompt {
+            prompts += 1
+            return true
+        }
+        session.walkWasKept = { review.walkWasKept($0) }
+        let walked = hike()
+        let profile = RouteProfile(route: walked.route)
+        walk(session, hike: walked, profile: profile, from: 0, through: profile.coordinates.count - 2)
+        #expect(session.walkedHikeID == walked.id, "precondition: covered, but not at the end")
+
+        let handOff = try #require(await session.handOffToRecording().ended)
+
+        let row = try #require(handOff.end.walk)
+        #expect(row.coveredFraction >= TrailWalkPolicy.reachedEndFraction)
+        #expect(prompts == 0)
+    }
+
     /// A walk adopted at launch has no profile until its hike's screen feeds
     /// it one, and the question can be answered before that: from the banner,
     /// straight into the app.

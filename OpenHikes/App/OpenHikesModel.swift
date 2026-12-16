@@ -286,7 +286,7 @@ final class OpenHikesModel {
         libraryLines = LibraryLines(openRequests: hikeOpenRequests)
         reviewPrompt = Self.makeReviewPrompt(walks: session)
         recordingStop = RecordingStopQuestion(recorder: hikeRecorder, endings: activityEndings, review: reviewPrompt)
-        walkEnd = WalkEndQuestion(session: session, endings: activityEndings)
+        walkEnd = WalkEndQuestion(session: session, endings: activityEndings, review: reviewPrompt)
         activityCapsule = MapActivityCapsule(
             recorder: hikeRecorder,
             walk: session,

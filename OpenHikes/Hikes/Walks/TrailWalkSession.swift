@@ -121,10 +121,10 @@ final class TrailWalkSession {
     /// joins the two, as it has the recorder say when a draft is saved.
     @ObservationIgnored var walkDidStart: () -> Void = { /* nothing to tell */ }
     /// Told when a walk ends as a row the store has kept, whatever ended it:
-    /// End, the trail's end, an edit to its line or abandonment. Assigned by
-    /// ``OpenHikesModel``, which hands it to ``AppReviewPrompt``: a walk that
-    /// finished its trail is one of the moments the rating prompt is asked
-    /// for after.
+    /// End, the trail's end, a recording taking over, an edit to its line or
+    /// abandonment. Assigned by ``OpenHikesModel``, which hands it to
+    /// ``AppReviewPrompt``: a walk that reached its trail's end is one of the
+    /// moments the rating prompt is asked for after.
     @ObservationIgnored var walkWasKept: (HikeWalk) -> Void = { _ in /* nothing to tell */ }
     /// The reminder a paused walk can produce, when the app has one.
     ///
