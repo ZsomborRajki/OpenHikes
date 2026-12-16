@@ -25,6 +25,13 @@
 //  drawing the last file's — a blocked contributor's photograph, under the
 //  next set's name.
 //
+//  A tile says *Loading* until its picture is drawn, and *unavailable* if
+//  its file cannot be read: a screen reader hears that the square is not
+//  the photograph yet, as it hears from the strip's heading while Commons is
+//  asked, and a test waits for the picture rather than for the button. A
+//  square still decoding is no measure of a picture that fills it — see
+//  ``photoTileClip(cornerRadius:)``.
+//
 
 import SwiftUI
 import UIKit
@@ -51,16 +58,22 @@ struct CommunityPhotoTile: View {
 
     @State private var picture: Picture?
 
-    /// A decoded picture, and the file it was decoded from.
+    /// What the decode of a file answered: its picture, or `nil` for a file
+    /// that could not be read.
     struct Picture {
         let url: URL
-        let image: PhotoImage
+        let image: PhotoImage?
 
         /// The picture, if it is `url`'s, and otherwise `nil`: a tile handed
         /// another file draws the placeholder while the new one decodes,
         /// never the last one's picture.
         func image(of url: URL) -> PhotoImage? {
             self.url == url ? image : nil
+        }
+
+        /// Whether `url` was read and answered nothing.
+        func isUnreadable(_ url: URL) -> Bool {
+            self.url == url && image == nil
         }
     }
 
@@ -86,8 +99,19 @@ struct CommunityPhotoTile: View {
         // One element either way, so a decode that lands does not turn one
         // tile into two stops. Which of the two it is comes from ``label``.
         .accessibilityElement()
-        .accessibilityLabel(label ?? "")
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(isLoading ? String(localized: "Loading") : "")
         .accessibilityHidden(label == nil)
+    }
+
+    /// Whether the picture is still to come — see this file's header.
+    private var isLoading: Bool {
+        picture?.url != url
+    }
+
+    private var accessibilityLabel: String {
+        guard let label else { return "" }
+        return picture?.isUnreadable(url) == true ? String(localized: "\(label), unavailable") : label
     }
 
     private func load() async {
@@ -105,16 +129,17 @@ struct CommunityPhotoTile: View {
     /// Asked of the file rather than of whether there is a picture at all,
     /// for the reason the top of this file gives: a tile handed another file
     /// decodes that one, and a file that cannot be read leaves it on the
-    /// placeholder rather than on the last file's picture.
+    /// placeholder rather than on the last file's picture. Such a file is
+    /// read again when the tile comes back into view, as it always was.
     static func load(
         _ url: URL,
         over current: Picture?,
         maxPixelSize: Int,
-        show: (Picture?) -> Void
+        show: (Picture) -> Void
     ) async {
-        guard current?.url != url else { return }
+        guard current?.image(of: url) == nil else { return }
         await decode(url, maxPixelSize: maxPixelSize) { image in
-            show(image.map { Picture(url: url, image: $0) })
+            show(Picture(url: url, image: image))
         }
     }
 
