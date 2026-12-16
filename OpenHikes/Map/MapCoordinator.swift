@@ -419,6 +419,12 @@ extension MapView {
         /// — see `MapCommunityRoutes.swift`, which owns everything that reads
         /// this.
         var communityRoutes: [CommunityRouteDrawing] = []
+        /// Every line drawn with an outline the map decides, held weakly so
+        /// MapKit's letting a renderer go lets it go here too — see
+        /// `MapCoordinator+LineOutlines.swift`, which owns everything that
+        /// reads this. The library's lines are one renderer of their own,
+        /// ``LibraryLinesMapState/renderer``.
+        let mapOutlinedLines = NSHashTable<BorderedPolylineRenderer>.weakObjects()
         /// The hiker's own hikes' lines, drawn faded over those and beneath
         /// the selected route — see `MapLibraryLines.swift`, which owns
         /// everything that reads this.
@@ -953,7 +959,7 @@ extension MapView.Coordinator {
         // Every hike in the library but the selected one, in one overlay —
         // see `LibraryLinesRenderer.swift`.
         if let library = overlay as? LibraryLinesOverlay {
-            return libraryLinesRenderer(for: library)
+            return libraryLinesRenderer(for: library, on: mapView)
         }
         if let polyline = overlay as? MKPolyline {
             // A walk's stretches and a trim's covers, then — before every
@@ -972,7 +978,7 @@ extension MapView.Coordinator {
             if recordingTailOverlay === polyline
                 || recordingChunkOverlays.contains(where: { $0 === polyline }) {
                 let renderer = BorderedPolylineRenderer(polyline: polyline)
-                renderer.borderColor = Self.defaultBorderColor
+                outlineByTheMap(renderer, on: mapView)
                 #if os(macOS)
                 renderer.strokeColor = NSColor.systemRed.withAlphaComponent(Self.recordingAlpha)
                 #else

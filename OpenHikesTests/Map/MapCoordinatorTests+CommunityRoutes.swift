@@ -205,17 +205,9 @@ extension MapCoordinatorTests {
     }
 
     #if os(iOS)
-    /// The outline a shared line wears on a map drawn in `style`, at full
-    /// strength.
-    private static func outline(on style: UIUserInterfaceStyle) -> [CGFloat] {
-        UIColor(style == .dark ? Color.white : Color.black).cgColor.components ?? []
-    }
-
     /// Black round a line on a dark page is all but the page's own colour,
-    /// so over OpenHikes Dark the shared lines looked unoutlined. The map's
-    /// appearance is set by hand, as `MapCoordinatorTests+TrailDraftTint.swift`
-    /// argues, and both are asked, so an outline resolved against the test
-    /// process instead fails under one of them whichever the simulator is in.
+    /// so over OpenHikes Dark the shared lines looked unoutlined. See
+    /// `MapCoordinatorTests+LineOutlines.swift` for how the map is turned.
     @Test(
         "a shared line is outlined in black on a light map and in white on a dark one",
         arguments: [UIUserInterfaceStyle.light, .dark]
@@ -235,7 +227,7 @@ extension MapCoordinatorTests {
             coordinator.mapView(map, rendererFor: faded) as? BorderedPolylineRenderer
         )
         let fadedBorder = try #require(fadedRenderer.borderColor)
-        #expect(fadedBorder.copy(alpha: 1)?.components == Self.outline(on: style))
+        #expect(fadedBorder.copy(alpha: 1)?.components == Self.mapOutline(on: style))
         #expect(fadedBorder.alpha == MapView.Coordinator.communityRouteAlpha, "faded with the line")
 
         browser.previewOpened(listing)
@@ -247,7 +239,7 @@ extension MapCoordinatorTests {
         let previewedRenderer = try #require(
             coordinator.mapView(map, rendererFor: previewed) as? BorderedPolylineRenderer
         )
-        #expect(previewedRenderer.borderColor?.components == Self.outline(on: style), "at full strength")
+        #expect(previewedRenderer.borderColor?.components == Self.mapOutline(on: style), "at full strength")
     }
 
     /// Choosing another map moves the map's appearance under lines that are
@@ -265,12 +257,12 @@ extension MapCoordinatorTests {
         }
         let polyline = try #require(coordinator.communityRoutes.first?.polyline)
         let renderer = try #require(coordinator.mapView(map, rendererFor: polyline) as? BorderedPolylineRenderer)
-        #expect(renderer.borderColor?.copy(alpha: 1)?.components == Self.outline(on: .light), "precondition")
+        #expect(renderer.borderColor?.copy(alpha: 1)?.components == Self.mapOutline(on: .light), "precondition")
 
         map.overrideUserInterfaceStyle = .dark
         map.updateTraitsIfNeeded()
         await settle(until: "the drawn line's outline to turn white") {
-            renderer.borderColor?.copy(alpha: 1)?.components == Self.outline(on: .dark)
+            renderer.borderColor?.copy(alpha: 1)?.components == Self.mapOutline(on: .dark)
         }
         #expect(renderer.borderColor?.alpha == MapView.Coordinator.communityRouteAlpha, "still faded")
     }

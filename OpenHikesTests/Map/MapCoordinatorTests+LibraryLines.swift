@@ -21,6 +21,9 @@ import OpenHikesData
 import SwiftData
 import SwiftUI
 import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension MapCoordinatorTests {
     /// `Fixture.ridgeRoute` runs due north near Cupertino; these point a
@@ -103,6 +106,51 @@ extension MapCoordinatorTests {
         #expect(renderer.layerAlpha == MapView.Coordinator.libraryLineAlpha)
         #expect(renderer.borderColor == MapView.Coordinator.defaultBorderColor)
     }
+
+    #if canImport(UIKit)
+    /// Outlined as a shared hike's line is, so the two read alike on any
+    /// map: white over a dark one, where black is all but the page's own
+    /// colour. See `MapCoordinatorTests+LineOutlines.swift` for how the map
+    /// is turned.
+    @Test(
+        "the library's lines are outlined in black on a light map and in white on a dark one",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func libraryOutlineFollowsTheMap(style: UIUserInterfaceStyle) async throws {
+        let followed = try await followedLibrary([Self.ridge()])
+        defer { followed.stop() }
+        let coordinator = MapView.Coordinator()
+        let (_, map) = mapOverTheValley(coordinator, library: followed.library)
+        map.overrideUserInterfaceStyle = style
+        defer { detach(map) }
+        let overlay = try #require(coordinator.libraryMap.overlay)
+        let renderer = try #require(coordinator.mapView(map, rendererFor: overlay) as? LibraryLinesRenderer)
+
+        #expect(renderer.borderColor?.components == Self.mapOutline(on: style))
+    }
+
+    /// The outline is in every stroke the renderer keeps, so a map that
+    /// turns over has to reach the renderer itself.
+    @Test("the library's lines already drawn take the new outline when the map turns over")
+    func libraryOutlineFollowsAMapThatTurnsOver() async throws {
+        let followed = try await followedLibrary([Self.ridge()])
+        defer { followed.stop() }
+        let coordinator = MapView.Coordinator()
+        let (_, map) = mapOverTheValley(coordinator, library: followed.library)
+        map.overrideUserInterfaceStyle = .light
+        map.updateTraitsIfNeeded()
+        defer { detach(map) }
+        let overlay = try #require(coordinator.libraryMap.overlay)
+        let renderer = try #require(coordinator.mapView(map, rendererFor: overlay) as? LibraryLinesRenderer)
+        #expect(renderer.borderColor?.components == Self.mapOutline(on: .light), "precondition")
+
+        map.overrideUserInterfaceStyle = .dark
+        map.updateTraitsIfNeeded()
+        await settle(until: "the library's outline to turn white") {
+            renderer.borderColor?.components == Self.mapOutline(on: .dark)
+        }
+    }
+    #endif
 
     /// Faded like a shared hike, so the selected route is the one thing at
     /// full strength — and a little less faded, so the hiker's own read apart

@@ -16,8 +16,9 @@
 //  and one renderer that draws into each tile the lines that cross it: every
 //  outline first, then every line over them, inside one transparency layer
 //  laid over the map at ``layerAlpha``. Each line reads as a shared hike's does —
-//  its colour, outlined in the default black, both faded together — and forty
-//  of them over one trail still read as one, the newest on top.
+//  its colour, outlined in the colour that stands off the map, both faded
+//  together — and forty of them over one trail still read as one, the newest
+//  on top.
 //
 //  The world rather than the lines' extent, so a hike added far away changes
 //  what is drawn and not the overlay, which MapKit would otherwise have to
@@ -31,7 +32,9 @@
 //  polyline's corner, so the context is moved there first; this overlay's
 //  corner is the world's. They are built at the first draw, for the
 //  `contentScaleFactor` MapKit gives this renderer once it is on a map — see
-//  ``RouteBorderLine`` — and kept for as long as their line is drawn.
+//  ``RouteBorderLine`` — and kept for as long as their line is drawn. Each
+//  carries its outline, so a new outline colour, when the map turns over
+//  (`MapCoordinator+LineOutlines.swift`), builds them all again.
 //
 
 import MapKit
@@ -70,7 +73,9 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
     /// Every line's width, in points, without its outline.
     let lineWidth: CGFloat
     /// The outline's colour, opaque, or `nil` for none.
-    let borderColor: CGColor?
+    var borderColor: CGColor? {
+        state.withLockUnchecked { $0.borderColor }
+    }
 
     private struct Strokes {
         let border: MKPolylineRenderer?
@@ -83,6 +88,9 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
         /// were built for.
         var strokes: [ObjectIdentifier: Strokes] = [:]
         var scale: CGFloat = 0
+        /// Kept with the strokes it is drawn into, so a draw never builds
+        /// one stroke in the old colour and the next in the new.
+        var borderColor: CGColor?
     }
 
     private let state = OSAllocatedUnfairLock<State>(uncheckedState: State())
@@ -90,8 +98,21 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
     init(overlay: LibraryLinesOverlay, layerAlpha: CGFloat, lineWidth: CGFloat, borderColor: CGColor?) {
         self.layerAlpha = layerAlpha
         self.lineWidth = lineWidth
-        self.borderColor = borderColor
         super.init(overlay: overlay)
+        state.withLockUnchecked { $0.borderColor = borderColor }
+    }
+
+    /// Outlines every line in `color` from now on, and draws every tile on
+    /// screen again if that is a change. The strokes are built again as they
+    /// are drawn, because each carries its outline.
+    func setBorderColor(_ color: CGColor?) {
+        let changed = state.withLockUnchecked { state in
+            guard state.borderColor != color else { return false }
+            state.borderColor = color
+            state.strokes = [:]
+            return true
+        }
+        if changed { setNeedsDisplay() }
     }
 
     /// The lines to draw from now on, oldest first so the newest is drawn on
@@ -171,14 +192,19 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
             return drawn.map { polyline, color in
                 let key = ObjectIdentifier(polyline)
                 if let built = state.strokes[key] { return built }
-                let built = makeStrokes(for: polyline, color: color, scale: scale)
+                let built = makeStrokes(for: polyline, color: color, border: state.borderColor, scale: scale)
                 state.strokes[key] = built
                 return built
             }
         }
     }
 
-    private func makeStrokes(for polyline: MKPolyline, color: CGColor, scale: CGFloat) -> Strokes {
+    private func makeStrokes(
+        for polyline: MKPolyline,
+        color: CGColor,
+        border borderColor: CGColor?,
+        scale: CGFloat
+    ) -> Strokes {
         let line = MKPolylineRenderer(polyline: polyline)
         line.lineWidth = lineWidth * scale
         line.lineJoin = .round

@@ -39,14 +39,11 @@
 //  Each is outlined as every other line on this map is — a hike's own, the
 //  trail being drawn, a recording — in the black a hike's line wears until
 //  its owner picks a colour (``RouteStyle/defaultBorder``), so a shared trail
-//  over a green valley does not disappear into it. Over a map drawn dark the
-//  outline is white instead (``MapView/Coordinator/mapBorderColor(on:)``):
-//  black there is all but the page's own colour, and the lines looked
-//  unoutlined. Each is drawn again when the map turns over, another map
-//  chosen or the phone turning under Apple's, as *Offline Maps*' outlines
-//  are. Faded with the line: an opaque outline round a faded line would be
-//  the one part of it drawn at full strength. And not the hiker's own border
-//  colour, which belongs to their route for the reason its tint does.
+//  over a green valley does not disappear into it, and in white over a map
+//  drawn dark, as those are (`MapCoordinator+LineOutlines.swift`). Faded with
+//  the line: an opaque outline round a faded line would be the one part of
+//  it drawn at full strength. And not the hiker's own border colour, which
+//  belongs to their route for the reason its tint does.
 //
 //  The outline costs these lines their being thinner. A faded line is 5.8 pt
 //  across with it, against 5 for a hike's own line at its default width, so
@@ -89,21 +86,15 @@ import UIKit
 /// projects the second through the map to find out what a thumb landed on.
 /// Reading the points back out of an `MKPolyline` means a `getCoordinates`
 /// call into a buffer on every tap, for points this already had.
-///
-/// The renderer is made with the line rather than when MapKit first asks,
-/// so that the map turning over can reach the outline of a line already
-/// drawn — see ``MapView/Coordinator/restyleCommunityRouteBorders(on:)``.
 struct CommunityRouteDrawing {
     let line: CommunityRouteLine
     let polyline: MKPolyline
     let coordinates: [CLLocationCoordinate2D]
-    let renderer: BorderedPolylineRenderer
 
     init(line: CommunityRouteLine) {
         self.line = line
         coordinates = line.coordinates.map(\.clCoordinate)
         polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
-        renderer = BorderedPolylineRenderer(polyline: polyline)
     }
 }
 
@@ -136,16 +127,6 @@ extension MapView.Coordinator {
         // started with the lines because it is a point on one of them — see
         // `MapCommunityPreviewHighlight.swift`.
         trackCommunityPreviewHighlight(browser, on: mapView)
-        #if os(iOS)
-        // Both ways the map turns over: another map chosen, which moves its
-        // override, and the phone turning over under Apple's map, which it
-        // follows. See *Faded, and underneath* in the file header.
-        mapView.registerForTraitChanges(
-            [UITraitUserInterfaceStyle.self]
-        ) { [weak self] (map: MKMapView, _: UITraitCollection) in
-            self?.restyleCommunityRouteBorders(on: map)
-        }
-        #endif
     }
 
     private func trackCommunityRoutes(_ browser: CommunityBrowser, on mapView: MKMapView) {
@@ -250,7 +231,7 @@ extension MapView.Coordinator {
     func communityRouteRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard let drawing = communityRoutes.first(where: { $0.polyline === polyline })
         else { return nil }
-        let renderer = drawing.renderer
+        let renderer = BorderedPolylineRenderer(polyline: polyline)
         let previewed = drawing.line.isPreviewed
         // This listing's own colour, exactly as its marker and its row are.
         // Every shared line used to be the app's tint, which made a page of
@@ -269,32 +250,11 @@ extension MapView.Coordinator {
         renderer.strokeColor = previewed ? tint : tint.withAlphaComponent(Self.communityRouteAlpha)
         // Outlined in the colour that stands off this map, at the line's own
         // strength — see *Faded, and underneath* above.
-        renderer.borderColor = Self.communityRouteBorder(isPreviewed: previewed, on: mapView)
+        outlineByTheMap(renderer, on: mapView, alpha: previewed ? 1 : Self.communityRouteAlpha)
         renderer.lineWidth = previewed ? Self.previewedRouteWidth : Self.communityRouteWidth
         renderer.lineJoin = .round
         renderer.lineCap = .round
         return renderer
-    }
-
-    /// Draws every shared line's outline again in the colour the map now
-    /// calls for. A line MapKit has not asked to draw yet is styled when it
-    /// does; one whose outline already matches is left alone, so a change of
-    /// map that keeps the appearance redraws nothing.
-    func restyleCommunityRouteBorders(on mapView: MKMapView) {
-        for drawing in communityRoutes {
-            let border = Self.communityRouteBorder(isPreviewed: drawing.line.isPreviewed, on: mapView)
-            guard drawing.renderer.borderColor != border else { continue }
-            drawing.renderer.borderColor = border
-            drawing.renderer.setNeedsDisplay()
-        }
-    }
-
-    /// A shared line's outline: the one that stands off this map, faded with
-    /// the line unless it is the open preview's.
-    private static func communityRouteBorder(isPreviewed: Bool, on mapView: MKMapView) -> CGColor {
-        let border = mapBorderColor(on: mapView)
-        guard !isPreviewed else { return border }
-        return border.copy(alpha: communityRouteAlpha) ?? border
     }
 
     /// Moves the map to the open preview's route.

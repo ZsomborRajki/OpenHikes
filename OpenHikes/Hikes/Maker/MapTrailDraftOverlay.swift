@@ -593,8 +593,10 @@ extension MapView.Coordinator {
     func trailDraftRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard let snap = trailDraftLegStyles[ObjectIdentifier(polyline)] else { return nil }
         let renderer = BorderedPolylineRenderer(polyline: polyline)
-        // Outlined like a hike's own line — see `BorderedPolylineRenderer.swift`.
-        renderer.borderColor = Self.defaultBorderColor
+        // Outlined like a hike's own line — see `BorderedPolylineRenderer.swift` —
+        // in the colour that stands off this map
+        // (`MapCoordinator+LineOutlines.swift`).
+        outlineByTheMap(renderer, on: mapView)
         #if os(macOS)
         renderer.strokeColor = NSColor(Color.accentColor)
         #else

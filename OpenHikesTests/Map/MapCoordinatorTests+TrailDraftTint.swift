@@ -76,8 +76,8 @@ extension MapCoordinatorTests {
 
         #expect(renderer.strokeColor?.cgColor.components == expected)
         #expect(pin.layer.backgroundColor?.components == expected)
-        // Outlined like a hike's line, whatever the accent is.
-        #expect((renderer as? BorderedPolylineRenderer)?.borderColor == MapView.Coordinator.defaultBorderColor)
+        // Outlined like a hike's line, in the colour that stands off the map.
+        #expect((renderer as? BorderedPolylineRenderer)?.borderColor?.components == Self.mapOutline(on: style))
     }
 
     /// A stop picked in the search sheet is put down while that sheet is over
