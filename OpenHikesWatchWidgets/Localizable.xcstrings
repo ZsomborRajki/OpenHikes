@@ -88,6 +88,12 @@
             "value" : "Отменить"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avbryt"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -187,6 +193,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Готово"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klar"
           }
         },
         "tr" : {
@@ -290,6 +302,12 @@
             "value" : "Поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -385,6 +403,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "sv" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -491,6 +515,12 @@
             "value" : "Чтобы записать поход, приложению OpenHikes нужна ваша геопозиция."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes behöver din plats innan en vandring kan spelas in."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -590,6 +620,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Приостановить поход"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa vandringen"
           }
         },
         "tr" : {
@@ -692,6 +728,12 @@
             "value" : "На паузе"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausad"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -790,6 +832,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На паузе, %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausad, %@"
           }
         },
         "tr" : {
@@ -893,6 +941,12 @@
             "value" : "Приостанавливает запись похода с ее панели на экране блокировки."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar vandringen som spelas in, från dess panel på låsskärmen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -993,6 +1047,12 @@
             "value" : "Идет запись"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar in"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1091,6 +1151,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Идет запись, %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar in, %@"
           }
         },
         "tr" : {
@@ -1194,6 +1260,12 @@
             "value" : "Возобновить поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta vandringen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1293,6 +1365,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновляет приостановленный поход с его панели на экране блокировки."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återupptar den pausade vandringen, från dess panel på låsskärmen."
           }
         },
         "tr" : {
@@ -1396,6 +1474,12 @@
             "value" : "Показывает тропу на ваш выбор, выбранную в приложении тропу или поход, который сейчас записывается."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visar en led du väljer, din valda led eller en vandring som spelas in just nu."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1496,6 +1580,12 @@
             "value" : "Начните запись или посмотрите ту, что уже идет."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta en inspelning, eller se den som pågår."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1594,6 +1684,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Коснитесь, чтобы записать поход"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tryck för att spela in en vandring"
           }
         },
         "tr" : {
@@ -1697,6 +1793,12 @@
             "value" : "Начать или остановить запись похода"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå på/av inspelning av vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1796,6 +1898,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тропа"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Led"
           }
         },
         "tr" : {

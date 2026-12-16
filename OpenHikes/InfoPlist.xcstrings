@@ -100,6 +100,12 @@
             "value" : "Файл GPX"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX-fil"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -206,6 +212,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes использует камеру, чтобы вы могли фотографировать во время похода. Фото хранятся вместе с этим походом и привязываются к той точке тропы, которую вы выбрали."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes använder kameran så att du kan fotografera en vandring medan du är ute på den. Bilderna sparas med vandringen och fästs vid den punkt på leden som du hade valt."
           }
         },
         "tr" : {
@@ -316,6 +328,12 @@
             "value" : "OpenHikes подключается к приложению «Здоровье», чтобы сохранять завершенные походы как тренировки, с расстоянием и маршрутом, если вы включили «Сохранять походы в Здоровье». OpenHikes ничего не читает из приложения «Здоровье» на вашем iPhone."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes ansluter till Hälsa för att spara dina avslutade vandringar som träningspass, med distans och rutt, när du slår på Spara vandringar i Hälsa. OpenHikes läser ingenting från Hälsa på din iPhone."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -422,6 +440,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes сохраняет завершенные походы в приложении «Здоровье» как тренировки «Пеший туризм», с расстоянием и маршрутом, если вы включили «Сохранять походы в Здоровье». OpenHikes ничего не читает из приложения «Здоровье» на вашем iPhone."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes sparar dina avslutade vandringar i Hälsa som vandringspass, med distans och rutt, när du slår på Spara vandringar i Hälsa. OpenHikes läser ingenting från Hälsa på din iPhone."
           }
         },
         "tr" : {
@@ -532,6 +556,12 @@
             "value" : "OpenHikes использует доступ к геопозиции «Всегда», только если вы включили «Фоновое отслеживание тропы» в настройках приложения, чтобы виджет на экране «Домой» и Эфир активности показывали ваш прогресс на тропе, пока приложение закрыто."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes använder platsåtkomsten Alltid, bara när du slår på Ledspårning i bakgrunden i Inställningar, för att widgeten på hemskärmen och liveaktiviteten ska fortsätta visa dina framsteg längs leden medan appen inte är öppen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -638,6 +668,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes использует вашу геопозицию, чтобы показывать на карте, где вы находитесь, записывать походы, которые вы решили начать, а при включенных подсказках на перекрестках — подсказывать, куда идти на каждом перекрестке тропы, по которой вы идете."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes använder din plats för att visa var du är på kartan, spela in vandringar som du väljer att starta och, med korsningsvarningar på, säga vilket håll du ska gå i varje korsning på en led du följer."
           }
         },
         "tr" : {
@@ -748,6 +784,12 @@
             "value" : "OpenHikes использует датчики движения, чтобы уточнять записанную высоту, восстанавливать пройденную тропу там, где пропадал сигнал GPS, и ставить запись на паузу, когда вы останавливаетесь."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes använder rörelsesensorerna för att förbättra den inspelade höjden, härleda den vandrade leden genom luckor i GPS-signalen och pausa en inspelning när du stannar."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -854,6 +896,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Включите «Сохранять также в Фото», чтобы копия каждого фото из похода сохранялась в вашей медиатеке с датой и местом съемки."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå på ”Spara även i Bilder” för att behålla en kopia av varje vandringsbild i ditt bildbibliotek, märkt med när och var den togs."
           }
         },
         "tr" : {
@@ -964,6 +1012,12 @@
             "value" : "OpenHikes ищет в вашей медиатеке снимки, сделанные во время похода, чтобы привязать каждый к той точке тропы, где вы стояли. Читаются только фото, снятые во время этого похода."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes letar igenom ditt bildbibliotek efter bilder som du tog under en vandring, så att varje bild kan fästas vid den punkt på leden där du stod. Appen läser bara bilder som togs under den vandringen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1070,6 +1124,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чтобы записать тропу, по которой вы идете, приложению OpenHikes нужна ваша точная геопозиция."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes behöver din exakta plats för att spela in leden du vandrar."
           }
         },
         "tr" : {
