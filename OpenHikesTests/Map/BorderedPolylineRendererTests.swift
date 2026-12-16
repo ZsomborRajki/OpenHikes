@@ -10,8 +10,10 @@
 //
 
 import CoreGraphics
+import Dispatch
 import MapKit
 @testable import OpenHikes
+import os
 import Testing
 
 @Suite("Bordered polyline rendering")
@@ -19,6 +21,9 @@ struct BorderedPolylineRendererTests {
     private typealias Canvas = DirectionalPolylineRendererTests.Canvas
 
     private static let black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+    private static let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+    /// How many tiles are drawn at once while the outline changes.
+    private static let concurrentDraws = 64
 
     private static func renderer(
         on polyline: MKPolyline,
@@ -203,5 +208,105 @@ struct BorderedPolylineRendererTests {
         let borderedRows = Self.markedRows(in: bordered, column: 100)
         #expect(lineRows > 0)
         #expect((3...5).contains(borderedRows - lineRows), "\(lineRows) rows grew to \(borderedRows)")
+    }
+
+    // MARK: - An outline that changes
+
+    /// The pixels of the ring round the line down column `x`: inked in
+    /// `outlined` where `plain`, the same line with no outline, is not.
+    private static func ring(in outlined: Canvas, around plain: Canvas, column x: Int = 100) -> [[UInt8]] {
+        (0..<outlined.context.height)
+            .filter { outlined.isInked(x: x, row: $0) && !plain.isInked(x: x, row: $0) }
+            .map { outlined.pixel(x: x, row: $0) }
+    }
+
+    /// White at whatever strength the pixel has: the bitmap is
+    /// premultiplied, so a white pixel's colour is its alpha.
+    private static func isWhite(_ pixel: [UInt8]) -> Bool {
+        pixel.prefix(3).allSatisfy { Int($0) >= Int(pixel[3]) - 4 }
+    }
+
+    private static func isBlack(_ pixel: [UInt8]) -> Bool {
+        pixel.prefix(3).allSatisfy { $0 <= 4 }
+    }
+
+    /// The map turning over changes the outline of a line MapKit has already
+    /// drawn (`MapCoordinator+LineOutlines.swift`), and the copy of the line
+    /// the outline is drawn from is kept between draws.
+    @Test("a new outline colour reaches a line already drawn")
+    func aNewOutlineReachesALineAlreadyDrawn() throws {
+        let polyline = DirectionalPolylineRendererTests.line()
+        let renderer = Self.renderer(on: polyline, border: Self.black)
+        let plain = try Self.renderCentered(Self.renderer(on: polyline, border: nil), of: polyline)
+        let before = Self.ring(in: try Self.renderCentered(renderer, of: polyline), around: plain)
+        #expect(!before.isEmpty && before.allSatisfy(Self.isBlack), "precondition: \(before)")
+
+        renderer.borderColor = Self.white
+        let after = Self.ring(in: try Self.renderCentered(renderer, of: polyline), around: plain)
+        #expect(!after.isEmpty && after.allSatisfy(Self.isWhite), "\(after)")
+    }
+
+    /// The outline changes on the main thread while MapKit draws the line on
+    /// its tile threads. A draw that read the old colour must not leave its
+    /// copy of the line behind for the draws after the change, which would
+    /// keep the old outline on screen. Under the Thread Sanitizer this is
+    /// also where a colour read while it is written shows.
+    @Test("an outline changed while the line is drawn on other threads ends in its new colour")
+    func anOutlineChangedMidDrawEndsInItsNewColor() async throws {
+        let polyline = DirectionalPolylineRendererTests.line()
+        let tiles = TileThreads(renderer: Self.renderer(on: polyline, border: Self.black, alpha: 0.5), of: polyline)
+        let count = Self.concurrentDraws
+        let drawing = Task.detached { tiles.draw(count) }
+        // Turned over and back while those draws run, and white for the
+        // half of them still to come.
+        var turns = 0
+        while tiles.drawn < count / 2 {
+            tiles.renderer.borderColor = turns.isMultiple(of: 2) ? Self.white : Self.black
+            turns += 1
+            await Task.yield()
+        }
+        tiles.renderer.borderColor = Self.white
+        await drawing.value
+
+        let plain = try Self.renderCentered(Self.renderer(on: polyline, border: nil, alpha: 0.5), of: polyline)
+        let ring = Self.ring(in: try Self.renderCentered(tiles.renderer, of: polyline), around: plain)
+        #expect(!ring.isEmpty && ring.allSatisfy(Self.isWhite), "after \(turns) turns: \(ring)")
+    }
+
+    /// A renderer and its line, carried to the threads the test draws on as
+    /// MapKit carries its own to its tile threads: neither type says it is
+    /// `Sendable`, and how the renderer holds up there is what is tested.
+    nonisolated private final class TileThreads: @unchecked Sendable {
+        let renderer: BorderedPolylineRenderer
+        let polyline: MKPolyline
+        private let finished = OSAllocatedUnfairLock(initialState: 0)
+
+        init(renderer: BorderedPolylineRenderer, of polyline: MKPolyline) {
+            self.renderer = renderer
+            self.polyline = polyline
+        }
+
+        /// How many draws have finished.
+        var drawn: Int { finished.withLock { $0 } }
+
+        /// Draws the line `count` times, as many at once as the machine
+        /// allows, each into a tile of its own.
+        func draw(_ count: Int) {
+            let side = 256
+            DispatchQueue.concurrentPerform(iterations: count) { _ in
+                guard let context = CGContext(
+                    data: nil,
+                    width: side,
+                    height: side,
+                    bitsPerComponent: 8,
+                    bytesPerRow: side * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ) else { return }
+                context.translateBy(x: 0, y: CGFloat(side / 2))
+                renderer.draw(polyline.boundingMapRect, zoomScale: 1, in: context)
+                finished.withLock { $0 += 1 }
+            }
+        }
     }
 }
