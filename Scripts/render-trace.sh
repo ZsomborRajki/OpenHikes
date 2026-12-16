@@ -6,14 +6,14 @@
 # The render-isolation rules in AGENTS.md were each
 # measured once, by a harness that needed a signpost compiled into every body
 # it counted. That harness is gone, and a rule nobody can re-measure is a rule
-# that drifts. This measures the same thing without touching the app: the
-# *View Body* instrument records every body SwiftUI evaluates, with its view
-# type and duration, and *View Properties* records every `@State`,
-# `@Environment`, `@Binding` and other dynamic property that changed, with the
-# value it changed from and to. Both are Instruments' legacy SwiftUI
-# instruments, and they are used rather than the current *SwiftUI* instrument
-# because that one records nothing at all on a simulator — measured on Xcode
-# 27.0: "Trace file had no SwiftUI data".
+# that drifts. This measures the same thing without touching the app: SwiftUI
+# fires a tracepoint around every body it evaluates, naming the view type, and
+# a signpost for every `@State`, `@Environment`, `@Binding` and other dynamic
+# property that changes, with its new value. The instrument that records both
+# is our own, Scripts/lib/render-trace.instrpkg, because Instruments' went
+# with Xcode 27.3, and its current *SwiftUI* instrument is no stand-in: asked
+# to record a simulator there, it records the Mac's own apps and nothing of
+# the simulator's. Xcode 27.0's said "Trace file had no SwiftUI data".
 #
 # The recording spans every process, because XCUITest launches the app — once
 # per test, and a second time for the run's first test — and an attached
@@ -64,6 +64,9 @@ module_filter=()
 # Seconds to wait for Instruments to say it is recording. Its first start on a
 # machine loads the instruments' packages and has been seen taking ten.
 start_timeout=60
+# The instrument, by the title its package gives it.
+instrument_package="$repository_root/Scripts/lib/render-trace.instrpkg"
+instrument="OpenHikes Render Trace"
 
 usage() {
     cat <<'EOF'
@@ -268,10 +271,18 @@ mkdir -p "$output"
 # only by writing an empty trace.
 xcrun simctl bootstatus "$device_udid" -b >/dev/null
 
+# SwiftUI's signposts wait in the simulator's log until the recording stops,
+# and the log keeps a subsystem's in memory alone unless it is told otherwise.
+# Memory holds a minute or two of a UI run: a class of 17 tests came back with
+# causes for its last three and none for the rest. The setting is this
+# simulator's own, and goes back once Instruments has read the log.
+signpost_log=(xcrun simctl spawn "$device_udid" log config --subsystem com.apple.SwiftUI)
+
 xctrace_pid=""
 waiter_pid=""
 watcher_pid=""
 cpu_watcher_pid=""
+keeps_signposts=false
 stop_recording() {
     if [[ -n "$waiter_pid" ]]; then
         kill "$waiter_pid" 2>/dev/null || true
@@ -283,6 +294,10 @@ stop_recording() {
         kill -INT "$xctrace_pid" 2>/dev/null || true
         wait "$xctrace_pid" 2>/dev/null || true
         xctrace_pid=""
+    fi
+    if [[ "$keeps_signposts" == true ]]; then
+        "${signpost_log[@]}" --reset >/dev/null 2>&1 || true
+        keeps_signposts=false
     fi
     # They stop on their own once Instruments has, which is what they watch.
     if [[ -n "$watcher_pid" ]]; then
@@ -340,6 +355,22 @@ watch_machine_cpu() {
     done || true
 }
 
+# Built afresh each time, for the reason the report's tool is. What it says is
+# shown only when it fails: it prints an error about a bundle it cannot find
+# on every build that works, too.
+if ! xcrun instrumentbuilder -i "$instrument_package" -o "$output/render-trace.instrdst" \
+    > "$output/instrumentbuilder.log" 2>&1; then
+    cat "$output/instrumentbuilder.log" >&2
+    echo "The instrument could not be built from $instrument_package." >&2
+    exit 1
+fi
+
+keeps_signposts=true
+if ! "${signpost_log[@]}" --mode signpost-persisted:on; then
+    echo "The simulator's log could not be told to keep SwiftUI's signposts." >&2
+    exit 1
+fi
+
 # Started before Instruments so that it cannot miss the notice, which
 # Instruments posts once and does not repeat.
 notification="com.openhikes.render-trace.$$"
@@ -347,8 +378,8 @@ notifyutil -1 "$notification" >/dev/null &
 waiter_pid=$!
 
 xcrun xctrace record \
-    --instrument 'View Body (Legacy)' \
-    --instrument 'View Properties (Legacy)' \
+    --package "$output/render-trace.instrdst" \
+    --instrument "$instrument" \
     --device "$device_udid" \
     --all-processes \
     --no-prompt \

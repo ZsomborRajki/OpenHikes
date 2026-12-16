@@ -205,10 +205,9 @@ if [[ -n "${STUB_TRACE_DIR:-}" ]]; then
     fi
     case "$*" in
         "xctrace export"*"--toc"*) cat "$STUB_TRACE_DIR/toc.xml" ;;
-        "xctrace export"*"swiftui-body-interval"*) cat "$STUB_TRACE_DIR/bodies.xml" ;;
-        "xctrace export"*"swiftui-link-event"*) cat "$STUB_TRACE_DIR/properties.xml" ;;
-        "xctrace export"*"kdebug"*) cat "$STUB_TRACE_DIR/kdebug.xml" ;;
-        "xctrace export"*"os-signpost"*) cat "$STUB_TRACE_DIR/os-signpost.xml" ;;
+        "xctrace export"*'"kdebug"'*) cat "$STUB_TRACE_DIR/kdebug.xml" ;;
+        "xctrace export"*'"kdebug-strings"'*) cat "$STUB_TRACE_DIR/kdebug-strings.xml" ;;
+        "xctrace export"*'"os-signpost"'*) cat "$STUB_TRACE_DIR/os-signpost.xml" ;;
         "xcresulttool get test-results tests"*) cat "$STUB_TRACE_DIR/tests.json" ;;
         "xcresulttool get test-results activities"*) cat "$STUB_TRACE_DIR/activities.json" ;;
     esac
@@ -4540,8 +4539,8 @@ echo "Render trace"
 # the wrong tap, and a view's first value read as an update reports every
 # screen as rebuilt for a reason. So --report is run against tables written
 # here, in the shape `xctrace export` writes them — every value after its
-# first a `ref`, each word of a narrative its own element, and one generic
-# view name cut off mid-parameter the way Instruments cuts a long one.
+# first a `ref`, each part of a message its own element, and one generic
+# view name cut off mid-parameter the way a long one is.
 render_trace="$repository_root/Scripts/render-trace.sh"
 trace_fixture="$work/render-trace"
 mkdir -p "$trace_fixture/run/render.trace" "$trace_fixture/run/run.xcresult"
@@ -4553,27 +4552,98 @@ cat > "$trace_fixture/toc.xml" <<'XML'
 <trace-toc><run number="1"><info><summary><start-date>2026-10-08T20:33:02.817+02:00</start-date></summary></info></run></trace-toc>
 XML
 
-cat > "$trace_fixture/bodies.xml" <<'XML'
+# The bodies are pairs of tracepoints, so the fixture holds what could pair
+# them wrongly: a body of SwiftUI's inside the launch's first and begun at
+# the same instant, so that its time is a `ref`, an `END`'s second half,
+# another process's body across one of the app's, a tracepoint of another
+# code, and a body still open when the recording stopped. One names no
+# module, which is SwiftUI's way with some views of its own, and one names a
+# view the table of names lacks.
+cat > "$trace_fixture/kdebug.xml" <<'XML'
 <?xml version="1.0"?>
 <trace-query-result>
-<node xpath='//trace-toc[1]/run[1]/data[1]/table[8]'><schema name="swiftui-body-interval"><col><mnemonic>start</mnemonic><name>Start</name></col><col><mnemonic>duration</mnemonic><name>Duration</name></col><col><mnemonic>view-type</mnemonic><name>View Type</name></col><col><mnemonic>view-module</mnemonic><name>Module</name></col><col><mnemonic>severity</mnemonic><name>Classification</name></col></schema><row><start-time id="1" fmt="00:01.500.000">1500000000</start-time><duration id="2" fmt="1.00 ms">1000000</duration><string id="3" fmt="OpenHikesView">OpenHikesView</string><string id="4" fmt="OpenHikes.debug.dylib">OpenHikes.debug.dylib</string><event-concept id="5" fmt="Low">Low</event-concept></row>
-<row><start-time id="6" fmt="00:01.600.000">1600000000</start-time><duration ref="2"/><string id="7" fmt="MapScreenAlerts">MapScreenAlerts</string><string ref="4"/><event-concept ref="5"/></row>
-<row><start-time id="8" fmt="00:01.700.000">1700000000</start-time><duration ref="2"/><string id="9" fmt="GlassStack&lt;HStack&lt;TupleContent&lt;Pack{Image, Text">GlassStack&lt;HStack&lt;TupleContent&lt;Pack{Image, Text</string><string ref="4"/><event-concept ref="5"/></row>
-<row><start-time id="10" fmt="00:01.800.000">1800000000</start-time><duration ref="2"/><string id="11" fmt="MainMenuItemHost.RootView">MainMenuItemHost.RootView</string><string id="12" fmt="SwiftUI">SwiftUI</string><event-concept ref="5"/></row>
-<row><start-time id="13" fmt="00:03.500.000">3500000000</start-time><duration ref="2"/><string ref="7"/><string ref="4"/><event-concept ref="5"/></row>
-<row><start-time id="14" fmt="00:03.600.000">3600000000</start-time><duration ref="2"/><string ref="7"/><string ref="4"/><event-concept ref="5"/></row>
-<row><start-time id="15" fmt="00:03.700.000">3700000000</start-time><duration ref="2"/><string ref="7"/><string ref="4"/><event-concept ref="5"/></row>
-<row><start-time id="16" fmt="00:03.800.000">3800000000</start-time><duration ref="2"/><string ref="3"/><string ref="4"/><event-concept ref="5"/></row>
+<node xpath='//trace-toc[1]/run[1]/data[1]/table[5]'><schema name="kdebug"><col><mnemonic>time</mnemonic><name>Timestamp</name></col><col><mnemonic>thread</mnemonic><name>Thread</name></col><col><mnemonic>thread-state</mnemonic><name>Thread State</name></col><col><mnemonic>class</mnemonic><name>Class</name></col><col><mnemonic>subclass</mnemonic><name>Subclass</name></col><col><mnemonic>code</mnemonic><name>Code</name></col><col><mnemonic>function</mnemonic><name>Qualifier</name></col><col><mnemonic>arg1</mnemonic><name>Argument 1</name></col><col><mnemonic>arg2</mnemonic><name>Argument 2</name></col><col><mnemonic>arg3</mnemonic><name>Argument 3</name></col></schema><row><event-time id="1" fmt="00:01.500.000">1500000000</event-time><thread id="2" fmt="Main Thread (0x1) (OpenHikes, pid: 4242)"><tid id="3" fmt="0x1">1</tid><process id="4" fmt="OpenHikes (4242)"><pid id="5" fmt="4242">4242</pid></process></thread><sentinel/><kdebug-class id="6" fmt="MISC (0x14)">20</kdebug-class><kdebug-subclass id="7" fmt="0x11">17</kdebug-subclass><kdebug-code id="8" fmt="0x5">5</kdebug-code><kdebug-func id="9" fmt="START">1</kdebug-func><kdebug-arg id="10" fmt="0xeeeeb0b5b2b2eeee">17216892719917625070</kdebug-arg><kdebug-arg id="11" fmt="0x70ac000000000101">8118864228242161921</kdebug-arg><kdebug-arg id="12" fmt="0x70ac000000000100">8118864228242161920</kdebug-arg></row>
+<row><event-time ref="1"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="13" fmt="0x70ac000000000104">8118864228242161924</kdebug-arg><kdebug-arg id="14" fmt="0x70ac000000000105">8118864228242161925</kdebug-arg></row>
+<row><event-time id="15" fmt="00:01.500.500">1500500000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func id="16" fmt="END">2</kdebug-func><kdebug-arg ref="10"/><kdebug-arg id="17" fmt="0x6a0">1696</kdebug-arg><kdebug-arg id="18" fmt="0x1">1</kdebug-arg></row>
+<row><event-time ref="15"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg id="19" fmt="0xea89ce2">245931234</kdebug-arg><kdebug-arg id="20" fmt="0x0">0</kdebug-arg><kdebug-arg ref="20"/></row>
+<row><event-time id="21" fmt="00:01.501.000">1501000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="21"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="22" fmt="00:01.600.000">1600000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="23" fmt="0x70ac000000000102">8118864228242161922</kdebug-arg><kdebug-arg ref="12"/></row>
+<row><event-time id="24" fmt="00:01.600.300">1600300000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code id="25" fmt="0x9">9</kdebug-code><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="26" fmt="00:01.600.400">1600400000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="25"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="27" fmt="00:01.601.000">1601000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="27"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="28" fmt="00:01.700.000">1700000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="29" fmt="0x70ac000000000103">8118864228242161923</kdebug-arg><kdebug-arg ref="12"/></row>
+<row><event-time id="30" fmt="00:01.701.000">1701000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="30"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="31" fmt="00:01.750.000">1750000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="32" fmt="0x70ac000000000106">8118864228242161926</kdebug-arg><kdebug-arg ref="20"/></row>
+<row><event-time id="33" fmt="00:01.751.000">1751000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="33"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="34" fmt="00:01.800.000">1800000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="35" fmt="0x70ac000000000199">8118864228242162073</kdebug-arg><kdebug-arg ref="12"/></row>
+<row><event-time id="36" fmt="00:01.801.000">1801000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="36"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="37" fmt="00:03.500.000">3500000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="23"/><kdebug-arg ref="12"/></row>
+<row><event-time id="38" fmt="00:03.501.000">3501000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="38"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="39" fmt="00:03.600.000">3600000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="23"/><kdebug-arg ref="12"/></row>
+<row><event-time id="40" fmt="00:03.600.500">3600500000</event-time><thread id="41" fmt="Main Thread (0x9) (OpenHikes, pid: 5151)"><tid id="42" fmt="0x9">9</tid><process id="43" fmt="OpenHikes (5151)"><pid id="44" fmt="5151">5151</pid></process></thread><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="23"/><kdebug-arg ref="12"/></row>
+<row><event-time id="45" fmt="00:03.601.000">3601000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="45"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="46" fmt="00:03.601.500">3601500000</event-time><thread ref="41"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="46"/><thread ref="41"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="47" fmt="00:03.800.000">3800000000</event-time><thread id="48" fmt="Main Thread (0x7)"><tid id="49" fmt="0x7">7</tid></thread><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="11"/><kdebug-arg ref="12"/></row>
+<row><event-time id="50" fmt="00:03.801.000">3801000000</event-time><thread ref="48"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="50"/><thread ref="48"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="51" fmt="00:03.900.000">3900000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="23"/><kdebug-arg ref="12"/></row>
 </node></trace-query-result>
 XML
 
-cat > "$trace_fixture/properties.xml" <<'XML'
+# Each name is given just before it is used and taken away just after.
+cat > "$trace_fixture/kdebug-strings.xml" <<'XML'
 <?xml version="1.0"?>
 <trace-query-result>
-<node xpath='//trace-toc[1]/run[1]/data[1]/table[2]'><schema name="swiftui-link-event"><col><mnemonic>time</mnemonic><name>Time</name></col><col><mnemonic>link-type</mnemonic><name>Property Type</name></col><col><mnemonic>view-type</mnemonic><name>View Type</name></col><col><mnemonic>view-module</mnemonic><name>Module</name></col><col><mnemonic>value</mnemonic><name>Value</name></col><col><mnemonic>event</mnemonic><name>Event</name></col><col><mnemonic>narrative</mnemonic><name>Transition</name></col></schema><row><event-time id="1" fmt="00:01.400.000">1400000000</event-time><string id="2" fmt="State&lt;Bool&gt;">State&lt;Bool&gt;</string><string id="3" fmt="OpenHikesView">OpenHikesView</string><string id="4" fmt="OpenHikes.debug.dylib">OpenHikes.debug.dylib</string><string id="5" fmt="false">false</string><string id="6" fmt="Update">Update</string><narrative id="7" fmt="State&lt;Bool&gt; in OpenHikesView updated from &lt;initialState&gt; to false"><string ref="2"/><narrative-text id="8" fmt=" in "> in </narrative-text><string ref="3"/><narrative-text id="9" fmt=" updated from "> updated from </narrative-text><string id="10" fmt="&lt;initialState&gt;">&lt;initialState&gt;</string><narrative-text id="11" fmt=" to "> to </narrative-text><string ref="5"/></narrative></row>
-<row><event-time id="12" fmt="00:03.450.000">3450000000</event-time><string id="13" fmt="Binding&lt;Bool&gt;">Binding&lt;Bool&gt;</string><string id="14" fmt="MapScreenAlerts">MapScreenAlerts</string><string ref="4"/><string ref="5"/><string ref="6"/><narrative id="15" fmt="Binding&lt;Bool&gt; in MapScreenAlerts updated from false to false"><string ref="13"/><narrative-text ref="8"/><string ref="14"/><narrative-text ref="9"/><string ref="5"/><narrative-text ref="11"/><string ref="5"/></narrative></row>
-<row><event-time id="16" fmt="00:03.550.000">3550000000</event-time><string ref="13"/><string ref="14"/><string ref="4"/><string ref="5"/><string ref="6"/><narrative ref="15"/></row>
-<row><event-time id="17" fmt="00:03.750.000">3750000000</event-time><string id="18" fmt="State&lt;Optional&lt;Hike&gt;&gt;">State&lt;Optional&lt;Hike&gt;&gt;</string><string ref="3"/><string ref="4"/><string id="19" fmt="Optional(OpenHikesData.Hike)">Optional(OpenHikesData.Hike)</string><string ref="6"/><narrative id="20" fmt="State&lt;Optional&lt;Hike&gt;&gt; in OpenHikesView updated from nil to Optional(OpenHikesData.Hike)"><string ref="18"/><narrative-text ref="8"/><string ref="3"/><narrative-text ref="9"/><string id="21" fmt="nil">nil</string><narrative-text ref="11"/><string ref="19"/></narrative></row>
+<node xpath='//trace-toc[1]/run[1]/data[1]/table[2]'><schema name="kdebug-strings"><col><mnemonic>time</mnemonic><name>Timestamp</name></col><col><mnemonic>raw-string</mnemonic><name>Raw String</name></col><col><mnemonic>raw-string-id</mnemonic><name>Raw String ID</name></col></schema><row><event-time id="1" fmt="00:01.499.000">1499000000</event-time><raw-string id="2" fmt="OpenHikes.debug.dylib">OpenHikes.debug.dylib</raw-string><kdebug-string id="3" fmt="0x70ac000000000100">8118864228242161920</kdebug-string></row>
+<row><event-time id="4" fmt="00:01.499.000">1499000500</event-time><raw-string id="5" fmt=""></raw-string><kdebug-string ref="3"/></row>
+<row><event-time id="6" fmt="00:01.499.001">1499001000</event-time><raw-string id="7" fmt="OpenHikesView">OpenHikesView</raw-string><kdebug-string id="8" fmt="0x70ac000000000101">8118864228242161921</kdebug-string></row>
+<row><event-time id="9" fmt="00:01.499.001">1499001500</event-time><raw-string ref="5"/><kdebug-string ref="8"/></row>
+<row><event-time id="10" fmt="00:01.499.002">1499002000</event-time><raw-string id="11" fmt="MapScreenAlerts">MapScreenAlerts</raw-string><kdebug-string id="12" fmt="0x70ac000000000102">8118864228242161922</kdebug-string></row>
+<row><event-time id="13" fmt="00:01.499.002">1499002500</event-time><raw-string ref="5"/><kdebug-string ref="12"/></row>
+<row><event-time id="14" fmt="00:01.499.003">1499003000</event-time><raw-string id="15" fmt="GlassStack&lt;HStack&lt;TupleContent&lt;Pack{Image, Text">GlassStack&lt;HStack&lt;TupleContent&lt;Pack{Image, Text</raw-string><kdebug-string id="16" fmt="0x70ac000000000103">8118864228242161923</kdebug-string></row>
+<row><event-time id="17" fmt="00:01.499.003">1499003500</event-time><raw-string ref="5"/><kdebug-string ref="16"/></row>
+<row><event-time id="18" fmt="00:01.499.004">1499004000</event-time><raw-string id="19" fmt="MainMenuItemHost.RootView">MainMenuItemHost.RootView</raw-string><kdebug-string id="20" fmt="0x70ac000000000104">8118864228242161924</kdebug-string></row>
+<row><event-time id="21" fmt="00:01.499.004">1499004500</event-time><raw-string ref="5"/><kdebug-string ref="20"/></row>
+<row><event-time id="22" fmt="00:01.499.005">1499005000</event-time><raw-string id="23" fmt="SwiftUI">SwiftUI</raw-string><kdebug-string id="24" fmt="0x70ac000000000105">8118864228242161925</kdebug-string></row>
+<row><event-time id="25" fmt="00:01.499.005">1499005500</event-time><raw-string ref="5"/><kdebug-string ref="24"/></row>
+<row><event-time id="26" fmt="00:01.499.006">1499006000</event-time><raw-string id="27" fmt="Color">Color</raw-string><kdebug-string id="28" fmt="0x70ac000000000106">8118864228242161926</kdebug-string></row>
+<row><event-time id="29" fmt="00:01.499.006">1499006500</event-time><raw-string ref="5"/><kdebug-string ref="28"/></row>
+</node></trace-query-result>
+XML
+
+# An update names its property by address, so the fixture holds what could
+# give one the wrong view or the wrong value before it: an address nothing was
+# attached at, the same address in two processes, and one let go and attached
+# again elsewhere, whose next value is a first one. The last message is in no
+# form the report knows.
+cat > "$trace_fixture/os-signpost.xml" <<'XML'
+<?xml version="1.0"?>
+<trace-query-result>
+<node xpath='//trace-toc[1]/run[1]/data[1]/table[1]'><schema name="os-signpost"><col><mnemonic>time</mnemonic><name>Timestamp</name></col><col><mnemonic>thread</mnemonic><name>Thread</name></col><col><mnemonic>process</mnemonic><name>Process</name></col><col><mnemonic>event-type</mnemonic><name>Event Type</name></col><col><mnemonic>name</mnemonic><name>Name</name></col><col><mnemonic>message</mnemonic><name>Message</name></col></schema><row><event-time id="1" fmt="00:01.200.000">1200000000</event-time><thread id="2" fmt="Main Thread (0x1) (OpenHikes, pid: 4242)"><tid id="3" fmt="0x1">1</tid><process id="4" fmt="OpenHikes (4242)"><pid id="5" fmt="4242">4242</pid></process></thread><process ref="4"/><event-type id="6" fmt="Event">Event</event-type><signpost-name id="7" fmt="LinkUpdate">LinkUpdate</signpost-name><os-log-metadata id="8" fmt="Updated: Environment&lt;ScenePhase&gt; [ 0x50 ] - inactive"><narrative-text id="9" fmt="Updated: ">Updated: </narrative-text><string id="10" fmt="Environment&lt;ScenePhase&gt; [ 0x50 ] - inactive">Environment&lt;ScenePhase&gt; [ 0x50 ] - inactive</string></os-log-metadata></row>
+<row><event-time id="11" fmt="00:01.300.000">1300000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name id="12" fmt="LinkCreate">LinkCreate</signpost-name><os-log-metadata id="13" fmt="Attached: State&lt;Bool&gt; [ 0x100 ] to OpenHikesView (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)"><narrative-text id="14" fmt="Attached: ">Attached: </narrative-text><string id="15" fmt="State&lt;Bool&gt; [ 0x100 ] to OpenHikesView (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)">State&lt;Bool&gt; [ 0x100 ] to OpenHikesView (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)</string></os-log-metadata></row>
+<row><event-time id="16" fmt="00:01.310.000">1310000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="12"/><os-log-metadata id="17" fmt="Attached: Binding&lt;Bool&gt; [ 0x200 ] to MapScreenAlerts (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)"><narrative-text ref="14"/><string id="18" fmt="Binding&lt;Bool&gt; [ 0x200 ] to MapScreenAlerts (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)">Binding&lt;Bool&gt; [ 0x200 ] to MapScreenAlerts (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)</string></os-log-metadata></row>
+<row><event-time id="19" fmt="00:01.320.000">1320000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="12"/><os-log-metadata id="20" fmt="Attached: State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] to OpenHikesView (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)"><narrative-text ref="14"/><string id="21" fmt="State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] to OpenHikesView (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)">State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] to OpenHikesView (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)</string></os-log-metadata></row>
+<row><event-time id="22" fmt="00:01.330.000">1330000000</event-time><thread id="23" fmt="Main Thread (0x9) (OpenHikes, pid: 5151)"><tid id="24" fmt="0x9">9</tid><process id="25" fmt="OpenHikes (5151)"><pid id="26" fmt="5151">5151</pid></process></thread><process ref="25"/><event-type ref="6"/><signpost-name ref="12"/><os-log-metadata ref="17"/></row>
+<row><event-time id="27" fmt="00:01.400.000">1400000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata id="28" fmt="Updated: State&lt;Bool&gt; [ 0x100 ] - false"><narrative-text ref="9"/><string id="29" fmt="State&lt;Bool&gt; [ 0x100 ] - false">State&lt;Bool&gt; [ 0x100 ] - false</string></os-log-metadata></row>
+<row><event-time id="30" fmt="00:01.410.000">1410000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata id="31" fmt="Updated: Binding&lt;Bool&gt; [ 0x200 ] - false"><narrative-text ref="9"/><string id="32" fmt="Binding&lt;Bool&gt; [ 0x200 ] - false">Binding&lt;Bool&gt; [ 0x200 ] - false</string></os-log-metadata></row>
+<row><event-time id="33" fmt="00:01.420.000">1420000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata id="34" fmt="Updated: State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] - nil"><narrative-text ref="9"/><string id="35" fmt="State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] - nil">State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] - nil</string></os-log-metadata></row>
+<row><event-time id="36" fmt="00:01.430.000">1430000000</event-time><thread ref="23"/><process ref="25"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata ref="31"/></row>
+<row><event-time id="37" fmt="00:01.440.000">1440000000</event-time><thread ref="2"/><process ref="4"/><event-type id="38" fmt="Begin">Begin</event-type><signpost-name id="39" fmt="PlatformViewUpdate">PlatformViewUpdate</signpost-name><os-log-metadata id="40" fmt="PlatformUpdate: (0x6) PlatformViewRepresentableAdaptor&lt;MapView&gt; [ 0x100 ]"><narrative-text id="41" fmt="PlatformUpdate: ">PlatformUpdate: </narrative-text><string id="42" fmt="(0x6) PlatformViewRepresentableAdaptor&lt;MapView&gt; [ 0x100 ]">(0x6) PlatformViewRepresentableAdaptor&lt;MapView&gt; [ 0x100 ]</string></os-log-metadata></row>
+<row><event-time id="43" fmt="00:03.450.000">3450000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata ref="31"/></row>
+<row><event-time id="44" fmt="00:03.550.000">3550000000</event-time><thread ref="23"/><process ref="25"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata ref="31"/></row>
+<row><event-time id="45" fmt="00:03.560.000">3560000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name id="46" fmt="LinkDestroy">LinkDestroy</signpost-name><os-log-metadata id="47" fmt="Detached: [ 0x100 ]"><narrative-text id="48" fmt="Detached: ">Detached: </narrative-text><string id="49" fmt="[ 0x100 ]">[ 0x100 ]</string></os-log-metadata></row>
+<row><event-time id="50" fmt="00:03.570.000">3570000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="12"/><os-log-metadata id="51" fmt="Attached: State&lt;Bool&gt; [ 0x100 ] to MapScreenAlerts (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)"><narrative-text ref="14"/><string id="52" fmt="State&lt;Bool&gt; [ 0x100 ] to MapScreenAlerts (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)">State&lt;Bool&gt; [ 0x100 ] to MapScreenAlerts (in OpenHikes.debug.dylib) at offset +16 [10 513] (0x6)</string></os-log-metadata></row>
+<row><event-time id="53" fmt="00:03.580.000">3580000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata id="54" fmt="Updated: State&lt;Bool&gt; [ 0x100 ] - true"><narrative-text ref="9"/><string id="55" fmt="State&lt;Bool&gt; [ 0x100 ] - true">State&lt;Bool&gt; [ 0x100 ] - true</string></os-log-metadata></row>
+<row><event-time id="56" fmt="00:03.750.000">3750000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata id="57" fmt="Updated: State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] - Optional(OpenHikesData.Hike)"><narrative-text ref="9"/><string id="58" fmt="State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] - Optional(OpenHikesData.Hike)">State&lt;Optional&lt;Hike&gt;&gt; [ 0x300 ] - Optional(OpenHikesData.Hike)</string></os-log-metadata></row>
+<row><event-time id="59" fmt="00:03.850.000">3850000000</event-time><thread ref="2"/><process ref="4"/><event-type ref="6"/><signpost-name ref="7"/><os-log-metadata id="60" fmt="Changed: State&lt;Bool&gt; at 0x100"><narrative-text id="61" fmt="Changed: ">Changed: </narrative-text><string id="62" fmt="State&lt;Bool&gt; at 0x100">State&lt;Bool&gt; at 0x100</string></os-log-metadata></row>
 </node></trace-query-result>
 XML
 
@@ -4598,6 +4668,10 @@ if expect_status 0 \
     && expect_contains "$report" '| 3 | MapScreenAlerts | OpenHikesUITests/testOne() | 2. Tap "Done" Button | Binding<Bool> (prints unchanged) ×2, unexplained ×1 |' "the hot spots" \
     && expect_contains "$report" "| OpenHikesView | 2 | 2.0 | State<Optional<Hike>> ×1, unexplained ×1 |" "the per-view table" \
     && expect_contains "$report" "| GlassStack<…> | 1 |" "the per-view table" \
+    && expect_contains "$report" "1 body evaluation(s) named a view or a module the recording does not know and were left out." "the report" \
+    && expect_contains "$report" "1 of SwiftUI's property signposts could not be read and were left out." "the report" \
+    && expect_absent "$report" "could not be placed" "the report" \
+    && expect_absent "$report" "left no property signposts" "the report" \
     && expect_absent "$report" "MainMenuItemHost" "the report" \
     && expect_absent "$report" "State<Bool>" "the report" \
     && expect_absent "$report" "busy on average" "the report" \
@@ -4641,35 +4715,12 @@ if expect_status 0 \
     pass
 fi
 
-# Instruments collects SwiftUI's tracepoints from every simulator on the
-# machine, so the third alert body in the tap — fired by process 5151, which
-# is not one of the app's on the recorded simulator — is another session's and
-# must not be counted, and neither is the second binding update before it,
-# which the same process sent. The join is the instant, from a different table
-# for each: a body starts exactly when a `kdebug` tracepoint fires, and a
-# property update exactly when one of SwiftUI's signposts does, and both name
-# their thread's process. The last update is in neither, and is kept and
-# counted rather than guessed at.
-cat > "$trace_fixture/kdebug.xml" <<'XML'
-<?xml version="1.0"?>
-<trace-query-result>
-<node xpath='//trace-toc[1]/run[1]/data[1]/table[1]'><schema name="kdebug"><col><mnemonic>time</mnemonic><name>Timestamp</name></col><col><mnemonic>thread</mnemonic><name>Thread</name></col></schema><row><event-time id="1" fmt="00:01.500.000">1500000000</event-time><thread id="2" fmt="Main Thread (0x1) (OpenHikes, pid: 4242)"><tid id="3" fmt="0x1">1</tid><process id="4" fmt="OpenHikes (4242)"><pid id="5" fmt="4242">4242</pid></process></thread></row>
-<row><event-time id="6" fmt="00:01.600.000">1600000000</event-time><thread ref="2"/></row>
-<row><event-time id="7" fmt="00:01.700.000">1700000000</event-time><thread ref="2"/></row>
-<row><event-time id="8" fmt="00:03.500.000">3500000000</event-time><thread ref="2"/></row>
-<row><event-time id="9" fmt="00:03.600.000">3600000000</event-time><thread ref="2"/></row>
-<row><event-time id="10" fmt="00:03.700.000">3700000000</event-time><thread id="11" fmt="Main Thread (0x9) (OpenHikes, pid: 5151)"><tid id="12" fmt="0x9">9</tid><process id="13" fmt="OpenHikes (5151)"><pid id="14" fmt="5151">5151</pid></process></thread></row>
-<row><event-time id="15" fmt="00:03.800.000">3800000000</event-time><thread ref="2"/></row>
-</node></trace-query-result>
-XML
-cat > "$trace_fixture/os-signpost.xml" <<'XML'
-<?xml version="1.0"?>
-<trace-query-result>
-<node xpath='//trace-toc[1]/run[1]/data[1]/table[6]'><schema name="os-signpost"><col><mnemonic>time</mnemonic><name>Time</name></col><col><mnemonic>thread</mnemonic><name>Thread</name></col><col><mnemonic>process</mnemonic><name>Process</name></col><col><mnemonic>name</mnemonic><name>Name</name></col></schema><row><event-time id="1" fmt="00:01.400.000">1400000000</event-time><thread id="2" fmt="Main Thread (0x1) (OpenHikes, pid: 4242)"><tid id="3" fmt="0x1">1</tid><process id="4" fmt="OpenHikes (4242)"><pid id="5" fmt="4242">4242</pid></process></thread><process ref="4"/><signpost-name id="6" fmt="LinkUpdate">LinkUpdate</signpost-name></row>
-<row><event-time id="7" fmt="00:03.450.000">3450000000</event-time><thread ref="2"/><process ref="4"/><signpost-name ref="6"/></row>
-<row><event-time id="8" fmt="00:03.550.000">3550000000</event-time><thread id="9" fmt="Main Thread (0x9) (OpenHikes, pid: 5151)"><tid id="10" fmt="0x9">9</tid><process id="11" fmt="OpenHikes (5151)"><pid id="12" fmt="5151">5151</pid></process></thread><process ref="11"/><signpost-name ref="6"/></row>
-</node></trace-query-result>
-XML
+# SwiftUI's events are collected from every simulator on the machine, so the
+# third alert body in the tap — process 5151's, which is not one of the app's
+# on the recorded simulator — is another session's and must not be counted,
+# and neither is the second binding update before it, which the same process
+# sent. The tap's last body is on a thread that names no process, and is kept
+# and counted rather than guessed at.
 filtered_run="$trace_fixture/filtered"
 mkdir -p "$filtered_run/render.trace" "$filtered_run/run.xcresult"
 printf '4242\n' > "$filtered_run/processes.txt"
@@ -4683,6 +4734,40 @@ if expect_status 0 \
     && expect_contains "$report" "| MapScreenAlerts | 3 | 3.0 | Binding<Bool> (prints unchanged) ×1, unexplained ×2 |" "the per-view table" \
     && expect_contains "$report" "| OpenHikesView | 2 | 2.0 | State<Optional<Hike>> ×1, unexplained ×1 |" "the per-view table" \
     && expect_absent "$report" "| 3 | MapScreenAlerts |" "the hot spots"; then
+    pass
+fi
+
+# Signposts are lost sooner than tracepoints are, and a launch without them
+# reads as one whose every body ran for no reason, so the report says so.
+silent_fixture="$work/render-trace-silent"
+mkdir -p "$silent_fixture/run/render.trace" "$silent_fixture/run/run.xcresult"
+cp "$trace_fixture"/*.xml "$trace_fixture"/*.json "$silent_fixture/"
+sed -e '/^<row>/d' -e 's:</schema>.*:</schema>:' "$trace_fixture/os-signpost.xml" > "$silent_fixture/os-signpost.xml"
+STUB_TRACE_DIR="$silent_fixture" \
+    run_script "render-trace says which launches lost their property signposts" \
+        "$render_trace" --report "$silent_fixture/run"
+if expect_status 0 \
+    && expect_contains "$(cat "$silent_fixture/run/report.md" 2>/dev/null || true)" \
+        "**2 of the app's 2 launches left no property signposts**" "the report"; then
+    pass
+fi
+
+# A report of no bodies would read as an app that never redraws, so a
+# recording with none of the app's is an error instead.
+none_run="$trace_fixture/none"
+mkdir -p "$none_run/render.trace" "$none_run/run.xcresult"
+printf '9999\n' > "$none_run/processes.txt"
+sed 's/Main Thread (0x7)/Main Thread (0x7) (OpenHikes, pid: 5151)/' "$trace_fixture/kdebug.xml" > "$work/kdebug-placed.xml"
+none_fixture="$work/render-trace-none"
+mkdir -p "$none_fixture"
+cp "$trace_fixture"/*.xml "$trace_fixture"/*.json "$none_fixture/"
+mv "$work/kdebug-placed.xml" "$none_fixture/kdebug.xml"
+STUB_TRACE_DIR="$none_fixture" \
+    run_script "render-trace fails on a recording with none of the app's bodies" \
+        "$render_trace" --report "$none_run"
+if expect_status 1 \
+    && expect_contains "$output" "the recording holds 9 SwiftUI bodies and none of them is the app's" "the error" \
+    && expect_absent "$output" "Report:" "the output"; then
     pass
 fi
 
@@ -4731,7 +4816,7 @@ fi
 retried_fixture="$work/render-trace-retried"
 retried_run="$retried_fixture/run"
 mkdir -p "$retried_run/render.trace" "$retried_run/run.xcresult"
-cp "$trace_fixture/toc.xml" "$trace_fixture/bodies.xml" "$trace_fixture/properties.xml" "$retried_fixture/"
+cp "$trace_fixture"/*.xml "$retried_fixture/"
 cat > "$retried_fixture/tests.json" <<'JSON'
 {"testNodes":[{"children":[{"children":[{"children":[{"name":"testOne()","nodeIdentifier":"OpenHikesUITests/testOne()","nodeType":"Test Case","result":"Passed","durationInSeconds":3.25,"children":[{"name":"First Run","nodeIdentifier":"1","nodeType":"Repetition","result":"Failed","durationInSeconds":4.5},{"name":"Retry 1","nodeIdentifier":"2","nodeType":"Repetition","result":"Passed","durationInSeconds":2.0}]}],"name":"OpenHikesUITests","nodeType":"Test Suite","result":"Passed"}],"name":"OpenHikesUITests","nodeType":"UI test bundle","result":"Passed"}],"name":"OpenHikes","nodeType":"Test Plan","result":"Passed"}]}
 JSON
@@ -4765,8 +4850,9 @@ STUB_TRACE_DIR="$trace_fixture" \
         "$render_trace" --report "$trace_run" --all-modules
 report="$(cat "$trace_run/report.md" 2>/dev/null || true)"
 if expect_status 0 \
-    && expect_contains "$report" "8 bodies of every view" "the report" \
-    && expect_contains "$report" "| MainMenuItemHost.RootView | 1 |" "the per-view table"; then
+    && expect_contains "$report" "9 bodies of every view" "the report" \
+    && expect_contains "$report" "| MainMenuItemHost.RootView | 1 | 0.5 |" "the per-view table" \
+    && expect_contains "$report" "| Color | 1 |" "the per-view table"; then
     pass
 fi
 
@@ -4776,20 +4862,30 @@ fi
 # written its report failed. Four thousand views, one body each, all at launch.
 wide_fixture="$work/render-trace-wide"
 mkdir -p "$wide_fixture/run/render.trace" "$wide_fixture/run/run.xcresult"
-cp "$trace_fixture/toc.xml" "$trace_fixture/properties.xml" \
+cp "$trace_fixture/toc.xml" "$trace_fixture/os-signpost.xml" \
     "$trace_fixture/tests.json" "$trace_fixture/activities.json" "$wide_fixture/"
 {
-    # The declaration, the root and the first row, which names the duration,
-    # the module and the classification every row after it refers to.
-    sed -n '1,3p' "$trace_fixture/bodies.xml"
+    # The declaration, the root and the first three tracepoints, which name
+    # the thread, the two qualifiers, the signpost and the module that every
+    # one after them refers to.
+    sed -n '1,5p' "$trace_fixture/kdebug.xml"
     for (( view = 1; view <= 4000; view++ )); do
-        printf '<row><start-time id="%d" fmt="00:01.600.000">%d</start-time><duration ref="2"/>' \
-            $(( view * 2 + 100 )) $(( 1600000000 + view * 1000 ))
-        printf '<string id="%d" fmt="WideView%04d">WideView%04d</string><string ref="4"/><event-concept ref="5"/></row>\n' \
-            $(( view * 2 + 101 )) "$view" "$view"
+        printf '<row><event-time id="%d" fmt="00:01.600.000">%d</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="%d" fmt="0x%x">%d</kdebug-arg><kdebug-arg ref="12"/></row>\n' \
+            $(( view * 3 + 100 )) $(( 1600000000 + view * 1000 )) $(( view * 3 + 101 )) "$view" "$view"
+        printf '<row><event-time id="%d" fmt="00:01.600.000">%d</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/></row>\n' \
+            $(( view * 3 + 102 )) $(( 1600000500 + view * 1000 ))
     done
     echo '</node></trace-query-result>'
-} > "$wide_fixture/bodies.xml"
+} > "$wide_fixture/kdebug.xml"
+{
+    # Through the module's name, the first in the table.
+    sed -n '1,3p' "$trace_fixture/kdebug-strings.xml"
+    for (( view = 1; view <= 4000; view++ )); do
+        printf '<row><event-time ref="1"/><raw-string id="%d" fmt="WideView%04d">WideView%04d</raw-string><kdebug-string id="%d" fmt="0x%x">%d</kdebug-string></row>\n' \
+            $(( view * 2 + 100 )) "$view" "$view" $(( view * 2 + 101 )) "$view" "$view"
+    done
+    echo '</node></trace-query-result>'
+} > "$wide_fixture/kdebug-strings.xml"
 STUB_TRACE_DIR="$wide_fixture" \
     run_script "render-trace prints the head of a table longer than a pipe holds, and passes" \
         "$render_trace" --report "$wide_fixture/run"
@@ -4815,6 +4911,21 @@ if expect_status 1 \
     && expect_contains "$output" "Export failed: the stand-in table could not be read" "the error" \
     && expect_absent "$output" "Report:" "the output"; then
     pass
+fi
+
+# The report reads each table by its schema's name, and an export gives every
+# table of that name, so the package has to ask for each the report reads, and
+# for each once: a second would have every event counted twice.
+current="the render-trace instrument records each table the report reads, once"
+instrument_package="$repository_root/Scripts/lib/render-trace.instrpkg"
+recorded_tables="$(sed -n 's:.*<schema-ref>\(.*\)</schema-ref>.*:\1:p' "$instrument_package" | sort)"
+read_tables="$(sed -n 's/.*Export("\([a-z-]*\)", of:.*/\1/p' "$repository_root/Scripts/lib/render-trace-report.swift" | sort)"
+if ! xmllint --noout "$instrument_package" 2>/dev/null; then
+    fail "the package is not well-formed XML"
+elif [[ -n "$read_tables" && "$recorded_tables" == "$read_tables" ]]; then
+    pass
+else
+    fail "the package and the report disagree on the tables" "$(diff <(printf '%s\n' "$read_tables") <(printf '%s\n' "$recorded_tables") || true)"
 fi
 
 run_script "render-trace refuses to run without being told what to run" \
