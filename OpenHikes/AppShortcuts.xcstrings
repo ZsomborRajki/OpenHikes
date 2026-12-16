@@ -142,6 +142,15 @@
             ]
           }
         },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Hur långt har jag vandrat idag i ${applicationName}",
+              "Min distans idag i ${applicationName}"
+            ]
+          }
+        },
         "tr" : {
           "stringSet" : {
             "state" : "translated",
@@ -301,6 +310,15 @@
               "Сколько я уже прошел в ${applicationName}",
               "Сколько я уже прошла в ${applicationName}",
               "Как идет мой поход в ${applicationName}"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Hur långt har jag vandrat i ${applicationName}",
+              "Hur går min vandring i ${applicationName}"
             ]
           }
         },
@@ -475,6 +493,16 @@
               "Сколько длился мой поход в ${applicationName}",
               "Какой длины был мой поход в ${applicationName}",
               "Подведи итоги похода в ${applicationName}"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Hur länge varade min vandring i ${applicationName}",
+              "Hur lång var min vandring i ${applicationName}",
+              "Sammanfatta en vandring i ${applicationName}"
             ]
           }
         },
@@ -668,6 +696,17 @@
             ]
           }
         },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Öppna en vandring i ${applicationName}",
+              "Visa en vandring i ${applicationName}",
+              "Öppna ${hike} i ${applicationName}",
+              "Visa ${hike} i ${applicationName}"
+            ]
+          }
+        },
         "tr" : {
           "stringSet" : {
             "state" : "translated",
@@ -827,6 +866,15 @@
             "values" : [
               "Приостанови мой поход в ${applicationName}",
               "Поставь на паузу запись в ${applicationName}"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pausa min vandring i ${applicationName}",
+              "Pausa min inspelning i ${applicationName}"
             ]
           }
         },
@@ -1003,6 +1051,16 @@
             ]
           }
         },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spela in längs en led i ${applicationName}",
+              "Börja spela in längs ${hike} i ${applicationName}",
+              "Vandra ${hike} med ${applicationName}"
+            ]
+          }
+        },
         "tr" : {
           "stringSet" : {
             "state" : "translated",
@@ -1160,6 +1218,15 @@
             "values" : [
               "Возобнови мой поход в ${applicationName}",
               "Возобнови запись в ${applicationName}"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Återuppta min vandring i ${applicationName}",
+              "Återuppta min inspelning i ${applicationName}"
             ]
           }
         },
@@ -1333,6 +1400,16 @@
               "Начни поход в ${applicationName}",
               "Начни запись похода в ${applicationName}",
               "Запиши поход в ${applicationName}"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starta en vandring i ${applicationName}",
+              "Börja spela in en vandring i ${applicationName}",
+              "Spela in en vandring med ${applicationName}"
             ]
           }
         },
@@ -1511,6 +1588,16 @@
             ]
           }
         },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Stoppa min vandring i ${applicationName}",
+              "Avsluta min vandring i ${applicationName}",
+              "Spara min vandring i ${applicationName}"
+            ]
+          }
+        },
         "tr" : {
           "stringSet" : {
             "state" : "translated",
@@ -1668,6 +1755,15 @@
             "values" : [
               "Какой был мой последний поход в ${applicationName}",
               "Покажи мой последний поход в ${applicationName}"
+            ]
+          }
+        },
+        "sv" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Vilken var min senaste vandring i ${applicationName}",
+              "Visa min senaste vandring i ${applicationName}"
             ]
           }
         },

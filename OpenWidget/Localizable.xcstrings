@@ -103,6 +103,12 @@
             "value" : "%1$@ · осталось %2$@"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ kvar"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -201,6 +207,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пройдено %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vandrat"
           }
         },
         "tr" : {
@@ -303,6 +315,12 @@
             "value" : "Длина %@"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lång"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -401,6 +419,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завершено %@ %%"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ procent klart"
           }
         },
         "tr" : {
@@ -503,6 +527,12 @@
             "value" : "Пройдено %@ %%"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ procent vandrat"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -601,6 +631,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "осталось %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ återstår"
           }
         },
         "tr" : {
@@ -707,6 +743,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@ · осталось %3$@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · %3$@ kvar"
           }
         },
         "tr" : {
@@ -1073,6 +1115,24 @@
             }
           }
         },
+        "sv" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pkt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pkt"
+                }
+              }
+            }
+          }
+        },
         "tr" : {
           "variations" : {
             "plural" : {
@@ -1209,6 +1269,12 @@
             "value" : "Подъем"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stigning"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1307,6 +1373,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Средняя скорость"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snitthastighet"
           }
         },
         "tr" : {
@@ -1410,6 +1482,12 @@
             "value" : "Отменить"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avbryt"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1510,6 +1588,12 @@
             "value" : "Завершено"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klart"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1608,6 +1692,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Расстояние"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distans"
           }
         },
         "tr" : {
@@ -1711,6 +1801,12 @@
             "value" : "Готово"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klar"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1809,6 +1905,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Прошло"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Förfluten tid"
           }
         },
         "tr" : {
@@ -1911,6 +2013,12 @@
             "value" : "Высота"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höjd"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2009,6 +2117,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завершено"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avslutad"
           }
         },
         "tr" : {
@@ -2112,6 +2226,12 @@
             "value" : "Поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2210,6 +2330,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись похода"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelning av vandring"
           }
         },
         "tr" : {
@@ -2312,6 +2438,12 @@
             "value" : "Пройдено"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandrat"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2410,6 +2542,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Длина"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Längd"
           }
         },
         "tr" : {
@@ -2512,6 +2650,12 @@
             "value" : "Вне тропы"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utanför leden"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2607,6 +2751,12 @@
           }
         },
         "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "sv" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -2712,6 +2862,12 @@
             "value" : "Не удалось выполнить это действие."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes kunde inte göra det."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2813,6 +2969,12 @@
             "value" : "Чтобы записать поход, приложению OpenHikes нужна ваша геопозиция."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes behöver din plats innan en vandring kan spelas in."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2911,6 +3073,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пауза"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa"
           }
         },
         "tr" : {
@@ -3014,6 +3182,12 @@
             "value" : "Приостановить поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa vandringen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3114,6 +3288,12 @@
             "value" : "На паузе"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausad"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3212,6 +3392,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На паузе · "
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausad · "
           }
         },
         "tr" : {
@@ -3315,6 +3501,12 @@
             "value" : "Приостанавливает запись похода с ее панели на экране блокировки."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar vandringen som spelas in, från dess panel på låsskärmen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3414,6 +3606,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar in"
           }
         },
         "tr" : {
@@ -3516,6 +3714,12 @@
             "value" : "Идет запись похода"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar in vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3614,6 +3818,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись на паузе"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen pausad"
           }
         },
         "tr" : {
@@ -3716,6 +3926,12 @@
             "value" : "Осталось"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återstår"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3814,6 +4030,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновить"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta"
           }
         },
         "tr" : {
@@ -3917,6 +4139,12 @@
             "value" : "Возобновить поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta vandringen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4016,6 +4244,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновляет приостановленный поход с его панели на экране блокировки."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återupptar den pausade vandringen, från dess panel på låsskärmen."
           }
         },
         "tr" : {
@@ -4118,6 +4352,12 @@
             "value" : "Выберите тропу"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj en led"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4216,6 +4456,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Выберите тропу в OpenHikes"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj en led i OpenHikes"
           }
         },
         "tr" : {
@@ -4319,6 +4565,12 @@
             "value" : "Показывает тропу на ваш выбор, выбранную в приложении тропу или поход, который сейчас записывается."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visar en led du väljer, din valda led eller en vandring som spelas in just nu."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4417,6 +4669,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Показывает выбранную тропу или поход, который сейчас записывается."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visar din valda led eller en vandring som spelas in just nu."
           }
         },
         "tr" : {
@@ -4519,6 +4777,12 @@
             "value" : "Начать поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4617,6 +4881,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Начните или остановите запись похода."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta eller stoppa inspelningen av en vandring."
           }
         },
         "tr" : {
@@ -4719,6 +4989,12 @@
             "value" : "Остановить"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppa"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4817,6 +5093,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Завершить поход"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppa vandringen"
           }
         },
         "tr" : {
@@ -4919,6 +5201,12 @@
             "value" : "Этот поход больше не записывается."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den vandringen spelas inte in längre."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5017,6 +5305,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Осталось времени"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tid kvar"
           }
         },
         "tr" : {
@@ -5120,6 +5414,12 @@
             "value" : "Начать или остановить запись похода"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå på/av inspelning av vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5218,6 +5518,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Точки трека"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spårpunkter"
           }
         },
         "tr" : {
@@ -5320,6 +5626,12 @@
             "value" : "Тропа"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Led"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5420,6 +5732,12 @@
             "value" : "Длина тропы"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledens längd"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5518,6 +5836,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чтобы продолжить, включите параметр «Точная геопозиция» в Настройках."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå på Exakt platsinformation i Inställningar för att fortsätta."
           }
         },
         "tr" : {
@@ -5625,6 +5949,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пройдено %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vandrat"
           }
         },
         "tr" : {

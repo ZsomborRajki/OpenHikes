@@ -97,6 +97,12 @@
             "value" : "Всего %@"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ totalt"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -201,6 +207,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подъем %1$@, спуск %2$@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ stigning, %2$@ nedstigning"
           }
         },
         "tr" : {
@@ -567,6 +579,24 @@
             }
           }
         },
+        "sv" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vandring väntar på din iPhone"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vandringar väntar på din iPhone"
+                }
+              }
+            }
+          }
+        },
         "tr" : {
           "variations" : {
             "plural" : {
@@ -775,6 +805,12 @@
             }
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld procent"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -899,6 +935,12 @@
             "value" : "Поход прерван — см. «Запись»"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En vandring avbröts – se Spela in"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -997,6 +1039,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось начать тренировку, а без нее запись прервется, когда погаснет экран."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ett träningspass kunde inte startas, så en inspelning skulle inte överleva att skärmen släcks."
           }
         },
         "tr" : {
@@ -1099,6 +1147,12 @@
             "value" : "Запрос ваших троп у iPhone…"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frågar din iPhone efter dina leder…"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1197,6 +1251,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Автопауза — запись возобновится, когда вы пойдете дальше."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autopausad – inspelningen fortsätter när du går vidare."
           }
         },
         "tr" : {
@@ -1299,6 +1359,12 @@
             "value" : "Средняя скорость"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snitthastighet"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1399,6 +1465,12 @@
             "value" : "Ср. скорость"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snittfart"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1497,6 +1569,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поднесите ближе iPhone с приложением OpenHikes, чтобы передать тропы."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta med din iPhone, med OpenHikes installerat, i närheten för att skicka över dina leder."
           }
         },
         "tr" : {
@@ -1600,6 +1678,12 @@
             "value" : "Отменить"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avbryt"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1698,6 +1782,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Подъем"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stigning"
           }
         },
         "tr" : {
@@ -1800,6 +1890,12 @@
             "value" : "Продолжить"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsätt"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1898,6 +1994,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasta"
           }
         },
         "tr" : {
@@ -2000,6 +2102,12 @@
             "value" : "Удалить поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasta vandringen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2100,6 +2208,12 @@
             "value" : "Удалить этот поход?"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vill du kasta den här vandringen?"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2198,6 +2312,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Расстояние"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distans"
           }
         },
         "tr" : {
@@ -2301,6 +2421,12 @@
             "value" : "Готово"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klar"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2399,6 +2525,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Загрузка этой тропы с iPhone…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hämtar den här leden från din iPhone…"
           }
         },
         "tr" : {
@@ -2501,6 +2633,12 @@
             "value" : "Поиск вашего места на тропе…"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letar efter dig på leden…"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2599,6 +2737,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Определение геопозиции…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letar efter din position…"
           }
         },
         "tr" : {
@@ -2701,6 +2845,12 @@
             "value" : "Финиш"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mål"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2799,6 +2949,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Следовать за геопозицией"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Följ din plats"
           }
         },
         "tr" : {
@@ -2908,6 +3064,12 @@
             "value" : "Пройдено"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klar"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3006,6 +3168,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На перекрестке продолжайте прямо"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsätt rakt fram i korsningen"
           }
         },
         "tr" : {
@@ -3108,6 +3276,12 @@
             "value" : "Пульс"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puls"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3206,6 +3380,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Скрывает эту подсказку."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Döljer den här varningen."
           }
         },
         "tr" : {
@@ -3309,6 +3489,12 @@
             "value" : "Поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3407,6 +3593,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поход прерван"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandringen avbröts"
           }
         },
         "tr" : {
@@ -3509,6 +3701,12 @@
             "value" : "Поход сохранен"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandringen behölls"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3607,6 +3805,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поход не сохранен"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandringen sparades inte"
           }
         },
         "tr" : {
@@ -3709,6 +3913,12 @@
             "value" : "Импортируйте файл GPX или запишите поход на iPhone, и он появится здесь."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importera en GPX-fil eller spela in en vandring på din iPhone så visas den här."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3807,6 +4017,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Чтобы передавать тропы, установите OpenHikes на iPhone, объединенный в пару с этими часами."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installera OpenHikes på den iPhone som är parkopplad med den här klockan för att skicka över leder."
           }
         },
         "tr" : {
@@ -3909,6 +4125,12 @@
             "value" : "Он нигде не сохранен, поэтому восстановить его нельзя."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den har inte sparats någonstans, så den kan inte återställas."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4007,6 +4229,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На развилке держитесь левее"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Håll vänster i vägskälet"
           }
         },
         "tr" : {
@@ -4109,6 +4337,12 @@
             "value" : "На развилке держитесь правее"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Håll höger i vägskälet"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4207,6 +4441,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Последний поход не сохранен"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senaste vandringen sparades inte"
           }
         },
         "tr" : {
@@ -4309,6 +4549,12 @@
             "value" : "Последняя тропа: %@"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senast på %@"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4407,6 +4653,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Осталось"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kvar"
           }
         },
         "tr" : {
@@ -4509,6 +4761,12 @@
             "value" : "Геопозиция выключена, поэтому ваше положение не показано."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platstjänster är avstängda, så din position visas inte."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4607,6 +4865,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Карта: %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karta över %@"
           }
         },
         "tr" : {
@@ -4709,6 +4973,12 @@
             "value" : "На вашем iPhone нет OpenHikes"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget OpenHikes på din iPhone"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4807,6 +5077,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пока нет троп"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inga leder än"
           }
         },
         "tr" : {
@@ -4909,6 +5185,12 @@
             "value" : "Запись не идет"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar inte in"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5007,6 +5289,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "От тропы"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utanför"
           }
         },
         "tr" : {
@@ -5110,6 +5398,12 @@
             "value" : "На тропе"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På leden"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5208,6 +5502,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На вашем iPhone"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På din iPhone"
           }
         },
         "tr" : {
@@ -5310,6 +5610,12 @@
             "value" : "Чтобы записать поход, приложению OpenHikes нужен доступ к геопозиции."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes behöver platsåtkomst för att spela in en vandring."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5408,6 +5714,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Приложению OpenHikes нужно разрешение начинать тренировку: благодаря ей запись не прерывается."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes behöver tillstånd att starta ett träningspass, vilket är det som håller en inspelning igång."
           }
         },
         "tr" : {
@@ -5511,6 +5823,12 @@
             "value" : "Чтобы записать поход, приложению OpenHikes нужна ваша геопозиция."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes behöver din plats innan en vandring kan spelas in."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5609,6 +5927,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пауза"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa"
           }
         },
         "tr" : {
@@ -5712,6 +6036,12 @@
             "value" : "Приостановить поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa vandringen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5810,6 +6140,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Приостановить запись"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa inspelningen"
           }
         },
         "tr" : {
@@ -5912,6 +6248,12 @@
             "value" : "Приостановить запись на iPhone"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa inspelningen på din iPhone"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6010,6 +6352,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На паузе. Путь, который вы проходите сейчас, в поход не войдет."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausad. Sträckan du avverkar nu är inte en del av vandringen."
           }
         },
         "tr" : {
@@ -6113,6 +6461,12 @@
             "value" : "Приостанавливает запись похода с ее панели на экране блокировки."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar vandringen som spelas in, från dess panel på låsskärmen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6211,6 +6565,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Прогресс на тропе"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Framsteg längs leden"
           }
         },
         "tr" : {
@@ -6313,6 +6673,12 @@
             "value" : "Запись"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spela in"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6411,6 +6777,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Записать этот поход"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spela in den här vandringen"
           }
         },
         "tr" : {
@@ -6513,6 +6885,12 @@
             "value" : "Идет запись"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar in"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6611,6 +6989,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись остановилась в %@. Все, что было до этого, сохранено."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen stoppades kl. %@. Allt innan dess behålls."
           }
         },
         "tr" : {
@@ -6713,6 +7097,12 @@
             "value" : "Запись ведется на этих часах, с iPhone или без него. Поход перейдет на iPhone, когда тот снова окажется рядом."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spelar in på den här klockan, med eller utan din iPhone. Vandringen skickas till din iPhone när den är inom räckhåll igen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6811,6 +7201,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновить"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta"
           }
         },
         "tr" : {
@@ -6914,6 +7310,12 @@
             "value" : "Возобновить поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta vandringen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7014,6 +7416,12 @@
             "value" : "Возобновить запись"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta inspelningen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7112,6 +7520,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Возобновить запись на iPhone"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återuppta inspelningen på din iPhone"
           }
         },
         "tr" : {
@@ -7215,6 +7629,12 @@
             "value" : "Возобновляет приостановленный поход с его панели на экране блокировки."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Återupptar den pausade vandringen, från dess panel på låsskärmen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7313,6 +7733,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сохранить поход"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spara vandringen"
           }
         },
         "tr" : {
@@ -7415,6 +7841,12 @@
             "value" : "Сохранение…"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sparar…"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7515,6 +7947,12 @@
             "value" : "Отправлено с iPhone"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickad från iPhone"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7613,6 +8051,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Отправлено на ваш iPhone."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skickad till din iPhone."
           }
         },
         "tr" : {
@@ -7716,6 +8160,12 @@
             "value" : "Показывает тропу на ваш выбор, выбранную в приложении тропу или поход, который сейчас записывается."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visar en led du väljer, din valda led eller en vandring som spelas in just nu."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7814,6 +8264,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Старт"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta"
           }
         },
         "tr" : {
@@ -7916,6 +8372,12 @@
             "value" : "Начать поход"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starta vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8014,6 +8476,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запуск…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startar…"
           }
         },
         "tr" : {
@@ -8116,6 +8584,12 @@
             "value" : "Остановить"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppa"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8214,6 +8688,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не следовать за геопозицией"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluta följa din plats"
           }
         },
         "tr" : {
@@ -8316,6 +8796,12 @@
             "value" : "Остановить запись"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppa inspelningen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8414,6 +8900,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Остановить запись на iPhone"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppa inspelningen på din iPhone"
           }
         },
         "tr" : {
@@ -8516,6 +9008,12 @@
             "value" : "Запрос не дошел до вашего iPhone."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det nådde inte din iPhone."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8614,6 +9112,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Этот поход слишком короткий, чтобы его сохранять."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den vandringen var för kort för att behållas."
           }
         },
         "tr" : {
@@ -8716,6 +9220,12 @@
             "value" : "Часы сейчас не могут прочитать прерванный поход. Повторите попытку или удалите его, чтобы записать новый."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klockan kan inte läsa den avbrutna vandringen just nu. Försök igen, eller kasta den för att spela in en ny."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8814,6 +9324,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Эти часы не могут начать тренировку, поэтому запись прервалась бы."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klockan kan inte starta ett träningspass, så en inspelning skulle inte kunna fortsätta."
           }
         },
         "tr" : {
@@ -8916,6 +9432,12 @@
             "value" : "Часам не удалось удалить поход. Повторите попытку позже."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klockan kunde inte kasta vandringen. Försök igen senare."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9016,6 +9538,12 @@
             "value" : "На часах закончилось место. Освободите его и повторите попытку."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klockans lagring är full. Frigör lite utrymme och försök sedan igen."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9114,6 +9642,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Время в походе"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandringstid"
           }
         },
         "tr" : {
@@ -9217,6 +9751,12 @@
             "value" : "Начать или остановить запись похода"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå på/av inspelning av vandring"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9315,6 +9855,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тропа"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Led"
           }
         },
         "tr" : {
@@ -9417,6 +9963,12 @@
             "value" : "Показатели тропы"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ledens siffror"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9515,6 +10067,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Тропы"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leder"
           }
         },
         "tr" : {
@@ -9617,6 +10175,12 @@
             "value" : "Повторить"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Försök igen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9715,6 +10279,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На перекрестке поверните налево"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sväng vänster i korsningen"
           }
         },
         "tr" : {
@@ -9817,6 +10387,12 @@
             "value" : "На перекрестке поверните направо"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sväng höger i korsningen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9915,6 +10491,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "На перекрестке резко поверните налево"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sväng skarpt vänster i korsningen"
           }
         },
         "tr" : {
@@ -10017,6 +10599,12 @@
             "value" : "На перекрестке резко поверните направо"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sväng skarpt höger i korsningen"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10115,6 +10703,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Поворачивать карту по ходу движения"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vrid kartan medan du vandrar"
           }
         },
         "tr" : {
@@ -10217,6 +10811,12 @@
             "value" : "Ожидание iPhone"
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Väntar på din iPhone"
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10315,6 +10915,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ожидание, пока iPhone снова окажется рядом…"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Väntar på att din iPhone ska komma inom räckhåll igen…"
           }
         },
         "tr" : {
@@ -10417,6 +11023,12 @@
             "value" : "Ожидание iPhone. Передача начнется сама."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Väntar på din iPhone. Den skickas över av sig själv."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10515,6 +11127,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ваш iPhone не смог ответить на запрос."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din iPhone kunde inte svara på det."
           }
         },
         "tr" : {
@@ -10617,6 +11235,12 @@
             "value" : "Ваш iPhone вне зоны действия."
           }
         },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din iPhone är utom räckhåll."
+          }
+        },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10715,6 +11339,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Запись идет на iPhone"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din iPhone spelar in"
           }
         },
         "tr" : {
