@@ -43,6 +43,9 @@ struct HikePlaceAroundCard: View {
     var line: ShownLine?
     /// Where the hike's own places are read from — see ``HikePlaceRows``.
     var placeRows: HikePlaceRows?
+    /// Where the open place's photographs are drawn on the map, so the
+    /// gallery's *Show on Map* has a pin to open behind the card.
+    var photoPins: PhotoMapPinController?
     /// Adds a found place to the hike.
     let onAdd: (UUID) -> Void
     /// Opens one of the place's photographs in the gallery.
@@ -58,6 +61,7 @@ struct HikePlaceAroundCard: View {
                     content: content,
                     hike: hike,
                     allowsScrolling: detent == .large,
+                    photoPins: photoPins,
                     onAdd: onAdd,
                     onOpenPhoto: onOpenPhoto,
                     onClose: { search.selection = nil }
@@ -77,6 +81,7 @@ struct HikePlaceAroundCard: View {
         // The map's own buttons stay live behind the card, and this sheet is
         // what anything they open has to come up over.
         .presentsMapControlsOverCard()
+        .makesRoomForPhotoOnMap($detent)
     }
 
     /// What the card is about: a place the hike has, or one found around it.
@@ -105,6 +110,7 @@ private struct HikePlaceAroundCardContent: View {
     let content: HikePlaceAroundCard.Content
     let hike: Hike
     let allowsScrolling: Bool
+    let photoPins: PhotoMapPinController?
     let onAdd: (UUID) -> Void
     let onOpenPhoto: (HikePhoto) -> Void
     let onClose: () -> Void
@@ -121,6 +127,7 @@ private struct HikePlaceAroundCardContent: View {
 
     var body: some View {
         let card = HikePlaceCard(row: content.row)
+        let photos = content.isOnHike ? hike.photos(ofPlace: place.id) : []
         PlaceCardScroll(selection: place.id, allowsScrolling: allowsScrolling) {
             VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
                 header(card)
@@ -130,7 +137,7 @@ private struct HikePlaceAroundCardContent: View {
                         Text(card.note)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    HikePlacePhotoStrip(photos: hike.photos(ofPlace: place.id), store: .shared, onOpen: onOpenPhoto)
+                    HikePlacePhotoStrip(photos: photos, store: .shared, onOpen: onOpenPhoto)
                     if filing > 0 {
                         ProgressView()
                             .accessibilityLabel(Text("Adding photos"))
@@ -147,6 +154,10 @@ private struct HikePlaceAroundCardContent: View {
             .padding(.top, Self.topPadding)
         }
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .photoMapPins(photoPins, photos: .place(place.id, photos, of: hike)) { photoID in
+            guard let photo = hike.photos.first(where: { $0.id == photoID }) else { return }
+            onOpenPhoto(photo)
+        }
         .photoCapturePickers($capture, onCaptured: file, onPicked: file)
         .photoCaptureAlerts($capture)
         .accessibilityElement(children: .contain)

@@ -540,9 +540,9 @@ nonisolated struct CommunityHikeDetail: Sendable, CommunityReviewSubject {
     ///
     /// Two things can hide a set after it has been downloaded, and neither can
     /// reach the request that fetched it: blocking its contributor, and — for
-    /// a reviewer — taking it down. Both are decided in the gallery pushed
-    /// over the trail, and coming back from that gallery is a pop rather than
-    /// a fetch, so the filter has to be on the draw. See
+    /// a reviewer — taking it down. Both are decided in the gallery over the
+    /// trail, and coming back from it uncovers the trail rather than fetching
+    /// it again, so the filter has to be on the draw. See
     /// ``CommunityHikeView/visible(_:)``, which is the only caller and the
     /// place the two sets come from.
     ///

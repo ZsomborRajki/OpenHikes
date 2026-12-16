@@ -137,15 +137,13 @@ struct SheetCommonsPhotoTests {
         }
     }
 
-    @Test("a photograph's screen and a group's grid are nobody's hike and want no full height")
+    @Test("a photograph's screen and a group's grid are nobody's hike")
     func routeFacts() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
         for route in [SheetRoute.commonsPhoto(Self.photo(1)), .commonsPhotos([Self.photo(1), Self.photo(2)])] {
             #expect(!route.shows(hikeID: hike.id))
-            #expect(!route.prefersFullHeight)
-            #expect(!route.revealsMapBeside)
             #expect(route.isCommunityPreview)
         }
     }
@@ -198,66 +196,9 @@ struct SheetCommonsPhotoTests {
         #expect(presentation.path == [.communityHike(listing)])
     }
 
-    @Test("a gallery is the page it opened at, wants the whole sheet and is nobody's hike")
-    func galleryRouteFacts() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        let gallery = SheetRoute.commonsGallery([Self.photo(1), Self.photo(2)], Self.photo(2))
-        let again = SheetRoute.commonsGallery([Self.photo(2, downloadedAs: "b")], Self.photo(2, downloadedAs: "b"))
-
-        #expect(gallery == again)
-        #expect(gallery.hashValue == again.hashValue)
-        #expect(gallery != .commonsGallery([Self.photo(1), Self.photo(2)], Self.photo(1)))
-        #expect(gallery != .commonsPhoto(Self.photo(2)))
-        #expect(!gallery.shows(hikeID: hike.id))
-        #expect(gallery.prefersFullHeight)
-        #expect(!gallery.revealsMapBeside)
-        #expect(gallery.isCommunityPreview)
-    }
-
-    /// The page is what a rotation comes back to: turning the phone rebuilds
-    /// the gallery in the side panel or the sheet, and the selection the
-    /// presentation holds for its route is what the new one opens at.
-    @Test("a gallery over a photograph takes the whole sheet and keeps its page until it is popped")
-    func galleryOverAPhotograph() {
-        let photos = [Self.photo(1), Self.photo(2)]
-        let gallery = SheetRoute.commonsGallery(photos, Self.photo(1))
-        let presentation = SheetPresentation(detent: .medium)
-        presentation.showCommonsPhoto(Self.photo(1))
-
-        // What the photograph's header does — see `MapSheet+CommonsPhotos.swift`.
-        presentation.path.append(gallery)
-        #expect(presentation.detent == .large)
-        #expect(presentation.isShowingFullHeightScreen)
-        let second = Self.photo(2).fileURL
-        presentation.communityPhotoSelection(for: gallery).currentFile = second
-        #expect(presentation.communityPhotoSelection(for: gallery).currentFile == second)
-
-        presentation.path.removeLast()
-        #expect(presentation.path == [.commonsPhoto(Self.photo(1))])
-        #expect(presentation.detent == .medium)
-        // The pop builds the gallery once more on its way out — see
-        // `SheetRetained` — and pushing it again starts over.
-        #expect(presentation.communityPhotoSelection(for: gallery).currentFile == second)
-        presentation.path.append(gallery)
-        #expect(presentation.communityPhotoSelection(for: gallery).currentFile == nil)
-    }
-
-    @Test("a pin tapped while a gallery is up replaces the gallery and its photograph")
-    func pinReplacesGallery() {
-        let presentation = SheetPresentation(detent: .medium)
-        presentation.showCommonsPhoto(Self.photo(1))
-        presentation.path.append(.commonsGallery([Self.photo(1), Self.photo(2)], Self.photo(1)))
-
-        presentation.showCommonsPhoto(Self.photo(3))
-
-        #expect(presentation.path == [.commonsPhoto(Self.photo(3))])
-        #expect(presentation.detent == .medium)
-    }
-
     /// A rotation builds the photograph's screen again in the other host, and
-    /// a gallery popped back to it there must not take the camera off the
-    /// picture its *Show on Map* framed — see ``CommonsPhotoView``.
+    /// that must not take the camera off what the hiker moved it to — see
+    /// ``CommonsPhotoView``.
     @Test("a photograph's screen frames it once a push, however often it is built")
     func framesOncePerPush() {
         let presentation = SheetPresentation(detent: .medium)
@@ -265,8 +206,7 @@ struct SheetCommonsPhotoTests {
         presentation.showCommonsPhoto(Self.photo(1))
 
         #expect(presentation.claimsFirstFraming(of: screen))
-        presentation.path.append(.commonsGallery([Self.photo(1), Self.photo(2)], Self.photo(1)))
-        presentation.path.removeLast()
+        presentation.layout = .sidePanel
         #expect(!presentation.claimsFirstFraming(of: screen))
 
         // Replaced by another photograph and opened again: a new push.

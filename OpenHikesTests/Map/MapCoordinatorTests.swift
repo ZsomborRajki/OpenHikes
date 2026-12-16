@@ -115,7 +115,6 @@ struct MapCoordinatorTests {
         // `MapCoordinatorTests+TileLayer.swift`.
         hikingRouteSquares: HikingRouteSquares? = nil,
         sidePanelInset: CGFloat = 0,
-        isCoveredByPanel: Bool = false,
         community: CommunityBrowser = CommunityBrowser(transport: nil, blockList: .scratch()),
         searchCompleter: SearchCompleter = SearchCompleter(),
         locationManager: LocationManager? = nil,
@@ -165,8 +164,7 @@ struct MapCoordinatorTests {
             libraryLines: libraryLines ?? LibraryLines(openRequests: openRequests),
             walk: walk,
             routeTrim: routeTrim,
-            sidePanelInset: sidePanelInset,
-            isCoveredByPanel: isCoveredByPanel
+            sidePanelInset: sidePanelInset
         )
     }
 

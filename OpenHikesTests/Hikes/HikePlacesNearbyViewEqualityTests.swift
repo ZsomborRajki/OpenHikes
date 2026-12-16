@@ -28,6 +28,7 @@ struct HikePlacesNearbyViewEqualityTests {
         let around = TrailPlacesAround()
         let mapController = MapController()
         let placePins = TrailPlacePinController()
+        let photoPins = PhotoMapPinController()
         let session = HikePlacesNearbySession()
 
         init() throws {
@@ -39,6 +40,7 @@ struct HikePlacesNearbyViewEqualityTests {
             around: TrailPlacesAround? = nil,
             mapController: MapController? = nil,
             placePins: TrailPlacePinController? = nil,
+            photoPins: PhotoMapPinController? = nil,
             session: HikePlacesNearbySession? = nil,
             position: @escaping () -> CLLocationCoordinate2D? = { nil }
         ) -> HikePlacesNearbyView {
@@ -47,6 +49,7 @@ struct HikePlacesNearbyViewEqualityTests {
                 around: around ?? self.around,
                 mapController: mapController ?? self.mapController,
                 placePins: placePins ?? self.placePins,
+                photoPins: photoPins ?? self.photoPins,
                 session: session ?? self.session,
                 line: { [] },
                 position: position,
@@ -81,11 +84,12 @@ struct HikePlacesNearbyViewEqualityTests {
         #expect(screen != dependencies.screen(of: hike, session: HikePlacesNearbySession()))
         #expect(screen != dependencies.screen(of: hike, mapController: MapController()))
         #expect(screen != dependencies.screen(of: hike, placePins: TrailPlacePinController()))
+        #expect(screen != dependencies.screen(of: hike, photoPins: PhotoMapPinController()))
         #expect(screen != dependencies.screen(of: hike, around: TrailPlacesAround()))
     }
 
     /// The inputs `==` compares, by name.
-    private static let compared: Set = ["hike", "around", "mapController", "placePins", "session"]
+    private static let compared: Set = ["hike", "around", "mapController", "placePins", "photoPins", "session"]
 
     /// A comparison written out by hand is a list somebody has to remember to
     /// extend, and an input it forgets fails quietly: a copy that differs only

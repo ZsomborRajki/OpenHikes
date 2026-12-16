@@ -27,9 +27,7 @@
 //
 
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 struct CommunityPhotoTile: View {
     static let cornerRadius: CGFloat = 8
@@ -56,12 +54,12 @@ struct CommunityPhotoTile: View {
     /// A decoded picture, and the file it was decoded from.
     struct Picture {
         let url: URL
-        let image: Image
+        let image: PhotoImage
 
         /// The picture, if it is `url`'s, and otherwise `nil`: a tile handed
         /// another file draws the placeholder while the new one decodes,
         /// never the last one's picture.
-        func image(of url: URL) -> Image? {
+        func image(of url: URL) -> PhotoImage? {
             self.url == url ? image : nil
         }
     }
@@ -69,7 +67,7 @@ struct CommunityPhotoTile: View {
     var body: some View {
         Group {
             if let image = picture?.image(of: url) {
-                image
+                Image(photoImage: image)
                     .resizable()
                     .scaledToFill()
             } else {
@@ -83,6 +81,7 @@ struct CommunityPhotoTile: View {
         }
         .frame(width: size, height: size)
         .clipShape(.rect(cornerRadius: Self.cornerRadius))
+        .photoGallerySource(.file(url), image: picture?.image(of: url), cornerRadius: Self.cornerRadius)
         .task(id: url) { await load() }
         // One element either way, so a decode that lands does not turn one
         // tile into two stops. Which of the two it is comes from ``label``.
@@ -119,22 +118,23 @@ struct CommunityPhotoTile: View {
         }
     }
 
-    /// The decode behind both SwiftUI readers of these files: this tile, and
-    /// the full page ``CommunityPhotoViewer`` opens one at.
+    /// The decode behind every reader of these files: this tile, the full
+    /// page ``CommunityPhotoViewer`` opens one at, and the picture in a map
+    /// pin's callout, which is a `UIImageView` inside MapKit's own view — see
+    /// ``CommunityPhotoMapAnnotation``.
     ///
-    /// Internal rather than private for the reason ``decodeUIImage(_:maxPixelSize:)``
-    /// below is shared with the map: the bound, the orientation transform and
-    /// the off-main hop are decisions about *these* files, and a second copy
-    /// of them is how one reader ends up handling a rotated photograph
-    /// differently from another.
+    /// Shared rather than written out in each, because the bound, the
+    /// orientation transform and the off-main hop are decisions about *these*
+    /// files, and a second copy of them is how one reader ends up handling a
+    /// rotated photograph differently from another.
     ///
     /// `@concurrent` rather than a bare `nonisolated async`: the latter runs
     /// on its caller's executor under `SWIFT_APPROACHABLE_CONCURRENCY`, and
     /// the caller is a SwiftUI `.task` on the main actor.
     @concurrent
-    static func decode(_ url: URL, maxPixelSize: Int) async -> Image? {
+    static func decode(_ url: URL, maxPixelSize: Int) async -> PhotoImage? {
         guard let cgImage = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }
-        return Image(decorative: cgImage, scale: 1)
+        return PhotoImage(cgImage: cgImage)
     }
 
     /// The same picture, handed to `show` only while the task that asked
@@ -147,27 +147,11 @@ struct CommunityPhotoTile: View {
     /// the newer task has finished. Asked on the main actor, where SwiftUI
     /// cancels, so nothing can come between the check and the write. See
     /// ``HikePhotoLoader/thumbnail(for:in:show:)``.
-    static func decode(_ url: URL, maxPixelSize: Int, show: (Image?) -> Void) async {
+    static func decode(_ url: URL, maxPixelSize: Int, show: (PhotoImage?) -> Void) async {
         let image = await decode(url, maxPixelSize: maxPixelSize)
         guard !Task.isCancelled else { return }
         show(image)
     }
-
-    #if canImport(UIKit)
-    /// The same decode, for the one place these files are drawn outside
-    /// SwiftUI: the picture in a map pin's callout, which is a `UIImageView`
-    /// inside MapKit's own view. See ``CommunityPhotoMapAnnotation``.
-    ///
-    /// Shared rather than written twice so that a picture which draws in the
-    /// strip draws on the map — the bound, the orientation transform and the
-    /// off-main hop are decisions about *these* files, and two copies of them
-    /// is how one copy ends up handling a rotated photograph differently.
-    @concurrent
-    static func decodeUIImage(_ url: URL, maxPixelSize: Int) async -> UIImage? {
-        guard let cgImage = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }
-        return UIImage(cgImage: cgImage)
-    }
-    #endif
 }
 
 extension CommunityPhotoTile {

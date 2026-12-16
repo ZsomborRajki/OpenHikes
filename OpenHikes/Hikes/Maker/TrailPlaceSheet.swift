@@ -99,6 +99,7 @@ struct TrailPlaceSheet: View {
         // The map's own buttons stay live behind the card, and this sheet is
         // what anything they open has to come up over.
         .presentsMapControlsOverCard()
+        .makesRoomForPhotoOnMap($detent)
     }
 }
 
@@ -132,7 +133,7 @@ private struct TrailPlaceCardView: View {
         PlaceCardScroll(selection: selection, allowsScrolling: allowsScrolling) {
             VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
                 if let photo = card.photo {
-                    TrailDraftPhotoHeader(photo: photo, gallery: { maker.photos.photos }, mapController: mapController)
+                    TrailDraftPhotoHeader(photo: photo, found: { maker.photos.photos }, mapController: mapController)
                 }
                 header
                 actions

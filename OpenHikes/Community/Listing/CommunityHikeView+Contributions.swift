@@ -96,9 +96,9 @@ extension CommunityHikeView {
     ///
     /// Two things can hide a set after it has been downloaded, and neither can
     /// reach the request that fetched it: blocking its contributor, and — for
-    /// a reviewer — taking it down. Both are decided in the gallery pushed
-    /// over this screen, and coming back from that gallery is a pop rather
-    /// than a fetch: the visit's load is not asked again once it has started —
+    /// a reviewer — taking it down. Both are decided in the gallery over this
+    /// screen, and coming back from it uncovers the screen rather than
+    /// fetching: the visit's load is not asked again once it has started —
     /// see ``CommunityPreviewSession/startLoading(_:)`` — deliberately,
     /// because re-downloading a stranger's photographs every time somebody
     /// closes the viewer would be the cost this screen is most careful about.
@@ -130,6 +130,14 @@ extension CommunityHikeView {
         browser.previewPhotosLoaded(detail.previewPhotos, of: listing) { file in
             openPhoto(file)
         }
+    }
+
+    /// Hands the map the photographs this hiker may see now, after a block or
+    /// a takedown has changed which those are. None is an answer too: it takes
+    /// the pins down, and a callout open on one of them with it.
+    func republishPhotoPins() {
+        guard case .loaded(let detail) = session.phase else { return }
+        publishPhotoPins(visible(detail))
     }
 
     /// Opens the gallery at the photograph in `file`, over the photographs

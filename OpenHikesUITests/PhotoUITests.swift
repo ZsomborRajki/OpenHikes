@@ -128,10 +128,8 @@ nonisolated final class PhotoUITests: XCTestCase {
     /// library picker is a system process automation may not drive.
     ///
     /// The bytes are written by the shipping importer and read back by the
-    /// shipping decode, so what is faked is the pixels and nothing else. Both
-    /// of the viewer's toolbar actions are checked: showing a photo on the map
-    /// takes the user out to it, and deleting the last one closes a viewer
-    /// with nothing left to view.
+    /// shipping decode, so what is faked is the pixels and nothing else.
+    /// Deleting the last photo closes a viewer with nothing left to view.
     @MainActor
     func testBrowsesSeededPhotosAndDeletesOne() {
         let app = launchApp(
@@ -158,8 +156,6 @@ nonisolated final class PhotoUITests: XCTestCase {
             viewer.waitForExistence(timeout: UITestTimeout.navigation),
             "tapping a tile should open the photo"
         )
-        XCTAssertTrue(app.buttons["Next photo"].isEnabled)
-
         assertGalleryToolbarArrangement(in: app)
 
         // The trash button is an offer. The file goes with the row and photo
@@ -187,10 +183,9 @@ nonisolated final class PhotoUITests: XCTestCase {
 
     /// Sending a photo's location to the map, from the viewer's toolbar.
     ///
-    /// The gallery stays open: the sheet drops to its middle detent with the
-    /// photograph still in it, the camera frames where it was taken, and the
-    /// pin there is open — the picture and its place on screen together. A
-    /// tap on the photograph gives it the whole screen back.
+    /// The gallery goes and the hike it was opened from is there again, at the
+    /// middle detent, with the camera framing where the photo was taken and
+    /// its pin open on the map.
     @MainActor
     func testShowsAPhotoOnTheMap() {
         let app = launchApp(
@@ -207,9 +202,8 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
         photoTile(at: 1, of: 2, in: app).tap()
 
-        let viewer = element("photo-viewer", in: app)
         XCTAssertTrue(
-            viewer.waitForExistence(timeout: UITestTimeout.navigation)
+            photoGallery(in: app).waitForExistence(timeout: UITestTimeout.navigation)
         )
         let showOnMap = element("photo-show-on-map-button", in: app)
         XCTAssertTrue(
@@ -218,6 +212,11 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
         showOnMap.tap()
 
+        awaitClosedPhotoGallery(in: app)
+        XCTAssertTrue(
+            app.navigationBars[UITestFixture.importedHikeTitle].exists,
+            "the hike the photo was opened from should be there again"
+        )
         // The camera moved to the photo's coordinate, so the sheet has to be
         // where that move expected to find it: the middle detent, the height
         // every camera move frames against — see
@@ -226,42 +225,20 @@ nonisolated final class PhotoUITests: XCTestCase {
             waitForSheetAtMiddleDetent(in: app),
             "showing a photo on the map should rest the sheet at its middle detent"
         )
+        let preview = element("photo-pin-preview", in: app)
         XCTAssertTrue(
-            app.navigationBars["1 of 2"].exists,
-            "the gallery should stay open on the photograph it was showing"
-        )
-        // The pins are the gallery's own while it is up, rather than going
-        // with the hike screen it was pushed over.
-        let pin = element("photo-pin", in: app)
-        XCTAssertTrue(
-            pin.waitForExistence(timeout: UITestTimeout.navigation),
-            "an anchored photo should stand on the map beside its gallery"
+            preview.waitForExistence(timeout: UITestTimeout.navigation),
+            "the photograph's pin should be open, not a marker to find"
         )
         XCTAssertLessThan(
-            pin.frame.maxY,
+            preview.frame.maxY,
             element("map-sheet", in: app).frame.minY,
             "and the map should have framed it into the part the sheet is not over"
         )
-        XCTAssertTrue(
-            element("photo-pin-preview", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "the photograph's pin should arrive open, not as a marker to find"
-        )
-
-        // The middle of the sheet is the middle of the photograph, which is
-        // drawn scaled to fit and centred in its page.
-        element("map-sheet", in: app)
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .tap()
-        XCTAssertTrue(
-            waitForSheetAtLargeDetent(in: app),
-            "a tap on the photograph should give it the whole screen again"
-        )
-        XCTAssertTrue(app.navigationBars["1 of 2"].exists)
     }
 
-    /// The way back in from the map: a pin's preview, beside the gallery,
-    /// gives the gallery the screen again at that pin's photograph.
+    /// The way back in from the map: a pin's preview opens the gallery at that
+    /// pin's photograph, and *Back* comes back to the map with the pin open.
     ///
     /// Seeded with one photo rather than two so the assertion can name a
     /// page — with a single pin there is no question which photo a tap meant.
@@ -283,11 +260,11 @@ nonisolated final class PhotoUITests: XCTestCase {
         )
         photoTile(at: 1, of: 1, in: app).tap()
 
-        let viewer = element("photo-viewer", in: app)
         XCTAssertTrue(
-            viewer.waitForExistence(timeout: UITestTimeout.navigation)
+            photoGallery(in: app).waitForExistence(timeout: UITestTimeout.navigation)
         )
         element("photo-show-on-map-button", in: app).tap()
+        awaitClosedPhotoGallery(in: app)
         XCTAssertTrue(waitForSheetAtMiddleDetent(in: app))
 
         // MapKit's own callout, with the photo in its detail accessory —
@@ -300,12 +277,15 @@ nonisolated final class PhotoUITests: XCTestCase {
         preview.tap()
 
         XCTAssertTrue(
-            waitForSheetAtLargeDetent(in: app),
-            "tapping a pin's preview should give the gallery the screen again"
+            app.navigationBars["1 of 1"].waitForExistence(timeout: UITestTimeout.navigation),
+            "the viewer should open at the photo whose pin was tapped"
         )
+
+        closePhotoGallery(in: app)
+        XCTAssertTrue(preview.exists, "and Back should come back to that pin, still open")
         XCTAssertTrue(
-            app.navigationBars["1 of 1"].exists,
-            "the viewer should be paged to the photo whose pin was tapped"
+            waitForSheetAtMiddleDetent(in: app),
+            "with the sheet where it was"
         )
     }
 

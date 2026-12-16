@@ -36,9 +36,6 @@ struct HikePhotoPager: View {
     /// Takes a photograph out of the hike, or `nil` where the gallery has no
     /// business doing that — see ``HikePhotoPage/onRemove``.
     var onRemove: ((HikePhoto) -> Void)?
-    /// What a tap on a drawn photograph does, or `nil` for nothing — see
-    /// ``HikePhotoPage/onTap``.
-    var onTapPhoto: (() -> Void)?
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -48,8 +45,7 @@ struct HikePhotoPager: View {
                         photo: photo,
                         store: store,
                         onFileFound: { found in onFileFound(photo.id, found) },
-                        onRemove: onRemove.map { remove in { remove(photo) } },
-                        onTap: onTapPhoto
+                        onRemove: onRemove.map { remove in { remove(photo) } }
                     )
                     .containerRelativeFrame(.horizontal)
                     .id(photo.id)
@@ -60,7 +56,6 @@ struct HikePhotoPager: View {
         .scrollTargetBehavior(.photoPages)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $currentID)
-        .ignoresSafeArea(edges: .bottom)
     }
 }
 
@@ -95,14 +90,7 @@ struct HikePhotoPage: View {
     /// deletion would be an answer to a different one. The unreadable page
     /// then offers *Try Again* alone.
     var onRemove: (() -> Void)?
-    /// What a tap on the photograph does: the hiker's own gallery, with the
-    /// map brought in beside it, takes the whole screen back. `nil` while
-    /// there is nothing for a tap to do, which is also when VoiceOver hears
-    /// the photograph as a picture rather than a button.
-    ///
-    /// On the picture alone rather than the page, so the recovery states'
-    /// buttons keep their taps to themselves.
-    var onTap: (() -> Void)?
+    @Environment(\.photoGallery) private var gallery
 
     @State private var display = PhotoDisplay.loading
     /// Bumped by "Try Again", and part of the load's identity below.
@@ -117,29 +105,17 @@ struct HikePhotoPage: View {
 
     var body: some View {
         ZStack {
-            switch display {
-            case .loading:
+            if let picture {
+                PhotoZoomPage(source: .hike(photo.id), image: picture, label: Self.label(for: photo))
+            } else if case .unavailable(let reason) = display {
+                HikePhotoNotice(reason: reason, onRetry: { attempt += 1 }, onRemove: onRemove)
+            } else {
                 ProgressView()
                     .controlSize(.large)
                     .tint(.white)
                     .accessibilityElement()
                     .accessibilityLabel(Self.label(for: photo))
-            case .ready(let loaded):
-                let image = Image(photoImage: loaded.image)
-                    .resizable()
-                    .scaledToFit()
-                    .accessibilityElement()
-                    .accessibilityLabel(Self.label(for: photo))
-                if let onTap {
-                    image
-                        .onTapGesture(perform: onTap)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityHint("Shows the photo full screen")
-                } else {
-                    image
-                }
-            case .unavailable(let reason):
-                unavailable(reason)
+                    .photoGalleryPlaceholder()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -161,162 +137,14 @@ struct HikePhotoPage: View {
         }
     }
 
-    /// A photo the hike still lists and the disk cannot produce, in whichever
-    /// of the two ways that happened.
-    @ViewBuilder
-    private func unavailable(_ reason: PhotoUnavailability) -> some View {
-        switch reason {
-        case .notOnThisDevice:
-            notOnThisDevice
-        case .notDownloaded:
-            notDownloaded
-        case .goneFromCommons:
-            goneFromCommons
-        case .unreadable:
-            unreadable
-        case .placeOnly:
-            placeOnly
+    /// The photograph, or while it is decoded the thumbnail its tile already
+    /// has of it: the picture a gallery opens on is the one that flew there.
+    private var picture: PhotoImage? {
+        switch display {
+        case .ready(let loaded): loaded.image
+        case .loading: gallery?.sources.image(for: .hike(photo.id))
+        case .unavailable: nil
         }
-    }
-
-    /// A place a photograph was taken, read out of an imported file that could
-    /// not carry the photograph.
-    ///
-    /// Nothing to press, and for a firmer reason than ``notOnThisDevice`` has.
-    /// That state withholds the removal because some *other* device has the
-    /// picture; here there is no picture anywhere, so "Try Again" would retry
-    /// a read of a file that was never written. What the row is worth is on
-    /// the map, where it is a pin on the trail, and saying so is the whole job
-    /// of this page.
-    private var placeOnly: some View {
-        ContentUnavailableView {
-            Label("No Photo in the File", systemImage: "mappin.and.ellipse")
-        } description: {
-            Text(
-                """
-                This came from a GPX file, which records where a photo was taken \
-                but not the photo itself. Its place is on the map.
-                """
-            )
-        }
-        .accessibilityIdentifier("photo-place-only")
-        .environment(\.colorScheme, .dark)
-    }
-
-    /// A photo whose file is not here and is not coming.
-    ///
-    /// Nothing to press, on purpose. "Try Again" would be a placebo — photo
-    /// files do not travel between devices and nothing is fetching this one,
-    /// which is a decision rather than an omission; see *Settled decisions* in
-    /// the repository instructions. And the removal the other state offers
-    /// would take the row out of the hike on *every* device, including the one
-    /// whose copy of the picture is perfectly fine. The toolbar's trash is
-    /// still there for somebody who means exactly that; it is not what this
-    /// page suggests they meant.
-    private var notOnThisDevice: some View {
-        ContentUnavailableView {
-            Label("Not on This Device", systemImage: "icloud.slash")
-        } description: {
-            Text("This photo is on the device it was added on. Only where and when it was taken syncs.")
-        }
-        .accessibilityIdentifier("photo-not-on-this-device")
-        .environment(\.colorScheme, .dark)
-    }
-
-    /// A copy of a Wikimedia Commons photograph whose file is not here yet:
-    /// the download it was just asked for did not arrive.
-    ///
-    /// *Try Again*, which ``notOnThisDevice`` withholds, because here it is no
-    /// placebo: the picture is on Commons and comes down the moment it can be
-    /// reached. No removal, because nothing is wrong with the row.
-    private var notDownloaded: some View {
-        VStack(spacing: Self.recoverySpacing) {
-            ContentUnavailableView {
-                Label("Not Downloaded", systemImage: "icloud.and.arrow.down")
-            } description: {
-                Text(
-                    """
-                    This photo comes from Wikimedia Commons and couldn’t be downloaded just now. \
-                    Check your connection and try again.
-                    """
-                )
-            }
-            // A sibling of the button for the reason ``unreadable`` gives.
-            .accessibilityIdentifier("photo-not-downloaded")
-
-            Button("Try Again") { attempt += 1 }
-                .glassButtonStyle()
-                .accessibilityIdentifier("photo-retry-button")
-        }
-        .environment(\.colorScheme, .dark)
-    }
-
-    /// A copy of a Wikimedia Commons photograph that Commons no longer offers.
-    ///
-    /// The removal, and nothing to retry: no device will be able to fetch
-    /// the picture again, so the row is what is left to decide about. The
-    /// credit stays over the page, with its link to the page on Commons.
-    private var goneFromCommons: some View {
-        VStack(spacing: Self.recoverySpacing) {
-            ContentUnavailableView {
-                Label("No Longer on Wikimedia Commons", systemImage: "photo.badge.exclamationmark")
-            } description: {
-                Text("Wikimedia Commons no longer offers this photo, so it can’t be downloaded again.")
-            }
-            .accessibilityIdentifier("photo-gone-from-commons")
-
-            if let onRemove {
-                Button("Remove Photo", role: .destructive, action: onRemove)
-                    .glassButtonStyle()
-                    .accessibilityIdentifier("photo-remove-button")
-            }
-        }
-        .environment(\.colorScheme, .dark)
-    }
-
-    /// A file that is here and could not be read.
-    ///
-    /// Both ways out are here because neither one is always right. The file
-    /// may yet be readable — bytes still arriving from a restore, a volume
-    /// that wasn't mounted — so the load can be asked for again; and when it
-    /// never will be, the row claiming it is the thing to remove. That exit is
-    /// what this state had none of, since it was indistinguishable from a load
-    /// in progress and the toolbar's own delete was the only thing that could
-    /// end it.
-    private var unreadable: some View {
-        VStack(spacing: Self.recoverySpacing) {
-            ContentUnavailableView {
-                Label("Photo Unavailable", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(
-                    """
-                    The file behind this photo is here but couldn\u{2019}t be read.
-                    """
-                )
-            }
-            // The buttons are siblings rather than `actions:` for the reason
-            // `DiscoveryEmptyState` keeps them there: SwiftUI pushes a
-            // container's identifier onto every descendant, so a button inside
-            // this one would answer to this name instead of its own.
-            .accessibilityIdentifier("photo-unavailable")
-
-            HStack(spacing: Self.recoverySpacing) {
-                Button("Try Again") { attempt += 1 }
-                    .glassButtonStyle()
-                    .accessibilityIdentifier("photo-retry-button")
-                if let onRemove {
-                    Button("Remove Photo", role: .destructive, action: onRemove)
-                        .glassButtonStyle()
-                        .accessibilityIdentifier("photo-remove-button")
-                }
-            }
-        }
-        // The backdrop is black whatever the device is set to, so this subtree
-        // has to be told which scheme it is being read against — the same
-        // thing the navigation bar is told in the viewer above, and for the
-        // same reason: without it the title and the description are black on
-        // black.
-        .environment(\.colorScheme, .dark)
     }
 
     /// Whether `display` means there is a file on this device behind the row.
@@ -334,8 +162,6 @@ struct HikePhotoPage: View {
         case .loading, .unavailable(.placeOnly): false
         }
     }
-
-    private static let recoverySpacing: CGFloat = 16
 
     /// What a page's load is keyed on: the photo, and how many times the user
     /// has asked for it again.

@@ -40,7 +40,7 @@ struct PushedScreenReport: ViewModifier {
             // them for good.
             //
             // "A screen, any screen" is deliberately all this asks: a hike and
-            // the photo viewer pushed on top of it are both a screen that can
+            // the place pushed on top of it are both a screen that can
             // offer the pill, so moving between them changes nothing here.
             .onChange(of: presentation.hasPushedScreen, initial: true) { _, isPushed in
                 photoCapture.setHostScreenPresent(isPushed)

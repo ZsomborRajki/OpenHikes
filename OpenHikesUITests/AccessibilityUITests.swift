@@ -248,8 +248,8 @@ nonisolated final class AccessibilityUITests: XCTestCase {
     /// has no camera.
     ///
     /// A tile is a picture and nothing else, so its label is the only thing
-    /// distinguishing one from the next; the viewer's toolbar is two glyphs,
-    /// both destructive-adjacent, both unnamed without help.
+    /// distinguishing one from the next; the viewer's bar is nothing but
+    /// glyphs, all unnamed without help.
     @MainActor
     func testPhotoGalleryIsReadable() throws {
         let app = launchApp(
@@ -289,10 +289,10 @@ nonisolated final class AccessibilityUITests: XCTestCase {
             app.buttons["Show where this photo was taken"].label,
             "Show where this photo was taken"
         )
-        XCTAssertTrue(
-            app.buttons["Next photo"].isEnabled,
-            "the step buttons are disabled rather than hidden at the ends, so "
-                + "with two photos the first one has somewhere to go"
+        XCTAssertEqual(
+            element("photo-gallery-back-button", in: app).label,
+            "Back",
+            "the way out is a glyph too"
         )
 
         try audit(app)

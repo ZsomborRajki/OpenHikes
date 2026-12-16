@@ -157,9 +157,9 @@ extension MapCoordinatorTests {
         }
     }
 
-    /// The gallery pages through every photograph taken from a bend, and with
-    /// the map beside it the callout has to stay on that bend for the second
-    /// of them — whose id is not the one the pin previews.
+    /// The gallery pages through every photograph taken from a bend, and the
+    /// second of them is shown on the map at that bend's pin — whose id is not
+    /// the one the pin previews.
     @Test("a selection for a later photo at a shared point opens that point's pin")
     func aSelectionForASharedPointsLaterPhotoOpensItsPin() async {
         let coordinator = MapView.Coordinator()
@@ -182,29 +182,34 @@ extension MapCoordinatorTests {
         }
     }
 
-    /// Paging the gallery to a photograph with no place on the trail closes
-    /// the callout rather than leaving it previewing the last one.
-    @Test("a deselection closes the open photo callout")
-    func aDeselectionClosesTheCallout() async {
+    /// The gallery flies the photograph back into the callout it came out of,
+    /// so that has to be standing there when it does.
+    @Test("a tap on a pin's photograph opens the gallery and leaves the callout up")
+    func aTapLeavesTheCalloutOpen() async throws {
+        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
 
         let photo = Self.photo(at: Self.bend, offset: 0)
-        photoPins.attach([photo]) { _ in /* unused */ }
+        let sources = PhotoGallerySources()
+        photoPins.gallerySources = sources
+        var opened: [UUID] = []
+        photoPins.attach([photo]) { opened.append($0) }
         await settle(until: "the photo pin to reach the map") {
             !coordinator.photoAnnotations.isEmpty
         }
-        photoPins.select(photo.id)
-        await settle(until: "the pin's callout to open") {
-            !map.selectedAnnotations.isEmpty
-        }
+        let annotation = try #require(coordinator.photoAnnotations.first)
+        map.selectAnnotation(annotation, animated: false)
+        let view = try #require(coordinator.mapView(map, viewFor: annotation))
+        let preview = try #require(view.detailCalloutAccessoryView as? PhotoCalloutPreview)
 
-        photoPins.deselect()
+        preview.handleTap()
 
-        await settle(until: "the callout to close") {
-            !map.selectedAnnotations.contains { $0 is PhotoMapAnnotation }
-        }
+        #expect(opened == [photo.id])
+        #expect(preview.galleryAnchor.sources === sources, "where the gallery looks for it")
+        #expect(map.selectedAnnotations.contains { $0 === annotation })
+        #endif
     }
 
     /// A callout the hiker has closed must stay closed. The pins are

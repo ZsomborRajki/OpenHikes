@@ -897,6 +897,23 @@ is promoted, and stamps the version at build time: the tags, not
   alert leads to is a second alert (`RecordingCard`). And an alert's text
   field ignores a `selection:` binding: one that opens holding text to type
   over is asked to select it (`AlertTextSelection`).
+- **A photograph opens full screen, in a window of its own over the app**, by
+  the owner's decision (`PhotoGallery`), and never as a screen on the sheet's
+  path: nothing under it moves, and *Back* is where the hiker was. The share
+  form's is the exception, a step of the form.
+  - What opens one names its photograph with
+    `photoGallerySource(_:image:cornerRadius:)`, and its strip follows the
+    pages with `followsPhotoGallery(id:)`, so the picture has a tile to fly
+    out of and back into.
+  - A change of path closes it. A question that a fix or a Lock Screen button
+    can raise is put up with `photoGalleryGivesWay(while:)`, or it is asked
+    underneath the photograph.
+  - *Show on Map* closes it and opens the photograph's pin, which is the
+    screen's underneath: a screen or a card that shows a hike's photographs
+    claims their pins (`photoMapPins(_:photos:onOpen:)`), and says which
+    others its gallery turns to (`PhotoMapPinPhotos`).
+  - What a page says in place of a photograph wears
+    `photoGalleryPlaceholder()`, or a tap there cannot bring the bars back.
 - **The map is chosen on the map.** *Map Modes* (`MapModesView`) is the only
   place the map and *Hiking Routes* are chosen. Settings keeps only a
   subscriber's subscription row.
@@ -1688,7 +1705,8 @@ stands between, and nothing lists links: the id is the gate.
     written only once Commons has answered: finding nothing where it could
     not ask is `CommonsRouteFailure.unanswered`, never an answer of none.
   - Keep only CC BY, CC0 or public-domain files, credited with
-    `PhotoLicenseCredit`.
+    `PhotoLicenseCredit` on a card and at the foot of a full-screen one
+    (`PhotoGalleryCaption`).
   - Fetch over HTTPS from the two hosts the privacy policy names
     (`CommonsPhotoQuery.imageHosts`), sending `TileCache.userAgent`.
   - Make one Action API request at a time, across the whole app

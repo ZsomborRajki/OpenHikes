@@ -183,8 +183,8 @@ struct AppLaunchEnvironmentTests {
             ]
         )
 
-        #expect(configuration.seededPhotoCount == 8)
-        #expect(configuration.omitsSeededPhotoFiles)
+        #expect(configuration.seededPhotos.count == 8)
+        #expect(configuration.seededPhotos.omitsFiles)
         #expect(configuration.seedsNearbyTrails)
         #expect(configuration.seededWalkFixtureName == "HalfLoop")
         // Clamped rather than honoured: a scenario asking for a thousand
@@ -384,8 +384,7 @@ struct AppLaunchEnvironmentTests {
             ]
         )
 
-        #expect(configuration.seededPhotoCount == 0)
-        #expect(!configuration.omitsSeededPhotoFiles)
+        #expect(configuration.seededPhotos == SeededPhotoRequest())
         #expect(configuration.seededLibraryHikeCount == 0)
         #expect(!configuration.seedsNearbyTrails)
         #expect(!configuration.failsFirstSave)

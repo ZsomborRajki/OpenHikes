@@ -101,24 +101,42 @@ nonisolated struct PhotoMapPin: Hashable, Identifiable, Sendable {
     }
 }
 
-/// A request that the map open one pin's callout — or, with no photo, close
-/// whichever photo callout is open.
+/// The photographs a screen puts on the map.
+nonisolated struct PhotoMapPinPhotos: Equatable, Sendable {
+    /// What a screen's photographs are of.
+    enum Subject: Equatable, Sendable {
+        case hike
+        case place(UUID)
+    }
+
+    var subject = Subject.hike
+    /// The ones pinned for as long as the screen is up, in gallery order.
+    var own: [HikePhoto]
+    /// The ones its gallery pages through, where those are more than its own:
+    /// a place's opens on the place's photographs and turns to the whole
+    /// hike's. One of the others is pinned only when *Show on Map* asks for
+    /// it — see ``PhotoMapPinController/select(_:)``.
+    var gallery: [HikePhoto] = []
+
+    /// Every photograph of a hike.
+    static func hike(_ photos: [HikePhoto]) -> Self { Self(own: photos) }
+
+    /// One place's photographs, among the rest of its hike's.
+    static func place(_ id: UUID, _ photos: [HikePhoto], of hike: Hike) -> Self {
+        Self(subject: .place(id), own: photos, gallery: hike.photos)
+    }
+}
+
+/// A request that the map open one pin's callout.
 ///
 /// Tokened rather than compared by photo: asking twice for the same photograph
 /// is two requests, and without the token the second would look to the map like
 /// the one it has already answered — which is exactly the case a hiker hits by
 /// pressing *Show on map*, dismissing the callout and pressing it again.
 nonisolated struct PinSelection: Equatable, Sendable {
-    /// The photo whose pin should open, or `nil` to close the open one: the
-    /// gallery paged to a photograph with no place on the trail, and a callout
-    /// left standing would be previewing a picture that is no longer the one
-    /// on screen.
-    let photoID: UUID?
+    /// The photo whose pin should open.
+    let photoID: UUID
     let token: Int
-    /// Whether the map should slide the pin out from under the sheet first,
-    /// at the zoom it is at — what a page of the gallery asks, as opposed to
-    /// *Show on map*, whose own camera move is already on its way there.
-    var slidesIntoView = false
 }
 
 /// The photo pins currently drawn on the map, and the way back from one of
@@ -148,16 +166,39 @@ final class PhotoMapPinController {
     /// pins at its own sandbox rather than at the app's photo directory.
     @ObservationIgnored let store: HikePhotoStore
 
-    /// What one screen's claim says: its pins, kept apart from ``pins`` so a
-    /// screen that is being navigated away from can have them taken off the
-    /// map and put back without re-deriving them, and where a tap goes.
+    /// Where the callouts' pictures are known to the full-screen gallery, so a
+    /// photograph opened from one flies out of it. Handed over by the map
+    /// screen, which holds the gallery; `nil` without one.
+    @ObservationIgnored var gallerySources: PhotoGallerySources?
+
+    /// What one screen's claim says: what it pins, and where a tap goes.
     private struct Claim {
+        var photos: PhotoMapPinPhotos
+        /// The pins of its own photographs, kept apart from
+        /// ``PhotoMapPinController/pins`` so a screen that is being navigated
+        /// away from can have them taken off the map and put back without
+        /// re-deriving them.
         var pins: [PhotoMapPin]
         let openPhoto: (UUID) -> Void
+
+        init(_ photos: PhotoMapPinPhotos, openPhoto: @escaping (UUID) -> Void) {
+            self.photos = photos
+            pins = PhotoMapPin.pins(for: photos.own)
+            self.openPhoto = openPhoto
+        }
+    }
+
+    /// A photograph *Show on Map* has asked for, and what the screen it was
+    /// asked from is about: `nil` until a screen claims the map, when a phone
+    /// turned under the gallery has left no claim standing for a moment.
+    private struct Shown {
+        let photoID: UUID
+        var subject: PhotoMapPinPhotos.Subject?
     }
 
     /// Every screen's claim, the deepest in force — see ``ScreenClaims``.
     @ObservationIgnored private var claims = ScreenClaims<Claim>()
+    @ObservationIgnored private var shown: Shown?
     @ObservationIgnored private var nextSelectionToken = 0
     /// See ``setHostScreenPresent(_:)``.
     @ObservationIgnored private var hasHostScreen = true
@@ -177,19 +218,19 @@ final class PhotoMapPinController {
     /// `depth` is how deep in the sheet's stack the screen is, and the
     /// deepest claim is the one drawn — see ``ScreenClaims``.
     @discardableResult func attach(
-        _ photos: [HikePhoto],
+        _ photos: PhotoMapPinPhotos,
         depth: Int = 0,
         onOpen: @escaping (UUID) -> Void
     ) -> Int {
-        let token = claims.attach(Claim(pins: PhotoMapPin.pins(for: photos), openPhoto: onOpen), depth: depth)
+        let token = claims.attach(Claim(photos, openPhoto: onOpen), depth: depth)
         publish()
         return token
     }
 
     /// Redraws the pins of a screen that holds a claim — a photo taken,
     /// imported or deleted while it is up.
-    func update(_ photos: [HikePhoto], token: Int) {
-        guard claims.update(token, { $0.pins = PhotoMapPin.pins(for: photos) }) else { return }
+    func update(_ photos: PhotoMapPinPhotos, token: Int) {
+        guard claims.update(token, { $0 = Claim(photos, openPhoto: $0.openPhoto) }) else { return }
         publish()
     }
 
@@ -213,31 +254,20 @@ final class PhotoMapPinController {
     /// and tap.
     ///
     /// Deliberately not guarded on ``hasHostScreen``, and deliberately not
-    /// cleared by ``detach(token:)``: the only caller is the gallery, and the
-    /// gallery's own claim is made on appear — a request asked for in the
-    /// moment before its pins are on the map has to outlive that to be
-    /// applied when they arrive. The map holds it until a pin matches, which
-    /// is what makes the order of the two safe.
+    /// cleared by ``detach(token:)``: a request asked for in the moment before
+    /// its pins are on the map has to outlive that to be applied when they
+    /// arrive. The map holds it until a pin matches, which is what makes the
+    /// order of the two safe.
     ///
-    /// `slidingIntoView` is the gallery paging with the map beside it: a pin
-    /// under the sheet or past the edge of the map is slid into the part of
-    /// it that shows, at the zoom the hiker left it at, before it opens.
-    /// MapKit would otherwise scroll it only as far as the map's own bounds,
-    /// which in portrait is behind the sheet.
-    func select(_ photoID: UUID, slidingIntoView: Bool = false) {
+    /// A photograph the screen does not pin, but whose gallery turned to it,
+    /// is pinned for as long as that screen is about the same thing. After
+    /// that both the pin and the request go, so neither turns up on a screen
+    /// the hiker did not ask from.
+    func select(_ photoID: UUID) {
         nextSelectionToken += 1
-        selection = PinSelection(
-            photoID: photoID,
-            token: nextSelectionToken,
-            slidesIntoView: slidingIntoView
-        )
-    }
-
-    /// Asks the map to close whichever photo pin is open — what the gallery
-    /// asks when it pages to a photograph with no pin of its own.
-    func deselect() {
-        nextSelectionToken += 1
-        selection = PinSelection(photoID: nil, token: nextSelectionToken)
+        shown = Shown(photoID: photoID, subject: claims.active?.payload.photos.subject)
+        publish()
+        selection = PinSelection(photoID: photoID, token: nextSelectionToken)
     }
 
     /// Takes the pins off the map for as long as the sheet has no screen
@@ -256,9 +286,32 @@ final class PhotoMapPinController {
     /// pins never wakes the map — the same guard, for the same reason, as
     /// ``RouteHighlight/move(to:)``.
     private func publish() {
-        let visible = hasHostScreen ? claims.active?.payload.pins ?? [] : []
+        let claim = claims.active?.payload
+        forgetShown(unlessFrom: claim)
+        let visible = hasHostScreen ? claim.map { pins(of: $0) } ?? [] : []
         guard visible != pins else { return }
         pins = visible
+    }
+
+    /// Lets go of the photograph shown on the map once the screen in force is
+    /// about something other than the one it was asked from.
+    private func forgetShown(unlessFrom claim: Claim?) {
+        guard let subject = claim?.photos.subject, shown != nil else { return }
+        if shown?.subject == nil { shown?.subject = subject }
+        guard shown?.subject != subject else { return }
+        shown = nil
+        selection = nil
+    }
+
+    /// `claim`'s own pins, and the one of the photograph *Show on Map* asked
+    /// for where its gallery turned past them. Looked up in the hike's
+    /// photographs as they are now, so one deleted since has no pin.
+    private func pins(of claim: Claim) -> [PhotoMapPin] {
+        guard let shown,
+              !claim.photos.own.contains(where: { $0.id == shown.photoID }),
+              let photo = claim.photos.gallery.first(where: { $0.id == shown.photoID })
+        else { return claim.pins }
+        return PhotoMapPin.pins(for: (claim.photos.own + [photo]).inGalleryOrder())
     }
 }
 
@@ -269,12 +322,12 @@ extension View {
     /// - Parameters:
     ///   - controller: `nil` draws nothing, which is what a preview or a test
     ///     that doesn't care about the map passes.
-    ///   - photos: The screen's photos, in gallery order. Unanchored ones are
-    ///     filtered out by ``PhotoMapPin/pins(for:)``.
+    ///   - photos: The screen's photos. Unanchored ones are filtered out by
+    ///     ``PhotoMapPin/pins(for:)``.
     ///   - onOpen: Handed the id of the photo a tapped pin speaks for.
     func photoMapPins(
         _ controller: PhotoMapPinController?,
-        photos: [HikePhoto],
+        photos: PhotoMapPinPhotos,
         onOpen: @escaping (UUID) -> Void
     ) -> some View {
         modifier(
@@ -328,7 +381,7 @@ struct HikePhotoPinClaim: View {
     var body: some View {
         Color.clear
             .frame(width: 0, height: 0)
-            .photoMapPins(controller, photos: ordering.photos(of: hike)) { photoID in
+            .photoMapPins(controller, photos: .hike(ordering.photos(of: hike))) { photoID in
                 guard let photo = hike.photos.first(where: { $0.id == photoID }) else { return }
                 onOpen(photo)
             }
@@ -337,7 +390,7 @@ struct HikePhotoPinClaim: View {
 
 private struct PhotoMapPinsModifier: ViewModifier {
     let controller: PhotoMapPinController?
-    let photos: [HikePhoto]
+    let photos: PhotoMapPinPhotos
     let onOpen: (UUID) -> Void
 
     @State private var token: Int?
@@ -346,9 +399,10 @@ private struct PhotoMapPinsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             // `onAppear`/`onDisappear` rather than a `.task`, and for the same
-            // reason ``PhotoCaptureSubject`` uses them: coming back from the
-            // photo viewer re-appears without re-running a keyed task, and the
-            // pins have to be back on the map when it does.
+            // reason ``PhotoCaptureSubject`` uses them: coming back from a
+            // screen pushed over this one re-appears without re-running a
+            // keyed task, and the pins have to be back on the map when it
+            // does.
             .onAppear { claim() }
             .onDisappear { release() }
             .onChange(of: photos) { _, updated in

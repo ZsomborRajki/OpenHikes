@@ -2,15 +2,15 @@
 //  PhotoLicenseCredit.swift
 //  OpenHikes
 //
-//  The credit a Wikimedia Commons photograph is owed, over the photograph.
+//  The credit a Wikimedia Commons photograph is owed, over the photograph at
+//  the head of a card. A full-screen one says it at its foot instead — see
+//  ``PhotoGalleryCaption``.
 //
 //  Every licence Commons accepts asks the same three things of anybody showing
 //  the picture: name who took it, name the licence and link to it, and link to
 //  where it came from. So this is a capsule rather than a caption — the first
-//  two in words, and both links one tap away in a menu — drawn by the gallery
-//  of a curated route's preview and by the saved hike's own gallery alike,
-//  because the copy a hiker keeps is owed the same credit as the one they
-//  were shown. See ``HikePhotoLicense``.
+//  two in words, and both links one tap away in a menu. See
+//  ``HikePhotoLicense``.
 //
 
 import OpenHikesData
@@ -23,11 +23,6 @@ struct PhotoLicenseCredit: View {
     /// — the capsule then says the licence alone and the page says the rest.
     let author: String?
     let license: HikePhotoLicense
-    /// Where it stands over the photograph. In the narrow column beside one
-    /// the credit is set on two lines — who, then the licence — so a narrow
-    /// column breaks it between the two rather than inside *CC BY-SA*. See
-    /// ``PhotoGalleryControls``.
-    var placement = PhotoCreditPlacement.underneath
 
     var body: some View {
         Menu {
@@ -40,14 +35,16 @@ struct PhotoLicenseCredit: View {
                 }
             }
         } label: {
-            text
-                .photoCreditSurface(placement)
+            Text(line)
+                .font(.footnote)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .glassSurface(.regular, in: Capsule())
                 // A capsule of footnote text is shorter than a finger: the
                 // target grows to the minimum and the glass keeps its size.
                 .minimumTapTarget()
         }
-        // The backdrop is black whatever the device is set to, the reason the
-        // credit beside it in the hiker's own gallery is told the same.
+        // Over a photograph whatever the device is set to.
         .environment(\.colorScheme, .dark)
         .accessibilityLabel(line)
         .accessibilityHint("Shows where this photo comes from and its license")
@@ -55,21 +52,6 @@ struct PhotoLicenseCredit: View {
     }
 
     private var line: String { Self.line(author: author, license: license) }
-
-    @ViewBuilder private var text: some View {
-        switch placement {
-        case .underneath:
-            Text(line)
-        case .beside:
-            VStack(alignment: .leading, spacing: 2) {
-                Text(author.map { String(localized: "Photo by \($0)") } ?? String(localized: "Photo"))
-                Text(license.name)
-            }
-            // Flush with the edge it stands against, where a menu's label
-            // would otherwise centre a wrapped line.
-            .multilineTextAlignment(.leading)
-        }
-    }
 
     /// The credit in words — also what the maker's photo pins are called to
     /// VoiceOver, since it is the one thing about the picture this app knows.

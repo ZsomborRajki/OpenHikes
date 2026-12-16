@@ -275,6 +275,7 @@ struct HikePhotoSection: View {
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
+        .followsPhotoGallery { $0.hikePhotoID }
         // On the strip and deliberately not on the `VStack` around it.
         // SwiftUI pushes a container's identifier down onto every
         // descendant, so an identifier here *and* one on the stack leaves
@@ -387,8 +388,8 @@ struct HikePhotoThumbnail: View {
 
     var body: some View {
         ZStack {
-            if case .ready(let loaded) = display {
-                Image(photoImage: loaded.image)
+            if let picture {
+                Image(photoImage: picture)
                     .resizable()
                     .scaledToFill()
             } else {
@@ -397,6 +398,7 @@ struct HikePhotoThumbnail: View {
         }
         .frame(width: size, height: size)
         .clipShape(.rect(cornerRadius: cornerRadius))
+        .photoGallerySource(.hike(photo.id), image: picture, cornerRadius: cornerRadius)
         // The picture is the content and the button around it has no label of
         // its own, so this is where the whole name is spoken.
         .accessibilityElement()
@@ -404,6 +406,12 @@ struct HikePhotoThumbnail: View {
         .task(id: photo.id) {
             await HikePhotoLoader.thumbnail(for: photo, in: store) { display = $0 }
         }
+    }
+
+    /// The thumbnail, once there is one.
+    private var picture: PhotoImage? {
+        guard case .ready(let loaded) = display else { return nil }
+        return loaded.image
     }
 
     /// A glyph on a flat fill, never a spinner: a thumbnail that is already on

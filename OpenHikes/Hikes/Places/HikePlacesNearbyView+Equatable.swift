@@ -30,6 +30,7 @@ extension HikePlacesNearbyView: Equatable {
             && lhs.around === rhs.around
             && lhs.mapController === rhs.mapController
             && lhs.placePins === rhs.placePins
+            && lhs.photoPins === rhs.photoPins
             && lhs.session === rhs.session
     }
 }

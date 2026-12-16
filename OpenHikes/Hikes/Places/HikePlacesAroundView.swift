@@ -35,6 +35,7 @@ struct HikePlacesAroundView: View {
     let around: TrailPlacesAround
     let mapController: MapController
     var placePins: TrailPlacePinController?
+    var photoPins: PhotoMapPinController?
     /// What the screen has found and the card open on it, kept for it so a
     /// turn of the phone keeps them — see ``HikePlacesAroundSearch``.
     let search: HikePlacesAroundSearch
@@ -60,6 +61,7 @@ struct HikePlacesAroundView: View {
             around: around,
             mapController: mapController,
             placePins: placePins,
+            photoPins: photoPins,
             search: search,
             candidates: candidates,
             onShowMap: onShowMap,

@@ -110,8 +110,7 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
             guard let self, photoID == pin.photo.id else { return }
             switch display {
             case .ready(let loaded):
-                imageView.contentMode = .scaleAspectFill
-                imageView.image = loaded.image
+                showPicture(loaded.image, of: .hike(pin.photo.id))
             case .unavailable(let reason):
                 // The callout is the one place a photo is shown without the
                 // user having asked for it, so it says the least it can and
@@ -143,6 +142,7 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
 
     override func handleTap() {
         guard let photoID else { return }
+        galleryAnchor.sources?.willOpen(from: galleryAnchor)
         onTap?(photoID)
     }
 
@@ -207,8 +207,7 @@ extension MapView.Coordinator {
         photoPinController = controller
         applyPhotoPins(controller.pins, on: mapView)
         // After the pins, always: a selection asked for while they were off the
-        // map — which is every one, since the gallery is pushed over the screen
-        // that owns them — can only be applied once they are back.
+        // map can only be applied once they are back.
         applyPhotoPinSelection(controller.selection, on: mapView)
         reobserving(self, mapView, controller) {
             _ = controller.pins
@@ -239,59 +238,27 @@ extension MapView.Coordinator {
         mapView.addAnnotations(annotations)
     }
 
-    /// Opens a pin's callout because the gallery asked for it, or closes the
-    /// open one when it asked for no photo.
+    /// Opens a pin's callout because the gallery's *Show on map* asked for it.
     ///
     /// A request for a pin that is not on the map is kept rather than dropped:
-    /// the pins are republished a moment later when the screen that owns them
-    /// comes back, and this runs again then. Which also means the token is
-    /// recorded only once a pin has actually answered.
+    /// the pins are republished when the screen that owns them comes back, and
+    /// this runs again then. Which also means the token is recorded only once
+    /// a pin has actually answered.
     ///
     /// Matched on every photo a pin stands for, not only the one it previews:
-    /// the gallery pages through the second photograph taken from a bend as
-    /// readily as the first, and that photograph's place is this pin.
+    /// the gallery shows the second photograph taken from a bend as readily as
+    /// the first, and that photograph's place is this pin.
     func applyPhotoPinSelection(
         _ selection: PinSelection?,
         on mapView: MKMapView
     ) {
         guard let selection, appliedPhotoPinSelection != selection.token else { return }
-        guard let photoID = selection.photoID else {
-            appliedPhotoPinSelection = selection.token
-            photoPinAwaitingSlide = nil
-            for annotation in mapView.selectedAnnotations where annotation is PhotoMapAnnotation {
-                mapView.deselectAnnotation(annotation, animated: true)
-            }
-            return
-        }
         guard let annotation = photoAnnotations.first(
-            where: { $0.pin.photoIDs.contains(photoID) }
+            where: { $0.pin.photoIDs.contains(selection.photoID) }
         ) else { return }
         appliedPhotoPinSelection = selection.token
-        photoPinAwaitingSlide = nil
-        if selection.slidesIntoView,
-           slideIntoView(annotation.coordinate, on: mapView, clearance: Self.photoPinClearance) {
-            // Opened when the map settles: a callout asked for mid-slide is
-            // scrolled by MapKit against where the pin was, not where it is
-            // going.
-            photoPinAwaitingSlide = annotation
-            return
-        }
         mapView.selectAnnotation(annotation, animated: true)
     }
-
-    /// Opens the pin a page asked for, once the slide that brought it into
-    /// view has settled. Called from `regionDidChangeAnimated`.
-    func openPhotoPinAfterSlide(on mapView: MKMapView) {
-        guard let annotation = photoPinAwaitingSlide else { return }
-        photoPinAwaitingSlide = nil
-        guard photoAnnotations.contains(where: { $0 === annotation }) else { return }
-        mapView.selectAnnotation(annotation, animated: true)
-    }
-
-    /// How far inside the uncovered part of the map a pin has to stand to
-    /// count as in view: about a marker's height, so one at the very edge of
-    /// the sheet is not called visible with half of it underneath.
-    private static let photoPinClearance: CGFloat = 32
 
     /// Recolours the markers in place when the route's tint moves, so a colour
     /// drag doesn't leave the pins on the previous hue until something else
@@ -327,7 +294,7 @@ extension MapView.Coordinator {
         view.accessibilityLabel = Self.markerLabel(for: annotation.pin)
         view.accessibilityIdentifier = "photo-pin"
         applyMarkerTint(to: view)
-        attachPreview(for: annotation, to: view, on: mapView)
+        attachPreview(for: annotation, to: view)
         return view
     }
 
@@ -350,19 +317,17 @@ extension MapView.Coordinator {
 
     private func attachPreview(
         for annotation: PhotoMapAnnotation,
-        to view: MKMarkerAnnotationView,
-        on mapView: MKMapView
+        to view: MKMarkerAnnotationView
     ) {
         #if os(iOS)
         let preview = view.detailCalloutAccessoryView as? PhotoCalloutPreview
             ?? PhotoCalloutPreview()
         view.detailCalloutAccessoryView = preview
         let store = photoPinController?.store ?? .shared
-        preview.show(annotation.pin, store: store) { [weak self, weak mapView] photoID in
-            // Closed before the gallery opens: the callout belongs to a map
-            // the sheet is about to cover, and one left standing is what the
-            // user comes back to when they pop the viewer.
-            mapView?.deselectAnnotation(annotation, animated: true)
+        preview.galleryAnchor.sources = photoPinController?.gallerySources
+        // Left open under the gallery, which flies the photograph back into
+        // it when the hiker comes back.
+        preview.show(annotation.pin, store: store) { [weak self] photoID in
             self?.photoPinController?.open(photoID)
         }
         #endif

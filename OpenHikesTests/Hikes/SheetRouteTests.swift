@@ -58,7 +58,7 @@ struct SheetRouteTests {
         let draft = Fixture.hike(in: context, title: "Morning Hike", route: []) { $0.isRecording = true }
         let other = Fixture.hike(in: context, title: "Valley Walk")
         var selectedHike: Hike? = draft
-        var path: [SheetRoute] = [.hike(other), .recording, .place(draft, UUID()), .photo(draft, UUID())]
+        var path: [SheetRoute] = [.hike(other), .recording, .place(draft, UUID()), .placesNearby(draft)]
 
         let wasSelected = SheetRoute.removeDiscardedRecording(draft.id, selectedHike: &selectedHike, from: &path)
 
@@ -81,14 +81,13 @@ struct SheetRouteTests {
         #expect(selectedHike?.id == other.id)
     }
 
-    @Test("deleting a hike takes its pushed photo viewer, place screens, place form and route style with it")
-    func photoRouteBelongsToItsHike() throws {
+    @Test("deleting a hike takes its place screens, place form and route style with it")
+    func aHikesScreensBelongToIt() throws {
         let context = try Fixture.modelContext()
         let deleted = Fixture.hike(in: context, title: "Ridge Loop")
         let survivor = Fixture.hike(in: context, title: "Valley Walk")
         let path: [SheetRoute] = [
             .hike(deleted),
-            .photo(deleted, UUID()),
             .place(deleted, UUID()),
             .newPlace(deleted, HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9))),
             .placesAround(deleted),
@@ -143,7 +142,6 @@ struct SheetRouteTests {
         #expect(path == [.hike(survivor), .walk(survivorWalk)])
         #expect(SheetRoute.walk(walk).shows(hikeID: deleted.id))
         #expect(!SheetRoute.walk(walk).shows(hikeID: survivor.id))
-        #expect(!SheetRoute.walk(walk).prefersFullHeight)
     }
 
     @Test("recording is nobody's hike screen")
@@ -154,63 +152,9 @@ struct SheetRouteTests {
         #expect(SheetRoute.recording.shows(hikeID: hike.id) == false)
     }
 
-    /// Both galleries, and whose photographs they are showing changes
-    /// nothing: a picture in the medium detent is a stamp either way.
-    @Test("only a photo viewer asks for the whole sheet")
-    func onlyPhotoWantsFullHeight() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        let listing = CommunityListing.stub()
-
-        #expect(SheetRoute.photo(hike, UUID()).prefersFullHeight)
-        #expect(SheetRoute.communityPhoto(listing, [], 0).prefersFullHeight)
-        #expect(SheetRoute.hike(hike).prefersFullHeight == false)
-        #expect(SheetRoute.communityHike(listing).prefersFullHeight == false)
-        #expect(SheetRoute.recording.prefersFullHeight == false)
-    }
-
-    /// A shared hike is not in the library, so deleting a hike cannot pop the
-    /// gallery of one — the same answer ``SheetRoute/communityHike(_:)``
-    /// gives, and for the same reason.
-    @Test("a shared hike's gallery is nobody's hike screen")
-    func communityPhotoShowsNoHike() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        let route = SheetRoute.communityPhoto(.stub(), [], 0)
-
-        #expect(route.shows(hikeID: hike.id) == false)
-    }
-
-    /// Identity is the listing and the page. The photographs travelling beside
-    /// them are the strip as it was when it was tapped, and two pushes of the
-    /// same picture of the same hike are the same screen — which is what lets
-    /// ``SheetPresentation`` key a retained selection on the route.
-    @Test("a shared hike's gallery is identified by its hike and its page")
-    func communityPhotoIdentity() {
-        let listing = CommunityListing.stub()
-        let other = CommunityListing.stub(id: "ridge", submissionID: "submission-2")
-        let photos = [Self.galleryPhoto(0), Self.galleryPhoto(1)]
-
-        #expect(SheetRoute.communityPhoto(listing, photos, 1) == .communityPhoto(listing, [], 1))
-        #expect(SheetRoute.communityPhoto(listing, photos, 1) != .communityPhoto(listing, photos, 0))
-        #expect(SheetRoute.communityPhoto(listing, photos, 1) != .communityPhoto(other, photos, 1))
-        #expect(
-            SheetRoute.communityPhoto(listing, photos, 1).hashValue
-                == SheetRoute.communityPhoto(listing, [], 1).hashValue
-        )
-    }
-
-    private static func galleryPhoto(_ index: Int) -> CommunityGalleryPhoto {
-        CommunityGalleryPhoto(
-            index: index,
-            pin: CommunityPhotoPin(capturedAt: .now, coordinate: nil),
-            fileURL: URL(fileURLWithPath: "/tmp/community-preview/photo-\(index).jpeg")
-        )
-    }
-
     /// Hashing agrees with equality, which is what `NavigationStack` keys a
     /// pushed screen by: two pushes of one place are one screen, and a place
-    /// is not its hike's photo just because they share a hike and an id.
+    /// is not its hike's screen just because they share a hike.
     @Test("a route hashes the way it compares")
     func routesHashAsTheyCompare() throws {
         let context = try Fixture.modelContext()
@@ -219,7 +163,6 @@ struct SheetRouteTests {
         let routes: Set<SheetRoute> = [
             .place(hike, id),
             .place(hike, id),
-            .photo(hike, id),
             .hike(hike),
             .routeStyle(hike),
             .routeStyle(hike),
@@ -231,7 +174,7 @@ struct SheetRouteTests {
             .placesNearby(hike),
             .placesNearby(hike),
         ]
-        #expect(routes.count == 9)
+        #expect(routes.count == 8)
         #expect(SheetRoute.placesAround(hike) != .placesNearby(hike))
         #expect(SheetRoute.routeEdit(hike) != .routeStyle(hike))
         #expect(!routes.contains(.routeEdit(Fixture.hike(in: context))))

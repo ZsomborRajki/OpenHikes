@@ -28,9 +28,8 @@ extension MapSheet {
                 presentation: presentation,
                 list: presentation.offlineCountriesList(for: route)
             )
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .hike, .newPlace,
-            .pendingPhotos, .pendingSubmission, .photo, .place, .placesAround, .placesNearby, .recording,
-            .routeEdit, .routeStyle, .trailDraft, .walk:
+        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .newPlace, .pendingPhotos, .pendingSubmission,
+            .place, .placesAround, .placesNearby, .recording, .routeEdit, .routeStyle, .trailDraft, .walk:
             EmptyView()
         }
     }

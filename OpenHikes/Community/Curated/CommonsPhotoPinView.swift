@@ -125,7 +125,7 @@ final class CommonsPhotoPinView: MKAnnotationView {
         loadTask?.cancel()
         loadTask = Task { [weak self] in
             // The decode the community strip owns, at this box's size.
-            let decoded = await CommunityPhotoTile.decodeUIImage(
+            let decoded = await CommunityPhotoTile.decode(
                 photo.fileURL,
                 maxPixelSize: Int(Self.side * Self.pixelsPerPoint)
             )

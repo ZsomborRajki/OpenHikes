@@ -43,6 +43,7 @@ nonisolated final class CommunityPhotoPinUITests: XCTestCase {
             "an anchored photograph should offer to show where it was taken"
         )
         showOnMap.tap()
+        awaitClosedPhotoGallery(in: app)
 
         // The callout, not the marker. A closed pin has no preview in it, so
         // this existing at all is the map having opened the one it was sent to.
@@ -71,6 +72,43 @@ nonisolated final class CommunityPhotoPinUITests: XCTestCase {
             app.navigationBars["1 of \(SeededHike.ridgePhotoCount)"]
                 .waitForExistence(timeout: UITestTimeout.existence),
             "the gallery should reopen on the photograph whose pin was tapped"
+        )
+
+        closePhotoGallery(in: app)
+        XCTAssertTrue(preview.exists, "and Back should come back to that pin, still open")
+    }
+
+    /// The map and the strip are one answer to *which photographs may this
+    /// hiker see*. A block decided in the gallery changes it with the hike's
+    /// screen still up underneath, so nothing but the block itself tells the
+    /// map.
+    @MainActor
+    func testBlockingAContributorTakesTheirPhotoOffTheMap() {
+        let app = launchCommunity(scenario: .seeded)
+        selectCommunityTab(in: app)
+        openCommunityHike(titled: SeededHike.lakeTitle, in: app)
+        tapWhenReady(communityPhotoTile(at: 0, in: app))
+        tapWhenReady(element("community-photo-show-on-map-button", in: app))
+        awaitClosedPhotoGallery(in: app)
+        let preview = element("community-photo-pin-preview", in: app)
+        XCTAssertTrue(
+            preview.waitForExistence(timeout: UITestTimeout.navigation),
+            "precondition: the contributed photograph's pin is open"
+        )
+
+        tapWhenReady(preview)
+        tapWhenReady(element("community-photo-actions", in: app))
+        tapWhenReady(element("community-photo-block", in: app))
+        tapWhenReady(element("community-photo-block-confirm", in: app).firstMatch)
+        awaitClosedPhotoGallery(in: app)
+
+        XCTAssertTrue(
+            communityPhotoTile(at: 0, in: app).waitForNonExistence(timeout: UITestTimeout.navigation),
+            "precondition: the strip hides a blocked contributor's photographs"
+        )
+        XCTAssertTrue(
+            preview.waitForNonExistence(timeout: UITestTimeout.navigation),
+            "and so should the map, the open pin included"
         )
     }
 }

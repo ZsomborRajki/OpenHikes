@@ -184,12 +184,11 @@ struct CommunityHikeView: View {
     /// screen that is now showing hidden content.
     let onBlock: () -> Void
     /// Called with the whole strip and the picture that was tapped, so the
-    /// caller can push the gallery over this screen.
+    /// caller can open the gallery over this screen.
     ///
     /// Both halves travel because there is nowhere else to get them: the
     /// photographs are files in ``CommunityPreviewSession/downloadDirectory``,
-    /// which this visit owns, and the detail holding them never leaves it. See
-    /// ``SheetRoute/communityPhoto(_:_:_:)``.
+    /// which this visit owns, and the detail holding them never leaves it.
     ///
     /// Defaulted to nothing so a preview and a suite can build this screen
     /// without a navigation stack behind it, exactly as ``remainsPushed`` is.
@@ -312,8 +311,7 @@ struct CommunityHikeView: View {
             if case .loaded(let detail) = session.phase {
                 browser.previewLoaded(detail.route, of: listing)
                 // The same filtered answer the strip is drawing, so the pins
-                // and the pages agree about which picture is which — coming
-                // back from the gallery is exactly when the two can differ.
+                // and the pages agree about which picture is which.
                 // Which is also why the gallery a tapped pin opens is built
                 // from this same value: a pin and the page it opens have to be
                 // one picture. See ``publishPhotoPins(_:)``.
@@ -330,12 +328,16 @@ struct CommunityHikeView: View {
             // ``CommunityPreviewSession/startLoading(_:)``.
             session.startLoading { await load() }
         }
+        // Both decided in the gallery over this screen, which leaves it up:
+        // the strip is drawn again, and nothing else would tell the map.
+        .onChange(of: blockList.blockedIDs) { republishPhotoPins() }
+        .onChange(of: review?.takenDownContributions) { republishPhotoPins() }
         .onDisappear {
-            // A screen pushed over this one is not the hiker leaving it — its
-            // gallery pushes over it — and neither is a turn of the phone, and
-            // all three look identical from here. Taking the line off the map
-            // for either of the first two would leave the hiker one Back from,
-            // or looking at, a preview whose trail the map no longer draws.
+            // A screen pushed over this one is not the hiker leaving it, and
+            // neither is a turn of the phone, and all three look identical
+            // from here. Taking the line off the map for either of the first
+            // two would leave the hiker one Back from, or looking at, a
+            // preview whose trail the map no longer draws.
             // The downloads are not this screen's to discard: they go when the
             // route leaves the path — see ``CommunityPreviewSession/end()``.
             guard !remainsPushed() else { return }
@@ -916,6 +918,7 @@ private extension CommunityHikeView {
                         }
                     }
                 }
+                .followsPhotoGallery { page in photos.first { $0.fileURL == page.fileURL }?.id }
             }
             if arrivals?.isSearching == true {
                 commonsSearchCaption

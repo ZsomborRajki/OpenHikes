@@ -20,8 +20,8 @@ extension AccessibilityUITests {
     /// Both screens in one scenario, because both need the same setup: the
     /// `commons` scenario, a curated route opened, and its photographs landed.
     ///
-    /// The credit is the one new *control* here — a menu whose two items open
-    /// the photograph's page and its licence — so it is what the hit-region
+    /// The credit is the one new *control* here — two links, to the
+    /// photograph's page and to its licence — so it is what the hit-region
     /// and description checks have something to say about.
     @MainActor
     func testCommonsPhotosPassAccessibilityAudit() throws {
@@ -39,13 +39,12 @@ extension AccessibilityUITests {
         // The fourth page is the first from Commons — the curated loop's three
         // contributed photographs come before it.
         tapWhenReady(communityPhotoTile(at: 0, in: app), timeout: UITestTimeout.trace)
-        let next = app.buttons["Next photo"]
-        for _ in 0..<SeededContribution.photoCount {
-            tapWhenReady(next)
+        XCTAssertTrue(photoGallery(in: app).waitForExistence(timeout: UITestTimeout.navigation))
+        for page in 2...(SeededContribution.photoCount + 1) {
+            swipeToPhoto(page, of: SeededContribution.photoCount + SeededCommons.count, in: app)
         }
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Photo by'")).firstMatch
-                .waitForExistence(timeout: UITestTimeout.existence),
+            element("photo-source-link", in: app).waitForExistence(timeout: UITestTimeout.existence),
             "the gallery should be on a Commons photograph, with its credit drawn, before it is swept"
         )
         try audit(app)

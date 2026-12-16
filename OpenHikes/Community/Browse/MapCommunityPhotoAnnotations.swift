@@ -138,7 +138,7 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
             // The decode ``CommunityPhotoTile`` already owns, at this box's
             // size rather than the strip's. One decode path for these files,
             // so a picture that draws in the strip draws here.
-            let decoded = await CommunityPhotoTile.decodeUIImage(
+            let decoded = await CommunityPhotoTile.decode(
                 photo.fileURL,
                 maxPixelSize: Int(PhotoCalloutMetrics.previewWidth * 3)
             )
@@ -151,13 +151,13 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
                 showPlaceholder("exclamationmark.triangle")
                 return
             }
-            imageView.contentMode = .scaleAspectFill
-            imageView.image = decoded
+            showPicture(decoded, of: .file(photo.fileURL))
         }
     }
 
     override func handleTap() {
         guard let shown else { return }
+        galleryAnchor.sources?.willOpen(from: galleryAnchor)
         onTap?(shown.fileURL)
     }
 
@@ -190,8 +190,7 @@ extension MapView.Coordinator {
     private func trackCommunityPhotoPins(_ browser: CommunityBrowser, on mapView: MKMapView) {
         applyCommunityPhotoPins(browser.photoPins, on: mapView)
         // After the pins, always — see `applyPhotoPinSelection(_:on:)`, which
-        // this mirrors and for the same reason: the gallery that asks is
-        // pushed over the screen that owns them.
+        // this mirrors and for the same reason.
         applyCommunityPhotoPinSelection(browser.photoPinSelection, on: mapView)
         reobserving(self, mapView, browser) {
             _ = browser.photoPins
@@ -289,11 +288,9 @@ extension MapView.Coordinator {
         view.markerTintColor = .tintColor
         let preview = view.detailCalloutAccessoryView as? CommunityPhotoCalloutPreview
             ?? CommunityPhotoCalloutPreview()
-        preview.show(annotation.photo) { [weak self, weak mapView] file in
-            // Closed before the gallery opens, like the hiker's own pins: the
-            // callout belongs to a map the sheet is about to cover, and one
-            // left standing is what they come back to when they pop the viewer.
-            mapView?.deselectAnnotation(annotation, animated: true)
+        preview.galleryAnchor.sources = community?.gallerySources
+        // Left open under the gallery, like the hiker's own pins.
+        preview.show(annotation.photo) { [weak self] file in
             self?.community?.openPreviewPhoto(file)
         }
         view.detailCalloutAccessoryView = preview

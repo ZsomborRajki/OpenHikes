@@ -109,8 +109,11 @@ final class SheetPresentation {
         }
         set {
             // How many of the pushed screens stay the ones they were, for the
-            // side panel's height — see ``SidePanelFit/show(depth:keeping:fillingPanel:)``.
+            // side panel's height — see ``SidePanelFit/show(depth:keeping:)``.
             let kept = zip(storedPath, newValue).prefix { $0 == $1 }.count
+            // A photograph belongs to the screen it was opened from, and that
+            // screen is going, or has another over it.
+            if newValue != storedPath { photoGallery.close(.givingWay) }
             withMutation(keyPath: \.path) { storedPath = newValue }
             pathDidChange(keeping: kept)
         }
@@ -126,7 +129,7 @@ final class SheetPresentation {
         set {
             guard newValue != storedDetent else { return }
             withMutation(keyPath: \.detent) { storedDetent = newValue }
-            detentDidChange()
+            recomputeDetentFlags()
         }
     }
 
@@ -159,14 +162,13 @@ final class SheetPresentation {
 
     /// Whether the recording screen is the one on top. Read by the map's route
     /// selection, which draws a live recording differently from a saved hike —
-    /// and by nothing else, so pushing a hike's photo leaves it alone.
+    /// and by nothing else.
     private(set) var isRecordingPresented = false
 
     /// The hike whose own screen is the one on top, or `nil` while it is
     /// anything else. Read by the map's activity capsule, which stands down
     /// on the screen of the trail being walked, whose bar holds the same
-    /// controls — see ``MapActivityCapsule``. A photo pushed over that screen
-    /// is another screen, and brings the capsule back.
+    /// controls — see ``MapActivityCapsule``.
     private(set) var presentedHikeID: UUID?
 
     /// Whether anything at all is pushed over the sheet's root. What the map's
@@ -194,28 +196,6 @@ final class SheetPresentation {
     /// the largest detent, or a side panel, which is as tall as its screen
     /// asks or as its window allows.
     private(set) var isFullHeight: Bool
-
-    /// Whether the top of the stack is a screen that wants the whole sheet —
-    /// a photo viewer — *and* has it. ``applyFullHeightPolicy()`` acts on the
-    /// push and the pop rather than on every path write, and so does this
-    /// flag.
-    ///
-    /// Published for landscape, where there is no sheet to raise: the side
-    /// panel widens to the whole window instead, because a photograph in a
-    /// 320-point column is the stamp the detent policy exists to avoid. See
-    /// ``MapSidePanel``.
-    ///
-    /// "And has it" is the gallery's *Show on map*, which keeps the gallery
-    /// open and brings the map in beside it — see
-    /// ``revealMapUnderFullHeightScreen()``. The viewer is still on top, but
-    /// the sheet is at the middle detent, and a landscape panel that stayed
-    /// window-wide would cover the very pin it was asked to show. So the flag
-    /// follows the detent as well as the path: the viewer fills the window at
-    /// `.large` and is a panel's worth of photograph anywhere else. That
-    /// viewer only — a shared hike's gallery has no tap to take the window
-    /// back, so it keeps it whatever height it is at; see
-    /// ``SheetRoute/revealsMapBeside``.
-    private(set) var isShowingFullHeightScreen = false
 
     /// True at the middle detent — the only one ``SheetMetrics`` learns a
     /// resting height for. A side panel rests at no detent and reports none.
@@ -273,6 +253,12 @@ final class SheetPresentation {
         }
     }
 
+    /// The full-screen gallery the sheet's photographs open in. Owned here
+    /// because it lies over the screen on top of ``path``, and goes when that
+    /// changes: a deleted hike's photographs go with its screens, and a shared
+    /// hike's with the preview whose downloads they are.
+    @ObservationIgnored let photoGallery: PhotoGallery
+
     /// How tall the side panel stands, which follows the screen on top of
     /// ``path`` — see ``SidePanelFit``. Owned here because the path is, and
     /// told of every change to it; read by ``MapSidePanel`` and by nothing in
@@ -285,11 +271,6 @@ final class SheetPresentation {
     /// ``SheetRetained``. Cache lookup must not subscribe MapSheet to a
     /// destination's interaction state.
     @ObservationIgnored private var hikeInteractions = SheetRetained<UUID, HikeDetailInteraction>()
-    @ObservationIgnored private var photoSelections = SheetRetained<SheetRoute, PhotoViewerSelection>()
-    /// The same, for a shared hike's gallery. A second store rather than a
-    /// second field on ``PhotoViewerSelection``, because the two galleries
-    /// identify a page differently — see ``CommunityPhotoSelection``.
-    @ObservationIgnored private var communityPhotoSelections = SheetRetained<SheetRoute, CommunityPhotoSelection>()
     /// The same, for a walk summary's share card — see ``WalkShareSession``.
     @ObservationIgnored private var walkShares = SheetRetained<SheetRoute, WalkShareSession>()
     /// The same, for *Add Place*'s form and the camera it has open — see
@@ -387,9 +368,7 @@ final class SheetPresentation {
         if let open = next.firstIndex(of: route) {
             next.removeSubrange((open + 1)...)
         } else {
-            // The gallery goes with its preview: its files belong to the
-            // screen underneath, so leaving it would orphan it over the new
-            // one. Anything else on the stack — an owned hike, the recorder —
+            // Anything else on the stack — an owned hike, the recorder —
             // stays, and Back from the new preview lands there rather than on
             // the trail just left.
             next.removeAll { $0.isCommunityPreview }
@@ -497,8 +476,7 @@ final class SheetPresentation {
     /// exactly as it takes a popped one out, and a community preview treated
     /// both as the hiker leaving: it retired its line from the map and
     /// deleted the stranger's photographs it had downloaded, while the screen
-    /// itself was still on the stack with its answer intact. Its gallery
-    /// pushes over it, so this is a tap away.
+    /// itself was still on the stack with its answer intact.
     ///
     /// Membership rather than the top of the stack, because that is precisely
     /// what separates a push over this screen from this screen being popped.
@@ -509,14 +487,6 @@ final class SheetPresentation {
     /// every push goes through and the reason that holds.
     func isPresentingCommunityHike(_ listing: CommunityListing) -> Bool {
         path.contains(.communityHike(listing))
-    }
-
-    func photoSelection(for route: SheetRoute) -> PhotoViewerSelection {
-        photoSelections.value(for: route) { PhotoViewerSelection() }
-    }
-
-    func communityPhotoSelection(for route: SheetRoute) -> CommunityPhotoSelection {
-        communityPhotoSelections.value(for: route) { CommunityPhotoSelection() }
     }
 
     func walkShare(for route: SheetRoute) -> WalkShareSession {
@@ -579,9 +549,9 @@ final class SheetPresentation {
     ///
     /// Here rather than in the screen's own `@State` for the reason the
     /// objects above are. A rotation replaces the host, and a Commons
-    /// photograph's screen built again in the new one asked again on its way
-    /// back from the gallery over it — taking the camera off whichever picture
-    /// that gallery's *Show on Map* had just framed. See ``CommonsPhotoView``.
+    /// photograph's screen built again in the new one asked again, taking the
+    /// camera off whatever the hiker had moved it to. See
+    /// ``CommonsPhotoView``.
     func claimsFirstFraming(of route: SheetRoute) -> Bool {
         framedRoutes.insert(route).inserted
     }
@@ -589,16 +559,11 @@ final class SheetPresentation {
     @ObservationIgnored private var storedPath: [SheetRoute] = []
     @ObservationIgnored private var storedDetent: PresentationDetent
     @ObservationIgnored private var storedLayout: SheetLayout = .bottomSheet
-    /// The height the sheet was at before a full-height screen was pushed, so
-    /// popping back restores it rather than collapsing a detail view that was
-    /// being read at `.large`.
-    @ObservationIgnored private var detentBeforeFullHeight: PresentationDetent?
-    /// Whether the top of the stack prefers the whole sheet, whatever height
-    /// it is at — what ``applyFullHeightPolicy()`` acts on the transitions of.
-    /// ``isShowingFullHeightScreen`` is this *and* the height.
-    @ObservationIgnored private var isFullHeightScreenOnTop = false
-
-    init(detent: PresentationDetent? = nil) {
+    /// - Parameter photoGallery: The gallery photographs open in. One that
+    ///   puts nothing on screen by default, for the suites: the app's is
+    ///   ``PhotoGallery/live()``.
+    init(detent: PresentationDetent? = nil, photoGallery: PhotoGallery = PhotoGallery()) {
+        self.photoGallery = photoGallery
         let initial = detent
             ?? (AppLaunchEnvironment.startsWithExpandedSheet ? .medium : Self.compactDetent)
         storedDetent = initial
@@ -691,10 +656,7 @@ final class SheetPresentation {
     ///
     /// Called by everything that asks the map to move and reaches this type —
     /// a search, a preview, an imported hike, the hike screen's *Zoom*, a
-    /// walk's *Show on Map*, the hiker's own gallery's — through
-    /// ``revealMapUnderFullHeightScreen()``. A shared hike's gallery takes the
-    /// same decision through ``restAtMiddleWhenFullHeightScreenPops()``,
-    /// because it has to survive a pop rather than apply now.
+    /// walk's *Show on Map*, a photograph's.
     ///
     /// Unconditional, and that is the change rather than an oversight: this
     /// used to move only a *compact* sheet, which left `.large` — a height a
@@ -703,57 +665,6 @@ final class SheetPresentation {
     func makeRoomForTheMap() {
         guard detent != .medium else { return }
         withAnimation { detent = .medium }
-    }
-
-    /// Sends the sheet to its middle detent when the full-height screen pops,
-    /// rather than back to the height the hike was being read at.
-    ///
-    /// Called by a shared hike's gallery's "show on map" button and by nothing
-    /// else — the hiker's own gallery stays open instead, through
-    /// ``revealMapUnderFullHeightScreen()``. That button dismisses the picture
-    /// *because* the user asked where it was taken, and the restore below —
-    /// which exists so a reader who was at `.large` is put back there — would
-    /// answer by covering the very thing they asked to see. Overwriting the
-    /// remembered height is enough: the pop runs the same restore and finds
-    /// the decision already made.
-    ///
-    /// The middle detent rather than the smallest, which is what this did
-    /// before. Every camera move in this app now frames what it is aiming at
-    /// into the map *above* the sheet at that height — see
-    /// ``MapView/Coordinator/obstructionInsets(in:)`` — so a sheet that drops
-    /// further than the framing assumed leaves the photograph's pin sitting in
-    /// the top half of a screen whose bottom half is map. Landing where the
-    /// framing expects is what makes "show me where this was taken" put the
-    /// pin in the middle of what is visible.
-    func restAtMiddleWhenFullHeightScreenPops() {
-        detentBeforeFullHeight = .medium
-    }
-
-    /// Brings the map in under the hiker's own gallery without closing it:
-    /// the sheet goes to the middle detent with the viewer still on top, and
-    /// in landscape the panel narrows back to its column.
-    ///
-    /// The middle detent for the reason ``makeRoomForTheMap()`` gives — the
-    /// camera move *Show on map* makes is framed into the strip above it —
-    /// and that is all this is. It has its own name because what it means for
-    /// a full-height screen is not "make room" but "stop being full height",
-    /// which ``isShowingFullHeightScreen`` reports and the side panel acts on.
-    /// The pop that follows, whenever it comes, keeps the height the hiker
-    /// left the gallery at rather than restoring one that would cover the map
-    /// they were just shown — see ``applyFullHeightPolicy()``.
-    func revealMapUnderFullHeightScreen() {
-        makeRoomForTheMap()
-    }
-
-    /// The way back from ``revealMapUnderFullHeightScreen()``: the gallery
-    /// takes the whole sheet again, and in landscape the whole window.
-    ///
-    /// A drag does the same in portrait, since the flag follows the detent.
-    /// This is the landscape door, where there is no sheet to drag — and a
-    /// tap on the photograph is the gesture both orientations share.
-    func coverMapWithFullHeightScreen() {
-        guard isFullHeightScreenOnTop, detent != .large else { return }
-        withAnimation { detent = .large }
     }
 
     /// - Parameter kept: How many of the pushed screens are the ones that
@@ -772,8 +683,6 @@ final class SheetPresentation {
             interaction.photoDiscovery.end()
             interaction.commonsPhotos.end()
         }
-        photoSelections.release(keeping: isOnPath)
-        communityPhotoSelections.release(keeping: isOnPath)
         walkShares.release(keeping: isOnPath)
         placeAdders.release(keeping: isOnPath)
         // Back withdraws what *Places Around Trail* still has out, which its
@@ -788,10 +697,8 @@ final class SheetPresentation {
         for trim in routeTrims.release(keeping: isOnPath) { trim.end() }
         // And a preview's downloads, which go with its route rather than with
         // its screen: a turn of the phone takes the screen away and leaves the
-        // route, and a preview taken off the stack from under its gallery is
-        // not on screen to see itself go. See ``CommunityPreviewSession``. A
-        // review's go the same way, for the first of those reasons — see
-        // ``CommunityReviewDecisions/end()``.
+        // route. See ``CommunityPreviewSession``. A review's go the same way —
+        // see ``CommunityReviewDecisions/end()``.
         for preview in communityPreviews.release(keeping: isOnPath) { preview.end() }
         for review in hikeReviews.release(keeping: isOnPath) { review.decisions.end() }
         for review in photoReviews.release(keeping: isOnPath) { review.end() }
@@ -804,67 +711,15 @@ final class SheetPresentation {
         if isTrailDraftPresented != drafting { isTrailDraftPresented = drafting }
         let pushed = !storedPath.isEmpty
         if hasPushedScreen != pushed { hasPushedScreen = pushed }
-        panelFit.show(
-            depth: storedPath.count,
-            keeping: kept,
-            fillingPanel: storedPath.last?.prefersFullHeight ?? false
-        )
-        applyFullHeightPolicy()
-    }
-
-    /// The photo viewer draws one picture and nothing else, so it takes the
-    /// whole sheet. Decided here rather than in the viewer's own `onAppear`
-    /// because popping back has to restore the height the hike screen was read
-    /// at — a viewer dismissed to a full-height detail view has swallowed the
-    /// map, and one dismissed to a fixed `.medium` has thrown away a reader's
-    /// own choice of `.large`.
-    ///
-    /// Derived from the path rather than driven by a push event, so an
-    /// abandoned back-swipe recomputes to the same answer rather than leaving
-    /// the sheet remembering a height it never left.
-    ///
-    /// The restore applies only to a viewer popped at `.large`. One the hiker
-    /// had brought the map in under — *Show on map*, or a drag — is popped
-    /// with the map already where they put it, and restoring the height the
-    /// hike was read at would cover the pin they were just looking at.
-    private func applyFullHeightPolicy() {
-        let wantsFullHeight = storedPath.last?.prefersFullHeight ?? false
-        guard wantsFullHeight != isFullHeightScreenOnTop else { return }
-        isFullHeightScreenOnTop = wantsFullHeight
-        guard wantsFullHeight else {
-            let restored = storedDetent == .large ? detentBeforeFullHeight ?? .medium : storedDetent
-            detentBeforeFullHeight = nil
-            withAnimation { detent = restored }
-            recomputeFullHeightScreenFlag()
-            return
-        }
-        detentBeforeFullHeight = storedDetent
-        withAnimation { detent = .large }
-        recomputeFullHeightScreenFlag()
-    }
-
-    /// ``isShowingFullHeightScreen``, from the screen on top and the height —
-    /// see that flag for why it reads both. Only a screen with a way back to
-    /// the whole window is let go of it below `.large` — see
-    /// ``SheetRoute/revealsMapBeside``.
-    private func recomputeFullHeightScreenFlag() {
-        let lowered = storedDetent != .large && storedPath.last?.revealsMapBeside == true
-        let showing = isFullHeightScreenOnTop && !lowered
-        if isShowingFullHeightScreen != showing { isShowingFullHeightScreen = showing }
-    }
-
-    private func detentDidChange() {
-        recomputeDetentFlags()
-        recomputeFullHeightScreenFlag()
+        panelFit.show(depth: storedPath.count, keeping: kept)
     }
 
     /// The three coarse flags, from the detent *and* the layout.
     ///
     /// A side panel keeps the detent it would have rested at — a rotation back
-    /// to portrait puts the sheet where it was, and the full-height policy
-    /// above goes on working while a photo is open in landscape — but none of
-    /// the heights it describes are true of a panel, so the answers are fixed
-    /// rather than read while one is on screen.
+    /// to portrait puts the sheet where it was — but none of the heights it
+    /// describes are true of a panel, so the answers are fixed rather than
+    /// read while one is on screen.
     private func recomputeDetentFlags() {
         let isPanel = storedLayout == .sidePanel
         let compact = !isPanel && storedDetent == Self.compactDetent

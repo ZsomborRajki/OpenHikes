@@ -70,25 +70,6 @@ struct SheetPresentationPanelFitTests {
         #expect(fit.height == 354, "held, and not the 954 the totals under the maker asked for")
     }
 
-    /// A photograph is one picture: beside the map it has the column's whole
-    /// height, whatever the hike under it asked for.
-    @Test("a photo viewer on top takes the window's height")
-    func aPhotoViewerTakesTheWindowsHeight() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context)
-        let presentation = presentation()
-        let fit = presentation.panelFit
-        presentation.path = [.hike(hike)]
-        fit.report(bars: 54, atDepth: 1)
-        fit.report(content: 600, from: fit.nameScreen(), atDepth: 1)
-
-        presentation.path.append(.photo(hike, UUID()))
-        #expect(fit.height == nil)
-
-        presentation.path.removeLast()
-        #expect(fit.height == 654)
-    }
-
     /// The screens are built again in the next panel, and say what they need
     /// as they are laid out.
     @Test("the panel taken down keeps nothing of what its screens asked")

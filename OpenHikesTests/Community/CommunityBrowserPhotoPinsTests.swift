@@ -168,7 +168,7 @@ struct CommunityBrowserPhotoPinsTests {
 
     /// The same guard the pins themselves keep: these point at files the
     /// previewing screen deletes on its way out, so a tap that lands after it
-    /// has gone must not push a gallery of them onto whatever replaced it.
+    /// has gone must not open a gallery of them over whatever replaced it.
     @Test("a tap that lands after the preview closed opens nothing")
     func aTapAfterTheCloseOpensNothing() async {
         let listing = CommunityListing.stub(id: "ridge")

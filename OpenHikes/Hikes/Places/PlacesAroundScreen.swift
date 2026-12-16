@@ -28,6 +28,7 @@ struct PlacesAroundScreen<Content: View>: View {
     let around: TrailPlacesAround
     let mapController: MapController
     let placePins: TrailPlacePinController?
+    let photoPins: PhotoMapPinController?
     let search: HikePlacesAroundSearch
     /// The found places not on the hike, drawn on the map as pale pins.
     let candidates: [TrailPlaceRow]
@@ -82,13 +83,10 @@ struct PlacesAroundScreen<Content: View>: View {
                 hike: hike,
                 line: line,
                 placeRows: placePins?.placeRows,
-                onAdd: add
-            ) { photo in
-                // The card goes first: a push under a presented sheet lands
-                // behind it.
-                search.selection = nil
-                onOpenPhoto(photo)
-            }
+                photoPins: photoPins,
+                onAdd: add,
+                onOpenPhoto: onOpenPhoto
+            )
         }
         .hikePlaceRefusalAlert($refusal)
     }

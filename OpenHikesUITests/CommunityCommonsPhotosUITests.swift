@@ -46,8 +46,9 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
         )
     }
 
-    /// The fourth photograph is the first from Commons: its page is titled
-    /// with its author and carries the licence it was shared under.
+    /// The fourth photograph is the first from Commons: its foot says so, with
+    /// the way to its page there, its author and the licence it was shared
+    /// under.
     @MainActor
     func testACommonsPhotographIsShownWithItsAuthorAndLicense() {
         let app = launchCommunity(scenario: .commons)
@@ -59,22 +60,26 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
             element("community-photo-viewer", in: app).waitForExistence(timeout: UITestTimeout.existence),
             "tapping a photograph should open the gallery"
         )
-        let next = app.buttons["Next photo"]
-        for _ in 0..<SeededContribution.photoCount {
-            tapWhenReady(next)
+        let total = SeededContribution.photoCount + SeededCommons.count
+        for page in 2...(SeededContribution.photoCount + 1) {
+            swipeToPhoto(page, of: total, in: app)
         }
 
-        let total = SeededContribution.photoCount + SeededCommons.count
-        let page = SeededContribution.photoCount + 1
+        let source = element("photo-source-link", in: app)
         XCTAssertTrue(
-            app.navigationBars["\(page) of \(total) · by \(SeededCommons.firstAuthor)"]
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "the first Commons photograph should come after the contributed ones, credited to its author"
+            source.waitForExistence(timeout: UITestTimeout.existence),
+            "the first Commons photograph should come after the contributed ones, with the way to its page"
         )
-        XCTAssertTrue(
-            app.buttons["Photo by \(SeededCommons.firstAuthor) · \(SeededCommons.license)"]
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "a Commons photograph should carry its licence, and the way to it, over the picture"
+        XCTAssertEqual(source.label, "From Wikimedia Commons")
+        XCTAssertEqual(
+            source.value as? String,
+            "Photo by \(SeededCommons.firstAuthor)",
+            "a Commons photograph should name its author"
+        )
+        XCTAssertEqual(
+            element("photo-license-link", in: app).label,
+            "About the \(SeededCommons.license) License",
+            "and its licence, with the way to it"
         )
     }
 

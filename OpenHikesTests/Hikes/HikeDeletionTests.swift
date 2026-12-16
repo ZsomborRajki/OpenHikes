@@ -140,16 +140,16 @@ struct HikeDeletionTests {
         let selected = Fixture.hike(in: context, title: "Selected", route: Fixture.loopRoute)
 
         var selectedHike: Hike? = selected
-        // A pushed photo viewer goes with it — the gallery it pages through
-        // belongs to the hike being deleted.
-        var path: [SheetRoute] = [.hike(deepLinked), .photo(deepLinked, UUID())]
+        // A place pushed over it goes with it: it belongs to the hike being
+        // deleted.
+        var path: [SheetRoute] = [.hike(deepLinked), .place(deepLinked, UUID())]
 
         let wasSelected = SheetRoute.removeHike(deepLinked.id, selectedHike: &selectedHike, from: &path)
         context.delete(deepLinked)
 
         #expect(!wasSelected)
         #expect(selectedHike?.id == selected.id, "an unrelated selection is untouched")
-        #expect(path.isEmpty, "both the detail view and its gallery are popped")
+        #expect(path.isEmpty, "both the detail view and its place are popped")
     }
 
     /// The persisted "what was selected" pointer. `OpenHikesModel` writes it from

@@ -156,7 +156,7 @@ private struct CommonsPhotoGroupTile: View {
     let photo: CommonsPhoto
     let found: CommunityCommonsPhotos
 
-    @State private var image: Image?
+    @State private var image: PhotoImage?
 
     private static let cornerRadius: CGFloat = 8
     /// A column is a third of a phone's width at most, drawn at three times
@@ -168,7 +168,7 @@ private struct CommonsPhotoGroupTile: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {
-                    image.resizable().scaledToFill()
+                    Image(photoImage: image).resizable().scaledToFill().accessibilityHidden(true)
                 }
             }
             .clipShape(.rect(cornerRadius: Self.cornerRadius))

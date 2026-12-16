@@ -42,6 +42,7 @@ private struct RecordingStopAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .photoGalleryGivesWay(while: question.isAskingName || question.isConfirmingDiscard)
             .alert("Name Your Hike", isPresented: modals.binding($question.isAskingName, for: presenter)) {
                 // The offered name is the field's text, and under it the
                 // field's placeholder: a hiker who clears the field and saves

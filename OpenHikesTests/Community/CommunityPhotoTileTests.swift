@@ -49,7 +49,7 @@ struct CommunityPhotoTileTests {
 
     /// A picture the tile already has, of `url`'s file.
     private static func picture(of url: URL) -> CommunityPhotoTile.Picture {
-        CommunityPhotoTile.Picture(url: url, image: Image(systemName: "photo"))
+        CommunityPhotoTile.Picture(url: url, image: PhotoImage())
     }
 
     /// The decode a page or a card has moved on from runs to the end

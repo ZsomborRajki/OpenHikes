@@ -213,6 +213,9 @@ final class CommunityBrowser {
     /// pins, so a tap can never reach a screen that has gone. Handed the
     /// photograph's file — see ``openPreviewPhoto(_:)``.
     @ObservationIgnored private var previewPhotoOpener: ((URL) -> Void)?
+    /// Where the callouts' pictures are known to the full-screen gallery — see
+    /// ``PhotoMapPinController/gallerySources``.
+    @ObservationIgnored var gallerySources: PhotoGallerySources?
     /// Where the open preview's elevation chart is pointing on its route —
     /// see ``previewScrubbed(to:of:)``, and ``previewHighlight`` for what the
     /// map reads.
@@ -1495,8 +1498,7 @@ extension CommunityBrowser {
 
     /// Asks the map to open a photograph's pin, so a reviewer sent to the map
     /// from the gallery arrives at a callout rather than at one marker among
-    /// several. Outlives the gallery's dismissal for the reason
-    /// ``PhotoMapPinController/select(_:)`` does.
+    /// several.
     /// By file, for the reason ``CommunityPhotoPinSelection`` gives.
     func selectPhotoPin(_ file: URL) {
         nextPhotoPinSelectionToken += 1

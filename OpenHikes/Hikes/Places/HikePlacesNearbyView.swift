@@ -33,6 +33,7 @@ struct HikePlacesNearbyView: View {
     let around: TrailPlacesAround
     let mapController: MapController
     var placePins: TrailPlacePinController?
+    var photoPins: PhotoMapPinController?
     /// What the screen has found and asked, kept for it so a turn of the
     /// phone keeps them — see ``HikePlacesNearbySession``.
     let session: HikePlacesNearbySession
@@ -65,6 +66,7 @@ struct HikePlacesNearbyView: View {
             around: around,
             mapController: mapController,
             placePins: placePins,
+            photoPins: photoPins,
             search: session.search,
             candidates: candidates,
             onShowMap: onShowMap,
