@@ -89,8 +89,9 @@ struct CommunityPhotoViewer: View {
     private static let pageMaxPixelSize = 1600
 
     /// The page on screen, by its file and not its position, which moves when
-    /// photographs land ahead of it.
-    @State private var currentFile: URL?
+    /// photographs land ahead of it. See ``PhotoPagePosition`` for why the
+    /// bars do not always describe the page the scroll view reports.
+    @State private var page = PhotoPagePosition<URL>()
     @State private var didRestoreStart = false
 
     @Environment(\.photoGallery) private var gallery
@@ -99,7 +100,8 @@ struct CommunityPhotoViewer: View {
         // Read once a pass, so the pages, the title and the buttons are all
         // drawn from the same answer.
         let shown = live?.photos(otherwise: photos) ?? photos
-        let current = currentFile.flatMap { file in shown.first { $0.fileURL == file } }
+        let file = page.current(opening: startFile)
+        let current = shown.first { $0.fileURL == file }
         return PhotoGalleryScreen(
             title: title(current, in: shown),
             caption: current.flatMap { PhotoGalleryCaption.photo($0, of: listing) },
@@ -115,9 +117,9 @@ struct CommunityPhotoViewer: View {
             // never again.
             guard !didRestoreStart else { return }
             didRestoreStart = true
-            currentFile = shown.contains { $0.fileURL == startFile } ? startFile : shown.first?.fileURL
+            page.reported = shown.contains { $0.fileURL == startFile } ? startFile : shown.first?.fileURL
         }
-        .onChange(of: currentFile) { _, file in
+        .onChange(of: page.reported) { _, file in
             // A scroll view may report nil while its host is being removed.
             guard let file else { return }
             gallery?.turn(to: .file(file))
@@ -149,7 +151,7 @@ struct CommunityPhotoViewer: View {
         }
         .scrollTargetBehavior(.photoPages)
         .scrollIndicators(.hidden)
-        .scrollPosition(id: $currentFile)
+        .scrollPosition(id: $page.reported)
     }
 
     // MARK: - Controls
@@ -260,14 +262,15 @@ struct CommunityPhotoViewer: View {
 
     /// The page `offset` steps away, by its file, or `nil` at either end.
     private func destination(by offset: Int, in gallery: [CommunityGalleryPhoto]) -> URL? {
-        guard let position = gallery.firstIndex(where: { $0.fileURL == currentFile }) else { return nil }
+        let file = page.current(opening: startFile)
+        guard let position = gallery.firstIndex(where: { $0.fileURL == file }) else { return nil }
         let target = position + offset
         return gallery.indices.contains(target) ? gallery[target].fileURL : nil
     }
 
     private func step(by offset: Int, in gallery: [CommunityGalleryPhoto]) {
         guard let target = destination(by: offset, in: gallery) else { return }
-        withAnimation { currentFile = target }
+        withAnimation { page.reported = target }
     }
 }
 
