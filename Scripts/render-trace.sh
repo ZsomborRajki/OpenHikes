@@ -274,15 +274,36 @@ xcrun simctl bootstatus "$device_udid" -b >/dev/null
 # SwiftUI's signposts wait in the simulator's log until the recording stops,
 # and the log keeps a subsystem's in memory alone unless it is told otherwise.
 # Memory holds a minute or two of a UI run: a class of 17 tests came back with
-# causes for its last three and none for the rest. The setting is this
-# simulator's own, and goes back once Instruments has read the log.
+# causes for its last three and none for the rest.
+#
+# The setting is the simulator's own and goes back once Instruments has read
+# the log, as the file the simulator keeps a subsystem's settings in: turning
+# one on rewrites the level beside it, and `--reset` drops everything the
+# subsystem was told, so neither can undo it. The log goes by the file once it
+# is back, for a process already running as for one started later.
 signpost_log=(xcrun simctl spawn "$device_udid" log config --subsystem com.apple.SwiftUI)
+signpost_settings="Library/Preferences/Logging/Subsystems/com.apple.SwiftUI.plist"
+signpost_settings_before="$output/signpost-log-before.plist"
+restore_signpost_log() {
+    # What tells the log that its settings changed. It fails on a simulator
+    # that has been shut down, whose file is put right all the same.
+    "${signpost_log[@]}" --reset >/dev/null 2>&1 || true
+    if [[ "$had_signpost_settings" != true ]]; then
+        rm -f "$signpost_settings"
+    elif mkdir -p "$(dirname "$signpost_settings")" && cp "$signpost_settings_before" "$signpost_settings"; then
+        rm -f "$signpost_settings_before"
+    else
+        echo "The simulator's log settings for SwiftUI were not put back. They were:" >&2
+        echo "  $signpost_settings_before" >&2
+    fi
+}
 
 xctrace_pid=""
 waiter_pid=""
 watcher_pid=""
 cpu_watcher_pid=""
 keeps_signposts=false
+had_signpost_settings=false
 stop_recording() {
     if [[ -n "$waiter_pid" ]]; then
         kill "$waiter_pid" 2>/dev/null || true
@@ -296,8 +317,8 @@ stop_recording() {
         xctrace_pid=""
     fi
     if [[ "$keeps_signposts" == true ]]; then
-        "${signpost_log[@]}" --reset >/dev/null 2>&1 || true
         keeps_signposts=false
+        restore_signpost_log
     fi
     # They stop on their own once Instruments has, which is what they watch.
     if [[ -n "$watcher_pid" ]]; then
@@ -365,6 +386,18 @@ if ! xcrun instrumentbuilder -i "$instrument_package" -o "$output/render-trace.i
     exit 1
 fi
 
+simulator_home="$(xcrun simctl getenv "$device_udid" HOME 2>/dev/null || true)"
+if [[ ! -d "$simulator_home" ]]; then
+    echo "The simulator's home could not be found, so its log settings could not be kept." >&2
+    exit 1
+fi
+signpost_settings="$simulator_home/$signpost_settings"
+if [[ -e "$signpost_settings" ]]; then
+    cp "$signpost_settings" "$signpost_settings_before"
+    had_signpost_settings=true
+fi
+# Before the change rather than after it, so that one that fails half-way is
+# undone as well.
 keeps_signposts=true
 if ! "${signpost_log[@]}" --mode signpost-persisted:on; then
     echo "The simulator's log could not be told to keep SwiftUI's signposts." >&2

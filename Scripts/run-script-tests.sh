@@ -231,6 +231,20 @@ if [[ "${1:-} ${2:-} ${3:-} ${4:-}" == "devicectl device info displays" && -n "$
 fi
 [[ "${1:-}" == "simctl" ]] || exit 0
 shift
+# A simulator's log settings for one subsystem are one file in its home, which
+# STUB_SIMULATOR_HOME names: `--mode` rewrites what is there and `--reset`
+# takes it away, as the real ones do.
+if [[ -n "${STUB_SIMULATOR_HOME:-}" ]]; then
+    settings="$STUB_SIMULATOR_HOME/Library/Preferences/Logging/Subsystems/com.apple.SwiftUI.plist"
+    case "$*" in
+        "getenv "*" HOME") printf '%s\n' "$STUB_SIMULATOR_HOME" ;;
+        "spawn "*" log config --subsystem com.apple.SwiftUI --mode "*)
+            mkdir -p "$(dirname "$settings")"
+            printf 'rewritten\n' > "$settings"
+            ;;
+        "spawn "*" log config --subsystem com.apple.SwiftUI --reset") rm -f "$settings" ;;
+    esac
+fi
 case "${1:-}" in
     list)
         if [[ "${2:-}" == "runtimes" ]]; then
@@ -286,6 +300,15 @@ case "${1:-}" in
         fi
         ;;
 esac
+STUB
+
+# The real one, unless STUB_NO_RECORDING asks for a machine on which nothing
+# matches, so a case that has to get past render-trace.sh's check for another
+# recording does, whatever another session is doing.
+cat > "$stub_bin/pgrep" <<'STUB'
+#!/usr/bin/env bash
+[[ -z "${STUB_NO_RECORDING:-}" ]] || exit 1
+exec /usr/bin/pgrep "$@"
 STUB
 
 # Records every xcodebuild invocation so a case can assert which device and
@@ -4573,9 +4596,9 @@ cat > "$trace_fixture/kdebug.xml" <<'XML'
 <row><event-time id="26" fmt="00:01.600.400">1600400000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="25"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
 <row><event-time id="27" fmt="00:01.601.000">1601000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
 <row><event-time ref="27"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
-<row><event-time id="28" fmt="00:01.700.000">1700000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="29" fmt="0x70ac000000000103">8118864228242161923</kdebug-arg><kdebug-arg ref="12"/></row>
-<row><event-time id="30" fmt="00:01.701.000">1701000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
-<row><event-time ref="30"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="28" fmt="00:01.700.000">1700000000</event-time><thread id="48" fmt="Main Thread (0x7)"><tid id="49" fmt="0x7">7</tid></thread><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="29" fmt="0x70ac000000000103">8118864228242161923</kdebug-arg><kdebug-arg ref="12"/></row>
+<row><event-time id="30" fmt="00:01.701.000">1701000000</event-time><thread ref="48"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="30"/><thread ref="48"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
 <row><event-time id="31" fmt="00:01.750.000">1750000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="32" fmt="0x70ac000000000106">8118864228242161926</kdebug-arg><kdebug-arg ref="20"/></row>
 <row><event-time id="33" fmt="00:01.751.000">1751000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
 <row><event-time ref="33"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
@@ -4591,9 +4614,9 @@ cat > "$trace_fixture/kdebug.xml" <<'XML'
 <row><event-time ref="45"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
 <row><event-time id="46" fmt="00:03.601.500">3601500000</event-time><thread ref="41"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
 <row><event-time ref="46"/><thread ref="41"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
-<row><event-time id="47" fmt="00:03.800.000">3800000000</event-time><thread id="48" fmt="Main Thread (0x7)"><tid id="49" fmt="0x7">7</tid></thread><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="11"/><kdebug-arg ref="12"/></row>
-<row><event-time id="50" fmt="00:03.801.000">3801000000</event-time><thread ref="48"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
-<row><event-time ref="50"/><thread ref="48"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
+<row><event-time id="47" fmt="00:03.800.000">3800000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="11"/><kdebug-arg ref="12"/></row>
+<row><event-time id="50" fmt="00:03.801.000">3801000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="17"/><kdebug-arg ref="18"/></row>
+<row><event-time ref="50"/><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="16"/><kdebug-arg ref="19"/><kdebug-arg ref="20"/><kdebug-arg ref="20"/></row>
 <row><event-time id="51" fmt="00:03.900.000">3900000000</event-time><thread ref="2"/><sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/><kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg ref="23"/><kdebug-arg ref="12"/></row>
 </node></trace-query-result>
 XML
@@ -4719,8 +4742,8 @@ fi
 # third alert body in the tap — process 5151's, which is not one of the app's
 # on the recorded simulator — is another session's and must not be counted,
 # and neither is the second binding update before it, which the same process
-# sent. The tap's last body is on a thread that names no process, and is kept
-# and counted rather than guessed at.
+# sent. The launch's generic view is on a thread that names no process, and is
+# kept and counted rather than guessed at.
 filtered_run="$trace_fixture/filtered"
 mkdir -p "$filtered_run/render.trace" "$filtered_run/run.xcresult"
 printf '4242\n' > "$filtered_run/processes.txt"
@@ -4749,6 +4772,62 @@ STUB_TRACE_DIR="$silent_fixture" \
 if expect_status 0 \
     && expect_contains "$(cat "$silent_fixture/run/report.md" 2>/dev/null || true)" \
         "**2 of the app's 2 launches left no property signposts**" "the report"; then
+    pass
+fi
+
+# Two launches, and a test each: 4242 updated the alerts' binding after its last
+# alert body, and 5151 drew the same view next without a signpost to its name.
+# The update is 4242's alone, so 5151's body is unexplained, and the report says
+# which test's causes are missing. The widget's process is one of the
+# simulator's too and draws nothing of the app's, so it is no launch of the app
+# even when every module is shown.
+launches_fixture="$work/render-trace-launches"
+launches_run="$launches_fixture/run"
+mkdir -p "$launches_run/render.trace" "$launches_run/run.xcresult"
+cp "$trace_fixture"/*.xml "$trace_fixture"/*.json "$launches_fixture/"
+printf '4242\n5151\n6161\n' > "$launches_run/processes.txt"
+sed -e '/<thread id="23"/d' -e '/<thread ref="23"/d' \
+    -e 's:fmt="00\:03.450.000">3450000000<:fmt="00\:03.600.200">3600200000<:' \
+    "$trace_fixture/os-signpost.xml" > "$launches_fixture/os-signpost.xml"
+{
+    sed '/^<\/node>/,$d' "$trace_fixture/kdebug.xml"
+    widget_row='<sentinel/><kdebug-class ref="6"/><kdebug-subclass ref="7"/><kdebug-code ref="8"/>'
+    printf '%s%s%s\n' \
+        '<row><event-time id="900" fmt="00:03.950.000">3950000000</event-time><thread id="901" fmt="Main Thread (0xa) (OpenWidgetExtension, pid: 6161)"/>' \
+        "$widget_row" \
+        '<kdebug-func ref="9"/><kdebug-arg ref="10"/><kdebug-arg id="902" fmt="0x70ac000000000106">8118864228242161926</kdebug-arg><kdebug-arg id="903" fmt="0x0">0</kdebug-arg></row>'
+    printf '%s%s%s\n' \
+        '<row><event-time id="904" fmt="00:03.951.000">3951000000</event-time><thread ref="901"/>' \
+        "$widget_row" \
+        '<kdebug-func ref="16"/><kdebug-arg ref="10"/><kdebug-arg ref="903"/><kdebug-arg ref="903"/></row>'
+    echo '</node></trace-query-result>'
+} > "$launches_fixture/kdebug.xml"
+cat > "$launches_fixture/activities.json" <<'JSON'
+{"testIdentifier":"OpenHikesUITests/testOne()","testRuns":[{"activities":[{"title":"Start Test at 2026-10-08 20:33:03.000","startTime":1791484383.0}]},{"activities":[{"title":"Start Test at 2026-10-08 20:33:06.417","startTime":1791484386.4174}]}]}
+JSON
+STUB_TRACE_DIR="$launches_fixture" \
+    run_script "render-trace gives a body no other launch's property updates" \
+        "$render_trace" --report "$launches_run"
+report="$(cat "$launches_run/report.md" 2>/dev/null || true)"
+if expect_status 0 \
+    && expect_contains "$(cat "$launches_run/bodies.tsv" 2>/dev/null || true)" \
+        "OpenHikesUITests/testOne()	0. Start Test at 2026-10-08 20:33:06.417	MapScreenAlerts	1	1000000	1" "bodies.tsv"; then
+    pass
+fi
+current="render-trace names the test whose launch lost its property signposts"
+lost_launch="**1 of the app's 2 launches left no property signposts**"
+if expect_contains "$report" "$lost_launch" "the report" \
+    && expect_contains "$report" ": OpenHikesUITests/testOne() (pid 5151)." "the report" \
+    && expect_absent "$report" "(pid 4242)" "the report"; then
+    pass
+fi
+STUB_TRACE_DIR="$launches_fixture" \
+    run_script "render-trace --all-modules counts the app's launches and not the widget's" \
+        "$render_trace" --report "$launches_run" --all-modules
+report="$(cat "$launches_run/report.md" 2>/dev/null || true)"
+if expect_status 0 \
+    && expect_contains "$report" "$lost_launch" "the report" \
+    && expect_absent "$report" "(pid 6161)" "the report"; then
     pass
 fi
 
@@ -4840,6 +4919,21 @@ if expect_status 0 \
     && expect_contains "$report" "was 10% busy on average in the quietest test run and 10% in the busiest." "the report" \
     && expect_contains "$report" "### OpenHikesUITests/testOne() (attempt 1) — Passed, 7 bodies, 7.0 ms, CPU 10% busy" "the first attempt's heading" \
     && expect_contains "$report" "### OpenHikesUITests/testOne() — Passed, 0 bodies, 0.0 ms, CPU 10% busy" "the retry's heading"; then
+    pass
+fi
+
+# That retry holds no body at all, and it is the attempt a baseline is compared
+# with. Nothing recorded is not nothing drawn, so the report names the attempt
+# and leaves it out of the comparison, where it read as every body gone.
+STUB_TRACE_DIR="$retried_fixture" \
+    run_script "render-trace compares no attempt the recording holds no body of" \
+        "$render_trace" --report "$retried_run" --baseline "$trace_fixture/baseline.tsv"
+report="$(cat "$retried_run/report.md" 2>/dev/null || true)"
+if expect_status 0 \
+    && expect_contains "$report" "**The recording holds none of the app's bodies during 1 of 2 test run(s)**" "the report" \
+    && expect_contains "$report" "1 test(s) not compared, because this recording holds none of the app's bodies during them: OpenHikesUITests/testOne()." "the comparison" \
+    && expect_absent "$report" "Across the views that changed" "the comparison" \
+    && expect_absent "$report" "| OpenHikesUITests/testOne() | MapScreenAlerts | 2 | 0 |" "the comparison"; then
     pass
 fi
 
@@ -4969,6 +5063,40 @@ if expect_status 1 \
     && expect_contains "$output" "Another Instruments recording is running" "the error" \
     && expect_absent "$calls" "xcodebuild" "the recorded calls"; then
     pass
+fi
+
+# The recording has the simulator's log keep SwiftUI's signposts, and setting
+# that rewrites the rest of what the log was told about SwiftUI. So whatever
+# was there is put back as it was, here by a recording that never starts: the
+# stand-in `xctrace` is gone at once, and the cleanup is the one every run has.
+simulator_home="$work/simulator-home"
+log_settings="$simulator_home/Library/Preferences/Logging/Subsystems/com.apple.SwiftUI.plist"
+mkdir -p "$(dirname "$log_settings")"
+printf 'level debug, oversize messages on\n' > "$log_settings"
+cp "$log_settings" "$work/log-settings-before"
+STUB_DEVICES="$work/devices-two-booted.txt" STUB_SIMULATOR_HOME="$simulator_home" STUB_NO_RECORDING=1 \
+    run_script "render-trace puts the simulator's own SwiftUI log settings back" \
+        "$render_trace" --test "$recording_test" --device "iPhone 17 Pro" --output "$work/log-settings-kept"
+if expect_status 1 \
+    && expect_contains "$output" "Instruments stopped before it began recording" "the error" \
+    && expect_contains "$calls" "log config --subsystem com.apple.SwiftUI --mode signpost-persisted:on" "the recorded calls"; then
+    if cmp -s "$log_settings" "$work/log-settings-before"; then
+        pass
+    else
+        fail "the settings are not what they were" "$(cat "$log_settings" 2>&1 || true)"
+    fi
+fi
+rm -f "$log_settings"
+STUB_DEVICES="$work/devices-two-booted.txt" STUB_SIMULATOR_HOME="$simulator_home" STUB_NO_RECORDING=1 \
+    run_script "render-trace leaves no SwiftUI log settings on a simulator that had none" \
+        "$render_trace" --test "$recording_test" --device "iPhone 17 Pro" --output "$work/log-settings-none"
+if expect_status 1 \
+    && expect_contains "$calls" "log config --subsystem com.apple.SwiftUI --mode signpost-persisted:on" "the recorded calls"; then
+    if [[ ! -e "$log_settings" ]]; then
+        pass
+    else
+        fail "the recording left its settings behind" "$(cat "$log_settings")"
+    fi
 fi
 
 # xctrace will not write over a trace and xcodebuild will not write over a

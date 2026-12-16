@@ -25,15 +25,16 @@
 //  finding, the same count during the launch is not.
 //
 //  Each body is given the dynamic properties of its view type that were
-//  updated since that type's previous body. Two refinements make that worth
-//  reading. A property's first value is reported as an update "from
-//  <initialState>", which is the view being built rather than changed, so it
-//  is dropped. And an update whose old and new values print identically is
-//  marked *prints unchanged*, which is one of two things: a value SwiftUI
-//  cannot compare, so that any new one is a change whatever it holds — a
-//  `Binding` rebuilt around the same answer, a fresh `DismissAction` — or a
-//  refresh the instrument records that changed nothing. `Self._logChanges()`
-//  tells the two apart, and the first is the cheapest evaluation to remove.
+//  updated since that type's previous body, in the same launch. Two
+//  refinements make that worth reading. A property's first value is reported
+//  as an update "from <initialState>", which is the view being built rather
+//  than changed, so it is dropped. And an update whose old and new values
+//  print identically is marked *prints unchanged*, which is one of two things:
+//  a value SwiftUI cannot compare, so that any new one is a change whatever it
+//  holds — a `Binding` rebuilt around the same answer, a fresh `DismissAction`
+//  — or a refresh the instrument records that changed nothing.
+//  `Self._logChanges()` tells the two apart, and the first is the cheapest
+//  evaluation to remove.
 //
 //  A body with no update at all is *unexplained*. SwiftUI re-evaluates a body
 //  for three reasons — a dynamic property changed, an `@Observable` it read
@@ -53,14 +54,19 @@ import Foundation
 
 // MARK: - Command line
 
+/// What the app's own modules are named with, as opposed to SwiftUI's and
+/// UIKit's: a Debug build puts them in `OpenHikes.debug.dylib`. The widget's
+/// begin `OpenWidget`, and are not the app's.
+let appModulePrefix = "OpenHikes"
+
 struct Options {
     var trace = ""
     var resultBundle = ""
     var output = ""
     var baseline: String?
-    /// The app's own views, as opposed to SwiftUI's and UIKit's: a Debug
-    /// build puts them in `OpenHikes.debug.dylib`.
-    var modulePrefix = "OpenHikes"
+    /// The modules whose views are reported. Which launches and which tests
+    /// the recording covers is read from the app's whatever this is.
+    var modulePrefix = appModulePrefix
     /// The app's process ids on the recorded simulator, one a line. Without
     /// it every process is counted — see ``appProcesses(listedIn:)``.
     var processes: String?
@@ -770,6 +776,7 @@ func trimmed(_ type: String, keeping levels: Int) -> String {
 
 struct Evaluation {
     let time: Double
+    let process: Int32?
     let view: String
     let nanoseconds: Double
     /// Labels of the dynamic properties of this view type updated since its
@@ -779,6 +786,7 @@ struct Evaluation {
 
 struct PropertyUpdate {
     let time: Double
+    let process: Int32?
     let view: String
     let label: String
     let narrative: String
@@ -826,6 +834,7 @@ func propertyUpdates(
         if oldValue == update.newValue { label += " (prints unchanged)" }
         return PropertyUpdate(
             time: origin + update.time / 1_000_000_000,
+            process: update.process,
             view: trimmed(update.view, keeping: 0),
             label: label,
             narrative: "\(update.property) in \(update.view) updated from \(oldValue) to \(update.newValue)"
@@ -849,6 +858,7 @@ func evaluations(
               excluded.admits(body.process, into: \.bodies, from: app) else { return nil }
         return Evaluation(
             time: origin + body.start / 1_000_000_000,
+            process: body.process,
             view: trimmed(body.view, keeping: 0),
             nanoseconds: body.nanoseconds
         )
@@ -858,17 +868,70 @@ func evaluations(
     // Both in time order: each view type's pending updates go to its next
     // body. By type rather than by instance, because the trace names no
     // instance — so for a view drawn many times over, such as a list row, the
-    // first row to re-evaluate is credited with every row's update.
-    var pending: [String: [String]] = [:]
+    // first row to re-evaluate is credited with every row's update. And by
+    // process: an update a launch ended on is not the next launch's, which
+    // would otherwise open with a cause it never had.
+    struct Drawer: Hashable {
+        let process: Int32?
+        let view: String
+    }
+    var pending: [Drawer: [String]] = [:]
     var next = 0
     for index in result.indices {
         while next < updates.count, updates[next].time <= result[index].time {
-            pending[updates[next].view, default: []].append(updates[next].label)
+            let drawer = Drawer(process: updates[next].process, view: updates[next].view)
+            pending[drawer, default: []].append(updates[next].label)
             next += 1
         }
-        result[index].causes = pending.removeValue(forKey: result[index].view) ?? []
+        let drawer = Drawer(process: result[index].process, view: result[index].view)
+        result[index].causes = pending.removeValue(forKey: drawer) ?? []
     }
     return result
+}
+
+/// What the recording holds of the app, whichever modules' views are being
+/// reported: a report of every module counts the widget's process as well, and
+/// a report of one module can honestly hold nothing of it during a test.
+struct Coverage {
+    /// Each launch of the app, by its process, and when its first body ran.
+    private(set) var launches: [Int32: Double] = [:]
+    /// Which of the test runs, by position, have a body of the app's.
+    private(set) var recorded: Set<Int> = []
+    private let runs: [TestRun]
+
+    init(of recorded: [RecordedBody], origin: Double, app: Set<Int32>?, runs: [TestRun]) {
+        self.runs = runs
+        for body in recorded where body.module.hasPrefix(appModulePrefix) {
+            if let process = body.process {
+                guard app?.contains(process) ?? true else { continue }
+            }
+            let time = origin + body.start / 1_000_000_000
+            if let process = body.process { launches[process] = min(launches[process] ?? time, time) }
+            if let run = run(at: time) { self.recorded.insert(run) }
+        }
+    }
+
+    /// The test run a moment belongs to, by position: the last to have begun,
+    /// because a traced run is serial. None, before the first.
+    func run(at time: Double) -> Int? {
+        runs.lastIndex { $0.start <= time }
+    }
+
+    /// The test runs with no body of the app's. Every UI test launches it, so
+    /// what they lack is the recording and not the drawing.
+    var unrecorded: [String] {
+        runs.indices.filter { !recorded.contains($0) }.map { runs[$0].identifier }
+    }
+
+    /// The launches none of whose processes are among `senders`, each as the
+    /// test that made it and its process, in the order they were made.
+    func launches(missingFrom senders: Set<Int32>) -> [String] {
+        launches.filter { !senders.contains($0.key) }
+            .sorted { ($0.value, $0.key) < ($1.value, $1.key) }
+            .map { process, time in
+                "\(run(at: time).map { runs[$0].identifier } ?? "before the first test") (pid \(process))"
+            }
+    }
 }
 
 // MARK: - Reporting
@@ -936,8 +999,14 @@ struct StepTally {
 
 /// Per test and view, what changed against an earlier `bodies.tsv`. Only
 /// tests present in both are compared — a test that did not run in one of
-/// them says nothing about the change.
-func comparison(with baselinePath: String, current: [String: [String: Tally]], loads: [String: Double]) -> String {
+/// them says nothing about the change, and neither does one in `unrecorded`,
+/// which ran with nothing recorded and would read as every body gone.
+func comparison(
+    with baselinePath: String,
+    current: [String: [String: Tally]],
+    unrecorded: Set<String>,
+    loads: [String: Double]
+) -> String {
     guard let text = try? String(contentsOfFile: baselinePath, encoding: .utf8) else {
         fail("could not read the baseline \(baselinePath)")
     }
@@ -948,9 +1017,14 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]], l
         before[fields[0], default: [:]][fields[2], default: 0] += count
     }
     var compared = 0
+    var skipped: [String] = []
     var lines: [(test: String, view: String, was: Int, now: Int)] = []
     for (test, views) in current {
         guard let earlier = before[test] else { continue }
+        guard !unrecorded.contains(test) else {
+            skipped.append(test)
+            continue
+        }
         compared += 1
         for view in Set(views.keys).union(earlier.keys) {
             let was = earlier[view] ?? 0
@@ -959,7 +1033,13 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]], l
         }
     }
     var output = "## Against the baseline\n\n"
-    guard compared > 0 else { return output + "No test in this run is in the baseline.\n\n" }
+    if !skipped.isEmpty {
+        output += "\(skipped.count) test(s) not compared, because this recording holds none of the app's bodies "
+        output += "during them: \(skipped.sorted().joined(separator: ", ")).\n\n"
+    }
+    guard compared > 0 else {
+        return skipped.isEmpty ? output + "No test in this run is in the baseline.\n\n" : output
+    }
     guard !lines.isEmpty else { return output + "\(compared) test(s) compared; no body count changed.\n\n" }
     let wasTotal = lines.reduce(0) { $0 + $1.was }
     let nowTotal = lines.reduce(0) { $0 + $1.now }
@@ -1035,6 +1115,7 @@ func main() {
     let runs = testRuns(in: options.resultBundle)
     guard !runs.isEmpty else { fail("the result bundle names no test that ran") }
     let machineLoad = options.cpu.map(MachineLoad.load(from:))
+    let coverage = Coverage(of: bodies.bodies, origin: origin, app: app, runs: runs)
 
     var tsv = "test\tstep\tview\tbodies\tnanoseconds\tunexplained\n"
     var overall: [String: Tally] = [:]
@@ -1113,14 +1194,18 @@ func main() {
     if unnamed > 0 {
         report += "\(unnamed) body evaluation(s) named a view or a module the recording does not know and were left out.\n\n"
     }
+    let unrecorded = coverage.unrecorded
+    if !unrecorded.isEmpty {
+        report += "**The recording holds none of the app's bodies during \(unrecorded.count) of \(runs.count) test run(s)**: "
+        report += "they were lost, so a zero there is not a view that stayed still: \(unrecorded.joined(separator: ", ")).\n\n"
+    }
     // A view with a dynamic property sends a signpost for each as it is built,
-    // so a process that drew the app and sent none has lost them.
-    let drawers = Set(bodies.bodies.filter { $0.module.hasPrefix(options.modulePrefix) }.compactMap(\.process))
-        .filter { app?.contains($0) ?? true }
-    let silent = drawers.subtracting(links.senders)
+    // so a launch that drew the app and sent none has lost them.
+    let silent = coverage.launches(missingFrom: links.senders)
     if !silent.isEmpty {
-        report += "**\(silent.count) of the app's \(drawers.count) launches left no property signposts**: "
-        report += "they were lost, and every body of those launches reads as unexplained whatever made it run.\n\n"
+        report += "**\(silent.count) of the app's \(coverage.launches.count) launches left no property signposts**: "
+        report += "they were lost, and every body of those launches reads as unexplained whatever made it run: "
+        report += "\(silent.joined(separator: ", ")).\n\n"
     }
     if links.unread > 0 {
         report += "\(links.unread) of SwiftUI's property signposts could not be read and were left out.\n\n"
@@ -1140,7 +1225,7 @@ func main() {
     report += "where `Self._logChanges()` goes next.\n\n"
 
     if let baseline = options.baseline {
-        report += comparison(with: baseline, current: perTest, loads: loads)
+        report += comparison(with: baseline, current: perTest, unrecorded: Set(unrecorded), loads: loads)
     }
 
     report += "## Hot spots: one view, one step, three or more bodies\n\n"
