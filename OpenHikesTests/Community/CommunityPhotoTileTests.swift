@@ -79,27 +79,44 @@ struct CommunityPhotoTileTests {
         let last = Self.picture(of: files.first)
         #expect(last.image(of: files.second) == nil, "the last picture, drawn while the new file decodes")
 
-        var shown: [CommunityPhotoTile.Picture?] = []
+        var shown: [CommunityPhotoTile.Picture] = []
         await CommunityPhotoTile.load(files.second, over: last, maxPixelSize: Self.pixels) { shown.append($0) }
 
-        #expect(shown.map { $0?.url } == [files.second])
-        #expect(shown.first??.image(of: files.second) != nil)
+        #expect(shown.map(\.url) == [files.second])
+        #expect(shown.first?.image(of: files.second) != nil)
     }
 
     /// Nothing to draw is the placeholder, which is the honest answer for a
-    /// file that would not decode; the last file's picture is not.
+    /// file that would not decode; the last file's picture is not. The answer
+    /// is the file's, so the tile says it is unavailable rather than still
+    /// loading.
     @Test("a tile handed a file that cannot be read draws its placeholder, not the last picture")
     func aTileHandedAnUnreadableFileDrawsItsPlaceholder() async throws {
         let files = try Files()
 
-        var shown: [CommunityPhotoTile.Picture?] = []
+        var shown: [CommunityPhotoTile.Picture] = []
         await CommunityPhotoTile.load(
             files.unreadable,
             over: Self.picture(of: files.first),
             maxPixelSize: Self.pixels
         ) { shown.append($0) }
 
-        #expect(shown.map { $0?.url } == [nil])
+        #expect(shown.map(\.url) == [files.unreadable])
+        #expect(shown.first?.image(of: files.unreadable) == nil)
+        #expect(shown.first?.isUnreadable(files.unreadable) == true)
+    }
+
+    /// As before the tile said so: a file that would not decode is read
+    /// again each time its tile comes back into view.
+    @Test("a tile back in view reads a file that could not be read again")
+    func aTileBackInViewReadsAnUnreadableFileAgain() async throws {
+        let files = try Files()
+        let current = CommunityPhotoTile.Picture(url: files.unreadable, image: nil)
+
+        var shown: [CommunityPhotoTile.Picture] = []
+        await CommunityPhotoTile.load(files.unreadable, over: current, maxPixelSize: Self.pixels) { shown.append($0) }
+
+        #expect(shown.map(\.url) == [files.unreadable])
     }
 
     /// What the old guard was for, and still holds: a tile's task runs again
@@ -109,7 +126,7 @@ struct CommunityPhotoTileTests {
         let files = try Files()
         let current = Self.picture(of: files.first)
 
-        var shown: [CommunityPhotoTile.Picture?] = []
+        var shown: [CommunityPhotoTile.Picture] = []
         await CommunityPhotoTile.load(files.first, over: current, maxPixelSize: Self.pixels) { shown.append($0) }
 
         #expect(shown.isEmpty)

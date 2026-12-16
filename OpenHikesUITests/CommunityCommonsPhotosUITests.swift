@@ -88,7 +88,8 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
     /// own photograph: the one beside it, which used to open the panorama,
     /// and the first, which used to open nothing. Nor does VoiceOver frame
     /// the panorama as the whole strip. See `photoTileClip(cornerRadius:)` in
-    /// the app.
+    /// the app, and `CommunityPhotoTile` for the *Loading* it says until its
+    /// picture is drawn.
     @MainActor
     func testATileBesideAPanoramaOpensItsOwnPhotograph() {
         let app = launchCommunity(scenario: .commons)
@@ -96,11 +97,25 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
         openCommunityHike(titled: SeededCuratedTrail.loopTitle, in: app)
 
         let panorama = SeededContribution.photoCount
+        let total = SeededContribution.photoCount + SeededCommons.count
+        let panoramaTile = communityPhotoTile(at: panorama, in: app)
         XCTAssertTrue(
-            communityPhotoTile(at: panorama, in: app).waitForExistence(timeout: UITestTimeout.trace),
+            panoramaTile.waitForExistence(timeout: UITestTimeout.trace),
             "the panorama should join the strip after the contributed photographs"
         )
-        let total = SeededContribution.photoCount + SeededCommons.count
+        // Drawn, not merely there: a tile still decoding is a square
+        // placeholder, which reaches over nothing, so every check below would
+        // pass on the clip this test is about.
+        let drawnLabel = "Photo \(panorama + 1) of \(total)"
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.navigation) {
+                panoramaTile.label == drawnLabel && ((panoramaTile.value as? String) ?? "").isEmpty
+            },
+            """
+            the panorama should be drawn before its neighbours are tapped; \
+            it said "\(panoramaTile.label)", "\((panoramaTile.value as? String) ?? "")"
+            """
+        )
         for index in [panorama - 1, 0] {
             tapWhenReady(communityPhotoTile(at: index, in: app))
             XCTAssertTrue(
