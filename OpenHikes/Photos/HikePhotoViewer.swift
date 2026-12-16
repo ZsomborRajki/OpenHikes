@@ -58,7 +58,13 @@ struct HikePhotoViewer: View {
 
     @Environment(\.photoGallery) private var gallery
 
+    /// The page the scroll view is resting on, as it reports it.
     @State private var currentID: UUID?
+    /// The last page it named. The scroll view reports `nil` for a moment
+    /// after the gallery opens, which a first swipe can land in, and the
+    /// bars go on describing the photograph on screen through it rather
+    /// than calling it *Photo*.
+    @State private var lastPageID: UUID?
     @State private var didRestoreStart = false
     /// Up while the trash button is waiting for an answer. The gallery entry
     /// belongs to the synced hike, so deleting it affects every synced device
@@ -98,7 +104,7 @@ struct HikePhotoViewer: View {
 
     var body: some View {
         let photos = ordering.photos(of: hike)
-        let currentIndex = ordering.index(of: currentID)
+        let currentIndex = ordering.index(of: pageID)
         let current = currentIndex.map { photos[$0] }
         return PhotoGalleryScreen(
             title: title(photos, currentIndex: currentIndex),
@@ -121,6 +127,7 @@ struct HikePhotoViewer: View {
         .onChange(of: currentID) { _, id in
             // A scroll view may report nil while its host is being removed.
             guard let id else { return }
+            lastPageID = id
             gallery?.turn(to: .hike(id))
         }
         .onChange(of: gallery?.step) { _, request in
@@ -227,6 +234,11 @@ struct HikePhotoViewer: View {
 
     // MARK: - Actions
 
+    /// The page the bars and the step buttons are about: the one the scroll
+    /// view last named, through the moments it names none, and before it has
+    /// named any the photograph the gallery was opened on.
+    private var pageID: UUID? { currentID ?? lastPageID ?? startID }
+
     /// The index `offset` steps away, or `nil` at either end.
     private func destination(from index: Int?, by offset: Int, in photos: [HikePhoto]) -> Int? {
         guard let index else { return nil }
@@ -237,7 +249,7 @@ struct HikePhotoViewer: View {
     private func step(by offset: Int) {
         let photos = ordering.photos(of: hike)
         guard let target = destination(
-            from: ordering.index(of: currentID),
+            from: ordering.index(of: pageID),
             by: offset,
             in: photos
         ) else { return }
