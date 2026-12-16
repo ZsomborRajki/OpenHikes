@@ -137,6 +137,16 @@ struct MapPurchaseLinksTests {
         #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/cs/terms/")
     }
 
+    /// Finland's Swedish, the other country Swedish is an official language
+    /// of, reads the same pages.
+    @Test("a Swedish app opens the Swedish pages", arguments: ["sv", "sv-SE", "sv-FI", "sv_SE"])
+    func swedishOpensSwedishPages(localization: String) {
+        let language = PageLanguage(localization: localization)
+        #expect(language == .swedish)
+        #expect(language.privacyPolicy.absoluteString == "https://zsomborrajki.github.io/OpenHikes/sv/privacy/")
+        #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/sv/terms/")
+    }
+
     /// Brazil's Portuguese, and `pt` with no region, which Apple's own
     /// localizations long used for it.
     @Test("a Brazilian Portuguese app opens Brazil's pages", arguments: ["pt-BR", "pt", "pt_BR"])
@@ -159,7 +169,7 @@ struct MapPurchaseLinksTests {
 
     /// The development language, a language the site has no pages in, the
     /// `Base` localization and a missing answer: each reads the site's root.
-    @Test("anything else opens the English pages", arguments: ["en", "en-GB", "sv", "Base", nil] as [String?])
+    @Test("anything else opens the English pages", arguments: ["en", "en-GB", "fi", "Base", nil] as [String?])
     func everythingElseOpensEnglishPages(localization: String?) {
         let language = PageLanguage(localization: localization)
         #expect(language == .english)
@@ -176,7 +186,7 @@ struct MapPurchaseLinksTests {
     func everyShippedLanguageHasPages() throws {
         let shipped = Bundle.main.localizations.filter { $0 != "Base" }
         try #require(
-            ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "el", "hu", "cs", "pt-BR", "pt-PT"]
+            ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "el", "hu", "cs", "sv", "pt-BR", "pt-PT"]
                 .allSatisfy(shipped.contains),
             "the bundle lists \(shipped), without every language these pages translate"
         )
