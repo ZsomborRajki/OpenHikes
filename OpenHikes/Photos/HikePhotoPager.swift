@@ -121,11 +121,14 @@ struct HikePhotoPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: Attempt(photo: photo.id, count: attempt)) {
             display = .loading
-            // Nothing is known about the file while the load is in flight, and
-            // *unknown* is reported as *no*: a page recycled onto this photo
-            // must not inherit the last one's answer, and a button offered on
-            // a guess is the thing this is here to stop.
-            onFileFound(false)
+            // Nothing is reported while the load is in flight. The viewer
+            // keeps answers by photograph, so a page recycled onto this one
+            // inherits no other page's, and what it holds for this one an
+            // earlier load of the same file found. Reporting *no* here took
+            // that back every time the lazy stack brought a page in again,
+            // which is as a swipe lands on it: *Share* left the bar for a
+            // frame, and with the bar's trailing buttons that much narrower
+            // the title jumped to its middle and back.
             // Both halves of the answer go through the loader's hand-off, so
             // a load this page has moved on from — overtaken by a retry, or
             // by the page scrolling away — writes neither the picture nor
