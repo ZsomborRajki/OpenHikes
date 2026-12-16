@@ -7,14 +7,15 @@
 //  of the app's SwiftUI bodies ran, how often, during which step of which UI
 //  test, and what — where SwiftUI can name it — made each one run.
 //
-//  The two tables it reads are Instruments' own: *View Body* records every
-//  body evaluation with its view type, module and duration, and *View
-//  Properties* records every dynamic property (`@State`, `@Environment`,
-//  `@Binding`, `@AppStorage`, …) that was created, updated or destroyed, with
-//  the value before and after. Neither needs anything compiled into the app,
-//  which is the point: the harness this replaces needed a signpost in every
-//  body it measured, and a body nobody had instrumented was a body nobody
-//  measured.
+//  What it reads is SwiftUI's own events, as the recording holds them: a
+//  tracepoint at the start and the end of every body, naming the view type and
+//  its module, and a signpost for every dynamic property (`@State`,
+//  `@Environment`, `@Binding`, `@AppStorage`, …) that joined a view, changed
+//  or left. Neither needs anything compiled into the app, which is the point:
+//  the harness this replaces needed a signpost in every body it measured, and
+//  a body nobody had instrumented was a body nobody measured. Instruments had
+//  an instrument that made bodies and updates of them until Xcode 27.3; now
+//  `recordedBodies` and `recordedUpdates` do.
 //
 //  The steps come from the result bundle. Every XCUITest action — a launch, a
 //  tap, a wait — is an activity with a wall-clock start, and the trace carries
@@ -24,15 +25,16 @@
 //  finding, the same count during the launch is not.
 //
 //  Each body is given the dynamic properties of its view type that were
-//  updated since that type's previous body. Two refinements make that worth
-//  reading. A property's first value is reported as an update "from
-//  <initialState>", which is the view being built rather than changed, so it
-//  is dropped. And an update whose old and new values print identically is
-//  marked *prints unchanged*, which is one of two things: a value SwiftUI
-//  cannot compare, so that any new one is a change whatever it holds — a
-//  `Binding` rebuilt around the same answer, a fresh `DismissAction` — or a
-//  refresh the instrument records that changed nothing. `Self._logChanges()`
-//  tells the two apart, and the first is the cheapest evaluation to remove.
+//  updated since that type's previous body, in the same launch. Two
+//  refinements make that worth reading. A property's first value is reported
+//  as an update "from <initialState>", which is the view being built rather
+//  than changed, so it is dropped. And an update whose old and new values
+//  print identically is marked *prints unchanged*, which is one of two things:
+//  a value SwiftUI cannot compare, so that any new one is a change whatever it
+//  holds — a `Binding` rebuilt around the same answer, a fresh `DismissAction`
+//  — or a refresh the instrument records that changed nothing.
+//  `Self._logChanges()` tells the two apart, and the first is the cheapest
+//  evaluation to remove.
 //
 //  A body with no update at all is *unexplained*. SwiftUI re-evaluates a body
 //  for three reasons — a dynamic property changed, an `@Observable` it read
@@ -52,16 +54,21 @@ import Foundation
 
 // MARK: - Command line
 
+/// What the app's own modules are named with, as opposed to SwiftUI's and
+/// UIKit's: a Debug build puts them in `OpenHikes.debug.dylib`. The widget's
+/// begin `OpenWidget`, and are not the app's.
+let appModulePrefix = "OpenHikes"
+
 struct Options {
     var trace = ""
     var resultBundle = ""
     var output = ""
     var baseline: String?
-    /// The app's own views, as opposed to SwiftUI's and UIKit's: a Debug
-    /// build puts them in `OpenHikes.debug.dylib`.
-    var modulePrefix = "OpenHikes"
+    /// The modules whose views are reported. Which launches and which tests
+    /// the recording covers is read from the app's whatever this is.
+    var modulePrefix = appModulePrefix
     /// The app's process ids on the recorded simulator, one a line. Without
-    /// it every process is counted — see ``ProcessFilter``.
+    /// it every process is counted — see ``appProcesses(listedIn:)``.
     var processes: String?
     /// How busy the machine's CPU was while it recorded, or `nil` for a
     /// recording made before the script wrote it down — see ``MachineLoad``.
@@ -173,8 +180,8 @@ final class TableReader: NSObject, XMLParserDelegate {
     /// nothing and is never here.
     private var open: [OpenElement] = []
     /// Which kinds of element are worth remembering for a later `ref`. `nil`
-    /// remembers every one; a table as large as `kdebug`, whose times and
-    /// arguments are almost all unique, names the few it is read for.
+    /// remembers every one; a table as large as `kdebug`, whose times are
+    /// almost all unique, names the few it is read for.
     private let remembered: Set<String>?
     /// Handed each row instead of keeping it, for a table too large to hold.
     private let onRow: (([String: Cell]) -> Void)?
@@ -301,10 +308,8 @@ func traceStart(of trace: String) -> Date {
 /// and read a row at a time as `xctrace` writes it.
 ///
 /// Through a pipe rather than a file, so that reading overlaps the export
-/// instead of waiting for it to finish. An hour's `kdebug` table is gigabytes
-/// of XML that took `xctrace` five minutes to write and the parser four more
-/// to read, one after the other; now the slower of the two is the wait, and
-/// the parser still never holds more of the table than the row it is on.
+/// instead of waiting for it to finish: the slower of the two is the wait,
+/// and the parser never holds more of the table than the row it is on.
 ///
 /// Each export is one `xctrace` reading the whole recording on its own, so
 /// all of them are started at once, before any is read: the longest is then
@@ -380,76 +385,204 @@ func concurrently(_ jobs: () -> Void...) {
     DispatchQueue.concurrentPerform(iterations: jobs.count) { jobs[$0]() }
 }
 
-// MARK: - Processes
+// MARK: - SwiftUI's events
 
-/// Which of the recording's SwiftUI events came from the app on the recorded
-/// simulator.
+/// "Main Thread (0x2590) (OpenHikes, pid: 1134)" is process 1134.
+func processID(in thread: String) -> Int32? {
+    guard let label = thread.range(of: "pid: ", options: .backwards) else { return nil }
+    return Int32(thread[label.upperBound...].prefix { $0.isNumber })
+}
+
+/// One evaluation of one view's body, in any process.
+struct RecordedBody {
+    /// Nanoseconds since the recording began, as ``nanoseconds`` is its length.
+    let start: Double
+    let nanoseconds: Double
+    let view: String
+    /// Empty where SwiftUI names none, as it does for some views of its own.
+    let module: String
+    let process: Int32?
+}
+
+/// Every body the recording holds, and the processes of those it could not
+/// name, one for each.
 ///
-/// Neither SwiftUI table names a process, and a recording of one simulator
-/// sees every simulator on the machine: SwiftUI's tracepoints are collected
-/// host-wide, so a second simulator running the app — another session's UI
-/// tests — puts its bodies into this report under the same view names. The
-/// events underneath them do name the thread that fired them, so the instant
-/// is the join — and the two tables are joined to different sources, because
-/// they are recorded differently: a body starts at exactly the instant of a
-/// `kdebug` tracepoint, and a property update at exactly the instant of one of
-/// SwiftUI's `os-signpost` events, never a tracepoint's. Measured on a 2026-10-08
-/// recording: 5,214 of 5,214 bodies joined `kdebug`, and 0 of 1,930 property
-/// events did, every one of which joined `os-signpost`. Which process ids are
-/// the app on the recorded simulator is the one thing the trace cannot say;
-/// `Scripts/render-trace.sh` watches for them while it records, and hands them
-/// over as a file.
-struct ProcessFilter {
-    /// Each event's instant, as the raw nanoseconds the tables print, and the
-    /// process that fired it.
-    let processAt: [String: Int32]
-    let appProcesses: Set<Int32>
-
-    /// `nil` for an instant no event fired at, which is kept: the join failing
-    /// is not evidence that the event came from elsewhere.
-    func process(at time: String) -> Int32? {
-        processAt[time]
+/// SwiftUI marks a body with a pair of tracepoints, code 5 of its subclass:
+/// a `START` whose arguments are the signpost's id and the ids of two
+/// strings, the view type's name and its module's, and an `END` whose first
+/// is the signpost's id again. That id is the same for every body, so it is
+/// what tells an `END` from the one after it, which carries more of what the
+/// first had no room for; what pairs the two is the thread, whose innermost
+/// open body is the one that ends. A body still open when the recording
+/// stopped is not one it can time, and is left out.
+///
+/// The names are a table of their own, by id. SwiftUI names a string just
+/// before it uses it and takes the name away just after, which is a second
+/// row for the id with nothing in it.
+func recordedBodies(events: Export, names: Export) -> (bodies: [RecordedBody], unnamed: [Int32?]) {
+    struct OpenBody {
+        let start: Double
+        let signpost: String
+        let view: String
+        let module: String
     }
-
-    /// - Parameters:
-    ///   - instants: The raw times of the events to be filtered. Only those
-    ///     are kept from the tracepoints, which a long run has millions of.
-    ///   - tables: The `kdebug` export and the `os-signpost` one, in that
-    ///     order: an instant both name is `kdebug`'s.
-    static func load(processes file: String, at instants: Set<String>, from tables: [Export]) -> Self {
-        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else {
-            fail("could not read the app's process ids from \(file)")
+    let bodyCode = "0x5"
+    var nameByID: [String: String] = [:]
+    var open: [String: [OpenBody]] = [:]
+    var closed: [(body: OpenBody, end: Double, thread: String)] = []
+    // A row at the very instant of the one before it refers to that row's time
+    // instead of giving its own, and the times are what is not remembered. It
+    // has to be read all the same: a START passed over leaves its END to close
+    // the body around it.
+    var time = 0.0
+    concurrently({
+        names.read(remembering: ["kdebug-string", "raw-string"]) { row in
+            guard let id = row["raw-string-id"]?.raw, let name = row["raw-string"]?.raw, !name.isEmpty else { return }
+            nameByID[id] = name
         }
-        let appProcesses = Set(text.split(whereSeparator: \.isNewline).compactMap { Int32($0) })
-        // One map a table, each written by its own reader, so the two are
-        // read side by side and merged in the order the tables are given.
-        let found = tables.map { _ in Found() }
-        DispatchQueue.concurrentPerform(iterations: tables.count) { index in
-            // Only the thread is remembered between rows, for the same
-            // reason: almost every instant and argument in these tables is
-            // unique.
-            tables[index].read(remembering: ["thread"]) { row in
-                guard let time = row["time"]?.raw, instants.contains(time), found[index].processAt[time] == nil,
-                      let pid = processID(in: row["thread"]?.display) else { return }
-                found[index].processAt[time] = pid
+    }, {
+        events.read(remembering: ["thread", "kdebug-code", "kdebug-func", "kdebug-arg"]) { row in
+            if let own = Double(row["time"]?.raw ?? "") { time = own }
+            guard row["code"]?.display == bodyCode,
+                  let thread = row["thread"]?.display,
+                  let signpost = row["arg1"]?.raw else { return }
+            switch row["function"]?.display {
+            case "START":
+                let body = OpenBody(
+                    start: time,
+                    signpost: signpost,
+                    view: row["arg2"]?.raw ?? "",
+                    module: row["arg3"]?.raw ?? ""
+                )
+                open[thread, default: []].append(body)
+            case "END" where open[thread]?.last?.signpost == signpost:
+                guard let body = open[thread]?.popLast() else { return }
+                closed.append((body, time, thread))
+            default:
+                break
             }
         }
-        let processAt = found.reduce(into: [String: Int32]()) { merged, table in
-            merged.merge(table.processAt) { first, _ in first }
+    })
+    var unnamed: [Int32?] = []
+    let bodies: [RecordedBody] = closed.compactMap { body, end, thread in
+        // A module of 0 is SwiftUI naming none. Any other id ought to be in
+        // the table, and a body whose module is not cannot be told from the
+        // app's, so it is counted rather than passed over.
+        guard let view = nameByID[body.view], let module = body.module == "0" ? "" : nameByID[body.module] else {
+            unnamed.append(processID(in: thread))
+            return nil
         }
-        return Self(processAt: processAt, appProcesses: appProcesses)
+        return RecordedBody(
+            start: body.start,
+            nanoseconds: end - body.start,
+            view: view,
+            module: module,
+            process: processID(in: thread)
+        )
     }
+    return (bodies, unnamed)
+}
 
-    /// What one table's reader has found so far.
-    private final class Found {
-        var processAt: [String: Int32] = [:]
-    }
+/// One change of one view's dynamic property, in any process.
+struct RecordedUpdate {
+    let time: Double
+    let property: String
+    let view: String
+    let module: String
+    /// Nil for the first value a property is given, which is the view being
+    /// built rather than changed.
+    let oldValue: String?
+    let newValue: String
+    let process: Int32?
+}
 
-    /// "Main Thread (0x2590) (ControlCenter, pid: 1134)" is process 1134.
-    static func processID(in thread: String?) -> Int32? {
-        guard let thread, let label = thread.range(of: "pid: ", options: .backwards) else { return nil }
-        return Int32(thread[label.upperBound...].prefix { $0.isNumber })
+/// Every property update the recording holds, how many of SwiftUI's signposts
+/// it could not read, and the processes that sent any.
+///
+/// SwiftUI says each of these in a signpost's message, a property by its
+/// address:
+///
+///     Attached: State<Bool> [ 0x107489800 ] to MapSheet (in OpenHikes.debug.dylib) at offset +16 [10] (0x6)
+///     Updated: State<Bool> [ 0x107489800 ] - false
+///     Detached: [ 0x107489800 ]
+///
+/// So an update's view is the one its address was last attached to, and the
+/// value it changed from is the one it was last updated to. An update of an
+/// address nothing was seen to attach is left out, because it names no view:
+/// the app's own `@State` and `@Environment`, on `OpenHikesApp`, are these.
+func recordedUpdates(signposts: Export) -> (updates: [RecordedUpdate], unread: Int, senders: Set<Int32>) {
+    struct Link {
+        let view: String
+        let module: String
+        var value: String?
     }
+    var links: [String: Link] = [:]
+    var updates: [RecordedUpdate] = []
+    var unread = 0
+    var senders: Set<Int32> = []
+    signposts.read { row in
+        guard let name = row["name"]?.display, ["LinkCreate", "LinkUpdate", "LinkDestroy"].contains(name),
+              let message = row["message"]?.display, let thread = row["thread"]?.display else { return }
+        guard let opening = message.range(of: "[ 0x"),
+              let closing = message.range(of: " ]", range: opening.upperBound..<message.endIndex) else {
+            unread += 1
+            return
+        }
+        let process = processID(in: thread)
+        if let process { senders.insert(process) }
+        // An address is one process's, and two simulators' can be the same.
+        let address = "\(process ?? 0) \(message[opening.upperBound..<closing.lowerBound])"
+        let rest = message[closing.upperBound...]
+        switch name {
+        case "LinkCreate":
+            guard rest.hasPrefix(" to "),
+                  let offset = rest.range(of: ") at offset ", options: .backwards),
+                  let module = rest.range(of: " (in ", options: .backwards, range: rest.startIndex..<offset.lowerBound) else {
+                unread += 1
+                return
+            }
+            links[address] = Link(
+                view: String(rest[..<module.lowerBound].dropFirst(" to ".count)),
+                module: String(rest[module.upperBound..<offset.lowerBound])
+            )
+        case "LinkUpdate":
+            guard message.hasPrefix("Updated: "), rest.hasPrefix(" - "), let time = Double(row["time"]?.raw ?? "") else {
+                unread += 1
+                return
+            }
+            guard let link = links[address] else { return }
+            let value = String(rest.dropFirst(" - ".count))
+            updates.append(RecordedUpdate(
+                time: time,
+                property: message[..<opening.lowerBound].dropFirst("Updated: ".count).trimmingCharacters(in: .whitespaces),
+                view: link.view,
+                module: link.module,
+                oldValue: link.value,
+                newValue: value,
+                process: process
+            ))
+            links[address]?.value = value
+        default:
+            links[address] = nil
+        }
+    }
+    return (updates, unread, senders)
+}
+
+/// The processes that are the app on the recorded simulator.
+///
+/// A recording of one simulator sees every simulator on the machine: SwiftUI's
+/// events are collected host-wide, so a second simulator running the app —
+/// another session's UI tests — puts its bodies into this report under the
+/// same view names. Each event names the process that sent it, and which of
+/// those are the app on the recorded simulator is the one thing the trace
+/// cannot say; `Scripts/render-trace.sh` watches for them while it records,
+/// and hands them over as a file.
+func appProcesses(listedIn file: String) -> Set<Int32> {
+    guard let text = try? String(contentsOfFile: file, encoding: .utf8) else {
+        fail("could not read the app's process ids from \(file)")
+    }
+    return Set(text.split(whereSeparator: \.isNewline).compactMap { Int32($0) })
 }
 
 // MARK: - The machine's load
@@ -643,6 +776,7 @@ func trimmed(_ type: String, keeping levels: Int) -> String {
 
 struct Evaluation {
     let time: Double
+    let process: Int32?
     let view: String
     let nanoseconds: Double
     /// Labels of the dynamic properties of this view type updated since its
@@ -652,28 +786,29 @@ struct Evaluation {
 
 struct PropertyUpdate {
     let time: Double
+    let process: Int32?
     let view: String
     let label: String
     let narrative: String
 }
 
-/// What `ProcessFilter` turned away, and what it could not place.
+/// What the app's process ids turned away, and what they could not place.
 struct Excluded {
     /// Bodies from another process, by process.
     var bodies: [Int32: Int] = [:]
     /// Property updates from another process, by process.
     var updates: [Int32: Int] = [:]
-    /// Events no instant in the trace named a process for, which were kept.
-    var unmatched = 0
+    /// Events that named no process, which were kept.
+    var unplaced = 0
 
     /// Sorts one event, and says whether it belongs to the app.
-    mutating func admits(_ time: String, into foreign: WritableKeyPath<Self, [Int32: Int]>, filter: ProcessFilter?) -> Bool {
-        guard let filter else { return true }
-        guard let process = filter.process(at: time) else {
-            unmatched += 1
+    mutating func admits(_ process: Int32?, into foreign: WritableKeyPath<Self, [Int32: Int]>, from app: Set<Int32>?) -> Bool {
+        guard let app else { return true }
+        guard let process else {
+            unplaced += 1
             return true
         }
-        guard filter.appProcesses.contains(process) else {
+        guard app.contains(process) else {
             self[keyPath: foreign][process, default: 0] += 1
             return false
         }
@@ -681,41 +816,28 @@ struct Excluded {
     }
 }
 
-/// Every update of an app view's dynamic property, labelled, with the
-/// first-value "updates" a newly built view reports left out.
+/// Every update of an app view's dynamic property, labelled, with the first
+/// value a newly built view gives each left out.
 func propertyUpdates(
-    _ properties: TableReader,
+    _ recorded: [RecordedUpdate],
     origin: Double,
     modulePrefix: String,
-    filter: ProcessFilter?,
+    app: Set<Int32>?,
     excluded: inout Excluded
 ) -> [PropertyUpdate] {
-    let updates: [PropertyUpdate] = properties.rows.compactMap { row in
-        guard row["event"]?.display == "Update",
-              row["view-module"]?.display.hasPrefix(modulePrefix) == true,
-              let view = row["view-type"]?.display,
-              let property = row["link-type"]?.display,
-              let narrative = row["narrative"]?.display else { return nil }
-        // "<property> in <view> updated from <old> to <new>", where <new> is
-        // the row's value — so the old value is whatever lies between.
-        let newValue = row["value"]?.display ?? ""
-        let prefix = "\(property) in \(view) updated from "
-        let suffix = " to \(newValue)"
-        var oldValue: String?
-        if narrative.hasPrefix(prefix), narrative.hasSuffix(suffix), narrative.count >= prefix.count + suffix.count {
-            oldValue = String(narrative.dropFirst(prefix.count).dropLast(suffix.count))
-        }
+    let updates: [PropertyUpdate] = recorded.compactMap { update in
         // A first value is not an update, so it is neither counted nor
         // filtered: the counts below are of the updates the report reads.
-        guard oldValue != "<initialState>",
-              excluded.admits(row["time"]?.raw ?? "", into: \.updates, filter: filter) else { return nil }
-        var label = trimmed(property, keeping: 2)
-        if oldValue == newValue { label += " (prints unchanged)" }
+        guard update.module.hasPrefix(modulePrefix), let oldValue = update.oldValue,
+              excluded.admits(update.process, into: \.updates, from: app) else { return nil }
+        var label = trimmed(update.property, keeping: 2)
+        if oldValue == update.newValue { label += " (prints unchanged)" }
         return PropertyUpdate(
-            time: origin + (Double(row["time"]?.raw ?? "") ?? 0) / 1_000_000_000,
-            view: trimmed(view, keeping: 0),
+            time: origin + update.time / 1_000_000_000,
+            process: update.process,
+            view: trimmed(update.view, keeping: 0),
             label: label,
-            narrative: narrative
+            narrative: "\(update.property) in \(update.view) updated from \(oldValue) to \(update.newValue)"
         )
     }
     return updates.sorted { $0.time < $1.time }
@@ -724,41 +846,92 @@ func propertyUpdates(
 /// The app's bodies, in time order, each given the property updates that
 /// preceded it.
 func evaluations(
-    _ bodies: TableReader,
+    _ recorded: [RecordedBody],
     updates: [PropertyUpdate],
     origin: Double,
     modulePrefix: String,
-    filter: ProcessFilter?,
+    app: Set<Int32>?,
     excluded: inout Excluded
 ) -> [Evaluation] {
-    var result: [Evaluation] = []
-    for row in bodies.rows {
-        guard row["view-module"]?.display.hasPrefix(modulePrefix) == true,
-              let view = row["view-type"]?.display else { continue }
-        let start = row["start"]?.raw ?? ""
-        guard excluded.admits(start, into: \.bodies, filter: filter) else { continue }
-        result.append(Evaluation(
-            time: origin + (Double(start) ?? 0) / 1_000_000_000,
-            view: trimmed(view, keeping: 0),
-            nanoseconds: Double(row["duration"]?.raw ?? "") ?? 0
-        ))
+    var result: [Evaluation] = recorded.compactMap { body in
+        guard body.module.hasPrefix(modulePrefix),
+              excluded.admits(body.process, into: \.bodies, from: app) else { return nil }
+        return Evaluation(
+            time: origin + body.start / 1_000_000_000,
+            process: body.process,
+            view: trimmed(body.view, keeping: 0),
+            nanoseconds: body.nanoseconds
+        )
     }
     result.sort { $0.time < $1.time }
 
     // Both in time order: each view type's pending updates go to its next
     // body. By type rather than by instance, because the trace names no
     // instance — so for a view drawn many times over, such as a list row, the
-    // first row to re-evaluate is credited with every row's update.
-    var pending: [String: [String]] = [:]
+    // first row to re-evaluate is credited with every row's update. And by
+    // process: an update a launch ended on is not the next launch's, which
+    // would otherwise open with a cause it never had.
+    struct Drawer: Hashable {
+        let process: Int32?
+        let view: String
+    }
+    var pending: [Drawer: [String]] = [:]
     var next = 0
     for index in result.indices {
         while next < updates.count, updates[next].time <= result[index].time {
-            pending[updates[next].view, default: []].append(updates[next].label)
+            let drawer = Drawer(process: updates[next].process, view: updates[next].view)
+            pending[drawer, default: []].append(updates[next].label)
             next += 1
         }
-        result[index].causes = pending.removeValue(forKey: result[index].view) ?? []
+        let drawer = Drawer(process: result[index].process, view: result[index].view)
+        result[index].causes = pending.removeValue(forKey: drawer) ?? []
     }
     return result
+}
+
+/// What the recording holds of the app, whichever modules' views are being
+/// reported: a report of every module counts the widget's process as well, and
+/// a report of one module can honestly hold nothing of it during a test.
+struct Coverage {
+    /// Each launch of the app, by its process, and when its first body ran.
+    private(set) var launches: [Int32: Double] = [:]
+    /// Which of the test runs, by position, have a body of the app's.
+    private(set) var recorded: Set<Int> = []
+    private let runs: [TestRun]
+
+    init(of recorded: [RecordedBody], origin: Double, app: Set<Int32>?, runs: [TestRun]) {
+        self.runs = runs
+        for body in recorded where body.module.hasPrefix(appModulePrefix) {
+            if let process = body.process {
+                guard app?.contains(process) ?? true else { continue }
+            }
+            let time = origin + body.start / 1_000_000_000
+            if let process = body.process { launches[process] = min(launches[process] ?? time, time) }
+            if let run = run(at: time) { self.recorded.insert(run) }
+        }
+    }
+
+    /// The test run a moment belongs to, by position: the last to have begun,
+    /// because a traced run is serial. None, before the first.
+    func run(at time: Double) -> Int? {
+        runs.lastIndex { $0.start <= time }
+    }
+
+    /// The test runs with no body of the app's. Every UI test launches it, so
+    /// what they lack is the recording and not the drawing.
+    var unrecorded: [String] {
+        runs.indices.filter { !recorded.contains($0) }.map { runs[$0].identifier }
+    }
+
+    /// The launches none of whose processes are among `senders`, each as the
+    /// test that made it and its process, in the order they were made.
+    func launches(missingFrom senders: Set<Int32>) -> [String] {
+        launches.filter { !senders.contains($0.key) }
+            .sorted { ($0.value, $0.key) < ($1.value, $1.key) }
+            .map { process, time in
+                "\(run(at: time).map { runs[$0].identifier } ?? "before the first test") (pid \(process))"
+            }
+    }
 }
 
 // MARK: - Reporting
@@ -826,8 +999,14 @@ struct StepTally {
 
 /// Per test and view, what changed against an earlier `bodies.tsv`. Only
 /// tests present in both are compared — a test that did not run in one of
-/// them says nothing about the change.
-func comparison(with baselinePath: String, current: [String: [String: Tally]], loads: [String: Double]) -> String {
+/// them says nothing about the change, and neither does one in `unrecorded`,
+/// which ran with nothing recorded and would read as every body gone.
+func comparison(
+    with baselinePath: String,
+    current: [String: [String: Tally]],
+    unrecorded: Set<String>,
+    loads: [String: Double]
+) -> String {
     guard let text = try? String(contentsOfFile: baselinePath, encoding: .utf8) else {
         fail("could not read the baseline \(baselinePath)")
     }
@@ -838,9 +1017,14 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]], l
         before[fields[0], default: [:]][fields[2], default: 0] += count
     }
     var compared = 0
+    var skipped: [String] = []
     var lines: [(test: String, view: String, was: Int, now: Int)] = []
     for (test, views) in current {
         guard let earlier = before[test] else { continue }
+        guard !unrecorded.contains(test) else {
+            skipped.append(test)
+            continue
+        }
         compared += 1
         for view in Set(views.keys).union(earlier.keys) {
             let was = earlier[view] ?? 0
@@ -849,7 +1033,13 @@ func comparison(with baselinePath: String, current: [String: [String: Tally]], l
         }
     }
     var output = "## Against the baseline\n\n"
-    guard compared > 0 else { return output + "No test in this run is in the baseline.\n\n" }
+    if !skipped.isEmpty {
+        output += "\(skipped.count) test(s) not compared, because this recording holds none of the app's bodies "
+        output += "during them: \(skipped.sorted().joined(separator: ", ")).\n\n"
+    }
+    guard compared > 0 else {
+        return skipped.isEmpty ? output + "No test in this run is in the baseline.\n\n" : output
+    }
     guard !lines.isEmpty else { return output + "\(compared) test(s) compared; no body count changed.\n\n" }
     let wasTotal = lines.reduce(0) { $0 + $1.was }
     let nowTotal = lines.reduce(0) { $0 + $1.now }
@@ -879,42 +1069,53 @@ func main() {
     let options = parseOptions()
     try? FileManager.default.createDirectory(atPath: options.output, withIntermediateDirectories: true)
 
-    // Every export starts now — see ``Export``. The process join's two
-    // tables are read only once the SwiftUI tables have said which instants
-    // it needs.
-    let propertyTable = Export("swiftui-link-event", of: options.trace)
-    let bodyTable = Export("swiftui-body-interval", of: options.trace)
-    let joinTables = options.processes.map { _ in
-        [Export("kdebug", of: options.trace), Export("os-signpost", of: options.trace)]
-    }
+    // Every export starts now — see ``Export``.
+    let bodyTable = Export("kdebug", of: options.trace)
+    let nameTable = Export("kdebug-strings", of: options.trace)
+    let linkTable = Export("os-signpost", of: options.trace)
     let start = traceStart(of: options.trace)
     let origin = start.timeIntervalSince1970
-    var properties: TableReader!
-    var bodies: TableReader!
-    concurrently({ properties = propertyTable.read() }, { bodies = bodyTable.read() })
-    let filter = options.processes.map { file in
-        let instants = bodies.rows.compactMap { $0["start"]?.raw } + properties.rows.compactMap { $0["time"]?.raw }
-        return ProcessFilter.load(processes: file, at: Set(instants), from: joinTables ?? [])
-    }
+    var bodies: (bodies: [RecordedBody], unnamed: [Int32?]) = ([], [])
+    var links: (updates: [RecordedUpdate], unread: Int, senders: Set<Int32>) = ([], 0, [])
+    concurrently(
+        { bodies = recordedBodies(events: bodyTable, names: nameTable) },
+        { links = recordedUpdates(signposts: linkTable) }
+    )
+    let app = options.processes.map(appProcesses(listedIn:))
     var excluded = Excluded()
     let updates = propertyUpdates(
-        properties,
+        links.updates,
         origin: origin,
         modulePrefix: options.modulePrefix,
-        filter: filter,
+        app: app,
         excluded: &excluded
     )
     let all = evaluations(
-        bodies,
+        bodies.bodies,
         updates: updates,
         origin: origin,
         modulePrefix: options.modulePrefix,
-        filter: filter,
+        app: app,
         excluded: &excluded
     )
+    let unnamed = bodies.unnamed.filter { process in
+        guard let app, let process else { return true }
+        return app.contains(process)
+    }.count
+    // Every UI test launches the app, and a launch evaluates bodies. None is
+    // a recording that went wrong, and a report of zeros would read as a view
+    // that stays still.
+    guard !all.isEmpty else {
+        fail(
+            "the recording holds \(bodies.bodies.count) SwiftUI bodies and none of them is the app's"
+                + (unnamed > 0 ? "; \(unnamed) more could not be named" : "")
+                + ". If SwiftUI has changed its tracepoints, they are described in Scripts/lib/render-trace.instrpkg."
+        )
+    }
     let runs = testRuns(in: options.resultBundle)
     guard !runs.isEmpty else { fail("the result bundle names no test that ran") }
     let machineLoad = options.cpu.map(MachineLoad.load(from:))
+    let coverage = Coverage(of: bodies.bodies, origin: origin, app: app, runs: runs)
 
     var tsv = "test\tstep\tview\tbodies\tnanoseconds\tunexplained\n"
     var overall: [String: Tally] = [:]
@@ -973,7 +1174,7 @@ func main() {
     report += options.modulePrefix.isEmpty
         ? "\(all.count) bodies of every view, SwiftUI's and UIKit's own included.\n\n"
         : "\(all.count) bodies of views from modules prefixed `\(options.modulePrefix)`.\n\n"
-    if filter == nil {
+    if app == nil {
         report += "No process ids were given, so a second simulator running the app during the recording "
         report += "is counted here as if it were this one.\n\n"
     } else {
@@ -984,12 +1185,30 @@ func main() {
             report += "**\(bodies) bodies and \(updates) property updates from \(processes) other process(es) "
             report += "were left out**: another simulator was running these views while this one was recorded.\n\n"
         }
-        // The filter's own health: an event no instant in the trace places is
-        // kept, so a join that has stopped matching would otherwise quietly
-        // turn the filter off.
-        if excluded.unmatched > 0 {
-            report += "\(excluded.unmatched) event(s) could not be placed in a process and were kept.\n\n"
+        if excluded.unplaced > 0 {
+            report += "\(excluded.unplaced) event(s) could not be placed in a process and were kept.\n\n"
         }
+    }
+    // The decoding's own health: what it could not read is missing from the
+    // counts below, and would otherwise be missed without a word.
+    if unnamed > 0 {
+        report += "\(unnamed) body evaluation(s) named a view or a module the recording does not know and were left out.\n\n"
+    }
+    let unrecorded = coverage.unrecorded
+    if !unrecorded.isEmpty {
+        report += "**The recording holds none of the app's bodies during \(unrecorded.count) of \(runs.count) test run(s)**: "
+        report += "they were lost, so a zero there is not a view that stayed still: \(unrecorded.joined(separator: ", ")).\n\n"
+    }
+    // A view with a dynamic property sends a signpost for each as it is built,
+    // so a launch that drew the app and sent none has lost them.
+    let silent = coverage.launches(missingFrom: links.senders)
+    if !silent.isEmpty {
+        report += "**\(silent.count) of the app's \(coverage.launches.count) launches left no property signposts**: "
+        report += "they were lost, and every body of those launches reads as unexplained whatever made it run: "
+        report += "\(silent.joined(separator: ", ")).\n\n"
+    }
+    if links.unread > 0 {
+        report += "\(links.unread) of SwiftUI's property signposts could not be read and were left out.\n\n"
     }
     if let quietest = loads.values.min(), let busiest = loads.values.max() {
         let cores = machineLoad?.cores.map { ", \($0) cores," } ?? ""
@@ -1006,7 +1225,7 @@ func main() {
     report += "where `Self._logChanges()` goes next.\n\n"
 
     if let baseline = options.baseline {
-        report += comparison(with: baseline, current: perTest, loads: loads)
+        report += comparison(with: baseline, current: perTest, unrecorded: Set(unrecorded), loads: loads)
     }
 
     report += "## Hot spots: one view, one step, three or more bodies\n\n"

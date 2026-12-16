@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    The instrument Scripts/render-trace.sh records with: three of SwiftUI's
+    own tables, unmodelled. The script builds it with `instrumentbuilder`
+    each run and hands it to `xctrace record` as a package.
+
+    Instruments had two that did this, *View Body (Legacy)* and *View
+    Properties (Legacy)*, until Xcode 27.3 removed them. What they read is
+    still emitted, by a simulator's SwiftUI as by a Mac's, and is asked for
+    here by name:
+
+      kdebug          The body tracepoint, 0x14,0x11 code 5: one START with
+                      the ids of the view type's and the module's names, and
+                      an END. The other codes of 0x14,0x11 come with it.
+      kdebug-strings  Those names, by id.
+      os-signpost     `LinkCreate`, `LinkUpdate` and `LinkDestroy`, a dynamic
+                      property joining a view, changing and leaving. SwiftUI
+                      sends them only while dynamic tracing is enabled for
+                      its subsystem, which the second attribute does.
+
+    Scripts/lib/render-trace-report.swift makes bodies and updates of them.
+    It does so rather than a schema here because the rules `instrumentbuilder`
+    writes for a `ktrace-interval-schema` over this tracepoint do not load:
+    "Bad rules in modeler", and a table with no rows, on Xcode 27.3.
+
+    One table of each schema, and no second instrument beside this one:
+    `xctrace export` gives every table of the schema it is asked for, so a
+    second would have each event counted twice.
+-->
+<package>
+    <id>com.openhikes.render-trace</id>
+    <title>OpenHikes Render Trace</title>
+    <owner>
+        <name>OpenHikes</name>
+    </owner>
+    <import-schema>kdebug</import-schema>
+    <import-schema>kdebug-strings</import-schema>
+    <import-schema>os-signpost</import-schema>
+    <instrument>
+        <id>com.openhikes.render-trace.instrument</id>
+        <title>OpenHikes Render Trace</title>
+        <category>Behavior</category>
+        <purpose>Every SwiftUI body evaluated, and every dynamic property that changed</purpose>
+        <icon>Generic</icon>
+        <create-table>
+            <id>bodies</id>
+            <schema-ref>kdebug</schema-ref>
+            <attribute>
+                <name>codes</name>
+                <string>0x14,0x11</string>
+            </attribute>
+        </create-table>
+        <create-table>
+            <id>names</id>
+            <schema-ref>kdebug-strings</schema-ref>
+            <attribute>
+                <name>codes</name>
+                <string>0x14,0x11</string>
+            </attribute>
+        </create-table>
+        <create-table>
+            <id>links</id>
+            <schema-ref>os-signpost</schema-ref>
+            <attribute>
+                <name>subsystem</name>
+                <string>com.apple.SwiftUI</string>
+            </attribute>
+            <attribute>
+                <name>dynamic-tracing-enabled-subsystems</name>
+                <string>com.apple.SwiftUI</string>
+            </attribute>
+        </create-table>
+        <list>
+            <title>Tracepoints</title>
+            <table-ref>bodies</table-ref>
+            <column>time</column>
+            <column>thread</column>
+        </list>
+    </instrument>
+</package>

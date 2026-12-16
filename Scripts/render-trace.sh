@@ -6,14 +6,14 @@
 # The render-isolation rules in AGENTS.md were each
 # measured once, by a harness that needed a signpost compiled into every body
 # it counted. That harness is gone, and a rule nobody can re-measure is a rule
-# that drifts. This measures the same thing without touching the app: the
-# *View Body* instrument records every body SwiftUI evaluates, with its view
-# type and duration, and *View Properties* records every `@State`,
-# `@Environment`, `@Binding` and other dynamic property that changed, with the
-# value it changed from and to. Both are Instruments' legacy SwiftUI
-# instruments, and they are used rather than the current *SwiftUI* instrument
-# because that one records nothing at all on a simulator — measured on Xcode
-# 27.0: "Trace file had no SwiftUI data".
+# that drifts. This measures the same thing without touching the app: SwiftUI
+# fires a tracepoint around every body it evaluates, naming the view type, and
+# a signpost for every `@State`, `@Environment`, `@Binding` and other dynamic
+# property that changes, with its new value. The instrument that records both
+# is our own, Scripts/lib/render-trace.instrpkg, because Instruments' went
+# with Xcode 27.3, and its current *SwiftUI* instrument is no stand-in: asked
+# to record a simulator there, it records the Mac's own apps and nothing of
+# the simulator's. Xcode 27.0's said "Trace file had no SwiftUI data".
 #
 # The recording spans every process, because XCUITest launches the app — once
 # per test, and a second time for the run's first test — and an attached
@@ -64,6 +64,9 @@ module_filter=()
 # Seconds to wait for Instruments to say it is recording. Its first start on a
 # machine loads the instruments' packages and has been seen taking ten.
 start_timeout=60
+# The instrument, by the title its package gives it.
+instrument_package="$repository_root/Scripts/lib/render-trace.instrpkg"
+instrument="OpenHikes Render Trace"
 
 usage() {
     cat <<'EOF'
@@ -268,10 +271,39 @@ mkdir -p "$output"
 # only by writing an empty trace.
 xcrun simctl bootstatus "$device_udid" -b >/dev/null
 
+# SwiftUI's signposts wait in the simulator's log until the recording stops,
+# and the log keeps a subsystem's in memory alone unless it is told otherwise.
+# Memory holds a minute or two of a UI run: a class of 17 tests came back with
+# causes for its last three and none for the rest.
+#
+# The setting is the simulator's own and goes back once Instruments has read
+# the log, as the file the simulator keeps a subsystem's settings in: turning
+# one on rewrites the level beside it, and `--reset` drops everything the
+# subsystem was told, so neither can undo it. The log goes by the file once it
+# is back, for a process already running as for one started later.
+signpost_log=(xcrun simctl spawn "$device_udid" log config --subsystem com.apple.SwiftUI)
+signpost_settings="Library/Preferences/Logging/Subsystems/com.apple.SwiftUI.plist"
+signpost_settings_before="$output/signpost-log-before.plist"
+restore_signpost_log() {
+    # What tells the log that its settings changed. It fails on a simulator
+    # that has been shut down, whose file is put right all the same.
+    "${signpost_log[@]}" --reset >/dev/null 2>&1 || true
+    if [[ "$had_signpost_settings" != true ]]; then
+        rm -f "$signpost_settings"
+    elif mkdir -p "$(dirname "$signpost_settings")" && cp "$signpost_settings_before" "$signpost_settings"; then
+        rm -f "$signpost_settings_before"
+    else
+        echo "The simulator's log settings for SwiftUI were not put back. They were:" >&2
+        echo "  $signpost_settings_before" >&2
+    fi
+}
+
 xctrace_pid=""
 waiter_pid=""
 watcher_pid=""
 cpu_watcher_pid=""
+keeps_signposts=false
+had_signpost_settings=false
 stop_recording() {
     if [[ -n "$waiter_pid" ]]; then
         kill "$waiter_pid" 2>/dev/null || true
@@ -283,6 +315,10 @@ stop_recording() {
         kill -INT "$xctrace_pid" 2>/dev/null || true
         wait "$xctrace_pid" 2>/dev/null || true
         xctrace_pid=""
+    fi
+    if [[ "$keeps_signposts" == true ]]; then
+        keeps_signposts=false
+        restore_signpost_log
     fi
     # They stop on their own once Instruments has, which is what they watch.
     if [[ -n "$watcher_pid" ]]; then
@@ -340,6 +376,34 @@ watch_machine_cpu() {
     done || true
 }
 
+# Built afresh each time, for the reason the report's tool is. What it says is
+# shown only when it fails: it prints an error about a bundle it cannot find
+# on every build that works, too.
+if ! xcrun instrumentbuilder -i "$instrument_package" -o "$output/render-trace.instrdst" \
+    > "$output/instrumentbuilder.log" 2>&1; then
+    cat "$output/instrumentbuilder.log" >&2
+    echo "The instrument could not be built from $instrument_package." >&2
+    exit 1
+fi
+
+simulator_home="$(xcrun simctl getenv "$device_udid" HOME 2>/dev/null || true)"
+if [[ ! -d "$simulator_home" ]]; then
+    echo "The simulator's home could not be found, so its log settings could not be kept." >&2
+    exit 1
+fi
+signpost_settings="$simulator_home/$signpost_settings"
+if [[ -e "$signpost_settings" ]]; then
+    cp "$signpost_settings" "$signpost_settings_before"
+    had_signpost_settings=true
+fi
+# Before the change rather than after it, so that one that fails half-way is
+# undone as well.
+keeps_signposts=true
+if ! "${signpost_log[@]}" --mode signpost-persisted:on; then
+    echo "The simulator's log could not be told to keep SwiftUI's signposts." >&2
+    exit 1
+fi
+
 # Started before Instruments so that it cannot miss the notice, which
 # Instruments posts once and does not repeat.
 notification="com.openhikes.render-trace.$$"
@@ -347,8 +411,8 @@ notifyutil -1 "$notification" >/dev/null &
 waiter_pid=$!
 
 xcrun xctrace record \
-    --instrument 'View Body (Legacy)' \
-    --instrument 'View Properties (Legacy)' \
+    --package "$output/render-trace.instrdst" \
+    --instrument "$instrument" \
     --device "$device_udid" \
     --all-processes \
     --no-prompt \
