@@ -80,7 +80,7 @@ struct CommunityPhotoTile: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: Self.cornerRadius))
+        .photoTileClip(cornerRadius: Self.cornerRadius)
         .photoGallerySource(.file(url), image: picture?.image(of: url), cornerRadius: Self.cornerRadius)
         .task(id: url) { await load() }
         // One element either way, so a decode that lands does not turn one

@@ -47,9 +47,8 @@ struct TrailPlacePhotoHeader: View {
                         ProgressView()
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
+                .photoTileClip(cornerRadius: Self.cornerRadius)
                 .photoGallerySource(.file(photo.fileURL), image: image, cornerRadius: Self.cornerRadius)
-                .contentShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(PhotoLicenseCredit.line(author: photo.credit.author, license: photo.credit.license))

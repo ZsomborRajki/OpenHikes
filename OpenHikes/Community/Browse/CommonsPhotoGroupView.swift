@@ -171,8 +171,7 @@ private struct CommonsPhotoGroupTile: View {
                     Image(photoImage: image).resizable().scaledToFill().accessibilityHidden(true)
                 }
             }
-            .clipShape(.rect(cornerRadius: Self.cornerRadius))
-            .contentShape(.rect(cornerRadius: Self.cornerRadius))
+            .photoTileClip(cornerRadius: Self.cornerRadius)
             .task(id: photo.fileURL) { await load() }
     }
 
