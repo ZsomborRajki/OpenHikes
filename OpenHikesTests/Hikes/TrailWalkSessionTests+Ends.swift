@@ -19,6 +19,33 @@ import SwiftData
 import Testing
 
 extension TrailWalkSessionTests {
+    /// Every row the store kept is told once it is kept, whatever ended it,
+    /// and a walk too short to keep is not: the rating prompt reads it there
+    /// — see ``AppReviewPrompt``.
+    @Test("a walk kept by End or by the trail's end is told, and one too short to keep is not")
+    func keptWalksAreTold() throws {
+        let session = session()
+        var told: [HikeWalk] = []
+        session.walkWasKept = { told.append($0) }
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+
+        session.start(hike: hike, profile: profile)
+        session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[0])
+        session.end()
+        #expect(told.isEmpty, "a walk too short to keep is not told")
+
+        session.recordOffRoute(hikeID: hike.id)
+        walk(session, hike: hike, profile: profile, from: 0, through: 5)
+        session.end()
+        #expect(told.map(\.endReason) == [.ended])
+
+        session.recordOffRoute(hikeID: hike.id)
+        walk(session, hike: hike, profile: profile, from: 0, through: profile.coordinates.count - 1)
+        #expect(told.map(\.endReason) == [.ended, .reachedEnd])
+        #expect(try walks(of: hike).map(\.id).sorted() == told.map(\.id).sorted())
+    }
+
     /// End has to be an end. Without a boundary the next accepted on-route
     /// fix finds no record and simply starts another walk — most visibly for
     /// a walk under the minimum, where End keeps nothing, the detail is still

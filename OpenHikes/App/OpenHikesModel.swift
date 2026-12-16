@@ -118,6 +118,10 @@ final class OpenHikesModel {
     let recordingStop: RecordingStopQuestion
     /// The question both of a walk's Ends ask. See ``WalkEndQuestion``.
     let walkEnd: WalkEndQuestion
+    /// The App Store's rating prompt, asked for after a named recording and a
+    /// finished trail, or `nil` for a launch under test. See
+    /// ``AppReviewPrompt``.
+    let reviewPrompt: AppReviewPrompt?
     /// The recording's or the walk's controls on the map, wherever their own
     /// screen is not in front. See ``MapActivityCapsule``.
     let activityCapsule: MapActivityCapsule
@@ -280,8 +284,9 @@ final class OpenHikesModel {
         // their Stop and End ask.
         recordingEntry = RecordingEntry(recorder: hikeRecorder, walkSession: session, openRequests: hikeOpenRequests)
         libraryLines = LibraryLines(openRequests: hikeOpenRequests)
-        recordingStop = RecordingStopQuestion(recorder: hikeRecorder, endings: activityEndings)
-        walkEnd = WalkEndQuestion(session: session, endings: activityEndings)
+        reviewPrompt = Self.makeReviewPrompt(walks: session)
+        recordingStop = RecordingStopQuestion(recorder: hikeRecorder, endings: activityEndings, review: reviewPrompt)
+        walkEnd = WalkEndQuestion(session: session, endings: activityEndings, review: reviewPrompt)
         activityCapsule = MapActivityCapsule(
             recorder: hikeRecorder,
             walk: session,

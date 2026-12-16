@@ -37,6 +37,10 @@ final class WalkEndQuestion {
 
     private let session: TrailWalkSession
     private let endings: EventFeed<ActivityEnding>
+    /// Asked for the App Store's rating prompt after an End that finished
+    /// the trail, or `nil` for a launch that asks for none — see
+    /// ``AppReviewPrompt``.
+    private let review: AppReviewPrompt?
 
     /// Whether the question is up.
     var isAsking = false
@@ -61,9 +65,10 @@ final class WalkEndQuestion {
         let startedAt: Date
     }
 
-    init(session: TrailWalkSession, endings: EventFeed<ActivityEnding>) {
+    init(session: TrailWalkSession, endings: EventFeed<ActivityEnding>, review: AppReviewPrompt? = nil) {
         self.session = session
         self.endings = endings
+        self.review = review
     }
 
     /// What End does: asks first.
@@ -81,6 +86,11 @@ final class WalkEndQuestion {
 
     /// The hiker said yes: ends the walk, kept as a record when it covered
     /// enough.
+    ///
+    /// The one End that can finish a trail short of its last metres, and so
+    /// the one that asks for the rating prompt when it covered the trail —
+    /// see ``AppReviewPolicy``. *End Hike and Record* and *Record Instead*
+    /// end the walk too, but for a recording that is starting.
     func end() {
         guard askedWalk != nil, currentWalk == askedWalk else {
             // What it was about has ended without it.
@@ -93,7 +103,9 @@ final class WalkEndQuestion {
         // phase carries none of them. See `WalkHaptics.swift`.
         end.hapticMoment.play()
         switch end {
-        case let .kept(walk): endings.send(.walkKept(hikeID: walk.hikeID, walkID: walk.id))
+        case let .kept(walk):
+            endings.send(.walkKept(hikeID: walk.hikeID, walkID: walk.id))
+            review?.walkWasEndedAndSaved(walk)
         case .discarded: break
         case .refused: isRefused = true
         }

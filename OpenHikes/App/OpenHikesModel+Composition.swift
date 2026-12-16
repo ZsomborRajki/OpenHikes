@@ -883,4 +883,13 @@ extension OpenHikesModel {
         session.hasActiveRecording = { [weak recorder] in recorder?.isActive ?? false }
         return session
     }
+
+    /// The App Store's rating prompt for this launch, told of every walk the
+    /// session keeps, or `nil` for a launch under test — see
+    /// ``AppReviewPrompt``. Stop's name alert is handed the same one.
+    static func makeReviewPrompt(walks session: TrailWalkSession) -> AppReviewPrompt? {
+        let prompt = AppReviewPrompt.forThisLaunch()
+        session.walkWasKept = { [weak prompt] in prompt?.walkWasKept($0) }
+        return prompt
+    }
 }

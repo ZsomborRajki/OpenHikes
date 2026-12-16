@@ -120,6 +120,12 @@ final class TrailWalkSession {
     /// ``HikeRecorder/unclaimedSeed``. Assigned by ``OpenHikesModel``, which
     /// joins the two, as it has the recorder say when a draft is saved.
     @ObservationIgnored var walkDidStart: () -> Void = { /* nothing to tell */ }
+    /// Told when a walk ends as a row the store has kept, whatever ended it:
+    /// End, the trail's end, a recording taking over, an edit to its line or
+    /// abandonment. Assigned by ``OpenHikesModel``, which hands it to
+    /// ``AppReviewPrompt``: a walk that reached its trail's end is one of the
+    /// moments the rating prompt is asked for after.
+    @ObservationIgnored var walkWasKept: (HikeWalk) -> Void = { _ in /* nothing to tell */ }
     /// The reminder a paused walk can produce, when the app has one.
     ///
     /// The same instance the recorder holds, which is what makes "a recording
@@ -627,7 +633,6 @@ final class TrailWalkSession {
         }
         let lingers = row != nil && reason != .abandoned
         let final = lingers ? Self.payload(for: closing, at: endedAt, state: .finished) : nil
-        let endedID = closing.hikeID
         // Nobody is following anything any more, so a standing "Off the trail"
         // is a claim about a walk that is over. Here rather than in
         // `walkDidResumeOrEnd()`, which is about a *pause* ending — a pause
@@ -640,9 +645,10 @@ final class TrailWalkSession {
         clearState()
         // An ended walk is exactly what has to stop the next matched fix from
         // starting another one.
-        if reason != .abandoned { endedHikeIDs.insert(endedID) }
+        if reason != .abandoned { endedHikeIDs.insert(closing.hikeID) }
         if lingers { lastEndedWalk = row }
         tracker?.walkDidEnd(final: final)
+        if let row { walkWasKept(row) }
         return row.map { .kept($0) } ?? .discarded
     }
 

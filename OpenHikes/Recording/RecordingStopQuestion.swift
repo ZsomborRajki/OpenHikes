@@ -39,6 +39,10 @@ final class RecordingStopQuestion {
 
     private let recorder: HikeRecorder
     private let endings: EventFeed<ActivityEnding>
+    /// Asked for the App Store's rating prompt after a save from the name
+    /// alert, or `nil` for a launch that asks for none — see
+    /// ``AppReviewPrompt``.
+    private let review: AppReviewPrompt?
 
     /// Whether the name alert is up.
     var isAskingName = false
@@ -62,9 +66,10 @@ final class RecordingStopQuestion {
     /// the second, nor *Save* stop it under the first one's name.
     @ObservationIgnored private var askedSession: UUID?
 
-    init(recorder: HikeRecorder, endings: EventFeed<ActivityEnding>) {
+    init(recorder: HikeRecorder, endings: EventFeed<ActivityEnding>, review: AppReviewPrompt? = nil) {
         self.recorder = recorder
         self.endings = endings
+        self.review = review
     }
 
     /// What Stop does: asks for a name, asks before throwing away what the
@@ -111,12 +116,17 @@ final class RecordingStopQuestion {
     /// Saves the recording under the name the field holds — or under the one
     /// it was offered, when the field still says that or says nothing. See
     /// ``RecordingStopName``.
+    ///
+    /// A hike saved here has just been named, which is one of the moments
+    /// the rating prompt is asked for after — see ``AppReviewPrompt``. A
+    /// retried save is not: the hiker is past a failure, not a finish.
     func save() async {
         guard isStillAsked() else { return }
         let customName = RecordingStopName.typed(nameDraft, over: offeredTitle)
         do {
             let hike = try await recorder.stop(customName: customName, offeredTitle: offeredTitle)
             endings.send(.recordingSaved(hikeID: hike.id))
+            review?.ask(after: .recordingNamed)
         } catch {
             // The recording is still there, and its screen says why — see
             // ``RecordingCard``'s *Retry Save*.

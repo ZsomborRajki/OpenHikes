@@ -44,6 +44,45 @@ extension TrailWalkSessionTests {
         #expect(!question.isRefused)
     }
 
+    /// The rating prompt is wired as ``OpenHikesModel`` wires it. A walk one
+    /// step short of the end has covered the trail without reaching it, and
+    /// only *End and Save Hike* finishes it there: *End Hike and Record*
+    /// calls the session's End directly, for a recording that is starting.
+    @Test("End and Save Hike asks for a rating once the walk covered its trail, and the record button's End does not")
+    func endQuestionAsksForARatingAtTheTrailsEnd() throws {
+        let session = session()
+        var prompts = 0
+        let review = AppReviewPrompt {
+            prompts += 1
+            return true
+        }
+        session.walkWasKept = { review.walkWasKept($0) }
+        let question = WalkEndQuestion(session: session, endings: EventFeed(), review: review)
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+        let shortOfTheEnd = profile.coordinates.count - 2
+
+        walk(session, hike: hike, profile: profile, from: 0, through: 5)
+        question.ask()
+        question.end()
+        #expect(try walks(of: hike).count == 1)
+        #expect(prompts == 0, "a walk ended partway is no finish")
+
+        session.recordOffRoute(hikeID: hike.id)
+        walk(session, hike: hike, profile: profile, from: 0, through: shortOfTheEnd)
+        #expect(session.walkedHikeID == hike.id, "precondition: covered, but not at the end")
+        session.end()
+        #expect(try walks(of: hike).count == 2)
+        #expect(prompts == 0, "an End for a recording is no finish")
+
+        session.recordOffRoute(hikeID: hike.id)
+        walk(session, hike: hike, profile: profile, from: 0, through: shortOfTheEnd)
+        question.ask()
+        question.end()
+        #expect(try walks(of: hike).count == 3)
+        #expect(prompts == 1)
+    }
+
     /// Too short to keep is an end all the same, with nothing to open and
     /// nothing to apologise for.
     @Test("a walk too short to keep ends without a summary or a refusal")
