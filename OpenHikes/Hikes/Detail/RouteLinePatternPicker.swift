@@ -8,9 +8,8 @@
 //  colour.
 //
 //  A view of its own for the reason the other appearance pieces are: it reads
-//  the hike's tint and pattern, and a colour drag writes the first
-//  continuously. The border is handed in, because the screen around it reads
-//  that one anyway and knows the map it is drawn on.
+//  the hike's tint, border and pattern, and a colour drag writes the first two
+//  continuously.
 //  Keeping the reads here means a drag repaints five small swatches rather
 //  than the detail screen around them.
 //
@@ -21,8 +20,8 @@ import SwiftUI
 
 struct RouteLinePatternPicker: View {
     let hike: Hike
-    /// What the line is outlined in on the map.
-    let border: Color
+    /// Whether the map the line is on is drawn dark.
+    let onDarkMap: Bool
 
     private static let tileCornerRadius: CGFloat = 10
     /// Under the 6pt gap between swatches, so the five stay distinct targets
@@ -87,36 +86,41 @@ struct RouteLinePatternPicker: View {
         return Button {
             hike.routeLinePattern = pattern
         } label: {
-            RouteLinePatternSwatch(pattern: pattern, tint: hike.tintOpaque, border: border)
-                .frame(height: swatchHeight)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                // The selection border goes *above* `.glassSurface` in the
-                // modifier order, which puts it inside the glass — it is drawn
-                // as content, and the glass is drawn behind it. Ordered the
-                // other way it is a stroke over a `glassEffect` inside a
-                // `GlassEffectContainer`, and the container's own render pass
-                // takes it down to the weight of the hairline every unselected
-                // swatch already carries: the 2 pt tinted border was there and
-                // could not be told from no border at all.
-                .overlay {
-                    RoundedRectangle(cornerRadius: Self.tileCornerRadius)
-                        .strokeBorder(
-                            isSelected ? hike.tintOpaque : .clear,
-                            lineWidth: 2
-                        )
-                }
-                // Plain glass under every swatch, selected or not. Tinting the
-                // selected one filled it with the route's own colour — the
-                // exact colour the line inside it is drawn in — so the swatch
-                // that was meant to show the choice became a solid rectangle
-                // showing nothing, and the pattern was unreadable until some
-                // other swatch was picked. Selection is the border and the
-                // caption instead; both sit clear of the line.
-                .glassSurface(
-                    .regular.interactive(),
-                    in: .rect(cornerRadius: Self.tileCornerRadius)
-                )
+            RouteLinePatternSwatch(
+                pattern: pattern,
+                tint: hike.tintOpaque,
+                border: hike.routeBorder(onDarkMap: onDarkMap)
+            )
+            .frame(height: swatchHeight)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .routeSwatchGround(onDarkMap: onDarkMap, cornerRadius: Self.tileCornerRadius)
+            // The selection border goes *above* `.glassSurface` in the
+            // modifier order, which puts it inside the glass — it is drawn
+            // as content, and the glass is drawn behind it. Ordered the
+            // other way it is a stroke over a `glassEffect` inside a
+            // `GlassEffectContainer`, and the container's own render pass
+            // takes it down to the weight of the hairline every unselected
+            // swatch already carries: the 2 pt tinted border was there and
+            // could not be told from no border at all.
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.tileCornerRadius)
+                    .strokeBorder(
+                        isSelected ? hike.tintOpaque : .clear,
+                        lineWidth: 2
+                    )
+            }
+            // The same glass under every swatch, selected or not. Tinting the
+            // selected one filled it with the route's own colour — the
+            // exact colour the line inside it is drawn in — so the swatch
+            // that was meant to show the choice became a solid rectangle
+            // showing nothing, and the pattern was unreadable until some
+            // other swatch was picked. Selection is the border and the
+            // caption instead; both sit clear of the line.
+            .glassSurface(
+                .regular.interactive(),
+                in: .rect(cornerRadius: Self.tileCornerRadius)
+            )
         }
         .buttonStyle(.plain)
         // On the leaf the user actually taps: a container identifier would be
@@ -228,5 +232,21 @@ struct RouteLinePatternSwatch: View {
         guard !pattern.chevronsUseRouteTint else { return tint }
         return Color(white: RouteChevronShade.gray(forLuminance: tint.luminance))
             .opacity(RouteChevronShade.alpha)
+    }
+}
+
+extension View {
+    /// Stands a swatch on the ground the map draws its line over: the
+    /// OpenHikes map's land, in its light colours or its dark ones, which is
+    /// near enough to what any other map draws.
+    ///
+    /// The line wears the border that stands off the *map*, and the sheet
+    /// follows the phone. So on a light phone over OpenHikes Dark a white
+    /// line in its white border was drawn on light glass, at 1.2 to 1. On the
+    /// map's own ground a swatch is read as the line is.
+    func routeSwatchGround(onDarkMap isDark: Bool, cornerRadius: CGFloat) -> some View {
+        let palette = isDark ? VectorTilePalette.dark : .carto
+        return background(Color(cgColor: palette.color(VectorTileStyle.land, as: .fill)))
+            .clipShape(.rect(cornerRadius: cornerRadius))
     }
 }

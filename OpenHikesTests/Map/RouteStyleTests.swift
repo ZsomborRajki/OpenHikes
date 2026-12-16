@@ -210,6 +210,21 @@ struct RouteStyleTests {
         }
     }
 
+    /// What *Use Map Default* writes. A white picked over a dark map looks
+    /// like the map's own there, so only the stored value tells them apart.
+    @Test("a border given back to the map follows it again")
+    func borderGivenBackToTheMap() async throws {
+        let hike = Fixture.hike(in: try Fixture.modelContext()) { $0.routeBorderHex = "#FFFFFFFF" }
+        let style = RouteStyle()
+        style.follow(hike)
+        #expect(style.border != nil, "precondition")
+
+        hike.routeBorderHex = RouteBorder.noneHex
+        await settleDelegateHop(until: "the map's own border to reach the style") { style.border == nil }
+        #expect(hike.routeBorder(onDarkMap: false) == .black)
+        #expect(hike.routeBorder(onDarkMap: true) == .white)
+    }
+
     /// What *Route Style* previews the line in has to be what the map draws
     /// it in, whichever map that is.
     @Test("a hike is outlined in the border picked for it, and in the map's own until then")

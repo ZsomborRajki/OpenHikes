@@ -34,11 +34,9 @@ struct RouteStyleView: View {
     @Environment(OpenHikesModel.self) private var appModel
     @Environment(\.colorScheme) private var colorScheme
 
-    /// The border the line wears on the map above: the hiker's, or the one
-    /// that map decides.
-    private var border: Color {
-        hike.routeBorder(onDarkMap: appModel.mapChrome.isDark(onPhone: colorScheme))
-    }
+    /// Whether the map above is drawn dark, which decides the border of a
+    /// line nobody picked one for and the ground the swatches stand on.
+    private var isMapDark: Bool { appModel.mapChrome.isDark(onPhone: colorScheme) }
 
     var body: some View {
         ScrollView {
@@ -49,7 +47,7 @@ struct RouteStyleView: View {
                 }
                 PlaceCardList(title: String(localized: "Line")) {
                     widthRow
-                    RouteLinePatternPicker(hike: hike, border: border)
+                    RouteLinePatternPicker(hike: hike, onDarkMap: isMapDark)
                         .padding(.vertical, 10)
                 }
                 PlaceCardList(title: String(localized: "All Hikes")) {
@@ -79,13 +77,31 @@ struct RouteStyleView: View {
     /// picker, so "no border" is what it is for the colour too: the opacity
     /// taken to zero. Every hike starts on the map's own, opaque black or
     /// white — see ``RouteStyle/defaultBorder(onDarkMap:)``.
+    ///
+    /// The picker can only hand back a colour, and one that matches the map's
+    /// own looks the same in the well without following the map any more. So
+    /// the way back is a button of its own, under the picker in the same row,
+    /// for as long as there is a picked border to take off.
     private var borderRow: some View {
-        ColorPicker(selection: borderBinding, supportsOpacity: true) {
-            Label("Border", systemImage: "circle.dashed")
+        VStack(alignment: .leading, spacing: 0) {
+            ColorPicker(selection: borderBinding, supportsOpacity: true) {
+                Label("Border", systemImage: "circle.dashed")
+            }
+            .frame(minHeight: StatCardMetrics.rowMinimumHeight)
+            .accessibilityLabel("Route border")
+            .accessibilityIdentifier("route-border-picker")
+            if hike.pickedRouteBorder != nil {
+                Button {
+                    hike.routeBorderHex = RouteBorder.noneHex
+                } label: {
+                    Label("Use Map Default", systemImage: "arrow.uturn.backward")
+                        .frame(maxWidth: .infinity, minHeight: StatCardMetrics.rowMinimumHeight, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("route-border-default-button")
+            }
         }
-        .frame(minHeight: StatCardMetrics.rowMinimumHeight)
-        .accessibilityLabel("Route border")
-        .accessibilityIdentifier("route-border-picker")
     }
 
     private var widthRow: some View {
@@ -118,7 +134,7 @@ struct RouteStyleView: View {
 
     private var borderBinding: Binding<Color> {
         Binding(
-            get: { border },
+            get: { hike.routeBorder(onDarkMap: isMapDark) },
             set: { hike.routeBorderHex = RouteBorder.pickedHex($0.hexRGBA, over: hike.routeBorderHex) }
         )
     }
@@ -137,6 +153,8 @@ struct RouteStyleView: View {
 /// Its own view so the preview's reads of the hike's colour, border and width
 /// invalidate this row rather than ``HikeDetailView``.
 struct RouteStyleRow: View {
+    private static let swatchCornerRadius: CGFloat = 6
+
     let hike: Hike
 
     /// Optional, as ``HikeOfflineCountryTile`` reads it: the hike screen is
@@ -145,6 +163,7 @@ struct RouteStyleRow: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let isMapDark = (appModel?.mapChrome ?? .system).isDark(onPhone: colorScheme)
         NavigationLink(value: SheetRoute.routeStyle(hike)) {
             HStack(spacing: 12) {
                 Label("Route Style", systemImage: "paintbrush.pointed")
@@ -153,11 +172,10 @@ struct RouteStyleRow: View {
                 RouteLinePatternSwatch(
                     pattern: hike.routeLinePattern,
                     tint: hike.tintOpaque,
-                    border: hike.routeBorder(
-                        onDarkMap: (appModel?.mapChrome ?? .system).isDark(onPhone: colorScheme)
-                    )
+                    border: hike.routeBorder(onDarkMap: isMapDark)
                 )
-                .frame(width: 44, height: 16)
+                .frame(width: 44, height: 24)
+                .routeSwatchGround(onDarkMap: isMapDark, cornerRadius: Self.swatchCornerRadius)
                 .accessibilityHidden(true)
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
