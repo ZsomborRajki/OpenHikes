@@ -28,9 +28,8 @@ extension MapSheet {
             placesAroundDestination(of: hike, search: presentation.placesAroundSearch(for: route))
         case let .placesNearby(hike):
             placesNearbyDestination(of: hike, session: presentation.placesNearby(for: route))
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .hike, .pendingPhotos,
-            .offlineCountries, .pendingSubmission, .photo, .recording, .routeEdit, .routeStyle, .totals,
-            .trailDraft, .walk:
+        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .pendingPhotos, .offlineCountries,
+            .pendingSubmission, .recording, .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
             EmptyView()
         }
     }
@@ -50,9 +49,10 @@ extension MapSheet {
             around: placePins.around,
             mapController: mapController,
             placePins: placePins,
+            photoPins: photoPins,
             search: search,
             onShowMap: presentation.makeRoomForTheMap,
-            onOpenPhoto: { photo in presentation.path.append(.photo(hike, photo.id)) },
+            onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
             onAddPlace: { spot in
                 presentation.makeRoomForTheMap()
                 // The path last: the press arrives from the map, not as a
@@ -72,13 +72,14 @@ extension MapSheet {
             around: placePins.around,
             mapController: mapController,
             placePins: placePins,
+            photoPins: photoPins,
             session: session,
             line: { [recorder = hikeRecorder] in recorder.trace.recordedCoordinates },
             position: { [recorder = hikeRecorder] in
                 PhotoTrailAnchor.recordingCoordinate(recorder.lastAcceptedPoint)
             },
             onShowMap: presentation.makeRoomForTheMap,
-            onOpenPhoto: { photo in presentation.path.append(.photo(hike, photo.id)) },
+            onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
             onAddPlace: { spot in
                 presentation.makeRoomForTheMap()
                 // The path last: the press arrives from the map, not as a
@@ -104,7 +105,7 @@ extension MapSheet {
             photoPins: photoPins,
             placePins: placePins,
             onShowOnMap: presentation.makeRoomForTheMap,
-            onOpenPhoto: { photo in presentation.path.append(.photo(hike, photo.id)) },
+            onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
             onOpenPlace: { placeID in openPlace(placeID, of: hike) }
         )
         .showing(line, of: hike, in: appModel)

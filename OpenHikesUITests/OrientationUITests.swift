@@ -174,23 +174,19 @@ nonisolated final class OrientationUITests: XCTestCase {
         openHikeDetail(in: app)
         XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
         photoTile(at: 1, of: 3, in: app).tap()
-        let next = app.buttons["Next photo"]
-        XCTAssertTrue(next.waitForExistence(timeout: UITestTimeout.navigation))
-        next.tap()
-        XCTAssertTrue(app.navigationBars["2 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
+        XCTAssertTrue(app.navigationBars["1 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
+        swipeToPhoto(2, of: 3, in: app)
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
             XCUIDevice.shared.orientation = orientation
             XCTAssertTrue(orientation == .portrait ? waitForPortrait(app) : waitForLandscape(app))
             XCTAssertTrue(app.navigationBars["2 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
         }
         // The restored scroll position must also drive subsequent paging.
-        next.tap()
-        XCTAssertTrue(app.navigationBars["3 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
+        swipeToPhoto(3, of: 3, in: app)
     }
 
-    /// A photograph opened in landscape takes the window, as it takes the
-    /// whole sheet in portrait — and the panel goes back to being a panel when
-    /// the photograph is closed.
+    /// A photograph turned to landscape takes the window, and the hike is in
+    /// the panel beside the map when the photograph is closed.
     @MainActor
     func testLandscapePhotoViewerFillsTheWindow() {
         addTeardownBlock {
@@ -208,15 +204,17 @@ nonisolated final class OrientationUITests: XCTestCase {
 
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(waitForLandscape(app))
-        let panel = element("map-side-panel", in: app)
+        let gallery = photoGallery(in: app)
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.navigation) {
-                panel.frame.width > app.frame.width * Self.minimumFilledWindowShare
+                gallery.frame.width > app.frame.width * Self.minimumFilledWindowShare
+                    && gallery.frame.height > app.frame.height * Self.minimumFilledWindowShare
             },
             "the photograph should take the window, not the panel's column"
         )
 
-        app.navigationBars["1 of 3"].buttons.element(boundBy: 0).tap()
+        closePhotoGallery(in: app)
+        let panel = element("map-side-panel", in: app)
         XCTAssertTrue(
             app.navigationBars[UITestFixture.importedHikeTitle]
                 .waitForExistence(timeout: UITestTimeout.navigation)
@@ -225,7 +223,7 @@ nonisolated final class OrientationUITests: XCTestCase {
             waitUntil(timeout: UITestTimeout.navigation) {
                 panel.frame.width < app.frame.width * Self.maximumSheetWidthShare
             },
-            "closing the photograph should give the map its half back"
+            "with the map in view beside the panel"
         )
     }
 

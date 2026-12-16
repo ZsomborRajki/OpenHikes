@@ -2,34 +2,18 @@
 //  HikePhotoViewer.swift
 //  OpenHikes
 //
-//  One photo, as large as the sheet will allow, with a way to the next and the
+//  The hiker's own photographs, full screen, with a way to the next and the
 //  previous one.
 //
-//  Pushed onto the sheet's own navigation stack rather than presented as a
-//  full-screen cover. A cover over a detented sheet tears the sheet down when
-//  it dismisses — the same iOS behaviour `OpenHikesView` already works around
-//  for the GPX importer — and pushing keeps the back gesture, the toolbar and
-//  the sheet's glass instead of fighting them. The push raises the detent to
-//  `.large`, so "as large as the sheet will allow" is the whole screen. In
-//  landscape there is no sheet: the side panel the stack lives in widens to
-//  the whole window instead — see ``MapSidePanel``.
+//  Opened over everything by ``PhotoGallery``, out of the tile or the map pin
+//  that was touched, and put away back into it. The pages are
+//  ``HikePhotoPager``, which the share form's gallery pages through as well,
+//  and the bars around them are ``PhotoGalleryScreen``'s.
 //
-//  The pages are ``HikePhotoPager``, which the share form's gallery pages
-//  through as well.
-//
-//  *Show on map* keeps the gallery open. It frames the photograph's spot,
-//  opens its pin and drops the sheet to the middle detent — in landscape, the
-//  panel back to its column — so the picture and the place it was taken are
-//  on screen together. From there a swipe moves the open callout to the next
-//  photograph's pin, or closes it for one with no place on the trail, without
-//  zooming: the hiker paging through the walk chose the zoom they are reading
-//  it at, so a pin out of view is slid into it rather than framed. A tap on
-//  the photograph, or a drag, gives it the whole screen again.
-//
-//  All of which needs the pins on the map while the gallery is up, so this
-//  screen claims the hike's pins for itself rather than leaving them to the
-//  hike screen underneath, whose claim goes when this one is pushed over it —
-//  see ``HikePhotoPinClaim``.
+//  *Show on map* puts the gallery away. It frames the photograph's spot, opens
+//  its pin and drops the sheet to the middle detent, over the screen the
+//  photograph was opened from — whose pins are on the map already, and whose
+//  callout is the way back in.
 //
 //  A page that cannot be drawn says so, and says which thing happened. The
 //  store answers "not decoded yet" and "there is no file" with the same `nil`,
@@ -54,29 +38,24 @@
 //
 
 import CoreLocation
-import MapKit
 import OpenHikesData
 import SwiftUI
 
 struct HikePhotoViewer: View {
     let hike: Hike
-    /// The photo the gallery strip was tapped on. Only the initial position —
-    /// paging afterwards is remembered by the navigation session.
+    /// The photo the gallery strip was tapped on. Only the initial position.
     let startID: UUID
     var highlight: RouteHighlight
     var mapController: MapController
-    /// The sheet this screen is pushed into: lowered by *Show on map* to bring
-    /// the map in under the gallery, raised again by a tap on the photograph,
-    /// and asked whether the map is in view before a page moves its pin.
-    /// `nil` in a preview or a test that has no sheet around it.
+    /// The sheet under the gallery, lowered by *Show on map* to bring the map
+    /// into view. `nil` in a preview or a test that has no sheet under it.
     var presentation: SheetPresentation?
-    /// The pins on the map: drawn while this screen is up, and the one for the
-    /// photograph on screen opened by *Show on map*. `nil` in a preview or a
-    /// test that has no map behind it.
+    /// The pins on the map, the photograph's own opened by *Show on map*.
+    /// `nil` in a preview or a test that has no map behind it.
     var photoPins: PhotoMapPinController?
     var store: HikePhotoStore = .shared
 
-    var selection = PhotoViewerSelection()
+    @Environment(\.photoGallery) private var gallery
 
     @State private var currentID: UUID?
     @State private var didRestoreStart = false
@@ -119,65 +98,44 @@ struct HikePhotoViewer: View {
     var body: some View {
         let photos = ordering.photos(of: hike)
         let currentIndex = ordering.index(of: currentID)
-        // A coarse flag that moves when the map is brought in or covered
-        // again, which is exactly when the photograph's tap changes meaning.
-        let coversMap = presentation?.isShowingFullHeightScreen ?? true
-        // The black surface and the bar that has to be told about it are
-        // ``photoGalleryChrome()``, which the community gallery wears too.
-        return Group {
-            if photos.isEmpty {
-                emptyState
-            } else {
-                pages(photos, coversMap: coversMap)
-            }
+        let current = currentIndex.map { photos[$0] }
+        return PhotoGalleryScreen(
+            title: title(photos, currentIndex: currentIndex),
+            caption: current.map { PhotoGalleryCaption.photo($0, of: hike.displayTitle) },
+            identifier: "photo-viewer"
+        ) {
+            pages(photos)
+        } actions: {
+            toolbarContent(current, position: currentIndex.map { $0 + 1 })
         }
-        .photoGalleryChrome()
-        // The hike's pins, for as long as the gallery is up — the hike screen
-        // that drew them is pushed under this one and has handed its claim
-        // back. A tap on one pages here rather than pushing a second gallery.
-        .background {
-            HikePhotoPinClaim(hike: hike, controller: photoPins) { showFromPin($0) }
-        }
-        .overlay { bottomBar(photos, currentIndex: currentIndex) }
-        .navigationTitle(title(photos, currentIndex: currentIndex))
-        .toolbar {
-            toolbarContent(
-                currentIndex.map { photos[$0] },
-                position: currentIndex.map { $0 + 1 }
-            )
-        }
-        .accessibilityIdentifier("photo-viewer")
         .onAppear {
             // Assigning the scroll position before the scroll view exists is
             // ignored, so the opening photo is set on the first appearance and
-            // never again — a re-entry after a delete keeps whatever the user
+            // never again: a re-entry after a delete keeps whatever the hiker
             // was last looking at.
             guard !didRestoreStart else { return }
             didRestoreStart = true
-            let restoredID = selection.currentID ?? startID
-            currentID = photos.contains { $0.id == restoredID }
-                ? restoredID
-                : photos.first?.id
+            currentID = ordering.index(of: startID) == nil ? photos.first?.id : startID
         }
         .onChange(of: currentID) { _, id in
             // A scroll view may report nil while its host is being removed.
-            // Only an actual page replaces the remembered selection.
             guard let id else { return }
-            selection.currentID = id
-            followOnMap(id)
+            gallery?.turn(to: .hike(id))
+        }
+        .onChange(of: gallery?.step) { _, request in
+            guard let request else { return }
+            step(by: request.offset)
         }
         // A viewer with nothing left to view is a dead end; deleting the last
-        // photo returns to the hike. Through the modifier rather than an
-        // `.onChange` closing over `dismiss`, because the environment's
-        // dismiss action would then be an input of this body — see
-        // ``DismissButton``. It cost seven passes of this screen, each one
-        // re-sorting the gallery, for a single backgrounding.
-        .dismiss(when: photos.isEmpty)
+        // photo returns to the hike.
+        .onChange(of: photos.isEmpty) { _, isEmpty in
+            if isEmpty { gallery?.close(.withItsPhotograph) }
+        }
         .confirmationDialog(
             "Delete this photograph?",
             isPresented: $showDeleteConfirmation,
             titleVisibility: .visible,
-            presenting: currentIndex.map { photos[$0] }
+            presenting: current
         ) { photo in
             Button("Delete Photo", role: .destructive) { delete(photo) }
             Button("Cancel", role: .cancel) { /* intentionally empty */ }
@@ -194,94 +152,17 @@ struct HikePhotoViewer: View {
 
     // MARK: - Pages
 
-    /// The pages, and what a tap on one does: nothing while the gallery has
-    /// the whole screen, and gives it back once the map has been brought in.
-    private func pages(_ photos: [HikePhoto], coversMap: Bool) -> some View {
+    private func pages(_ photos: [HikePhoto]) -> some View {
         HikePhotoPager(
             photos: photos,
             currentID: $currentID,
             store: store,
             onFileFound: { id, found in noteFile(for: id, found: found) },
-            onRemove: { delete($0) },
-            onTapPhoto: coversMap ? nil : { presentation?.coverMapWithFullHeightScreen() }
-        )
-    }
-
-    private var emptyState: some View {
-        ContentUnavailableView(
-            "No Photos",
-            systemImage: "photo.on.rectangle.angled",
-            description: Text("Photos you take on this hike appear here.")
+            onRemove: { delete($0) }
         )
     }
 
     // MARK: - Controls
-
-    /// What stands over the photograph: who took it, and the way to the next
-    /// one — the credit above the pill upright, and at the leading edge on a
-    /// screen turned on its side, where the black a photograph leaves is. See
-    /// ``PhotoGalleryControls``.
-    ///
-    /// The credit's visibility is its own: the pill goes transparent on a
-    /// gallery of one, and a credit is exactly as due on a single photograph
-    /// as on the fortieth.
-    private func bottomBar(_ photos: [HikePhoto], currentIndex: Int?) -> some View {
-        PhotoGalleryControls { placement in
-            credit(currentIndex.map { photos[$0] }, placement: placement)
-        } steps: {
-            stepControls(photos, currentIndex: currentIndex)
-        }
-    }
-
-    /// Previous and next, merged into one pill.
-    ///
-    /// Disabled rather than hidden at the two ends: a control that disappears
-    /// moves the one beside it, and at the end of a gallery that would shift
-    /// the button the user is about to press.
-    private func stepControls(_ photos: [HikePhoto], currentIndex: Int?) -> some View {
-        PhotoStepControls(
-            previousIdentifier: "previous-photo-button",
-            nextIdentifier: "next-photo-button",
-            // This gallery's own question about its own list: it is handed the
-            // photographs and the index from above rather than holding them.
-            hasDestination: { destination(from: currentIndex, by: $0, in: photos) != nil },
-            step: { step(by: $0) }
-        )
-        .photoStepVisibility(count: photos.count)
-    }
-
-    /// Who took the photograph on screen, when that is somebody other than
-    /// the hiker looking at it and other than whoever published the walk.
-    ///
-    /// Drawn from ``HikePhoto/importedAuthorName``, which is set on exactly
-    /// one kind of row: a copy of a photograph another hiker *contributed* to
-    /// a shared trail, taken when this hiker saved that trail — see
-    /// ``CommunityImport``. Everything else draws nothing, which is almost
-    /// every photograph in almost every library.
-    ///
-    /// It is the same credit the community gallery puts under the same
-    /// picture, and the reason it has to survive the import is that the import
-    /// is the point at which the picture stops sitting under the name of the
-    /// person who took it. A hike's own *Shared by* row names whoever
-    /// published the route, which for these is the wrong person.
-    ///
-    /// A copy of a Wikimedia Commons photograph is owed more than a name — its
-    /// licence, and links to it and to the photograph's page — so it gets the
-    /// capsule the curated route's own gallery drew it with. See
-    /// ``PhotoLicenseCredit``.
-    @ViewBuilder
-    private func credit(_ photo: HikePhoto?, placement: PhotoCreditPlacement) -> some View {
-        if let photo, let license = photo.license {
-            PhotoLicenseCredit(author: photo.importedAuthorName, license: license, placement: placement)
-        } else if let name = photo?.importedAuthorName, !name.isEmpty {
-            Text("Photo by \(name)")
-                .photoCreditSurface(placement)
-                // The backdrop is black whatever the device is set to, the
-                // same reason the navigation bar above is told this.
-                .environment(\.colorScheme, .dark)
-                .accessibilityIdentifier("photo-credit")
-        }
-    }
 
     @ToolbarContentBuilder
     private func toolbarContent(
@@ -290,17 +171,12 @@ struct HikePhotoViewer: View {
     ) -> some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if let current, let coordinate = current.coordinate {
-                ShowPhotoSpotButton(
-                    coordinate: coordinate,
-                    mapController: mapController,
-                    identifier: "photo-show-on-map-button",
-                    leavesTheGallery: false,
-                    beforeFraming: { highlight.move(to: coordinate) },
-                    thenSelecting: {
-                        photoPins?.select(current.id)
-                        presentation?.revealMapUnderFullHeightScreen()
-                    }
-                )
+                ShowPhotoSpotButton(identifier: "photo-show-on-map-button") {
+                    highlight.move(to: coordinate)
+                    mapController.showPhotoSpot(coordinate)
+                    photoPins?.select(current.id)
+                    presentation?.makeRoomForTheMap()
+                }
             }
         }
         // Beside *show me where this was* rather than beyond the spacer below,
@@ -365,36 +241,6 @@ struct HikePhotoViewer: View {
             in: photos
         ) else { return }
         withAnimation { currentID = photos[target].id }
-    }
-
-    /// Moves the map's open pin and the route's dot to the page now on
-    /// screen, while the map is in view to show them.
-    ///
-    /// The zoom stays where it is. *Show on map* is the button that frames a
-    /// spot; a swipe is the hiker reading on through the walk at the zoom
-    /// they chose, so a pin under the sheet or past the edge of the map is
-    /// slid into view rather than framed — see
-    /// ``PhotoMapPinController/select(_:slidingIntoView:)``.
-    /// A photograph with no place on the trail closes the callout, which would
-    /// otherwise be previewing a picture that is no longer the one on screen.
-    private func followOnMap(_ id: UUID) {
-        guard let presentation, !presentation.isShowingFullHeightScreen,
-              let photo = hike.photos.first(where: { $0.id == id }) else { return }
-        let place = photo.coordinate.flatMap { CLLocationCoordinate2DIsValid($0) ? $0 : nil }
-        highlight.move(to: place)
-        if place != nil {
-            photoPins?.select(id, slidingIntoView: true)
-        } else {
-            photoPins?.deselect()
-        }
-    }
-
-    /// A pin tapped on the map beside the gallery: its photograph, on the
-    /// whole screen. The pin's photo is the first of its spot — see
-    /// ``PhotoMapPin/photo``.
-    private func showFromPin(_ photo: HikePhoto) {
-        withAnimation { currentID = photo.id }
-        presentation?.coverMapWithFullHeightScreen()
     }
 
     /// Remembers what a page's load found out about its file.

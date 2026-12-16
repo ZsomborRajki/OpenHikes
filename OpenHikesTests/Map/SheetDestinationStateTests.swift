@@ -14,27 +14,20 @@ struct SheetDestinationStateTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let presentation = SheetPresentation()
-        let photoRoute = SheetRoute.photo(hike, UUID())
-        presentation.path = [.hike(hike), photoRoute]
+        presentation.path = [.hike(hike), .placesAround(hike)]
         let interaction = presentation.hikeInteraction(for: hike)
-        let selection = presentation.photoSelection(for: photoRoute)
         interaction.segment = .history
         interaction.titleDraft = "Unfinished rename"
         interaction.isEditingTitle = true
-        let currentPhoto = UUID()
-        selection.currentID = currentPhoto
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
             #expect(presentation.hikeInteraction(for: hike) === interaction)
             #expect(presentation.hikeInteraction(for: hike).segment == .history)
             #expect(presentation.hikeInteraction(for: hike).titleDraft == "Unfinished rename")
-            #expect(presentation.photoSelection(for: photoRoute).currentID == currentPhoto)
         }
 
         presentation.path.removeLast()
-        presentation.path.append(photoRoute)
-        #expect(presentation.photoSelection(for: photoRoute).currentID == nil)
         #expect(presentation.hikeInteraction(for: hike) === interaction)
         presentation.path = []
         presentation.path = [.hike(hike)]
@@ -238,7 +231,7 @@ struct SheetDestinationStateTests {
     /// the chart's marker back at the trailhead. So the visit lives here until
     /// its route is popped — and its downloads go then, and not before,
     /// whether or not its screen is on top to see itself go.
-    @Test("a shared hike's preview outlives rotation and its gallery, and its downloads go with its route")
+    @Test("a shared hike's preview outlives rotation and a screen over it, and its downloads go with its route")
     func communityPreviewFollowsTheNavigationLifetime() async throws {
         let listing = CommunityListing.stub()
         let route = SheetRoute.communityHike(listing)
@@ -268,11 +261,11 @@ struct SheetDestinationStateTests {
             #expect(!visit.hasEnded && FileManager.default.fileExists(atPath: photo.path))
         }
 
-        presentation.path.append(.communityPhoto(listing, [], 0))
-        #expect(presentation.communityPreview(of: listing) === visit, "its gallery over it keeps it")
+        presentation.path.append(.recording)
+        #expect(presentation.communityPreview(of: listing) === visit, "a screen over it keeps it")
         #expect(!visit.hasEnded)
 
-        // Taken off the stack from under its gallery, by a tap on one of the
+        // Taken off the stack from under that screen, by a tap on one of the
         // hiker's own hikes, while a retry is still reading the photograph.
         let gate = AsyncGate()
         visit.importTask = Task { await gate.wait() }

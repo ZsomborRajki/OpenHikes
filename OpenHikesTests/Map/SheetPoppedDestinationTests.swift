@@ -35,9 +35,6 @@ struct SheetPoppedDestinationTests {
         // first segment and an unread line.
         expectKept(pushing: [.hike(hike)]) { $0.hikeInteraction(for: hike) }
 
-        let photo = SheetRoute.photo(hike, UUID())
-        expectKept(pushing: [.hike(hike), photo], poppingTo: [.hike(hike)]) { $0.photoSelection(for: photo) }
-
         let adder = SheetRoute.newPlace(hike, HikePlaceSpot(CLLocationCoordinate2D(latitude: 47.6, longitude: 12.9)))
         expectKept(pushing: [.hike(hike), adder], poppingTo: [.hike(hike)]) { $0.placeAdder(for: adder) }
 
@@ -67,11 +64,6 @@ struct SheetPoppedDestinationTests {
     func theSharedScreensKeepWhatTheyHadOnTheWayOut() {
         let listing = CommunityListing.stub()
         expectKept(pushing: [.communityHike(listing)]) { $0.communityPreview(of: listing) }
-
-        let gallery = SheetRoute.communityPhoto(listing, [], 0)
-        expectKept(pushing: [.communityHike(listing), gallery], poppingTo: [.communityHike(listing)]) { presentation in
-            presentation.communityPhotoSelection(for: gallery)
-        }
 
         let submission = CommunityPendingSubmission.stub()
         expectKept(pushing: [.pendingSubmission(submission)]) { $0.review(of: submission) }

@@ -318,6 +318,17 @@
 # photographs it offers and the trail's drawing; those are
 # `WalkShareDrawing.swift` now, and measured.
 #
+# Two arrived on 2026-12-15, when a photograph's gallery left the sheet for a
+# window of its own: the gallery's screen (`PhotoGalleryScreen`: its bar, its
+# foot and the modifiers its callers wear) and the sheet's ways into it
+# (`MapSheet+PhotoGallery`), all body code. What they show stays measured:
+# which gallery is up and how it ends is `PhotoGallery`'s
+# (`PhotoGalleryTests`), the window and the flight are
+# `PhotoGalleryStageController`'s and `PhotoGalleryFlight`'s
+# (`PhotoGalleryStageTests`, `PhotoGalleryFlightTests`), the zoom is
+# `PhotoZoomPage`'s (`PhotoZoomPageTests`) and the words at the foot are
+# `PhotoGalleryCaption`'s (`PhotoGalleryCaptionTests`).
+#
 # The UI suites still exist and still run locally:
 #
 #   Scripts/run-ui-tests.sh --all
@@ -395,6 +406,7 @@ OpenHikes/Map/Search/PlaceSearchRow.swift
 OpenHikes/Photos/HikePhotoSection.swift
 OpenHikes/Photos/HikePhotoViewer.swift
 OpenHikes/Photos/PhotoDiscoverySheet.swift
+OpenHikes/Photos/Gallery/PhotoGalleryScreen.swift
 OpenHikes/Photos/PhotoGalleryChrome.swift
 OpenHikes/Photos/PhotoLicenseCredit.swift
 OpenHikes/Photos/PhotoStepButton.swift
@@ -419,6 +431,7 @@ OpenHikes/Hikes/Places/HikePlaceAroundCard.swift
 OpenHikes/Hikes/Places/TrailPlaceCardParts.swift
 OpenHikes/Hikes/Places/Wikidata/WikidataPlaceSection.swift
 OpenHikes/Recording/RecordingPlaceSheet.swift
+OpenHikes/Map/MapSheet+PhotoGallery.swift
 OpenHikes/Map/MapSheet+Places.swift
 OpenHikes/Community/Publishing/CommunityFinishSendingSection.swift
 OpenHikes/Tips/CommunityTabTipView.swift

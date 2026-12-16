@@ -44,6 +44,13 @@ extension TrailMakerUITests {
             element("photo-license-credit", in: app).exists,
             "and credit who took it, as every Commons photograph is"
         )
+        element("trail-place-photo", in: app).tap()
+        XCTAssertTrue(
+            photoGallery(in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "a tap on it should open it full screen, over the card"
+        )
+        closePhotoGallery(in: app)
+        XCTAssertTrue(element("trail-place-photo", in: app).exists, "and Back come back to the card")
         XCTAssertFalse(
             element("trail-place-remove", in: app).exists,
             "a photograph is taken off the map by its chip, not from its card"

@@ -81,6 +81,7 @@ private struct OffTrailQuestionAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .photoGalleryGivesWay(while: session.offTrailQuestion != nil)
             .alert(
                 "Off the trail",
                 isPresented: modals.binding(isAsked(inSecond: false), for: presenter),

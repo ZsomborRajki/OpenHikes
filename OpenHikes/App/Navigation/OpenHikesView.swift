@@ -68,10 +68,10 @@ struct OpenHikesView: View {
     ///
     /// A reference type rather than two pieces of `@State`, because `@State`
     /// invalidates the view that declares it whether or not its body reads it —
-    /// which is what made opening a photo from a hike's gallery re-render this
+    /// which is what made opening a photo re-render this
     /// view, the sheet and the hikes list. Only the coarse flags on it are read
     /// below; see ``SheetPresentation``.
-    @State var sheet = SheetPresentation()
+    @State var sheet = SheetPresentation(photoGallery: .live())
     /// Where a tap on the drawn route goes. Owned here for the reason
     /// ``photoPins`` is: the line is drawn by MapKit and the screen it opens
     /// is a push into the stack this view owns. See ``DrawnRouteTap``.
@@ -125,14 +125,6 @@ struct OpenHikesView: View {
     /// every scene transition, and the measurement that says so is in that
     /// file.
     private var usesSidePanel: Bool { sheet.layout == .sidePanel }
-
-    /// Whether the side panel has widened over the whole map, for a photo
-    /// viewer — see ``MapSidePanel``. The map's own overlays stand down then,
-    /// or they would sit on the photograph.
-    ///
-    /// `usesSidePanel` first, so a portrait body never reads the viewer flag
-    /// and is not re-run by a photograph being opened inside the sheet.
-    private var panelCoversMap: Bool { usesSidePanel && sheet.isShowingFullHeightScreen }
 
     /// The selected tile provider, persisted by *Map Modes*.
     ///
@@ -246,11 +238,11 @@ struct OpenHikesView: View {
         ZStack(alignment: .topLeading) {
             mapSurface
             if usesSidePanel {
-                MapSidePanel(fillsWindow: panelCoversMap, fit: sheet.panelFit) { mapSheet() }
+                MapSidePanel(fit: sheet.panelFit) { mapSheet() }
             }
         }
             .overlay(alignment: .topLeading) {
-                if appModel.weatherManager.state != .idle, !panelCoversMap {
+                if appModel.weatherManager.state != .idle {
                     WeatherBadge(
                         state: appModel.weatherManager.state,
                         chrome: activeBase.chrome
@@ -277,13 +269,11 @@ struct OpenHikesView: View {
             }
             // Handed the session and never reading it — see ``WalkStartedPill``.
             .overlay {
-                if !panelCoversMap {
-                    WalkStartedPill(
-                        session: appModel.walkSession,
-                        usesSidePanel: usesSidePanel,
-                        chrome: activeBase.chrome
-                    ) { openHike(id: $0) }
-                }
+                WalkStartedPill(
+                    session: appModel.walkSession,
+                    usesSidePanel: usesSidePanel,
+                    chrome: activeBase.chrome
+                ) { openHike(id: $0) }
             }
             // Draws nothing. It is where the vertical size class is read —
             // out of this body, deliberately and at a measured cost if it
@@ -332,8 +322,7 @@ struct OpenHikesView: View {
             weatherFocus: appModel.weatherFocus,
             // Keeps the credit line and the camera pill beside the landscape
             // panel instead of behind it.
-            sidePanelInset: usesSidePanel ? MapSidePanelLayout.mapInset : 0,
-            isCoveredByPanel: panelCoversMap
+            sidePanelInset: usesSidePanel ? MapSidePanelLayout.mapInset : 0
         )
             .equatable()
             .accessibilityIdentifier("trail-map")
@@ -344,6 +333,7 @@ struct OpenHikesView: View {
             .onAppear {
                 restoreLastSelectedHike()
                 claimMapTaps(mapModes: mapControls.mapModes)
+                photoPins.gallerySources = sheet.photoGallery.sources
                 if AppLaunchEnvironment.usesLiveLocation {
                     appModel.locationManager.start()
                 }
@@ -610,6 +600,10 @@ extension OpenHikesView {
                 )
             )
             .trailDraftPhotoCopyAlert(appModel.trailMaker.photos.photoCopy)
+            // Outside everything presented from here, so the questions above
+            // can put an open photograph away — see
+            // ``SwiftUICore/View/photoGalleryGivesWay(while:)``.
+            .environment(\.photoGallery, sheet.photoGallery)
     }
 }
 
@@ -704,6 +698,9 @@ private extension OpenHikesView {
     /// a widget tap. A file URL is never a widget link, so the split is on
     /// that rather than on a scheme this app doesn't own.
     private func openInboundURL(_ url: URL) {
+        // Either one is a screen to look at, or a question about a file, and
+        // an open photograph lies over both.
+        sheet.photoGallery.close(.givingWay)
         if url.isFileURL {
             openImportedFile(url)
         } else {
@@ -1018,8 +1015,7 @@ private extension OpenHikesView {
     /// graph's tracker is — see
     /// ``PhotoTrailAnchor/placeCoordinate(profile:live:scrubbed:)``. The
     /// sheet goes to its middle detent, because that is the height the map
-    /// frames the pin above — see
-    /// ``SheetPresentation/restAtMiddleWhenFullHeightScreenPops()``. The map
+    /// frames the pin above — see ``SheetPresentation/makeRoomForTheMap()``. The map
     /// moves itself onto the spot when the form's pin appears — see
     /// `MapPlacePlacement.swift`.
     func openPlaceAdder() {

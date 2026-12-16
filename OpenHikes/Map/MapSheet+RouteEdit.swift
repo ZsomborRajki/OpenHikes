@@ -23,9 +23,8 @@ extension MapSheet {
             RouteStyleView(hike: hike)
         case let .routeEdit(hike):
             routeEditDestination(of: hike, route: route)
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .hike, .newPlace,
-            .offlineCountries, .pendingPhotos, .pendingSubmission, .photo, .place, .placesAround, .placesNearby,
-            .recording, .totals, .trailDraft, .walk:
+        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .newPlace, .offlineCountries, .pendingPhotos,
+            .pendingSubmission, .place, .placesAround, .placesNearby, .recording, .totals, .trailDraft, .walk:
             EmptyView()
         }
     }

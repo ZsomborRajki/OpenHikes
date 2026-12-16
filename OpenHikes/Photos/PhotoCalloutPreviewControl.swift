@@ -31,6 +31,10 @@ class PhotoCalloutPreviewControl: UIControl {
     /// a subclass that held its own would be laying the box out a second time.
     let imageView = UIImageView()
 
+    /// What lets the full-screen gallery fly out of the callout and back into
+    /// it — see ``PhotoGallerySource``.
+    let galleryAnchor = PhotoGalleryAnchorView()
+
     /// - Parameter accessibilityIdentifier: The name a UI test asks for this
     ///   preview by. Per subclass rather than shared: the hiker's own pictures
     ///   and a stranger's are two different things to find on one map, and the
@@ -55,6 +59,15 @@ class PhotoCalloutPreviewControl: UIControl {
         // Nothing by default. See above.
     }
 
+    /// Draws `image`, and says which photograph it is to the gallery a tap
+    /// opens.
+    func showPicture(_ image: UIImage, of source: PhotoGallerySource) {
+        imageView.contentMode = .scaleAspectFill
+        imageView.image = image
+        galleryAnchor.source = source
+        galleryAnchor.image = image
+    }
+
     /// A glyph rather than a spinner, for the reason the gallery strip's tiles
     /// use one: a thumbnail already on disk arrives within a frame or two, and
     /// a spinner that appears and vanishes reads as a glitch.
@@ -63,6 +76,7 @@ class PhotoCalloutPreviewControl: UIControl {
     /// here at all", exactly as the strip's tiles do — so the symbol is the
     /// caller's to choose and never this method's.
     func showPlaceholder(_ symbolName: String) {
+        galleryAnchor.image = nil
         imageView.contentMode = .center
         imageView.tintColor = .tertiaryLabel
         imageView.image = UIImage(
@@ -85,6 +99,13 @@ class PhotoCalloutPreviewControl: UIControl {
         // The control answers the touch, not the picture inside it.
         imageView.isUserInteractionEnabled = false
         addSubview(imageView)
+
+        galleryAnchor.frame = bounds
+        galleryAnchor.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        galleryAnchor.cornerRadius = PhotoCalloutMetrics.cornerRadius
+        galleryAnchor.isOnMap = true
+        galleryAnchor.onEmptied = { [weak self] in self?.imageView.alpha = $0 ? 0 : 1 }
+        insertSubview(galleryAnchor, belowSubview: imageView)
 
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: PhotoCalloutMetrics.previewWidth),

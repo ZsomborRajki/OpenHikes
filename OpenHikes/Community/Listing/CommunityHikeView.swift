@@ -184,12 +184,11 @@ struct CommunityHikeView: View {
     /// screen that is now showing hidden content.
     let onBlock: () -> Void
     /// Called with the whole strip and the picture that was tapped, so the
-    /// caller can push the gallery over this screen.
+    /// caller can open the gallery over this screen.
     ///
     /// Both halves travel because there is nowhere else to get them: the
     /// photographs are files in ``CommunityPreviewSession/downloadDirectory``,
-    /// which this visit owns, and the detail holding them never leaves it. See
-    /// ``SheetRoute/communityPhoto(_:_:_:)``.
+    /// which this visit owns, and the detail holding them never leaves it.
     ///
     /// Defaulted to nothing so a preview and a suite can build this screen
     /// without a navigation stack behind it, exactly as ``remainsPushed`` is.
@@ -331,11 +330,11 @@ struct CommunityHikeView: View {
             session.startLoading { await load() }
         }
         .onDisappear {
-            // A screen pushed over this one is not the hiker leaving it — its
-            // gallery pushes over it — and neither is a turn of the phone, and
-            // all three look identical from here. Taking the line off the map
-            // for either of the first two would leave the hiker one Back from,
-            // or looking at, a preview whose trail the map no longer draws.
+            // A screen pushed over this one is not the hiker leaving it, and
+            // neither is a turn of the phone, and all three look identical
+            // from here. Taking the line off the map for either of the first
+            // two would leave the hiker one Back from, or looking at, a
+            // preview whose trail the map no longer draws.
             // The downloads are not this screen's to discard: they go when the
             // route leaves the path — see ``CommunityPreviewSession/end()``.
             guard !remainsPushed() else { return }
@@ -916,6 +915,7 @@ private extension CommunityHikeView {
                         }
                     }
                 }
+                .followsPhotoGallery { page in photos.first { $0.fileURL == page.fileURL }?.id }
             }
             if arrivals?.isSearching == true {
                 commonsSearchCaption

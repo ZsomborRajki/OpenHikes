@@ -100,8 +100,12 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
             "tapping a contributed photograph should open it large"
         )
         XCTAssertTrue(
-            app.navigationBars["1 of \(SeededContribution.photoCount) · by \(SeededContribution.author)"]
-                .waitForExistence(timeout: UITestTimeout.existence),
+            app.navigationBars["1 of \(SeededContribution.photoCount)"]
+                .waitForExistence(timeout: UITestTimeout.existence)
+        )
+        XCTAssertEqual(
+            element("photo-credit", in: app).label,
+            "Photo by \(SeededContribution.author)",
             "the gallery should say who added the photograph it is showing"
         )
     }

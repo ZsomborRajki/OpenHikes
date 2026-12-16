@@ -46,11 +46,6 @@
 //  new screen is laid out, rather than opening to the whole window for the
 //  frame in between.
 //
-//  A photo viewer asks for nothing. It is one picture, so it has the window's
-//  height while it is a column beside the map — see
-//  ``SheetRoute/prefersFullHeight`` — and the window itself the rest of the
-//  time, which is ``MapSidePanel``'s own business.
-//
 
 import SwiftUI
 
@@ -71,8 +66,7 @@ final class SidePanelFit {
     nonisolated static let screenSpace = "side-panel-screen"
 
     /// How tall the panel stands, or `nil` for the whole height of its window:
-    /// at a compact height, under a photo viewer, and until the first screen
-    /// has been laid out.
+    /// at a compact height, and until the first screen has been laid out.
     ///
     /// The one thing here a view reads, and ``MapSidePanel`` is the view.
     private(set) var height: CGFloat?
@@ -104,7 +98,6 @@ final class SidePanelFit {
     @ObservationIgnored private var bars: [Int: CGFloat] = [:]
     @ObservationIgnored private var contents: [Int: Content] = [:]
     @ObservationIgnored private var depth = 0
-    @ObservationIgnored private var topFillsPanel = false
     @ObservationIgnored private var lastScreen = 0
     /// Whether the panel has stood at a fitted height since it was put up,
     /// which is when a change to it starts being animated — see ``settle()``.
@@ -148,17 +141,15 @@ final class SidePanelFit {
     }
 
     /// The sheet's stack changed: `depth` screens are pushed, the first `kept`
-    /// of them are the screens that were there before, and the one on top
-    /// takes the panel's whole height if `fillingPanel`.
+    /// of them are the screens that were there before.
     ///
     /// What any other screen asked for goes with it. A screen popped is
     /// gone, and so is one a jump replaced from deeper in the stack — a tap
     /// on a trail's line, or *Record*, assigns the whole path. The next
     /// screen at that depth is another screen, and the panel would otherwise
     /// open to the old one's height on its way to the new one's.
-    func show(depth: Int, keeping kept: Int, fillingPanel: Bool) {
+    func show(depth: Int, keeping kept: Int) {
         self.depth = depth
-        topFillsPanel = fillingPanel
         bars = bars.filter { $0.key <= kept }
         contents = contents.filter { $0.key <= kept }
         settle()
@@ -176,15 +167,15 @@ final class SidePanelFit {
 
     /// Works ``height`` out again, and publishes it if it moved.
     ///
-    /// **Animated, except for the first.** A push to a longer screen, a place
-    /// added to a recording and a photo viewer popped are all the panel
-    /// changing in front of the hiker. The first height a panel takes is not:
+    /// **Animated, except for the first.** A push to a longer screen and a
+    /// place added to a recording are both the panel changing in front of the
+    /// hiker. The first height a panel takes is not:
     /// it is put up at the window's height because nothing has been laid out
     /// to measure, and a launch that began with it closing down to its
     /// contents would be an animation about bookkeeping.
     private func settle() {
         let fitted: CGFloat?
-        if !storedFitsContent || topFillsPanel {
+        if !storedFitsContent {
             fitted = nil
         } else if let around = bars[depth], let content = contents[depth] {
             fitted = max((around + content.height).rounded(.up), MapSidePanelLayout.minimumHeight)

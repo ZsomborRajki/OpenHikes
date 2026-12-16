@@ -43,6 +43,7 @@ nonisolated final class CommunityPhotoPinUITests: XCTestCase {
             "an anchored photograph should offer to show where it was taken"
         )
         showOnMap.tap()
+        awaitClosedPhotoGallery(in: app)
 
         // The callout, not the marker. A closed pin has no preview in it, so
         // this existing at all is the map having opened the one it was sent to.
@@ -72,5 +73,8 @@ nonisolated final class CommunityPhotoPinUITests: XCTestCase {
                 .waitForExistence(timeout: UITestTimeout.existence),
             "the gallery should reopen on the photograph whose pin was tapped"
         )
+
+        closePhotoGallery(in: app)
+        XCTAssertTrue(preview.exists, "and Back should come back to that pin, still open")
     }
 }

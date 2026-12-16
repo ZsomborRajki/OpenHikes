@@ -8,9 +8,9 @@
 //  A turn of the phone moves the sheet's contents between the sheet and the
 //  side panel, which builds every screen on it again in the other host and
 //  takes its `@State` with the old one. So what a screen must not lose there —
-//  a hike's chosen segment, a gallery's page, a form, a search, a visit — is
-//  an object ``SheetPresentation`` keeps for it, made the first time the
-//  screen asks and let go when its route leaves the path.
+//  a hike's chosen segment, a form, a search, a visit — is an object
+//  ``SheetPresentation`` keeps for it, made the first time the screen asks and
+//  let go when its route leaves the path.
 //
 //  **A pop asks once more, after the route has gone.** `MapSheet` builds every
 //  pushed screen in one closure that reads the path — how deep a screen is

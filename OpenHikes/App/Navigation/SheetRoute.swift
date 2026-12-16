@@ -8,16 +8,6 @@ import OpenHikesData
 import SwiftData
 
 enum SheetRoute: Hashable {
-    /// Every Commons photograph the *Community* tab found, full screen,
-    /// opened at the one whose screen was tapped — the gallery a curated
-    /// route's preview uses. See ``CommonsPhotoGallery``.
-    ///
-    /// Pushed over that photograph's screen rather than presented as a cover
-    /// from it, for the reason the other two galleries are pushed: a rotation
-    /// moves the sheet's screens between the portrait sheet and the landscape
-    /// side panel — two different hosts — and a cover presented from the old
-    /// one went down with it. The path is the one thing both hosts share.
-    case commonsGallery([CommonsPhoto], CommonsPhoto)
     /// A Wikimedia Commons photograph the *Community* tab found, on its own
     /// screen: the picture, its credit, where it was taken, and *Plan a Trail
     /// Here*. Carries the photograph for the reason ``communityHike(_:)``
@@ -35,16 +25,6 @@ enum SheetRoute: Hashable {
     /// with no model context behind it, so nothing here can be invalidated by
     /// a store the way a pushed `Hike` can.
     case communityHike(CommunityListing)
-    /// A shared hike's gallery, opened at one photograph.
-    ///
-    /// Carries the pictures rather than a way of finding them, because there
-    /// is no way of finding them: they are files in a directory the preview
-    /// underneath this screen owns and deletes, and a ``CommunityHikeDetail``
-    /// never leaves that screen. Which is also what keeps them alive while
-    /// this route is up — the preview stays on the stack under it, so
-    /// ``SheetPresentation/isPresentingCommunityHike(_:)`` goes on answering
-    /// yes and nothing collects the downloads.
-    case communityPhoto(CommunityListing, [CommunityGalleryPhoto], Int)
     case hike(Hike)
     /// A place about to be added to a hike from the map's pill, at the spot
     /// the pill resolved when it was tapped. Carries the spot rather than a
@@ -64,15 +44,11 @@ enum SheetRoute: Hashable {
     /// makes, carried through to navigation.
     case pendingPhotos(CommunityPendingPhotos)
     case pendingSubmission(CommunityPendingSubmission)
-    /// A hike's gallery, opened at one photo. Carries the hike rather than the
-    /// photo so the viewer can page through the rest of them, and so a photo
-    /// deleted from inside the viewer doesn't invalidate the route showing it.
-    case photo(Hike, UUID)
     /// One of a hike's places, on its own screen: what OpenStreetMap says
     /// about it and the photographs filed under it. Carries the hike and the
-    /// place's id rather than the ``TrailPoint``, for the reason ``photo(_:_:)``
-    /// does — a place removed from inside its screen must not invalidate the
-    /// route showing it. See ``HikePlaceView``.
+    /// place's id rather than the ``TrailPoint``, so a place removed from
+    /// inside its screen doesn't invalidate the route showing it. See
+    /// ``HikePlaceView``.
     case place(Hike, UUID)
     /// *Places Around Trail*: what OpenStreetMap has on and around a hike's
     /// line, on the map and in a list, to add to it. See
@@ -121,12 +97,10 @@ enum SheetRoute: Hashable {
         return path
     }
 
-    /// Whether this route is showing the given hike — a pushed photo viewer
-    /// counts, since deleting a hike takes its gallery with it.
+    /// Whether this route is showing the given hike, or something of it.
     func shows(hikeID: UUID) -> Bool {
         switch self {
         case let .hike(hike): hike.id == hikeID
-        case let .photo(hike, _): hike.id == hikeID
         case let .place(hike, _): hike.id == hikeID
         case let .newPlace(hike, _): hike.id == hikeID
         case let .placesAround(hike): hike.id == hikeID
@@ -134,11 +108,11 @@ enum SheetRoute: Hashable {
         case let .routeEdit(hike), let .routeStyle(hike): hike.id == hikeID
         case let .walk(walk): walk.hikeID == hikeID
         // None of them shows a `Hike`, so none is popped by one being
-        // deleted. A community preview — and the gallery over it — is about a
-        // hike that is not in the library at all, which is exactly the state a
-        // deletion puts one back into.
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .pendingPhotos,
-            .pendingSubmission, .recording, .offlineCountries, .totals, .trailDraft:
+        // deleted. A community preview is about a hike that is not in the
+        // library at all, which is exactly the state a deletion puts one back
+        // into.
+        case .commonsPhoto, .commonsPhotos, .communityHike, .pendingPhotos, .pendingSubmission, .recording,
+            .offlineCountries, .totals, .trailDraft:
             false
         }
     }
@@ -189,54 +163,20 @@ enum SheetRoute: Hashable {
         return removeHike(hikeID, selectedHike: &selectedHike, from: &path)
     }
 
-    /// Whether this route belongs to a stranger's preview: the preview itself
-    /// and the gallery over it, whose files the preview underneath owns.
-    /// What ``SheetPresentation/showCommunityHike(_:)`` clears when a
+    /// Whether this route is a stranger's preview, which is what
+    /// ``SheetPresentation/showCommunityHike(_:)`` clears when a
     /// different trail is tapped, so one preview replaces the last rather
     /// than stacking onto it.
     ///
     /// A Commons photograph's screen counts too, and a group's grid: each is
     /// the same kind of jump from a pin on the same map, so a hike tapped over
     /// a photograph replaces it, and a photograph tapped over a hike's preview
-    /// replaces that. The gallery over a photograph goes with it, as a shared
-    /// hike's goes with its preview.
+    /// replaces that.
     var isCommunityPreview: Bool {
         switch self {
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto: true
-        case .hike, .newPlace, .pendingPhotos, .pendingSubmission, .photo, .place, .placesAround, .placesNearby,
+        case .commonsPhoto, .commonsPhotos, .communityHike: true
+        case .hike, .newPlace, .pendingPhotos, .pendingSubmission, .place, .placesAround, .placesNearby,
             .recording, .routeEdit, .routeStyle, .offlineCountries, .totals, .trailDraft, .walk:
-            false
-        }
-    }
-
-    /// Whether this route wants the whole sheet. The three photo viewers do:
-    /// each draws one picture and nothing else, and a picture in the medium
-    /// detent is a stamp. Whose picture it is changes nothing about that.
-    var prefersFullHeight: Bool {
-        switch self {
-        case .commonsGallery, .communityPhoto, .photo: true
-        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .newPlace, .offlineCountries, .pendingPhotos,
-            .pendingSubmission, .place, .placesAround, .placesNearby, .recording, .routeEdit, .routeStyle, .totals,
-            .trailDraft, .walk:
-            false
-        }
-    }
-
-    /// Whether this full-height route can give the map back beside itself and
-    /// take the whole window again — the hiker's own gallery, whose *Show on
-    /// map* lowers it and whose photograph's tap raises it.
-    ///
-    /// A shared hike's gallery has no such way back, and neither has a Commons
-    /// one, so neither is drawn as a column at all: dragged down in portrait
-    /// and then turned, it would be a photograph in a 320-point panel with
-    /// nothing to widen it but *Back*.
-    /// See ``SheetPresentation/isShowingFullHeightScreen``.
-    var revealsMapBeside: Bool {
-        switch self {
-        case .photo: true
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .hike, .newPlace,
-            .offlineCountries, .pendingPhotos, .pendingSubmission, .place, .placesAround, .placesNearby, .recording,
-            .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
             false
         }
     }
@@ -254,33 +194,27 @@ enum SheetRoute: Hashable {
         // Two screens about a hike and nothing else of it, in one case so
         // this switch stays inside the complexity limit.
         case let (.routeStyle(left), .routeStyle(right)), let (.routeEdit(left), .routeEdit(right)): left == right
-        case let (.photo(left, leftPhoto), .photo(right, rightPhoto)): left == right && leftPhoto == rightPhoto
         // The three that carry nothing are equal to themselves and to nothing
         // else, which is one rule rather than three.
         case (.recording, .recording), (.trailDraft, .trailDraft), (.totals, .totals),
             (.offlineCountries, .offlineCountries): true
         case let (.walk(left), .walk(right)): left.persistentModelID == right.persistentModelID
         case let (.communityHike(left), .communityHike(right)): left.id == right.id
-        // The listing and the page, and deliberately not the photographs: the
-        // array is the one the strip was showing when it was tapped, and two
-        // pushes of the same picture of the same hike are the same screen.
-        case let (.communityPhoto(left, _, leftIndex), .communityPhoto(right, _, rightIndex)):
-            left.id == right.id && leftIndex == rightIndex
         case let (.pendingSubmission(left), .pendingSubmission(right)): left.id == right.id
         case let (.pendingPhotos(left), .pendingPhotos(right)): left.id == right.id
         default: false
         }
     }
 
-    /// Whether this is one of the three routes about Commons photographs.
+    /// Whether this is one of the two routes about Commons photographs.
     private var isAboutCommons: Bool {
         switch self {
-        case .commonsGallery, .commonsPhoto, .commonsPhotos: true
+        case .commonsPhoto, .commonsPhotos: true
         default: false
         }
     }
 
-    /// `==` for the three routes about Commons photographs — split from `==`
+    /// `==` for the two routes about Commons photographs — split from `==`
     /// so that switch stays inside the complexity limit.
     private static func commonsRoutesEqual(_ lhs: Self, _ rhs: Self) -> Bool {
         switch (lhs, rhs) {
@@ -291,11 +225,6 @@ enum SheetRoute: Hashable {
         // A group by its photographs' pages, for the same reason.
         case let (.commonsPhotos(left), .commonsPhotos(right)):
             left.map(\.credit.license.sourceURL) == right.map(\.credit.license.sourceURL)
-        // By the page it opened at, and deliberately not the rest, for the
-        // reason a shared hike's gallery is: two pushes of the same picture
-        // are the same screen, whichever answer they paged through.
-        case let (.commonsGallery(_, left), .commonsGallery(_, right)):
-            left.credit.license.sourceURL == right.credit.license.sourceURL
         default: false
         }
     }
@@ -325,18 +254,13 @@ enum SheetRoute: Hashable {
         case let .hike(hike):
             hasher.combine(0)
             hasher.combine(hike)
-        case let .photo(hike, photoID):
-            hasher.combine(1)
-            hasher.combine(hike)
-            hasher.combine(photoID)
         // The four that carry nothing, which hash by their case alone.
         case .offlineCountries, .recording, .totals, .trailDraft:
             hashBare(into: &hasher)
         case let .walk(walk):
             hasher.combine(3)
             hasher.combine(walk.persistentModelID)
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .pendingSubmission,
-            .pendingPhotos:
+        case .commonsPhoto, .commonsPhotos, .communityHike, .pendingSubmission, .pendingPhotos:
             hashCommunity(into: &hasher)
         case let .routeStyle(hike):
             hasher.combine(12)
@@ -370,9 +294,8 @@ enum SheetRoute: Hashable {
         case .totals: hasher.combine(11)
         // 21 to 23 are numbers the linter would have named.
         case .offlineCountries: hasher.combine(24)
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .hike, .newPlace,
-            .pendingPhotos, .pendingSubmission, .photo, .place, .placesAround, .placesNearby, .routeEdit, .routeStyle,
-            .walk:
+        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .newPlace, .pendingPhotos, .pendingSubmission,
+            .place, .placesAround, .placesNearby, .routeEdit, .routeStyle, .walk:
             break
         }
     }
@@ -388,11 +311,6 @@ enum SheetRoute: Hashable {
             // of a listing is a snapshot of a record a reviewer can edit, and
             // two pushes of the same hike a minute apart are the same screen.
             hasher.combine(listing.id)
-        case let .communityPhoto(listing, _, index):
-            hasher.combine(6)
-            // The two things `==` compares, for the reason it gives.
-            hasher.combine(listing.id)
-            hasher.combine(index)
         case let .pendingSubmission(pending):
             hasher.combine(5)
             // The notice's record name, for the reason above: the fields
@@ -408,12 +326,8 @@ enum SheetRoute: Hashable {
         case let .commonsPhotos(photos):
             hasher.combine(16)
             for photo in photos { hasher.combine(photo.credit.license.sourceURL) }
-        case let .commonsGallery(_, opening):
-            // 17 to 19 are numbers the linter would have named.
-            hasher.combine(20)
-            hasher.combine(opening.credit.license.sourceURL)
-        case .hike, .newPlace, .offlineCountries, .photo, .place, .placesAround, .placesNearby, .recording,
-            .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
+        case .hike, .newPlace, .offlineCountries, .place, .placesAround, .placesNearby, .recording, .routeEdit,
+            .routeStyle, .totals, .trailDraft, .walk:
             break
         }
     }

@@ -18,21 +18,15 @@ extension ImportSelectionGate {
         if let screen = Self.bareScreen(route) { return screen }
         switch route {
         case .communityHike(let listing): return .communityHike(listing.id)
-        // A shared hike's gallery is that preview's screen one push further
-        // in, on the same terms the photo viewer is the hike's.
-        case .communityPhoto(let listing, _, _): return .communityHike(listing.id)
         case .pendingSubmission(let pending): return .pendingSubmission(pending.id)
         // A contributed set under review is the same kind of screen and gets
         // the same protection, keyed on its own queue entry.
         case .pendingPhotos(let pending): return .pendingSubmission(pending.id)
-        // The gallery over a photograph is its screen one push further in, on
-        // the terms a shared hike's is its preview's.
-        case .commonsPhoto(let photo), .commonsGallery(_, let photo):
-            return .commonsPhoto(photo.credit.license.sourceURL)
+        case .commonsPhoto(let photo): return .commonsPhoto(photo.credit.license.sourceURL)
         case .commonsPhotos(let photos): return .commonsPhotos(photos.map(\.credit.license.sourceURL))
         // Answered by the two above.
-        case .hike, .newPlace, .offlineCountries, .photo, .place, .placesAround, .placesNearby, .recording,
-            .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
+        case .hike, .newPlace, .offlineCountries, .place, .placesAround, .placesNearby, .recording, .routeEdit,
+            .routeStyle, .totals, .trailDraft, .walk:
             return .root
         }
     }
@@ -47,8 +41,8 @@ extension ImportSelectionGate {
         case .trailDraft: .trailDraft
         case .totals: .totals
         case .offlineCountries: .offlineCountries
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .hike, .newPlace,
-            .pendingPhotos, .pendingSubmission, .photo, .place, .placesAround, .routeEdit, .routeStyle, .walk:
+        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .newPlace, .pendingPhotos, .pendingSubmission,
+            .place, .placesAround, .routeEdit, .routeStyle, .walk:
             nil
         }
     }
@@ -59,14 +53,13 @@ extension ImportSelectionGate {
     private static func hikeScreen(_ route: SheetRoute) -> UUID? {
         switch route {
         case .hike(let hike): hike.id
-        case .photo(let hike, _): hike.id
         case .place(let hike, _): hike.id
         case .newPlace(let hike, _): hike.id
         case .placesAround(let hike): hike.id
         case .routeEdit(let hike), .routeStyle(let hike): hike.id
         case .walk(let walk): walk.hikeID
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .communityHike, .communityPhoto, .pendingPhotos,
-            .offlineCountries, .pendingSubmission, .placesNearby, .recording, .totals, .trailDraft:
+        case .commonsPhoto, .commonsPhotos, .communityHike, .pendingPhotos, .offlineCountries, .pendingSubmission,
+            .placesNearby, .recording, .totals, .trailDraft:
             nil
         }
     }

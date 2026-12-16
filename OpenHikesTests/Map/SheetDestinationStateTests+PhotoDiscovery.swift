@@ -37,7 +37,7 @@ extension SheetDestinationStateTests {
             #expect(discovery.controller.selection == ["b"], "on the same choice")
         }
 
-        presentation.path.append(.photo(hike, UUID()))
+        presentation.path.append(.placesAround(hike))
         #expect(discovery.isPresented, "a screen pushed over the hike keeps it")
         presentation.path = []
         #expect(!discovery.isPresented, "the hike's screens going close it")

@@ -14,9 +14,8 @@
 //  ## What it reuses
 //
 //  The pages are ``HikePhotoPager``, which ``HikePhotoViewer`` pages through:
-//  the same decode, and the same three ways a page that cannot be drawn says
-//  why. The black surface is ``SwiftUI/View/photoGalleryChrome()`` and the
-//  chevrons are ``PhotoStepControls``, which both existing galleries wear.
+//  the same decode, the same pinch, and the same three ways a page that cannot
+//  be drawn says why.
 //
 //  The choice is the strip's, not a copy of it: the toggle writes the same
 //  `excluded` set through ``CommunitySharePhotoStrip/toggle(_:in:)``, so
@@ -36,10 +35,11 @@
 //
 //  ## How it is reached
 //
-//  Pushed onto the form's own navigation stack, which is what both existing
-//  galleries do on theirs. The form is a sheet already, and in landscape the
-//  system draws a sheet across the whole window, so the push is full-screen
-//  there without asking.
+//  Pushed onto the form's own navigation stack, where the full-screen gallery
+//  opens over everything: a picture here is a step of filling in the form, and
+//  Back goes to the next one. The form is a sheet already, and in landscape
+//  the system draws a sheet across the whole window, so the push is
+//  full-screen there without asking.
 //
 
 import Foundation
@@ -78,6 +78,7 @@ struct CommunitySharePhotoViewer: View {
         // pushes a container's identifier down onto every descendant, and the
         // toggle below has a name of its own to answer to.
         return HikePhotoPager(photos: photos, currentID: $currentID, store: store)
+            .ignoresSafeArea(edges: .bottom)
             .photoGalleryChrome()
             .accessibilityIdentifier("community-share-photo-viewer")
             .overlay(alignment: .bottom) {
@@ -88,8 +89,7 @@ struct CommunitySharePhotoViewer: View {
             .onAppear {
                 // Assigning the scroll position before the scroll view exists
                 // is ignored, so the opening page is set on the first
-                // appearance and never again — the reason both other galleries
-                // give.
+                // appearance and never again.
                 guard !didRestoreStart else { return }
                 didRestoreStart = true
                 currentID = pages.index(of: startID, in: photos) == nil ? photos.first?.id : startID
@@ -100,8 +100,7 @@ struct CommunitySharePhotoViewer: View {
 
     /// The choice about the picture on screen, over the way to the next one.
     ///
-    /// One ``GlassStack`` around both, for the reason ``HikePhotoViewer``'s
-    /// credit and chevrons share one: two pieces of glass that nearly touch
+    /// One ``GlassStack`` around both: two pieces of glass that nearly touch
     /// should merge rather than render as two panes.
     private func bottomBar(
         _ current: HikePhoto?,
@@ -150,8 +149,7 @@ struct CommunitySharePhotoViewer: View {
         }
         .glassButtonStyle()
         .disabled(isSending)
-        // The backdrop is black whatever the device is set to — the same
-        // reason the credit capsule in the hiker's own gallery is told this.
+        // The backdrop is black whatever the device is set to.
         .environment(\.colorScheme, .dark)
         // The strip's own sentence for the same state, so VoiceOver says the
         // same thing about a picture at either size.

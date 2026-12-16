@@ -141,21 +141,6 @@ struct SheetCommunityPushTests {
         )
     }
 
-    /// The gallery goes with the preview it belongs to: its files live in the
-    /// screen underneath's download directory.
-    @Test("a different shared hike takes the gallery with the preview it replaces")
-    func aDifferentHikeReplacesGalleryToo() {
-        let presentation = SheetPresentation(detent: .medium)
-
-        presentation.path = [
-            .communityHike(Self.first),
-            .communityPhoto(Self.first, [], 0),
-        ]
-        presentation.showCommunityHike(Self.second)
-
-        #expect(presentation.path == [.communityHike(Self.second)])
-    }
-
     /// Anything that is not a stranger's preview stays: an owned hike under
     /// the preview is still there when the next one replaces it.
     @Test("replacing a preview keeps what was underneath it")

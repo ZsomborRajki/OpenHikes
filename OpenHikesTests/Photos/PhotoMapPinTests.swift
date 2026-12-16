@@ -227,10 +227,10 @@ struct PhotoMapPinTests {
         #expect(controller.pins.isEmpty)
     }
 
-    /// The order the gallery actually asks in: it is pushed *over* the screen
-    /// that owns the pins, so by the time its button is pressed they have
-    /// already been taken off the map. A request cleared by that would never be
-    /// answered.
+    /// A phone turned with the gallery open moves the screen that owns the
+    /// pins from the sheet to the side panel, so its button can be pressed
+    /// between the old host taking them off the map and the new one putting
+    /// them back. A request cleared by that would never be answered.
     @Test("a selection survives the pins being off the map")
     func aSelectionOutlivesADetach() {
         let controller = PhotoMapPinController()

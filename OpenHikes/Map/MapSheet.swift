@@ -66,7 +66,7 @@ struct MapSheet: View {
     /// taken away again when it goes. See ``PhotoCaptureController``.
     var photoCapture: PhotoCaptureController
     /// Handed down so a pushed hike can draw its photos on the map, and a
-    /// tapped pin can push the gallery back. See ``PhotoMapPinController``.
+    /// tapped pin can open the gallery. See ``PhotoMapPinController``.
     var photoPins: PhotoMapPinController
     /// Handed down so a pushed hike can draw its marked places on the map, and
     /// taken away again when it goes. See ``TrailPlacePinController``.
@@ -330,7 +330,7 @@ struct MapSheet: View {
     }
 
     /// The screens about the shared list rather than the library: a
-    /// stranger's hike, its gallery, and the reviewer's two queue rows. The
+    /// stranger's hike and the reviewer's two queue rows. The
     /// Commons photographs the list's search found are
     /// `MapSheet+CommonsPhotos.swift`'s.
     ///
@@ -341,14 +341,12 @@ struct MapSheet: View {
         switch route {
         case let .communityHike(listing):
             communityHikeDestination(listing)
-        case let .communityPhoto(listing, photos, startIndex):
-            communityPhotoDestination(listing, photos, startIndex: startIndex, route: route)
         case let .pendingSubmission(pending):
             pendingSubmissionDestination(pending)
         case let .pendingPhotos(pending):
             pendingPhotosDestination(pending)
-        case .commonsGallery, .commonsPhoto, .commonsPhotos, .hike, .newPlace, .photo, .place, .placesAround,
-            .offlineCountries, .placesNearby, .recording, .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
+        case .commonsPhoto, .commonsPhotos, .hike, .newPlace, .place, .placesAround, .offlineCountries,
+            .placesNearby, .recording, .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
             EmptyView()
         }
     }
@@ -391,14 +389,7 @@ struct MapSheet: View {
                     appModel.community.refreshAfterBlock()
                     presentation.path.removeAll()
                 },
-                // The gallery goes *over* the preview rather than replacing
-                // it, and that is what keeps the pictures alive: the files
-                // belong to the visit underneath, which keeps them for as long
-                // as its route is on the stack, and popping the gallery lands
-                // back on the hike they are of.
-                onOpenPhoto: { photos, index in
-                    presentation.path.append(.communityPhoto(listing, photos, index))
-                },
+                onOpenPhoto: { photos, index in openGallery(of: listing, photos: photos, at: index) },
                 // Asked while the screen is going, to tell a push over it or a
                 // turn of the phone from the hiker leaving: the pop has
                 // already taken the route out of the path by then, and the
@@ -420,72 +411,6 @@ struct MapSheet: View {
             // See `CommunityUITests+SwitchingPreviews.swift`.
             .id(listing.id)
         }
-    }
-
-    /// A shared hike's gallery, over the preview that downloaded it.
-    ///
-    /// Its own method for the reason ``communityHikeDestination(_:)`` is one:
-    /// the switch below is already at the length the linter allows, and a
-    /// destination taking four arguments is what pushes it past.
-    ///
-    /// The listing in the route identifies the screen, which is
-    /// ``SheetPresentation``'s business, and the visit underneath it, whose
-    /// photographs the gallery reads as they land — see
-    /// ``CommunityPhotoViewer/Live``.
-    private func communityPhotoDestination(
-        _ listing: CommunityListing,
-        _ photos: [CommunityGalleryPhoto],
-        startIndex: Int,
-        route: SheetRoute
-    ) -> some View {
-        CommunityPhotoViewer(
-            photos: photos,
-            startIndex: startIndex,
-            mapController: mapController,
-            onShowOnMap: presentation.restAtMiddleWhenFullHeightScreenPops,
-            community: appModel.community,
-            selection: presentation.communityPhotoSelection(for: route),
-            // The preview underneath, so a gallery opened before the last of
-            // a curated route's Commons photographs landed pages on to them.
-            // Only built here: the reads are the gallery's own body's.
-            live: CommunityPhotoViewer.Live(
-                session: presentation.communityPreview(of: listing),
-                blockList: appModel.communityBlocks,
-                review: appModel.communityReview
-            ),
-            // Absent on a launch with no transport, which is every hosted
-            // suite and every UI scenario that did not ask for one — the rule
-            // the share button and the community list already follow, so a
-            // menu is never drawn over an action the launch could not perform.
-            actions: appModel.communityTransport.map { transport in
-                CommunityPhotoViewer.Context(
-                    listing: listing,
-                    blockList: appModel.communityBlocks,
-                    transport: transport,
-                    // Whether this account may take a contribution down —
-                    // a fact about the account rather than about the
-                    // photograph — and where a takedown is recorded so the
-                    // trail behind this gallery stops drawing it. See
-                    // ``CommunityReviewQueue``.
-                    review: appModel.communityReview
-                )
-            },
-            // Back one screen, to the trail. Deliberately one and not all the
-            // way out: unlike blocking a hike's author — which leaves the
-            // hiker looking at the whole of what they hid — the hike here is
-            // somebody else's and stays perfectly visible. What has to go is
-            // the gallery, which reopens without those pictures.
-            //
-            // Guarded rather than assumed: this screen is only ever reached by
-            // a push, so the path cannot be empty — but `removeLast` on an
-            // empty array is a crash rather than a no-op, and a callback held
-            // by a view that outlives its own dismissal is not somewhere to
-            // rely on an invariant nothing enforces.
-            onLeave: {
-                guard !presentation.path.isEmpty else { return }
-                presentation.path.removeLast()
-            }
-        )
     }
 
     @ViewBuilder
@@ -512,7 +437,7 @@ struct MapSheet: View {
                 communityTransport: appModel.communityTransport,
                 hikeLinks: appModel.hikeLinks,
                 watchLink: appModel.watchLink,
-                onOpenPhoto: { photo in presentation.path.append(.photo(hike, photo.id)) },
+                onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
                 onOpenPlace: { placeID in openPlace(placeID, of: hike) },
                 onFindPlaces: { presentation.path.append(.placesAround(hike)) },
                 onOpenWalk: { walk in presentation.path.append(.walk(walk)) },
@@ -526,9 +451,9 @@ struct MapSheet: View {
             // above make every copy a new view — see
             // `HikeDetailView+Equatable.swift`.
             .equatable()
-        case .commonsGallery, .commonsPhoto, .commonsPhotos:
+        case .commonsPhoto, .commonsPhotos:
             commonsDestination(for: route, among: appModel.community.areaPhotos)
-        case .communityHike, .communityPhoto, .pendingSubmission, .pendingPhotos:
+        case .communityHike, .pendingSubmission, .pendingPhotos:
             communityDestination(for: route)
         case .place, .newPlace, .placesAround, .placesNearby:
             placesDestination(for: route)
@@ -536,16 +461,6 @@ struct MapSheet: View {
         case .recording: recordingDestination
         case .totals, .offlineCountries: overviewDestination(for: route)
         case .routeEdit, .routeStyle: routeDestination(for: route)
-        case let .photo(hike, photoID):
-            HikePhotoViewer(
-                hike: hike,
-                startID: photoID,
-                highlight: highlight,
-                mapController: mapController,
-                presentation: presentation,
-                photoPins: photoPins,
-                selection: presentation.photoSelection(for: route)
-            )
         case let .walk(walk): walkDestination(walk, route: route)
         }
     }
@@ -594,9 +509,7 @@ private extension MapSheet {
             mapController: mapController,
             photoCapture: photoCapture,
             photoPins: photoPins,
-            onOpenPhoto: { hike, photo in
-                presentation.path.append(.photo(hike, photo.id))
-            },
+            onOpenPhoto: { hike, photo in openGallery(of: hike, at: photo.id) },
             placePins: placePins,
             placeSource: appModel.placeSource,
             onOpenPlace: { hike, placeID in openPlace(placeID, of: hike) },

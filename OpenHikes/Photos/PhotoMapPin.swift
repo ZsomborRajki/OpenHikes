@@ -101,24 +101,16 @@ nonisolated struct PhotoMapPin: Hashable, Identifiable, Sendable {
     }
 }
 
-/// A request that the map open one pin's callout — or, with no photo, close
-/// whichever photo callout is open.
+/// A request that the map open one pin's callout.
 ///
 /// Tokened rather than compared by photo: asking twice for the same photograph
 /// is two requests, and without the token the second would look to the map like
 /// the one it has already answered — which is exactly the case a hiker hits by
 /// pressing *Show on map*, dismissing the callout and pressing it again.
 nonisolated struct PinSelection: Equatable, Sendable {
-    /// The photo whose pin should open, or `nil` to close the open one: the
-    /// gallery paged to a photograph with no place on the trail, and a callout
-    /// left standing would be previewing a picture that is no longer the one
-    /// on screen.
-    let photoID: UUID?
+    /// The photo whose pin should open.
+    let photoID: UUID
     let token: Int
-    /// Whether the map should slide the pin out from under the sheet first,
-    /// at the zoom it is at — what a page of the gallery asks, as opposed to
-    /// *Show on map*, whose own camera move is already on its way there.
-    var slidesIntoView = false
 }
 
 /// The photo pins currently drawn on the map, and the way back from one of
@@ -147,6 +139,11 @@ final class PhotoMapPinController {
     /// Where the previews are decoded from. Injectable so a test can point the
     /// pins at its own sandbox rather than at the app's photo directory.
     @ObservationIgnored let store: HikePhotoStore
+
+    /// Where the callouts' pictures are known to the full-screen gallery, so a
+    /// photograph opened from one flies out of it. Handed over by the map
+    /// screen, which holds the gallery; `nil` without one.
+    @ObservationIgnored var gallerySources: PhotoGallerySources?
 
     /// What one screen's claim says: its pins, kept apart from ``pins`` so a
     /// screen that is being navigated away from can have them taken off the
@@ -213,31 +210,13 @@ final class PhotoMapPinController {
     /// and tap.
     ///
     /// Deliberately not guarded on ``hasHostScreen``, and deliberately not
-    /// cleared by ``detach(token:)``: the only caller is the gallery, and the
-    /// gallery's own claim is made on appear — a request asked for in the
-    /// moment before its pins are on the map has to outlive that to be
-    /// applied when they arrive. The map holds it until a pin matches, which
-    /// is what makes the order of the two safe.
-    ///
-    /// `slidingIntoView` is the gallery paging with the map beside it: a pin
-    /// under the sheet or past the edge of the map is slid into the part of
-    /// it that shows, at the zoom the hiker left it at, before it opens.
-    /// MapKit would otherwise scroll it only as far as the map's own bounds,
-    /// which in portrait is behind the sheet.
-    func select(_ photoID: UUID, slidingIntoView: Bool = false) {
+    /// cleared by ``detach(token:)``: a request asked for in the moment before
+    /// its pins are on the map has to outlive that to be applied when they
+    /// arrive. The map holds it until a pin matches, which is what makes the
+    /// order of the two safe.
+    func select(_ photoID: UUID) {
         nextSelectionToken += 1
-        selection = PinSelection(
-            photoID: photoID,
-            token: nextSelectionToken,
-            slidesIntoView: slidingIntoView
-        )
-    }
-
-    /// Asks the map to close whichever photo pin is open — what the gallery
-    /// asks when it pages to a photograph with no pin of its own.
-    func deselect() {
-        nextSelectionToken += 1
-        selection = PinSelection(photoID: nil, token: nextSelectionToken)
+        selection = PinSelection(photoID: photoID, token: nextSelectionToken)
     }
 
     /// Takes the pins off the map for as long as the sheet has no screen
@@ -346,9 +325,10 @@ private struct PhotoMapPinsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             // `onAppear`/`onDisappear` rather than a `.task`, and for the same
-            // reason ``PhotoCaptureSubject`` uses them: coming back from the
-            // photo viewer re-appears without re-running a keyed task, and the
-            // pins have to be back on the map when it does.
+            // reason ``PhotoCaptureSubject`` uses them: coming back from a
+            // screen pushed over this one re-appears without re-running a
+            // keyed task, and the pins have to be back on the map when it
+            // does.
             .onAppear { claim() }
             .onDisappear { release() }
             .onChange(of: photos) { _, updated in

@@ -7,8 +7,8 @@
 //
 //  Laid out as the maker's place card is when it is about a photograph,
 //  because it is the same thing reached from the other side: the picture at
-//  the head with its credit on it (a tap pushes it full screen over this
-//  screen — see ``CommonsPhotoGallery``), what it is and when it was taken,
+//  the head with its credit on it (a tap opens it full screen — see
+//  ``CommonsPhotoGallery``), what it is and when it was taken,
 //  the place, and what can be done about it. See ``TrailPlacePhotoHeader``.
 //
 //  The verb is *Plan a Trail Here*: the trail maker opens with **where the
@@ -32,15 +32,14 @@ struct CommonsPhotoView: View {
     let mapController: MapController
     let maker: TrailDraftController
     /// Whether the map is still to be asked to bring the photograph into
-    /// view, so it is asked once a push. `.task` runs again when the gallery
-    /// pushed over this screen is popped, and that gallery's own *Show on
-    /// Map* has just put the camera on whichever picture it was paged to.
+    /// view, so it is asked once a push. `.task` runs again whenever the
+    /// screen is built again, and by then the hiker may have moved the map.
     ///
     /// Asked of the sheet's presentation rather than kept in this screen's
     /// `@State`, which a rotation drops with the host — see
     /// ``SheetPresentation/claimsFirstFraming(of:)``.
     let claimsFirstFraming: () -> Bool
-    /// Pushes the gallery over this screen: the photographs to page through,
+    /// Opens the gallery over this screen: the photographs to page through,
     /// and the one to open at.
     let onOpenGallery: (_ photos: [CommonsPhoto], _ opening: CommonsPhoto) -> Void
 
@@ -119,12 +118,12 @@ struct CommonsPhotoView: View {
                 mapController.reveal(camera)
                 address = nil
             }
-            // Asked again only if the viewer opening cancelled the last ask.
+            // Asked again only if the screen going cancelled the last ask.
             guard address == nil else { return }
             address = await maker.address(at: camera)
         }
         // Again for every answer that lands while the screen is up, each of
-        // which can delete the file — and on the way back from the viewer.
+        // which can delete the file.
         // Read here, by the pushed screen alone, a search at a time.
         .task(id: found.revision) {
             guard let usable = await found.usable(current), usable != current else { return }

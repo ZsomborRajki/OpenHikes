@@ -54,6 +54,9 @@ extension OpenHikesView {
         appModel.community.onOpenCommonsPhotos { [sheet] photos in
             sheet.showCommonsPhotos(photos)
         }
+        // And the picture in a photo pin's callout, which flies into the
+        // gallery it opens.
+        appModel.community.gallerySources = sheet.photoGallery.sources
         // And the hiker's own line, which the same recognizer answers for —
         // see `MapCoordinator+RouteTap.swift`. The selection is read when the
         // tap arrives rather than captured by value, because the line drawn is

@@ -103,7 +103,7 @@ struct SheetImportedListingTests {
         #expect(presentation.path == [.hike(hike)])
     }
 
-    /// A photo pushed over the hike is a screen the hiker is inside, not one
+    /// A place pushed over the hike is a screen the hiker is inside, not one
     /// they asked to leave — but the tap says otherwise, and the pin is a
     /// jump to one trail rather than a step in a journey.
     @Test("a screen pushed over the hike is popped by opening it again")
@@ -113,7 +113,7 @@ struct SheetImportedListingTests {
         let presentation = SheetPresentation(detent: .medium)
         var selected: Hike?
 
-        presentation.path = [.hike(hike), .photo(hike, UUID())]
+        presentation.path = [.hike(hike), .place(hike, UUID())]
         presentation.open(Self.listing, importedAs: hike, selectedHike: &selected)
 
         #expect(presentation.path == [.hike(hike)])

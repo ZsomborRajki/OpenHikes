@@ -128,6 +128,7 @@ private struct WalkEndAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .photoGalleryGivesWay(while: question.isAsking)
             .alert("End this hike?", isPresented: modals.binding($question.isAsking, for: presenter)) {
                 Button("End and Save Hike", role: .destructive) { question.end() }
                 Button("Cancel", role: .cancel) { /* no-op */ }

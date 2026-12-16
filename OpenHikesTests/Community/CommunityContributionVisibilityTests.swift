@@ -3,7 +3,7 @@
 //  OpenHikesTests
 //
 //  What a trail's screen may still draw after the hiker has hidden something
-//  from the gallery pushed over it.
+//  from the gallery open over it.
 //
 //  ## Why this cannot be left to the request
 //

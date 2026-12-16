@@ -3,7 +3,7 @@
 //  OpenHikesUITests
 //
 //  The hiker's own gallery in landscape: where its pages come to rest, and
-//  what *Show on map* does to the panel it fills.
+//  that *Show on map* leaves the map in view beside the panel.
 //
 //  Split out of `OrientationUITests` for the reason `PhotoUITests+SheetHeight`
 //  was — an `extension` keeps these methods members of the class, so
@@ -66,11 +66,10 @@ extension OrientationUITests {
         )
     }
 
-    /// *Show on map* in landscape gives the map its half back with the
-    /// gallery still open in the panel, and a tap on the photograph takes the
-    /// window again.
+    /// *Show on map* in landscape closes the gallery on the map and the panel
+    /// beside it, with the photograph's pin open in the map's half.
     @MainActor
-    func testLandscapeShowOnMapNarrowsTheGallery() {
+    func testLandscapeShowOnMapOpensThePinBesideThePanel() {
         addTeardownBlock {
             await MainActor.run { XCUIDevice.shared.orientation = .portrait }
         }
@@ -85,34 +84,21 @@ extension OrientationUITests {
         XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: UITestTimeout.navigation))
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(waitForLandscape(app))
-        let panel = element("map-side-panel", in: app)
-        XCTAssertTrue(
-            waitUntil(timeout: UITestTimeout.navigation) {
-                panel.frame.width > app.frame.width * Self.minimumFilledWindowShare
-            },
-            "precondition: the photograph took the window"
-        )
 
         element("photo-show-on-map-button", in: app).tap()
+        awaitClosedPhotoGallery(in: app)
+        let panel = element("map-side-panel", in: app)
+        XCTAssertTrue(
+            panel.waitForExistence(timeout: UITestTimeout.navigation),
+            "the hike should be in the panel the turned phone gets"
+        )
+        XCTAssertTrue(app.navigationBars[UITestFixture.importedHikeTitle].exists)
+        let preview = element("photo-pin-preview", in: app)
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.navigation) {
-                panel.frame.width < app.frame.width * Self.maximumSheetWidthShare
+                preview.exists && preview.frame.minX >= panel.frame.maxX && app.frame.contains(preview.frame)
             },
-            "showing the photo on the map should give the map its half back"
-        )
-        XCTAssertTrue(
-            app.navigationBars["1 of 2"].exists,
-            "with the gallery still open in the panel"
-        )
-
-        // The middle of the panel is the middle of the photograph, drawn
-        // scaled to fit and centred in its page.
-        panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(
-            waitUntil(timeout: UITestTimeout.navigation) {
-                panel.frame.width > app.frame.width * Self.minimumFilledWindowShare
-            },
-            "a tap on the photograph should take the window again"
+            "the photo's pin should be open on the map, clear of the panel"
         )
     }
 }

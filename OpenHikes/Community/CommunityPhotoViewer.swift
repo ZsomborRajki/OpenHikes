@@ -2,23 +2,16 @@
 //  CommunityPhotoViewer.swift
 //  OpenHikes
 //
-//  A shared hike's photographs, one at a time and as large as the sheet will
-//  allow.
+//  A shared hike's photographs, one at a time and full screen.
 //
 //  The strip on ``CommunityHikeView`` is a row of 96-point squares, which is
 //  enough to count photographs and not enough to look at one. Somebody
 //  deciding whether to walk a stranger's trail is deciding on the pictures as
 //  much as on the numbers, so the strip opens the same way the hiker's own
-//  gallery does — see ``HikePhotoViewer``, whose shape this follows
-//  deliberately: pushed onto the sheet's navigation stack rather than
-//  presented as a cover, because a cover over a detented sheet tears the sheet
-//  down when it dismisses; paged through a horizontally paged `ScrollView`
-//  rather than a `TabView`, so a swipe and the two buttons drive one
-//  `scrollPosition` and cannot disagree; and asking for the whole sheet
-//  through ``SheetRoute/prefersFullHeight``, because a picture in the medium
-//  detent is a stamp.
+//  gallery does: over everything, out of the tile that was touched. See
+//  ``PhotoGallery`` for the opening and ``PhotoGalleryScreen`` for the bars.
 //
-//  ## What it does not inherit
+//  ## What it does not share with the hiker's own
 //
 //  Three of that screen's affordances are about owning the photograph and have
 //  no meaning here. There is no *Delete*: these files are somebody else's, and
@@ -30,26 +23,22 @@
 //  that fails here says so once and offers nothing, which is all there is to
 //  offer.
 //
-//  What it does inherit is *where was this taken*, and that one earns its
+//  What it does share is *where was this taken*, and that one earns its
 //  place twice over: a shared photograph carries a coordinate in the
-//  submission's pins, and the map behind this sheet is already drawing it —
-//  see `MapCommunityPhotoAnnotations.swift`. So the button frames the camera on
-//  the pin rather than dropping a marker of its own, which is the one real
-//  difference from ``HikePhotoViewer``'s: the hiker's own gallery has to put
-//  a dot somewhere, and this one is being asked to go and look at a pin that
-//  is already standing there.
+//  submission's pins, and the map under this is already drawing it — see
+//  `MapCommunityPhotoAnnotations.swift`. So the button frames the camera on
+//  the pin and opens it, and puts the gallery away.
 //
-//  ## Why the pictures arrive in the route
+//  ## Why it is handed the pictures
 //
 //  Because there is nowhere else to get them. They are files in a directory
-//  ``CommunityHikeView`` owns per visit, the detail holding them never leaves
-//  that screen, and the sheet that builds this destination has no transport
-//  and no download of its own. Carrying them is also what keeps the preview
-//  underneath on the stack, which is what stops those files being collected
-//  while this screen is drawing them — see ``SheetRoute/communityPhoto(_:_:_:)``.
+//  ``CommunityHikeView`` owns per visit, and the detail holding them never
+//  leaves that screen. The preview stays on the sheet's stack under the
+//  gallery, which is what stops those files being collected while this screen
+//  is drawing them.
 //
-//  What the route carries is what the strip held at the tap. Over a preview,
-//  the gallery reads the visit's photographs as they stand now instead — see
+//  What it is handed is what the strip held at the tap. Over a preview, the
+//  gallery reads the visit's photographs as they stand now instead — see
 //  ``Live`` — because a curated route's Commons photographs land one at a
 //  time, and a hiker who opened the first before the rest were in would
 //  otherwise be held at *1 of 1*. It pages by file for the same reason: the
@@ -58,42 +47,28 @@
 //
 
 import CoreLocation
-import MapKit
 import OpenHikesData
 import SwiftUI
-
-/// The page a shared hike's gallery is resting on, retained while its route is
-/// on the sheet's stack.
-///
-/// The job ``PhotoViewerSelection`` does for the hiker's own gallery, and a
-/// separate type rather than a second field on it because the two identify a
-/// page differently: a ``HikePhoto`` has a `UUID`, and one of somebody else's
-/// photographs has nothing but the file this visit downloaded it into —
-/// which is the same thing its pin is paired by. Not its position, which
-/// moves when photographs land ahead of it. See ``SheetPresentation``, which
-/// holds both and releases each with its route.
-final class CommunityPhotoSelection {
-    var currentFile: URL?
-}
 
 struct CommunityPhotoViewer: View {
     /// Every downloaded photograph of the hike, in strip order, as the strip
     /// held them when it was tapped. What the gallery pages through unless
     /// ``live`` has newer.
     let photos: [CommunityGalleryPhoto]
-    /// The one the strip was tapped on, by its place in ``photos``. Only the
-    /// opening position — paging afterwards is remembered by ``selection``.
-    let startIndex: Int
+    /// The one the strip was tapped on, by its file. Only the opening
+    /// position.
+    let startFile: URL
     var mapController: MapController
-    /// Told just before this screen dismisses itself to show a photograph's
-    /// place on the map, so the sheet gets out of the way rather than snapping
-    /// back over the pin it was asked to reveal.
+    /// The hike they are of, which the caption names: `nil` for photographs
+    /// that belong to none.
+    var listing: CommunityListing?
+    /// Told as *Show on map* is pressed, so the sheet gets out of the way of
+    /// the pin it opens.
     var onShowOnMap: () -> Void = { /* no-op default */ }
     /// Where the preview's photo pins are published, so *Show on map* can open
     /// the one it is sending the reviewer to. `nil` in a preview or a test with
     /// no map behind it.
     var community: CommunityBrowser?
-    var selection = CommunityPhotoSelection()
     /// The preview's photographs as they stand now, for a gallery opened over
     /// a preview still downloading them, or `nil` where ``photos`` is all
     /// there will be.
@@ -107,47 +82,49 @@ struct CommunityPhotoViewer: View {
     /// or a reviewer flag with no transport behind it, is a menu that can
     /// offer something it cannot do. See ``CommunityPhotoActions``.
     var actions: Context?
-    /// Leaves the gallery, after a block or a takedown has made what it is
-    /// showing untrue.
-    var onLeave: () -> Void = { /* no-op default */ }
 
     /// No bigger than the file: ``CommunityPublisher/photoMaxPixelSize``
     /// re-encodes every published photograph to 1600 points on its long edge,
     /// so asking for more would be asking `ImageIO` to upscale.
     private static let pageMaxPixelSize = 1600
 
-    /// The page on screen, by its file — see ``CommunityPhotoSelection``.
+    /// The page on screen, by its file and not its position, which moves when
+    /// photographs land ahead of it.
     @State private var currentFile: URL?
     @State private var didRestoreStart = false
+
+    @Environment(\.photoGallery) private var gallery
 
     var body: some View {
         // Read once a pass, so the pages, the title and the buttons are all
         // drawn from the same answer.
-        let gallery = live?.photos(otherwise: photos) ?? photos
-        let current = currentFile.flatMap { file in gallery.first { $0.fileURL == file } }
-        // The black surface and the bar that has to be told about it are
-        // ``photoGalleryChrome()``, which the hiker's own gallery wears too.
-        return pages(gallery)
-            .photoGalleryChrome()
-            .overlay { controls(current, in: gallery) }
-            .navigationTitle(title(current, in: gallery))
-            .toolbar { toolbarContent(current) }
-        .accessibilityIdentifier("community-photo-viewer")
+        let shown = live?.photos(otherwise: photos) ?? photos
+        let current = currentFile.flatMap { file in shown.first { $0.fileURL == file } }
+        return PhotoGalleryScreen(
+            title: title(current, in: shown),
+            caption: current.flatMap { PhotoGalleryCaption.photo($0, of: listing) },
+            identifier: "community-photo-viewer"
+        ) {
+            pages(shown)
+        } actions: {
+            toolbarContent(current)
+        }
         .onAppear {
             // Assigning the scroll position before the scroll view exists is
             // ignored, so the opening page is set on the first appearance and
-            // never again — a rotation that replaces the host comes back to
-            // whatever the hiker was last looking at. The one tapped is found
-            // in what the strip held at the tap, which its place counts in.
+            // never again.
             guard !didRestoreStart else { return }
             didRestoreStart = true
-            let restored = selection.currentFile ?? photos.first { $0.index == startIndex }?.fileURL
-            currentFile = gallery.contains { $0.fileURL == restored } ? restored : gallery.first?.fileURL
+            currentFile = shown.contains { $0.fileURL == startFile } ? startFile : shown.first?.fileURL
         }
         .onChange(of: currentFile) { _, file in
             // A scroll view may report nil while its host is being removed.
-            // Only an actual page replaces the remembered selection.
-            if let file { selection.currentFile = file }
+            guard let file else { return }
+            gallery?.turn(to: .file(file))
+        }
+        .onChange(of: gallery?.step) { _, request in
+            guard let request else { return }
+            step(by: request.offset, in: shown)
         }
     }
 
@@ -173,64 +150,16 @@ struct CommunityPhotoViewer: View {
         .scrollTargetBehavior(.photoPages)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $currentFile)
-        .ignoresSafeArea(edges: .bottom)
     }
 
     // MARK: - Controls
-
-    /// Previous and next, merged into one pill.
-    ///
-    /// Disabled rather than hidden at the two ends, for the reason the hiker's
-    /// own gallery gives: a control that disappears moves the one beside it,
-    /// and at the end of a gallery that would shift the button about to be
-    /// pressed.
-    ///
-    /// **Automation reaches these two by label, not by identifier**, and the
-    /// identifiers below are there for symmetry with ``HikePhotoViewer``
-    /// rather than because anything can use them: this screen carries
-    /// `community-photo-viewer` on the `ZStack`, and SwiftUI pushes a
-    /// container's identifier down onto every descendant — so the leaf names
-    /// inside it are smothered. The toolbar escapes that, which is why the
-    /// map button's identifier does work. The same shape one screen over is
-    /// why ``PhotoUITests`` asks for `app.buttons["Next photo"]`.
-    ///
-    /// A Wikimedia Commons photograph has its credit with the pill — above
-    /// it upright, and at the leading edge on a screen turned on its side —
-    /// laid out as the hiker's own gallery lays out the same capsule. See
-    /// ``PhotoGalleryControls``. The credit's visibility is its own, since a
-    /// licence is owed on a gallery of one as much as on a gallery of twelve.
-    /// See ``PhotoLicenseCredit``.
-    private func controls(_ current: CommunityGalleryPhoto?, in gallery: [CommunityGalleryPhoto]) -> some View {
-        PhotoGalleryControls { placement in
-            if let commons = current?.commons {
-                PhotoLicenseCredit(author: commons.author, license: commons.license, placement: placement)
-            }
-        } steps: {
-            PhotoStepControls(
-                previousIdentifier: "community-previous-photo-button",
-                nextIdentifier: "community-next-photo-button",
-                // This gallery's own question about its own list.
-                hasDestination: { destination(by: $0, in: gallery) != nil },
-                step: { step(by: $0, in: gallery) }
-            )
-            // On the pill rather than on the controls, so an empty glass
-            // capsule is not left behind on a gallery of one — and so a
-            // credit beside it is not hidden with it.
-            .photoStepVisibility(count: gallery.count)
-        }
-    }
 
     @ToolbarContentBuilder
     private func toolbarContent(_ current: CommunityGalleryPhoto?) -> some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if let current, let coordinate = current.coordinate {
-                ShowPhotoSpotButton(
-                    coordinate: coordinate,
-                    mapController: mapController,
-                    identifier: "community-photo-show-on-map-button"
-                ) {
-                    // Asked for here and answered after the dismiss — see
-                    // ``CommunityBrowser/selectPhotoPin(_:)``.
+                ShowPhotoSpotButton(identifier: "community-photo-show-on-map-button") {
+                    mapController.showPhotoSpot(coordinate)
                     community?.selectPhotoPin(current.fileURL)
                     onShowOnMap()
                 }
@@ -243,8 +172,8 @@ struct CommunityPhotoViewer: View {
         GlassToolbarSpacer(placement: .topBarTrailing)
         // Drawn for a contributed photograph and **absent** for the hike
         // author's own, which is not a simplification: reporting or blocking
-        // over one of those is about the hike, and the hike's own screen one
-        // push back already offers both. A second door to the same two actions
+        // over one of those is about the hike, and the hike's own screen
+        // under this one already offers both. A second door to the same two actions
         // that named a different pair of records would be the bug this menu
         // exists to prevent.
         ToolbarItem(placement: .topBarTrailing) {
@@ -255,7 +184,8 @@ struct CommunityPhotoViewer: View {
                     blockList: actions.blockList,
                     transport: actions.transport,
                     review: actions.review,
-                    onLeave: onLeave
+                    // A block or a takedown has made what is on screen untrue.
+                    onLeave: { gallery?.close(.withItsPhotograph) }
                 )
             }
         }
@@ -304,16 +234,7 @@ struct CommunityPhotoViewer: View {
         guard let current else {
             return String(localized: "Photo")
         }
-        let place = String(localized: "\(current.index + 1) of \(gallery.count)")
-        // The credit goes in the title rather than under the picture, and it
-        // is the only place it *can* go: the page is a photograph against
-        // black edge to edge, and a caption drawn over it would sit on the
-        // picture it is about. A hike author's own photographs carry none —
-        // the screen this was pushed from is already headed with their name,
-        // and repeating it on every page would say something new about
-        // nothing.
-        guard let credit = current.credit else { return place }
-        return String(localized: "\(place) · by \(credit)")
+        return String(localized: "\(current.index + 1) of \(gallery.count)")
     }
 
     /// What a page is called, which is its place in the walk and when it was
@@ -326,9 +247,8 @@ struct CommunityPhotoViewer: View {
     private static func label(for photo: CommunityGalleryPhoto, of count: Int) -> String {
         var place = String(localized: "Photo \(photo.index + 1) of \(count)")
         // Spoken before the capture time, because *whose photograph is this*
-        // is the fact a screen-reader user has no other way to reach: the
-        // credit is drawn in the navigation title, which a page's own element
-        // does not carry.
+        // is the fact about a picture that a screen-reader user would
+        // otherwise have to leave it to find, at the foot of the screen.
         if let credit = photo.credit {
             place = String(localized: "\(place), by \(credit)")
         }
@@ -364,26 +284,33 @@ private struct CommunityPhotoPage: View {
     /// thing that knows how many there are.
     let label: String
 
-    @State private var image: Image?
+    @State private var image: PhotoImage?
     @State private var didFinishDecoding = false
+
+    @Environment(\.photoGallery) private var gallery
+
+    /// The picture, or while it is decoded the one its tile already has of it.
+    private var picture: PhotoImage? {
+        image ?? (didFinishDecoding ? nil : gallery?.sources.image(for: .file(photo.fileURL)))
+    }
 
     var body: some View {
         ZStack {
-            if let image {
-                image
-                    .resizable()
-                    .scaledToFit()
-            } else if didFinishDecoding {
-                unreadable
+            if let picture {
+                PhotoZoomPage(source: .file(photo.fileURL), image: picture, label: label)
+            } else {
+                // Before the decode lands: nothing at all, on the black. A
+                // spinner that appears and vanishes within a frame or two
+                // reads as a glitch, which is the argument
+                // ``CommunityPhotoTile`` makes about the same files one size
+                // down.
+                Color.clear
+                    .overlay { if didFinishDecoding { unreadable } }
+                    .accessibilityElement()
+                    .accessibilityLabel(accessibilityLabel)
             }
-            // Before the decode lands: nothing at all, on the black the viewer
-            // already drew. A spinner that appears and vanishes within a frame
-            // or two reads as a glitch, which is the argument
-            // ``CommunityPhotoTile`` makes about the same files one size down.
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement()
-        .accessibilityLabel(accessibilityLabel)
         .task(id: photo.fileURL) {
             // Both halves of the answer through the hand-off, so a decode
             // this page has moved on from — scrolled away from before it
@@ -416,7 +343,7 @@ private struct CommunityPhotoPage: View {
     }
 
     private var accessibilityLabel: String {
-        guard didFinishDecoding, image == nil else { return label }
+        guard didFinishDecoding else { return label }
         return String(localized: "\(label), unavailable")
     }
 }

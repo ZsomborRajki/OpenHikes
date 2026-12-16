@@ -252,6 +252,7 @@ struct HikePlacePhotoStrip: View {
                     .padding(.vertical, 2)
                 }
                 .scrollIndicators(.hidden)
+                .followsPhotoGallery { $0.hikePhotoID }
                 .accessibilityIdentifier("hike-place-photos")
             }
         }

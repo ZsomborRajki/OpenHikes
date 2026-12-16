@@ -5,17 +5,11 @@
 //  The gallery a Wikimedia Commons photograph's screen opens, turned over
 //  while it is up, and where its credit stands once it has been.
 //
-//  It was a cover presented from inside the sheet, and a rotation moves the
-//  sheet's screens to the side panel — a different host — which took the
-//  cover down with the old one: the hiker turned the phone to see a picture
-//  bigger and was dropped back on the screen they had opened it from. Pushed
-//  onto the sheet's stack now, as the other two galleries are, so a rotation
-//  moves it rather than closing it.
-//
-//  And turned on its side, the credit across the bottom sat on the picture
-//  the hiker had turned the phone to see. It stands at the leading edge
-//  there, in the black a photograph leaves either side of itself — see
-//  `PhotoGalleryControls.swift`.
+//  A rotation moves the sheet's screens to the side panel, a different host,
+//  and a gallery either of them presented went down with it: the hiker turned
+//  the phone to see a picture bigger and was dropped back on the screen they
+//  had opened it from. It is in a window of its own now, which a rotation
+//  turns and nothing else.
 //
 //  Split out of `OrientationUITests` for the reason `+Gallery` is.
 //
@@ -46,7 +40,7 @@ extension OrientationUITests {
             gallery.waitForExistence(timeout: UITestTimeout.navigation),
             "precondition: the photograph should open its gallery"
         )
-        tapWhenReady(app.buttons["Next photo"])
+        gallery.swipeLeft()
         let secondPage = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "2 of "))
             .firstMatch
         XCTAssertTrue(secondPage.waitForExistence(timeout: UITestTimeout.navigation))
@@ -67,9 +61,7 @@ extension OrientationUITests {
             secondPage.waitForExistence(timeout: UITestTimeout.navigation),
             "turned back upright, the gallery should still be on that page"
         )
-        // A tap that lands only on a gallery that is still there — a closing
-        // one is gone by the time it would answer.
-        tapWhenReady(app.buttons["Next photo"])
+        gallery.swipeLeft()
         XCTAssertTrue(
             app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "3 of ")).firstMatch
                 .waitForExistence(timeout: UITestTimeout.navigation),
@@ -77,11 +69,11 @@ extension OrientationUITests {
         )
     }
 
-    /// Opened in landscape, the credit stands at the leading edge, clear of
-    /// the photograph — measured against where the picture is drawn, which is
-    /// its page with the seeded 4:3 frame fitted into it and centred.
+    /// Opened in landscape, the credit is along the foot of the window as it
+    /// is upright, and a tap takes it off the photograph the hiker turned the
+    /// phone to see.
     @MainActor
-    func testALandscapeGalleryCreditsBesideThePhotograph() {
+    func testALandscapeGalleryCreditsAtTheFootUntilATapClearsIt() {
         addTeardownBlock {
             await MainActor.run { XCUIDevice.shared.orientation = .portrait }
         }
@@ -108,32 +100,21 @@ extension OrientationUITests {
             "precondition: the gallery should take the window"
         )
 
-        // The credit, and not the map's pin under the gallery, which is
-        // called the same thing.
-        let credit = app.buttons.matching(
-            NSPredicate(
-                format: "label == %@ AND identifier != %@",
-                "Photo by \(SeededCommons.firstAuthor) · \(SeededCommons.license)",
-                "community-commons-photo-pin"
-            )
-        ).firstMatch
+        let credit = element("photo-source-link", in: app)
         XCTAssertTrue(credit.waitForExistence(timeout: UITestTimeout.existence))
-        // The page the gallery opened at, which its label names.
-        let page = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", ", by \(SeededCommons.firstAuthor),"))
-            .firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: UITestTimeout.existence))
-        let pictureWidth = min(page.frame.width, page.frame.height * SeededCommons.aspectRatio)
-        let pictureMinX = page.frame.midX - pictureWidth / 2
-        XCTAssertLessThan(
-            credit.frame.midX,
-            app.frame.midX,
-            "the credit should stand at the leading edge"
+        XCTAssertEqual(credit.value as? String, "Photo by \(SeededCommons.firstAuthor)")
+        XCTAssertGreaterThan(credit.frame.minY, app.frame.height * Self.footShare, "the credit is along the foot")
+        XCTAssertLessThanOrEqual(credit.frame.maxY, app.frame.maxY, "and all of it is on screen")
+
+        gallery.tap()
+        XCTAssertTrue(
+            credit.waitForNonExistence(timeout: UITestTimeout.navigation),
+            "a tap should leave the photograph alone on the screen"
         )
-        XCTAssertLessThanOrEqual(
-            credit.frame.maxX,
-            pictureMinX,
-            "in the black beside the photograph rather than on it"
-        )
+        gallery.tap()
+        XCTAssertTrue(credit.waitForExistence(timeout: UITestTimeout.navigation))
     }
+
+    /// How far down a landscape window its foot begins.
+    private static let footShare: CGFloat = 0.7
 }

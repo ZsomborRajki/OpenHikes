@@ -36,9 +36,6 @@ struct HikePhotoPager: View {
     /// Takes a photograph out of the hike, or `nil` where the gallery has no
     /// business doing that — see ``HikePhotoPage/onRemove``.
     var onRemove: ((HikePhoto) -> Void)?
-    /// What a tap on a drawn photograph does, or `nil` for nothing — see
-    /// ``HikePhotoPage/onTap``.
-    var onTapPhoto: (() -> Void)?
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -48,8 +45,7 @@ struct HikePhotoPager: View {
                         photo: photo,
                         store: store,
                         onFileFound: { found in onFileFound(photo.id, found) },
-                        onRemove: onRemove.map { remove in { remove(photo) } },
-                        onTap: onTapPhoto
+                        onRemove: onRemove.map { remove in { remove(photo) } }
                     )
                     .containerRelativeFrame(.horizontal)
                     .id(photo.id)
@@ -60,7 +56,6 @@ struct HikePhotoPager: View {
         .scrollTargetBehavior(.photoPages)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $currentID)
-        .ignoresSafeArea(edges: .bottom)
     }
 }
 
@@ -95,14 +90,7 @@ struct HikePhotoPage: View {
     /// deletion would be an answer to a different one. The unreadable page
     /// then offers *Try Again* alone.
     var onRemove: (() -> Void)?
-    /// What a tap on the photograph does: the hiker's own gallery, with the
-    /// map brought in beside it, takes the whole screen back. `nil` while
-    /// there is nothing for a tap to do, which is also when VoiceOver hears
-    /// the photograph as a picture rather than a button.
-    ///
-    /// On the picture alone rather than the page, so the recovery states'
-    /// buttons keep their taps to themselves.
-    var onTap: (() -> Void)?
+    @Environment(\.photoGallery) private var gallery
 
     @State private var display = PhotoDisplay.loading
     /// Bumped by "Try Again", and part of the load's identity below.
@@ -117,29 +105,16 @@ struct HikePhotoPage: View {
 
     var body: some View {
         ZStack {
-            switch display {
-            case .loading:
+            if let picture {
+                PhotoZoomPage(source: .hike(photo.id), image: picture, label: Self.label(for: photo))
+            } else if case .unavailable(let reason) = display {
+                unavailable(reason)
+            } else {
                 ProgressView()
                     .controlSize(.large)
                     .tint(.white)
                     .accessibilityElement()
                     .accessibilityLabel(Self.label(for: photo))
-            case .ready(let loaded):
-                let image = Image(photoImage: loaded.image)
-                    .resizable()
-                    .scaledToFit()
-                    .accessibilityElement()
-                    .accessibilityLabel(Self.label(for: photo))
-                if let onTap {
-                    image
-                        .onTapGesture(perform: onTap)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityHint("Shows the photo full screen")
-                } else {
-                    image
-                }
-            case .unavailable(let reason):
-                unavailable(reason)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -158,6 +133,16 @@ struct HikePhotoPage: View {
                 display = answer
                 onFileFound(Self.hasFile(answer))
             }
+        }
+    }
+
+    /// The photograph, or while it is decoded the thumbnail its tile already
+    /// has of it: the picture a gallery opens on is the one that flew there.
+    private var picture: PhotoImage? {
+        switch display {
+        case .ready(let loaded): loaded.image
+        case .loading: gallery?.sources.image(for: .hike(photo.id))
+        case .unavailable: nil
         }
     }
 
