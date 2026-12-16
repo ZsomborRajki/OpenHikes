@@ -35,7 +35,7 @@ struct RouteStyleTests {
         #expect(style.tint == hike.tint)
         #expect(style.width == 9)
         #expect(style.pattern == .dotted)
-        #expect(style.border == hike.routeBorder)
+        #expect(style.border == Color(hex: "#FFFFFFFF"))
     }
 
     /// Deselecting leaves no trace of the last trail: the next route to be
@@ -55,7 +55,7 @@ struct RouteStyleTests {
         #expect(style.tint == RouteStyle.defaultTint)
         #expect(style.width == RouteStyle.defaultWidth)
         #expect(style.pattern == RouteStyle.defaultPattern)
-        #expect(style.border == RouteStyle.defaultBorder)
+        #expect(style.border == nil, "the map's own")
 
         // And the hike it used to follow can no longer reach it.
         let map = ObservationCounter { _ = style.tint }
@@ -202,13 +202,25 @@ struct RouteStyleTests {
         let hike = Fixture.hike(in: context)
         let style = RouteStyle()
         style.follow(hike)
-        #expect(style.border == RouteStyle.defaultBorder, "a new hike starts with the default border")
+        #expect(style.border == nil, "a new hike starts with the map's own border")
 
         hike.routeBorderHex = "#FFFFFFFF"
         await settleDelegateHop(until: "the border to reach the style") {
-            style.border == hike.routeBorder
+            style.border == Color(hex: "#FFFFFFFF")
         }
-        #expect(style.border == Color(hex: "#FFFFFFFF"))
+    }
+
+    /// What *Route Style* previews the line in has to be what the map draws
+    /// it in, whichever map that is.
+    @Test("a hike is outlined in the border picked for it, and in the map's own until then")
+    func borderIsTheMapsUntilPicked() throws {
+        let hike = Fixture.hike(in: try Fixture.modelContext())
+        #expect(hike.routeBorder(onDarkMap: false) == .black)
+        #expect(hike.routeBorder(onDarkMap: true) == .white)
+
+        hike.routeBorderHex = "#000000FF"
+        let picked = try #require(hike.pickedRouteBorder)
+        #expect([false, true].allSatisfy { hike.routeBorder(onDarkMap: $0) == picked })
     }
 
     /// Two writes in one turn: the second lands while no registration is armed

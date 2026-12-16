@@ -31,6 +31,15 @@ import SwiftUI
 struct RouteStyleView: View {
     let hike: Hike
 
+    @Environment(OpenHikesModel.self) private var appModel
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// The border the line wears on the map above: the hiker's, or the one
+    /// that map decides.
+    private var border: Color {
+        hike.routeBorder(onDarkMap: appModel.mapChrome.isDark(onPhone: colorScheme))
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -40,7 +49,7 @@ struct RouteStyleView: View {
                 }
                 PlaceCardList(title: String(localized: "Line")) {
                     widthRow
-                    RouteLinePatternPicker(hike: hike)
+                    RouteLinePatternPicker(hike: hike, border: border)
                         .padding(.vertical, 10)
                 }
                 PlaceCardList(title: String(localized: "All Hikes")) {
@@ -68,8 +77,8 @@ struct RouteStyleView: View {
 
     /// The outline round the line, beside the colour it outlines. The same
     /// picker, so "no border" is what it is for the colour too: the opacity
-    /// taken to zero. Every hike starts on opaque black — see
-    /// ``RouteStyle/defaultBorder``.
+    /// taken to zero. Every hike starts on the map's own, opaque black or
+    /// white — see ``RouteStyle/defaultBorder(onDarkMap:)``.
     private var borderRow: some View {
         ColorPicker(selection: borderBinding, supportsOpacity: true) {
             Label("Border", systemImage: "circle.dashed")
@@ -109,7 +118,7 @@ struct RouteStyleView: View {
 
     private var borderBinding: Binding<Color> {
         Binding(
-            get: { hike.routeBorder },
+            get: { border },
             set: { hike.routeBorderHex = RouteBorder.pickedHex($0.hexRGBA, over: hike.routeBorderHex) }
         )
     }
@@ -130,6 +139,11 @@ struct RouteStyleView: View {
 struct RouteStyleRow: View {
     let hike: Hike
 
+    /// Optional, as ``HikeOfflineCountryTile`` reads it: the hike screen is
+    /// also built where there is no model.
+    @Environment(OpenHikesModel.self) private var appModel: OpenHikesModel?
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         NavigationLink(value: SheetRoute.routeStyle(hike)) {
             HStack(spacing: 12) {
@@ -139,7 +153,9 @@ struct RouteStyleRow: View {
                 RouteLinePatternSwatch(
                     pattern: hike.routeLinePattern,
                     tint: hike.tintOpaque,
-                    border: hike.routeBorder
+                    border: hike.routeBorder(
+                        onDarkMap: (appModel?.mapChrome ?? .system).isDark(onPhone: colorScheme)
+                    )
                 )
                 .frame(width: 44, height: 16)
                 .accessibilityHidden(true)

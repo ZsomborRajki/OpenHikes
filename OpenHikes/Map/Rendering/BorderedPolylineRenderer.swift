@@ -5,10 +5,10 @@
 //  A plain line with an outline: the trail being drawn in the maker, the red
 //  line of a recording, and the shared hikes' lines in the Community tab. All
 //  of them sit on the same basemaps a hike's own line does, and a hike's line
-//  carries a black border by default — see ``RouteStyle/defaultBorder`` — so
-//  these carry one too, or the line on top of a green valley is the only one
-//  that disappears into it. Theirs is white over a map drawn dark, where
-//  black is lost too: see `MapCoordinator+LineOutlines.swift`.
+//  carries a border by default — see ``RouteStyle/defaultBorder(onDarkMap:)``
+//  — so these carry the same one, or the line on top of a green valley is the
+//  only one that disappears into it. The map decides its colour: see
+//  `MapCoordinator+LineOutlines.swift`.
 //
 //  Drawn the way ``DirectionalPolylineRenderer`` draws a hike's border, and
 //  from the same copy of the line, ``RouteBorderLine``: MapKit's own stroke,

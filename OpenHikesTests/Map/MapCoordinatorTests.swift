@@ -69,7 +69,9 @@ struct MapCoordinatorTests {
     /// holds it: the map observes it and keeps no reference of its own — see
     /// `MapCoordinatorTests+RouteTrim.swift`.
     let routeTrim = RouteTrimPreview()
-    private let routeStyle = RouteStyle()
+    /// Internal so the outline tests can follow a hike — see
+    /// `MapCoordinatorTests+LineOutlines.swift`.
+    let routeStyle = RouteStyle()
     /// Driven by a clock the test owns: `SheetMetrics` tells a resting sheet
     /// from a moving one by the gap between reports, so it would otherwise
     /// depend on how long the preceding assertions took.

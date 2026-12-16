@@ -78,7 +78,7 @@ public final class Hike {
     public var routeLinePatternID: String = RouteLinePattern.default.rawValue
     /// The colour of the outline drawn around the map polyline — see
     /// ``RouteBorder``. Stored like ``tintHex``, and empty until the hiker
-    /// picks one, which the app draws in its default border, opaque black.
+    /// picks one, which the app draws in the border that stands off the map.
     /// "No border" is a colour faded to zero opacity.
     public var routeBorderHex: String = ""
     /// Ordered track points making up the route.

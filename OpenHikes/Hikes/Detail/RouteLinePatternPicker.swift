@@ -8,8 +8,9 @@
 //  colour.
 //
 //  A view of its own for the reason the other appearance pieces are: it reads
-//  the hike's tint, border and pattern, and a colour drag writes the first two
-//  continuously.
+//  the hike's tint and pattern, and a colour drag writes the first
+//  continuously. The border is handed in, because the screen around it reads
+//  that one anyway and knows the map it is drawn on.
 //  Keeping the reads here means a drag repaints five small swatches rather
 //  than the detail screen around them.
 //
@@ -20,6 +21,8 @@ import SwiftUI
 
 struct RouteLinePatternPicker: View {
     let hike: Hike
+    /// What the line is outlined in on the map.
+    let border: Color
 
     private static let tileCornerRadius: CGFloat = 10
     /// Under the 6pt gap between swatches, so the five stay distinct targets
@@ -84,7 +87,7 @@ struct RouteLinePatternPicker: View {
         return Button {
             hike.routeLinePattern = pattern
         } label: {
-            RouteLinePatternSwatch(pattern: pattern, tint: hike.tintOpaque, border: hike.routeBorder)
+            RouteLinePatternSwatch(pattern: pattern, tint: hike.tintOpaque, border: border)
                 .frame(height: swatchHeight)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
