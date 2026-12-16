@@ -234,9 +234,9 @@ it, unchanged there since 2022.
 
 - **It needs a runtime of its own, which runs no other device:** iOS 27.1 as
   Xcode 27.1 installed it, and a build of iOS 27.2 for the Duo alone under
-  Xcode 27.2. CI's Xcode 27.0 has neither, so no gate runs on a Duo, and the
-  27.1 SDK's Duo APIs do not exist where CI's tests compile (*CI* in
-  `AGENTS.md` has the gate, and the Xcode a release is built with). Templates
+  Xcode 27.2. No gate runs on a Duo: CI's tests compile the 27.1 SDK's Duo
+  APIs and run on an `iPhone 18 Pro` (*CI* in `AGENTS.md` has the gate, and
+  the Xcode a release is built with). Templates
   and the pool pick the newest runtime that runs their device type, never
   just the newest.
 - **It boots closed**, on the cover display (466 × 678 points).

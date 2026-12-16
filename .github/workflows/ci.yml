@@ -19,15 +19,18 @@ permissions:
 # tops out at Xcode 26.6, so for as long as this workflow ran there, CI
 # compiled the project with a different Swift than anybody who works on it —
 # see *CI* in `AGENTS.md` for what that cost.
-# `xcode-27` carries Xcode 27.0 build 27A266a, whose Swift is 6.4 (a local
-# Xcode 27 matches it only while its own Swift is 6.4 too), and iOS 27.0
-# runtimes, whose Pro model is `iPhone 18 Pro`. It carries newer runtimes too,
-# some with an `iPhone 18 Pro` of their own, so the name is not a device:
-# each job that needs one reads its UDID back once.
+# The pin is Xcode 27.2, the newest Xcode `xcode-27` carries and the one a
+# release is built with (`testflight.yml`), whose Swift is 6.4 (a local Xcode
+# 27 matches it only while its own Swift is 6.4 too). So the tests compile and
+# run what an archive ships, the iOS 27.1 code behind a gate on the SDK
+# included (*CI* in `AGENTS.md`), on its iOS 27.2 runtime, whose Pro model is
+# `iPhone 18 Pro`. The image carries older runtimes with an `iPhone 18 Pro` of
+# their own, so the name is not a device: each job that needs one reads its
+# UDID back once, on the pinned Xcode's own runtime.
 #
 # DEVELOPER_DIR names the versioned symlink and not the real directory, which
-# on this image is `/Applications/Xcode_27_Release_Candidate.app` and will be
-# renamed under us the day the image rebuilds on a released Xcode.
+# the image can rename under us, as it did when 27.0 left its release
+# candidate's name.
 # `.github/actions/verify-xcode` turns a pin this image does not have into one
 # readable error instead of a deep build-log failure in every job.
 #
@@ -35,7 +38,7 @@ permissions:
 # while its capacity is balanced. That is an accepted cost here, and the way
 # back is this block plus the `runs-on:` lines below.
 env:
-  DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
   IOS_SIMULATOR: iPhone 18 Pro
 
 jobs:
@@ -503,10 +506,10 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
-    # The release's Xcode rather than this workflow's: `testflight.yml`
+    # The release's Xcode, named here as well as at the top: `testflight.yml`
     # archives with the newest one the image carries, so that code behind a
-    # gate on the SDK is compiled into what ships. This is the one job that
-    # runs that compiler and SDK before a release does.
+    # gate on the SDK is compiled into what ships, and the step below holds
+    # this pin to that one even when the workflow's own moves.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
