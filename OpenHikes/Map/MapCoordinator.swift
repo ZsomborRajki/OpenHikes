@@ -961,7 +961,7 @@ extension MapView.Coordinator {
             // shared hike's line, which is not it and must not be drawn in
             // the colour and width they chose for theirs.
             if let renderer = walkHighlightRenderer(for: polyline) ?? routeTrimRenderer(for: polyline)
-                ?? communityRouteRenderer(for: polyline) {
+                ?? communityRouteRenderer(for: polyline, on: mapView) {
                 return renderer
             }
             // And the trail being drawn, which is not a hike at all yet, the

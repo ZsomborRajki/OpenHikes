@@ -37,14 +37,32 @@ extension MapView.Coordinator {
     private static let pausedRouteDashPattern: [Int] = [1, 6]
 
     /// The outline of the lines nobody styles — the trail being drawn, a
-    /// recording's and the shared hikes' — which is every hike's border until
-    /// its owner picks one, so all the lines on a map read against the
-    /// basemap alike.
+    /// recording's, the library's and, over a map drawn light, the shared
+    /// hikes' — which is every hike's border until its owner picks one, so
+    /// all the lines on a map read against the basemap alike.
     static var defaultBorderColor: CGColor {
         #if os(macOS)
         NSColor(RouteStyle.defaultBorder).cgColor
         #else
         UIColor(RouteStyle.defaultBorder).cgColor
+        #endif
+    }
+
+    /// An outline that stands off the map as it is drawn: the black of
+    /// ``defaultBorderColor`` over a map drawn light, and white over one
+    /// drawn dark — OpenHikes Dark and OpenHikes Terrain Dark at every hour,
+    /// and Apple's maps while the phone is dark, whose chrome follows it
+    /// (``MapChrome``). Black round a line on a dark page is all but the
+    /// page's own colour, so the line drew as if it had no outline.
+    ///
+    /// Resolved against the map's appearance, never the app's, for the
+    /// reason `MapTrailDraftTint.swift` gives, so whatever wears it is drawn
+    /// again when the map turns over.
+    static func mapBorderColor(on mapView: MKMapView) -> CGColor {
+        #if canImport(UIKit)
+        mapTraits(of: mapView).userInterfaceStyle == .dark ? UIColor(Color.white).cgColor : defaultBorderColor
+        #else
+        defaultBorderColor
         #endif
     }
 
