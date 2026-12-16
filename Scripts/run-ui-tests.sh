@@ -652,6 +652,12 @@ fi
 # Scripts/simulate-hike.sh would fight the test for the simulator's position.
 xcrun simctl location "$device_udid" clear >/dev/null 2>&1 || true
 
+# An app the run before left up is ended here, before xcodebuild installs over
+# it. Left to the first test, its launch has to end an app the install has
+# already replaced, and on CI run 49775269441 that terminate hung for a minute
+# and failed the test.
+xcrun simctl terminate "$device_udid" tappium.com.OpenHikes >/dev/null 2>&1 || true
+
 # The raw stream is kept because the formatter is allowed to drop lines:
 # --test testLaunchPerformance reports through `measured [Time, s]`, which
 # xcbeautify does not emit. See Scripts/lib/xcodebuild-output.sh.
