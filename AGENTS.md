@@ -129,29 +129,30 @@ build`, `iOS Release build`, `Unsigned iOS archive`, `Thread sanitizer` and
   is a job-level `if:` rather than `paths-ignore:`, because a skipped job
   reports success and so would not block a check made required later.
   `Published legal pages` always runs: it is the one job that reads `docs/`.
-- **The toolchain is pinned.** CI uses the `xcode-27` image with Xcode 27.0
+- **The toolchain is pinned.** CI uses the `xcode-27` image with Xcode 27.2
   pinned by `DEVELOPER_DIR` at the top of `ci.yml`, and its Swift is 6.4. A
   local Xcode 27.x matches only while `xcrun swift --version` says 6.4 too.
   While CI ran Xcode 26.6, that version difference broke `main` three times
   with errors no local build could show.
 - **A release is built with the newest Xcode the image has**, 27.2, pinned in
-  `testflight.yml`. Code behind a gate on the SDK is compiled out of an
-  archive from an older one, and ships to nobody. `Unsigned iOS archive`
-  builds with the same Xcode, refuses to differ from it, and fails when the
-  closed iPhone Duo's layout is not in the binary.
+  `testflight.yml`, and the tests run on the same one. Code behind a gate on
+  the SDK is compiled out of an archive from an older one, and ships to
+  nobody. `Unsigned iOS archive` pins it again, refuses to differ from
+  `testflight.yml`, and fails when the closed iPhone Duo's layout is not in
+  the binary.
 - **CodeQL is the exception.** `codeql.yml` stays on `macos-26` with Xcode 26.6
   until a CodeQL bundle supports Swift 6.4. That makes it the one job
   compiling with the older Swift and SDK, so it catches what Xcode 27 accepts
   and 26.6 rejects: a nested type in an unannotated extension (see
   *Concurrency*), a member of a type reached only through a transitive import,
   and a memberwise init hidden by a `private` stored property.
-- **An API newer than CI's SDK needs a compile-time gate as well as
+- **An API newer than CodeQL's SDK needs a compile-time gate as well as
   `#available`.** `reorderable()` and `reorderContainer(for:)`, the app's only
-  iOS 27.0 APIs, sit behind `#if compiler(>=6.4)` for CodeQL. The two iOS 27.1
-  APIs, `toolbarVerticalBehavior(_:)` and UIKit's `bar(onEdge:extent:)` layout
-  region, sit behind `#if canImport(SwiftUI, _version: 8.0.85)`: CI's Xcode
-  27.0 is Swift 6.4 too, and only the SDK's SwiftUI version (8.0.84 there)
-  tells it apart.
+  iOS 27.0 APIs, sit behind `#if compiler(>=6.4)`. The two iOS 27.1 APIs,
+  `toolbarVerticalBehavior(_:)` and UIKit's `bar(onEdge:extent:)` layout
+  region, sit behind `#if canImport(SwiftUI, _version: 8.0.85)`, because an
+  Xcode 27.0 is Swift 6.4 too and only its SDK's SwiftUI version (8.0.84)
+  tells it apart. Only CodeQL compiles the side of either gate without them.
 - **The coverage floor.** `OpenHikes.app` line coverage must stay at or above
   76% (`COVERAGE_FLOOR`), and the floor is never lowered. The measurement
   leaves out the files in `Scripts/coverage-exclusions.txt`, which are
@@ -201,9 +202,9 @@ either: the second run waits silently on the first run's build lock.
 
 ### The iPhone Duo
 
-- **No gate runs on a Duo.** Its runtime is one CI's Xcode 27.0 lacks, so the
-  27.1 SDK's Duo APIs do not exist where CI's tests compile (*CI* has the
-  gate, and the Xcode a release is built with).
+- **No gate runs on a Duo.** CI's tests compile the 27.1 SDK's Duo APIs, but
+  run on an `iPhone 18 Pro` (*CI* has the gate, and the Xcode a release is
+  built with).
 - **Give hinge the pool device every time** (`-d "$udid"`): without `-d` it
   folds the only booted iPhone Duo, which on a shared machine can be another
   session's. Its runtime, its poses and how XCTest sees it are *The iPhone

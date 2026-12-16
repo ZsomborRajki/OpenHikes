@@ -16,10 +16,10 @@
 //  "the system presents bars vertically for sheets by default". Everything
 //  outside the sheet keeps the system's bars.
 //
-//  `toolbarVerticalBehavior(_:)` is iOS 27.1's, and CI builds with Xcode 27.0,
-//  whose SDK does not have it. `compiler(>=6.4)` cannot tell the two apart —
-//  both are Swift 6.4 — so the gate is the SwiftUI module's own version: 8.0.85
-//  in the 27.1 SDK, 8.0.84 in 27.0's.
+//  `toolbarVerticalBehavior(_:)` is iOS 27.1's, and an Xcode 27.0 SDK does
+//  not have it. `compiler(>=6.4)` cannot tell the two apart — both are Swift
+//  6.4 — so the gate is the SwiftUI module's own version: 8.0.85 in the 27.1
+//  SDK, 8.0.84 in 27.0's.
 //
 
 import SwiftUI
