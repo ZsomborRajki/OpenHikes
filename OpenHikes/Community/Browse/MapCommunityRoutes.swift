@@ -39,10 +39,11 @@
 //  Each is outlined as every other line on this map is — a hike's own, the
 //  trail being drawn, a recording — in the black a hike's line wears until
 //  its owner picks a colour (``RouteStyle/defaultBorder``), so a shared trail
-//  over a green valley does not disappear into it. Faded with the line: an
-//  opaque outline round a faded line would be the one part of it drawn at
-//  full strength. And not the hiker's own border colour, which belongs to
-//  their route for the reason its tint does.
+//  over a green valley does not disappear into it, and in white over a map
+//  drawn dark, as those are (`MapCoordinator+LineOutlines.swift`). Faded with
+//  the line: an opaque outline round a faded line would be the one part of
+//  it drawn at full strength. And not the hiker's own border colour, which
+//  belongs to their route for the reason its tint does.
 //
 //  The outline costs these lines their being thinner. A faded line is 5.8 pt
 //  across with it, against 5 for a hike's own line at its default width, so
@@ -227,7 +228,7 @@ extension MapView.Coordinator {
     /// The renderer for one of the shared hikes' lines, or `nil` for a
     /// polyline that is not one — which is what lets `rendererFor` ask this
     /// and carry on to the hiker's own route styles otherwise.
-    func communityRouteRenderer(for polyline: MKPolyline) -> MKPolylineRenderer? {
+    func communityRouteRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard let drawing = communityRoutes.first(where: { $0.polyline === polyline })
         else { return nil }
         let renderer = BorderedPolylineRenderer(polyline: polyline)
@@ -247,11 +248,9 @@ extension MapView.Coordinator {
         let tint = UIColor(drawing.line.listing.tint)
         #endif
         renderer.strokeColor = previewed ? tint : tint.withAlphaComponent(Self.communityRouteAlpha)
-        // Outlined in the default black, at the line's own strength — see
-        // *Faded, and underneath* above.
-        renderer.borderColor = previewed
-            ? Self.defaultBorderColor
-            : Self.defaultBorderColor.copy(alpha: Self.communityRouteAlpha)
+        // Outlined in the colour that stands off this map, at the line's own
+        // strength — see *Faded, and underneath* above.
+        outlineByTheMap(renderer, on: mapView, alpha: previewed ? 1 : Self.communityRouteAlpha)
         renderer.lineWidth = previewed ? Self.previewedRouteWidth : Self.communityRouteWidth
         renderer.lineJoin = .round
         renderer.lineCap = .round

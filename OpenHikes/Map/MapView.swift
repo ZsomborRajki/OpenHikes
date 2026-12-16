@@ -237,6 +237,9 @@ struct MapView: MapViewRepresentable, Equatable {
         #if os(iOS)
         coordinator.observeTrailDraftTint(on: mapView)
         #endif
+        // And the outline of every line nobody styles, which the map decides
+        // too — see `MapCoordinator+LineOutlines.swift`.
+        coordinator.observeLineOutlines(on: mapView)
         coordinator.community = community
         coordinator.searchCompleter = searchCompleter
         coordinator.drawnRouteTap = drawnRouteTap

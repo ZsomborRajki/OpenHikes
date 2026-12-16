@@ -27,6 +27,9 @@ import MapKit
 import OpenHikesData
 import SwiftUI
 import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension MapCoordinatorTests {
     private enum Area {
@@ -161,8 +164,9 @@ extension MapCoordinatorTests {
         #if os(iOS)
         let alpha = try #require(renderer.strokeColor?.cgColor.alpha)
         #expect(alpha < 1, "a stranger's trail must not read as the hiker's own")
-        // Outlined in the black every unstyled line wears, and faded with the
-        // line: a full-strength outline would be the one part of it that is not.
+        // Outlined in the black every unstyled line wears over a light map,
+        // and faded with the line: a full-strength outline would be the one
+        // part of it that is not.
         let border = try #require((renderer as? BorderedPolylineRenderer)?.borderColor)
         #expect(border.copy(alpha: 1) == MapView.Coordinator.defaultBorderColor)
         #expect(border.alpha == alpha)
@@ -199,6 +203,70 @@ extension MapCoordinatorTests {
         #expect((renderer as? BorderedPolylineRenderer)?.borderColor == MapView.Coordinator.defaultBorderColor)
         #endif
     }
+
+    #if os(iOS)
+    /// Black round a line on a dark page is all but the page's own colour,
+    /// so over OpenHikes Dark the shared lines looked unoutlined. See
+    /// `MapCoordinatorTests+LineOutlines.swift` for how the map is turned.
+    @Test(
+        "a shared line is outlined in black on a light map and in white on a dark one",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func sharedLineOutlineFollowsTheMap(style: UIUserInterfaceStyle) async throws {
+        let listing = CommunityListing.stub(id: "ridge")
+        let browser = await browserWithLines([listing], outlines: ["ridge": Self.line()])
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(community: browser), coordinator)
+        map.overrideUserInterfaceStyle = style
+        defer { detach(map) }
+        await settle(until: "the line to reach the map") {
+            !coordinator.communityRoutes.isEmpty
+        }
+        let faded = try #require(coordinator.communityRoutes.first?.polyline)
+        let fadedRenderer = try #require(
+            coordinator.mapView(map, rendererFor: faded) as? BorderedPolylineRenderer
+        )
+        let fadedBorder = try #require(fadedRenderer.borderColor)
+        #expect(fadedBorder.copy(alpha: 1)?.components == Self.mapOutline(on: style))
+        #expect(fadedBorder.alpha == MapView.Coordinator.communityRouteAlpha, "faded with the line")
+
+        browser.previewOpened(listing)
+        browser.previewLoaded(Self.line(), of: listing)
+        await settle(until: "the preview's own route to replace the outline") {
+            coordinator.communityRoutes.first?.line.isPreviewed == true
+        }
+        let previewed = try #require(coordinator.communityRoutes.first?.polyline)
+        let previewedRenderer = try #require(
+            coordinator.mapView(map, rendererFor: previewed) as? BorderedPolylineRenderer
+        )
+        #expect(previewedRenderer.borderColor?.components == Self.mapOutline(on: style), "at full strength")
+    }
+
+    /// Choosing another map moves the map's appearance under lines that are
+    /// already drawn, and a renderer holds the colours it was given.
+    @Test("a shared line already drawn takes the new outline when the map turns over")
+    func sharedLineOutlineFollowsAMapThatTurnsOver() async throws {
+        let browser = await browserWithLines([.stub(id: "ridge")], outlines: ["ridge": Self.line()])
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(community: browser), coordinator)
+        map.overrideUserInterfaceStyle = .light
+        map.updateTraitsIfNeeded()
+        defer { detach(map) }
+        await settle(until: "the line to reach the map") {
+            !coordinator.communityRoutes.isEmpty
+        }
+        let polyline = try #require(coordinator.communityRoutes.first?.polyline)
+        let renderer = try #require(coordinator.mapView(map, rendererFor: polyline) as? BorderedPolylineRenderer)
+        #expect(renderer.borderColor?.copy(alpha: 1)?.components == Self.mapOutline(on: .light), "precondition")
+
+        map.overrideUserInterfaceStyle = .dark
+        map.updateTraitsIfNeeded()
+        await settle(until: "the drawn line's outline to turn white") {
+            renderer.borderColor?.copy(alpha: 1)?.components == Self.mapOutline(on: .dark)
+        }
+        #expect(renderer.borderColor?.alpha == MapView.Coordinator.communityRouteAlpha, "still faded")
+    }
+    #endif
 
     /// Opening a preview frames its route, and does so even when all of that
     /// route is already inside the visible rect.

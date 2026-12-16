@@ -648,14 +648,21 @@ jobs:
       # app when they did (`CatalogIcons`). Measured with them at 88 suites,
       # with no race reported.
       #
+      # The lines drawn over the map joined later. A line's outline follows
+      # the map, so it changes on the main thread while MapKit draws the line
+      # on its tile threads (`MapCoordinator+LineOutlines.swift`), and
+      # `BorderedPolylineRendererTests` draws one on several threads at once
+      # while it changes. Measured with it at 89 suites, with no race
+      # reported; the renderer before its outline took a lock raced there.
+      #
       # A mistyped identifier here is silently ignored rather than rejected, so
       # a suite added to this list and never run looks exactly like one that
       # passes. Nested suites need their enclosing type — hence
       # `WidgetFeedSuites`, which is the enclosing type for the suites that
-      # share the App Group file, and which is why 76 entries resolve to 88
-      # suites rather than 76.
+      # share the App Group file, and which is why 77 entries resolve to 89
+      # suites rather than 77.
       #
-      # 88 is the guard, and the step after the run is what enforces it: an
+      # 89 is the guard, and the step after the run is what enforces it: an
       # identifier that resolves to nothing changes nothing about the exit
       # status, so the count has to be read out of the result bundle or it is
       # not a guard at all. Deliberately not the *test* count, which rises
@@ -765,6 +772,7 @@ jobs:
               -only-testing:OpenHikesTests/TilePreviewRendererTests \
               -only-testing:OpenHikesTests/HikingRouteSquaresTests \
               -only-testing:OpenHikesTests/HikingRoutesRendererTests \
+              -only-testing:OpenHikesTests/BorderedPolylineRendererTests \
               -only-testing:OpenHikesTests/OfflineCountriesDetailTests \
               -only-testing:OpenHikesTests/OfflineCountriesDownloadTests \
               -only-testing:OpenHikesTests/OfflineCountriesLaunchTests \
@@ -801,7 +809,7 @@ jobs:
       # selection, proximity, region gate, foreground off-trail feed and
       # selected line and selected line import suites all are — is selected by
       # a line that is already there. Selecting that one parent runs thirteen
-      # of the 88 suites, so adding a nested suite moves this number with no
+      # of the 89 suites, so adding a nested suite moves this number with no
       # change to the list at all.
       #
       # Tests are a floor for the reason the comment above gives: some 960 run
@@ -810,7 +818,7 @@ jobs:
       # that still resolves does. Raise it when the measured number rises.
       - name: Check the sanitized selection actually ran
         env:
-          EXPECTED_SUITES: "88"
+          EXPECTED_SUITES: "89"
           TEST_FLOOR: "905"
         run: |
           set -o pipefail

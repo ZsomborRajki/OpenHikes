@@ -31,7 +31,9 @@ struct MapCoordinatorTests {
     /// Never measures anything: no provider. The suite that does hands the
     /// map its own — see `MapCoordinatorTests+RouteShading.swift`.
     private let routeShading = RouteShading(provider: nil)
-    private let recordingTrace = RecordingTrace()
+    /// Internal so the outline tests get their own file — see
+    /// `MapCoordinatorTests+LineOutlines.swift`.
+    let recordingTrace = RecordingTrace()
     /// Internal, like `mapController` below, so the tracking-button tests get
     /// their own file — see `MapCoordinatorTests+SheetInsets.swift`.
     let sheetMetrics: SheetMetrics

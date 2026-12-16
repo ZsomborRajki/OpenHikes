@@ -36,10 +36,9 @@ extension MapView.Coordinator {
     /// the two at a glance on a route that carries both.
     private static let pausedRouteDashPattern: [Int] = [1, 6]
 
-    /// The outline of the lines nobody styles — the trail being drawn, a
-    /// recording's and the shared hikes' — which is every hike's border until
-    /// its owner picks one, so all the lines on a map read against the
-    /// basemap alike.
+    /// The black every hike's line is outlined in until its owner picks a
+    /// border, and the lines nobody styles are over a map drawn light — see
+    /// ``mapBorderColor(on:)``.
     static var defaultBorderColor: CGColor {
         #if os(macOS)
         NSColor(RouteStyle.defaultBorder).cgColor

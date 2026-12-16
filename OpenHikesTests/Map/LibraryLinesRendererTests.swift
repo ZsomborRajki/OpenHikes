@@ -38,6 +38,7 @@ struct LibraryLinesRendererTests {
     private static let tolerance = 3
 
     private static let black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+    private static let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
     private static let red = CGColor(red: 1, green: 0, blue: 0, alpha: 1)
     private static let blue = CGColor(red: 0, green: 0, blue: 1, alpha: 1)
     private static let basemap = CGColor(gray: 0.5, alpha: 1)
@@ -66,13 +67,23 @@ struct LibraryLinesRendererTests {
 
     /// `lines`, in the order given, drawn over the map into `tile`.
     private static func render(_ lines: [LibraryLinesRenderer.Line]) throws -> Canvas {
-        let renderer = LibraryLinesRenderer(
+        let renderer = renderer()
+        renderer.setLines(lines)
+        return try draw(renderer)
+    }
+
+    /// A renderer outlining its lines in black, as over a light map.
+    private static func renderer() -> LibraryLinesRenderer {
+        LibraryLinesRenderer(
             overlay: LibraryLinesOverlay(),
             layerAlpha: layerAlpha,
             lineWidth: lineWidth,
             borderColor: black
         )
-        renderer.setLines(lines)
+    }
+
+    /// What `renderer` draws over the map into `tile`.
+    private static func draw(_ renderer: LibraryLinesRenderer) throws -> Canvas {
         let canvas = try Canvas(side: side)
         canvas.context.setFillColor(basemap)
         canvas.context.fill(CGRect(x: 0, y: 0, width: side, height: side))
@@ -117,6 +128,26 @@ struct LibraryLinesRendererTests {
         #expect(Self.isNear(ring, try Self.expected(Self.black, over: map)), "\(ring)")
         #expect(middle[3] == 255 && ring[3] == 255, "the map is still under the line")
         #expect(Self.isNear(Self.pixel(canvas, x: 100, y: 0), map), "the map away from the line is untouched")
+    }
+
+    /// The outline is in every stroke the renderer keeps, so a new colour —
+    /// the map turning dark under the lines — has to build them again rather
+    /// than draw the ones it kept. See `MapCoordinator+LineOutlines.swift`.
+    @Test("a new outline colour reaches a line already drawn")
+    func aNewOutlineReachesALineAlreadyDrawn() throws {
+        let renderer = Self.renderer()
+        renderer.setLines([Self.line(Self.across(at: 128), Self.red)])
+        let before = try Self.draw(renderer)
+        let map = Self.pixel(before, x: 100, y: 128 + Self.clearOffset)
+        let blackRing = Self.pixel(before, x: 100, y: 128 + Self.ringOffset)
+        #expect(Self.isNear(blackRing, try Self.expected(Self.black, over: map)), "precondition: \(blackRing)")
+
+        renderer.setBorderColor(Self.white)
+        let after = try Self.draw(renderer)
+        let ring = Self.pixel(after, x: 100, y: 128 + Self.ringOffset)
+        #expect(Self.isNear(ring, try Self.expected(Self.white, over: map)), "\(ring)")
+        let middle = Self.pixel(after, x: 100, y: 128)
+        #expect(Self.isNear(middle, try Self.expected(Self.red, over: map)), "the line itself is unchanged: \(middle)")
     }
 
     /// The loop behind the house, walked forty times, is one faded line —

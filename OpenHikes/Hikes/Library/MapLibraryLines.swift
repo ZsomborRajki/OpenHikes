@@ -12,7 +12,8 @@
 //
 //  Each line is drawn the way the *Community* tab draws a shared hike — its
 //  own colour, outlined in the black a hike's line wears until its owner picks
-//  one (``RouteStyle/defaultBorder``), line and outline faded together — so
+//  one (``RouteStyle/defaultBorder``), or in white over a map drawn dark
+//  (`MapCoordinator+LineOutlines.swift`), line and outline faded together — so
 //  the selected route stays the one thing on the map at full strength. But a
 //  little stronger than the shared ones, ``libraryLineAlpha`` against
 //  ``communityRouteAlpha``, and drawn over them: a hike in the library,
@@ -176,12 +177,14 @@ extension MapView.Coordinator {
     }
 
     /// The renderer for the library's overlay, handed what is drawn now.
-    func libraryLinesRenderer(for overlay: LibraryLinesOverlay) -> LibraryLinesRenderer {
+    func libraryLinesRenderer(for overlay: LibraryLinesOverlay, on mapView: MKMapView) -> LibraryLinesRenderer {
         let renderer = LibraryLinesRenderer(
             overlay: overlay,
             layerAlpha: Self.libraryLineAlpha,
             lineWidth: Self.libraryLineWidth,
-            borderColor: Self.defaultBorderColor
+            // Kept following the map by `MapCoordinator+LineOutlines.swift`,
+            // through ``LibraryLinesMapState/renderer``.
+            borderColor: Self.mapBorderColor(on: mapView)
         )
         renderer.setLines(libraryMap.drawings.reversed().map(\.rendered))
         libraryMap.renderer = renderer

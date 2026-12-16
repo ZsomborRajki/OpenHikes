@@ -7,7 +7,8 @@
 //  of them sit on the same basemaps a hike's own line does, and a hike's line
 //  carries a black border by default — see ``RouteStyle/defaultBorder`` — so
 //  these carry one too, or the line on top of a green valley is the only one
-//  that disappears into it.
+//  that disappears into it. Theirs is white over a map drawn dark, where
+//  black is lost too: see `MapCoordinator+LineOutlines.swift`.
 //
 //  Drawn the way ``DirectionalPolylineRenderer`` draws a hike's border, and
 //  from the same copy of the line, ``RouteBorderLine``: MapKit's own stroke,
@@ -31,8 +32,21 @@ import AppKit
 
 nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
     /// The outline's colour, or `nil` — or a clear colour — for none.
+    ///
+    /// Held under the lock its copy of the line is kept under, with that
+    /// copy, because it changes on the main thread while MapKit draws on
+    /// its own: when the map turns over (`MapCoordinator+LineOutlines.swift`).
+    /// A draw reads the two together and builds the copy from the colour it
+    /// finds there, so it can neither read the colour as it is written nor
+    /// put a copy in the old colour back after a change has cleared it.
     var borderColor: CGColor? {
-        didSet { invalidateBorderLine() }
+        get { outline.withLockUnchecked { $0.color } }
+        set {
+            outline.withLockUnchecked { outline in
+                guard outline.color != newValue else { return }
+                outline = Outline(color: newValue)
+            }
+        }
     }
 
     override var lineWidth: CGFloat {
@@ -49,23 +63,28 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
         didSet { invalidateBorderLine() }
     }
 
-    /// The border's copy of the line, built by the first draw that needs it
-    /// and never changed afterwards, for the reasons
-    /// ``DirectionalPolylineRenderer``'s own copy gives.
-    private let borderLine = OSAllocatedUnfairLock<(scale: CGFloat, line: MKPolylineRenderer)?>(
-        uncheckedState: nil
-    )
+    /// The outline's colour, and the border's copy of the line in it.
+    private struct Outline {
+        var color: CGColor?
+        /// Built by the first draw that needs it, from ``color``, and never
+        /// changed afterwards, for the reasons ``DirectionalPolylineRenderer``'s
+        /// own copy gives. Dropped with any change it was built from.
+        var line: (scale: CGFloat, line: MKPolylineRenderer)?
+    }
+
+    private let outline = OSAllocatedUnfairLock<Outline>(uncheckedState: Outline())
 
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
-        let isolation = isolationBounds(in: mapRect, zoomScale: zoomScale)
+        // One read of the outline for the whole draw — see ``borderColor``.
+        let border = borderLine(forScale: contentScaleFactor)
+        let isolation = border == nil ? nil : isolationBounds(in: mapRect, zoomScale: zoomScale)
         if let isolation { context.beginTransparencyLayer(in: isolation, auxiliaryInfo: nil) }
-        if let borderColor, borderColor.alpha > 0 {
+        if let border {
             context.saveGState()
             // MapKit can leave a dash on the context, which a copy drawn solid
             // would otherwise inherit.
             context.setLineDash(phase: 0, lengths: [])
-            borderLine(forScale: contentScaleFactor, color: borderColor)
-                .draw(mapRect, zoomScale: zoomScale, in: context)
+            border.draw(mapRect, zoomScale: zoomScale, in: context)
             // The line's own stroke, clearing what it covers, so what is left
             // of the copy is a ring.
             context.setBlendMode(.clear)
@@ -77,7 +96,8 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
     }
 
     /// Where to draw the line and its border into a transparency layer, or
-    /// `nil` where they need none: with no border, or under an opaque line.
+    /// `nil` where they need none: under an opaque line. Asked only for a
+    /// line drawn with a border.
     ///
     /// The context MapKit hands a renderer is the tile every overlay at the
     /// line's level is drawn into, the basemap's tiles first — see
@@ -94,7 +114,7 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
     /// made on every draw — bounded by the line and its border, so a tile the
     /// line only crosses a corner of pays for that corner.
     private func isolationBounds(in mapRect: MKMapRect, zoomScale: MKZoomScale) -> CGRect? {
-        guard let borderColor, borderColor.alpha > 0, (strokeColor?.cgColor.alpha ?? 0) < 1 else { return nil }
+        guard (strokeColor?.cgColor.alpha ?? 0) < 1 else { return nil }
         let width = Double(lineWidth)
         let stroke = (width + RouteBorder.width(forLineWidth: width) * 2) * Double(contentScaleFactor / zoomScale)
         let bounds = overlay.boundingMapRect.insetBy(dx: -stroke, dy: -stroke).intersection(mapRect)
@@ -103,12 +123,16 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
     }
 
     private func invalidateBorderLine() {
-        borderLine.withLockUnchecked { $0 = nil }
+        outline.withLockUnchecked { $0.line = nil }
     }
 
-    private func borderLine(forScale scale: CGFloat, color: CGColor) -> MKPolylineRenderer {
-        borderLine.withLockUnchecked { built in
-            if let built, built.scale == scale { return built.line }
+    /// The border's copy of the line for a renderer at `scale`, in the
+    /// outline's colour, or `nil` for no outline. Built under the lock the
+    /// colour is held under, from the colour held there.
+    private func borderLine(forScale scale: CGFloat) -> MKPolylineRenderer? {
+        outline.withLockUnchecked { outline in
+            guard let color = outline.color, color.alpha > 0 else { return nil }
+            if let built = outline.line, built.scale == scale { return built.line }
             let line = RouteBorderLine.make(
                 for: polyline,
                 lineWidth: Double(lineWidth),
@@ -117,7 +141,7 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
                 color: color,
                 scale: scale
             )
-            built = (scale, line)
+            outline.line = (scale, line)
             return line
         }
     }
