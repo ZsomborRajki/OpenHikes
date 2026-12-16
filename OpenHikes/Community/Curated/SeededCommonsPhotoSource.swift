@@ -19,6 +19,12 @@
 //  page that names nobody is an ordinary case and the credit has a shape for
 //  it: the licence and the link, with nobody in front of them.
 //
+//  The first along a route is a panorama, eight times as wide as it is tall,
+//  because Commons holds plenty and a strip draws each in a square: filled
+//  into its tile, one once took the taps of every tile drawn before it — see
+//  ``photoTileClip(cornerRadius:)``. Along a route only, where the strips
+//  are: an area's photographs stand as pins and in a grid.
+//
 //  An area search finds two more, taken a few metres from the third, because
 //  a spot photographed from every side is the ordinary shape of a summit or a
 //  hut on Commons, and the *Community* tab draws such a group as one pin —
@@ -50,6 +56,11 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     private static let frameWidth = 1008.0
     private static let frameHeight = 756.0
     private static let frameSize = CGSize(width: frameWidth, height: frameHeight)
+    /// The first along a route, eight times as wide as it is tall — see this
+    /// file's header.
+    private static let panoramaWidth = 2048.0
+    private static let panoramaHeight = 256.0
+    private static let panoramaSize = CGSize(width: panoramaWidth, height: panoramaHeight)
     // swiftlint:disable force_unwrapping
     private static let licenseURL = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!
     private static let filePage = URL(string: "https://commons.wikimedia.org/wiki/File:Seeded_trail_photo.jpg")!
@@ -60,7 +71,7 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
         guard route.count > 1 else { return [] }
         let profile = RouteProfile(route: route)
         let spots = Self.positions.map { profile.coordinate(atDistance: profile.totalDistanceMeters * $0) }
-        return try await Self.photos(at: spots, downloadingInto: directory)
+        return try await Self.photos(at: spots, downloadingInto: directory, panorama: 0)
     }
 
     /// The same three, reported as the live source reports them — the pick,
@@ -130,10 +141,12 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     private static let besideThird: [(north: Double, east: Double)] = [(12, 0), (0, 12)]
 
     /// One photograph per spot that has one, each its own Commons page so
-    /// that a viewer and a save can tell them apart.
+    /// that a viewer and a save can tell them apart, and the one at
+    /// `panorama` drawn as one.
     private static func photos(
         at spots: [CLLocationCoordinate2D?],
-        downloadingInto directory: URL
+        downloadingInto directory: URL,
+        panorama: Int? = nil
     ) async throws -> [CommonsPhoto] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var photos: [CommonsPhoto] = []
@@ -141,7 +154,7 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
             guard let coordinate = spot,
                   let data = await SeededPhotoFixture.encodedImage(
                       index: firstFrame + index,
-                      size: frameSize
+                      size: index == panorama ? panoramaSize : frameSize
                   )
             else { continue }
             try Task.checkCancellation()

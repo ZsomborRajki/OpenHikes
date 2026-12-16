@@ -397,7 +397,7 @@ struct HikePhotoThumbnail: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: cornerRadius))
+        .photoTileClip(cornerRadius: cornerRadius)
         .photoGallerySource(.hike(photo.id), image: picture, cornerRadius: cornerRadius)
         // The picture is the content and the button around it has no label of
         // its own, so this is where the whole name is spoken.

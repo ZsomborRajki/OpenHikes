@@ -436,7 +436,7 @@ private struct HikePlaceStagedPhotoStrip: View {
     private func tile(_ photo: HikePlaceStagedPhoto, label: String) -> some View {
         thumbnail(photo)
             .frame(width: PhotoTileMetrics.stripTileSize, height: PhotoTileMetrics.stripTileSize)
-            .clipShape(.rect(cornerRadius: PhotoTileMetrics.cornerRadius))
+            .photoTileClip(cornerRadius: PhotoTileMetrics.cornerRadius)
             .overlay(alignment: .topTrailing) {
                 Button("Remove Photo", systemImage: "xmark.circle.fill") { session.remove(photo.id) }
                     .labelStyle(.iconOnly)

@@ -528,7 +528,7 @@ private struct DiscoveredPhotoTile: View {
                 .padding(Self.badgeInset)
         }
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: cornerRadius))
+        .photoTileClip(cornerRadius: cornerRadius)
         .overlay {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 3)

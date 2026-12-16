@@ -1248,6 +1248,10 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
 - **A glyph-only button** carries an `accessibilityLabel` and
   `minimumTapTarget()`.
 - **Decoration** is `.accessibilityHidden(true)`.
+- **A photograph filled into a frame is clipped with
+  `photoTileClip(cornerRadius:)`**, which cuts its touches and its element to
+  the frame as well. A clip alone cuts only the drawing, and a panorama in a
+  strip takes the taps of the tiles before it.
 - **Identifiers go on leaves, never on containers.**
 
 ### Platform contracts

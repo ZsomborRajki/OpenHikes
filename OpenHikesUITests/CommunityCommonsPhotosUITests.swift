@@ -83,6 +83,41 @@ nonisolated final class CommunityCommonsPhotosUITests: XCTestCase {
         )
     }
 
+    /// The first Commons photograph along the route is a panorama, which the
+    /// strip fills into a square, and every tile before it still opens its
+    /// own photograph: the one beside it, which used to open the panorama,
+    /// and the first, which used to open nothing. Nor does VoiceOver frame
+    /// the panorama as the whole strip. See `photoTileClip(cornerRadius:)` in
+    /// the app.
+    @MainActor
+    func testATileBesideAPanoramaOpensItsOwnPhotograph() {
+        let app = launchCommunity(scenario: .commons)
+        selectCommunityTab(in: app)
+        openCommunityHike(titled: SeededCuratedTrail.loopTitle, in: app)
+
+        let panorama = SeededContribution.photoCount
+        XCTAssertTrue(
+            communityPhotoTile(at: panorama, in: app).waitForExistence(timeout: UITestTimeout.trace),
+            "the panorama should join the strip after the contributed photographs"
+        )
+        let total = SeededContribution.photoCount + SeededCommons.count
+        for index in [panorama - 1, 0] {
+            tapWhenReady(communityPhotoTile(at: index, in: app))
+            XCTAssertTrue(
+                app.navigationBars["\(index + 1) of \(total)"].waitForExistence(timeout: UITestTimeout.navigation),
+                "tile \(index + 1) should open its own photograph, not the panorama beside it"
+            )
+            closePhotoGallery(in: app)
+        }
+        let square = communityPhotoTile(at: panorama, in: app).frame
+        XCTAssertEqual(
+            square.width,
+            square.height,
+            accuracy: 1,
+            "and the panorama's element should be its own square, not the whole picture"
+        )
+    }
+
     /// A photograph the tab's search found opens its own screen, credited,
     /// and *Plan a Trail Here* opens the maker with the camera's spot as the
     /// destination and the start still to choose.

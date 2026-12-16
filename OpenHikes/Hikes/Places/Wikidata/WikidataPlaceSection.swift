@@ -99,7 +99,7 @@ struct WikidataPlacePhotoView: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
-            .clipShape(.rect(cornerRadius: Self.cornerRadius))
+            .photoTileClip(cornerRadius: Self.cornerRadius)
             .accessibilityElement()
             .accessibilityLabel(label)
             .accessibilityAddTraits(.isImage)
