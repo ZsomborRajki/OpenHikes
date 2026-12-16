@@ -504,6 +504,11 @@ is promoted, and stamps the version at build time: the tags, not
   what the map's controls open, and how either ended reaches the sheet's
   path as an `ActivityEnding`. The capsule stands at the foot of the leading
   column, where the record button stood, and the pills stand on it.
+- **The App Store's rating prompt is asked for at two moments only**, by
+  the owner's decision (`AppReviewPrompt`): a recording saved from Stop's
+  name alert, and a walk that finished its trail. Never from a button or at
+  launch, and never under `isRunningTests`. The system's limit is its only
+  pacing.
 - **The map is imperative MapKit behind `MapView`.** `MapView.Coordinator`
   observes stable controllers and updates `MKMapView` directly. Tiles flow
   through `CachingTileOverlayRenderer` into `TileCache`, auto-saves through

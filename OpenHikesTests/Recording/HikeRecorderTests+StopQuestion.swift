@@ -104,6 +104,56 @@ extension HikeRecorderTests {
         #expect(recorder.phase == .idle)
     }
 
+    /// The name alert's Save is one of the moments the rating prompt is
+    /// asked for after. See ``AppReviewPrompt``.
+    @Test("a save from the name alert asks for the rating prompt")
+    func stopQuestionAsksForARating() async {
+        var prompts = 0
+        let review = AppReviewPrompt {
+            prompts += 1
+            return true
+        }
+        let recorder = makeRecorder()
+        let question = RecordingStopQuestion(recorder: recorder, endings: EventFeed(), review: review)
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        clock.advance(by: 60)
+        source.deliver(fix(latitude: 47.631))
+        await question.ask()
+        #expect(prompts == 0, "asking for a name is not a finish")
+
+        await question.save()
+
+        #expect(recorder.phase == .idle)
+        #expect(prompts == 1)
+    }
+
+    /// A failed save leaves the hiker past a failure, not a finish, and its
+    /// *Retry Save* is not a moment either.
+    @Test("a failed save and its retry ask for no rating")
+    func stopQuestionAsksNoRatingAfterAFailure() async {
+        var prompts = 0
+        let review = AppReviewPrompt {
+            prompts += 1
+            return true
+        }
+        let saver = ScriptedModelContextSaver(failedSaveNumbers: [2])
+        let recorder = makeRecorder(saveModelContext: saver.save)
+        let question = RecordingStopQuestion(recorder: recorder, endings: EventFeed(), review: review)
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        clock.advance(by: 60)
+        source.deliver(fix(latitude: 47.631))
+        await question.ask()
+
+        await question.save()
+        #expect(recorder.canRetrySave, "the scripted refusal should fail the first save")
+        await question.retrySave()
+
+        #expect(recorder.phase == .idle)
+        #expect(prompts == 0)
+    }
+
     /// The capsule's question can stay up while the watch or an intent ends
     /// the recording it asked about and another starts. An answer given then
     /// is for a recording that has gone, and touches the new one not at all.
