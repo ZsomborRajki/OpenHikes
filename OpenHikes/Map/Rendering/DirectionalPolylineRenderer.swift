@@ -55,14 +55,31 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
 
     /// The hike's border colour, set alongside ``pattern``. A `CGColor`
     /// rather than the platform colour because that is all drawing needs; an
-    /// alpha of zero — every hike that never picked one — draws nothing.
+    /// alpha of zero draws nothing.
+    ///
+    /// Behind a lock because it changes on the main thread while MapKit draws
+    /// on its own, when the map turns over under a line whose border the map
+    /// decides (`MapCoordinator+LineOutlines.swift`). Written before the
+    /// copies built from it are dropped, and each of those is built under its
+    /// own lock from the colour read there: so a copy in the old colour was
+    /// begun before the drop, which takes it, and none is left for later
+    /// draws.
     var borderColor: CGColor? {
-        didSet {
+        get { heldBorderColor.withLockUnchecked { $0 } }
+        set {
+            let changed = heldBorderColor.withLockUnchecked { color in
+                guard color != newValue else { return false }
+                color = newValue
+                return true
+            }
+            guard changed else { return }
             invalidateBorderLine()
             invalidateShadeLines()
             invalidateRunLines()
         }
     }
+
+    private let heldBorderColor = OSAllocatedUnfairLock<CGColor?>(uncheckedState: nil)
 
     override var lineWidth: CGFloat {
         didSet {

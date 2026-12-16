@@ -38,6 +38,13 @@ nonisolated enum MapChrome: Equatable, Sendable {
         }
     }
 
+    /// Whether the map is drawn dark, with the phone in `phone`: what the map
+    /// itself reads off its traits (`MapCoordinator+LineOutlines.swift`), for
+    /// a screen beside it that shows how a line is drawn there.
+    func isDark(onPhone phone: ColorScheme) -> Bool {
+        (colorScheme ?? phone) == .dark
+    }
+
     #if canImport(UIKit)
     /// What the map view overrides its own appearance with, which the UIKit
     /// controls inside it take.
@@ -56,5 +63,15 @@ extension MapBase {
     var chrome: MapChrome {
         guard let tileSource else { return .system }
         return TileProvider.vectorPalette(forProviderID: tileSource.providerID).isDark ? .dark : .light
+    }
+}
+
+extension OpenHikesModel {
+    /// The appearance of the map on screen, for a screen that is not handed
+    /// the map itself. Changes when another map is chosen, and with the
+    /// subscription that draws it.
+    var mapChrome: MapChrome {
+        TileProvider.renderable(id: storedSettings.tileProviderID, entitlement: entitlement.state)
+            .renderedBase.chrome
     }
 }

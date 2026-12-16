@@ -10,10 +10,8 @@
 //
 
 import CoreGraphics
-import Dispatch
 import MapKit
 @testable import OpenHikes
-import os
 import Testing
 
 @Suite("Bordered polyline rendering")
@@ -212,24 +210,6 @@ struct BorderedPolylineRendererTests {
 
     // MARK: - An outline that changes
 
-    /// The pixels of the ring round the line down column `x`: inked in
-    /// `outlined` where `plain`, the same line with no outline, is not.
-    private static func ring(in outlined: Canvas, around plain: Canvas, column x: Int = 100) -> [[UInt8]] {
-        (0..<outlined.context.height)
-            .filter { outlined.isInked(x: x, row: $0) && !plain.isInked(x: x, row: $0) }
-            .map { outlined.pixel(x: x, row: $0) }
-    }
-
-    /// White at whatever strength the pixel has: the bitmap is
-    /// premultiplied, so a white pixel's colour is its alpha.
-    private static func isWhite(_ pixel: [UInt8]) -> Bool {
-        pixel.prefix(3).allSatisfy { Int($0) >= Int(pixel[3]) - 4 }
-    }
-
-    private static func isBlack(_ pixel: [UInt8]) -> Bool {
-        pixel.prefix(3).allSatisfy { $0 <= 4 }
-    }
-
     /// The map turning over changes the outline of a line MapKit has already
     /// drawn (`MapCoordinator+LineOutlines.swift`), and the copy of the line
     /// the outline is drawn from is kept between draws.
@@ -238,12 +218,12 @@ struct BorderedPolylineRendererTests {
         let polyline = DirectionalPolylineRendererTests.line()
         let renderer = Self.renderer(on: polyline, border: Self.black)
         let plain = try Self.renderCentered(Self.renderer(on: polyline, border: nil), of: polyline)
-        let before = Self.ring(in: try Self.renderCentered(renderer, of: polyline), around: plain)
-        #expect(!before.isEmpty && before.allSatisfy(Self.isBlack), "precondition: \(before)")
+        let before = try Self.renderCentered(renderer, of: polyline).ring(around: plain)
+        #expect(!before.isEmpty && before.allSatisfy(Canvas.isBlack), "precondition: \(before)")
 
         renderer.borderColor = Self.white
-        let after = Self.ring(in: try Self.renderCentered(renderer, of: polyline), around: plain)
-        #expect(!after.isEmpty && after.allSatisfy(Self.isWhite), "\(after)")
+        let after = try Self.renderCentered(renderer, of: polyline).ring(around: plain)
+        #expect(!after.isEmpty && after.allSatisfy(Canvas.isWhite), "\(after)")
     }
 
     /// The outline changes on the main thread while MapKit draws the line on
@@ -269,44 +249,7 @@ struct BorderedPolylineRendererTests {
         await drawing.value
 
         let plain = try Self.renderCentered(Self.renderer(on: polyline, border: nil, alpha: 0.5), of: polyline)
-        let ring = Self.ring(in: try Self.renderCentered(tiles.renderer, of: polyline), around: plain)
-        #expect(!ring.isEmpty && ring.allSatisfy(Self.isWhite), "after \(turns) turns: \(ring)")
-    }
-
-    /// A renderer and its line, carried to the threads the test draws on as
-    /// MapKit carries its own to its tile threads: neither type says it is
-    /// `Sendable`, and how the renderer holds up there is what is tested.
-    nonisolated private final class TileThreads: @unchecked Sendable {
-        let renderer: BorderedPolylineRenderer
-        let polyline: MKPolyline
-        private let finished = OSAllocatedUnfairLock(initialState: 0)
-
-        init(renderer: BorderedPolylineRenderer, of polyline: MKPolyline) {
-            self.renderer = renderer
-            self.polyline = polyline
-        }
-
-        /// How many draws have finished.
-        var drawn: Int { finished.withLock { $0 } }
-
-        /// Draws the line `count` times, as many at once as the machine
-        /// allows, each into a tile of its own.
-        func draw(_ count: Int) {
-            let side = 256
-            DispatchQueue.concurrentPerform(iterations: count) { _ in
-                guard let context = CGContext(
-                    data: nil,
-                    width: side,
-                    height: side,
-                    bitsPerComponent: 8,
-                    bytesPerRow: side * 4,
-                    space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                ) else { return }
-                context.translateBy(x: 0, y: CGFloat(side / 2))
-                renderer.draw(polyline.boundingMapRect, zoomScale: 1, in: context)
-                finished.withLock { $0 += 1 }
-            }
-        }
+        let ring = try Self.renderCentered(tiles.renderer, of: polyline).ring(around: plain)
+        #expect(!ring.isEmpty && ring.allSatisfy(Canvas.isWhite), "after \(turns) turns: \(ring)")
     }
 }

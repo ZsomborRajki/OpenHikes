@@ -37,10 +37,10 @@
 //  it.
 //
 //  Each is outlined as every other line on this map is — a hike's own, the
-//  trail being drawn, a recording — in the black a hike's line wears until
-//  its owner picks a colour (``RouteStyle/defaultBorder``), so a shared trail
-//  over a green valley does not disappear into it, and in white over a map
-//  drawn dark, as those are (`MapCoordinator+LineOutlines.swift`). Faded with
+//  trail being drawn, a recording — in the border a hike's line wears until
+//  its owner picks one, so a shared trail over a green valley does not
+//  disappear into it: black, and white over a map drawn dark
+//  (`MapCoordinator+LineOutlines.swift`). Faded with
 //  the line: an opaque outline round a faded line would be the one part of
 //  it drawn at full strength. And not the hiker's own border colour, which
 //  belongs to their route for the reason its tint does.

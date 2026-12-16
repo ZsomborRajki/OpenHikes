@@ -36,14 +36,16 @@ extension MapView.Coordinator {
     /// the two at a glance on a route that carries both.
     private static let pausedRouteDashPattern: [Int] = [1, 6]
 
-    /// The black every hike's line is outlined in until its owner picks a
-    /// border, and the lines nobody styles are over a map drawn light — see
-    /// ``mapBorderColor(on:)``.
-    static var defaultBorderColor: CGColor {
+    /// The black a line is outlined in over a map drawn light, unless its
+    /// owner picked a border — see ``mapBorderColor(on:)``.
+    static var defaultBorderColor: CGColor { borderColor(RouteStyle.defaultBorder(onDarkMap: false)) }
+
+    /// A border as the renderers take it.
+    static func borderColor(_ border: Color) -> CGColor {
         #if os(macOS)
-        NSColor(RouteStyle.defaultBorder).cgColor
+        NSColor(border).cgColor
         #else
-        UIColor(RouteStyle.defaultBorder).cgColor
+        UIColor(border).cgColor
         #endif
     }
 
@@ -68,8 +70,9 @@ extension MapView.Coordinator {
     /// Applies the current tint (with its alpha), width, line pattern and
     /// border to the route line. Everything the pattern decides is an
     /// ordinary stroke property except the chevrons, which the renderer
-    /// draws itself — as it does the border, which MapKit has no property for.
-    func applyStyle(to renderer: MKPolylineRenderer) {
+    /// draws itself — as it does the border, which MapKit has no property for,
+    /// and which is this map's to decide where the hiker picked none.
+    func applyStyle(to renderer: MKPolylineRenderer, on mapView: MKMapView) {
         #if os(macOS)
         renderer.strokeColor = NSColor(routeTint)
         #else
@@ -85,11 +88,7 @@ extension MapView.Coordinator {
         renderer.lineDashPattern = dashes.isEmpty ? nil : dashes.map { NSNumber(value: $0) }
         guard let directional = renderer as? DirectionalPolylineRenderer else { return }
         directional.pattern = routePattern
-        #if os(macOS)
-        directional.borderColor = NSColor(routeBorder).cgColor
-        #else
-        directional.borderColor = UIColor(routeBorder).cgColor
-        #endif
+        directional.borderColor = routeBorder.map(Self.borderColor) ?? Self.mapBorderColor(on: mapView)
     }
 
     /// The route's own tint, drawn dashed and faded.

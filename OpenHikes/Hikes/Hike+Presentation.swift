@@ -14,10 +14,16 @@ extension Hike {
     /// Full tint including the user's chosen alpha — used for the map polyline.
     var tint: Color { Color(hex: tintHex) ?? .green }
 
-    /// The outline around the map polyline, with its alpha. The default
-    /// border when never picked (or unreadable) — see
-    /// ``RouteStyle/defaultBorder``.
-    var routeBorder: Color { Color(hex: routeBorderHex) ?? RouteStyle.defaultBorder }
+    /// The outline the hiker picked for the map polyline, with its alpha, or
+    /// `nil` when they never picked one (or it is unreadable): the map decides
+    /// that one — see ``RouteStyle/defaultBorder(onDarkMap:)``.
+    var pickedRouteBorder: Color? { Color(hex: routeBorderHex) }
+
+    /// The outline the polyline wears on a map drawn dark, or on one drawn
+    /// light: the hiker's where they picked one, and the map's where not.
+    func routeBorder(onDarkMap isDark: Bool) -> Color {
+        pickedRouteBorder ?? RouteStyle.defaultBorder(onDarkMap: isDark)
+    }
 
     /// A random, visually distinct route color, so each newly imported hike
     /// gets its own default tint instead of always green.

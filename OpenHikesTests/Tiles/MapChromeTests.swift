@@ -55,4 +55,11 @@ struct MapChromeTests {
         #expect(MapChrome.dark.colorScheme == .dark)
         #expect(MapChrome.system.colorScheme == nil)
     }
+
+    @Test("only Apple's maps are dark because the phone is", arguments: [ColorScheme.light, .dark])
+    func darkness(phone: ColorScheme) {
+        #expect(!MapChrome.light.isDark(onPhone: phone))
+        #expect(MapChrome.dark.isDark(onPhone: phone))
+        #expect(MapChrome.system.isDark(onPhone: phone) == (phone == .dark))
+    }
 }

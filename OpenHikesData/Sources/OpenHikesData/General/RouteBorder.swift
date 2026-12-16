@@ -4,8 +4,8 @@
 //
 //  The outline a hike's line can carry in a colour of its own, around every
 //  mark the line pattern makes: the stroke, each dash, each dot and each
-//  chevron. Transparent unless the hiker picks a colour, which is how a hike
-//  that never asked for one keeps drawing exactly as it did.
+//  chevron. A hike whose owner never picked a colour stores none, and the app
+//  draws it in one that stands off the map under it.
 //
 //  The geometry lives here rather than in the renderer for the reason
 //  ``RouteLinePattern``'s does: the map and the pattern picker's swatches both
@@ -42,7 +42,8 @@ nonisolated public enum RouteBorder {
     }
 
     /// What a hike that has never had a border picked stores: no colour at
-    /// all, which the app draws in its default border (opaque black).
+    /// all, which the app draws in the map's own border: opaque, black over a
+    /// map drawn light and white over one drawn dark.
     ///
     /// Empty rather than a transparent colour, because every transparent
     /// colour is one the picker can hand back — `#00000000` is black at the

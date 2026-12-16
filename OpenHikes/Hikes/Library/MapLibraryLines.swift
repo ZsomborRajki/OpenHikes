@@ -11,8 +11,8 @@
 //  ## Faded, as the shared hikes are, and a little less
 //
 //  Each line is drawn the way the *Community* tab draws a shared hike — its
-//  own colour, outlined in the black a hike's line wears until its owner picks
-//  one (``RouteStyle/defaultBorder``), or in white over a map drawn dark
+//  own colour, outlined as a hike's line is until its owner picks a border,
+//  in black or, over a map drawn dark, in white
 //  (`MapCoordinator+LineOutlines.swift`), line and outline faded together — so
 //  the selected route stays the one thing on the map at full strength. But a
 //  little stronger than the shared ones, ``libraryLineAlpha`` against

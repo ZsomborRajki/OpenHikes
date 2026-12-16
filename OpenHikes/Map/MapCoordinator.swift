@@ -131,7 +131,9 @@ extension MapView {
         var routeTint: Color = RouteStyle.defaultTint
         var routeWidth: Double = RouteStyle.defaultWidth
         var routePattern: RouteLinePattern = RouteStyle.defaultPattern
-        var routeBorder: Color = RouteStyle.defaultBorder
+        /// `nil` where the hiker picked none and the map decides — see
+        /// `MapCoordinator+LineOutlines.swift`.
+        var routeBorder: Color?
         /// The stretches the line is coloured by, and the hike they were
         /// measured along — see `MapCoordinator+RouteShading.swift`.
         var shadedStretches: [(shade: RouteShade, polyline: MKPolyline)] = []
@@ -633,7 +635,7 @@ extension MapView {
             tint: Color,
             width: Double,
             pattern: RouteLinePattern,
-            border: Color,
+            border: Color?,
             on mapView: MKMapView
         ) {
             let tintChanged = routeTint != tint
@@ -646,7 +648,7 @@ extension MapView {
             routePattern = pattern
             routeBorder = border
             if let renderer = routeRenderer {
-                applyStyle(to: renderer)
+                applyStyle(to: renderer, on: mapView)
                 renderer.setNeedsDisplay()
             }
             // The inferred stretches follow the same tint and width, so a
@@ -999,7 +1001,7 @@ extension MapView.Coordinator {
                 return renderer
             }
             let renderer = DirectionalPolylineRenderer(polyline: polyline)
-            applyStyle(to: renderer)
+            applyStyle(to: renderer, on: mapView)
             renderer.setRuns(routeRuns, pausedLegs: routePausedLegs)
             routeRenderer = renderer
             applyRouteShades()

@@ -332,12 +332,13 @@ final class RouteStyle {
     static let defaultTint: Color = .green
     static let defaultWidth: Double = 3
     static let defaultPattern: RouteLinePattern = .default
-    /// Opaque black — what the empty ``Hike/routeBorderHex`` every hike
-    /// starts with resolves to, so a line reads against any map, and against
-    /// the yellow and green stretches the route colouring paints on it, until
-    /// the hiker picks something else. Fading the border to zero opacity is
-    /// still how it is taken off.
-    static let defaultBorder: Color = .black
+    /// What the empty ``Hike/routeBorderHex`` every hike starts with resolves
+    /// to: black over a map drawn light, and white over one drawn dark, where
+    /// black is all but the page's own colour. Opaque either way, so a line
+    /// reads against any map, and against the yellow and green stretches the
+    /// route colouring paints on it, until the hiker picks something else.
+    /// Fading the border to zero opacity is still how it is taken off.
+    static func defaultBorder(onDarkMap isDark: Bool) -> Color { isDark ? .white : .black }
 
     /// Written only through ``apply(tint:width:pattern:border:)``, which restates the
     /// followed hike's appearance on every notification — including the many
@@ -358,7 +359,11 @@ final class RouteStyle {
     private(set) var tint: Color = defaultTint
     private(set) var width: Double = defaultWidth
     private(set) var pattern: RouteLinePattern = defaultPattern
-    private(set) var border: Color = defaultBorder
+    /// `nil` until the hiker picks one, and then the map's own — see
+    /// ``defaultBorder(onDarkMap:)``. Which that is, only the map can say, and
+    /// it changes under a line already drawn, so it is resolved there
+    /// (`MapCoordinator+LineOutlines.swift`) and never here.
+    private(set) var border: Color?
 
     /// Identifies the current registration. A `withObservationTracking`
     /// callback can only be cancelled by ignoring it, so a notification still
@@ -415,11 +420,11 @@ final class RouteStyle {
                 tint: Self.defaultTint,
                 width: Self.defaultWidth,
                 pattern: Self.defaultPattern,
-                border: Self.defaultBorder
+                border: nil
             )
             return
         }
-        apply(tint: hike.tint, width: hike.routeWidth, pattern: hike.routeLinePattern, border: hike.routeBorder)
+        apply(tint: hike.tint, width: hike.routeWidth, pattern: hike.routeLinePattern, border: hike.pickedRouteBorder)
         trackedHike = hike
         track(generation: generation)
     }
@@ -442,13 +447,13 @@ final class RouteStyle {
                 tint: followed.tint,
                 width: followed.routeWidth,
                 pattern: followed.routeLinePattern,
-                border: followed.routeBorder
+                border: followed.pickedRouteBorder
             )
             route.track(generation: generation)
         }
     }
 
-    private func apply(tint: Color, width: Double, pattern: RouteLinePattern, border: Color) {
+    private func apply(tint: Color, width: Double, pattern: RouteLinePattern, border: Color?) {
         appliedCount &+= 1
         if self.tint != tint { self.tint = tint }
         if self.width != width { self.width = width }

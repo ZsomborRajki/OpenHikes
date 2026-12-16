@@ -2,18 +2,19 @@
 //  MapCoordinator+LineOutlines.swift
 //  OpenHikes
 //
-//  The outline of the lines nobody styles: the shared hikes', the hiker's
-//  library, the trail being drawn and a recording's. Each is outlined so
-//  that it reads against the map under it, as a hike's own line is, and the
-//  map decides the colour: black over a map drawn light, white over one
-//  drawn dark.
+//  The outline of every line nobody picked one for: the shared hikes', the
+//  hiker's library, the trail being drawn, a recording's, and the selected
+//  hike's until its owner picks a border. Each is outlined so that it reads
+//  against the map under it, and the map decides the colour: black over a
+//  map drawn light, white over one drawn dark
+//  (``RouteStyle/defaultBorder(onDarkMap:)``).
 //
-//  They were all black, the border every hike wears until its owner picks
-//  one (``RouteStyle/defaultBorder``). Over OpenHikes Dark and OpenHikes
-//  Terrain Dark that black is all but the page's own colour, so the lines
-//  looked as if they had no outline at all. The selected hike keeps the
-//  border its owner chose, black included: that colour is theirs, as its
-//  tint is.
+//  They were all black. Over OpenHikes Dark and OpenHikes Terrain Dark that
+//  black is all but the page's own colour, so the lines looked as if they had
+//  no outline at all. The selected hike stayed black after the others turned
+//  white, so a trail opened from the list, or kept from a shared one, lost
+//  its outline as it was selected. Only a border its owner did pick stays as
+//  it is, black included: that colour is theirs, as its tint is.
 //
 //  The colour is resolved against the map's appearance, never the app's,
 //  for the reason `MapTrailDraftTint.swift` gives: a dark phone over the
@@ -32,14 +33,13 @@ import UIKit
 #endif
 
 extension MapView.Coordinator {
-    /// An outline that stands off the map as it is drawn: the black of
-    /// ``defaultBorderColor`` over a map drawn light, and white over one
-    /// drawn dark — OpenHikes Dark and OpenHikes Terrain Dark at every hour,
-    /// and Apple's maps while the phone is dark, whose chrome follows it
-    /// (``MapChrome``). See the file header.
+    /// An outline that stands off the map as it is drawn: black over a map
+    /// drawn light, and white over one drawn dark — OpenHikes Dark and
+    /// OpenHikes Terrain Dark at every hour, and Apple's maps while the phone
+    /// is dark, whose chrome follows it (``MapChrome``). See the file header.
     static func mapBorderColor(on mapView: MKMapView) -> CGColor {
         #if canImport(UIKit)
-        mapTraits(of: mapView).userInterfaceStyle == .dark ? UIColor(Color.white).cgColor : defaultBorderColor
+        borderColor(RouteStyle.defaultBorder(onDarkMap: mapTraits(of: mapView).userInterfaceStyle == .dark))
         #else
         defaultBorderColor
         #endif
@@ -81,5 +81,11 @@ extension MapView.Coordinator {
             renderer.setNeedsDisplay()
         }
         libraryMap.renderer?.setBorderColor(color)
+        // The selected hike's line, unless its owner picked a border.
+        guard routeBorder == nil, let selected = routeRenderer as? DirectionalPolylineRenderer,
+              selected.borderColor != color
+        else { return }
+        selected.borderColor = color
+        selected.setNeedsDisplay()
     }
 }
