@@ -154,7 +154,7 @@ private struct HikePlaceAroundCardContent: View {
             .padding(.top, Self.topPadding)
         }
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
-        .photoMapPins(photoPins, photos: photos) { photoID in
+        .photoMapPins(photoPins, photos: .place(place.id, photos, of: hike)) { photoID in
             guard let photo = hike.photos.first(where: { $0.id == photoID }) else { return }
             onOpenPhoto(photo)
         }

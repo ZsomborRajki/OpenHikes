@@ -14,10 +14,10 @@
 //  decisions this feature offers are made exactly there, in
 //  ``CommunityPhotoActions``, one screen further in.
 //
-//  Backing out of that gallery is a pop and not a fetch.
+//  Closing that gallery uncovers the trail and does not fetch it again.
 //  ``CommunityHikeView/load()`` returns at once for a loaded phase,
 //  deliberately, so re-entering the trail redraws the answer from before the
-//  block. Without a filter on the draw, blocking a contributor popped the
+//  block. Without a filter on the draw, blocking a contributor closed the
 //  gallery and left their pictures in the strip behind it, one tap from
 //  reopening on them — which is the half of Guideline 1.2 that has to work
 //  rather than merely be offered.

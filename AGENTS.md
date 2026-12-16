@@ -910,7 +910,10 @@ is promoted, and stamps the version at build time: the tags, not
     underneath the photograph.
   - *Show on Map* closes it and opens the photograph's pin, which is the
     screen's underneath: a screen or a card that shows a hike's photographs
-    claims their pins (`photoMapPins(_:photos:onOpen:)`).
+    claims their pins (`photoMapPins(_:photos:onOpen:)`), and says which
+    others its gallery turns to (`PhotoMapPinPhotos`).
+  - What a page says in place of a photograph wears
+    `photoGalleryPlaceholder()`, or a tap there cannot bring the bars back.
 - **The map is chosen on the map.** *Map Modes* (`MapModesView`) is the only
   place the map and *Hiking Routes* are chosen. Settings keeps only a
   subscriber's subscription row.

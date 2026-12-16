@@ -43,19 +43,61 @@ struct PhotoZoomPage: UIViewRepresentable {
         pages?.pictureDidChange(in: view)
     }
 
-    /// The next photograph and the one before, for somebody whose swipe is
-    /// VoiceOver's own.
     private static func turns(of gallery: PhotoGallery) -> [UIAccessibilityCustomAction] {
-        func turn(_ name: String, by offset: Int) -> UIAccessibilityCustomAction {
-            UIAccessibilityCustomAction(name: name) { [weak gallery] _ in
-                gallery?.turn(by: offset)
+        PhotoGalleryTurn.allCases.map { turn in
+            UIAccessibilityCustomAction(name: turn.name) { [weak gallery] _ in
+                gallery?.turn(by: turn.rawValue)
                 return gallery != nil
             }
         }
-        return [
-            turn(String(localized: "Next photo"), by: 1),
-            turn(String(localized: "Previous photo"), by: -1),
-        ]
+    }
+}
+
+/// The next photograph and the one before, for somebody whose swipe is
+/// VoiceOver's own.
+nonisolated private enum PhotoGalleryTurn: Int, CaseIterable {
+    case next = 1
+    case previous = -1
+
+    var name: String {
+        switch self {
+        case .next: String(localized: "Next photo")
+        case .previous: String(localized: "Previous photo")
+        }
+    }
+}
+
+extension View {
+    /// Gives a page with no photograph on it what ``PhotoZoomPage`` gives one
+    /// that has: a tap that shows and hides the bars, and the turns VoiceOver
+    /// asks for. The bars stay as they were left from one page to the next, so
+    /// without it a hiker who put them away has no *Back* here.
+    ///
+    /// Does nothing outside the full-screen gallery, as a photograph's page
+    /// does.
+    func photoGalleryPlaceholder() -> some View {
+        modifier(PhotoGalleryPlaceholder())
+    }
+}
+
+private struct PhotoGalleryPlaceholder: ViewModifier {
+    @Environment(\.photoGallery) private var gallery
+    @Environment(\.photoGalleryPages) private var pages
+
+    func body(content: Content) -> some View {
+        if pages != nil, let gallery {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(.rect)
+                .onTapGesture { gallery.toggleBars() }
+                .accessibilityActions {
+                    ForEach(PhotoGalleryTurn.allCases, id: \.self) { turn in
+                        Button(turn.name) { gallery.turn(by: turn.rawValue) }
+                    }
+                }
+        } else {
+            content
+        }
     }
 }
 

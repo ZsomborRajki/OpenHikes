@@ -136,7 +136,7 @@ struct HikePlaceView: View {
         // A photograph taken now is of this place, pinned where it stands —
         // whenever its shutter fired.
         .photoCaptureSubject(photoCapture, for: hike, place: placeID) { _ in card.coordinate }
-        .photoMapPins(photoPins, photos: photos) { photoID in
+        .photoMapPins(photoPins, photos: .place(placeID, photos, of: hike)) { photoID in
             guard let photo = hike.photos.first(where: { $0.id == photoID }) else { return }
             onOpenPhoto(photo)
         }

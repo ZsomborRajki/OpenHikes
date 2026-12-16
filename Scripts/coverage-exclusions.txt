@@ -329,6 +329,10 @@
 # `PhotoZoomPage`'s (`PhotoZoomPageTests`) and the words at the foot are
 # `PhotoGalleryCaption`'s (`PhotoGalleryCaptionTests`).
 #
+# `HikePhotoNotice` joined them on 2026-12-16: the words and buttons on the
+# page of a photograph that cannot be drawn, folded out of `HikePhotoPager`.
+# Which of them a photograph gets is `PhotoUnavailability`'s, and measured.
+#
 # The UI suites still exist and still run locally:
 #
 #   Scripts/run-ui-tests.sh --all
@@ -403,6 +407,7 @@ OpenHikes/Map/Modes/MapModeThumbnailFrame.swift
 OpenHikes/Map/Modes/MapModesSheet.swift
 OpenHikes/Map/Modes/MapStylePicker.swift
 OpenHikes/Map/Search/PlaceSearchRow.swift
+OpenHikes/Photos/HikePhotoNotice.swift
 OpenHikes/Photos/HikePhotoSection.swift
 OpenHikes/Photos/HikePhotoViewer.swift
 OpenHikes/Photos/PhotoDiscoverySheet.swift

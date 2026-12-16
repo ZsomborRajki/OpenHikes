@@ -809,13 +809,8 @@ extension OpenHikesView {
     /// lost it there is nothing selected to photograph at all.
     func seedRequestedPhotos(for hike: Hike?) async {
         #if DEBUG
-        let count = AppLaunchEnvironment.seededPhotoCount
-        guard count > 0, let hike else { return }
-        await SeededPhotoFixture.attach(
-            count: count,
-            to: hike,
-            keepsFiles: !AppLaunchEnvironment.omitsSeededPhotoFiles
-        )
+        guard let hike else { return }
+        await SeededPhotoFixture.attach(AppLaunchEnvironment.seededPhotos, to: hike)
         #endif
     }
 

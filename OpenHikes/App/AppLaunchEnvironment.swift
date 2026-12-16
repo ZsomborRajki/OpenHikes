@@ -35,8 +35,7 @@ nonisolated enum AppLaunchEnvironment {
         /// `nil` unless a launch asked for a stand-in place search — see
         /// ``AppLaunchEnvironment/trailPointScenarioName``.
         let trailPointScenarioName: String?
-        let seededPhotoCount: Int
-        let omitsSeededPhotoFiles: Bool
+        let seededPhotos: SeededPhotoRequest
         /// How many bare hikes a launch asked for — see
         /// ``AppLaunchEnvironment/seededLibraryHikeCount``.
         let seededLibraryHikeCount: Int
@@ -104,8 +103,7 @@ nonisolated enum AppLaunchEnvironment {
             communityScenarioName = nil
             hikeLinkScenarioName = nil
             trailPointScenarioName = nil
-            seededPhotoCount = 0
-            omitsSeededPhotoFiles = false
+            seededPhotos = SeededPhotoRequest()
             seededLibraryHikeCount = 0
             seedsNearbyTrails = false
             seededWalkFixtureName = nil
@@ -135,8 +133,6 @@ nonisolated enum AppLaunchEnvironment {
         private static let communityPrefix = "--ui-test-community="
         private static let hikeLinkPrefix = "--ui-test-hike-link="
         private static let trailPointsPrefix = "--ui-test-trail-points="
-        private static let seedPhotosPrefix = "--ui-test-seed-photos="
-        private static let omitPhotoFilesArgument = "--ui-test-omit-photo-files"
         private static let seedHikesPrefix = "--ui-test-seed-hikes="
         private static let nearbyTrailsArgument = "--ui-test-seed-nearby-trails"
         private static let seedWalksPrefix = "--ui-test-seed-walks="
@@ -157,9 +153,6 @@ nonisolated enum AppLaunchEnvironment {
         private static let hikeCommonsArgument = "--ui-test-hike-commons"
         /// Enough to fill the review grid and force it to scroll.
         private static let maximumStubbedLibraryPhotos = 24
-        /// Enough to fill the strip and force it to scroll, and few enough
-        /// that a scenario seeding them does not spend its budget encoding.
-        private static let maximumSeededPhotos = 24
         /// Enough to drag one row past several others and still see both
         /// ends of the list, and few enough that seeding them is not what a
         /// scenario spends its time on.
@@ -200,14 +193,7 @@ nonisolated enum AppLaunchEnvironment {
             trailPointScenarioName = Self.fixtureName(
                 in: arguments, prefix: Self.trailPointsPrefix, isUITesting: isUITesting
             )
-            seededPhotoCount = Self.count(
-                in: arguments,
-                prefix: Self.seedPhotosPrefix,
-                isUITesting: isUITesting,
-                limit: Self.maximumSeededPhotos
-            )
-            omitsSeededPhotoFiles = isUITesting
-                && arguments.contains(Self.omitPhotoFilesArgument)
+            seededPhotos = SeededPhotoRequest(arguments: arguments, isUITesting: isUITesting)
             seededLibraryHikeCount = Self.count(
                 in: arguments,
                 prefix: Self.seedHikesPrefix,
@@ -293,7 +279,7 @@ nonisolated enum AppLaunchEnvironment {
         /// than validated: the only caller that should ever set one is the UI
         /// test runner, and a scenario asking for a thousand of anything is a
         /// typo, not a request.
-        private static func count(
+        static func count(
             in arguments: [String],
             prefix: String,
             isUITesting: Bool,
@@ -312,7 +298,7 @@ nonisolated enum AppLaunchEnvironment {
         /// file this process will write. A name that could escape the bundle
         /// or the container is refused rather than sanitized, because the only
         /// caller that should ever set one is the UI test runner.
-        private static func fixtureName(
+        static func fixtureName(
             in arguments: [String],
             prefix: String,
             isUITesting: Bool
@@ -406,7 +392,7 @@ nonisolated enum AppLaunchEnvironment {
     /// ``SeededTrailPointSource``.
     static let trailPointScenarioName = configuration.trailPointScenarioName
 
-    /// How many synthetic photos to attach to the hike a launch imports.
+    /// The synthetic photos to attach to the hike a launch imports.
     ///
     /// The photo pipeline is the one part of the app a UI test cannot reach on
     /// its own: the camera is unavailable on the Simulator and the library
@@ -417,10 +403,7 @@ nonisolated enum AppLaunchEnvironment {
     /// These go through ``HikePhotoImport``, so what a test reads afterwards
     /// is the real store, the real files on disk and the real decode path;
     /// only the pixels are invented.
-    static let seededPhotoCount = configuration.seededPhotoCount
-    /// Leaves the seeded gallery's metadata in place without its files, as
-    /// it appears on another device after the hike syncs.
-    static let omitsSeededPhotoFiles = configuration.omitsSeededPhotoFiles
+    static let seededPhotos = configuration.seededPhotos
 
     /// The name of a walk fixture to attach to the hike a launch imports, or
     /// `nil` for none — see `SeededWalkFixture` for the names.

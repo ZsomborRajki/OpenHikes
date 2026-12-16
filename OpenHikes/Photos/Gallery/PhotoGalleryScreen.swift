@@ -27,18 +27,25 @@ struct PhotoGalleryScreen<Pages: View, Actions: ToolbarContent>: View {
 
     @Environment(\.photoGallery) private var gallery
 
+    /// What the system's bars and the screen's own edges take.
+    @State private var safeArea = EdgeInsets()
+    @State private var footerHeight: CGFloat = 0
+
     var body: some View {
         let showsBars = gallery?.showsBars ?? true
         NavigationStack {
             pages
                 .ignoresSafeArea()
+                .environment(\.photoGalleryBars, bars(withFooter: showsBars && caption != nil))
                 .accessibilityIdentifier(identifier)
                 .overlay(alignment: .bottom) {
                     if showsBars, let caption {
                         PhotoGalleryFooter(caption: caption)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
                             .transition(.opacity)
                     }
                 }
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeArea = $0 }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -53,6 +60,19 @@ struct PhotoGalleryScreen<Pages: View, Actions: ToolbarContent>: View {
         }
         .statusBarHidden(!showsBars)
     }
+
+    private func bars(withFooter hasFooter: Bool) -> EdgeInsets {
+        var bars = safeArea
+        if hasFooter { bars.bottom += footerHeight }
+        return bars
+    }
+}
+
+nonisolated extension EnvironmentValues {
+    /// How much of each edge of a full-screen gallery's page is under a bar.
+    /// For what a page says or offers in place of a photograph, which has to
+    /// be read and pressed: the photograph itself goes under them.
+    @Entry var photoGalleryBars = EdgeInsets()
 }
 
 /// The way back to where the photograph was opened.

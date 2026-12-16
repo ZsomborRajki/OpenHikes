@@ -57,30 +57,37 @@ nonisolated enum SeededPhotoFixture {
     private static let randomIncrement: UInt64 = 1_442_695_040_888_963_407
     private static let randomMask: UInt64 = 0xFFFF
 
-    /// Attaches `count` generated photos to `hike`, spaced along its route.
+    /// Attaches the generated photos a launch asked for to `hike`, spaced
+    /// along its route.
     ///
     /// Spaced rather than piled on one coordinate so the anchored/unanchored
     /// split the strip's footnote describes is exercised too, and so the
     /// viewer has somewhere different to point for each one.
     @MainActor
     static func attach(
-        count: Int,
+        _ request: SeededPhotoRequest,
         to hike: Hike,
-        keepsFiles: Bool = true,
         store: HikePhotoStore = .shared
     ) async {
-        guard count > 0 else { return }
-        let coordinates = anchors(count: count, along: hike.route)
-        for index in 0..<count {
+        guard request.count > 0 else { return }
+        let coordinates = anchors(count: request.count, along: hike.route)
+        let place = hike.orderedPlaces.first?.id
+        for index in 0..<request.count {
             guard let data = await encodedImage(index: index) else { continue }
             guard let photo = await HikePhotoImport.add(
                 data,
                 to: hike,
                 coordinate: coordinates[index],
                 savesToPhotoLibrary: false,
+                placeID: index < request.placeCount ? place : nil,
                 store: store
             ) else { continue }
-            if !keepsFiles { await removeFiles(for: photo, from: store) }
+            let lastFile = index == request.count - 1 ? request.lastFile : nil
+            switch request.omitsFiles ? .missing : lastFile {
+            case .missing: await removeFiles(for: photo, from: store)
+            case .unreadable: await spoilFile(for: photo, in: store)
+            case nil: break
+            }
         }
     }
 
@@ -90,6 +97,14 @@ nonisolated enum SeededPhotoFixture {
     @concurrent
     private static func removeFiles(for photo: HikePhoto, from store: HikePhotoStore) async {
         store.remove([HikePhotoStore.PhotoFiles(photo)])
+    }
+
+    /// Leaves the row and a file that is no picture, which the real loader
+    /// reports as unreadable.
+    @concurrent
+    private static func spoilFile(for photo: HikePhoto, in store: HikePhotoStore) async {
+        store.remove([HikePhotoStore.PhotoFiles(photo)])
+        try? Data("not a photograph".utf8).write(to: store.url(for: photo))
     }
 
     /// Evenly spaced points along the route, or `nil`s when there is no route

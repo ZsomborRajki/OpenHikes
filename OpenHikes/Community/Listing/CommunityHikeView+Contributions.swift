@@ -132,6 +132,14 @@ extension CommunityHikeView {
         }
     }
 
+    /// Hands the map the photographs this hiker may see now, after a block or
+    /// a takedown has changed which those are. None is an answer too: it takes
+    /// the pins down, and a callout open on one of them with it.
+    func republishPhotoPins() {
+        guard case .loaded(let detail) = session.phase else { return }
+        publishPhotoPins(visible(detail))
+    }
+
     /// Opens the gallery at the photograph in `file`, over the photographs
     /// the strip shows *now*.
     ///

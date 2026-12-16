@@ -12,8 +12,9 @@
 //
 //  *Show on map* puts the gallery away. It frames the photograph's spot, opens
 //  its pin and drops the sheet to the middle detent, over the screen the
-//  photograph was opened from — whose pins are on the map already, and whose
-//  callout is the way back in.
+//  photograph was opened from. That screen pins its photographs on the map,
+//  and the one asked for where the gallery turned past them — a place's pages
+//  through the whole hike. The callout is the way back in.
 //
 //  A page that cannot be drawn says so, and says which thing happened. The
 //  store answers "not decoded yet" and "there is no file" with the same `nil`,

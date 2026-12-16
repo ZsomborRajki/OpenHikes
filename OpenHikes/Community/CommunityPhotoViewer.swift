@@ -308,6 +308,7 @@ private struct CommunityPhotoPage: View {
                     .overlay { if didFinishDecoding { unreadable } }
                     .accessibilityElement()
                     .accessibilityLabel(accessibilityLabel)
+                    .photoGalleryPlaceholder()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

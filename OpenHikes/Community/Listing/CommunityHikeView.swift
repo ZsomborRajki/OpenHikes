@@ -311,8 +311,7 @@ struct CommunityHikeView: View {
             if case .loaded(let detail) = session.phase {
                 browser.previewLoaded(detail.route, of: listing)
                 // The same filtered answer the strip is drawing, so the pins
-                // and the pages agree about which picture is which — coming
-                // back from the gallery is exactly when the two can differ.
+                // and the pages agree about which picture is which.
                 // Which is also why the gallery a tapped pin opens is built
                 // from this same value: a pin and the page it opens have to be
                 // one picture. See ``publishPhotoPins(_:)``.
@@ -329,6 +328,10 @@ struct CommunityHikeView: View {
             // ``CommunityPreviewSession/startLoading(_:)``.
             session.startLoading { await load() }
         }
+        // Both decided in the gallery over this screen, which leaves it up:
+        // the strip is drawn again, and nothing else would tell the map.
+        .onChange(of: blockList.blockedIDs) { republishPhotoPins() }
+        .onChange(of: review?.takenDownContributions) { republishPhotoPins() }
         .onDisappear {
             // A screen pushed over this one is not the hiker leaving it, and
             // neither is a turn of the phone, and all three look identical
