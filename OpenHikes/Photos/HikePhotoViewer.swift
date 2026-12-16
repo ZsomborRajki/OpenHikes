@@ -58,13 +58,10 @@ struct HikePhotoViewer: View {
 
     @Environment(\.photoGallery) private var gallery
 
-    /// The page the scroll view is resting on, as it reports it.
-    @State private var currentID: UUID?
-    /// The last page it named. The scroll view reports `nil` for a moment
-    /// after the gallery opens, which a first swipe can land in, and the
-    /// bars go on describing the photograph on screen through it rather
-    /// than calling it *Photo*.
-    @State private var lastPageID: UUID?
+    /// The page on screen, as the scroll view reports it and as the bars
+    /// describe it, which is not always the same — see
+    /// ``PhotoPagePosition``.
+    @State private var page = PhotoPagePosition<UUID>()
     @State private var didRestoreStart = false
     /// Up while the trash button is waiting for an answer. The gallery entry
     /// belongs to the synced hike, so deleting it affects every synced device
@@ -104,7 +101,7 @@ struct HikePhotoViewer: View {
 
     var body: some View {
         let photos = ordering.photos(of: hike)
-        let currentIndex = ordering.index(of: pageID)
+        let currentIndex = ordering.index(of: page.current(opening: startID))
         let current = currentIndex.map { photos[$0] }
         return PhotoGalleryScreen(
             title: title(photos, currentIndex: currentIndex),
@@ -122,12 +119,11 @@ struct HikePhotoViewer: View {
             // was last looking at.
             guard !didRestoreStart else { return }
             didRestoreStart = true
-            currentID = ordering.index(of: startID) == nil ? photos.first?.id : startID
+            page.reported = ordering.index(of: startID) == nil ? photos.first?.id : startID
         }
-        .onChange(of: currentID) { _, id in
+        .onChange(of: page.reported) { _, id in
             // A scroll view may report nil while its host is being removed.
             guard let id else { return }
-            lastPageID = id
             gallery?.turn(to: .hike(id))
         }
         .onChange(of: gallery?.step) { _, request in
@@ -163,7 +159,7 @@ struct HikePhotoViewer: View {
     private func pages(_ photos: [HikePhoto]) -> some View {
         HikePhotoPager(
             photos: photos,
-            currentID: $currentID,
+            currentID: $page.reported,
             store: store,
             onFileFound: { id, found in noteFile(for: id, found: found) },
             onRemove: { delete($0) }
@@ -234,11 +230,6 @@ struct HikePhotoViewer: View {
 
     // MARK: - Actions
 
-    /// The page the bars and the step buttons are about: the one the scroll
-    /// view last named, through the moments it names none, and before it has
-    /// named any the photograph the gallery was opened on.
-    private var pageID: UUID? { currentID ?? lastPageID ?? startID }
-
     /// The index `offset` steps away, or `nil` at either end.
     private func destination(from index: Int?, by offset: Int, in photos: [HikePhoto]) -> Int? {
         guard let index else { return nil }
@@ -249,11 +240,11 @@ struct HikePhotoViewer: View {
     private func step(by offset: Int) {
         let photos = ordering.photos(of: hike)
         guard let target = destination(
-            from: ordering.index(of: pageID),
+            from: ordering.index(of: page.current(opening: startID)),
             by: offset,
             in: photos
         ) else { return }
-        withAnimation { currentID = photos[target].id }
+        withAnimation { page.reported = photos[target].id }
     }
 
     /// Remembers what a page's load found out about its file.
@@ -280,7 +271,7 @@ struct HikePhotoViewer: View {
             store: store,
             save: PhotoViewerDeletion.save
         )
-        currentID = deletion.page
+        page.reported = deletion.page
         if deletion.isRefused { isShowingDeletionRefusal = true }
     }
 }

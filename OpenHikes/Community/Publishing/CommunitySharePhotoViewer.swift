@@ -64,20 +64,23 @@ struct CommunitySharePhotoViewer: View {
     /// in — the strip refuses taps then too.
     var isSending = false
 
-    @State private var currentID: UUID?
+    /// The page on screen, as the scroll view reports it and as the bars
+    /// describe it, which is not always the same — see
+    /// ``PhotoPagePosition``.
+    @State private var page = PhotoPagePosition<UUID>()
     @State private var didRestoreStart = false
     /// The pages' positions and choices, kept across the passes a page turn
     /// makes — see ``CommunitySharePhotoPages``.
     @State private var pages = CommunitySharePhotoPages()
 
     var body: some View {
-        let currentIndex = pages.index(of: currentID, in: photos)
+        let currentIndex = pages.index(of: page.current(opening: startID), in: photos)
         let current = currentIndex.map { photos[$0] }
         let choices = pages.choices(for: photos, excluding: excluded, files: files)
         // The identifier goes on the pages and not on the overlay: SwiftUI
         // pushes a container's identifier down onto every descendant, and the
         // toggle below has a name of its own to answer to.
-        return HikePhotoPager(photos: photos, currentID: $currentID, store: store)
+        return HikePhotoPager(photos: photos, currentID: $page.reported, store: store)
             .ignoresSafeArea(edges: .bottom)
             .photoGalleryChrome()
             .accessibilityIdentifier("community-share-photo-viewer")
@@ -92,7 +95,7 @@ struct CommunitySharePhotoViewer: View {
                 // appearance and never again.
                 guard !didRestoreStart else { return }
                 didRestoreStart = true
-                currentID = pages.index(of: startID, in: photos) == nil ? photos.first?.id : startID
+                page.reported = pages.index(of: startID, in: photos) == nil ? photos.first?.id : startID
             }
     }
 
@@ -212,8 +215,9 @@ struct CommunitySharePhotoViewer: View {
     }
 
     private func step(by offset: Int) {
-        guard let target = destination(from: pages.index(of: currentID, in: photos), by: offset) else { return }
-        withAnimation { currentID = photos[target].id }
+        let index = pages.index(of: page.current(opening: startID), in: photos)
+        guard let target = destination(from: index, by: offset) else { return }
+        withAnimation { page.reported = photos[target].id }
     }
 }
 
