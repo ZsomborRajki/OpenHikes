@@ -24,16 +24,23 @@ import XCTest
 /// `--ui-testing` alone, so if this is the launch that loses its arguments it
 /// costs nothing but the seconds, and if it keeps them it touches no location
 /// and no disk. Once per runner process, which is once per invocation.
+///
+/// Marked done only once the throwaway has launched and ended. A launch or a
+/// terminate that fails records the failure and ends the test there, so a
+/// flag set before them told the retry the install was absorbed when it was
+/// not, and the retry's own launch met it instead. CI run 49775269441 did
+/// exactly that: the throwaway could not end the app the run before had left
+/// up, and the retry came up as an ordinary launch, with no hike in its list.
 @MainActor
 enum FirstLaunchOfTheRun {
     private static var isAbsorbed = false
 
     static func absorbInstall() {
         guard !isAbsorbed else { return }
-        isAbsorbed = true
         let throwaway = XCUIApplication()
         throwaway.launchArguments = ["--ui-testing"]
         throwaway.launch()
         throwaway.terminate()
+        isAbsorbed = true
     }
 }
