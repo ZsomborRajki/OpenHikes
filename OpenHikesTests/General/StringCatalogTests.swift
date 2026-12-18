@@ -5,7 +5,7 @@
 //  What the app's String Catalog changes at run time in English, the
 //  development language (#32). The German, French, Spanish, Italian, Russian,
 //  Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek, Hungarian,
-//  Czech, Swedish and both Portuguese are held to the English in
+//  Czech, Swedish, Japanese and both Portuguese are held to the English in
 //  `StringCatalogTests+Translations.swift`.
 //
 //  Not whether every string is *in* it. An English key with no English entry
