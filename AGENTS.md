@@ -532,9 +532,10 @@ is promoted, and stamps the version at build time: the tags, not
   (`LibraryTotalsSweep`), so *Edit Route* keeps that walk's times. It is a
   switch on the library's list, standing where *Totals* stood, by the
   owner's decision: off at every launch, and kept on `SheetPresentation`,
-  never in the list, which a rotation builds again (`ShownHistory`,
-  `MapSheetHistorySection.swift`). One loop keeps both screens true to the
-  library (`LibraryFollow`).
+  never in the list, which a rotation builds again while the old one still
+  follows it, so only the follow that began last shows what it reads
+  (`ShownHistory`, `MapSheetHistorySection.swift`). One loop keeps both
+  screens true to the library (`LibraryFollow`).
 - **A drawn trail is an ordinary `Hike`.** `TrailDraftSave` writes the same row
   a GPX import does and nothing more: no stops, no chosen ways and no travel
   mode, by the owner's decision. The library is lines with walks on them, so a
