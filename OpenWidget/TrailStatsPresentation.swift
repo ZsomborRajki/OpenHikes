@@ -124,7 +124,7 @@ nonisolated extension TrailStatsPresentation {
         let walk = snapshot.walk
         let remaining = snapshot.remainingDistanceMeters.map { WidgetFormat.length(meters: $0, locale: locale) }
         let timeLeft = TrailWidgetMetric.timeLeft(seconds: walk?.secondsLeft)?.value
-        let arrival = snapshot.arrival.flatMap { $0 > now ? Self.arrivalText($0, locale: locale) : nil }
+        let arrival = snapshot.arrival.flatMap { $0 > now ? WalkWords.arrival($0, locale: locale) : nil }
         let headingText = Self.walkHeading(walk: walk, timeLeft: timeLeft, remaining: remaining, length: length)
 
         stateGlyph = walk?.state == .paused ? .paused : nil
@@ -157,16 +157,9 @@ nonisolated extension TrailStatsPresentation {
         remaining: String?,
         length: String
     ) -> String {
-        if walk?.state == .finished { return String(localized: "Finished") }
-        if let left = timeLeft ?? remaining {
-            return String(localized: "stats.left", defaultValue: "\(left) left")
-        }
+        if walk?.state == .finished { return WalkWords.finished }
+        if let left = timeLeft ?? remaining { return WalkWords.left(left) }
         return length
-    }
-
-    private static func arrivalText(_ arrival: Date, locale: Locale) -> String {
-        let time = arrival.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
-        return String(localized: "stats.arrival", defaultValue: "arrive about \(time)")
     }
 
     /// What is still to climb, or the route's whole climb where the walk

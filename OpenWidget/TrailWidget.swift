@@ -3,9 +3,10 @@
 //  OpenWidget
 //
 //  Shows the shape of whichever trail is currently selected in OpenHikes,
-//  plus your last-known position along it. Holds the timeline provider, the
-//  entry and the recording half of the drawing; the trail half is in
-//  TrailWidgetTrailContent.swift. During an active recording it may
+//  plus your last-known position along it. Holds the timeline provider and
+//  the entry; the trail half of the drawing is in
+//  TrailWidgetTrailContent.swift and the recording half in
+//  TrailWidgetRecordingContent.swift. During an active recording it may
 //  request one coarse location anchor on a sparse WidgetKit timeline; all
 //  displayed state still comes from SharedStore (see OpenHikesShared).
 //
@@ -351,9 +352,10 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         entry(for: placeholderSnapshot, date: date)
     }
 
-    /// The same trail, part-walked: the one arrangement in which the chips and
-    /// the bar along the bottom are drawn at once. Neither placeholder draws a
-    /// temperature, since no reading is about a trail that does not exist.
+    /// The same trail, part-walked: the one arrangement in which the chips,
+    /// the bottom line and the hiker on the ribbon are drawn at once. Neither
+    /// placeholder draws a temperature, since no reading is about a trail
+    /// that does not exist.
     static func followedPlaceholderEntry(date: Date = .now) -> TrailWidgetEntry {
         entry(for: followedPlaceholderSnapshot, date: date)
     }
@@ -638,112 +640,21 @@ struct TrailWidgetEntryView: View {
                 snapshot: snapshot,
                 basemaps: entry.basemaps,
                 weather: entry.weather,
-                family: family
+                family: family,
+                now: entry.date
             )
         } else {
             TrailWidgetEmptyState()
         }
     }
-
-    /// A recording in progress: the trace over a plain fill, with the same
-    /// top line a trail draws and deliberately nothing along the bottom.
-    ///
-    /// **No progress bar, because there is no progress to report.** A trail
-    /// has a length to be a fraction of; a recording is a walk of unknown
-    /// extent, and every bar that could be drawn for it would be inventing a
-    /// denominator — an elapsed-time stripe measures against nothing, and a
-    /// filled bar says "done" about a walk that is still happening. The line
-    /// on the map is the honest picture of how far it has come, and the
-    /// distance chip in the corner is the number.
-    private struct RecordingWidgetContent: View {
-        let snapshot: SharedRecordingSnapshot
-        let weather: SharedWeatherReading?
-        let family: WidgetFamily
-
-        private static let glyphSpacing: Double = 5
-
-        private var layout: TrailWidgetLayout {
-            TrailWidgetLayout(family: family)
-        }
-
-        private var metrics: [TrailWidgetMetric] {
-            snapshot.metrics(limit: layout.metricLimit)
-        }
-
-        /// What is spoken after the trail's name: how the recording is going,
-        /// then the conditions it is going in.
-        ///
-        /// ``SharedRecordingSnapshot/pointCountText`` rather than
-        /// `statusText`, whose other half is the distance — which is a chip
-        /// here now and would otherwise be read out twice.
-        private var accessibilityValue: String {
-            TrailWidgetSpeech.value(
-                status: snapshot.pointCountText,
-                metrics: snapshot.metricsAccessibilityText(limit: layout.metricLimit),
-                weather: weather
-            )
-        }
-
-        /// The one thing the removed title row still had to say: whether fixes
-        /// are still arriving. A different shape rather than only a different
-        /// colour, so a paused recording reads as paused without the reader
-        /// having to tell red from grey.
-        ///
-        /// It survives the status line it used to sit beside, and leads the
-        /// top row instead. The words are gone from the widget but not from
-        /// VoiceOver, which still speaks `statusText`; this is the only thing
-        /// left that says "paused" to someone looking at it.
-        private var stateGlyph: some View {
-            Image(systemName: snapshot.isCapturingFixes ? "circle.fill" : "pause.fill")
-                .font(.caption2)
-                .foregroundStyle(snapshot.isCapturingFixes ? Color.red : Color.secondary)
-                .accessibilityHidden(true)
-        }
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 0) {
-                TrailWidgetHeaderRow(metrics: metrics, onMap: false) {
-                    HStack(spacing: Self.glyphSpacing) {
-                        stateGlyph
-                        if let weather {
-                            TrailWidgetTemperature(text: weather.formatted(), onMap: false)
-                        }
-                    }
-                }
-
-                Spacer(minLength: 0)
-            }
-            // Read as one thing: whether a recording is running, then how it
-            // is going. The title is no longer drawn, but VoiceOver still
-            // leads with it — it is the only place the paused state is put
-            // into words. See ``View/trailWidgetCanvas(padding:label:value:background:)``.
-            .trailWidgetCanvas(
-                padding: layout.padding,
-                label: snapshot.title,
-                value: accessibilityValue
-            ) {
-                // Never a rendered basemap: the recording map is the raw
-                // trace over a plain fill, so the text above is on a light
-                // surface, takes the standard label colours, and needs no
-                // scrim — unlike a trail's.
-                TrailMapView(
-                    polyline: snapshot.polyline,
-                    basemaps: nil,
-                    tint: .red,
-                    liveFix: snapshot.polyline.last,
-                    lineWidth: layout.routeLineWidth
-                )
-            }
-        }
-    }
-
 }
 
 struct TrailWidget: Widget {
-    /// The Home Screen sizes: a map between a line of figures and a progress
-    /// hairline. Named rather than inlined so a test can check that each one
-    /// has a ``TrailWidgetLayout`` to draw with — which is a question only
-    /// these three are asked, because they are the only ones that draw a map.
+    /// The Home Screen sizes: a map between a line of figures and the shape
+    /// of the trail's climb. Named rather than inlined so a test can check
+    /// that each one has a ``TrailWidgetLayout`` to draw with — which is a
+    /// question only these three are asked, because they are the only ones
+    /// that draw a map.
     ///
     /// `.systemExtraLarge` is absent for now. Of the devices this ships for
     /// only an iPad has it, and its map would be the wide basemap drawn at

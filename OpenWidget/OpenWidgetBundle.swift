@@ -10,9 +10,11 @@ import WidgetKit
 
 @main
 struct OpenWidgetBundle: WidgetBundle {
+    /// The order is the order the widget gallery lists them in: Trail Stats
+    /// first, by the owner's decision.
     var body: some Widget {
-        TrailWidget()
         TrailStatsWidget()
+        TrailWidget()
         HikeRecordingControl()
         // A Live Activity is declared in the widget bundle like any other
         // widget, but the system only ever shows one the app has explicitly
