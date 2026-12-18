@@ -38,6 +38,7 @@ struct TrailGlyphView: View {
     private let tint: Color
     private let lineWidth: CGFloat
     private let showsFixDot: Bool
+    private let marks: TrailStroke.Marks
 
     init(
         polyline: [SharedTrailSnapshot.CodableCoordinate],
@@ -45,7 +46,8 @@ struct TrailGlyphView: View {
         pauseIndices: [Int] = [],
         liveFix: SharedTrailSnapshot.CodableCoordinate? = nil,
         lineWidth: CGFloat = 3,
-        showsFixDot: Bool = true
+        showsFixDot: Bool = true,
+        marks: TrailStroke.Marks = .unmarked
     ) {
         self.polyline = polyline
         self.pauseIndices = pauseIndices
@@ -53,6 +55,7 @@ struct TrailGlyphView: View {
         self.tint = tint
         self.lineWidth = lineWidth
         self.showsFixDot = showsFixDot
+        self.marks = marks
     }
 
     var body: some View {
@@ -64,9 +67,8 @@ struct TrailGlyphView: View {
             TrailStroke.draw(
                 TrailStroke.Pieces(points: projected.points, pauseIndices: pauseIndices),
                 liveFixPoint: showsFixDot ? projected.liveFixPoint : nil,
-                tint: tint,
-                lineWidth: lineWidth,
-                casing: false,
+                style: TrailStroke.Style(tint: tint, lineWidth: lineWidth, casing: .offMap),
+                marks: marks,
                 in: &context
             )
         }
@@ -172,6 +174,10 @@ enum TrailStroke {
     struct Pieces: Equatable {
         let walked: [[CGPoint]]
         let paused: [[CGPoint]]
+        /// Where the line starts and where it ends, whatever kind of leg
+        /// leaves the one and arrives at the other: where its end marks go.
+        let start: CGPoint?
+        let end: CGPoint?
 
         /// - Parameter pauseIndices: the indices into `points` of the points
         ///   a pause arrives at — ``SharedTrailSnapshot/pauseIndices``.
@@ -179,7 +185,96 @@ enum TrailStroke {
             let runs = TrailRuns(pointCount: points.count, pauseIndices: pauseIndices)
             walked = runs.walkedRuns.map { Array(points[$0]) }
             paused = runs.pausedStretches.map { Array(points[$0]) }
+            start = points.first
+            end = points.last
         }
+    }
+
+    /// What is drawn on a line beside the line itself. Nothing, unless a
+    /// caller asks: the Trail Stats widget's panel and the previews draw the
+    /// line as they always did.
+    struct Marks: Equatable {
+        static let unmarked = Self()
+
+        /// Which of the line's ends are marked.
+        var ends: TrailEndMarks = .neither
+        /// Where the hiker has got to, so the way behind them is drawn at
+        /// the line's width and the way ahead thinner. `nil` draws the whole
+        /// line alike.
+        var wayBehind: TrailWayBehind?
+    }
+
+    /// The border under a line and round its marks, which follows the map the
+    /// line is on as the app's own lines do: dark on a light map, where a
+    /// white one is lost against snow and pale meadow, and white on a dark
+    /// one.
+    enum Casing: Equatable, CaseIterable {
+        /// Over a flat fill, where a border on the line would only add fuzz.
+        /// The marks keep a white ground of their own, to stand apart from
+        /// the line they are on.
+        case offMap
+        case onDarkMap
+        case onLightMap
+
+        init(map appearance: TrailBasemapAppearance) {
+            self = appearance == .dark ? .onDarkMap : .onLightMap
+        }
+
+        /// The border under the line, or `nil` for none.
+        var line: Color? {
+            switch self {
+            case .offMap: nil
+            case .onDarkMap: .white.opacity(Metrics.lightCasingOpacity)
+            case .onLightMap: .black.opacity(Metrics.darkCasingOpacity)
+            }
+        }
+
+        /// The ground a mark stands on.
+        var mark: Color {
+            switch self {
+            case .offMap, .onDarkMap: .white
+            case .onLightMap: .black.opacity(Metrics.darkCasingOpacity)
+            }
+        }
+    }
+
+    /// How a line is stroked: its color, its width, and the border under it.
+    struct Style {
+        let tint: Color
+        let lineWidth: CGFloat
+        /// None over a flat background where it would only add fuzz; one
+        /// over map imagery, where a bare stroke loses contrast the moment
+        /// it crosses a road or a patch of scrub, in the shade that stands
+        /// out on that map — see ``Casing``.
+        let casing: Casing
+    }
+
+    /// The sizes of what ``draw(_:liveFixPoint:style:marks:in:)`` puts on the
+    /// line, each as a share of the line's width so that every family draws
+    /// the same picture at its own scale.
+    private enum Metrics {
+        static let lightCasingOpacity: Double = 0.85
+        static let darkCasingOpacity: Double = 0.8
+        static let casingWidthBonus: CGFloat = 2.5
+        /// The way ahead beside the way behind: thin enough to read as not
+        /// yet walked, wide enough to stay a line over a busy map. Its
+        /// border is thinner too, or a dark one is all that is seen of it.
+        static let aheadWidthShare: CGFloat = 0.5
+        static let aheadCasingWidthBonus: CGFloat = 1.6
+        static let fixRingShare: CGFloat = 2.6
+        static let fixDotShare: CGFloat = 1.6
+        /// The dark rim round the hiker's white ring on a light map.
+        static let fixRimBonus: CGFloat = 1.5
+        /// The start: a ring, white inside, so it is not taken for the
+        /// hiker's filled dot.
+        static let startCasingShare: CGFloat = 2.5
+        static let startRingShare: CGFloat = 1.9
+        static let startHoleShare: CGFloat = 0.9
+        /// The end: a square stood on its corner, from its middle to a corner.
+        static let endCasingShare: CGFloat = 1.45
+        static let endMarkShare: CGFloat = 0.95
+        /// How near its start a line has to end to be a loop, marked once.
+        static let loopShare: CGFloat = 3
     }
 
     /// - Parameters:
@@ -187,19 +282,17 @@ enum TrailStroke {
     ///     drawn faded and dotted, under the trail and without its casing,
     ///     because a drive between two walked pieces is not trail (#962) and
     ///     must not look like it.
-    ///   - casing: draws a light halo beneath the line. Off over a
-    ///     flat background where it would only add fuzz; on over map imagery,
-    ///     where a bare stroke loses contrast the moment it crosses a road or a
-    ///     patch of scrub.
+    ///   - marks: the line's ends, and the way behind the hiker drawn apart
+    ///     from the way ahead — see ``Marks``.
     static func draw(
         _ pieces: Pieces,
         liveFixPoint: CGPoint?,
-        tint: Color,
-        lineWidth: CGFloat,
-        casing: Bool,
+        style: Style,
+        marks: Marks,
         in context: inout GraphicsContext
     ) {
         guard !pieces.walked.isEmpty || !pieces.paused.isEmpty else { return }
+        let tint = style.tint, lineWidth = style.lineWidth, casing = style.casing
 
         // One path a pass, holding every piece as a subpath of its own
         // (`addLines` starts one), stroked once: one stroke paints where its
@@ -211,7 +304,15 @@ enum TrailStroke {
             for line in lines { drawn.addLines(line) }
             return drawn
         }
-        let walked = path(pieces.walked)
+        func rounded(_ width: CGFloat) -> StrokeStyle {
+            StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+        }
+        // With no hiker on it the whole line is drawn as the way behind is:
+        // at the line's own width.
+        let split = marks.wayBehind.map { pieces.split(at: $0, near: liveFixPoint) }
+        let behind = path(split?.behind ?? pieces.walked)
+        let ahead = path(split?.ahead ?? [])
+        let aheadWidth = lineWidth * Metrics.aheadWidthShare
 
         // Dots a line's width across and two apart: a dash shorter than its
         // round caps is drawn as a dot.
@@ -219,40 +320,74 @@ enum TrailStroke {
         context.stroke(path(pieces.paused), with: .color(tint.opacity(pausedOpacity)), style: dotted)
         // The casing under every run's line, so where two runs cross the
         // casing does not cut through either line.
-        if casing {
-            let casingOpacity: Double = 0.85
-            let casingWidthBonus: CGFloat = 2.5
-            context.stroke(
-                walked,
-                with: .color(.white.opacity(casingOpacity)),
-                style: StrokeStyle(lineWidth: lineWidth + casingWidthBonus, lineCap: .round, lineJoin: .round)
-            )
+        if let border = casing.line {
+            let halo = GraphicsContext.Shading.color(border)
+            context.stroke(ahead, with: halo, style: rounded(aheadWidth + Metrics.aheadCasingWidthBonus))
+            context.stroke(behind, with: halo, style: rounded(lineWidth + Metrics.casingWidthBonus))
         }
-        context.stroke(
-            walked,
-            with: .color(tint),
-            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
-        )
+        // The way ahead first, so the way behind runs over it where a route
+        // doubles back along its own ground.
+        context.stroke(ahead, with: .color(tint), style: rounded(aheadWidth))
+        context.stroke(behind, with: .color(tint), style: rounded(lineWidth))
+
+        drawEnds(marks.ends, of: pieces, tint: tint, lineWidth: lineWidth, ground: casing.mark, in: &context)
 
         guard let dot = liveFixPoint else { return }
-        let ringDiameterMultiplier: CGFloat = 2.6
-        let dotDiameterMultiplier: CGFloat = 1.6
-        let ringDiameter = lineWidth * ringDiameterMultiplier
-        let dotDiameter = lineWidth * dotDiameterMultiplier
-        let ringRect = CGRect(
-            x: dot.x - ringDiameter / 2,
-            y: dot.y - ringDiameter / 2,
-            width: ringDiameter,
-            height: ringDiameter
-        )
-        let dotRect = CGRect(
-            x: dot.x - dotDiameter / 2,
-            y: dot.y - dotDiameter / 2,
-            width: dotDiameter,
-            height: dotDiameter
-        )
-        context.fill(Path(ellipseIn: ringRect), with: .color(.white))
-        context.fill(Path(ellipseIn: dotRect), with: .color(tint))
+        // The hiker keeps a white ring on every map, as a position does. On
+        // a light one the ring gets the line's dark border, or it is lost
+        // wherever the hiker stands off the line.
+        let ring = lineWidth * Metrics.fixRingShare
+        if casing == .onLightMap {
+            context.fill(disc(at: dot, diameter: ring + Metrics.fixRimBonus), with: .color(casing.mark))
+        }
+        context.fill(disc(at: dot, diameter: ring), with: .color(.white))
+        context.fill(disc(at: dot, diameter: lineWidth * Metrics.fixDotShare), with: .color(tint))
+    }
+
+    /// The start as a ring and the end as a square stood on its corner, each
+    /// on a ground of its own, in the line's border's shade, so that it
+    /// holds over a map and over the line it stands on.
+    ///
+    /// The ends are the route's, as it is stored, and not the walk's: a
+    /// hiker walking a route back to front arrives at the ring. The thin
+    /// line ahead of them says which way they are going.
+    private static func drawEnds(
+        _ ends: TrailEndMarks,
+        of pieces: Pieces,
+        tint: Color,
+        lineWidth: CGFloat,
+        ground: Color,
+        in context: inout GraphicsContext
+    ) {
+        guard ends != .neither, let start = pieces.start else { return }
+        if ends == .both, let end = pieces.end,
+           hypot(end.x - start.x, end.y - start.y) >= lineWidth * Metrics.loopShare {
+            context.fill(diamond(at: end, reach: lineWidth * Metrics.endCasingShare), with: .color(ground))
+            context.fill(diamond(at: end, reach: lineWidth * Metrics.endMarkShare), with: .color(tint))
+        }
+        context.fill(disc(at: start, diameter: lineWidth * Metrics.startCasingShare), with: .color(ground))
+        context.fill(disc(at: start, diameter: lineWidth * Metrics.startRingShare), with: .color(tint))
+        context.fill(disc(at: start, diameter: lineWidth * Metrics.startHoleShare), with: .color(.white))
+    }
+
+    private static func disc(at center: CGPoint, diameter: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(
+            x: center.x - diameter / 2,
+            y: center.y - diameter / 2,
+            width: diameter,
+            height: diameter
+        ))
+    }
+
+    /// A square stood on its corner, `reach` from its middle to each corner.
+    private static func diamond(at center: CGPoint, reach: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: center.x, y: center.y - reach))
+        path.addLine(to: CGPoint(x: center.x + reach, y: center.y))
+        path.addLine(to: CGPoint(x: center.x, y: center.y + reach))
+        path.addLine(to: CGPoint(x: center.x - reach, y: center.y))
+        path.closeSubpath()
+        return path
     }
 }
 

@@ -144,6 +144,15 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             case paused = "paused"
         }
 
+        /// Which end of the route a walk is going for. A `String` raw value
+        /// for the reason ``State`` has one.
+        public enum Direction: String, Codable, Sendable {
+            /// The way the route's distances run.
+            case towardsEnd = "towardsEnd"
+            /// Back towards the route's stored start.
+            case towardsStart = "towardsStart"
+        }
+
         public var state: State
         /// Covered length over the route's length, 0...1.
         public var coveredFraction: Double
@@ -172,6 +181,19 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         /// the route's descents ahead of it as its climb. `nil` with no
         /// heights there, and from a writer that sent none.
         public var ascentLeftMeters: Double?
+        /// Which end the walk is going for: the end ``metersLeft`` is
+        /// measured to, and so which side of the hiker is behind them.
+        ///
+        /// Carried because nothing else here can say it. Halfway along a
+        /// route both ends are as far, so the distance left names neither,
+        /// and the coverage keeps how much was walked and not which way.
+        /// The widget draws the line behind the hiker apart from the line
+        /// ahead, and reads which is which from this.
+        ///
+        /// `nil` before a first match, and from a writer that sent none,
+        /// where the way ahead reads as the route's stored end, as
+        /// ``SharedTrailSnapshot/remainingDistanceMeters`` falls back.
+        public var direction: Direction?
 
         public init(
             state: State,
@@ -181,7 +203,8 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             startedAt: Date,
             secondsLeft: TimeInterval? = nil,
             metersLeft: Double? = nil,
-            ascentLeftMeters: Double? = nil
+            ascentLeftMeters: Double? = nil,
+            direction: Direction? = nil
         ) {
             self.state = state
             self.coveredFraction = coveredFraction
@@ -191,6 +214,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             self.secondsLeft = secondsLeft
             self.metersLeft = metersLeft
             self.ascentLeftMeters = ascentLeftMeters
+            self.direction = direction
         }
     }
 
@@ -255,6 +279,21 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
     /// neither — nothing to draw a bar for.
     public var progressFraction: Double? {
         walk?.coveredFraction ?? fractionComplete
+    }
+
+    /// The part of the route behind the hiker, or `nil` with no position
+    /// on it: what the Trail widget draws apart from the way ahead.
+    ///
+    /// Position and not coverage, which ``progressFraction`` is. Coverage
+    /// says how much was walked and not where, and a line is drawn
+    /// somewhere: the ground behind the hiker is the one stretch of it the
+    /// payload can place. A follow with no walk has no direction, and reads
+    /// as going for the route's stored end, as ``remainingDistanceMeters``
+    /// does.
+    public var wayBehind: TrailWayBehind? {
+        fractionComplete.map { position in
+            TrailWayBehind(position: position, isTowardsStart: walk?.direction == .towardsStart)
+        }
     }
 
 }

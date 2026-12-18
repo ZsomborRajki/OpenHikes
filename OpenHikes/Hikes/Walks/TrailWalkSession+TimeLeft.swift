@@ -56,12 +56,28 @@ extension TrailWalkSession {
         )?.gainMeters
     }
 
-    /// A live walk's payload with ``ascentLeftMeters()`` on it. Beside the
-    /// time left and not inside the payload's builder, because a walk that
-    /// has just ended is built there too, and has nothing ahead of it.
-    func withClimbAhead(_ walk: SharedTrailSnapshot.Walk) -> SharedTrailSnapshot.Walk {
+    /// Which end of the walked line the walk is going for: the end
+    /// ``metersLeft`` is measured to, by the rule that measures it
+    /// (``WalkTimeLeft/isGoingToStart(position:coverage:routeMeters:)``).
+    /// `nil` with no walk, and before a first match, when nothing says where
+    /// on the line the hiker is.
+    func directionAhead() -> SharedTrailSnapshot.Walk.Direction? {
+        guard let record, let position = record.lastFollowedDistanceMeters else { return nil }
+        return WalkTimeLeft.isGoingToStart(
+            position: position,
+            coverage: record.coverage,
+            routeMeters: record.routeDistanceMeters
+        ) ? .towardsStart : .towardsEnd
+    }
+
+    /// A live walk's payload with the way ahead on it: ``ascentLeftMeters()``
+    /// and ``directionAhead()``. Beside the time left and not inside the
+    /// payload's builder, because a walk that has just ended is built there
+    /// too, and has nothing ahead of it.
+    func withWayAhead(_ walk: SharedTrailSnapshot.Walk) -> SharedTrailSnapshot.Walk {
         var walk = walk
         walk.ascentLeftMeters = ascentLeftMeters()
+        walk.direction = directionAhead()
         return walk
     }
 

@@ -286,4 +286,31 @@ extension TrailWalkSessionTests {
         session.recordForegroundMatch(hike: walked, profile: profile, distance: origin - way * 10, accuracy: 60)
         #expect(try #require(session.record).coverage.direction == back)
     }
+
+    /// The widget draws the line behind the hiker apart from the line ahead,
+    /// and only the walk knows which side that is. The payload says it by
+    /// the rule that measures its distance left, so the widget's wide line
+    /// and its distance left cannot name two different ends.
+    @Test("the payload says which way the walk is going, and its distance left is to that end")
+    func thePayloadSaysTheWay() throws {
+        let session = session()
+        let walked = climbingHike()
+        let profile = RouteProfile(route: walked.route)
+        #expect(session.start(hike: walked, profile: profile))
+        #expect(
+            try #require(session.payload(for: walked.id)).direction == nil,
+            "no match has said where the hiker is yet"
+        )
+
+        walk(session, hike: walked, profile: profile, from: 0, through: 80)
+        let up = try #require(session.payload(for: walked.id))
+        #expect(up.direction == .towardsEnd)
+        #expect(up.metersLeft == session.metersLeft)
+
+        walk(session, hike: walked, profile: profile, from: 79, through: 65)
+        let down = try #require(session.payload(for: walked.id))
+        #expect(down.direction == .towardsStart)
+        #expect(down.metersLeft == session.metersLeft)
+        #expect(session.metersLeft.isApproximatelyEqual(to: profile.distances[65], absoluteTolerance: 0.001))
+    }
 }

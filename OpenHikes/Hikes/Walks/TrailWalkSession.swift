@@ -245,7 +245,7 @@ final class TrailWalkSession {
     func payload(for hikeID: UUID, state: SharedTrailSnapshot.Walk.State? = nil) -> SharedTrailSnapshot.Walk? {
         guard let record, record.hikeID == hikeID else { return nil }
         let now = clock()
-        return withClimbAhead(Self.payload(for: record, at: now, state: state, secondsLeft: secondsLeft(at: now)))
+        return withWayAhead(Self.payload(for: record, at: now, state: state, secondsLeft: secondsLeft(at: now)))
     }
 
     // MARK: Feeding
@@ -532,7 +532,7 @@ final class TrailWalkSession {
         guard let record else { return }
         let now = clock()
         tracker?.walkStateDidChange(
-            withClimbAhead(Self.payload(for: record, at: now, secondsLeft: secondsLeft(at: now))),
+            withWayAhead(Self.payload(for: record, at: now, secondsLeft: secondsLeft(at: now))),
             hikeID: record.hikeID
         )
     }
