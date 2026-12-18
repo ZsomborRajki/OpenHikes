@@ -289,9 +289,10 @@ nonisolated public struct HikeRouteStatistics: Sendable {
     /// ``averageSpeed``, and equal to it for a walk with no stop long enough
     /// to see.
     public let movingAverageSpeed: Measurement<UnitSpeed>?
-    /// The fastest the route was walked for about a minute, and never below
-    /// ``averageSpeed``. `nil` for a route with no stretch to measure it
-    /// over. See ``SustainedSpeedAccumulator``.
+    /// The fastest the route was walked for a minute and a half, or `nil`
+    /// for a route with no stretch to measure it over. It is not held to
+    /// ``averageSpeed``, and can read under it: see
+    /// ``SustainedSpeedAccumulator``, which says why.
     public let maxSpeed: Measurement<UnitSpeed>?
     /// The part of the route that was reasoned about rather than measured, or
     /// `nil` when every segment came from a fix. See ``RouteProvenance``.
@@ -431,17 +432,8 @@ nonisolated public struct HikeRouteStatistics: Sendable {
                 unit: .metersPerSecond
             )
         }
-        // Never below the average beside it: the fastest stretch of a walk
-        // cannot have been slower than the whole of it. The windows measure
-        // end to end, so a trail that doubles back every few metres reads
-        // slower in every one of them than it was walked, and the average,
-        // which is taken along the line, is then the better bound. Only an
-        // average that is itself a walking speed, or a route that is mostly
-        // a drive would report the drive.
-        let walkedAverage = averageSpeed.map(\.value)
-            .flatMap { $0 <= MovementThresholds.maximumOnFootSpeed ? $0 : nil }
         maxSpeed = accumulator.sustainedSpeed.metersPerSecond.map { sustained in
-            Measurement(value: max(sustained, walkedAverage ?? 0), unit: .metersPerSecond)
+            Measurement(value: sustained, unit: .metersPerSecond)
         }
         inferredDistance = accumulator.inferredMeters > 0
             ? Measurement(value: accumulator.inferredMeters, unit: .meters)

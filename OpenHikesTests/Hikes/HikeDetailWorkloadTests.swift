@@ -91,10 +91,11 @@ struct HikeDetailWorkloadTests {
             // Its clock has not moved on from the last stamped point's, so it
             // is no sample of the walk's speed.
             RouteCoordinate(latitude: 47.634, longitude: 12.864, elevation: 660, timestamp: at(20)),
-            // Two stretches long enough to measure a speed over, one after
+            // Three stretches long enough to measure a speed over, one after
             // the other, which is what a fastest speed takes.
             RouteCoordinate(latitude: 47.640, longitude: 12.870, elevation: 700, timestamp: at(320)),
             RouteCoordinate(latitude: 47.646, longitude: 12.876, elevation: 720, timestamp: at(620)),
+            RouteCoordinate(latitude: 47.652, longitude: 12.882, elevation: 740, timestamp: at(920)),
         ]
         let distanceMeters = 1234.5
 
