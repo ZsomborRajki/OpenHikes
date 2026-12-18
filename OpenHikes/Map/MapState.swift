@@ -53,8 +53,9 @@ final class RouteHighlight {
 /// directly and adds or removes a handful of polylines, and no SwiftUI view
 /// re-renders for it.
 ///
-/// Set by the Walk Summary's *Show on Map*, cleared when the selection
-/// changes — a covered stretch belongs to the route it was drawn over.
+/// Set by a walk's summary for as long as it is up (``WalkSummaryView``), and
+/// cleared when it closes and when the selection changes — a covered stretch
+/// belongs to the route it was drawn over.
 @Observable
 final class WalkHighlight {
     /// Non-isolated so releasing the last reference never requires proving
@@ -68,15 +69,30 @@ final class WalkHighlight {
     private(set) var revision = 0
     @ObservationIgnored private(set) var segments: [[CLLocationCoordinate2D]] = []
 
-    func show(_ segments: [[CLLocationCoordinate2D]]) {
+    /// - Returns: The revision the stretches were shown at, which says whose
+    ///   they are — see ``clear(shownAt:)``.
+    @discardableResult func show(_ segments: [[CLLocationCoordinate2D]]) -> Int {
         self.segments = segments
         revision += 1
+        return revision
     }
 
     func clear() {
         guard !segments.isEmpty else { return }
         segments = []
         revision += 1
+    }
+
+    /// Takes the stretches off the map if they are still the ones shown at
+    /// `revision`, and leaves them if something has shown its own since.
+    ///
+    /// A summary takes its stretches with it when it goes. A turn of the
+    /// phone builds the summary again in the other host, and the one going
+    /// may go after the new one has drawn: cleared whoever they were, the
+    /// map lost the stretches of a summary still on screen.
+    func clear(shownAt revision: Int?) {
+        guard let revision, revision == self.revision else { return }
+        clear()
     }
 }
 

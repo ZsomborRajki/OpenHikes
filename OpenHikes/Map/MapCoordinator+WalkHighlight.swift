@@ -55,6 +55,16 @@ extension MapView.Coordinator {
         // over its own casing.
         mapView.addOverlays(casings, level: .aboveLabels)
         mapView.addOverlays(lines, level: .aboveLabels)
+        // Asked for, because adding them did not always get them drawn. On
+        // a map nobody was moving the stretches were on the map, their
+        // renderers made, and nothing appeared until the next pan: two
+        // summaries in three opened that way on an iOS 27.2 simulator, and
+        // none of twelve once this asked. *Show on Map* never showed it,
+        // because it fits the map straight after, and a map that moves is
+        // drawn again. Taking them off needed no asking.
+        for overlay in casings + lines {
+            mapView.renderer(for: overlay)?.setNeedsDisplay()
+        }
     }
 
     /// The renderer for one of the walk's overlays, or `nil` for a polyline

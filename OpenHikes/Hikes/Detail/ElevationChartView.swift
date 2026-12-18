@@ -67,6 +67,11 @@ struct ElevationChartView: View, Equatable {
     /// is then drawn in too — see ``ElevationChartShade``. None draws it in
     /// `tint`.
     var shades: [ElevationChartShade] = []
+    /// The stretches of the trail one walk covered, which the profile is
+    /// then drawn in `tint` along and in no colour along the rest — see
+    /// ``ElevationChartCoverage``. `nil` on every graph but a walk's, and it
+    /// takes the place of ``shades`` where it is given.
+    var coverage: ElevationChartCoverage?
     /// Tracker/live-follow positions — see ``TrackerState``.
     let tracker: TrackerState
     /// Whether the readout names the lowest and the highest the trail
@@ -77,8 +82,10 @@ struct ElevationChartView: View, Equatable {
     /// updates to `tracker.trackerDistance` while a finger is on the chart.
     var onScrubbingChanged: (Bool) -> Void = { _ in /* no-op default */ }
 
-    private static let chartHeight: CGFloat = 160
-    private static let readoutSpacing: CGFloat = 6
+    /// The plot's height and its distance from the readout over it. Read by
+    /// ``ElevationChartRoom`` as well, which stands in for both.
+    static let chartHeight: CGFloat = 160
+    static let readoutSpacing: CGFloat = 6
     /// The least the y-axis spans, however little the trail rises — see
     /// ``elevationDomain(_:)``.
     static let minimumSpanMeters: Double = 100
@@ -110,6 +117,7 @@ struct ElevationChartView: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.tint == rhs.tint
             && lhs.shades == rhs.shades
+            && lhs.coverage == rhs.coverage
             && lhs.showsExtremes == rhs.showsExtremes
             && lhs.profile.samples == rhs.profile.samples
             && lhs.profile.pauseDistances == rhs.profile.pauseDistances
@@ -133,6 +141,7 @@ struct ElevationChartView: View, Equatable {
             profile: profile,
             tint: tint,
             shades: shades,
+            coverage: coverage,
             domain: Self.elevationDomain(profile),
             tracker: tracker,
             onScrub: onScrub,
@@ -279,6 +288,9 @@ struct ElevationChartPlot: View, Equatable {
     /// The stretches drawn in the map line's colours — see
     /// ``ElevationChartShade``.
     let shades: [ElevationChartShade]
+    /// The stretches a walk covered, in the map's colours' place — see
+    /// ``ElevationChartCoverage``.
+    var coverage: ElevationChartCoverage?
     /// The y-scale — see ``ElevationChartView/elevationDomain(_:)``.
     let domain: ClosedRange<Double>
     /// Passed through to ``ElevationChartMarks``, and never read here.
@@ -313,6 +325,9 @@ struct ElevationChartPlot: View, Equatable {
     private static let shadedLineWidth: CGFloat = 2.5
     private static let casingWidth: CGFloat = 4.5
     private static let casingOpacity: Double = 0.3
+    /// What a stretch a walk left out is drawn in: the system's gray, which
+    /// is no hike's colour and reads on a light sheet and a dark one.
+    private static let mutedColor = Color.gray
     /// How many labelled lines the y-axis asks for: the plot is short, and
     /// the readout over it says the heights that matter.
     private static let elevationTickCount = 3
@@ -331,7 +346,7 @@ struct ElevationChartPlot: View, Equatable {
         0...(profile.samples.last?.distanceMeters ?? 1)
     }
 
-    // Everything this body draws comes from these five, compared as
+    // Everything this body draws comes from these six, compared as
     // ``ElevationChartView/==(_:_:)`` compares them — the samples in full, and
     // the pauses beside them. What moves on the graph is left out: the tracker
     // reaches ``ElevationChartMarks`` through Observation, and the selection
@@ -341,6 +356,7 @@ struct ElevationChartPlot: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.tint == rhs.tint
             && lhs.shades == rhs.shades
+            && lhs.coverage == rhs.coverage
             && lhs.domain == rhs.domain
             && lhs.profile.samples == rhs.profile.samples
             && lhs.profile.pauseDistances == rhs.profile.pauseDistances
@@ -357,7 +373,8 @@ struct ElevationChartPlot: View, Equatable {
         // fill ends at a baseline rather than fading to nothing — see
         // ``areaGradientBottomOpacity`` — which is legible over map tiles
         // whatever is behind it.
-        let bands = ElevationChartShade.bands(of: shades, over: Self.distanceDomain(of: profile).upperBound)
+        let length = Self.distanceDomain(of: profile).upperBound
+        let bands = coverage?.bands(over: length) ?? ElevationChartShade.bands(of: shades, over: length)
         Chart {
             routeMarks(bands: bands)
             pauseMarks()
@@ -439,7 +456,8 @@ struct ElevationChartPlot: View, Equatable {
     /// and not a series a stretch: a stretch's share of the x-axis is its
     /// share of the gradient (``ElevationChartShade/bands(of:over:)``). The
     /// casing under it is a third series, laid out only while there are
-    /// colours to draw.
+    /// colours of the map's to draw: a walk's coverage is the hike's own
+    /// colour and gray, which need none.
     ///
     /// The gradient is laid across the plot area, and has to be told so
     /// (`alignsMarkStylesWithPlotArea`): left alone, Swift Charts lays a
@@ -461,7 +479,7 @@ struct ElevationChartPlot: View, Equatable {
         .interpolationMethod(.catmullRom)
         .foregroundStyle(areaStyle(bands: bands))
         .alignsMarkStylesWithPlotArea(!bands.isEmpty)
-        if !bands.isEmpty {
+        if bands.contains(where: { $0.shade != nil }) {
             ForEach(profile.samples) { sample in
                 LineMark(
                     x: .value("Distance", sample.distanceMeters),
@@ -516,7 +534,7 @@ struct ElevationChartPlot: View, Equatable {
     ) -> LinearGradient {
         LinearGradient(
             stops: bands.flatMap { band in
-                let color = (band.shade?.color ?? tint).opacity(opacity)
+                let color = (band.isMuted ? mutedColor : band.shade?.color ?? tint).opacity(opacity)
                 return [
                     Gradient.Stop(color: color, location: band.fractions.lowerBound),
                     Gradient.Stop(color: color, location: band.fractions.upperBound),

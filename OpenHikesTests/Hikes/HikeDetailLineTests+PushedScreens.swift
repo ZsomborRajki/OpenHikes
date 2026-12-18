@@ -153,8 +153,17 @@ extension HikeDetailLineTests {
             walk: walk,
             line: opened.line,
             walkHighlight: WalkHighlight(),
+            highlight: RouteHighlight(),
             mapController: MapController(),
-            share: WalkShareSession()
+            share: WalkShareSession(),
+            // The photo section the hike's own screen draws, which asks its
+            // caption's question of the line.
+            photos: WalkSummaryPhotos(
+                discovery: PhotoDiscoverySession(),
+                commons: HikeCommonsPhotos(),
+                settings: model.storedSettings,
+                onOpen: { _ in /* no-op */ }
+            )
         ))
         defer { Self.takeDown(window) }
 
