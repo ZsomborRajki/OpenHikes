@@ -147,6 +147,7 @@ struct MapSheet: View {
                         community: appModel.community,
                         review: appModel.communityReview,
                         settings: appModel.storedSettings,
+                        history: presentation.history,
                         selectedHike: selectedHike,
                         onOpen: open,
                         onSelectResult: select,
@@ -156,6 +157,7 @@ struct MapSheet: View {
                         onSelectPending: { presentation.path.append(.pendingSubmission($0)) },
                         onSelectPendingPhotos: { presentation.path.append(.pendingPhotos($0)) },
                         onOpenTotals: { presentation.path.append(.totals) },
+                        onOpenWalk: openWalk,
                         onDelete: delete,
                         onWithdraw: { withdrawingHike = $0 },
                         onImport: presentImporter

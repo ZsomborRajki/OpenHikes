@@ -333,6 +333,16 @@
 # page of a photograph that cannot be drawn, folded out of `HikePhotoPager`.
 # Which of them a photograph gets is `PhotoUnavailability`'s, and measured.
 #
+# Three arrived on 2026-12-18 with the library's *History*: the button and
+# the list it turns the library's into (`MapSheetHistorySection`), that list
+# with its months, its wait and its failure (`LibraryHistoryList`), and a row
+# of it (`LibraryHistoryRow`), all body code. What they show stays measured:
+# which activities are listed, in what order and under which month is
+# `LibraryHistory`'s (`LibraryHistoryTests`), when the library is read again
+# is `ShownHistory`'s and `LibraryFollow`'s (`ShownHistoryTests`,
+# `ShownTotalsTests`), and what a row says, drawn and spoken, is
+# `LibraryHistoryRowFigures`' (`LibraryHistoryRowFiguresTests`).
+#
 # The UI suites still exist and still run locally:
 #
 #   Scripts/run-ui-tests.sh --all
@@ -486,3 +496,6 @@ OpenHikes/Hikes/Detail/ElevationChartReadout.swift
 OpenHikes/Hikes/Detail/HikeActionRow+Archive.swift
 OpenHikes/Hikes/Trail/HikeTrailSection.swift
 OpenHikes/Hikes/Links/HikeLinkAlerts.swift
+OpenHikes/Map/MapSheetHistorySection.swift
+OpenHikes/Hikes/Library/History/LibraryHistoryList.swift
+OpenHikes/Hikes/Library/History/LibraryHistoryRow.swift

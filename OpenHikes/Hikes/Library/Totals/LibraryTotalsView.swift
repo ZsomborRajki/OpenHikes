@@ -162,8 +162,9 @@ private struct LibraryTotalsContent: View {
 }
 
 /// What counts as walked, in the one place it is worded: under the figures,
-/// and in their place while there are none.
-private struct LibraryTotalsCountingNote: View {
+/// in their place while there are none, and where the library's history has
+/// nothing to list (``LibraryHistoryList``).
+struct LibraryTotalsCountingNote: View {
     var body: some View {
         Text("""
         Recordings, GPX files with times and hikes along saved trails count. \

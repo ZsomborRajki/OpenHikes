@@ -57,14 +57,13 @@ import Observation
 import OpenHikesData
 import os
 import SwiftData
-import Synchronization
 
 /// The figures *Totals* shows — see the file header.
 @MainActor
 @Observable
 final class ShownTotals {
     /// The figures, with the rows they were summed from, named as
-    /// ``listRows(in:)`` names them.
+    /// ``LibraryFollow/listRows(in:)`` names them.
     nonisolated struct Sum: Sendable {
         let totals: LibraryTotals
         let rows: Set<PersistentIdentifier>
@@ -73,8 +72,6 @@ final class ShownTotals {
     /// How the library is summed: ``sum(_:asOf:calendar:)``, or a stand-in a
     /// suite counts or fails.
     typealias Summing = @concurrent @Sendable (ModelContainer, Date, Calendar) async throws -> Sum
-    /// How the rows the figures are summed from are listed: ``listRows(in:)``.
-    typealias Listing = @concurrent @Sendable (ModelContainer) async throws -> Set<PersistentIdentifier>
 
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "LibraryTotals")
 
@@ -103,7 +100,8 @@ final class ShownTotals {
 
     /// Keeps ``totals`` true to the library in `container` for as long as the
     /// calling task runs: summed at once, then again each time a pass finds
-    /// that what was summed has changed. See the file header.
+    /// that what was summed has changed. See the file header, and
+    /// ``LibraryFollow``, which makes the passes.
     ///
     /// - Parameters:
     ///   - calendar: The calendar the years and months are the hiker's in.
@@ -114,42 +112,18 @@ final class ShownTotals {
         in container: ModelContainer,
         calendar: Calendar,
         summing: Summing = ShownTotals.sum,
-        listing: Listing = ShownTotals.listRows,
+        listing: LibraryFollow.Listing = LibraryFollow.listRows,
         checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer
     ) async {
-        let saves = StoreSaves(in: container, checking: checking)
-        let savedHere = RowsSavedHere(by: container.mainContext, of: [Hike.self, HikeWalk.self], waking: saves)
-        currentSaves = saves
-        defer { if currentSaves === saves { currentSaves = nil } }
-        // The rows the figures on screen were summed from, as the sum read
-        // them (see the file header), and whether the next pass sums whatever
-        // it finds: the first does, and so does any after a sum that failed.
-        var summed: Set<PersistentIdentifier> = []
-        var isOwed = true
-        for await _ in saves.changes {
-            let woken = saves.wakes
-            var listed: Set<PersistentIdentifier> = []
-            var isListed = true
-            do {
-                listed = try await listing(container)
-            } catch {
-                Self.logger.error(
-                    "The library could not be listed for its totals: \(error.localizedDescription, privacy: .public)"
-                )
-                isListed = false
-            }
-            guard !Task.isCancelled else { return }
-            saves.watch(store: listed.lazy.compactMap(\.storeIdentifier).first)
-            var saved = savedHere.take()
-            saved.formUnion(await saves.savedRows(among: listed))
-            guard !Task.isCancelled else { return }
-            if isOwed || !isListed || listed != summed || !saved.isDisjoint(with: listed) {
-                let sum = await showSum(of: container, calendar: calendar, using: summing)
-                guard !Task.isCancelled else { return }
-                summed = sum?.rows ?? []
-                isOwed = sum == nil
-            }
+        var followed: StoreSaves?
+        defer { if let followed, currentSaves === followed { currentSaves = nil } }
+        await LibraryFollow.run(in: container, listing: listing, checking: checking) { saves in
+            followed = saves
+            currentSaves = saves
+        } answered: { woken in
             answeredWakes = woken
+        } read: {
+            await showSum(of: container, calendar: calendar, using: summing).map { .read($0.rows) } ?? .failed
         }
     }
 
@@ -183,7 +157,7 @@ nonisolated extension ShownTotals {
     /// with the rows its fetches returned.
     @concurrent
     static func sum(_ container: ModelContainer, asOf date: Date, calendar: Calendar) async throws -> Sum {
-        let read = RowsRead()
+        let read = LibraryRowsRead()
         let totals = try await LibraryTotalsSweep.totals(
             from: container,
             asOf: date,
@@ -191,46 +165,5 @@ nonisolated extension ShownTotals {
             using: read.noting(.store)
         )
         return Sum(totals: totals, rows: read.rows)
-    }
-
-    /// Every row the figures are summed from: every finished hike, and every
-    /// walk. Identifiers alone, so no route is read: a recording's draft is
-    /// left out, as the sum leaves it out, and comes in as it is finished.
-    @concurrent
-    static func listRows(in container: ModelContainer) async throws -> Set<PersistentIdentifier> {
-        assertOffMainThread("Listing the library for its totals must stay off the main thread")
-        let context = ModelContext(container)
-        let hikes = try context.fetchIdentifiers(FetchDescriptor<Hike>(predicate: #Predicate { !$0.isRecording }))
-        let walks = try context.fetchIdentifiers(FetchDescriptor<HikeWalk>())
-        return Set(hikes).union(walks)
-    }
-}
-
-/// The rows a sum's fetches returned, noted as the sweep makes them.
-nonisolated private final class RowsRead: Sendable {
-    private let noted = Mutex<Set<PersistentIdentifier>>([])
-
-    var rows: Set<PersistentIdentifier> { noted.withLock { $0 } }
-
-    /// `reads`, noting what each returns as ``ShownTotals/listRows(in:)``
-    /// would list it: every walk, and every hike but a recording's draft,
-    /// which the sum leaves out too.
-    func noting(_ reads: LibraryTotalsSweep.Reads) -> LibraryTotalsSweep.Reads {
-        LibraryTotalsSweep.Reads(
-            hikes: { [self] context in
-                let hikes = try reads.hikes(context)
-                note(hikes.filter { !$0.isRecording }.map(\.persistentModelID))
-                return hikes
-            },
-            walks: { [self] context in
-                let walks = try reads.walks(context)
-                note(walks.map(\.persistentModelID))
-                return walks
-            }
-        )
-    }
-
-    private func note(_ ids: [PersistentIdentifier]) {
-        noted.withLock { $0.formUnion(ids) }
     }
 }

@@ -33,7 +33,13 @@
 //  VoiceOver here rather than there, so a new leading view cannot forget to
 //  be.
 //
+//  A row can also end with a coverage ring, before its chevron: the
+//  library's history leads a walk's row with its trail's line, so how much
+//  of the trail the walk covered goes at the other end
+//  (``TrailListRow/coverage``). It is hidden as the leading mark is.
+//
 
+import OpenHikesShared
 import SwiftUI
 
 /// The two figures a row and its leading view have to agree about.
@@ -87,6 +93,12 @@ struct TrailListRow<Leading: View>: View {
     /// Draws the chevron and the selection trait in this colour when set —
     /// being the row the map is drawing is otherwise carried by colour alone.
     var selectionTint: Color?
+    /// A coverage ring before the chevron — see the file header.
+    var coverage: TrailCoverage?
+    /// How many lines the subtitle may take: one, unless the row says more.
+    /// A history row's is three figures beside a ring, and the side panel
+    /// has no room for them on one line.
+    var subtitleLines = 1
     let identifier: String
     @ViewBuilder let leading: Leading
 
@@ -114,10 +126,16 @@ struct TrailListRow<Leading: View>: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel(spokenSubtitle ?? subtitle)
                 }
-                .lineLimit(1)
+                .lineLimit(subtitleLines)
             }
 
             Spacer()
+
+            if let coverage {
+                TrailCoverageRing(coverage: coverage)
+                    .frame(width: TrailListRowMetrics.leadingSize, height: TrailListRowMetrics.leadingSize)
+                    .accessibilityHidden(true)
+            }
 
             Image(systemName: "chevron.right")
                 .font(.subheadline.weight(.semibold))
@@ -131,6 +149,42 @@ struct TrailListRow<Leading: View>: View {
 
     private var chevronStyle: AnyShapeStyle {
         selectionTint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.tertiary)
+    }
+}
+
+/// How much of a trail a walk covered, in the trail's colour.
+struct TrailCoverage {
+    /// From 0 to 1.
+    let fraction: Double
+    let tint: Color
+}
+
+/// A walk's coverage as a ring, so a row reads at a glance as half, most, or
+/// all of the trail: what a trail's History leads each walk with, and what
+/// the library's history ends a walk's row with.
+struct TrailCoverageRing: View {
+    private static let ringWidth: CGFloat = 4
+    /// The unwalked part of the coverage ring.
+    ///
+    /// It is the half of the ring that says what the walked part is a
+    /// fraction *of*, so a track that disappears into the sheet leaves an arc
+    /// with nothing to read it against — see ``Color/contentSurface``.
+    private static let ringTrackOpacity = 0.3
+
+    let coverage: TrailCoverage
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(coverage.tint.opacity(Self.ringTrackOpacity), lineWidth: Self.ringWidth)
+            Circle()
+                .trim(from: 0, to: coverage.fraction)
+                .stroke(coverage.tint, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text("\(WidgetFormat.wholePercent(coverage.fraction))")
+                .font(.caption2.weight(.semibold))
+                .monospacedDigit()
+        }
     }
 }
 

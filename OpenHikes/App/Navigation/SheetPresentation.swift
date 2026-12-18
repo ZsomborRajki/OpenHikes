@@ -264,6 +264,11 @@ final class SheetPresentation {
     /// told of every change to it; read by ``MapSidePanel`` and by nothing in
     /// this type, so it is no input of any flag above.
     @ObservationIgnored let panelFit = SidePanelFit()
+    /// Whether the library's list is showing *History*, and the history it
+    /// shows. Here, beside the path, so it outlives the list: a rotation
+    /// builds the sheet's contents again, and a list that kept the switch
+    /// itself would come back as the hikes. See ``ShownHistory``.
+    @ObservationIgnored let history = ShownHistory()
 
     /// The hosts are replaced on rotation, but their destinations keep these
     /// objects until the corresponding route is popped — and the pop's own

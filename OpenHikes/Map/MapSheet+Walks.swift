@@ -32,4 +32,14 @@ extension MapSheet {
         )
         .showing(line, of: hike, in: appModel)
     }
+
+    /// A walk tapped in the library's history: its summary, over the list
+    /// and not over its trail's screen, so *Back* is the history again.
+    ///
+    /// The trail is selected first, as a hike's row selects it, so the map
+    /// draws the line *Show on Map* lays the walk's stretches over.
+    func openWalk(_ walk: HikeWalk, along hike: Hike) {
+        selectedHike = hike
+        presentation.path = [.walk(walk)]
+    }
 }

@@ -31,7 +31,6 @@ struct MapSheetHikes: View, Equatable {
     /// without swallowing the title on top of it.
     private static let selectedHikeHighlightOpacity: Double = 0.28
     private static let actionGlyphSize: CGFloat = SortMenuMetrics.height
-    private static let sortCapsulePadding: CGFloat = SortMenuMetrics.horizontalPadding
     /// Every hike this hiker has, newest first.
     ///
     /// Internal rather than private so the community section can read it from
@@ -105,6 +104,10 @@ struct MapSheetHikes: View, Equatable {
     var review: CommunityReviewQueue
     /// Where the list's order is kept — see ``sortID``.
     var settings: StoredSettings
+    /// Whether the list is the hiker's *History*. Only the switch is read
+    /// here: the history itself, and its landing, are read by the list that
+    /// draws it — see `MapSheetHistorySection.swift`.
+    var history: ShownHistory
     /// The selected hike itself rather than its id, so the id is read here
     /// and not in `MapSheet`'s body. Reading a `@Model` property is a
     /// dependency on every write to that hike, and `MapSheet`'s body is the
@@ -137,6 +140,9 @@ struct MapSheetHikes: View, Equatable {
     var onSelectPendingPhotos: (CommunityPendingPhotos) -> Void = { _ in /* no-op default */ }
     /// *Totals* tapped: the caller pushes ``LibraryTotalsView``.
     var onOpenTotals: () -> Void = { /* no-op default */ }
+    /// A walk tapped in the history, with the trail it was along: the caller
+    /// pushes its summary.
+    var onOpenWalk: (HikeWalk, Hike) -> Void = { _, _ in /* no-op default */ }
     /// The surviving hikes are handed over with the doomed one because freeing
     /// its tiles means asking which of them are still claimed elsewhere.
     let onDelete: (Hike, [Hike]) -> Void
@@ -178,6 +184,7 @@ struct MapSheetHikes: View, Equatable {
             && lhs.community === rhs.community
             && lhs.review === rhs.review
             && lhs.settings === rhs.settings
+            && lhs.history === rhs.history
     }
 
     var body: some View {
@@ -267,8 +274,9 @@ private extension MapSheetHikes {
         // Where the hiker has placed each hike, read once for the pass and
         // handed to the sort bar and to the rows. It is a fetch, and the
         // order's label, the menu's selection and the rows asked it one each.
-        // Not read while the community list is up, which draws neither.
-        let positions = community.isBrowsing ? [:] : HikeListOrder.positions(of: hikes)
+        // Not read while the community list or the history is up, which
+        // draw neither.
+        let positions = community.isBrowsing || history.isOn ? [:] : HikeListOrder.positions(of: hikes)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 listHeading
@@ -331,6 +339,11 @@ private extension MapSheetHikes {
     func selectedList(positions: [UUID: Int]) -> some View {
         if community.isBrowsing {
             communityList
+        } else if history.isOn {
+            // A third list, behind the *History* button and not the picker:
+            // the same library, by the day it was walked. See
+            // `MapSheetHistorySection.swift`.
+            historyList
         } else {
             hikesList(positions: positions)
         }
@@ -360,8 +373,9 @@ private extension MapSheetHikes {
     /// the first question a list like this raises is "why is that one at the
     /// top", and the answer belongs on screen next to it. Apple's sort glyph
     /// leads it, and it sits in the same glass as ``importButton``, stretched
-    /// to a capsule to hold the name. *Totals* at the other end is the same
-    /// capsule, so the two read as one row of controls.
+    /// to a capsule to hold the name. *History* at the other end is the same
+    /// capsule, so the two read as one row of controls. While it is on, the
+    /// order gives way to *Totals*: see ``historyToggle``.
     ///
     /// - Parameter isCustom: Whether a hand-made order is in force, as
     ///   ``hikesSection`` read it for this pass.
@@ -382,22 +396,14 @@ private extension MapSheetHikes {
                 DoneReorderingButton(identifier: "hike-order-done-button") {
                     editMode = .inactive
                 }
+            } else if history.isOn {
+                totalsButton
             } else {
                 sortMenu(isCustom: isCustom)
             }
             Spacer(minLength: 0)
             if editMode != .active {
-                Button(action: onOpenTotals) {
-                    Label("Totals", systemImage: "chart.bar.xaxis")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tint)
-                        .padding(.horizontal, Self.sortCapsulePadding)
-                        .frame(height: Self.actionGlyphSize)
-                        .glassSurface(.regular.interactive(), in: .capsule)
-                        .minimumTapTarget()
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("library-totals-button")
+                historyToggle
             }
         }
     }

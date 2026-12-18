@@ -193,7 +193,7 @@ final class ShownTotalsStage {
     let container: ModelContainer
     let shown = ShownTotals()
     private let summing: ShownTotals.Summing
-    private let listing: ShownTotals.Listing
+    private let listing: LibraryFollow.Listing
     private var task: Task<Void, Never>?
 
     var main: ModelContext { container.mainContext }
@@ -201,7 +201,7 @@ final class ShownTotalsStage {
     init(
         onDisk: Bool = false,
         summing: @escaping ShownTotals.Summing = ShownTotals.sum,
-        listing: @escaping ShownTotals.Listing = ShownTotals.listRows
+        listing: @escaping LibraryFollow.Listing = LibraryFollow.listRows
     ) throws {
         if onDisk {
             let directory = Self.sandbox.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -282,7 +282,7 @@ nonisolated final class PassingHike: Sendable {
             try await MainActor.run { try Self.delete(in: container.mainContext) }
             deleted.withLock { $0 = true }
         }
-        return try await ShownTotals.listRows(in: container)
+        return try await LibraryFollow.listRows(in: container)
     }
 
     @concurrent
