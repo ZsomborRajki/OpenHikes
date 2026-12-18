@@ -205,61 +205,26 @@ struct TrailWidgetPauseTests {
     /// home to 30, so the two runs lie over each other from 30 to 85.
     private static let retrace = [10.0, 90, 85, 30].map { CGPoint(x: $0, y: 20) }
 
-    /// What ``TrailStroke`` draws: a 100 × 40 bitmap's premultiplied RGBA
-    /// bytes, top row first.
-    private struct Drawn {
-        let bytes: [UInt8]
-        let width: Int
-
-        func pixel(x: Int, row: Int) -> [UInt8] {
-            let start = (row * width + x) * 4
-            return Array(bytes[start..<start + 4])
-        }
-    }
-
     @MainActor
-    private static func draw(_ pieces: TrailStroke.Pieces, casing: Bool) throws -> Drawn {
-        let width = 100, height = 40
-        let renderer = ImageRenderer(
-            content: Canvas { context, _ in
-                TrailStroke.draw(
-                    pieces,
-                    liveFixPoint: nil,
-                    tint: Color(red: 0, green: 0, blue: 1).opacity(0.5),
-                    lineWidth: 6,
-                    casing: casing,
-                    in: &context
-                )
-            }
-            .frame(width: CGFloat(width), height: CGFloat(height))
+    private static func draw(_ pieces: TrailStroke.Pieces, casing: TrailStroke.Casing) throws -> TrailStrokeBitmap {
+        try TrailStrokeBitmap.draw(
+            pieces,
+            tint: Color(red: 0, green: 0, blue: 1).opacity(0.5),
+            lineWidth: 6,
+            casing: casing
         )
-        renderer.scale = 1
-        let image = try #require(renderer.cgImage)
-        var bytes = [UInt8](repeating: 0, count: width * height * 4)
-        let copied = bytes.withUnsafeMutableBytes { buffer in
-            guard let context = CGContext(
-                data: buffer.baseAddress,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
-        }
-        try #require(copied)
-        return Drawn(bytes: bytes, width: width)
     }
 
     /// Stroked run by run, the way home was laid over the way out and a
     /// translucent tint came out darker there — a half-alpha line at three
     /// quarters, its casing nearly opaque — than the single line, which
     /// paints where it crosses itself once, ever drew it.
-    @Test("where two walked runs lie over each other, a translucent line is painted once", arguments: [false, true])
+    @Test(
+        "where two walked runs lie over each other, a translucent line is painted once",
+        arguments: TrailStroke.Casing.allCases
+    )
     @MainActor
-    func overlappingRunsKeepTheTintsAlpha(casing: Bool) throws {
+    func overlappingRunsKeepTheTintsAlpha(casing: TrailStroke.Casing) throws {
         let paused = try Self.draw(TrailStroke.Pieces(points: Self.retrace, pauseIndices: [2]), casing: casing)
         let whole = try Self.draw(TrailStroke.Pieces(points: Self.retrace, pauseIndices: []), casing: casing)
         let close = { (one: [UInt8], other: [UInt8]) in

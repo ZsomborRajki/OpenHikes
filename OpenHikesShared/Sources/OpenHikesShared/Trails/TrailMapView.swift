@@ -36,14 +36,21 @@ public struct TrailMapView: View {
     private let basemaps: TrailBasemapSet?
     private let tint: Color
     private let lineWidth: CGFloat
+    private let ends: TrailEndMarks
+    private let wayBehind: TrailWayBehind?
     private let imageData: (String) -> Data?
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// - Parameter imageData: where the rendered bytes come from. Defaults to
-    ///   the App Group, which is the only place they live in the shipping
-    ///   app — injectable so this view can also be rendered in a preview or a
-    ///   test, neither of which has an App Group container to read from.
+    /// - Parameters:
+    ///   - ends: which of the line's ends are marked. Neither, unless asked.
+    ///   - wayBehind: where the hiker has got to, to draw the way behind
+    ///     them apart from the way ahead — see ``TrailWayBehind``. `nil`
+    ///     draws the whole line alike.
+    ///   - imageData: where the rendered bytes come from. Defaults to
+    ///     the App Group, which is the only place they live in the shipping
+    ///     app — injectable so this view can also be rendered in a preview or a
+    ///     test, neither of which has an App Group container to read from.
     public init(
         polyline: [SharedTrailSnapshot.CodableCoordinate],
         basemaps: TrailBasemapSet?,
@@ -51,6 +58,8 @@ public struct TrailMapView: View {
         pauseIndices: [Int] = [],
         liveFix: SharedTrailSnapshot.CodableCoordinate? = nil,
         lineWidth: CGFloat = 3,
+        ends: TrailEndMarks = .neither,
+        wayBehind: TrailWayBehind? = nil,
         imageData: @escaping (String) -> Data? = SharedStore.basemapImageData(named:)
     ) {
         self.polyline = polyline
@@ -59,7 +68,13 @@ public struct TrailMapView: View {
         self.basemaps = basemaps
         self.tint = tint
         self.lineWidth = lineWidth
+        self.ends = ends
+        self.wayBehind = wayBehind
         self.imageData = imageData
+    }
+
+    private var marks: TrailStroke.Marks {
+        TrailStroke.Marks(ends: ends, wayBehind: wayBehind)
     }
 
     public var body: some View {
@@ -81,9 +96,12 @@ public struct TrailMapView: View {
                     TrailStroke.draw(
                         TrailStroke.Pieces(points: polyline.map(place), pauseIndices: pauseIndices),
                         liveFixPoint: liveFix.map(place),
-                        tint: tint,
-                        lineWidth: lineWidth,
-                        casing: true,
+                        style: TrailStroke.Style(
+                            tint: tint,
+                            lineWidth: lineWidth,
+                            casing: TrailStroke.Casing(map: resolved.basemap.appearance)
+                        ),
+                        marks: marks,
                         in: &context
                     )
                 }
@@ -98,7 +116,8 @@ public struct TrailMapView: View {
                     tint: tint,
                     pauseIndices: pauseIndices,
                     liveFix: liveFix,
-                    lineWidth: lineWidth
+                    lineWidth: lineWidth,
+                    marks: marks
                 )
                     .padding(lineWidth * 4)
             }
