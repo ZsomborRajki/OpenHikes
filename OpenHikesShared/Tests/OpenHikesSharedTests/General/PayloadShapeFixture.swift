@@ -52,6 +52,8 @@ enum PayloadShapeFixture {
         elevationHighMeters: 1122.5,
         elevationGainMeters: 512.5,
         elevationLossMeters: 498.5,
+        elevationProfileMeters: [512.5, 640.5, 1011.5],
+        elevationProfilePauseIndices: [2],
         liveFix: SharedTrailSnapshot.LiveFix(
             coordinate: SharedTrailSnapshot.CodableCoordinate(
                 latitude: 47.6965,
@@ -69,7 +71,8 @@ enum PayloadShapeFixture {
             activeSeconds: 1830.5,
             startedAt: Date(timeIntervalSince1970: 1_699_998_000),
             secondsLeft: 5430.5,
-            metersLeft: 6420.5
+            metersLeft: 6420.5,
+            ascentLeftMeters: 410.5
         ),
         updatedAt: Date(timeIntervalSince1970: 1_700_000_000)
     )
@@ -85,6 +88,7 @@ enum PayloadShapeFixture {
         ],
         elevationGainMeters: 88.5,
         averageSpeedMetersPerSecond: 1.35,
+        elapsedSeconds: 540.5,
         isCapturingFixes: true,
         updatedAt: Date(timeIntervalSince1970: 1_700_000_600)
     )

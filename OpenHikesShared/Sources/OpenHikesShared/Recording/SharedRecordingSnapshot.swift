@@ -25,6 +25,15 @@ public struct SharedRecordingSnapshot: SharedPayload, Equatable {
     /// Distance over the time actually spent recording, so a paused lunch
     /// stop doesn't drag down the average speed of the walk either side of it.
     public var averageSpeedMetersPerSecond: Double?
+    /// The recording's clock at ``updatedAt``: the figure
+    /// `HikeRecorder.elapsedSeconds()` reports and the Lock Screen draws.
+    /// `nil` from a writer that sent none.
+    ///
+    /// Carried rather than taken off ``startedAt``, because the recorder
+    /// counts from the system's uptime: a clock correction mid-hike moves
+    /// the two dates apart and leaves this where it was. Read through
+    /// ``recordedSeconds``, which has the dates to fall back on.
+    public var elapsedSeconds: TimeInterval?
     public var polyline: [SharedTrailSnapshot.CodableCoordinate]
     public var isCapturingFixes: Bool
     public var updatedAt: Date
@@ -37,6 +46,7 @@ public struct SharedRecordingSnapshot: SharedPayload, Equatable {
         polyline: [SharedTrailSnapshot.CodableCoordinate],
         elevationGainMeters: Double? = nil,
         averageSpeedMetersPerSecond: Double? = nil,
+        elapsedSeconds: TimeInterval? = nil,
         isCapturingFixes: Bool = true,
         updatedAt: Date = .now
     ) {
@@ -46,10 +56,23 @@ public struct SharedRecordingSnapshot: SharedPayload, Equatable {
         self.pointCount = pointCount
         self.elevationGainMeters = elevationGainMeters
         self.averageSpeedMetersPerSecond = averageSpeedMetersPerSecond
+        self.elapsedSeconds = elapsedSeconds
         self.polyline = polyline
         self.isCapturingFixes = isCapturingFixes
         self.updatedAt = updatedAt
         schemaVersion = Self.currentSchemaVersion
     }
 
+    /// How long the recording had been running when this was written:
+    /// ``elapsedSeconds``, or the time between the two dates from a writer
+    /// that sent none, which is the fallback the Lock Screen's panel makes.
+    public var recordedSeconds: TimeInterval {
+        max(0, elapsedSeconds ?? updatedAt.timeIntervalSince(startedAt))
+    }
+
+    /// Where a clock that reads ``recordedSeconds`` at ``updatedAt`` started
+    /// from, so a view can tick it on by itself between two writes.
+    public var clockStart: Date {
+        updatedAt.addingTimeInterval(-recordedSeconds)
+    }
 }

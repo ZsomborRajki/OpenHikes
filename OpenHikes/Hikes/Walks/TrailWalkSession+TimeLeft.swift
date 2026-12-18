@@ -10,6 +10,7 @@
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 /// The time left as the map draws it — see
 /// ``TrailWalkSession/timeLeftMark(at:)``.
@@ -39,6 +40,29 @@ extension TrailWalkSession {
             coverage: record.coverage,
             activeSeconds: record.activeSeconds(at: now)
         )
+    }
+
+    /// What the walked line still climbs between where the hiker last
+    /// matched and the end the walk is going for: the climb
+    /// ``secondsLeft(at:)`` times, as the hiker will meet it. `nil` with no
+    /// walk, before a first match, and with no heights on the way ahead.
+    func ascentLeftMeters() -> Double? {
+        guard let record, let walkedProfile,
+              let position = record.lastFollowedDistanceMeters else { return nil }
+        return WalkTimeLeft.climbAhead(
+            profile: walkedProfile,
+            position: position,
+            coverage: record.coverage
+        )?.gainMeters
+    }
+
+    /// A live walk's payload with ``ascentLeftMeters()`` on it. Beside the
+    /// time left and not inside the payload's builder, because a walk that
+    /// has just ended is built there too, and has nothing ahead of it.
+    func withClimbAhead(_ walk: SharedTrailSnapshot.Walk) -> SharedTrailSnapshot.Walk {
+        var walk = walk
+        walk.ascentLeftMeters = ascentLeftMeters()
+        return walk
     }
 
     /// The time left where the map draws it: ``secondsLeft(at:)``, halfway

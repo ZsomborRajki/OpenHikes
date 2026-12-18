@@ -6,7 +6,7 @@
 //
 //  There are two sources and one caller. A real trail's images are rendered by
 //  the app into the App Group, named after the region they cover
-//  (`<uuid>-<hash>-<variant>-<appearance>.jpg`); the placeholder's four are
+//  (`<uuid>-<hash>-<variant>-<appearance>.jpg`); the placeholder's are
 //  rendered ahead of time by `Scripts/placeholder-basemaps.sh` and compiled
 //  into this extension's asset catalogue, because the gallery is where a
 //  hiker decides whether to place the widget at all and a trail-shaped

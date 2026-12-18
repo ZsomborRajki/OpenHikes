@@ -677,6 +677,11 @@ is promoted, and stamps the version at build time: the tags, not
 - **The app computes and the widget draws.** The app writes a compact
   `SharedTrailSnapshot` atomically through `SharedStore` into the App Group,
   then reloads timelines. The widget never recomputes route matching.
+- **Two widgets draw one entry.** Trail and Trail Stats (`TrailStatsWidget`)
+  share `TrailWidgetProvider`, `TrailWidgetEntry` and the pin's
+  configuration, so which subject a widget shows is settled once. A redraw
+  names every kind (`WidgetCenter.reloadTrailWidgets()`), never one, and a
+  figure a widget shows is in the payload: neither works one out.
 - **The widget reads location, deliberately.** While a recording
   `isCapturingFixes`, `WidgetRecordingLocationSampler` appends sparse anchors
   to `pending-fixes.json`: at most one per 15 minutes, claimed with an App
@@ -783,7 +788,8 @@ is promoted, and stamps the version at build time: the tags, not
   `HikeWorkoutFailure` case is sorted there.
 - **Persisted identifiers are stable:**
   - provider IDs, `SettingsKey` strings, the container and App Group IDs, the
-    widget kind, the tile-key shape and the deep-link format
+    widget kinds (`TrailWidgetKind`), the tile-key shape and the deep-link
+    format
   - `MovementReminderKind` raw values (they double as notification categories)
   - the Live Activity attributes type name
   - the `HikeLink` record type, its `document` field, the shape of a link's

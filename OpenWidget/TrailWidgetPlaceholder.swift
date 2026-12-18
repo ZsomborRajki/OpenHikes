@@ -19,7 +19,7 @@ extension TrailWidgetProvider {
     ///
     /// **It has to be somewhere that looks like a hike**, because the gallery
     /// draws a real basemap under it now: this route used to run through a
-    /// Cupertino street grid, and four rendered images of a suburb is a
+    /// Cupertino street grid, and rendered images of a suburb are a
     /// hiking widget advertising itself with a map of parked cars. Forest,
     /// streams and a lake edge are what the widget is for.
     ///
@@ -49,6 +49,17 @@ extension TrailWidgetProvider {
         static let walkedElevationMeters: Double = 812
         static let offRouteMeters: Double = 8
         static let fixAgeSeconds: Double = -90
+        /// The walk the Trail Stats gallery draws, at a hiker's pace up a
+        /// climb this steep.
+        static let walkedSeconds: Double = 2520
+        static let secondsLeft: Double = 1680
+        // swiftlint:disable no_magic_numbers
+        /// The route's heights at even steps, the climb out of the basin.
+        static let heights: [Double] = [
+            603, 611, 624, 642, 665, 690, 712, 731, 752, 778, 801, 812, 826, 849, 871,
+            889, 902, 897, 911, 934, 952, 968, 979, 985,
+        ]
+        // swiftlint:enable no_magic_numbers
     }
 
     /// A generic loop shown in the widget gallery / as a redacted placeholder
@@ -85,6 +96,26 @@ extension TrailWidgetProvider {
             offRouteMeters: Placeholder.offRouteMeters,
             timestamp: .now.addingTimeInterval(Placeholder.fixAgeSeconds),
             elevationMeters: Placeholder.walkedElevationMeters
+        )
+        return snapshot
+    }()
+
+    /// The followed trail with a walk along it and the shape of its climb:
+    /// what the Trail Stats widget's gallery draws, because most of its
+    /// figures exist only while somebody is walking.
+    static let walkedPlaceholderSnapshot: SharedTrailSnapshot = {
+        var snapshot = followedPlaceholderSnapshot
+        let left = 1 - Placeholder.walkedFraction
+        snapshot.elevationProfileMeters = Placeholder.heights
+        snapshot.walk = SharedTrailSnapshot.Walk(
+            state: .active,
+            coveredFraction: Placeholder.walkedFraction,
+            furthestDistanceMeters: Placeholder.totalDistanceMeters * Placeholder.walkedFraction,
+            activeSeconds: Placeholder.walkedSeconds,
+            startedAt: snapshot.updatedAt.addingTimeInterval(-Placeholder.walkedSeconds),
+            secondsLeft: Placeholder.secondsLeft,
+            metersLeft: Placeholder.totalDistanceMeters * left,
+            ascentLeftMeters: Placeholder.elevationHighMeters - Placeholder.walkedElevationMeters
         )
         return snapshot
     }()

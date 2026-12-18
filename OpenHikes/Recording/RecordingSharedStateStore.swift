@@ -32,7 +32,7 @@ actor AppGroupRecordingSharedStateStore: RecordingSharedStateStoring {
         )
         try SharedStore.saveRecording(snapshot)
         if reloadWidget {
-            WidgetCenter.shared.reloadTimelines(ofKind: TrailWidgetKind.id)
+            WidgetCenter.shared.reloadTrailWidgets()
             ControlCenter.shared.reloadControls(ofKind: HikeRecordingControlKind.id)
         }
     }
@@ -42,7 +42,7 @@ actor AppGroupRecordingSharedStateStore: RecordingSharedStateStoring {
             "Recording widget snapshot deletion must stay off the main thread"
         )
         try SharedStore.clearRecording(sessionID: sessionID)
-        WidgetCenter.shared.reloadTimelines(ofKind: TrailWidgetKind.id)
+        WidgetCenter.shared.reloadTrailWidgets()
         ControlCenter.shared.reloadControls(ofKind: HikeRecordingControlKind.id)
     }
 

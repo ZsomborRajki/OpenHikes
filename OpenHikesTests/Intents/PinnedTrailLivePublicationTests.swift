@@ -51,7 +51,7 @@ struct PinnedTrailLivePublicationTests {
             let live = await writer.applyLiveFix(
                 Self.fix(for: input),
                 input: input,
-                elevation: RouteProfile(route: input.route).elevation,
+                elevation: BackgroundTrailTracker.SnapshotElevation(RouteProfile(route: input.route)),
                 walk: Self.walk(paused: false),
                 ifCurrent: 0
             )

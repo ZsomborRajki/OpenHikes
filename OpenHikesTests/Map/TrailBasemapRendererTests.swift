@@ -17,7 +17,7 @@
 //  assertion nor a completion time depends on a network service. Two things
 //  keep that true rather than merely intended: the suite's `.timeLimit`, which
 //  is the real assertion for it — a reintroduced live snapshot does not fail a
-//  `#expect`, it costs four framework timeouts per pass and stays green — and
+//  `#expect`, it costs a framework timeout per snapshot and stays green — and
 //  ``unusedRenderer(sourceLocation:)``, which is what the tests that must not
 //  render at all are handed. A `nil`-returning stub would not do for those:
 //  refusing to render leaves the store untouched, which is exactly what they
@@ -62,8 +62,8 @@ private func runsOnMainThread(on renderer: isolated TrailBasemapRenderer) -> Boo
 /// The `.timeLimit` is not decoration, and it is not about a slow machine.
 /// It is the regression test for the defect this suite was rewritten to fix:
 /// a live `MKMapSnapshotter` call makes no assertion here fail, it just waits
-/// out four framework timeouts per pass — 570 seconds for a green run, against
-/// a 30-minute CI job budget. A minute is several orders of magnitude above
+/// out a framework timeout per snapshot — 570 seconds for a green run when a
+/// pass was four of them, against a 30-minute CI job budget. A minute is several orders of magnitude above
 /// what the whole suite costs with the boundary injected, and far below what
 /// one reintroduced round-trip costs.
 @Suite(
@@ -78,6 +78,15 @@ final class TrailBasemapRendererTests {
     /// restate the implementation and pass whatever it did.
     nonisolated static let expectedSquarePixels = (width: 640, height: 640)
     nonisolated static let expectedWidePixels = (width: 760, height: 360)
+    nonisolated static let expectedTallPixels = (width: 240, height: 376)
+
+    nonisolated static func expectedPixels(for variant: TrailBasemapVariant) -> (width: Int, height: Int) {
+        switch variant {
+        case .square: expectedSquarePixels
+        case .tall: expectedTallPixels
+        case .wide: expectedWidePixels
+        }
+    }
 
     /// One image the widget can ask for, as the pair that identifies it. A
     /// named type rather than a tuple so a published set can be compared as a
@@ -459,14 +468,14 @@ extension TrailBasemapRendererTests {
     /// change asks, and almost every ask is already answered. A manifest whose
     /// coverage still frames the trail and whose images are all present has to
     /// come back untouched — `generatedAt` included, since a re-render that
-    /// produced identical pixels would still cost four network round-trips and
+    /// produced identical pixels would still cost six network round-trips and
     /// a widget reload.
     ///
     /// ``unusedRenderer(sourceLocation:)`` rather than a default renderer, for
     /// two reasons that point the same way. The store assertions below cannot
     /// tell a short-circuit from a render that was taken and then found to
     /// change nothing, so without it this test passes on a broken
-    /// short-circuit. And a default renderer would *take* those four
+    /// short-circuit. And a default renderer would *take* those six
     /// snapshots the moment the short-circuit regressed, which is this suite's
     /// old failure mode: the one test whose subject is the cost of a redundant
     /// render, paying it.
@@ -485,7 +494,7 @@ extension TrailBasemapRendererTests {
 
     /// The other three questions the short-circuit asks — same coverage, files
     /// on disk, intended scale — are all asked of the manifest's *own* images,
-    /// so a manifest holding three of four answers yes to every one of them.
+    /// so a manifest one image short answers yes to every one of them.
     /// Without a fourth question, re-selecting the same trail returns before
     /// rendering anything and the missing combination draws the line glyph
     /// until the trail's geometry changes or `invalidate()` runs.
@@ -535,8 +544,7 @@ extension TrailBasemapRendererTests {
     /// names, and that the region and pixel dimensions recorded are the ones
     /// the render reported rather than the ones the renderer assumed.
     ///
-    /// The pixel expectations are ``expectedSquarePixels`` and
-    /// ``expectedWidePixels`` rather than `intendedPixelSize(for:)`, which is
+    /// The pixel expectations are ``expectedPixels(for:)`` rather than `intendedPixelSize(for:)`, which is
     /// what the stub was built from: comparing the two would restate the
     /// implementation on both sides and agree with whatever it did.
     @Test("a successful render publishes every variant with controlled metadata")
@@ -555,7 +563,7 @@ extension TrailBasemapRendererTests {
         #expect(published.images.count == Self.everyImage.count)
         #expect(Set(published.images.map { Self.Image($0.variant, $0.appearance) }) == Set(Self.everyImage))
         for image in published.images {
-            let expectedPixels = image.variant == .square ? Self.expectedSquarePixels : Self.expectedWidePixels
+            let expectedPixels = Self.expectedPixels(for: image.variant)
             let label = "\(image.variant.rawValue)/\(image.appearance.rawValue)"
             #expect(
                 image.visibleRect == coverage.framed(toAspectRatio: image.variant.aspectRatio),
@@ -626,11 +634,11 @@ extension TrailBasemapRendererTests {
 
     /// A pass where some snapshots land and others don't — one appearance
     /// failing while the other succeeds is the shape a flaky connection
-    /// actually takes, since the four renders are four separate requests.
+    /// actually takes, since the renders are separate requests.
     ///
     /// The policy is publish-what-landed, and it is a real decision rather
-    /// than an oversight in the loop: the alternative is to discard four
-    /// snapshots because one of them failed, and a widget that has the light
+    /// than an oversight in the loop: the alternative is to discard every
+    /// snapshot because one of them failed, and a widget that has the light
     /// image it is currently being asked for draws a map, while one holding
     /// nothing draws the line glyph. The cost is that the *other* appearance
     /// falls back until the next selection change re-renders — which is the
@@ -762,7 +770,7 @@ extension TrailBasemapRendererTests {
 // MARK: - Isolation
 
 extension TrailBasemapRendererTests {
-    /// Four snapshots, four JPEG encodes and a handful of container writes,
+    /// Six snapshots, six JPEG encodes and a handful of container writes,
     /// none of which may happen on the main thread — the renderer is called
     /// from `BackgroundTrailTracker`, which is main-actor isolated, so the
     /// only thing keeping this work off the UI thread is the renderer having

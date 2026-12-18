@@ -99,6 +99,21 @@ public enum WidgetFormat {
         )
     }
 
+    /// Time already spent, in the units a planned route's time is written
+    /// in — "2 hr, 12 min" — for a figure that stands still between two
+    /// writes, where a clock face like ``duration(seconds:)`` would read as
+    /// one that had stopped. Whole minutes, rounded down: a walk is not
+    /// credited with a minute it has not finished.
+    public static func elapsed(
+        seconds: TimeInterval,
+        width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated
+    ) -> String {
+        let minutes = (max(0, seconds) / 60).rounded(.down)
+        return Duration.seconds(minutes * 60).formatted(
+            Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: width)
+        )
+    }
+
     /// A walking speed, to one decimal — "4.3 km/h", "2.7 mph". The app's
     /// `HikeFormat.speed` is this, so the stats grid and the Lock Screen
     /// cannot round one speed two ways again.
@@ -283,10 +298,15 @@ public struct TrailWidgetMetric: Sendable, Equatable, Identifiable {
     /// least useful one.
     public enum Kind: String, Sendable, CaseIterable {
         case ascent = "ascent"
+        case ascentLeft = "ascentLeft"
         case averageSpeed = "averageSpeed"
         case currentElevation = "currentElevation"
+        case descent = "descent"
         case distance = "distance"
+        case elapsed = "elapsed"
+        case highPoint = "highPoint"
         case length = "length"
+        case lowPoint = "lowPoint"
         case points = "points"
         case remaining = "remaining"
         case timeLeft = "timeLeft"
@@ -308,11 +328,15 @@ public struct TrailWidgetMetric: Sendable, Equatable, Identifiable {
     /// and formatted value instead of the glyph.
     public var symbolName: String {
         switch kind {
-        case .ascent: "arrow.up.forward"
+        case .ascent, .ascentLeft: "arrow.up.forward"
         case .averageSpeed: "speedometer"
         case .currentElevation: "figure.hiking"
+        case .descent: "arrow.down.forward"
         case .distance: "figure.walk"
+        case .elapsed: "stopwatch"
+        case .highPoint: "arrow.up.to.line"
         case .length: "point.topleft.down.to.point.bottomright.curvepath"
+        case .lowPoint: "arrow.down.to.line"
         case .points: "point.3.connected.trianglepath.dotted"
         case .remaining: "flag.pattern.checkered"
         case .timeLeft: "clock"
@@ -362,7 +386,7 @@ extension TrailWidgetMetric {
     ///
     /// Absent before the walk has moved, when "0 m" says only that the first
     /// two fixes have not landed yet.
-    static func distance(meters: Double?, locale: Locale) -> Self? {
+    public static func distance(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
         return Self(
             kind: .distance,

@@ -31,6 +31,109 @@ extension BackgroundTrailTracker {
         let isNewTrail: Bool
     }
 
+    /// What a route's heights give the widget's payload: the four totals,
+    /// and the shape of the climb for the Trail Stats widget's profile.
+    ///
+    /// Read off a profile once and carried beside it, as the totals alone
+    /// were, so a rebuild of the stored trail does not walk the route again.
+    nonisolated struct SnapshotElevation: Sendable {
+        /// How many heights the profile is drawn from. A large widget is
+        /// some three hundred points wide, so more would be drawn on top of
+        /// each other.
+        static let profileSampleCount = 48
+
+        let summary: RouteElevationSummary
+        /// ``SharedTrailSnapshot/elevationProfileMeters``, or empty for a
+        /// route with none.
+        let profileMeters: [Double]
+        /// ``SharedTrailSnapshot/elevationProfilePauseIndices``, or empty
+        /// for a route no pause breaks.
+        let profilePauseIndices: [Int]
+
+        init(_ profile: RouteProfile) {
+            summary = profile.elevation
+            let sketch = ProfileSketch(profile)
+            profileMeters = sketch.meters
+            profilePauseIndices = sketch.pauseIndices
+        }
+    }
+
+    /// A route's heights at even steps of its length, each read from the
+    /// walked piece its step is on.
+    ///
+    /// A pause, a lift or the jump between two GPX segments has no length
+    /// (see `RouteBoundary`), so the heights either side of one stand at
+    /// one distance, and the nearest sample to a step beside it can be
+    /// across it. A step that took that height would draw a slope where
+    /// the route counts no climb. So each step is read among the samples of
+    /// its own piece, and the steps a pause arrives at are named, for the
+    /// widget to draw the pieces apart.
+    nonisolated struct ProfileSketch: Sendable, Equatable {
+        /// The heights, or none for a route with no length or no heights.
+        var meters: [Double] = []
+        /// The indices into ``meters`` of the steps a pause arrives at.
+        var pauseIndices: [Int] = []
+
+        /// - Parameter count: how many steps. Each is a binary search among
+        ///   the plotted samples: cheap enough to take beside every match.
+        init(_ profile: RouteProfile, count: Int = SnapshotElevation.profileSampleCount) {
+            let total = profile.totalDistanceMeters
+            let samples = profile.samples
+            guard total > 0, count > 1, !samples.isEmpty else { return }
+            let pauses = profile.pauseDistances
+            let runs = Self.runs(of: samples, cutAt: pauses)
+
+            var crossed = 0
+            var previousPiece = 0
+            for step in 0..<count {
+                let distance = total * Double(step) / Double(count - 1)
+                // A step that stands on a pause is on the piece after it.
+                while crossed < pauses.count, pauses[crossed] <= distance { crossed += 1 }
+                if step > 0, crossed != previousPiece { pauseIndices.append(step) }
+                previousPiece = crossed
+                // A piece with no heights of its own takes the nearest there is.
+                let run = runs[crossed] ?? samples.indices
+                meters.append(samples[Self.nearest(to: distance, in: run, of: samples)].elevation)
+            }
+        }
+
+        /// The samples of each walked piece, by how many pauses come before
+        /// it. A sample standing on a pause is on the piece before it unless
+        /// it is the one the walk resumed at.
+        private static func runs(of samples: [ElevationSample], cutAt pauses: [Double]) -> [Int: Range<Int>] {
+            var runs: [Int: Range<Int>] = [:]
+            var crossed = 0
+            for (index, sample) in samples.enumerated() {
+                while crossed < pauses.count,
+                      pauses[crossed] < sample.distanceMeters
+                        || (pauses[crossed] == sample.distanceMeters && sample.resumesAfterPause) {
+                    crossed += 1
+                }
+                runs[crossed] = (runs[crossed]?.lowerBound ?? index)..<(index + 1)
+            }
+            return runs
+        }
+
+        /// The sample of `run` nearest `distance`. The samples are in route
+        /// order, so their distances never decrease.
+        private static func nearest(to distance: Double, in run: Range<Int>, of samples: [ElevationSample]) -> Int {
+            var low = run.lowerBound
+            var high = run.upperBound - 1
+            while low < high {
+                let middle = (low + high) / 2
+                if samples[middle].distanceMeters < distance {
+                    low = middle + 1
+                } else {
+                    high = middle
+                }
+            }
+            guard low > run.lowerBound else { return low }
+            let before = distance - samples[low - 1].distanceMeters
+            let after = samples[low].distanceMeters - distance
+            return before <= after ? low - 1 : low
+        }
+    }
+
     /// A background fix projected onto its route.
     nonisolated struct BackgroundMatch: Sendable {
         /// The hike the fix was matched against, reduced to values off the
@@ -43,7 +146,7 @@ extension BackgroundTrailTracker {
         let walkRevision: String
         /// Carried so a rebuild of the stored trail doesn't walk the route a
         /// second time to recompute what this pass already has.
-        let elevation: RouteElevationSummary
+        let elevation: SnapshotElevation
         /// The published position, or `nil` when the fix did not land on the
         /// trail.
         let fix: SharedTrailSnapshot.LiveFix?
@@ -125,6 +228,7 @@ extension BackgroundTrailTracker {
         let input = HikeRouteInput(hike: hike)
         let profile = RouteProfile(route: input.route)
         let walkRevision = TrailWalkRecord.routeRevision(of: input.route)
+        let elevation = SnapshotElevation(profile)
         // Taken once and read twice: the match decides whether there is a fix
         // to publish, and its distance from the line is worth reporting even
         // when there is not.
@@ -138,7 +242,7 @@ extension BackgroundTrailTracker {
             return BackgroundMatch(
                 input: input,
                 walkRevision: walkRevision,
-                elevation: profile.elevation,
+                elevation: elevation,
                 fix: nil,
                 matchedDistance: nil,
                 // The one thing this branch does know, and now says.
@@ -148,7 +252,7 @@ extension BackgroundTrailTracker {
         return BackgroundMatch(
             input: input,
             walkRevision: walkRevision,
-            elevation: profile.elevation,
+            elevation: elevation,
             fix: SharedTrailSnapshot.LiveFix(
                 coordinate: .init(latitude: match.coordinate.latitude, longitude: match.coordinate.longitude),
                 distanceAlongRouteMeters: match.distanceAlongRoute,
@@ -177,7 +281,7 @@ extension BackgroundTrailTracker {
         guard !Task.isCancelled else { return nil }
         return buildSnapshot(
             from: input,
-            elevation: profile.elevation,
+            elevation: SnapshotElevation(profile),
             liveFix: liveFix
         )
     }
@@ -187,7 +291,7 @@ extension BackgroundTrailTracker {
     /// `Render`.
     nonisolated static func buildSnapshot(
         from input: HikeRouteInput,
-        elevation: RouteElevationSummary,
+        elevation: SnapshotElevation,
         liveFix: SharedTrailSnapshot.LiveFix?
     ) -> SharedTrailSnapshot? {
         guard !Task.isCancelled else { return nil }
@@ -203,10 +307,12 @@ extension BackgroundTrailTracker {
             totalDistanceMeters: input.totalDistanceMeters,
             polyline: line.polyline,
             pauseIndices: line.pauseIndices,
-            elevationLowMeters: elevation.lowMeters,
-            elevationHighMeters: elevation.highMeters,
-            elevationGainMeters: elevation.gainMeters,
-            elevationLossMeters: elevation.lossMeters,
+            elevationLowMeters: elevation.summary.lowMeters,
+            elevationHighMeters: elevation.summary.highMeters,
+            elevationGainMeters: elevation.summary.gainMeters,
+            elevationLossMeters: elevation.summary.lossMeters,
+            elevationProfileMeters: elevation.profileMeters.isEmpty ? nil : elevation.profileMeters,
+            elevationProfilePauseIndices: elevation.profilePauseIndices.isEmpty ? nil : elevation.profilePauseIndices,
             liveFix: liveFix
         )
     }

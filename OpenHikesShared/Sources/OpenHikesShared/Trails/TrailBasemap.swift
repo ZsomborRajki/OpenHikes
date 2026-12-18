@@ -112,7 +112,7 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
     ///
     /// Sorting costs an array the length of the route, which a min/max pass
     /// does not. Affordable wherever a box is bounded. The basemap renderer
-    /// bounds one when a trail's geometry changes, and the four network
+    /// bounds one when a trail's geometry changes, and the network
     /// round-trips that follow it dwarf the sort. ``TrailGlyphView`` bounds one
     /// on every draw, a moved live fix included, but around a snapshot's
     /// ``SharedTrailSnapshot/polyline``, which is already decimated to a
@@ -296,16 +296,25 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
 
 /// The shapes a basemap gets rendered in.
 ///
-/// Two is enough: widget families cluster into roughly-square (small, large)
-/// and roughly-2:1 (medium, extra large). The view picks whichever is closer
-/// and aspect-*fills* it, so the leftover mismatch crops into the padding the
+/// The Trail widget's families cluster into roughly-square (small, large) and
+/// roughly-2:1 (medium, extra large). The view picks whichever is closer and
+/// aspect-*fills* it, so the leftover mismatch crops into the padding the
 /// renderer leaves around the trail rather than into the trail itself.
+///
+/// ``tall`` is the Trail Stats widget's map panel, which stands upright
+/// beside the figures at about 2:3. It is a shape of its own because neither
+/// of the other two can be cropped to it: a panel that narrow cuts a third
+/// off a square, which is more than the padding, and a trail running east to
+/// west would lose both its ends.
 public enum TrailBasemapVariant: String, Codable, Sendable, CaseIterable {
     case square = "square"
+    case tall = "tall"
     case wide = "wide"
 
     private enum PointSize {
         static let squareSide: CGFloat = 320
+        static let tallWidth: CGFloat = 120
+        static let tallHeight: CGFloat = 188
         static let wideWidth: CGFloat = 380
         static let wideHeight: CGFloat = 180
     }
@@ -315,6 +324,7 @@ public enum TrailBasemapVariant: String, Codable, Sendable, CaseIterable {
     public var pointSize: CGSize {
         switch self {
         case .square: CGSize(width: PointSize.squareSide, height: PointSize.squareSide)
+        case .tall: CGSize(width: PointSize.tallWidth, height: PointSize.tallHeight)
         case .wide: CGSize(width: PointSize.wideWidth, height: PointSize.wideHeight)
         }
     }

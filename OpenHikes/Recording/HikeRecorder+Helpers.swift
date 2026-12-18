@@ -474,6 +474,7 @@ extension HikeRecorder {
             polyline: [],
             elevationGainMeters: stats.elevationGainMeters,
             averageSpeedMetersPerSecond: stats.averageSpeedMetersPerSecond,
+            elapsedSeconds: elapsedSeconds(),
             isCapturingFixes: isCapturingFixes,
             updatedAt: now
         )

@@ -6,7 +6,7 @@
 //
 //  The map the widget gallery and the Xcode previews draw under the
 //  placeholder trail. A real trail's basemaps are rendered by the app into
-//  the App Group; the placeholder is not a real trail, so its four images
+//  the App Group; the placeholder is not a real trail, so its six images
 //  are rendered ahead of time and shipped in the widget's asset catalogue
 //  instead. See that script's header, and `TrailWidgetPlaceholder.swift`
 //  for the route these frame.
@@ -41,7 +41,7 @@ enum TrailWidgetPlaceholderBasemaps {
         coverage: UnitMercatorRect(
             originX: 0.536077777778,
             originY: 0.349274733255,
-            width: 8.19444444444e-05,
+            width: 8.19444444445e-05,
             height: 5.14859219036e-05
         ),
         images: [
@@ -69,6 +69,32 @@ enum TrailWidgetPlaceholderBasemaps {
                     originY: 0.349247212327,
                     width: 0.000106527777778,
                     height: 0.000106527777778
+                )
+            ),
+            TrailBasemap(
+                fileName: "PlaceholderBasemapTallDark",
+                variant: .tall,
+                appearance: .dark,
+                pixelWidth: 240,
+                pixelHeight: 376,
+                visibleRect: UnitMercatorRect(
+                    originX: 0.536065486111,
+                    originY: 0.349217029456,
+                    width: 0.000106527777778,
+                    height: 0.000166893518519
+                )
+            ),
+            TrailBasemap(
+                fileName: "PlaceholderBasemapTallLight",
+                variant: .tall,
+                appearance: .light,
+                pixelWidth: 240,
+                pixelHeight: 376,
+                visibleRect: UnitMercatorRect(
+                    originX: 0.536065486111,
+                    originY: 0.349217029456,
+                    width: 0.000106527777778,
+                    height: 0.000166893518519
                 )
             ),
             TrailBasemap(

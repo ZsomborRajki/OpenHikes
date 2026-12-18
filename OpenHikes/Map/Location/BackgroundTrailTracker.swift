@@ -439,7 +439,7 @@ final class BackgroundTrailTracker: NSObject {
         // them happens off it.
         let input = Self.liveFixInput(of: hike, line: line)
         guard isOnRoute, let match else {
-            updateStoredLiveFix(nil, input: input, elevation: profile.elevation, walk: walk)
+            updateStoredLiveFix(nil, input: input, elevation: SnapshotElevation(profile), walk: walk)
             return
         }
         lastMatchedDistance = match.distanceAlongRoute
@@ -452,7 +452,7 @@ final class BackgroundTrailTracker: NSObject {
                 elevationMeters: profile.sample(atDistance: match.distanceAlongRoute)?.elevation
             ),
             input: input,
-            elevation: profile.elevation,
+            elevation: SnapshotElevation(profile),
             walk: walk
         )
     }
@@ -942,7 +942,7 @@ extension BackgroundTrailTracker {
     private func updateStoredLiveFix(
         _ fix: SharedTrailSnapshot.LiveFix?,
         input: HikeRouteInput,
-        elevation: RouteElevationSummary,
+        elevation: SnapshotElevation,
         walk: SharedTrailSnapshot.Walk?
     ) {
         onFixPublishChain { tracker, revision in

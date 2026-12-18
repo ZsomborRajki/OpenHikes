@@ -47,6 +47,8 @@ struct TrailBasemapTests {
         ("medium", CGSize(width: 338, height: 158)),
         ("large", CGSize(width: 338, height: 354)),
         ("extraLarge", CGSize(width: 715, height: 354)),
+        // The Trail Stats widget's map panel, the same in both its sizes.
+        ("statsPanel", CGSize(width: 101, height: 158)),
     ]
 
     // MARK: Bounding
@@ -231,6 +233,11 @@ struct TrailBasemapTests {
         #expect(TrailBasemapVariant.best(forAspectRatio: 338.0 / 354) == .square)
         #expect(TrailBasemapVariant.best(forAspectRatio: 338.0 / 158) == .wide)
         #expect(TrailBasemapVariant.best(forAspectRatio: 715.0 / 354) == .wide)
+        // The Trail Stats widget's panel: three tenths of a medium widget's
+        // width at its whole height, on the narrowest phone and on an iPad.
+        #expect(TrailBasemapVariant.best(forAspectRatio: 88.0 / 141) == .tall)
+        #expect(TrailBasemapVariant.best(forAspectRatio: 101.0 / 158) == .tall)
+        #expect(TrailBasemapVariant.best(forAspectRatio: 107.0 / 170) == .tall)
         #expect(TrailBasemapVariant.best(forAspectRatio: .nan) == .square)
         #expect(TrailBasemapVariant.best(forAspectRatio: 0) == .square)
     }

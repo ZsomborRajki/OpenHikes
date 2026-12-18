@@ -134,7 +134,7 @@ extension BackgroundTrailTracker {
         func applyLiveFix(
             _ fix: SharedTrailSnapshot.LiveFix?,
             input: HikeRouteInput,
-            elevation: RouteElevationSummary,
+            elevation: SnapshotElevation,
             walk: SharedTrailSnapshot.Walk?,
             ifCurrent revision: UInt64
         ) -> LiveFixWrite? {
@@ -152,6 +152,15 @@ extension BackgroundTrailTracker {
             guard var snapshot = stored, generation.matches(revision) else { return nil }
             snapshot.liveFix = fix
             snapshot.walk = walk
+            // A trail stored by a build from before the profile existed has
+            // none, and nothing else would give it one while it stays
+            // selected: the trail is rebuilt only when it changes.
+            if snapshot.elevationProfileMeters == nil, !elevation.profileMeters.isEmpty {
+                snapshot.elevationProfileMeters = elevation.profileMeters
+                snapshot.elevationProfilePauseIndices = elevation.profilePauseIndices.isEmpty
+                    ? nil
+                    : elevation.profilePauseIndices
+            }
             snapshot.updatedAt = .now
             SharedStore.save(snapshot)
             return LiveFixWrite(snapshot: snapshot, isNewTrail: isNewTrail)

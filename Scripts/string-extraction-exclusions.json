@@ -468,8 +468,9 @@
   },
   {
     "path": "OpenHikesShared/Sources/OpenHikesShared/Trails/SharedTrailSnapshot.swift",
-    "reason": "The stable widget kind identifier.",
+    "reason": "The stable widget kind identifiers.",
     "literals": [
+      "\"TrailStatsWidget\"",
       "\"TrailWidget\""
     ]
   },
@@ -511,6 +512,8 @@
     "literals": [
       "\"PlaceholderBasemapSquareDark\"",
       "\"PlaceholderBasemapSquareLight\"",
+      "\"PlaceholderBasemapTallDark\"",
+      "\"PlaceholderBasemapTallLight\"",
       "\"PlaceholderBasemapWideDark\"",
       "\"PlaceholderBasemapWideLight\""
     ]

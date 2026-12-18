@@ -21,7 +21,7 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 - **Maps**: the OpenHikes map, drawn on the device from OpenStreetMap's data in light colors, with shaded relief and contour lines as OpenHikes Terrain, or in dark colors with Pro, with the relief or without, with national parks and nature reserves outlined and named along their borders, openstreetmap.org's own tiles, Apple's standard and satellite maps, Stadia Outdoors, Stamen Terrain and Thunderforest Outdoors, with OpenStreetMap's marked hiking routes as a layer you can switch off and every hike in your library drawn faintly on top. Tilting the map raises the terrain in 3D under the satellite map and the tile styles. A route's map can be downloaded where the provider allows it, and a switch in Settings saves the tiles you browse around a hike.
 - **Photos** taken on a walk or picked from the library, pinned to where on the trail they were taken.
 - **Weather** from WeatherKit: now, the next twelve hours and the week ahead.
-- **Widget and Live Activity**: the trail, or the recording in progress, on the Home Screen, the Lock Screen and in the Dynamic Island.
+- **Widgets and Live Activity**: the trail, or the recording in progress, as a map or as its figures on the Home Screen, and on the Lock Screen and in the Dynamic Island.
 - **Siri and Shortcuts** start, pause, resume and stop a recording, and a Control Center toggle starts and stops one.
 - **Apple Watch**: follow a trail from the wrist, drive the phone's recording, or record on the watch alone.
 - **iCloud sync** across your devices, through your private CloudKit database. Photo files and saved map tiles stay on the device that made them.

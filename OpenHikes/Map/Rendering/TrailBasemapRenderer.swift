@@ -9,7 +9,7 @@
 //  in OpenHikesShared for the consuming side.
 //
 //  An actor, because this is the one part of the widget pipeline that's
-//  genuinely expensive: four MKMapSnapshotter passes (two shapes × light and
+//  genuinely expensive: six MKMapSnapshotter passes (three shapes × light and
 //  dark), each a network round-trip. It keeps the bookkeeping below —
 //  `inFlight` and `generation` — consistent across overlapping calls, so a
 //  burst of selection changes ends with the *last* selection on disk.
@@ -301,14 +301,14 @@ actor TrailBasemapRenderer {
                     appearance: appearance
                 )
                 // A `continue` rather than an abort, here and at the render
-                // above: the four snapshots are four separate requests, so
+                // above: the snapshots are separate requests, so
                 // one failing while the others land is what a flaky
                 // connection looks like. The widget picks one image by shape
                 // and appearance, and a set holding the one it is being asked
                 // for draws a map where an all-or-nothing set draws the line
                 // glyph. The combinations that failed fall back until the
                 // next pass — which is what discarding the whole pass would
-                // have given all four — and a short set is what
+                // have given all of them — and a short set is what
                 // ``holdsEveryCombination(_:)`` refuses to accept as done, so
                 // the next pass is the next refresh rather than the next
                 // change of coverage.
@@ -597,8 +597,8 @@ extension TrailBasemapRenderer {
     /// not either.
     ///
     /// The trade is deliberate and one-directional. It costs the *app*
-    /// roughly 2 ms of CPU per image (four per pass, off the main thread,
-    /// against four network round-trips) and a transient buffer the size of
+    /// roughly 2 ms of CPU per image (six per pass, off the main thread,
+    /// against six network round-trips) and a transient buffer the size of
     /// the output. It saves the *widget extension* 2.25× on every decode, and
     /// the extension is the process the header calls out as unable to recover
     /// from crossing its ceiling. The file on disk shrinks too, by a measured
@@ -654,8 +654,8 @@ extension TrailBasemapRenderer {
     ///
     /// Without it the early-out above accepts a short set forever: its other
     /// two questions — the coverage, and whether the files are on disk — are
-    /// asked of the manifest's *own* images, so a manifest holding three of
-    /// four answers yes to both. Re-selecting the same trail would return
+    /// asked of the manifest's *own* images, so a manifest one image short
+    /// answers yes to both. Re-selecting the same trail would return
     /// before rendering anything, and the combination that failed would draw
     /// the line glyph until the trail's geometry changed or ``invalidate()``
     /// ran. Refusing a short set makes the fallback last until the next
