@@ -210,4 +210,52 @@ struct LibraryHistoryTests {
         #expect(history.isEmpty)
         #expect(history.months.isEmpty)
     }
+
+    /// iCloud brings a walk's row before its trail's, and *Totals* counts
+    /// the walk from that moment.
+    @Test("a walk whose trail the library does not hold is listed as Totals counts it, and says it has no trail")
+    func aWalkWithoutItsTrailIsListed() throws {
+        let trail = Self.hike(on: Self.date(2026, 1), clock: false)
+        let held = Self.walk(of: trail.hikeID, on: Self.date(2026, 5))
+        let early = Self.walk(of: UUID(), on: Self.date(2026, 8), covered: 2680, fraction: 0.67)
+        let history = Self.history(hikes: [trail], walks: [held, early])
+        let totals = LibraryTotals(hikes: [trail], walks: [held, early], asOf: Self.endOf2026, calendar: Self.calendar)
+
+        #expect(history.count == 2)
+        #expect(history.count == totals.allTime.outings)
+        let entries = Self.entries(of: history)
+        let first = try #require(entries.first)
+        #expect(first.walk?.id == early.walkID)
+        #expect(first.walk?.trailIsMissing == true)
+        #expect(first.distanceMeters == 2680, "its own figures, which need no trail")
+        #expect(entries.last?.walk?.trailIsMissing == false)
+    }
+
+    @Test("a row whose hike has gone since the read is not drawn, and neither is a month it leaves empty")
+    func onlyWhatCanBeDrawnIsDrawn() {
+        let trail = Self.hike(on: Self.date(2026, 1), clock: false)
+        let recording = Self.hike(on: Self.date(2026, 3))
+        let hikes = [trail, recording]
+        let walks = [
+            Self.walk(of: trail.hikeID, on: Self.date(2026, 5)),
+            Self.walk(of: UUID(), on: Self.date(2026, 8)),
+        ]
+        let history = Self.history(hikes: hikes, walks: walks)
+
+        let all = history.months(drawing: [trail.hikeID, recording.hikeID])
+        #expect(all == history.months)
+
+        // The recording deleted since: its month goes with its only row.
+        let withoutRecording = history.months(drawing: [trail.hikeID])
+        #expect(withoutRecording.map(\.interval.start) == [Self.date(2026, 8, 1), Self.date(2026, 5, 1)])
+
+        // Every hike gone: the walk that never had its trail is still drawn,
+        // and the trail's own walk, which went with it, is not.
+        let trailLess = history.months(drawing: [])
+        #expect(trailLess.map(\.entries.count) == [1])
+        #expect(trailLess.first?.entries.first?.walk?.trailIsMissing == true)
+
+        let onlyHeld = Self.history(hikes: hikes, walks: [walks[0]])
+        #expect(onlyHeld.months(drawing: []).isEmpty, "nothing to draw is no month, not a header over no rows")
+    }
 }
