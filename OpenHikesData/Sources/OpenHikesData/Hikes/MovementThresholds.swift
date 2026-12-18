@@ -25,7 +25,8 @@ nonisolated public enum MovementThresholds {
     /// And how small that area is.
     public static let stationaryNetDisplacement: CLLocationDistance = 15
     /// Faster than a person moves on foot: a fix implying more is rejected
-    /// live, and a saved stretch implying more is not a walking speed.
+    /// live, and a saved leg implying more is not a walk, so no speed is
+    /// measured across it.
     public static let maximumOnFootSpeed: CLLocationSpeed = 8
     /// How long a stretch has to be before the fixes at its two ends say how
     /// fast it was walked: the window a saved route's fastest speed is

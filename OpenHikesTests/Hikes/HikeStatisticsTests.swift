@@ -230,9 +230,9 @@ struct HikeStatisticsTests {
     }
 
     /// Max speed is a speed the walk kept up, measured over half a minute and
-    /// held for two in a row (``SustainedSpeedAccumulator``, whose own suite
-    /// is `SustainedSpeedTests`), so a fast stretch has to surface even when
-    /// the walk as a whole is slow.
+    /// held for three in a row (``SustainedSpeedAccumulator``, whose own
+    /// suite is `SustainedSpeedTests`), so a fast stretch has to surface even
+    /// when the walk as a whole is slow.
     @Test("max speed finds the fastest stretch the walk kept up")
     func maxSpeed() throws {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
@@ -263,10 +263,12 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.630, longitude: 12.86, timestamp: start),
             RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start.addingTimeInterval(100)),
             RouteCoordinate(latitude: 47.634, longitude: 12.86, timestamp: start.addingTimeInterval(200)),
+            RouteCoordinate(latitude: 47.636, longitude: 12.86, timestamp: start.addingTimeInterval(300)),
             // ~111 m in one second: a dropped fix reacquired somewhere else.
-            RouteCoordinate(latitude: 47.635, longitude: 12.86, timestamp: start.addingTimeInterval(201)),
-            RouteCoordinate(latitude: 47.636, longitude: 12.86, timestamp: start.addingTimeInterval(301)),
-            RouteCoordinate(latitude: 47.637, longitude: 12.86, timestamp: start.addingTimeInterval(401)),
+            RouteCoordinate(latitude: 47.637, longitude: 12.86, timestamp: start.addingTimeInterval(301)),
+            RouteCoordinate(latitude: 47.638, longitude: 12.86, timestamp: start.addingTimeInterval(401)),
+            RouteCoordinate(latitude: 47.639, longitude: 12.86, timestamp: start.addingTimeInterval(501)),
+            RouteCoordinate(latitude: 47.640, longitude: 12.86, timestamp: start.addingTimeInterval(601)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
         let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value
@@ -279,7 +281,8 @@ struct HikeStatisticsTests {
 
     /// A track made entirely of implausible legs has no fastest stretch to
     /// report, which is the same answer a walk with no clock gets. Better an
-    /// absent tile than a confident wrong one.
+    /// absent tile than a confident wrong one. A hundred of them, so that it
+    /// is the legs that say so and not the track being too short to measure.
     @Test("a route with nothing walkable in it reports no max speed")
     func maxSpeedAbsentWhenEverySegmentIsImplausible() {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
@@ -304,6 +307,8 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start.addingTimeInterval(200)),
             RouteCoordinate(latitude: 47.633, longitude: 12.86),
             RouteCoordinate(latitude: 47.634, longitude: 12.86, timestamp: start.addingTimeInterval(400)),
+            RouteCoordinate(latitude: 47.635, longitude: 12.86),
+            RouteCoordinate(latitude: 47.636, longitude: 12.86, timestamp: start.addingTimeInterval(600)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
         let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value

@@ -7,8 +7,8 @@
 //  what is kept, ``RecordingPreparation``, which makes the route, and
 //  ``HikeRouteStatistics``, which reads it.
 //
-//  The walks are the two a weak signal makes. Both are kept by the policy as
-//  they stand, and rightly: each fix is inside the accuracy filter and none
+//  The walks are the ones a weak signal makes. Each is kept by the policy as
+//  it stands, and rightly: every fix is inside the accuracy filter and none
 //  implies a speed past the on-foot ceiling. So the saved route holds them,
 //  and its fastest segment was 26 to 27 km/h on a walk at 5.
 //  ``SustainedSpeedAccumulator`` argues the rule that reads them now, and
@@ -121,7 +121,7 @@ struct RecordedMaxSpeedTests {
         let speed = try Self.savedMaxSpeed(of: kept)
         #expect(speed.segment > 7, "the saved route has to hold the segments that used to be the figure")
         #expect(speed.shown >= Self.pace - 0.05)
-        #expect(speed.shown < 2.2)
+        #expect(speed.shown < 1.8)
     }
 
     /// The receiver finds the hiker again: one fix 15 m further up the trail
@@ -136,6 +136,25 @@ struct RecordedMaxSpeedTests {
 
         let speed = try Self.savedMaxSpeed(of: kept)
         #expect(speed.segment.isApproximatelyEqual(to: 7.5, absoluteTolerance: 0.05))
+        #expect(speed.shown.isApproximatelyEqual(to: Self.pace, absoluteTolerance: 0.05))
+    }
+
+    /// The other way one fix is wrong: 50 m to the side of the trail, with
+    /// the fixes before and after it where they should be. Both legs at it
+    /// are 7.3 m/s, under the ceiling, so the recorder keeps it. It is
+    /// further from the fix half a minute before it and from the one half a
+    /// minute after, which is why two stretches in a row were not enough to
+    /// bear a speed out: both read 7.2 km/h.
+    @Test("one fix off to the side doesn't set a walk's Max Speed")
+    func oneFixAside() throws {
+        let delivered = Self.walking(from: 0, through: 294)
+            + [Self.fix(along: Self.pace * 301, at: 301, aside: 50, accuracy: 35)]
+            + Self.walking(from: 308, through: 700)
+        let kept = Self.kept(of: delivered)
+        #expect(kept.count == delivered.count, "the recorder has to keep every fix, or this is not the walk it saves")
+
+        let speed = try Self.savedMaxSpeed(of: kept)
+        #expect(speed.segment > 7, "the saved route has to hold the segments that used to be the figure")
         #expect(speed.shown.isApproximatelyEqual(to: Self.pace, absoluteTolerance: 0.05))
     }
 }

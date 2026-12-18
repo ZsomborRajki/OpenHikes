@@ -8,23 +8,24 @@
 //  segment is two fixes. A route says where each was and when, never how far
 //  off, and a receiver that is ten metres out is a segment that is ten metres
 //  out, over however few seconds the fixes were apart. So the figure was the
-//  walk's worst fix, not its best minute. Ordinary walks read 27 km/h, a hair
-//  under the ceiling, and the stretches that set it were the ones with a weak
-//  signal: a run of fixes each inside the recorder's accuracy filter and each
-//  somewhere else, or the first fix after a silence landing 15 m from the
-//  last. A gap the matcher bridged was clocked evenly along a line nobody
+//  walk's worst fix, not its best stretch. Ordinary walks read 27 km/h, a
+//  hair under the ceiling, and the stretches that set it were the ones with a
+//  weak signal: a run of fixes each inside the recorder's accuracy filter and
+//  each somewhere else, or the first fix after a silence landing 15 m from
+//  the last. A gap the matcher bridged was clocked evenly along a line nobody
 //  recorded, and counted too.
 //
 //  Measured over simulated two-hour walks at a steady 4.7 km/h (a 1 Hz
 //  position with correlated error, through the recorder's distance filter and
 //  ``RecordingFixPolicy``'s rules, twenty seeds each, mean and worst):
 //
-//      walk                        fastest segment   this rule
-//      4 m error                     10.5 / 12.3     5.4 / 5.6
-//      8 m error                     21.6 / 27.3     6.3 / 6.9
-//      two 90 s stretches at 18 m    28.3 / 28.8     6.6 / 7.9
-//      ten minutes at 18 m           28.7 / 28.8     8.2 / 9.6
-//      a minute's jog at 10.8 km/h   14.6 / 18.1    10.0 / 10.9
+//      walk                              fastest segment   this rule
+//      4 m error                           10.5 / 12.3     5.1 / 5.3
+//      8 m error                           21.6 / 27.3     5.6 / 6.1
+//      two 90 s stretches at 18 m          28.3 / 28.8     5.5 / 7.0
+//      ten minutes at 18 m                 28.7 / 28.8     6.8 / 8.4
+//      a fix 40 m aside every ten minutes  25.5 / 28.7     5.4 / 5.7
+//      two minutes' jog at 10.8 km/h       15.4 / 19.1    10.7 / 11.1
 //
 //  The error is a guess at a phone's and not a recording of one, so the
 //  half minute below is a first figure. A real walk that reads wrong is the
@@ -36,29 +37,40 @@
 //  **End to end, never along the line.** A window's speed is the distance
 //  between its first fix and its last over the time between them. Summed
 //  along the line, every fix's error is walked to and walked back from, and
-//  a weak stretch read 22 km/h over half a minute as it did over a segment.
-//  End to end, only the two ends' errors count, once each.
+//  a weak stretch read 23 to 24 km/h over half a minute as it did over a
+//  segment. End to end, only the two ends' errors count, once each.
 //  ``MovingTimeAccumulator`` reads a stop the same way and for the same
 //  reason.
 //
 //  **Over half a minute.** ``MovementThresholds/sustainedSpeedInterval``: a
 //  window runs back from a fix to the latest one at least that far behind
 //  it, so it is as long as the fixes allow and never shorter. Twenty seconds
-//  left a weak stretch at 9 to 10 km/h. Forty-five lost the jog, and read a
-//  trail that turns every 40 m at half the pace it was walked at.
+//  read ten minutes of weak signal at 8.6 km/h, and 12.3 at worst.
+//  Forty-five read a trail that turns every 40 m at 2.0 km/h.
 //
-//  **Held twice in a row.** The fastest of a great many measurements is the
-//  one whose errors happened to add up, so one window is not believed: the
-//  speed counted is the slower of two windows back to back. They share one
-//  fix, and that fix cannot make both faster by being wrong along the trail,
-//  because what it adds to one it takes from the other. A single
-//  half-minute window read a weak stretch at 11 to 12 km/h. One whole minute
-//  measured end to end is as steady, and reads a hairpin as standing still:
-//  two halves that meet at the turn each keep the pace they were walked at.
+//  **Held three times in a row.** The fastest of a great many measurements
+//  is the one whose errors happened to add up, so one window is not
+//  believed, and neither are two: the speed counted is the slowest of three
+//  windows back to back. A fix is an end of two of them at most, so one fix
+//  in the wrong place, whichever way it is wrong, leaves a window measured
+//  without it. One window read a weak stretch at 11 to 12 km/h. Two read it
+//  at 6.5 to 8.2, and read a fix thrown to one side as 6.5: a fix beside the
+//  trail is further from both the fixes it is measured against. A minute
+//  and a half measured end to end as one window reads a hairpin as standing
+//  still, where windows that meet at the turn each keep the pace they were
+//  walked at.
 //
-//  What it costs is a burst. Half a minute at a run reads as about what the
-//  minute around it was. Two fixes cannot tell a sprint from an error, and a
-//  walk's fastest *minute* is a number a hiker can check against their legs.
+//  No window crosses what was not a walk: a pause, a stretch nobody
+//  recorded, or a leg faster than anyone moves on foot.
+//
+//  **It reads low before it reads high**, and that is the side it is meant
+//  to be wrong on. A pace has to be kept up for a minute and a half: a
+//  minute's jog at 10.8 km/h reads 7.0. A path that doubles back inside a
+//  window reads slower there than it was walked. So a route that is mostly
+//  such a path, or one with a handful of stamped points, can show a Max
+//  Speed under its own average. The average is not used as a floor under
+//  it: it is taken along the line, and over every leg, so it brings back
+//  the bridged gap and the chairlift this leaves out.
 //
 
 import CoreLocation
@@ -70,9 +82,11 @@ nonisolated public struct SustainedSpeedAccumulator: Sendable {
         let timestamp: Date
         let coordinate: CLLocationCoordinate2D
         /// The speed of the window that ends at this fix. `nil` where none
-        /// does, the walk behind it being too short, and where the window is
-        /// faster than anyone walks.
+        /// does, the walk behind it being too short.
         let windowSpeed: Double?
+        /// The slower of that window and the one that ends where it begins.
+        /// `nil` where there are not two in a row.
+        let pairSpeed: Double?
     }
 
     /// The fixes a window can still start at: the first is the latest one a
@@ -82,9 +96,9 @@ nonisolated public struct SustainedSpeedAccumulator: Sendable {
 
     private var fastest = 0.0
 
-    /// The fastest speed two windows in a row both reached, in metres per
+    /// The fastest speed three windows in a row all reached, in metres per
     /// second. `nil` for a route that never held one: no clock, less than
-    /// two windows of it between pauses, or nothing but standing still.
+    /// three windows of walking in one piece, or nothing but standing still.
     public var metersPerSecond: Double? {
         fastest > 0 ? fastest : nil
     }
@@ -107,14 +121,34 @@ nonisolated public struct SustainedSpeedAccumulator: Sendable {
         // ``MovingTimeAccumulator/record(_:)`` passes it over: measured
         // from, it puts the next stretch into less time than it took.
         guard let timestamp = point.timestamp else { return }
-        if let latest = window.last, timestamp <= latest.timestamp { return }
+        let coordinate = point.clCoordinate
+        if let latest = window.last {
+            let elapsed = timestamp.timeIntervalSince(latest.timestamp)
+            guard elapsed > 0 else { return }
+            // Nor does a window cross a leg faster than anyone moves on
+            // foot. The leg is asked and not the window, because a window is
+            // measured end to end: a lift or a drive that turns a corner
+            // inside one comes out under the ceiling, and a route with
+            // nothing in it but such legs would have a walking speed. With
+            // every leg in a window under the ceiling, the window is.
+            let meters = RouteGeometry.distanceMeters(from: latest.coordinate, to: coordinate)
+            if meters > MovementThresholds.maximumOnFootSpeed * elapsed {
+                window.removeAll(keepingCapacity: true)
+            }
+        }
 
         trim(newest: timestamp)
-        let speed = windowSpeed(endingAt: point.clCoordinate, timestamp: timestamp)
-        if let speed, let before = window.first?.windowSpeed {
-            fastest = max(fastest, min(speed, before))
+        let speed = windowSpeed(endingAt: coordinate, timestamp: timestamp)
+        let before = window.first
+        if let speed, let earlier = before?.pairSpeed {
+            fastest = max(fastest, min(speed, earlier))
         }
-        window.append(Sample(timestamp: timestamp, coordinate: point.clCoordinate, windowSpeed: speed))
+        window.append(Sample(
+            timestamp: timestamp,
+            coordinate: coordinate,
+            windowSpeed: speed,
+            pairSpeed: speed.flatMap { speed in before?.windowSpeed.map { min(speed, $0) } }
+        ))
     }
 
     /// Leaves the window starting at the latest fix a full interval behind
@@ -128,11 +162,7 @@ nonisolated public struct SustainedSpeedAccumulator: Sendable {
     }
 
     /// The speed from the window's first fix to a fix at `coordinate`, or
-    /// `nil` where that is less than a full interval, or no walking speed.
-    ///
-    /// A window past the ceiling is left out and not capped, for the reason
-    /// a segment past it always was: the ceiling is no measurement, and a
-    /// chairlift is not the walk's speed.
+    /// `nil` where that is less than a full interval.
     private func windowSpeed(
         endingAt coordinate: CLLocationCoordinate2D,
         timestamp: Date
@@ -140,8 +170,7 @@ nonisolated public struct SustainedSpeedAccumulator: Sendable {
         guard let anchor = window.first else { return nil }
         let span = timestamp.timeIntervalSince(anchor.timestamp)
         guard span >= MovementThresholds.sustainedSpeedInterval else { return nil }
-        let speed = RouteGeometry.distanceMeters(from: anchor.coordinate, to: coordinate) / span
-        return speed <= MovementThresholds.maximumOnFootSpeed ? speed : nil
+        return RouteGeometry.distanceMeters(from: anchor.coordinate, to: coordinate) / span
     }
 
     public init() {
