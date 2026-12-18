@@ -89,7 +89,7 @@ extension TrailBasemapRendererTests {
 
     /// WidgetKit not answering is not the same as nothing being pinned. A
     /// set nothing draws costs bytes until the next prune that can tell; a
-    /// pinned one deleted on the guess costs a grey widget and four renders.
+    /// pinned one deleted on the guess costs a grey widget and six renders.
     @Test("when the pinned trails are unknown, no other trail's map is dropped")
     func unknownPinsDropNothing() async {
         let earlier = UUID()

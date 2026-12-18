@@ -81,7 +81,7 @@ nonisolated struct WeatherWidgetPublisher: Sendable {
 
     init(
         reload: @escaping Reload = {
-            WidgetCenter.shared.reloadTimelines(ofKind: TrailWidgetKind.id)
+            WidgetCenter.shared.reloadTrailWidgets()
         },
         store: Store = .appGroup
     ) {

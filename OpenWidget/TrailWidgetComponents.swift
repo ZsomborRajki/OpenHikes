@@ -214,6 +214,29 @@ struct TrailWidgetProgressBar: View {
     }
 }
 
+/// Neither a trail nor a recording to draw: what both Home Screen widgets
+/// show until a trail is selected in the app.
+struct TrailWidgetEmptyState: View {
+    private static let spacing: Double = 6
+
+    var body: some View {
+        VStack(spacing: Self.spacing) {
+            Image(systemName: "figure.hiking")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("Select a trail in OpenHikes")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The plain fill the other two states stand on, without a map on it.
+        .containerBackground(.fill.tertiary, for: .widget)
+    }
+}
+
 /// What the widget's single accessibility element says after the trail's name.
 ///
 /// One place rather than one per state, because the widget is a glance and the

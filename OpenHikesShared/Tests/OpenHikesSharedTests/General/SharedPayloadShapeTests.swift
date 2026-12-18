@@ -66,6 +66,7 @@ struct SharedPayloadShapeTests {
                 "elevationHighMeters: number",
                 "elevationLossMeters: number",
                 "elevationLowMeters: number",
+                "elevationProfileMeters[]: number",
                 "hikeID: string",
                 "liveFix.coordinate.latitude: number",
                 "liveFix.coordinate.longitude: number",
@@ -82,6 +83,7 @@ struct SharedPayloadShapeTests {
                 "totalDistanceMeters: number",
                 "updatedAt: number",
                 "walk.activeSeconds: number",
+                "walk.ascentLeftMeters: number",
                 "walk.coveredFraction: number",
                 "walk.furthestDistanceMeters: number",
                 "walk.metersLeft: number",
@@ -101,6 +103,7 @@ struct SharedPayloadShapeTests {
             matches: [
                 "averageSpeedMetersPerSecond: number",
                 "distanceMeters: number",
+                "elapsedSeconds: number",
                 "elevationGainMeters: number",
                 "isCapturingFixes: bool",
                 "pointCount: number",

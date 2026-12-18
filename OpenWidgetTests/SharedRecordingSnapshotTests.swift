@@ -51,4 +51,54 @@ struct SharedRecordingSnapshotTests {
         #expect(snapshot.statusText.hasSuffix(snapshot.pointCountText))
         #expect(snapshot.statusText.contains(WidgetFormat.length(meters: 1400)))
     }
+
+    /// The recorder counts from the system's uptime, so its clock is carried
+    /// and not taken off the two dates, which a clock correction moves apart.
+    @Test("the recording's clock is the one it carries, ticked on from when it was written")
+    func carriedClock() {
+        let started = Date(timeIntervalSince1970: 1_750_000_000)
+        var snapshot = SharedRecordingSnapshot(
+            sessionID: UUID(),
+            startedAt: started,
+            distanceMeters: 1400,
+            pointCount: 320,
+            polyline: [],
+            elapsedSeconds: 420,
+            updatedAt: started.addingTimeInterval(600)
+        )
+        #expect(snapshot.recordedSeconds == 420)
+        #expect(snapshot.clockStart == started.addingTimeInterval(180))
+
+        snapshot.elapsedSeconds = -5
+        #expect(snapshot.recordedSeconds == 0)
+        #expect(snapshot.clockStart == snapshot.updatedAt)
+    }
+
+    /// A build from before the clock was carried wrote none, and the app can
+    /// be updated while that build's recording is still in the App Group.
+    @Test("a payload written without a clock still decodes, and reads its dates")
+    func payloadWithoutAClock() throws {
+        let started = Date(timeIntervalSince1970: 1_750_000_000)
+        let snapshot = SharedRecordingSnapshot(
+            sessionID: UUID(),
+            startedAt: started,
+            distanceMeters: 1400,
+            pointCount: 320,
+            polyline: [],
+            elapsedSeconds: 420,
+            updatedAt: started.addingTimeInterval(600)
+        )
+        var fields = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any]
+        )
+        #expect(fields.removeValue(forKey: "elapsedSeconds") != nil)
+
+        let decoded = try JSONDecoder().decode(
+            SharedRecordingSnapshot.self,
+            from: JSONSerialization.data(withJSONObject: fields)
+        )
+        #expect(decoded.elapsedSeconds == nil)
+        #expect(decoded.recordedSeconds == 600)
+        #expect(decoded.clockStart == started)
+    }
 }

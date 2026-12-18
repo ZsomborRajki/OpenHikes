@@ -8,10 +8,15 @@ nonisolated extension TrailWidgetMetric {
     var spokenLabel: String {
         switch kind {
         case .ascent: String(localized: "Ascent")
+        case .ascentLeft: String(localized: "Climb left")
         case .averageSpeed: String(localized: "Average speed")
         case .currentElevation: String(localized: "Elevation")
+        case .descent: String(localized: "Descent")
         case .distance: String(localized: "Hiked")
+        case .elapsed: String(localized: "Elapsed")
+        case .highPoint: String(localized: "Highest point")
         case .length: String(localized: "Length")
+        case .lowPoint: String(localized: "Lowest point")
         case .points: String(localized: "Track points")
         case .remaining: String(localized: "Remaining")
         case .timeLeft: String(localized: "Time left")

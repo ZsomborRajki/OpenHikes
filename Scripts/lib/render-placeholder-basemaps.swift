@@ -2,7 +2,7 @@
 //  render-placeholder-basemaps.swift
 //  Scripts/lib
 //
-//  The body of `Scripts/placeholder-basemaps.sh`: four MKMapSnapshotter passes
+//  The body of `Scripts/placeholder-basemaps.sh`: six MKMapSnapshotter passes
 //  over the widget's placeholder route, written into the widget's asset
 //  catalogue as data sets plus a Swift manifest.
 //
@@ -263,7 +263,7 @@ func manifestSource(_ images: [(TrailBasemap, String)], coverage: UnitMercatorRe
     //
     //  The map the widget gallery and the Xcode previews draw under the
     //  placeholder trail. A real trail's basemaps are rendered by the app into
-    //  the App Group; the placeholder is not a real trail, so its four images
+    //  the App Group; the placeholder is not a real trail, so its six images
     //  are rendered ahead of time and shipped in the widget's asset catalogue
     //  instead. See that script's header, and `TrailWidgetPlaceholder.swift`
     //  for the route these frame.

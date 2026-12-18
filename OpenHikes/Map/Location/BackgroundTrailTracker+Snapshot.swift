@@ -31,6 +31,45 @@ extension BackgroundTrailTracker {
         let isNewTrail: Bool
     }
 
+    /// What a route's heights give the widget's payload: the four totals,
+    /// and the shape of the climb for the Trail Stats widget's profile.
+    ///
+    /// Read off a profile once and carried beside it, as the totals alone
+    /// were, so a rebuild of the stored trail does not walk the route again.
+    nonisolated struct SnapshotElevation: Sendable {
+        /// How many heights the profile is drawn from. A large widget is
+        /// some three hundred points wide, so more would be drawn on top of
+        /// each other.
+        static let profileSampleCount = 48
+
+        let summary: RouteElevationSummary
+        /// ``SharedTrailSnapshot/elevationProfileMeters``, or empty for a
+        /// route with none.
+        let profileMeters: [Double]
+
+        init(_ profile: RouteProfile) {
+            summary = profile.elevation
+            profileMeters = Self.profileMeters(of: profile)
+        }
+
+        /// The route's heights at even steps of its length, or none for a
+        /// route with no length or no heights. Each is the plotted sample
+        /// nearest its step, which is O(log n): cheap enough to take beside
+        /// every match.
+        static func profileMeters(of profile: RouteProfile, count: Int = profileSampleCount) -> [Double] {
+            let total = profile.totalDistanceMeters
+            guard total > 0, count > 1 else { return [] }
+            var heights: [Double] = []
+            heights.reserveCapacity(count)
+            for index in 0..<count {
+                let distance = total * Double(index) / Double(count - 1)
+                guard let sample = profile.sample(atDistance: distance) else { return [] }
+                heights.append(sample.elevation)
+            }
+            return heights
+        }
+    }
+
     /// A background fix projected onto its route.
     nonisolated struct BackgroundMatch: Sendable {
         /// The hike the fix was matched against, reduced to values off the
@@ -43,7 +82,7 @@ extension BackgroundTrailTracker {
         let walkRevision: String
         /// Carried so a rebuild of the stored trail doesn't walk the route a
         /// second time to recompute what this pass already has.
-        let elevation: RouteElevationSummary
+        let elevation: SnapshotElevation
         /// The published position, or `nil` when the fix did not land on the
         /// trail.
         let fix: SharedTrailSnapshot.LiveFix?
@@ -125,6 +164,7 @@ extension BackgroundTrailTracker {
         let input = HikeRouteInput(hike: hike)
         let profile = RouteProfile(route: input.route)
         let walkRevision = TrailWalkRecord.routeRevision(of: input.route)
+        let elevation = SnapshotElevation(profile)
         // Taken once and read twice: the match decides whether there is a fix
         // to publish, and its distance from the line is worth reporting even
         // when there is not.
@@ -138,7 +178,7 @@ extension BackgroundTrailTracker {
             return BackgroundMatch(
                 input: input,
                 walkRevision: walkRevision,
-                elevation: profile.elevation,
+                elevation: elevation,
                 fix: nil,
                 matchedDistance: nil,
                 // The one thing this branch does know, and now says.
@@ -148,7 +188,7 @@ extension BackgroundTrailTracker {
         return BackgroundMatch(
             input: input,
             walkRevision: walkRevision,
-            elevation: profile.elevation,
+            elevation: elevation,
             fix: SharedTrailSnapshot.LiveFix(
                 coordinate: .init(latitude: match.coordinate.latitude, longitude: match.coordinate.longitude),
                 distanceAlongRouteMeters: match.distanceAlongRoute,
@@ -177,7 +217,7 @@ extension BackgroundTrailTracker {
         guard !Task.isCancelled else { return nil }
         return buildSnapshot(
             from: input,
-            elevation: profile.elevation,
+            elevation: SnapshotElevation(profile),
             liveFix: liveFix
         )
     }
@@ -187,7 +227,7 @@ extension BackgroundTrailTracker {
     /// `Render`.
     nonisolated static func buildSnapshot(
         from input: HikeRouteInput,
-        elevation: RouteElevationSummary,
+        elevation: SnapshotElevation,
         liveFix: SharedTrailSnapshot.LiveFix?
     ) -> SharedTrailSnapshot? {
         guard !Task.isCancelled else { return nil }
@@ -203,10 +243,11 @@ extension BackgroundTrailTracker {
             totalDistanceMeters: input.totalDistanceMeters,
             polyline: line.polyline,
             pauseIndices: line.pauseIndices,
-            elevationLowMeters: elevation.lowMeters,
-            elevationHighMeters: elevation.highMeters,
-            elevationGainMeters: elevation.gainMeters,
-            elevationLossMeters: elevation.lossMeters,
+            elevationLowMeters: elevation.summary.lowMeters,
+            elevationHighMeters: elevation.summary.highMeters,
+            elevationGainMeters: elevation.summary.gainMeters,
+            elevationLossMeters: elevation.summary.lossMeters,
+            elevationProfileMeters: elevation.profileMeters.isEmpty ? nil : elevation.profileMeters,
             liveFix: liveFix
         )
     }

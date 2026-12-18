@@ -74,7 +74,7 @@ nonisolated struct TrailWidgetReload: Sendable {
     private let reload: Reload
 
     init(reload: @escaping Reload = {
-        WidgetCenter.shared.reloadTimelines(ofKind: TrailWidgetKind.id)
+        WidgetCenter.shared.reloadTrailWidgets()
     }) {
         self.reload = reload
     }
@@ -89,5 +89,20 @@ nonisolated struct TrailWidgetReload: Sendable {
         guard SharedStore.loadRecording() == nil else { return false }
         reload()
         return true
+    }
+}
+
+extension WidgetCenter {
+    /// Asks for a redraw of every widget that draws the trail or the
+    /// recording payload: ``TrailWidgetKind/all``.
+    ///
+    /// The one spelling of that request. WidgetKit reloads by kind, the two
+    /// widgets read one payload, and a call that named only one of them
+    /// would leave the other showing what it showed before, with nothing to
+    /// say so.
+    nonisolated func reloadTrailWidgets() {
+        for kind in TrailWidgetKind.all {
+            reloadTimelines(ofKind: kind)
+        }
     }
 }

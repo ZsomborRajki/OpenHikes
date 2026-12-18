@@ -10,10 +10,21 @@
 
 import Foundation
 
-/// Identifies the trail widget's timeline kind, shared so the widget's `kind:`
-/// and the app's `reloadTimelines(ofKind:)` call can never drift apart.
+/// Identifies the trail widgets' timeline kinds, shared so each widget's
+/// `kind:` and the app's `reloadTimelines(ofKind:)` calls can never drift
+/// apart.
+///
+/// Two widgets draw one entry: *Trail* leads with the map, and *Trail Stats*
+/// leads with the figures and keeps the map to a panel. The app writes one
+/// payload for both, so whatever asks WidgetKit for a redraw asks for every
+/// kind in ``all``.
 public enum TrailWidgetKind {
+    /// The Trail widget.
     public static let id = "TrailWidget"
+    /// The Trail Stats widget.
+    public static let statsID = "TrailStatsWidget"
+    /// Every kind that draws the trail or the recording payload.
+    public static let all = [id, statsID]
 }
 
 public struct SharedTrailSnapshot: SharedPayload, Equatable {
@@ -33,6 +44,19 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
     public var elevationGainMeters: Double?
     /// Cumulative descent, the companion to ``elevationGainMeters``.
     public var elevationLossMeters: Double?
+    /// The route's heights at even steps of its length, the first at its
+    /// start and the last at its end: enough to draw the shape of the climb,
+    /// not to measure it. `nil` for a route with no heights, and from a
+    /// writer that sent none.
+    ///
+    /// Sampled by the app, where the route's profile is, for the Trail Stats
+    /// widget's large size. The totals above are counted over every height
+    /// and are never read off these.
+    ///
+    /// Optional, and not empty, so that a payload a build wrote before the
+    /// field existed still decodes: the widget reads what the last launch
+    /// left in the App Group until the app runs again.
+    public var elevationProfileMeters: [Double]? // swiftlint:disable:this discouraged_optional_collection
     /// Decimated route, in order — enough points to draw the trail's shape,
     /// not the full track. See ``line(of:cutAt:maxPoints:pauseEndBudget:coordinate:)``.
     public var polyline: [CodableCoordinate]
@@ -66,6 +90,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         elevationHighMeters: Double? = nil,
         elevationGainMeters: Double? = nil,
         elevationLossMeters: Double? = nil,
+        elevationProfileMeters: [Double]? = nil, // swiftlint:disable:this discouraged_optional_collection
         liveFix: LiveFix? = nil,
         walk: Walk? = nil,
         updatedAt: Date = .now
@@ -78,6 +103,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         self.elevationHighMeters = elevationHighMeters
         self.elevationGainMeters = elevationGainMeters
         self.elevationLossMeters = elevationLossMeters
+        self.elevationProfileMeters = elevationProfileMeters
         self.polyline = polyline
         self.pauseIndices = pauseIndices
         self.liveFix = liveFix
@@ -128,6 +154,12 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         /// ``SharedTrailSnapshot/remainingDistanceMeters`` falls back to the
         /// position's distance to the stored end, as for a plain follow.
         public var metersLeft: Double?
+        /// What the line still climbs between where the walk last matched
+        /// and the end it is going for: the climb ``secondsLeft`` times, as
+        /// the hiker will meet it, so a walk heading back down a route has
+        /// the route's descents ahead of it as its climb. `nil` with no
+        /// heights there, and from a writer that sent none.
+        public var ascentLeftMeters: Double?
 
         public init(
             state: State,
@@ -136,7 +168,8 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             activeSeconds: TimeInterval,
             startedAt: Date,
             secondsLeft: TimeInterval? = nil,
-            metersLeft: Double? = nil
+            metersLeft: Double? = nil,
+            ascentLeftMeters: Double? = nil
         ) {
             self.state = state
             self.coveredFraction = coveredFraction
@@ -145,6 +178,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             self.startedAt = startedAt
             self.secondsLeft = secondsLeft
             self.metersLeft = metersLeft
+            self.ascentLeftMeters = ascentLeftMeters
         }
     }
 

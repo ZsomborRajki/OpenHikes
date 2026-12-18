@@ -189,8 +189,29 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     static let safetyNetHours = 6
     static let recordingRefreshMinutes = 20
 
+    /// Which stand-in the gallery and the redacted placeholder draw.
+    ///
+    /// The one thing the two widgets' providers differ in. Trail is chosen
+    /// for its map, which a trail nobody is walking shows best. Trail Stats
+    /// is chosen for its figures, and most of them exist only during a walk.
+    enum Gallery {
+        case trail
+        case walk
+    }
+
+    var gallery: Gallery = .trail
+
     func placeholder(in context: Context) -> TrailWidgetEntry {
-        Self.placeholderEntry()
+        galleryEntry()
+    }
+
+    /// What the gallery draws, and the redacted placeholder under it. It
+    /// reads no store: a hiker choosing a widget has selected nothing yet.
+    func galleryEntry() -> TrailWidgetEntry {
+        switch gallery {
+        case .trail: Self.placeholderEntry()
+        case .walk: Self.walkedPlaceholderEntry()
+        }
     }
 
     /// `async` with nothing to await, because the protocol says so and both
@@ -201,7 +222,7 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         in context: Context
     ) async -> TrailWidgetEntry { // swiftlint:disable:this async_without_await
         context.isPreview
-            ? Self.placeholderEntry()
+            ? galleryEntry()
             : Self.currentEntry(pinnedTo: configuration.hike?.id)
     }
 
@@ -333,6 +354,12 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     /// temperature, since no reading is about a trail that does not exist.
     static func followedPlaceholderEntry(date: Date = .now) -> TrailWidgetEntry {
         entry(for: followedPlaceholderSnapshot, date: date)
+    }
+
+    /// The same trail during a walk along it: the arrangement in which the
+    /// Trail Stats widget draws every figure it has.
+    static func walkedPlaceholderEntry(date: Date = .now) -> TrailWidgetEntry {
+        entry(for: walkedPlaceholderSnapshot, date: date)
     }
 
     private static func entry(
@@ -608,7 +635,7 @@ struct TrailWidgetEntryView: View {
                 family: family
             )
         } else {
-            emptyState
+            TrailWidgetEmptyState()
         }
     }
 
@@ -704,22 +731,6 @@ struct TrailWidgetEntryView: View {
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 6) {
-            Image(systemName: "figure.hiking")
-                .font(.title2)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text("Select a trail in OpenHikes")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // The plain fill the other two states stand on, without a map on it.
-        .containerBackground(.fill.tertiary, for: .widget)
-    }
 }
 
 struct TrailWidget: Widget {

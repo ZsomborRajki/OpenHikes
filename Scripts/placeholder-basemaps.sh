@@ -6,7 +6,7 @@
 # exist, so there is nothing in the App Group for `TrailBasemapRenderer` to
 # have rendered and `TrailMapView` falls all the way back to the line glyph: a
 # hiker choosing the widget sees a squiggle where a real trail shows a map.
-# This renders the placeholder's four basemaps ahead of time — the two shapes
+# This renders the placeholder's six basemaps ahead of time — the three shapes
 # and the two appearances, exactly the set the renderer produces — and checks
 # them into the widget's asset catalogue, where `TrailWidgetPlaceholderBasemaps`
 # names them and `TrailWidgetBasemapImages` reads them back through the
@@ -59,10 +59,10 @@ EOF
 cp "$REPO_ROOT/Scripts/lib/render-placeholder-basemaps.swift" \
    "$WORK/Sources/RenderPlaceholder/main.swift"
 
-echo "Rendering four basemaps (this needs the network) …"
+echo "Rendering six basemaps (this needs the network) …"
 swift run --package-path "$WORK" RenderPlaceholder \
     --assets "$ASSETS" \
     --manifest "$MANIFEST" \
     --polyline $POLYLINE
 
-echo "Wrote $MANIFEST and four data sets under $ASSETS"
+echo "Wrote $MANIFEST and six data sets under $ASSETS"

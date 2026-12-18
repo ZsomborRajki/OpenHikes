@@ -59,6 +59,7 @@ extension TrailBasemapRendererTests {
     func intendedPixelSizeMatchesTheVariant() {
         #expect(TrailBasemapRenderer.intendedPixelSize(for: .square) == Self.expectedSquarePixels)
         #expect(TrailBasemapRenderer.intendedPixelSize(for: .wide) == Self.expectedWidePixels)
+        #expect(TrailBasemapRenderer.intendedPixelSize(for: .tall) == Self.expectedTallPixels)
     }
 
     /// The fix itself, at both the scale that needed it and the scale that

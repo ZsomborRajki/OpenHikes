@@ -2,7 +2,7 @@
 //  TrailWidgetPlaceholderBasemapTests.swift
 //  OpenWidgetTests
 //
-//  The gallery's map is four JPEGs checked into the asset catalogue, rendered
+//  The gallery's map is six JPEGs checked into the asset catalogue, rendered
 //  once by `Scripts/placeholder-basemaps.sh` against the route in
 //  `TrailWidgetPlaceholder.swift`. Nothing rebuilds them, which makes this the
 //  one part of the widget that can rot in silence: move the placeholder route
@@ -26,7 +26,7 @@ struct TrailWidgetPlaceholderBasemapTests {
     private static let set = TrailWidgetPlaceholderBasemaps.set
     private static let polyline = TrailWidgetProvider.placeholderSnapshot.polyline
 
-    /// The four the renderer produces for a real trail: two shapes, two
+    /// The six the renderer produces for a real trail: three shapes, two
     /// appearances. A short set is what `TrailBasemapRenderer.holdsEveryCombination`
     /// refuses to accept as finished, and a checked-in set gets no exemption —
     /// a missing combination here falls back across appearance and draws a
@@ -36,7 +36,7 @@ struct TrailWidgetPlaceholderBasemapTests {
         let combinations = Set(
             Self.set.images.map { "\($0.variant.rawValue)-\($0.appearance.rawValue)" }
         )
-        #expect(combinations.count == 4)
+        #expect(combinations.count == TrailBasemapVariant.allCases.count * TrailBasemapAppearance.allCases.count)
         for variant in TrailBasemapVariant.allCases {
             for appearance in TrailBasemapAppearance.allCases {
                 #expect(
