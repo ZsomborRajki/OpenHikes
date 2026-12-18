@@ -18,6 +18,15 @@
 //  draw on, and a recording or a timed file opens the hike. Both are pushed
 //  over this list, so *Back* returns to it.
 //
+//  ## What is drawn
+//
+//  The rows the list can draw (``LibraryHistory/months(drawing:)``): a walk
+//  whose trail the library does not hold yet is drawn from its own figures,
+//  and opens its summary, which says what it can of a walk with no line. A
+//  row whose hike has gone since the read is left out, and if that leaves
+//  nothing, the list says what an empty history says, never a month with no
+//  rows under it.
+//
 //  ## What is not here
 //
 //  No order to pick and none to drag, since a history is by date, and no
@@ -39,8 +48,9 @@ struct LibraryHistoryList<Pinned: View>: View {
     /// now: its name, its colour and its line.
     let hikes: [Hike]
     let onOpenHike: (Hike) -> Void
-    /// A walk's row tapped, with the trail it was along.
-    let onOpenWalk: (HikeWalk, Hike) -> Void
+    /// A walk's row tapped, with the trail it was along, or `nil` for a
+    /// walk whose trail the library does not hold.
+    let onOpenWalk: (HikeWalk, Hike?) -> Void
     /// What stands above the months: the hike under way, as the library's
     /// own list and the community's pin it.
     let pinned: Pinned
@@ -68,7 +78,7 @@ struct LibraryHistoryList<Pinned: View>: View {
         shown: ShownHistory,
         hikes: [Hike],
         onOpenHike: @escaping (Hike) -> Void,
-        onOpenWalk: @escaping (HikeWalk, Hike) -> Void,
+        onOpenWalk: @escaping (HikeWalk, Hike?) -> Void,
         @ViewBuilder pinned: () -> Pinned
     ) {
         self.shown = shown
@@ -83,11 +93,7 @@ struct LibraryHistoryList<Pinned: View>: View {
         List {
             pinned
             if let history = shown.history {
-                if history.isEmpty {
-                    notice { LibraryHistoryEmpty() }
-                } else {
-                    months(of: history)
-                }
+                months(of: history)
             } else if shown.couldNotRead {
                 notice { LibraryHistoryFailure { attempt += 1 } }
             } else {
@@ -105,17 +111,20 @@ struct LibraryHistoryList<Pinned: View>: View {
         .task(id: request) { await shown.follow(in: modelContext.container, calendar: request.calendar) }
     }
 
-    /// A month a section. Each row's hike is looked up once a pass, and a
-    /// row whose hike has gone since the read is left out until the next.
+    /// A month a section, of the rows the list can draw, or what an empty
+    /// history says when there are none. Each row's hike is looked up once
+    /// a pass.
     @ViewBuilder
     private func months(of history: LibraryHistory) -> some View {
         let byID = [UUID: Hike](hikes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        ForEach(history.months) { month in
+        let months = history.months(drawing: Set(byID.keys))
+        if months.isEmpty {
+            notice { LibraryHistoryEmpty() }
+        }
+        ForEach(months) { month in
             Section {
                 ForEach(month.entries) { entry in
-                    if let hike = byID[entry.hikeID] {
-                        row(entry, of: hike, in: history.calendar)
-                    }
+                    row(entry, of: byID[entry.hikeID], in: history.calendar)
                 }
             } header: {
                 HStack(spacing: 8) {
@@ -130,7 +139,7 @@ struct LibraryHistoryList<Pinned: View>: View {
         }
     }
 
-    private func row(_ entry: LibraryHistory.Entry, of hike: Hike, in calendar: Calendar) -> some View {
+    private func row(_ entry: LibraryHistory.Entry, of hike: Hike?, in calendar: Calendar) -> some View {
         Button {
             open(entry, of: hike)
         } label: {
@@ -154,9 +163,9 @@ struct LibraryHistoryList<Pinned: View>: View {
     /// Opens what the row is: the hike, or the walk's summary. The walk is
     /// fetched here, where the context is, and a walk deleted since the read
     /// opens nothing.
-    private func open(_ entry: LibraryHistory.Entry, of hike: Hike) {
+    private func open(_ entry: LibraryHistory.Entry, of hike: Hike?) {
         guard let walkID = entry.walk?.id else {
-            onOpenHike(hike)
+            if let hike { onOpenHike(hike) }
             return
         }
         let descriptor = FetchDescriptor<HikeWalk>(predicate: #Predicate { $0.id == walkID })

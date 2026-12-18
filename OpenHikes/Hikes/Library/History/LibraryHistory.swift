@@ -32,6 +32,20 @@
 //  A row names its hike by id and carries no title and no colour: the list
 //  draws both from the hike as it is now, so a rename shows without a read.
 //
+//  ## A walk whose trail is not in the library
+//
+//  iCloud brings a walk's row and its trail's separately, so a walk can be
+//  here before the trail it was along, and one device can delete a trail
+//  while another saves a walk along it. *Totals* counts such a walk, which
+//  was walked whatever became of its trail, so it is listed too, from what
+//  its own row says, and says so (``Entry/Walk/trailIsMissing``): its row
+//  has no name and no line to draw until the trail arrives.
+//
+//  That is told from a hike that has gone since the read, which the list
+//  simply leaves out until the next one (``months(drawing:)``). Deleting a
+//  trail takes its walks with it, and they would otherwise stand as rows
+//  with no name for the moment the read takes.
+//
 //  ## Where it is worked out
 //
 //  Off the main actor, from the values the *Totals* sweep reads
@@ -51,6 +65,9 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
             let id: UUID
             /// How much of the trail it covered, from 0 to 1.
             let coveredFraction: Double
+            /// Whether the library held no trail for it when it was read —
+            /// see the file header.
+            var trailIsMissing = false
         }
 
         /// The hike it was, or the trail it was along.
@@ -100,8 +117,9 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
             walks.compactMap { walk in walk.walkID.map { ($0, walk) } },
             uniquingKeysWith: { first, _ in first }
         )
+        let trails = Set(hikes.map(\.hikeID))
         let entries = LibraryTotals.outings(hikes: hikes, walks: walks, asOf: date)
-            .compactMap { Entry($0, walked: walked) }
+            .compactMap { Entry($0, walked: walked, trails: trails) }
             // Two that began in the same instant keep one order across reads.
             .sorted { ($0.date, $0.id.uuidString) > ($1.date, $1.id.uuidString) }
         self.init(entries: entries, calendar: calendar)
@@ -126,6 +144,20 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
         self.calendar = calendar
     }
 
+    /// The months as a list holding `hikes` can draw them: every activity
+    /// whose hike is among them, and every walk that had no trail when it
+    /// was read, which is drawn without one. An activity whose hike has gone
+    /// since the read is left out, and so is a month with nothing left in
+    /// it, so no header stands over no rows.
+    func months(drawing hikes: Set<UUID>) -> [Month] {
+        months.compactMap { month in
+            let drawn = month.entries.filter { entry in
+                hikes.contains(entry.hikeID) || entry.walk?.trailIsMissing == true
+            }
+            return drawn.isEmpty ? nil : Month(interval: month.interval, entries: drawn)
+        }
+    }
+
     /// The month's name with its year, as the hiker's calendar and `locale`
     /// write it: one spelling for every header, since Foundation's styles
     /// name some calendars' years differently from one another.
@@ -138,7 +170,7 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
 nonisolated private extension LibraryHistory.Entry {
     /// The entry an outing is, or `nil` for a walk the sweep did not read
     /// from a row, which nothing could open.
-    init?(_ outing: LibraryOuting, walked: [UUID: LibraryWalkFacts]) {
+    init?(_ outing: LibraryOuting, walked: [UUID: LibraryWalkFacts], trails: Set<UUID>) {
         guard outing.isWalk else {
             self.init(
                 hikeID: outing.hikeID,
@@ -155,7 +187,11 @@ nonisolated private extension LibraryHistory.Entry {
             date: outing.date,
             distanceMeters: walk.coveredMeters,
             seconds: walk.activeSeconds,
-            walk: Walk(id: id, coveredFraction: walk.coveredFraction)
+            walk: Walk(
+                id: id,
+                coveredFraction: walk.coveredFraction,
+                trailIsMissing: !trails.contains(outing.hikeID)
+            )
         )
     }
 }

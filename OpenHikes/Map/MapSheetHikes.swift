@@ -142,7 +142,7 @@ struct MapSheetHikes: View, Equatable {
     var onOpenTotals: () -> Void = { /* no-op default */ }
     /// A walk tapped in the history, with the trail it was along: the caller
     /// pushes its summary.
-    var onOpenWalk: (HikeWalk, Hike) -> Void = { _, _ in /* no-op default */ }
+    var onOpenWalk: (HikeWalk, Hike?) -> Void = { _, _ in /* no-op default */ }
     /// The surviving hikes are handed over with the doomed one because freeing
     /// its tiles means asking which of them are still claimed elsewhere.
     let onDelete: (Hike, [Hike]) -> Void
