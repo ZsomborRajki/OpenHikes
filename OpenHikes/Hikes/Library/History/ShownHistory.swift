@@ -26,6 +26,21 @@
 //  failure, never the history before it: see `ShownTotals.swift`, whose rule
 //  it is.
 //
+//  ## Two lists at once
+//
+//  One history is followed by every list that shows it, and for a moment
+//  there are two. A rotation builds the sheet's replacement before it takes
+//  the old one down, so the new list's follow begins while the old one's is
+//  still running, perhaps in the middle of a read it began before a save.
+//  Landing afterwards, that read would put the library as it was back over
+//  the new list's, and nothing would read again until the next save.
+//
+//  So only the follow that began last shows what it reads, the history and
+//  the failure alike. One that began before it reads nothing while it is
+//  not the one showing, and owes a read for it. Should the last one end
+//  first, the one before it shows again, and is woken to make the read it
+//  owes.
+//
 
 import Foundation
 import Observation
@@ -62,12 +77,13 @@ final class ShownHistory {
     /// How many of the store's wakes the passes so far have answered. A
     /// seam: a pass that reads nothing looks like no pass at all.
     @ObservationIgnored private(set) var answeredWakes = 0
-    /// What wakes the follow under way, if any.
-    @ObservationIgnored private var currentSaves: StoreSaves?
+    /// What wakes each follow under way, in the order they began. The last
+    /// is the one that shows what it reads: see the file header.
+    @ObservationIgnored private var follows: [StoreSaves] = []
 
-    /// How many times the follow under way has been woken, the first pass
+    /// How many times the follow that shows has been woken, the first pass
     /// included: see ``StoreSaves/wakes``.
-    var wakes: Int { currentSaves?.wakes ?? 0 }
+    var wakes: Int { follows.last?.wakes ?? 0 }
 
     /// Non-isolated so releasing the last reference never requires proving
     /// we're on the main actor — see ``RouteStyle``'s deinit for why.
@@ -89,20 +105,43 @@ final class ShownHistory {
         checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer
     ) async {
         var followed: StoreSaves?
-        defer { if let followed, currentSaves === followed { currentSaves = nil } }
+        defer { if let followed { end(followed) } }
         await LibraryFollow.run(in: container, listing: listing, checking: checking) { saves in
             followed = saves
-            currentSaves = saves
+            follows.append(saves)
         } answered: { woken in
-            answeredWakes = woken
+            if isShowing(followed) { answeredWakes = woken }
         } read: {
-            await show(container, calendar: calendar, using: reading).map { .read($0.rows) } ?? .failed
+            await show(container, calendar: calendar, using: reading, for: followed).map { .read($0.rows) } ?? .failed
         }
     }
 
-    /// Replaces the history with a fresh read, or with the failure. Answers
-    /// the read, or `nil` when the history is not this read's.
-    private func show(_ container: ModelContainer, calendar: Calendar, using reading: Reading) async -> Read? {
+    /// Whether `follow` is the one that shows what it reads: the last to
+    /// begin of those still running.
+    private func isShowing(_ follow: StoreSaves?) -> Bool {
+        guard let follow else { return false }
+        return follows.last === follow
+    }
+
+    /// Takes `follow` off the follows under way. The one before it, if it
+    /// was the one showing, shows again, and is woken for the read it owes.
+    private func end(_ follow: StoreSaves) {
+        let wasShowing = isShowing(follow)
+        follows.removeAll { $0 === follow }
+        if wasShowing { follows.last?.wake() }
+    }
+
+    /// Replaces the history with a fresh read, or with the failure, for the
+    /// follow that shows. Answers the read, or `nil` when the history is not
+    /// this read's: it failed, its task was cancelled, or `follow` is not
+    /// the one showing, before the read or by the time it landed.
+    private func show(
+        _ container: ModelContainer,
+        calendar: Calendar,
+        using reading: Reading,
+        for follow: StoreSaves?
+    ) async -> Read? {
+        guard isShowing(follow) else { return nil }
         reads += 1
         // A read that follows a failure takes the failure down as it begins,
         // so *Try Again* is answered at once, by the wait.
@@ -110,12 +149,13 @@ final class ShownHistory {
         do {
             let read = try await reading(container, .now, calendar)
             try Task.checkCancellation()
+            guard isShowing(follow) else { return nil }
             // The same history again redraws nothing: it is `Equatable`,
             // and Observation lets such a write go.
             history = read.history
             return read
         } catch {
-            guard !Task.isCancelled else { return nil }
+            guard !Task.isCancelled, isShowing(follow) else { return nil }
             Self.logger.error(
                 "The library could not be read for its history: \(error.localizedDescription, privacy: .public)"
             )

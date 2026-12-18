@@ -153,8 +153,17 @@ final class ShownHistoryStage {
     }
 
     func start() {
-        task = Task { [shown, container, reading] in
-            await shown.follow(in: container, calendar: .current, reading: reading)
+        task = follow(reading: reading)
+    }
+
+    /// One more list following the same history, as a rotation makes one
+    /// beside the list it is replacing. The caller cancels it.
+    func follow(
+        reading: @escaping ShownHistory.Reading = ShownHistory.read,
+        listing: @escaping LibraryFollow.Listing = LibraryFollow.listRows
+    ) -> Task<Void, Never> {
+        Task { [shown, container] in
+            await shown.follow(in: container, calendar: .current, reading: reading, listing: listing)
         }
     }
 
