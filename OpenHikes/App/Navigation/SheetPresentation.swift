@@ -278,6 +278,12 @@ final class SheetPresentation {
     @ObservationIgnored private var hikeInteractions = SheetRetained<UUID, HikeDetailInteraction>()
     /// The same, for a walk summary's share card — see ``WalkShareSession``.
     @ObservationIgnored private var walkShares = SheetRetained<SheetRoute, WalkShareSession>()
+    /// The same, for *Find Photos of This Hike* asked from a walk's summary.
+    /// Its own, and not the hike's: a summary opened from the hike's screen
+    /// has that screen under it, with a sheet of its own on the hike's flag,
+    /// and one flag would have two screens present for it — see
+    /// ``PhotoDiscoverySession``.
+    @ObservationIgnored private var walkPhotoDiscoveries = SheetRetained<SheetRoute, PhotoDiscoverySession>()
     /// The same, for *Add Place*'s form and the camera it has open — see
     /// ``HikePlaceAdderSession``.
     @ObservationIgnored private var placeAdders = SheetRetained<SheetRoute, HikePlaceAdderSession>()
@@ -498,6 +504,10 @@ final class SheetPresentation {
         walkShares.value(for: route) { WalkShareSession() }
     }
 
+    func walkPhotoDiscovery(for route: SheetRoute) -> PhotoDiscoverySession {
+        walkPhotoDiscoveries.value(for: route) { PhotoDiscoverySession() }
+    }
+
     func placeAdder(for route: SheetRoute) -> HikePlaceAdderSession {
         placeAdders.value(for: route) { HikePlaceAdderSession() }
     }
@@ -689,6 +699,8 @@ final class SheetPresentation {
             interaction.commonsPhotos.end()
         }
         walkShares.release(keeping: isOnPath)
+        // A summary's own search goes as the hike's does, above.
+        for discovery in walkPhotoDiscoveries.release(keeping: isOnPath) { discovery.end() }
         placeAdders.release(keeping: isOnPath)
         // Back withdraws what *Places Around Trail* still has out, which its
         // screen going does not — see ``PlacesAroundScreen``. *Places Nearby*

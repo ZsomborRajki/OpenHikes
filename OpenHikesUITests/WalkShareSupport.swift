@@ -24,12 +24,10 @@ extension XCTestCase {
         ])
     }
 
-    /// From the hike's walk history to *Share* on the walk's summary, which
-    /// opens the card on the first of the hike's photographs, with the rest
-    /// in the strip beside it. Returns the stats box, which is there once the
-    /// card is.
+    /// From the hike's walk history to the summary of its newest walk.
+    /// Returns the summary's *Share*, which is there once the summary is.
     @MainActor
-    @discardableResult func openWalkShare(in app: XCUIApplication) -> XCUIElement {
+    @discardableResult func openWalkSummary(in app: XCUIApplication) -> XCUIElement {
         openHikeDetail(in: app)
         app.segmentedControls["walk-segment"].buttons["History"].tap()
         let row = app.descendants(matching: .any).matching(identifier: "walk-row").firstMatch
@@ -38,7 +36,16 @@ extension XCTestCase {
 
         let share = app.buttons["walk-share"]
         XCTAssertTrue(share.waitForExistence(timeout: UITestTimeout.navigation))
-        share.tap()
+        return share
+    }
+
+    /// From the hike's walk history to *Share* on the walk's summary, which
+    /// opens the card on the first of the hike's photographs, with the rest
+    /// in the strip beside it. Returns the stats box, which is there once the
+    /// card is.
+    @MainActor
+    @discardableResult func openWalkShare(in app: XCUIApplication) -> XCUIElement {
+        openWalkSummary(in: app).tap()
         return waitForWalkShareCard(in: app)
     }
 

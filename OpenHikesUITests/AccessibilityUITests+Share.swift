@@ -25,6 +25,26 @@
 import XCTest
 
 extension AccessibilityUITests {
+    /// A walk's summary: how much of the trail was hiked over the trail's
+    /// graph, the walk's figures, its day, its details and the hike's
+    /// photographs.
+    @MainActor
+    func testWalkSummaryPassesAccessibilityAudit() throws {
+        let app = launchWalkShare()
+        openWalkSummary(in: app)
+        XCTAssertTrue(
+            element("elevation-chart", in: app).waitForExistence(timeout: UITestTimeout.existence),
+            "the summary leads with the trail's profile"
+        )
+        try audit(app)
+
+        XCTAssertTrue(
+            scrollIntoView(element("hike-photo-strip", in: app), in: app),
+            "the hike's photographs are at the foot of the summary"
+        )
+        try audit(app)
+    }
+
     /// The card as a first one opens: its shape and its layout in the bar,
     /// the figures selected with their options beside them, and the strip of
     /// pictures under the card.

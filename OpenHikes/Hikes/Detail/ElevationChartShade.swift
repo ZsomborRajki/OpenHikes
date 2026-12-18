@@ -33,6 +33,9 @@ nonisolated extension ElevationChartShade {
         /// colour: a stretch nothing was measured along, as the map leaves
         /// one in the line's colour.
         let shade: RouteShade?
+        /// Whether it is drawn in no colour at all: a stretch of the trail
+        /// one walk left out — see ``ElevationChartCoverage``.
+        var isMuted = false
     }
 
     /// `shades` as bands across a graph `totalMeters` wide, in order and

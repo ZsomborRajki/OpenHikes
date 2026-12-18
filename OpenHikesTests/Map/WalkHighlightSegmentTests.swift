@@ -170,4 +170,35 @@ struct WalkHighlightSegmentTests {
         highlight.clear()
         #expect(highlight.revision == 0)
     }
+
+    // MARK: Whose stretches they are
+
+    @Test("a summary that goes takes its own stretches off the map")
+    @MainActor
+    func aSummaryTakesItsOwnStretchesWithIt() async {
+        let highlight = WalkHighlight()
+        let shown = highlight.show(await WalkHighlight.segments(covering: [0...routeLength], along: profile))
+
+        highlight.clear(shownAt: shown)
+
+        #expect(highlight.segments.isEmpty)
+    }
+
+    /// A turn of the phone builds the summary again in the other host, and
+    /// the one going can go after the new one has drawn.
+    @Test("and leaves the stretches a summary still on screen has drawn since")
+    @MainActor
+    func aSummaryLeavesAnothersStretches() async {
+        let highlight = WalkHighlight()
+        let segments = await WalkHighlight.segments(covering: [0...routeLength], along: profile)
+        let first = highlight.show(segments)
+        let second = highlight.show(segments)
+
+        highlight.clear(shownAt: first)
+        #expect(highlight.segments.count == segments.count, "the newer summary's stretches stay")
+        #expect(highlight.revision == second)
+
+        highlight.clear(shownAt: nil)
+        #expect(highlight.segments.count == segments.count, "a summary that drew nothing clears nothing")
+    }
 }

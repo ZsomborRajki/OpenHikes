@@ -343,6 +343,15 @@
 # `ShownTotalsTests`), and what a row says, drawn and spoken, is
 # `LibraryHistoryRowFigures`' (`LibraryHistoryRowFiguresTests`).
 #
+# `WalkSummaryCoverage` joined them on 2026-12-18, when a walk's summary got
+# the trail's graph: the percentage over it and the graph's wrapper, all body
+# code. What they draw stays measured, and left `WalkSummaryView.swift` for
+# files of its own: which graph a summary gets and what of it was hiked are
+# `WalkSummaryGraph`'s and `ElevationChartCoverage`'s (`WalkSummaryGraphTests`,
+# `ElevationChartCoverageTests`), and the worked-out words are
+# `WalkSummaryView+Words.swift`'s (`WalkSummaryRemainderTests`,
+# `WalkSummaryHoursTests`).
+#
 # The UI suites still exist and still run locally:
 #
 #   Scripts/run-ui-tests.sh --all
@@ -404,6 +413,7 @@ OpenHikes/Hikes/Maker/TrailStopSearch.swift
 OpenHikes/Hikes/Walks/OffTrailQuestionAlert.swift
 OpenHikes/Hikes/Walks/WalkControls.swift
 OpenHikes/Hikes/Walks/WalkRow.swift
+OpenHikes/Hikes/Walks/WalkSummaryCoverage.swift
 OpenHikes/Hikes/Walks/WalkSummaryView.swift
 OpenHikes/Hikes/Walks/Share/WalkShareControls.swift
 OpenHikes/Hikes/Walks/Share/WalkShareEditableBox.swift

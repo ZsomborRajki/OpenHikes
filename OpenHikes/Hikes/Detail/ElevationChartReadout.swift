@@ -71,6 +71,28 @@ struct ElevationChartReadout: View {
     }
 }
 
+/// The room an ``ElevationChartView`` takes, with nothing in it: what a
+/// screen holds open while the line its graph is drawn from is read, so
+/// that nothing under the graph moves when it lands.
+///
+/// A line of the readout's own type over the plot's height, so it grows
+/// with the text size as the readout does. One line: at an accessibility
+/// size the readout is two, and the room is the smaller by the second.
+struct ElevationChartRoom: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: ElevationChartView.readoutSpacing) {
+            Text(verbatim: " ")
+                .font(.headline.monospacedDigit())
+                .lineLimit(1)
+            Color.clear
+                .frame(height: ElevationChartView.chartHeight)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .hidden()
+        .accessibilityHidden(true)
+    }
+}
+
 /// The height under the tracker, and how far along the trail that is, in
 /// the sentence the graph speaks them in: the height in the weight of a
 /// figure, and "at 6.7 km" beside it. Without the word the two read as a
