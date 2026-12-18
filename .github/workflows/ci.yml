@@ -63,8 +63,8 @@ jobs:
   #
   # The list is an allow-list, so it fails towards running CI: a path nobody
   # thought about is code until someone says otherwise, and one code file
-  # among a hundred prose ones puts the whole run back. `docs/` is the page
-  # GitHub Pages answers the old site's addresses with, which no target
+  # among a hundred prose ones puts the whole run back. `docs/` is the pages
+  # that forward the old GitHub Pages site's addresses, which no target
   # compiles.
   #
   # Only `pull_request` is filtered. A push to `main` and a manual dispatch

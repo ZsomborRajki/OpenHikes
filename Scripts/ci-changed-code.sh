@@ -10,8 +10,8 @@
 # code pull request whose every check is green without having run.
 #
 # So the list is an allow-list, and it fails towards running CI. `*.md`,
-# `LICENSE` and `docs/` (the page GitHub Pages answers the old site's
-# addresses with, which no target compiles) are documentation; a path nobody
+# `LICENSE` and `docs/` (the pages that forward the old GitHub Pages
+# site's addresses, which no target compiles) are documentation; a path nobody
 # thought about is code until someone says otherwise, and one code file among
 # a hundred prose ones puts the whole run back. No list at all is code too: an
 # answer with no files in it is a fetch that went wrong, not a pull request
