@@ -87,8 +87,9 @@ nonisolated struct TrailStatsPresentation: Equatable {
     /// Whether ``grid`` says what ``detail`` says. A size that draws the
     /// grid then leaves the detail out, and so does its speech.
     let gridRepeatsDetail: Bool
-    /// What VoiceOver hears in place of the heading and the bar.
-    private let spokenLead: [String]
+    /// What VoiceOver hears in place of the heading and the bar. A
+    /// recording's clock goes on counting there as it does on screen.
+    private let spokenLead: [WidgetSpokenValue.Part]
     /// What VoiceOver hears for ``detail`` where ``spokenLead`` has not
     /// already said it.
     private let spokenDetail: [String]
@@ -117,13 +118,15 @@ nonisolated extension TrailStatsPresentation {
             ].compactMap(\.self)
             progress = nil
             lines = [Self.heightsLine(snapshot, locale: locale)].compactMap(\.self)
-            spokenLead = [String(localized: "\(length) long")]
+            spokenLead = [.words(String(localized: "\(length) long"))]
             return
         }
 
         let walk = snapshot.walk
         let remaining = snapshot.remainingDistanceMeters.map { WidgetFormat.length(meters: $0, locale: locale) }
-        let timeLeft = TrailWidgetMetric.timeLeft(seconds: walk?.secondsLeft)?.value
+        // An estimate goes with the arrival it gives: once that has come,
+        // the heading is the distance left (`secondsLeft(asOf:)`).
+        let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))?.value
         let arrival = snapshot.arrival.flatMap { $0 > now ? WalkWords.arrival($0, locale: locale) : nil }
         let headingText = Self.walkHeading(walk: walk, timeLeft: timeLeft, remaining: remaining, length: length)
 
@@ -146,7 +149,7 @@ nonisolated extension TrailStatsPresentation {
             headingText,
             detailText,
             snapshot.progressFraction.map { Self.spokenPercentage($0, walking: walk != nil) },
-        ].compactMap(\.self)
+        ].compactMap { $0.map { .words($0) } }
     }
 
     /// The time left, then the distance left, then the trail's length: the
@@ -242,7 +245,13 @@ nonisolated extension TrailStatsPresentation {
         grid = snapshot.statsGrid(locale: locale)
         profile = nil
         gridRepeatsDetail = true
-        spokenLead = [TrailWidgetMetric(kind: .elapsed, value: elapsed).accessibilityPhrase]
+        spokenLead = [
+            .clock(
+                label: TrailWidgetMetric(kind: .elapsed, value: elapsed).spokenLabel,
+                start: snapshot.clockStart,
+                written: elapsed
+            ),
+        ]
         spokenDetail = [distance?.accessibilityPhrase, speed?.accessibilityPhrase].compactMap(\.self)
     }
 }
@@ -259,14 +268,18 @@ nonisolated extension TrailStatsPresentation {
 
     /// What the widget's one accessibility element says after its title: the
     /// heading, then the figures the size draws, then the temperature.
-    func accessibilityValue(showing detail: Detail, weather: SharedWeatherReading?) -> String {
+    func spokenValue(showing detail: Detail, weather: SharedWeatherReading?) -> WidgetSpokenValue {
         let figures: [String] = switch detail {
         case .grid: (gridRepeatsDetail ? [] : spokenDetail) + grid.map(\.accessibilityPhrase)
         case .lines: spokenDetail + lines.map(\.text)
         }
-        return (spokenLead + chips.map(\.accessibilityPhrase) + figures + [weather?.spoken()].compactMap(\.self))
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
+        let words = chips.map(\.accessibilityPhrase) + figures + [weather?.spoken()].compactMap(\.self)
+        return WidgetSpokenValue(spokenLead + words.map { .words($0) })
+    }
+
+    /// The same as words alone, a recording's clock as it was written.
+    func accessibilityValue(showing detail: Detail, weather: SharedWeatherReading?) -> String {
+        spokenValue(showing: detail, weather: weather).words
     }
 
     /// The parts there are, with a dot between them, or `nil` for none.

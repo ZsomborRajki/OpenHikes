@@ -19,12 +19,15 @@
 //  ticked by the system between two of them at no cost to the budget. It is
 //  the session's clock, which a pause does not stop, for the reason the
 //  Trail Stats widget's heading gives (`TrailStatsPresentation`): the glyph
-//  that leads the top line says the recording is paused.
+//  that leads the top line says the recording is paused. VoiceOver is given
+//  the same clock, counting (`WidgetSpokenValue`).
 //
 //  **The arrival is a clock time, and goes when it has passed**, as on the
 //  Trail Stats widget: it stays true between two writes, which a time left
 //  does not, and the timeline holds an entry dated at the arrival so that it
-//  is gone on time (`TrailWidgetProvider.timeline(from:)`).
+//  is gone on time (`TrailWidgetProvider.timeline(from:)`). The time left
+//  of a walk under way goes with it, and the line says the distance left
+//  instead (`SharedTrailSnapshot.secondsLeft(asOf:)`).
 //
 //  **The trailing chip is the header's overflow.** The small size's header
 //  has room for two of a recording's three chips. The third, the average
@@ -64,7 +67,7 @@ nonisolated struct TrailWidgetFooter: Equatable {
     let metric: TrailWidgetMetric?
     /// What VoiceOver hears for this line, leaving out what the widget's
     /// status already says, and ``metric``, which is spoken with the chips.
-    let spoken: [String]
+    let spoken: [WidgetSpokenValue.Part]
 }
 
 nonisolated extension TrailWidgetFooter {
@@ -72,7 +75,7 @@ nonisolated extension TrailWidgetFooter {
     /// that the chips above do not.
     ///
     /// - Parameter now: the entry's date, which an arrival has to be after
-    ///   to be worth stating.
+    ///   to be worth stating, and the time left with it.
     init?(trail snapshot: SharedTrailSnapshot, now: Date, locale: Locale = .current) {
         guard snapshot.isUnderWay else { return nil }
         let walk = snapshot.walk
@@ -82,10 +85,10 @@ nonisolated extension TrailWidgetFooter {
         if walk?.state == .finished {
             lead = .text(WalkWords.finished)
             arrival = nil
-            spoken = [WalkWords.finished]
+            spoken = [.words(WalkWords.finished)]
             return
         }
-        let timeLeft = TrailWidgetMetric.timeLeft(seconds: walk?.secondsLeft)?.value
+        let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))?.value
         let remaining = snapshot.remainingDistanceMeters.map { WidgetFormat.length(meters: $0, locale: locale) }
         guard let left = timeLeft ?? remaining else { return nil }
         let leadText = WalkWords.left(left)
@@ -100,23 +103,25 @@ nonisolated extension TrailWidgetFooter {
         }
         // The distance left is in the status the widget speaks already
         // (`SharedTrailSnapshot.progressStatusText`). The time is not.
-        spoken = [timeLeft == nil ? nil : leadText, arrival?.words].compactMap(\.self)
+        spoken = [timeLeft == nil ? nil : leadText, arrival?.words].compactMap { $0.map { .words($0) } }
     }
 
     /// - Parameter shown: how many of the recording's chips the header
     ///   draws: ``TrailWidgetLayout/metricLimit``.
     init(recording snapshot: SharedRecordingSnapshot, shown: Int, locale: Locale = .current) {
-        let elapsed = WidgetFormat.duration(seconds: snapshot.recordedSeconds)
+        let elapsed = TrailWidgetMetric(kind: .elapsed, value: WidgetFormat.duration(seconds: snapshot.recordedSeconds))
         lead = .clock(start: snapshot.clockStart)
         isPaused = false
         arrival = nil
         metric = snapshot.metrics(limit: shown + 1, locale: locale).dropFirst(shown).first
-        spoken = [TrailWidgetMetric(kind: .elapsed, value: elapsed).accessibilityPhrase]
+        // The clock that is drawn, which goes on counting for VoiceOver too.
+        spoken = [.clock(label: elapsed.spokenLabel, start: snapshot.clockStart, written: elapsed.value)]
     }
 }
 
 /// The bottom line, drawn. Decoration to VoiceOver, like everything else on
-/// the widget: its one element speaks ``TrailWidgetFooter/spoken``.
+/// the widget: its one element speaks ``TrailWidgetFooter/spoken``, the
+/// clock included.
 struct TrailWidgetFooterLine: View {
     let footer: TrailWidgetFooter
     /// Light-on-map, matching the chips above.
@@ -130,12 +135,14 @@ struct TrailWidgetFooterLine: View {
         /// Stats widget's heading.
         static let openEnded: TimeInterval = 60 * 60 * 24 * 7
         static let flag = "flag.pattern.checkered"
+        /// How far the lead may shrink where it stands alone and is still
+        /// too long for the line.
+        static let leastScale: Double = 0.7
     }
 
     /// How the arrival is written, longest first: the line takes the first
     /// that fits beside its lead.
     private enum ArrivalForm {
-        case leftOut
         case time
         case words
     }
@@ -147,11 +154,16 @@ struct TrailWidgetFooterLine: View {
                 clockLine(from: start)
             case let .text(text):
                 // A long translation, a narrow widget or text set larger
-                // gives up the words first, then the arrival.
+                // gives up the words first, then the arrival. The last form
+                // is drawn whether it fits or not, so it is the one that
+                // takes the width there is: a lead longer than the line is
+                // set smaller, and cut short before it leaves the widget.
                 ViewThatFits(in: .horizontal) {
                     line(text, arrival: .words)
                     line(text, arrival: .time)
-                    line(text, arrival: .leftOut)
+                    lead(text)
+                        .minimumScaleFactor(Metrics.leastScale)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -183,19 +195,24 @@ struct TrailWidgetFooterLine: View {
         }
     }
 
+    /// The pause glyph, where the walk is paused, and what is left.
+    private func lead(_ text: String) -> some View {
+        HStack(spacing: Metrics.glyphSpacing) {
+            if footer.isPaused {
+                Image(systemName: "pause.fill")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(leadStyle)
+    }
+
     private func line(_ text: String, arrival form: ArrivalForm) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Metrics.spacing) {
-            HStack(spacing: Metrics.glyphSpacing) {
-                if footer.isPaused {
-                    Image(systemName: "pause.fill")
-                        .imageScale(.small)
-                        .accessibilityHidden(true)
-                }
-                Text(text)
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(leadStyle)
-            .fixedSize()
+            lead(text)
+                .fixedSize()
 
             Spacer(minLength: 0)
 
@@ -208,8 +225,6 @@ struct TrailWidgetFooterLine: View {
                         .fixedSize()
                 case .time:
                     chip(Metrics.flag, arrival.time)
-                case .leftOut:
-                    EmptyView()
                 }
             }
         }

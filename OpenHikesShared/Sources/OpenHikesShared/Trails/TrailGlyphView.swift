@@ -251,8 +251,9 @@ enum TrailStroke {
 
     /// The sizes of what ``draw(_:liveFixPoint:style:marks:in:)`` puts on the
     /// line, each as a share of the line's width so that every family draws
-    /// the same picture at its own scale.
-    private enum Metrics {
+    /// the same picture at its own scale. ``Reach`` reads them to say how
+    /// much room the picture takes.
+    enum Metrics {
         static let lightCasingOpacity: Double = 0.85
         static let darkCasingOpacity: Double = 0.8
         static let casingWidthBonus: CGFloat = 2.5
@@ -321,14 +322,17 @@ enum TrailStroke {
         // The casing under every run's line, so where two runs cross the
         // casing does not cut through either line.
         if let border = casing.line {
-            let halo = GraphicsContext.Shading.color(border)
-            context.stroke(ahead, with: halo, style: rounded(aheadWidth + Metrics.aheadCasingWidthBonus))
-            context.stroke(behind, with: halo, style: rounded(lineWidth + Metrics.casingWidthBonus))
+            laidOnce(border, in: context) { layer, halo in
+                layer.stroke(ahead, with: halo, style: rounded(aheadWidth + Metrics.aheadCasingWidthBonus))
+                layer.stroke(behind, with: halo, style: rounded(lineWidth + Metrics.casingWidthBonus))
+            }
         }
         // The way ahead first, so the way behind runs over it where a route
         // doubles back along its own ground.
-        context.stroke(ahead, with: .color(tint), style: rounded(aheadWidth))
-        context.stroke(behind, with: .color(tint), style: rounded(lineWidth))
+        laidOnce(tint, in: context) { layer, color in
+            layer.stroke(ahead, with: color, style: rounded(aheadWidth))
+            layer.stroke(behind, with: color, style: rounded(lineWidth))
+        }
 
         drawEnds(marks.ends, of: pieces, tint: tint, lineWidth: lineWidth, ground: casing.mark, in: &context)
 
@@ -342,6 +346,27 @@ enum TrailStroke {
         }
         context.fill(disc(at: dot, diameter: ring), with: .color(.white))
         context.fill(disc(at: dot, diameter: lineWidth * Metrics.fixDotShare), with: .color(tint))
+    }
+
+    /// Strokes that are one line, painted as one: drawn solid into a layer
+    /// of their own, which is then laid down at the color's opacity.
+    ///
+    /// The way behind and the way ahead are two strokes, and an out-and-back
+    /// runs the one over the other. Each stroked in a tint the hiker made
+    /// see-through, the shared ground took the tint twice and came out
+    /// darker than the rest of the line, as two runs stroked apart once did
+    /// (see `path` above).
+    private static func laidOnce(
+        _ color: Color,
+        in context: GraphicsContext,
+        strokes: (inout GraphicsContext, GraphicsContext.Shading) -> Void
+    ) {
+        var solid = color.resolve(in: context.environment)
+        var group = context
+        group.opacity *= Double(solid.opacity)
+        solid.opacity = 1
+        let shading = GraphicsContext.Shading.color(Color(solid))
+        group.drawLayer { layer in strokes(&layer, shading) }
     }
 
     /// The start as a ring and the end as a square stood on its corner, each

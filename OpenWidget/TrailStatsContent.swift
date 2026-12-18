@@ -70,7 +70,7 @@ struct TrailStatsContent: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.title)
         .accessibilityValue(
-            presentation.accessibilityValue(showing: isLarge ? .grid : .lines, weather: weather)
+            presentation.spokenValue(showing: isLarge ? .grid : .lines, weather: weather).text
         )
         .containerBackground(for: .widget) {
             GeometryReader { proxy in

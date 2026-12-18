@@ -100,17 +100,28 @@ struct TrailWidgetFooterTests {
         #expect(!footer.isPaused)
         #expect(footer.arrival == TrailWidgetFooter.Arrival(words: "arrive about \(arrival)", time: arrival))
         #expect(footer.metric == nil)
-        #expect(footer.spoken == [left, "arrive about \(arrival)"])
+        #expect(footer.spoken == [.words(left), .words("arrive about \(arrival)")])
     }
 
     /// The widget is redrawn far less often than the walk moves. A clock
-    /// time that has passed is a time the hiker missed, and says nothing.
-    @Test("an arrival behind the entry's own date is left out")
-    func pastArrivalIsLeftOut() throws {
+    /// time that has passed is a time the hiker missed, and the time left
+    /// that gave it has run out: the same payload said "1 hr, 30 min left"
+    /// for hours after the hiker was due.
+    @Test("once its arrival has come, a walk under way says the distance left and no time", arguments: [5400, 5401])
+    func pastArrivalIsLeftOut(secondsOn: TimeInterval) throws {
         let snapshot = Self.trail(fix: true, walk: Self.walk())
-        let footer = try #require(Self.footer(snapshot, now: Self.written.addingTimeInterval(5401)))
+        let footer = try #require(Self.footer(snapshot, now: Self.written.addingTimeInterval(secondsOn)))
         #expect(footer.arrival == nil)
-        #expect(footer.spoken == ["\(WidgetFormat.timeLeft(seconds: 5400)) left"])
+        #expect(footer.lead == .text("\(WidgetFormat.length(meters: 6000, locale: Self.locale)) left"))
+        #expect(footer.spoken.isEmpty, "the distance left is in the status already")
+    }
+
+    @Test("a walk under way keeps its time left until its arrival")
+    func timeLeftStandsUntilArrival() throws {
+        let snapshot = Self.trail(fix: true, walk: Self.walk())
+        let footer = try #require(Self.footer(snapshot, now: Self.written.addingTimeInterval(5399)))
+        #expect(footer.lead == .text("\(WidgetFormat.timeLeft(seconds: 5400)) left"))
+        #expect(footer.arrival != nil)
     }
 
     /// The distance left is in the status VoiceOver hears first, so the line
@@ -133,12 +144,15 @@ struct TrailWidgetFooterTests {
 
     /// A paused walk's time left stands still, and it arrives no time that
     /// can be named.
-    @Test("a paused walk is marked as paused, and names no arrival")
+    @Test("a paused walk is marked as paused, names no arrival, and keeps its estimate however late it is drawn")
     func pausedWalk() throws {
-        let footer = try #require(Self.footer(Self.trail(fix: true, walk: Self.walk(state: .paused))))
-        #expect(footer.isPaused)
-        #expect(footer.lead == .text("\(WidgetFormat.timeLeft(seconds: 5400)) left"))
-        #expect(footer.arrival == nil)
+        let snapshot = Self.trail(fix: true, walk: Self.walk(state: .paused))
+        for secondsOn: TimeInterval in [0, 86_400] {
+            let footer = try #require(Self.footer(snapshot, now: Self.written.addingTimeInterval(secondsOn)))
+            #expect(footer.isPaused)
+            #expect(footer.lead == .text("\(WidgetFormat.timeLeft(seconds: 5400)) left"))
+            #expect(footer.arrival == nil)
+        }
     }
 
     @Test("a finished walk says so, and nothing about what is left")
@@ -146,7 +160,7 @@ struct TrailWidgetFooterTests {
         let footer = try #require(Self.footer(Self.trail(fix: true, walk: Self.walk(state: .finished))))
         #expect(footer.lead == .text("Finished"))
         #expect(footer.arrival == nil)
-        #expect(footer.spoken == ["Finished"])
+        #expect(footer.spoken == [.words("Finished")])
     }
 
     /// Before a first match there is no position, so no distance left, and
@@ -167,7 +181,10 @@ struct TrailWidgetFooterTests {
         #expect(footer.lead == .clock(start: snapshot.clockStart))
         #expect(!footer.isPaused)
         #expect(footer.arrival == nil)
-        #expect(footer.spoken == ["Elapsed \(WidgetFormat.duration(seconds: 1740))"])
+        // The clock that is drawn, for VoiceOver too.
+        #expect(footer.spoken == [
+            .clock(label: "Elapsed", start: snapshot.clockStart, written: WidgetFormat.duration(seconds: 1740)),
+        ])
     }
 
     /// The small size's header has room for two chips. The third stands on
@@ -210,6 +227,38 @@ struct TrailWidgetFooterTests {
         let chips = recording.metrics(limit: 3, locale: Self.locale).map(\.accessibilityPhrase)
         let elapsed = "Elapsed \(WidgetFormat.duration(seconds: 1740))"
         #expect(spoken == (["300 pts", elapsed] + chips).joined(separator: ", "))
+    }
+
+    /// A paused recording is redrawn hours apart, and its clock is drawn
+    /// counting all the while.
+    @Test("a recording's clock goes on counting for VoiceOver, between the status and the chips")
+    func recordingClockIsSpokenLive() throws {
+        let recording = Self.recording()
+        let spoken = TrailWidgetSpeech.spoken(
+            status: "300 pts",
+            metrics: recording.metricsAccessibilityText(limit: 2, locale: Self.locale),
+            weather: nil,
+            footer: TrailWidgetFooter(recording: recording, shown: 2, locale: Self.locale)
+        )
+        let live = try #require(spoken.live)
+        let chips = recording.metrics(limit: 3, locale: Self.locale).map(\.accessibilityPhrase)
+        #expect(live.lead == "300 pts, Elapsed ")
+        #expect(live.start == recording.clockStart)
+        #expect(live.rest == ", " + chips.joined(separator: ", "))
+    }
+
+    @Test("a trail's bottom line is words alone")
+    func trailSpeechHasNoClock() throws {
+        let footer = try #require(Self.footer(Self.trail(fix: true, walk: Self.walk())))
+        let spoken = TrailWidgetSpeech.spoken(
+            status: "40 percent hiked",
+            metrics: "Ascent 420 m",
+            weather: nil,
+            footer: footer
+        )
+        #expect(spoken.live == nil)
+        #expect(spoken.words.hasPrefix("40 percent hiked, "))
+        #expect(spoken.words.hasSuffix(", Ascent 420 m"))
     }
 
     @Test("a widget with no bottom line is spoken as it was")

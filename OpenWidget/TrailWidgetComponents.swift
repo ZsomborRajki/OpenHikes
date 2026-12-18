@@ -30,14 +30,17 @@ struct TrailWidgetLayout: Equatable {
 
     let routeLineWidth: Double
     let padding: Double
-    /// How tall the elevation ribbon is, standing on the widget's bottom
-    /// edge.
-    ///
-    /// No taller than the room a rendered map leaves under a trail that
-    /// fills its height (``UnitMercatorRect/framedMarginShare``), at the
-    /// smallest a family is drawn, so the ribbon never stands in the line.
-    /// The large widget has the room to draw the climb taller.
+    /// How tall the elevation ribbon stands on the widget's bottom edge,
+    /// where the line above leaves it the room. The large widget has the
+    /// room to draw the climb taller.
     let ribbonHeight: Double
+    /// The least the ribbon is drawn at, whatever is over it: a line drawn
+    /// over the map of a route it has since outgrown can run out of the
+    /// widget's foot. Low enough that the ribbon and the hiker's mark on it
+    /// still stand clear of a trail that fills the map of the widest
+    /// widget, which is the least room there is
+    /// (`TrailWidgetRibbon.height(under:within:width:)`).
+    let leastRibbonHeight: Double
     /// How many stat chips are stacked in the top-right corner beside the
     /// temperature. The chips are ordered most-useful-first, so truncating to
     /// this drops the least useful one — see
@@ -49,6 +52,7 @@ struct TrailWidgetLayout: Equatable {
         routeLineWidth = isSmall ? 3 : 4
         padding = isSmall ? 12 : 14
         ribbonHeight = family == .systemLarge ? Self.largeRibbonHeight : Self.compactRibbonHeight
+        leastRibbonHeight = family == .systemLarge ? Self.largeLeastRibbonHeight : Self.compactLeastRibbonHeight
         // Three is every chip there is, and two is the floor rather than one:
         // the climb and the length are what the top-right corner exists to
         // say, and a 155 pt square that gave up the length would be a widget
@@ -60,6 +64,8 @@ struct TrailWidgetLayout: Equatable {
 
     private static let compactRibbonHeight: Double = 16
     private static let largeRibbonHeight: Double = 30
+    private static let compactLeastRibbonHeight: Double = 9
+    private static let largeLeastRibbonHeight: Double = 14
 }
 
 /// The stat chips — each a glyph and a number — stacked down the widget's
@@ -282,15 +288,25 @@ struct TrailWidgetEmptyState: View {
 enum TrailWidgetSpeech {
     /// - Parameter footer: the bottom line, if one is drawn. Its chip is the
     ///   header's overflow, so it is said after the header's chips.
+    static func spoken(
+        status: String?,
+        metrics: String,
+        weather: SharedWeatherReading?,
+        footer: TrailWidgetFooter? = nil
+    ) -> WidgetSpokenValue {
+        let after = [metrics, footer?.metric?.accessibilityPhrase, weather?.spoken()]
+        return WidgetSpokenValue(
+            [status.map { .words($0) }] + (footer?.spoken ?? []) + after.map { $0.map { .words($0) } }
+        )
+    }
+
+    /// The same as words alone, a recording's clock as it was written.
     static func value(
         status: String?,
         metrics: String,
         weather: SharedWeatherReading?,
         footer: TrailWidgetFooter? = nil
     ) -> String {
-        ([status] + (footer?.spoken ?? []) + [metrics, footer?.metric?.accessibilityPhrase, weather?.spoken()])
-            .compactMap(\.self)
-            .filter { !$0.isEmpty }
-            .joined(separator: ", ")
+        spoken(status: status, metrics: metrics, weather: weather, footer: footer).words
     }
 }

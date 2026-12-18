@@ -24,6 +24,14 @@
 //  of it. Whereabouts is what the share is needed for: an out-and-back runs
 //  along the same ground twice, and nearest alone would pick either pass.
 //
+//  Both passes can be within that reach too: a turnaround shorter than it,
+//  a spur, a lollipop's stick. There the dot is as near the one pass as the
+//  other, and which is nearer is decided by a point of decimation. So a
+//  place is charged for how far along the line it is from where the share
+//  says (``TrailStroke/Pieces/alongWeight``): nothing on the pass the hiker
+//  is on, where the two agree to within a few points, and more than the
+//  passes are apart on the other one.
+//
 
 import CoreGraphics
 import Foundation
@@ -74,6 +82,14 @@ extension TrailStroke.Pieces {
     /// move to meet their dot, as a share of the line. See the file header.
     static let snapShare: CGFloat = 0.1
 
+    /// What a point along the line, away from where the position puts the
+    /// hiker, costs a place beside a point of distance from their dot. Small
+    /// enough to leave the cut at the dot on the pass they are on: on a
+    /// straight line the nearest place is still the cheapest. Large enough
+    /// that the other pass of a turnaround, a few points nearer and tens of
+    /// points further along, is not taken for it.
+    static let alongWeight: CGFloat = 0.25
+
     /// The walked runs cut where the hiker is, into the way behind and the
     /// way ahead. The paused stretches are neither, and are drawn as before.
     ///
@@ -89,7 +105,7 @@ extension TrailStroke.Pieces {
         let target = CGFloat(way.position) * total
         let reach = total * Self.snapShare
         let window = max(0, target - reach)...min(total, target + reach)
-        let cut = fix.flatMap { place(nearest: $0, within: window, lengths: lengths) } ?? target
+        let cut = fix.flatMap { place(nearest: $0, toward: target, within: window, lengths: lengths) } ?? target
 
         var before: [[CGPoint]] = []
         var after: [[CGPoint]] = []
@@ -113,13 +129,16 @@ extension TrailStroke.Pieces {
     }
 
     /// How far along the walked runs, end to end, the place nearest `fix`
-    /// is, looking only at the stretch of them inside `window`.
+    /// is, looking only at the stretch of them inside `window`, and counting
+    /// against each place how far along the line it is from `target`: see
+    /// ``alongWeight``.
     private func place(
         nearest fix: CGPoint,
+        toward target: CGFloat,
         within window: ClosedRange<CGFloat>,
         lengths: [CGFloat]
     ) -> CGFloat? {
-        var best: (along: CGFloat, distance: CGFloat)?
+        var best: (along: CGFloat, cost: CGFloat)?
         var offset: CGFloat = 0
         for (run, length) in zip(walked, lengths) {
             defer { offset += length }
@@ -131,8 +150,8 @@ extension TrailStroke.Pieces {
                 let share = ((fix.x - from.x) * (to.x - from.x) + (fix.y - from.y) * (to.y - from.y)) / (leg * leg)
                 let along = (start + share.clamped(to: 0...1) * leg).clamped(to: window)
                 let place = Self.point(from: from, to: to, share: (along - start) / leg)
-                let distance = hypot(fix.x - place.x, fix.y - place.y)
-                if distance < best?.distance ?? .infinity { best = (along, distance) }
+                let cost = hypot(fix.x - place.x, fix.y - place.y) + abs(along - target) * Self.alongWeight
+                if cost < best?.cost ?? .infinity { best = (along, cost) }
             }
         }
         return best?.along

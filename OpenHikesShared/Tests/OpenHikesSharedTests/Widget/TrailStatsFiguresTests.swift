@@ -161,6 +161,29 @@ struct TrailStatsFiguresTests {
         #expect(Self.snapshot(liveElevation: 742).arrival == nil)
     }
 
+    // MARK: Time left
+
+    @Test("a walk under way keeps its time left until its arrival, and gives it up from then")
+    func timeLeftGoesWithItsArrival() {
+        let snapshot = Self.snapshot(walk: Self.walk(secondsLeft: 5400))
+        #expect(snapshot.secondsLeft(asOf: Self.written) == 5400)
+        #expect(snapshot.secondsLeft(asOf: Self.written.addingTimeInterval(5399)) == 5400)
+        #expect(snapshot.secondsLeft(asOf: Self.written.addingTimeInterval(5400)) == nil)
+        #expect(snapshot.secondsLeft(asOf: Self.written.addingTimeInterval(86_400)) == nil)
+    }
+
+    @Test("a paused walk's time left stands still with it, however late it is asked")
+    func pausedTimeLeftStands() {
+        let snapshot = Self.snapshot(walk: Self.walk(state: .paused, secondsLeft: 5400))
+        #expect(snapshot.secondsLeft(asOf: Self.written.addingTimeInterval(86_400)) == 5400)
+    }
+
+    @Test("no walk, and a walk with no estimate, have no time left")
+    func noEstimateIsNoTimeLeft() {
+        #expect(Self.snapshot(liveElevation: 742).secondsLeft(asOf: Self.written) == nil)
+        #expect(Self.snapshot(walk: Self.walk(secondsLeft: nil)).secondsLeft(asOf: Self.written) == nil)
+    }
+
     // MARK: A recording
 
     @Test("a recording's grid is everything it measures but its clock")

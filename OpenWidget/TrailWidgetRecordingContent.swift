@@ -27,11 +27,17 @@ extension TrailWidgetEntryView {
     ///
     /// **The clock, because it is the one figure that can move.** The system
     /// ticks it between two redraws, so a widget redrawn every twenty minutes
-    /// still shows a recording that is running — see `TrailWidgetFooter`.
+    /// still shows a recording that is running — see `TrailWidgetFooter` —
+    /// and says one to VoiceOver (`WidgetSpokenValue`).
     struct RecordingWidgetContent: View {
         let snapshot: SharedRecordingSnapshot
         let weather: SharedWeatherReading?
         let family: WidgetFamily
+
+        /// The room the system keeps round the widget's content. The trace
+        /// is drawn in the background, which reaches the widget's edges, so
+        /// it is the one thing here that has to count the margin itself.
+        @Environment(\.widgetContentMargins) private var margins
 
         private static let glyphSpacing: Double = 5
 
@@ -53,8 +59,8 @@ extension TrailWidgetEntryView {
         /// ``SharedRecordingSnapshot/pointCountText`` rather than
         /// `statusText`, whose other half is the distance — which is a chip
         /// here now and would otherwise be read out twice.
-        private var accessibilityValue: String {
-            TrailWidgetSpeech.value(
+        private var accessibilityValue: WidgetSpokenValue {
+            TrailWidgetSpeech.spoken(
                 status: snapshot.pointCountText,
                 metrics: snapshot.metricsAccessibilityText(limit: layout.metricLimit),
                 weather: weather,
@@ -86,6 +92,7 @@ extension TrailWidgetEntryView {
             foreground
                 .trailWidgetCanvas(
                     padding: layout.padding,
+                    bottomPadding: layout.padding,
                     label: snapshot.title,
                     value: accessibilityValue
                 ) {
@@ -116,10 +123,19 @@ extension TrailWidgetEntryView {
         /// standard label colours, and needs no scrim — unlike a trail's.
         ///
         /// Where it began is marked. Where it ends is the hiker, who is
-        /// marked already. The trace is fitted to the widget less the
-        /// clock's line, and as much off its head to stay in the middle, so
-        /// it does not run under the clock.
+        /// marked already.
         var backdrop: some View {
+            Self.trace(of: snapshot, layout: layout, margin: margins.bottom)
+        }
+
+        /// The trace, in a widget whose content the system holds `margin`
+        /// in from its bottom edge: stopped above the clock's line, and
+        /// with as much off its head to stay in the middle.
+        static func trace(
+            of snapshot: SharedRecordingSnapshot,
+            layout: TrailWidgetLayout,
+            margin: Double
+        ) -> some View {
             TrailMapView(
                 polyline: snapshot.polyline,
                 basemaps: nil,
@@ -128,7 +144,25 @@ extension TrailWidgetEntryView {
                 lineWidth: layout.routeLineWidth,
                 ends: .start
             )
-            .padding(.vertical, TrailWidgetLayout.footerHeight)
+            .padding(.vertical, tracePadding(layout: layout, margin: margin))
+        }
+
+        /// How far up from the widget's bottom edge the clock's line
+        /// reaches: the system's margin under the content, the widget's own
+        /// padding, and the line. The margin is most of it on a Home
+        /// Screen, where a trace that counted only the line ran under the
+        /// clock.
+        static func clockLineReach(padding: Double, margin: Double) -> Double {
+            margin + padding + TrailWidgetLayout.footerHeight
+        }
+
+        /// What comes off the trace's foot to stop it above the clock's
+        /// line: the line's reach, less the margin the trace keeps inside
+        /// whatever room it is given, which would otherwise be counted
+        /// twice and leave a small widget a trace a few points tall.
+        static func tracePadding(layout: TrailWidgetLayout, margin: Double) -> Double {
+            let kept = TrailMapView.plainLineMargin(lineWidth: layout.routeLineWidth)
+            return max(0, clockLineReach(padding: layout.padding, margin: margin) - kept)
         }
     }
 }

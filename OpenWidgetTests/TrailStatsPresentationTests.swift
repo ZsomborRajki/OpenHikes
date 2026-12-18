@@ -106,12 +106,21 @@ struct TrailStatsPresentationTests {
     }
 
     /// The widget is redrawn far less often than the walk moves. A clock
-    /// time that has passed is a time the hiker missed, and says nothing.
-    @Test("an arrival behind the entry's own date is left out")
+    /// time that has passed is a time the hiker missed, and the time left
+    /// that gave it has run out with it.
+    @Test("once its arrival has come, a walk under way leads with the distance left")
     func pastArrivalIsDropped() {
         let late = Self.written.addingTimeInterval(5401)
         let presentation = Self.presentation(Self.trail(fix: true, walk: Self.walk()), now: late)
-        #expect(presentation.detail == Self.length(6000))
+        #expect(presentation.heading == .text("\(Self.length(6000)) left"))
+        #expect(presentation.detail == "\(Self.length(10_000)) long")
+    }
+
+    @Test("a paused walk keeps its time left however late it is drawn")
+    func pausedWalkKeepsItsEstimate() {
+        let late = Self.written.addingTimeInterval(86_400)
+        let presentation = Self.presentation(Self.trail(fix: true, walk: Self.walk(state: .paused)), now: late)
+        #expect(presentation.heading == .text("\(WidgetFormat.timeLeft(seconds: 5400)) left"))
     }
 
     @Test("a walk with no estimate leads with the distance left")
@@ -240,6 +249,23 @@ struct TrailStatsPresentationTests {
         }
         #expect(presentation.accessibilityValue(showing: .grid, weather: nil).contains("Track points"))
         #expect(presentation.accessibilityValue(showing: .lines, weather: nil).contains("climbed"))
+    }
+
+    /// The heading ticks on between two redraws, and what VoiceOver hears
+    /// in its place is the same clock.
+    @Test("a recording's clock leads what is spoken, and goes on counting there")
+    func recordingClockIsSpokenLive() throws {
+        let recording = Self.recording(capturing: false)
+        let presentation = TrailStatsPresentation(recording: recording, locale: Self.locale)
+        for detail in [TrailStatsPresentation.Detail.lines, .grid] {
+            let live = try #require(presentation.spokenValue(showing: detail, weather: nil).live, "\(detail)")
+            #expect(live.lead == "Elapsed ", "\(detail)")
+            #expect(live.start == recording.clockStart, "\(detail)")
+            #expect(live.rest.hasPrefix(", "), "\(detail)")
+        }
+        // A trail's heading is words.
+        let trail = TrailStatsPresentation(trail: Self.trail(), now: Self.written, locale: Self.locale)
+        #expect(trail.spokenValue(showing: .lines, weather: nil).live == nil)
     }
 
     /// The clock is the session's, which a pause does not stop: it is the

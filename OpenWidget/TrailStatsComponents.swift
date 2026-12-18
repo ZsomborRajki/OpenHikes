@@ -7,7 +7,7 @@
 //  size's grid and elevation profile.
 //
 //  None of them speaks. The widget is one accessibility element and says
-//  `TrailStatsPresentation.accessibilityValue(showing:weather:)`, so every
+//  `TrailStatsPresentation.spokenValue(showing:weather:)`, so every
 //  glyph and chart here is decoration to VoiceOver.
 //
 

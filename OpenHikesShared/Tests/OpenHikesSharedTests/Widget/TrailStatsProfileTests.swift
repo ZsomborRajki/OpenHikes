@@ -61,6 +61,38 @@ struct TrailStatsProfileTests {
         #expect(profile.level(at: .nan) == 0)
     }
 
+    /// What stands under a line has to stay under it at the line's highest,
+    /// which is seldom at either end of the stretch asked about.
+    @Test("the highest level over a stretch is at one of its ends or at a height between them")
+    func highestLevelOverAStretch() throws {
+        let profile = try #require(TrailStatsProfile(heights: [0, 100, 200, 100, 0]))
+        // A summit between the two ends, which both stand under it.
+        #expect(profile.highestLevel(over: 0.45...0.55) == 1)
+        #expect(profile.level(at: 0.45) < 1)
+        #expect(profile.level(at: 0.55) < 1)
+        // On one slope, the higher end.
+        #expect(profile.highestLevel(over: 0.05...0.125).isApproximatelyEqual(to: 0.25, absoluteTolerance: 1e-9))
+        #expect(profile.highestLevel(over: 0.875...0.95).isApproximatelyEqual(to: 0.25, absoluteTolerance: 1e-9))
+        // One place is its own level, and the whole route has its summit.
+        #expect(profile.highestLevel(over: 0.25...0.25) == 0.5)
+        #expect(profile.highestLevel(over: 0...1) == 1)
+        // Past either end is the end.
+        #expect(profile.highestLevel(over: -3 ... -1) == 0)
+        #expect(profile.highestLevel(over: 0.75...9) == 0.5)
+        #expect(profile.highestLevel(over: -Double.infinity ... Double.infinity) == 1)
+
+        // A valley's highest is whichever end is higher: 0.2 on the way
+        // down into it, against 0.1 on the way out.
+        let valley = try #require(TrailStatsProfile(heights: [200, 0, 100]))
+        #expect(valley.highestLevel(over: 0.4...0.6).isApproximatelyEqual(to: 0.2, absoluteTolerance: 1e-9))
+        #expect(valley.highestLevel(over: 0.25...0.6).isApproximatelyEqual(to: 0.5, absoluteTolerance: 1e-9))
+
+        // Across a pause the line steps from one piece's end to the next's.
+        let lifted = try #require(TrailStatsProfile(heights: [1000, 1000, 1000, 1800, 1800], pauseIndices: [3]))
+        #expect(lifted.highestLevel(over: 0.5...0.6) == 0)
+        #expect(lifted.highestLevel(over: 0.55...0.7) == 1)
+    }
+
     // MARK: A route a pause breaks
 
     @Test("a route nothing breaks is one piece")
