@@ -6,8 +6,8 @@
 //  that link them. App Review checks that they open something real, and a URL
 //  buried in a `Link` in the middle of a layout is a URL nobody re-reads.
 //
-//  Two of the three are published from this repository and are shown in more
-//  than one place — the privacy policy on the paywall and in Settings, the
+//  Two of the three are this app's own, published at openhikes.app, and are
+//  shown in more than one place — the privacy policy on the paywall and in Settings, the
 //  terms in Settings and on the share form — which is the other half of why
 //  they are constants: two spellings of the same page are two pages to keep
 //  current, and the one nobody edits is the one somebody opens.
@@ -90,29 +90,23 @@ import Foundation
 
 enum MapPurchaseLinks {
     // Force-unwrapped deliberately, matching `TileAttribution.Credit`: these
-    // are compile-time constants, and a typo should fail the tests here rather
-    // than quietly remove a link App Review requires.
+    // are constants, or built from a case's raw value, and a typo should fail
+    // the tests here rather than quietly remove a link App Review requires.
     // swiftlint:disable force_unwrapping
 
     /// The languages the privacy policy and the terms are published in, and
     /// the one the app opens them in.
     ///
     /// English is the site's root, and each translation is a folder named
-    /// for its language, page for page: German is `docs/de/`, French
-    /// `docs/fr/`, Spanish `docs/es/`, Italian `docs/it/`, Russian `docs/ru/`,
-    /// Polish `docs/pl/`, Ukrainian `docs/uk/`, Romanian `docs/ro/`, Dutch
-    /// `docs/nl/`, Croatian `docs/hr/`, Turkish `docs/tr/`, Greek `docs/el/`,
-    /// Hungarian `docs/hu/`, Czech `docs/cs/`, Swedish `docs/sv/`, Japanese
-    /// `docs/ja/`, Brazil's Portuguese `docs/pt-BR/` and Portugal's
-    /// `docs/pt-PT/`, so
-    /// `docs/tr/privacy/index.html` translates `docs/privacy/index.html`, and
-    /// `docs/tr/terms/index.html` translates `docs/terms/index.html`. Each
-    /// translation carries its original's effective date, so an English change
-    /// that bumps the date fails `Scripts/check-legal-pages.sh` until every
-    /// translation says the same. That script finds the pages by reading the
-    /// quoted URLs below, so spell each one out. A language the app ships has
-    /// to be a case here with a folder there; `MapPurchaseLinksTests` fails on
-    /// one that is not a case, and the script on a folder that is missing.
+    /// for its language, page for page: `/de/privacy/` translates
+    /// `/privacy/`, and `/pt-BR/terms/` translates `/terms/`. The pages are
+    /// the OpenHikes Web repository's, in its `static/` folder, where a test
+    /// holds every translation to its original, its date included, and
+    /// fails on a language folder its own list does not name. A language
+    /// the app ships has to be a case here and a folder there:
+    /// `MapPurchaseLinksTests` fails on one that is not a case, and nothing
+    /// in this repository can see the other, so a new language's pages go up
+    /// there before the build that links them.
     nonisolated enum PageLanguage: String, CaseIterable, Sendable {
         case croatian = "hr"
         case czech = "cs"
@@ -155,8 +149,8 @@ enum MapPurchaseLinks {
         /// Portuguese is the one language with two sets of pages, so its
         /// region decides: Brazil's, and `pt` with no region, which is
         /// Brazil's Portuguese as Apple's own `pt.lproj` was, read
-        /// `docs/pt-BR/`; every other region's, `pt-PT`, `pt-AO` or `pt-MZ`,
-        /// reads `docs/pt-PT/`, the variant iOS falls back to for them.
+        /// `/pt-BR/`; every other region's, `pt-PT`, `pt-AO` or `pt-MZ`,
+        /// reads `/pt-PT/`, the variant iOS falls back to for them.
         init(localization: String?) {
             let language = localization.map { Locale.Language(identifier: $0) }
             switch language?.languageCode?.identifier {
@@ -171,51 +165,17 @@ enum MapPurchaseLinks {
         }
 
         var privacyPolicy: URL {
-            switch self {
-            case .croatian: URL(string: "https://zsomborrajki.github.io/OpenHikes/hr/privacy/")!
-            case .czech: URL(string: "https://zsomborrajki.github.io/OpenHikes/cs/privacy/")!
-            case .dutch: URL(string: "https://zsomborrajki.github.io/OpenHikes/nl/privacy/")!
-            case .english: URL(string: "https://zsomborrajki.github.io/OpenHikes/privacy/")!
-            case .french: URL(string: "https://zsomborrajki.github.io/OpenHikes/fr/privacy/")!
-            case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/privacy/")!
-            case .greek: URL(string: "https://zsomborrajki.github.io/OpenHikes/el/privacy/")!
-            case .hungarian: URL(string: "https://zsomborrajki.github.io/OpenHikes/hu/privacy/")!
-            case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/privacy/")!
-            case .japanese: URL(string: "https://zsomborrajki.github.io/OpenHikes/ja/privacy/")!
-            case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/privacy/")!
-            case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/privacy/")!
-            case .portuguesePortugal: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-PT/privacy/")!
-            case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/privacy/")!
-            case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/privacy/")!
-            case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/privacy/")!
-            case .swedish: URL(string: "https://zsomborrajki.github.io/OpenHikes/sv/privacy/")!
-            case .turkish: URL(string: "https://zsomborrajki.github.io/OpenHikes/tr/privacy/")!
-            case .ukrainian: URL(string: "https://zsomborrajki.github.io/OpenHikes/uk/privacy/")!
-            }
+            URL(string: "https://openhikes.app/\(folder)privacy/")!
         }
 
         var termsAndConditions: URL {
-            switch self {
-            case .croatian: URL(string: "https://zsomborrajki.github.io/OpenHikes/hr/terms/")!
-            case .czech: URL(string: "https://zsomborrajki.github.io/OpenHikes/cs/terms/")!
-            case .dutch: URL(string: "https://zsomborrajki.github.io/OpenHikes/nl/terms/")!
-            case .english: URL(string: "https://zsomborrajki.github.io/OpenHikes/terms/")!
-            case .french: URL(string: "https://zsomborrajki.github.io/OpenHikes/fr/terms/")!
-            case .german: URL(string: "https://zsomborrajki.github.io/OpenHikes/de/terms/")!
-            case .greek: URL(string: "https://zsomborrajki.github.io/OpenHikes/el/terms/")!
-            case .hungarian: URL(string: "https://zsomborrajki.github.io/OpenHikes/hu/terms/")!
-            case .italian: URL(string: "https://zsomborrajki.github.io/OpenHikes/it/terms/")!
-            case .japanese: URL(string: "https://zsomborrajki.github.io/OpenHikes/ja/terms/")!
-            case .polish: URL(string: "https://zsomborrajki.github.io/OpenHikes/pl/terms/")!
-            case .portugueseBrazil: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-BR/terms/")!
-            case .portuguesePortugal: URL(string: "https://zsomborrajki.github.io/OpenHikes/pt-PT/terms/")!
-            case .romanian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ro/terms/")!
-            case .russian: URL(string: "https://zsomborrajki.github.io/OpenHikes/ru/terms/")!
-            case .spanish: URL(string: "https://zsomborrajki.github.io/OpenHikes/es/terms/")!
-            case .swedish: URL(string: "https://zsomborrajki.github.io/OpenHikes/sv/terms/")!
-            case .turkish: URL(string: "https://zsomborrajki.github.io/OpenHikes/tr/terms/")!
-            case .ukrainian: URL(string: "https://zsomborrajki.github.io/OpenHikes/uk/terms/")!
-            }
+            URL(string: "https://openhikes.app/\(folder)terms/")!
+        }
+
+        /// The site's root for English, and the language's folder for every
+        /// other case, named by its raw value.
+        private var folder: String {
+            self == .english ? "" : "\(rawValue)/"
         }
     }
 
@@ -237,12 +197,12 @@ enum MapPurchaseLinks {
     ///   and the two are expected to match: each localization there gets the
     ///   page of its own ``PageLanguage`` case, never the English one.
     ///
-    ///   The page is served from this repository: `docs/privacy/index.html`
-    ///   in English, and `docs/<code>/privacy/index.html` for every other
-    ///   ``PageLanguage`` case, `<code>` being its raw value, published by
-    ///   GitHub Pages from `main`. Edit the policy there rather than pointing this
-    ///   somewhere else, so the text a reviewer opens and the text in the
-    ///   repository cannot drift apart.
+    ///   The page is the OpenHikes Web repository's `static/privacy/index.html`
+    ///   in English, and `static/<code>/privacy/index.html` for every other
+    ///   ``PageLanguage`` case, `<code>` being its raw value, served at
+    ///   openhikes.app from that repository's `main`. It is the one copy both
+    ///   the iPhone and the Android app link: edit the policy there rather
+    ///   than pointing this somewhere else.
     static let privacyPolicy = PageLanguage.app.privacyPolicy
 
     /// This app's own terms — **not** ``termsOfUse``, which is Apple's EULA
@@ -256,12 +216,11 @@ enum MapPurchaseLinks {
     /// tapping Share were a page they had no way to reach from the screen
     /// they tapped it on.
     ///
-    /// Served from this repository — `docs/terms/index.html` in English, and
-    /// `docs/<code>/terms/index.html` for every other ``PageLanguage`` case,
-    /// published by GitHub Pages from `main` — for the reason
-    /// ``privacyPolicy`` is: edit the page there rather than pointing this
-    /// somewhere else, so the text a reviewer opens and the text in the
-    /// repository cannot drift.
+    /// Served at openhikes.app from the OpenHikes Web repository —
+    /// `static/terms/index.html` in English, and
+    /// `static/<code>/terms/index.html` for every other ``PageLanguage`` case
+    /// — for the reason ``privacyPolicy`` is: edit the page there rather than
+    /// pointing this somewhere else.
     static let termsAndConditions = PageLanguage.app.termsAndConditions
 
     // swiftlint:enable force_unwrapping

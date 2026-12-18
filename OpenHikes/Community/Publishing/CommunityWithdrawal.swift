@@ -8,8 +8,8 @@
 //  ## Why this exists
 //
 //  Both published pages promise a hiker a way to have a hike they shared
-//  taken down: see the *Removal* paragraph of `docs/privacy/index.html` and
-//  of `docs/terms/index.html`. Each tells the hiker to tap the hike's
+//  taken down: see the *Removal* paragraph of the privacy policy and of the
+//  terms, on openhikes.app. Each tells the hiker to tap the hike's
 //  community button and choose *Ask for Removal*, which is the message this
 //  type composes, and offers email to the same address as an alternative.
 //  Deleting the hike on the device withdraws nothing already sent, which is

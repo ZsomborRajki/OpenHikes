@@ -42,7 +42,7 @@ struct CommunityWithdrawalTests {
 
     // MARK: - What the reviewer can act on
 
-    /// The point of the whole feature: `docs/privacy` and `docs/terms` ask for
+    /// The point of the whole feature: the privacy policy and the terms ask for
     /// "enough detail to identify it", and these two names are the only thing
     /// that is ever enough.
     @Test("a published hike's request names both records")

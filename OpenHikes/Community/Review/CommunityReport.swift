@@ -26,7 +26,7 @@
 //  for action within 24 hours, and what makes that possible is where the
 //  report lands rather than what shape it is in. A record in a database that
 //  is opened when somebody remembers to open it is not that; an inbox is. The
-//  same address already receives takedown requests — see `docs/privacy/`.
+//  same address already receives takedown requests — see the privacy policy.
 //
 //  The cost is stated plainly: this hands off to whatever mail app the device
 //  has, and the app cannot watch the message leave. So nothing here claims a
@@ -115,7 +115,7 @@ nonisolated enum CommunityReportReason: String, CaseIterable, Identifiable, Send
 /// ``CommunityReportSheet`` has to say — so what a reviewer receives can be
 /// asserted without a screen, which is what `CommunityReportTests` does.
 nonisolated struct CommunityReport: Equatable, Sendable {
-    /// Where reports go. The address `docs/privacy/` already publishes, on
+    /// Where reports go. The address the privacy policy already publishes, on
     /// purpose: a second one is a second inbox to watch, and the 24-hour
     /// commitment is only as good as the number of places it has to be kept.
     static let recipient = "zsombor.rajki@gmail.com"

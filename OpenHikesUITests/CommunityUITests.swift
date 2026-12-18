@@ -434,7 +434,7 @@ nonisolated final class CommunityUITests: XCTestCase {
     /// The state that used to be a dead end.
     ///
     /// A hike waiting for review was a disabled glyph with nothing to do,
-    /// while `docs/privacy` and `docs/terms` both promised the hiker could ask
+    /// while the privacy policy and the terms both promised the hiker could ask
     /// for it back. Continues from the share above rather than seeding a
     /// submitted hike, because the share is what puts one in that state — and
     /// this way the test asserts the transition and not a fixture.

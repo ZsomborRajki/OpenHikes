@@ -73,9 +73,6 @@ swift test --package-path OpenHikesData -Xswiftc -warnings-as-errors
 # The shell scripts, against stubbed xcrun, xcodebuild, swiftlint, periphery, osmium and pyosmium
 Scripts/run-script-tests.sh
 
-# The privacy policy and terms pages the app links, read out of docs/
-Scripts/check-legal-pages.sh
-
 # The watch app alone: the fast loop. The OpenHikes scheme already builds it,
 # because the app embeds it.
 xcodebuild build -project OpenHikes.xcodeproj -scheme OpenHikesWatch \
@@ -89,8 +86,8 @@ Scripts/run-ui-tests.sh --all --device "$udid" --derived-data DerivedData
 Scripts/sim-pool.sh release
 ```
 
-CI runs the lint, the unit tests on the same device, both packages, the
-script tests and the page check.
+CI runs the lint, the unit tests on the same device, both packages and the
+script tests.
 
 ### Before trusting a run
 
@@ -111,9 +108,9 @@ script tests and the page check.
 
 ### CI
 
-`.github/workflows/ci.yml` has eight jobs that can fail a run: `Published
-legal pages`, `Lint and shared package` (with the script tests, and both
-packages in Debug and Release), `App and widget tests` (with strict suite
+`.github/workflows/ci.yml` has seven jobs that can fail a run: `Lint and
+shared package` (with the script tests, and both packages in Debug and
+Release), `App and widget tests` (with strict suite
 preconditions, the string-catalog check and the coverage floor), `iOS Debug
 build`, `iOS Release build`, `Unsigned iOS archive`, `Thread sanitizer` and
 `Accessibility UI tests`.
@@ -128,7 +125,6 @@ build`, `iOS Release build`, `Unsigned iOS archive`, `Thread sanitizer` and
   everything unless every changed path is `*.md`, `LICENSE` or under `docs/`. It
   is a job-level `if:` rather than `paths-ignore:`, because a skipped job
   reports success and so would not block a check made required later.
-  `Published legal pages` always runs: it is the one job that reads `docs/`.
 - **The toolchain is pinned.** CI uses the `xcode-27` image with Xcode 27.2
   pinned by `DEVELOPER_DIR` at the top of `ci.yml`, and its Swift is 6.4. A
   local Xcode 27.x matches only while `xcrun swift --version` says 6.4 too.
@@ -1344,17 +1340,18 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     editing its catalog in every language by hand.
   - A new language joins `StringCatalogTests.translations`, `knownRegions` in
     the project (which `Scripts/check-archive.sh` reads), and
-    `MapPurchaseLinks.PageLanguage` with its pages under `docs/`.
+    `MapPurchaseLinks.PageLanguage`, whose pages go up on openhikes.app
+    before the build that links them.
   - **Portuguese is two localizations, each with its own pages.** What is
     named by language rather than by localization, OpenStreetMap's
     `name:pt` and the offline areas' region names, is read through
     `VectorTileLabels.mapLanguage(of:)`, never by the localization itself.
-  - **The privacy policy, the terms and the support page are published in
-    every language**, the translations under `docs/<language>/`. An edit to
-    an English page edits its eighteen copies in the same change, and the legal
-    pages move their `<time datetime>` together, which
-    `Scripts/check-legal-pages.sh` holds them to. No script holds the support
-    pages together.
+  - **The privacy policy, the terms and the support page are the OpenHikes
+    Web repository's**, served at openhikes.app in every language the app
+    speaks, one page for this app and the Android one. Its `AGENTS.md` has
+    their rules, and a test there holds each translation to its original. A
+    change here that changes what they say needs its pull request there.
+    `MapPurchaseLinks` is the only place this app names their addresses.
   - The hosted tests and the UI suites assert English copy, so they assume a
     simulator whose language is English, as CI's is.
 - **OpenHikes Pro is one monthly subscription.**
@@ -1368,9 +1365,9 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     nobody bills for their tiles, so the copy calls only the commercial
     maps billed per view; a downloaded country stays free, whichever map
     draws it. A change updates the paywall,
-    `OpenHikes.storekit`, `docs/terms/` and `docs/support/` in every
-    language, the home page in `docs/`, the README and App Store Connect
-    together.
+    `OpenHikes.storekit`, the terms and the support page in every language
+    and the About page (all three on openhikes.app), the README and App
+    Store Connect together.
   - Everything else is free, the community and the elevation squares
     included.
   - The paywall stays reachable from Settings' *OpenHikes Pro* row
@@ -1655,8 +1652,8 @@ is world-readable, because browsing needs no account.
   list.
 - **What is sent is stated, and the statements move together.**
   `CommunityShareDisclosureTests` holds the share footer to the payload. The
-  privacy manifest, `docs/privacy/` and `docs/terms/`, with their translated
-  copies, change whenever what is sent changes, what a reviewer may do
+  privacy manifest, and the privacy policy and the terms on openhikes.app,
+  with their translations, change whenever what is sent changes, what a reviewer may do
   changes, the removal, *Check Whether It's Still Live*, reset or *Finish
   Sending* flows change, what the Commons requests ask for or keep changes,
   or `CommunityPublisher.maximumPhotos` (36) changes. App Store Connect's own
@@ -1696,7 +1693,7 @@ stands between, and nothing lists links: the id is the gate.
 - **A link is never edited.** The same document hands out the same link once
   the server says its record is still there; a changed hike gets a new one,
   and *Stop Sharing Link* deletes them all, in batches one request takes.
-- **What a link sends is stated** in `docs/privacy/` and `docs/terms/`
+- **What a link sends is stated** in the privacy policy and the terms
   (*Sharing a hike by link*), in every language, and changes with
   `HikeLinkDocument`.
 - **No suite reaches the public database.**
@@ -2195,8 +2192,8 @@ Each fact lives in one file:
 | `README.md` | What the app is and needs, and how to build it and find your way around. No engineering rationale. |
 | `CONTRIBUTING.md` | A person's short path to a first change. It points here. |
 | `SECURITY.md` | Vulnerability reporting, and what the public database grants to whom (the argument stays in `CommunitySchema.swift`) |
-| `Screenshots/README.md` | The App Store screenshot set, its capture scripts, and the copies the home page shows |
-| `docs/` | The GitHub Pages site: a home page, and the privacy, terms and support pages linked from the App Store listing. It is not a documentation folder; new prose goes at the repository root. |
+| `Screenshots/README.md` | The App Store screenshot set, its capture scripts, and the copies the About page shows |
+| `docs/` | Only `404.html`, which GitHub Pages answers the old site's addresses with, and which sends each on to openhikes.app, because earlier builds and listings link them. The About page, the privacy policy, the terms and the support page are the OpenHikes Web repository's. It is not a documentation folder; new prose goes at the repository root. |
 
 - **Open work is a GitHub issue, never a checked-in list.**
 - **This file takes rules, not descriptions.** What a feature does, how it

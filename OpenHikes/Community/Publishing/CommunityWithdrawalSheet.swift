@@ -18,7 +18,7 @@
 //  Nothing here says the hike has been taken down, and nothing changes on the
 //  hike: the app cannot delete a public record, and a screen that said
 //  "Withdrawn" would be a lie told at the one moment a hiker most needs the
-//  truth. What it does is compose the message `docs/privacy` and `docs/terms`
+//  truth. What it does is compose the message the privacy policy and the terms
 //  already ask for, with the two record names a reviewer needs — the names
 //  that live only on the `Hike` row and go when it does.
 //

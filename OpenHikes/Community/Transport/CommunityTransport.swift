@@ -578,7 +578,7 @@ nonisolated protocol CommunityTransporting: Sendable {
 
     /// Unlists a published hike and deletes the submission behind it.
     ///
-    /// What a takedown request turns into. `docs/terms/` and `docs/privacy/`
+    /// What a takedown request turns into. The terms and the privacy policy
     /// both promise a hike can be removed on request, and
     /// ``CommunityWithdrawal`` composes the mail that asks for it, carrying
     /// both record names precisely because deleting needs them.

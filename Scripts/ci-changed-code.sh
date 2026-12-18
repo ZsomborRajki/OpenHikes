@@ -10,11 +10,12 @@
 # code pull request whose every check is green without having run.
 #
 # So the list is an allow-list, and it fails towards running CI. `*.md`,
-# `LICENSE` and `docs/` (the published Pages site, which no target compiles)
-# are documentation; a path nobody thought about is code until someone says
-# otherwise, and one code file among a hundred prose ones puts the whole run
-# back. No list at all is code too: an answer with no files in it is a fetch
-# that went wrong, not a pull request that changed nothing.
+# `LICENSE` and `docs/` (the page GitHub Pages answers the old site's
+# addresses with, which no target compiles) are documentation; a path nobody
+# thought about is code until someone says otherwise, and one code file among
+# a hundred prose ones puts the whole run back. No list at all is code too: an
+# answer with no files in it is a fetch that went wrong, not a pull request
+# that changed nothing.
 #
 # Each path read as code is named on standard error, so the log says which
 # file put the run back. With `GITHUB_STEP_SUMMARY` set, a docs-only answer

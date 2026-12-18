@@ -756,11 +756,12 @@ is `simctl launch` refusing with `FBSOpenApplicationServiceErrorDomain` code 4
 for an app that was launching a minute earlier, and it survives a reboot,
 because the app is genuinely gone.
 
-## The home page
+## The About page
 
-The site's home page, `docs/index.html`, shows five iPhone frames and watch
-frames 03 and 04, as WebP copies in `docs/images/` under the frames' own
-names. The phone's five are, in the page's order, `04-following-the-trail`,
+The app's page at `https://openhikes.app/about/`, which is
+`static/about/index.html` in the OpenHikes Web repository, shows five iPhone
+frames and watch frames 03 and 04, as WebP copies in its
+`static/about/images/` under the frames' own names. The phone's five are, in the page's order, `04-following-the-trail`,
 `02-recording-a-hike`, `06-draw-your-own-trail`, `03-nearby-trails` and
 `05-choose-your-map`.
 
@@ -776,17 +777,19 @@ frame shows the other maps' previews, credited in its own bottom row, so the
 page's footer names the first and says the second are credited there.
 
 After a reshoot, remake the copies from the new sets with `cwebp`, from
-Homebrew's `webp`:
+Homebrew's `webp`, into a checkout of OpenHikes Web, and change them there in
+one pull request:
 
 ```sh
+web=../OpenHikesWeb/static/about/images
 phone=Screenshots/Output/iphone_18_pro_max_en_ie_YYYY_MM_DD
 for frame in 02-recording-a-hike 03-nearby-trails 04-following-the-trail \
   05-choose-your-map 06-draw-your-own-trail; do
-  cwebp -q 82 -m 6 -sharp_yuv -resize 600 0 "$phone/$frame.png" -o "docs/images/$frame.webp"
+  cwebp -q 82 -m 6 -sharp_yuv -resize 600 0 "$phone/$frame.png" -o "$web/$frame.webp"
 done
 watch=Screenshots/Output/apple_watch_ultra_4_49mm_en_ie_YYYY_MM_DD
 for frame in 03-how-much-is-left 04-recording-from-the-wrist; do
-  cwebp -q 85 -m 6 -sharp_yuv "$watch/$frame.png" -o "docs/images/watch-$frame.webp"
+  cwebp -q 85 -m 6 -sharp_yuv "$watch/$frame.png" -o "$web/watch-$frame.webp"
 done
 ```
 

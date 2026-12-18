@@ -120,7 +120,7 @@ struct TileProviderTests {
     /// The copy that depends on which sources these are.
     ///
     /// The paywall header, the Thunderforest feature row, the Subscriptions
-    /// section of `docs/terms/index.html`, the subscription's description in
+    /// section of the terms, the subscription's description in
     /// `OpenHikes.storekit` and the same paragraph in the README all say a
     /// route can be downloaded on Stadia's styles and not on Thunderforest's.
     /// They used to say Pro "saves them to your phone", which sold the wrong

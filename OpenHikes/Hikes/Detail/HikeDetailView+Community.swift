@@ -19,8 +19,8 @@
 //  so it opened a form that would send a *second* copy is the duplicate that
 //  state exists to prevent.
 //
-//  What it *can* do is ask for the submission back. `docs/privacy` and
-//  `docs/terms` both promise a hiker can have a shared hike taken down by
+//  What it *can* do is ask for the submission back. The privacy policy and
+//  the terms both promise a hiker can have a shared hike taken down by
 //  email, and both say in the same breath that deleting it from the device
 //  does not withdraw it — and the two record names such a request needs live
 //  only on the `Hike` row, so a deletion is what destroys them. See

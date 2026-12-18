@@ -53,7 +53,7 @@ nonisolated extension CloudKitCommunityTransport {
     /// reviewer facing more than this has a backlog that a second screenful
     /// would not help with. The oldest fifty are always the ones shown —
     /// which is the right fifty, since the sort is oldest-first and the
-    /// 24-hour commitment in `docs/privacy/` is about the front of the queue
+    /// 24-hour commitment in the privacy policy is about the front of the queue
     /// rather than the back.
     ///
     /// Fifty entries a reviewer can act on, not fifty notices. See
