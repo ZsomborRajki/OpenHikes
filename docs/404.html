@@ -5,12 +5,18 @@
 <!--
   Every page this folder published has moved to openhikes.app, which the
   OpenHikes Web repository serves. GitHub Pages still publishes this folder
-  at zsomborrajki.github.io/OpenHikes/, and answers every address under it
-  with this page, because nothing else is here. It sends each one on: the
-  privacy policy, the terms and the support page to the same page in the same
-  language, and the home page or anything else to the app's page. Earlier
-  builds and App Store listings link these addresses. *Documentation* in
-  AGENTS.md says why the folder stays.
+  at zsomborrajki.github.io/OpenHikes/, because earlier builds and App Store
+  listings link it; *Documentation* in AGENTS.md says until when.
+
+  Each address the site published keeps a page of its own that forwards to
+  the same page there, in the same language, the home page (index.html) to
+  the app's page: by script, keeping the anchor, and without one by a
+  refresh, with a link in the page's own language to follow. They were
+  written once from the live pages' titles, and change only if a page moves
+  again. Pages answers every other address with this one, which reads the
+  path as Pages does, its escapes decoded and its slashes collapsed, so an
+  alias the old site served (`%64e/privacy/`, `de/privacy//`) lands on its
+  page, and anything else on the app's page.
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -19,7 +25,13 @@
   (function () {
     var languages = ['cs', 'de', 'el', 'es', 'fr', 'hr', 'hu', 'it', 'ja', 'nl', 'pl',
       'pt-BR', 'pt-PT', 'ro', 'ru', 'sv', 'tr', 'uk'];
-    var path = location.pathname.replace(/^\/OpenHikes(?=\/|$)/, '');
+    var path = location.pathname;
+    try {
+      path = decodeURIComponent(path);
+    } catch (malformed) {
+      // An escape that decodes to nothing is no page's name.
+    }
+    path = path.replace(/\/{2,}/g, '/').replace(/^\/OpenHikes(?=\/|$)/, '');
     var page = /^\/(?:([A-Za-z]{2}(?:-[A-Za-z]{2})?)\/)?(privacy|terms|support)(?:\/(?:index\.html)?)?$/.exec(path);
     var target = 'https://openhikes.app/about/';
     if (page) {

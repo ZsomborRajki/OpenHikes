@@ -2193,7 +2193,7 @@ Each fact lives in one file:
 | `CONTRIBUTING.md` | A person's short path to a first change. It points here. |
 | `SECURITY.md` | Vulnerability reporting, and what the public database grants to whom (the argument stays in `CommunitySchema.swift`) |
 | `Screenshots/README.md` | The App Store screenshot set, its capture scripts, and the copies the About page shows |
-| `docs/` | Only `404.html`, which GitHub Pages answers the old site's addresses with, and which sends each on to openhikes.app, because earlier builds and listings link them. The About page, the privacy policy, the terms and the support page are the OpenHikes Web repository's. It is not a documentation folder; new prose goes at the repository root. |
+| `docs/` | Pages that forward every address the old GitHub Pages site published to the same page on openhikes.app, because earlier builds and listings link them; `docs/404.html` says how. The About page, the privacy policy, the terms and the support page are the OpenHikes Web repository's. It is not a documentation folder; new prose goes at the repository root. |
 
 - **Open work is a GitHub issue, never a checked-in list.**
 - **This file takes rules, not descriptions.** What a feature does, how it

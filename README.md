@@ -103,7 +103,7 @@ The tests, the optional tools and what CI runs are under *Build and test* in [`A
 | `OpenHikesUITests/` | UI automation |
 | `Scripts/` | Lint, the test runners, the simulated hike, the screenshot capture, the build of the community's OpenStreetMap routes and the gates CI runs |
 | `Screenshots/` | The App Store screenshot set |
-| `docs/` | One page that sends the old GitHub Pages addresses on to [openhikes.app](https://openhikes.app/about/), where the app's page, privacy policy, terms and support page live, published from the [OpenHikes Web](https://github.com/ZsomborRajki/OpenHikesWeb) repository |
+| `docs/` | Pages that forward the old GitHub Pages addresses to [openhikes.app](https://openhikes.app/about/), where the app's page, privacy policy, terms and support page live, published from the [OpenHikes Web](https://github.com/ZsomborRajki/OpenHikesWeb) repository |
 
 ## License
 
