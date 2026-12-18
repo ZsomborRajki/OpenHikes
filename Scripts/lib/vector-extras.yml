@@ -84,6 +84,9 @@ definitions:
   - &name_sv
     key: 'name:sv'
     tag_value: 'name:sv'
+  - &name_ja
+    key: 'name:ja'
+    tag_value: 'name:ja'
   # An area's size, in the square pixels of the whole world drawn as one
   # 256-pixel tile: times 4 to the power of a zoom, its size at that zoom,
   # which Carto calls `way_pixels`. Web Mercator's, as Carto's is. Measured
@@ -389,6 +392,9 @@ layers:
     - key: 'name:sv'
       tag_value: 'name:sv'
       min_zoom: *edge_name_zoom
+    - key: 'name:ja'
+      tag_value: 'name:ja'
+      min_zoom: *edge_name_zoom
 
 # What the basemap drops of an area Carto fills with symbols by it: a wood's
 # leaves, a wetland's kind, a beach's surface, a cemetery's religion. The
@@ -518,6 +524,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
 
 # Each point keeps the id Planetiler gives it, the OpenStreetMap element's
 # times ten plus 1 for a node, 2 for a way and 3 for a relation, by which the
@@ -568,6 +575,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
 
   # The names of areas — forests, parks, nature reserves, national parks,
   # islands, meadows, schools — at a point inside each, with its size, which
@@ -635,6 +643,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: *named_area_zoom
@@ -707,6 +716,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: *named_area_zoom
@@ -881,6 +891,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: *named_area_zoom
@@ -1035,6 +1046,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
 
   - source: osm
     geometry: point
@@ -1083,6 +1095,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: 15
@@ -1116,6 +1129,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: 15
@@ -1164,6 +1178,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: 15
@@ -1212,6 +1227,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
 
   # The stops Carto draws from zoom 12: a railway station, from 13 a halt and
   # from 14 a tram stop. The basemap keeps a station from zoom 15 and without
@@ -1246,6 +1262,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: 12
@@ -1306,6 +1323,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: 13
@@ -1348,6 +1366,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: 13
@@ -1385,6 +1404,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: polygon_point_on_surface
     min_zoom: 15
@@ -1437,6 +1457,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: point
     min_zoom: 14
@@ -1464,6 +1485,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
 
   # A pass marked on a road or a path rather than as a saddle, and a ford,
   # neither of which the basemap has a kind for.
@@ -1498,6 +1520,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
   - source: osm
     geometry: point
     min_zoom: 15
@@ -1905,6 +1928,7 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja
 
 # Cliffs, which Carto draws from zoom 13, and embankments, from 15: a line
 # with teeth down the side that falls away, which is the right of the way's
@@ -2072,3 +2096,4 @@ layers:
     - *name_hu
     - *name_cs
     - *name_sv
+    - *name_ja

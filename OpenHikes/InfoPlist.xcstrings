@@ -64,6 +64,12 @@
             "value" : "File GPX"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPXファイル"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -176,6 +182,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes usa la fotocamera per permetterti di fotografare un’escursione mentre sei in cammino. Le foto restano con quell’escursione, nel punto del sentiero che avevi selezionato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesはカメラを使用して、ハイキング中に写真を撮影できるようにします。写真はそのハイキングと一緒に保存され、選択していたトレイル上の地点にピンで留められます。"
           }
         },
         "nl" : {
@@ -292,6 +304,12 @@
             "value" : "OpenHikes si collega a Salute per salvare le escursioni terminate come allenamenti, con la loro distanza e il loro percorso, quando attivi «Salva escursioni in Salute». OpenHikes non legge nulla da Salute sul tuo iPhone."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“ハイキングをヘルスケアに保存”をオンにすると、OpenHikesはヘルスケアに接続して、終えたハイキングを距離とルートを含むワークアウトとして保存します。OpenHikesがiPhoneのヘルスケアから読み取るものはありません。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -404,6 +422,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes salva le escursioni terminate in Salute come allenamenti di escursionismo, con la loro distanza e il loro percorso, quando attivi «Salva escursioni in Salute». OpenHikes non legge nulla da Salute sul tuo iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“ハイキングをヘルスケアに保存”をオンにすると、OpenHikesは終えたハイキングを距離とルート付きのハイキングワークアウトとしてヘルスケアに保存します。OpenHikesがiPhoneのヘルスケアから読み取るものはありません。"
           }
         },
         "nl" : {
@@ -520,6 +544,12 @@
             "value" : "OpenHikes usa l’accesso «Sempre» alla posizione, solo se attivi «Monitoraggio del sentiero in background» nelle impostazioni dell’app, perché il widget della schermata Home e l’Attività in tempo reale continuino a mostrare i tuoi progressi lungo il sentiero quando l’app non è aperta."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesは、“設定”で“バックグラウンドでのトレイル追跡”をオンにした場合にのみ位置情報を“常に”使用し、アプリを開いていない間もホーム画面のウィジェットとライブアクティビティにトレイル上の進行状況を表示し続けます。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -632,6 +662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes usa la tua posizione per mostrarti dove ti trovi sulla mappa, per registrare le escursioni che scegli di avviare e, con gli avvisi agli incroci attivati, per indicarti da che parte andare a ogni incrocio del sentiero che segui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesは位置情報を使用して、マップ上に現在地を表示し、開始したハイキングを記録します。また、分岐点の案内がオンの場合は、たどっているトレイルの各分岐点で進む方向を伝えます。"
           }
         },
         "nl" : {
@@ -748,6 +784,12 @@
             "value" : "OpenHikes usa i sensori di movimento per migliorare l’altitudine registrata, ricostruire il sentiero percorso quando il segnale GPS si interrompe e mettere in pausa una registrazione quando ti fermi."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesはモーションセンサーを使用して、記録される標高の精度を高め、GPSが途切れた間に歩いたトレイルを推定し、立ち止まったときに記録を一時停止します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -860,6 +902,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Attiva «Salva anche in Foto» per conservare una copia di ogni foto dell’escursione nella tua libreria foto, con la data e il luogo in cui è stata scattata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“写真ライブラリにも保存”をオンにすると、ハイキングの各写真のコピーが、撮影日時と撮影場所の情報付きで写真ライブラリに保存されます。"
           }
         },
         "nl" : {
@@ -976,6 +1024,12 @@
             "value" : "OpenHikes cerca nella tua libreria foto le immagini scattate durante un’escursione, per collocare ciascuna nel punto del sentiero in cui ti trovavi. Legge solo le foto scattate durante quell’escursione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesは、ハイキング中に撮影した写真を写真ライブラリから探し、それぞれを撮影時に立っていたトレイル上の地点にピンで留めます。読み取るのはそのハイキング中に撮影された写真だけです。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1088,6 +1142,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes ha bisogno della tua posizione esatta per registrare il sentiero che percorri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "歩いたトレイルを記録するには、OpenHikesに正確な位置情報が必要です。"
           }
         },
         "nl" : {

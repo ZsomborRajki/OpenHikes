@@ -85,6 +85,12 @@
             "value" : "OpenHikes legge la tua frequenza cardiaca da Salute mentre registri un’escursione, così l’orologio può mostrarla mentre cammini. Nient’altro viene letto da Salute."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesは、ハイキングを記録している間、Apple Watchに表示するためにヘルスケアから心拍数を読み取ります。ヘルスケアからそれ以外のものは読み取りません。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -197,6 +203,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes avvia un allenamento di escursionismo in Salute mentre registri sull’orologio: è questo che mantiene attiva la registrazione a schermo spento. L’allenamento in sé non viene salvato – è il tuo iPhone a salvare l’escursione terminata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watchで記録している間、OpenHikesはヘルスケアでハイキングワークアウトを開始します。これにより、画面がオフでも記録が続きます。ワークアウト自体は保存されず、終えたハイキングはiPhoneが保存します。"
           }
         },
         "nl" : {
@@ -313,6 +325,12 @@
             "value" : "OpenHikes usa la tua posizione per mostrarti dove ti trovi sul sentiero che stai seguendo e per registrare la tua escursione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesは位置情報を使用して、たどっているトレイル上の現在地を表示し、ハイキングを記録します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -425,6 +443,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes usa i sensori di movimento per migliorare l’altitudine registrata durante l’escursione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesはモーションセンサーを使用して、ハイキングで記録される標高の精度を高めます。"
           }
         },
         "nl" : {
