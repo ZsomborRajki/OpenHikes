@@ -191,6 +191,7 @@ struct SheetQueryIsolationTests {
             community: CommunityBrowser(transport: nil, blockList: .scratch()),
             review: CommunityReviewQueue(transport: nil),
             settings: StoredSettings(defaults: defaults),
+            history: ShownHistory(),
             selectedHike: nil,
             onOpen: { _ in /* unused */ },
             onSelectResult: { _ in /* unused */ },

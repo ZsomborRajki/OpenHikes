@@ -24,6 +24,8 @@ extension AccessibilityLabelUITests {
             ]
         )
         awaitHikeRow(titled: UITestFixture.importedHikeTitle, in: app)
+        // *Totals* stands in the order's place while *History* is on.
+        showLibraryHistory(in: app)
         let totals = element("library-totals-button", in: app)
         XCTAssertTrue(totals.waitForExistence(timeout: UITestTimeout.existence))
         totals.tap()

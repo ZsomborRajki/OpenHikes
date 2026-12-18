@@ -173,6 +173,9 @@ nonisolated struct LibraryOuting: Equatable, Sendable {
     /// what it is called, and its time is its own ``movingSeconds`` rather
     /// than any clock the trail carries.
     let isWalk: Bool
+    /// Which walk, for a list that opens it (``LibraryHistory``); `nil` for
+    /// a clocked hike, and for a walk the sweep did not read from a row.
+    var walkID: UUID?
 }
 
 /// A hike that was walked, with the figures its records are chosen by.
@@ -251,6 +254,13 @@ nonisolated struct LibraryWalkFacts: Equatable, Sendable {
     /// from since, one whose trail the sweep does not sum, one that covered
     /// nothing, and a recording's own walk, which is never weighed.
     var footprint: LibraryFootprint?
+    /// The row's own id (``HikeWalk/id``), which an outing of this walk is
+    /// named by; `nil` for facts that were not read from a row.
+    var walkID: UUID?
+    /// How much of its trail the walk covered, from 0 to 1, by the trail's
+    /// length at the time (``HikeWalk/coveredFraction``). Read by the
+    /// history's rows and by no figure.
+    var coveredFraction = 0.0
 }
 
 nonisolated struct LibraryTotals: Equatable, Sendable {
@@ -505,7 +515,8 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
                 // Reached or not, whatever share of its hours a clock took.
                 highestMeters: walk.trailHasChanged ? nil : walk.highestMeters,
                 movingSeconds: walk.activeSeconds * share,
-                isWalk: true
+                isWalk: true,
+                walkID: walk.walkID
             )
         }
         return clocked + followed
@@ -719,7 +730,9 @@ nonisolated enum LibraryTotalsSweep {
                 highestMeters: highest,
                 isRecordingsOwn: isRecordingsOwn,
                 trailHasChanged: trailHasChanged,
-                footprint: footprint
+                footprint: footprint,
+                walkID: walk.id,
+                coveredFraction: walk.coveredFraction
             )
         }
     }

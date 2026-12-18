@@ -10,14 +10,6 @@ import OpenHikesShared
 import SwiftUI
 
 struct WalkRow: View {
-    private static let ringWidth: CGFloat = 4
-    /// The unwalked part of the coverage ring.
-    ///
-    /// It is the half of the ring that says what the walked part is a
-    /// fraction *of*, so a track that disappears into the sheet leaves an arc
-    /// with nothing to read it against — see ``Color/contentSurface``.
-    private static let ringTrackOpacity = 0.3
-
     let walk: HikeWalk
     let tint: Color
 
@@ -32,23 +24,7 @@ struct WalkRow: View {
             spokenSubtitle: spokenSubtitle,
             identifier: "walk-row"
         ) {
-            ring
-        }
-    }
-
-    /// The coverage as a ring, so a row reads at a glance as half, most, or
-    /// all of the trail.
-    private var ring: some View {
-        ZStack {
-            Circle()
-                .stroke(tint.opacity(Self.ringTrackOpacity), lineWidth: Self.ringWidth)
-            Circle()
-                .trim(from: 0, to: walk.coveredFraction)
-                .stroke(tint, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Text("\(percent)")
-                .font(.caption2.weight(.semibold))
-                .monospacedDigit()
+            TrailCoverageRing(coverage: TrailCoverage(fraction: walk.coveredFraction, tint: tint))
         }
     }
 
