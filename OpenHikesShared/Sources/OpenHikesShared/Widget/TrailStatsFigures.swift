@@ -87,6 +87,21 @@ public extension SharedTrailSnapshot {
         return updatedAt.addingTimeInterval(seconds)
     }
 
+    /// The walk's time left, as a widget drawn at `now` may still state it.
+    ///
+    /// The estimate is written with the payload and nothing counts it down:
+    /// a timeline draws the same payload again hours after the app wrote
+    /// it. It is as good as the ``arrival`` it gives. Once that time has
+    /// come, a walk under way gives the estimate up, and what is left to
+    /// say is the distance, which claims nothing about the clock. A paused
+    /// walk's estimate stands still with the walk: it has no arrival to
+    /// pass, and is kept.
+    func secondsLeft(asOf now: Date) -> TimeInterval? {
+        guard let seconds = walk?.secondsLeft else { return nil }
+        if let arrival, arrival <= now { return nil }
+        return seconds
+    }
+
     /// The Trail Stats widget's grid, most useful first, leaving out what
     /// its heading already says.
     ///
@@ -219,6 +234,19 @@ public struct TrailStatsProfile: Sendable, Equatable {
             return levels[share < Self.midway ? lower : upper]
         }
         return levels[lower] + (levels[upper] - levels[lower]) * share
+    }
+
+    /// The highest the line stands anywhere from one place along the route
+    /// to another: at either of them, or at a height between the two. The
+    /// line is straight from one height to the next, so nowhere else.
+    public func highestLevel(over span: ClosedRange<Double>) -> Double {
+        guard let last = levels.indices.last else { return 0 }
+        let from = span.lowerBound.clamped(to: 0...1)
+        let upTo = span.upperBound.clamped(to: 0...1)
+        let first = Int((from * Double(last)).rounded(.up))
+        let final = Int((upTo * Double(last)).rounded(.down))
+        let between = first <= final ? levels[first...final].max() : nil
+        return max(level(at: from), level(at: upTo), between ?? 0)
     }
 
     private static let midway = 0.5

@@ -3,9 +3,10 @@
 //  OpenWidgetTests
 //
 //  The Trail widget's foot: the elevation ribbon on its bottom edge, which
-//  part of it is behind the hiker, and how the map is darkened behind what
-//  stands there. The ribbon is drawn in a canvas, so what is held here is
-//  the arithmetic the canvas is given.
+//  part of it is behind the hiker, where the bottom line stands over it, and
+//  how the map is darkened behind what stands there. The ribbon is drawn in
+//  a canvas, so what is held here is the arithmetic the canvas is given. How
+//  tall it stands is `TrailWidgetRibbonHeightTests`'.
 //
 
 import CoreGraphics
@@ -93,29 +94,62 @@ struct TrailWidgetRibbonTests {
         #expect(first.x == Self.size.width - last.x)
     }
 
-    // MARK: Its height
+    // MARK: Its foot
 
-    /// A rendered map frames its trail with a margin, and a trail that fills
-    /// the map's height has that margin and no more under it. The heights
-    /// are the smallest each family is drawn at.
-    @Test("the ribbon is no taller than the room a rendered map leaves under its trail")
-    func ribbonStandsUnderTheTrail() {
-        let smallest: [WidgetFamily: Double] = [.systemSmall: 141, .systemMedium: 141, .systemLarge: 305.5]
-        for family in TrailWidget.systemFamilies {
-            let layout = TrailWidgetLayout(family: family)
-            let height = smallest[family] ?? 0
-            #expect(height > 0, "\(family)")
-            #expect(layout.ribbonHeight <= UnitMercatorRect.framedMarginShare * height, "\(family)")
-        }
+    private static func foot(
+        ribbon: Double?,
+        words: Bool,
+        margin: Double,
+        padding: Double = 12
+    ) -> TrailWidgetContent.Foot {
+        TrailWidgetContent.Foot(ribbonHeight: ribbon, hasWords: words, padding: padding, margin: margin)
     }
 
-    /// The ribbon is drawn through the widget's padding to its edge. One
-    /// shorter than the padding would stop short of what stands above it.
-    @Test("the ribbon reaches up through the padding it is drawn through")
-    func ribbonFillsThePadding() {
+    /// The words are 20 tall and stand 4 off what is under them.
+    @Test("the bottom line stands on a ribbon on the widget's edge, whatever margin the system gives the content")
+    func wordsStandOnTheRibbon() {
+        // A Home Screen widget's margin, none at all, and one taller than
+        // the ribbon and its gap.
+        for margin in [16.0, 0, 20] {
+            let foot = Self.foot(ribbon: 16, words: true, margin: margin)
+            #expect(margin + foot.bottomPadding == 20, "\(margin)")
+            #expect(foot.height == 40, "\(margin)")
+        }
+        let large = Self.foot(ribbon: 30, words: true, margin: 16, padding: 14)
+        #expect(large.bottomPadding == 18)
+        #expect(large.height == 54)
+    }
+
+    @Test("a margin taller than the ribbon holds the bottom line up, and the foot is counted from there")
+    func marginHoldsTheWordsUp() {
+        let foot = Self.foot(ribbon: 16, words: true, margin: 26)
+        #expect(foot.bottomPadding == 0)
+        #expect(foot.height == 46)
+    }
+
+    @Test("a ribbon alone is the foot, and the content keeps its padding")
+    func ribbonAlone() {
+        let foot = Self.foot(ribbon: 16, words: false, margin: 16)
+        #expect(foot.bottomPadding == 12)
+        #expect(foot.height == 16)
+    }
+
+    @Test("with no ribbon on the edge the content stands on its padding, as it did")
+    func noRibbonOnTheEdge() {
+        let bare = Self.foot(ribbon: nil, words: false, margin: 16)
+        #expect(bare.bottomPadding == 12)
+        #expect(bare.height == 0)
+
+        let words = Self.foot(ribbon: nil, words: true, margin: 16)
+        #expect(words.bottomPadding == 12)
+        #expect(words.height == 52)
+    }
+
+    @Test("the large widget's ribbon is the taller, and each family's least is under its full height")
+    func ribbonHeights() {
         for family in TrailWidget.systemFamilies {
             let layout = TrailWidgetLayout(family: family)
-            #expect(layout.ribbonHeight >= layout.padding, "\(family)")
+            #expect(layout.leastRibbonHeight < layout.ribbonHeight, "\(family)")
         }
         #expect(
             TrailWidgetLayout(family: .systemLarge).ribbonHeight

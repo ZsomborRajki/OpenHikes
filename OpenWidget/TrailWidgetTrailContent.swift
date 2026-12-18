@@ -29,10 +29,20 @@ import WidgetKit
 /// which on a 155 pt square is most of the widget.
 ///
 /// **The bottom edge is the trail's own shape** (`TrailWidgetRibbon`), where
-/// the bar was, and a line of words stands on it only while somebody is on
+/// the bar was, and a line of words stands over it only while somebody is on
 /// the trail (`TrailWidgetFooter`). The map says the same things in its own
 /// way: the line's two ends are marked, and the way behind the hiker is drawn
 /// at the line's width and the way ahead thinner.
+///
+/// **The ribbon is drawn with the map, in the widget's background.** The
+/// system holds a widget's content in from its edges by a margin of its own
+/// (`widgetContentMargins`), on top of this widget's padding, and only the
+/// background reaches the edge. Drawn there, the ribbon is also measured in
+/// the map's own points, against the line the map draws
+/// (`TrailWidgetRibbon.height(under:within:width:)`). Where the system takes
+/// the background away, in StandBy and on a tinted Home Screen, there is no
+/// edge and no map, and the ribbon is drawn in the content, where the bar
+/// was.
 struct TrailWidgetContent: View {
     let snapshot: SharedTrailSnapshot
     let basemaps: TrailBasemapSet?
@@ -40,6 +50,10 @@ struct TrailWidgetContent: View {
     let family: WidgetFamily
     /// The entry's date, which an arrival has to be after to be drawn.
     let now: Date
+
+    @Environment(\.widgetContentMargins) private var margins
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.colorScheme) private var colorScheme
 
     /// Text treatment for the light-on-map case, the companion to ``Scrim``:
     /// the scrim darkens the map, this keeps the glyphs legible on top of it.
@@ -76,14 +90,55 @@ struct TrailWidgetContent: View {
     private var footer: TrailWidgetFooter? { TrailWidgetFooter(trail: snapshot, now: now) }
     private var profile: TrailStatsProfile? { snapshot.statsProfile }
 
-    /// How far up from the widget's bottom edge its foot reaches: the
-    /// ribbon, which stands on the edge, and the bottom line while there is
-    /// one, which stands on the ribbon or on the widget's padding, whichever
-    /// is the taller.
-    private var footHeight: Double {
-        let ribbon = profile == nil ? 0 : layout.ribbonHeight
-        guard footer != nil else { return ribbon }
-        return max(ribbon, layout.padding) + TrailWidgetLayout.footerSpacing + TrailWidgetLayout.footerHeight
+    /// Whether the ribbon is drawn with the map, on the widget's edge.
+    private var ribbonIsOnTheEdge: Bool { profile != nil && showsBackground }
+
+    /// Where the widget's foot stands, for the margins the system gives it.
+    private var foot: Foot {
+        Foot(
+            ribbonHeight: ribbonIsOnTheEdge ? layout.ribbonHeight : nil,
+            hasWords: footer != nil,
+            padding: layout.padding,
+            margin: margins.bottom
+        )
+    }
+
+    /// Where a widget's foot stands: how far in from the bottom of the room
+    /// the system leaves its content the content stops, and how far up from
+    /// the widget's own bottom edge what is drawn there reaches.
+    struct Foot: Equatable {
+        /// The widget's own padding under its content.
+        let bottomPadding: Double
+        /// How far up from the widget's bottom edge the foot reaches, or
+        /// nothing where it holds no more than the hairline.
+        let height: Double
+
+        /// - Parameters:
+        ///   - ribbonHeight: how tall a ribbon on the widget's bottom edge
+        ///     may stand, or `nil` with none there.
+        ///   - margin: the system's margin under the widget's content.
+        init(ribbonHeight: Double?, hasWords: Bool, padding: Double, margin: Double) {
+            let spacing = TrailWidgetLayout.footerSpacing, words = TrailWidgetLayout.footerHeight
+            switch (ribbonHeight, hasWords) {
+            case (nil, false):
+                bottomPadding = padding
+                height = 0
+            case (nil, true):
+                // The content stands on the widget's padding, as it did, and
+                // holds whatever is drawn under the words.
+                bottomPadding = padding
+                height = margin + padding + spacing + words
+            case let (ribbon?, false):
+                bottomPadding = padding
+                height = ribbon
+            case let (ribbon?, true):
+                // The words stand on the ribbon, and no lower than the
+                // system's margin lets them.
+                let base = max(ribbon + spacing, margin)
+                bottomPadding = base - margin
+                height = base + words
+            }
+        }
     }
 
     /// Whether a rendered map is actually behind the text, which is what
@@ -107,8 +162,8 @@ struct TrailWidgetContent: View {
     /// because the length that line falls back to when there is no live fix
     /// is a chip now: the fallback would make the commonest state of a placed
     /// widget say its one number twice.
-    private var accessibilityValue: String {
-        TrailWidgetSpeech.value(
+    private var accessibilityValue: WidgetSpokenValue {
+        TrailWidgetSpeech.spoken(
             status: snapshot.progressStatusText,
             metrics: snapshot.metricsAccessibilityText(limit: layout.metricLimit),
             weather: weather,
@@ -124,6 +179,7 @@ struct TrailWidgetContent: View {
         foreground
             .trailWidgetCanvas(
                 padding: layout.padding,
+                bottomPadding: foot.bottomPadding,
                 label: snapshot.title,
                 value: accessibilityValue
             ) {
@@ -144,21 +200,18 @@ struct TrailWidgetContent: View {
 
             if let footer {
                 TrailWidgetFooterLine(footer: footer, onMap: hasMap)
-                    .padding(.bottom, TrailWidgetLayout.footerSpacing)
+                    // Off what is drawn under it here. A ribbon on the
+                    // widget's edge is under the content's own bottom edge.
+                    .padding(.bottom, ribbonIsOnTheEdge ? 0 : TrailWidgetLayout.footerSpacing)
             }
             if let profile {
-                TrailWidgetRibbon(
-                    profile: profile,
-                    wayBehind: snapshot.wayBehind,
-                    tint: tint,
-                    onMap: hasMap,
-                    sideInset: layout.padding
-                )
-                .frame(height: layout.ribbonHeight)
-                // Through the widget's padding, to its bottom edge and its
-                // two sides: the room a rendered map leaves under its trail.
-                .padding(.horizontal, -layout.padding)
-                .padding(.bottom, -layout.padding)
+                // On the widget's edge the ribbon is drawn with the map
+                // (`backdrop`). With no background there is no edge to stand
+                // it on, and no line under it to stay clear of.
+                if !showsBackground {
+                    ribbon(profile, sideInset: 0)
+                        .frame(height: layout.ribbonHeight)
+                }
             } else if let fraction = snapshot.progressFraction {
                 // A route with no heights has no shape to draw its progress
                 // on, and keeps the hairline: coverage while a walk is under
@@ -169,9 +222,18 @@ struct TrailWidgetContent: View {
         .shadow(color: .black.opacity(hasMap ? MapTextStyle.shadowOpacity : 0), radius: 2, y: 1)
     }
 
-    /// What the widget's canvas holds under ``foreground``: the map with the
-    /// trail on it, and the scrim over a rendered one.
-    @ViewBuilder var backdrop: some View {
+    private func ribbon(_ profile: TrailStatsProfile, sideInset: Double) -> TrailWidgetRibbon {
+        TrailWidgetRibbon(
+            profile: profile,
+            wayBehind: snapshot.wayBehind,
+            tint: tint,
+            onMap: hasMap,
+            sideInset: sideInset
+        )
+    }
+
+    /// The map, with the trail on it.
+    var map: TrailMapView {
         TrailMapView(
             polyline: snapshot.polyline,
             basemaps: basemaps,
@@ -183,22 +245,64 @@ struct TrailWidgetContent: View {
             wayBehind: snapshot.wayBehind,
             imageData: TrailWidgetBasemapImages.data(named:)
         )
+    }
+
+    /// The ribbon on the bottom edge of a widget of `size`, and how tall it
+    /// stands there: under the line ``map`` draws at that size.
+    ///
+    /// - Parameter sideInset: where the widget's content begins, in from
+    ///   its two sides, which is where the route does.
+    func edgeRibbon(
+        _ profile: TrailStatsProfile,
+        in size: CGSize,
+        sideInset: Double,
+        appearance: TrailBasemapAppearance
+    ) -> (ribbon: TrailWidgetRibbon, height: Double) {
+        let ribbon = ribbon(profile, sideInset: sideInset)
+        return (ribbon, ribbon.height(
+            under: map.lineRoom(in: size, appearance: appearance),
+            within: layout.leastRibbonHeight...layout.ribbonHeight,
+            width: size.width
+        ))
+    }
+
+    /// What the widget's canvas holds under ``foreground``: the map with the
+    /// trail on it, the scrim over a rendered one, and the ribbon on its
+    /// bottom edge.
+    @ViewBuilder var backdrop: some View {
+        map
         // A rendered map frames the trail with room of its own. The line
         // drawn alone is fitted to whatever it is given, so it is given the
         // widget less its foot, and as much off its head to stay in the
         // middle: clear of the ribbon and the bottom line, and no further
         // under the top line than it was.
-        .padding(.vertical, hasMap ? 0 : footHeight)
+        .padding(.vertical, hasMap ? 0 : foot.height)
 
         if hasMap {
             GeometryReader { proxy in scrim(height: proxy.size.height) }
+        }
+        if let profile {
+            // Measured where it is drawn: in the widget's own points, under
+            // the line the map above has just been asked to draw.
+            GeometryReader { proxy in
+                let edge = edgeRibbon(
+                    profile,
+                    in: proxy.size,
+                    sideInset: margins.leading + layout.padding,
+                    appearance: colorScheme == .dark ? .dark : .light
+                )
+                edge.ribbon
+                    .frame(height: edge.height)
+                    .shadow(color: .black.opacity(hasMap ? MapTextStyle.shadowOpacity : 0), radius: 2, y: 1)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
         }
     }
 
     /// Darkens only the two bands something is drawn in, so the middle of the
     /// map — where the trail is — keeps its own contrast.
     private func scrim(height: Double) -> some View {
-        let bottom = Self.bottomScrim(foot: footHeight, hasWords: footer != nil, height: height)
+        let bottom = Self.bottomScrim(foot: foot.height, hasWords: footer != nil, height: height)
         return LinearGradient(
             stops: [
                 .init(color: .black.opacity(Scrim.topOpacity), location: 0),

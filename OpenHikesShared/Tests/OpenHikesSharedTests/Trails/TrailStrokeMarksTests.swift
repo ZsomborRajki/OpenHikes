@@ -155,6 +155,33 @@ struct TrailStrokeMarksTests {
         #expect(Self.shade(drawn.pixel(x: 65, row: 17)) == .tint)
     }
 
+    /// An out-and-back cut at its turnaround has the thin way ahead lying
+    /// along the wide way behind. Stroked apart in a tint the hiker made
+    /// see-through, the line came out darker there than with nobody on it.
+    @Test("a see-through tint is laid once where the way ahead runs over the way behind")
+    func translucentTintIsLaidOnce() throws {
+        let outAndBack = TrailStroke.Pieces(
+            points: [CGPoint(x: 20, y: 20), CGPoint(x: 80, y: 20), CGPoint(x: 20, y: 20)],
+            pauseIndices: []
+        )
+        let tint = Color(red: 0, green: 0, blue: 1).opacity(0.5)
+        let turnaround = TrailStroke.Marks(wayBehind: TrailWayBehind(position: 0.5, isTowardsStart: false))
+        for casing in TrailStroke.Casing.allCases {
+            let whole = try TrailStrokeBitmap.draw(outAndBack, tint: tint, lineWidth: 6, casing: casing)
+            let cut = try TrailStrokeBitmap.draw(
+                outAndBack,
+                tint: tint,
+                lineWidth: 6,
+                casing: casing,
+                marks: turnaround
+            )
+            let expected = Int(whole.pixel(x: 50, row: 20)[3])
+            #expect(abs(Int(cut.pixel(x: 50, row: 20)[3]) - expected) <= 2, "\(casing)")
+        }
+        let plain = try TrailStrokeBitmap.draw(outAndBack, tint: tint, lineWidth: 6, casing: .offMap)
+        #expect(abs(Int(plain.pixel(x: 50, row: 20)[3]) - 128) <= 2, "half the tint, once")
+    }
+
     // MARK: The hiker
 
     /// A white ring on a pale map is lost wherever the hiker stands off the

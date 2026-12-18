@@ -229,16 +229,6 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
         )
     }
 
-    /// The room ``framed(toAspectRatio:padding:minimumSpanMeters:)`` leaves on
-    /// each side of a trail, as a share of the trail's own size.
-    public static let framingPadding: Double = 0.15
-
-    /// The least room a framed trail has above it and under it, as a share
-    /// of the frame's height: what a trail that fills the frame from top to
-    /// bottom is left. Whatever a widget draws along its edge inside this
-    /// stays clear of the line.
-    public static let framedMarginShare: Double = framingPadding / (1 + 2 * framingPadding)
-
     /// Expands a trail's bounding box into the region a basemap should
     /// actually cover: padded, floored to a sane minimum size, and stretched
     /// to `aspectRatio`.
@@ -255,7 +245,7 @@ public struct UnitMercatorRect: Codable, Sendable, Equatable {
     ///     context.
     public func framed(
         toAspectRatio aspectRatio: Double,
-        padding: Double = Self.framingPadding,
+        padding: Double = 0.15,
         minimumSpanMeters: Double = 400
     ) -> Self {
         guard aspectRatio.isFinite, aspectRatio > 0 else { return self }

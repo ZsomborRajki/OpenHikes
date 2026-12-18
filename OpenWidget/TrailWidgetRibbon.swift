@@ -22,12 +22,20 @@
 //
 //  **It stands on the widget's bottom edge, and runs out to its sides.** A
 //  rendered map leaves room under its trail, and none to spare: a ribbon
-//  inside the widget's padding stood in the trail's lowest stretch on every
+//  inside the widget's margins stood in the trail's lowest stretch on every
 //  trail that fills the widget's height, which in a medium widget is nearly
-//  all of them. On the edge it is in that room, clear of the line
-//  (`TrailWidgetLayout.ribbonHeight`). The route itself still runs from the
-//  padding to the padding, under the ends of the words above it, and the
-//  ground carries on level from its two ends to the widget's sides.
+//  all of them. So it is drawn with the map, in the widget's background,
+//  which is the one layer that reaches the edge: the content above it is
+//  held in by the system's margins as well as the widget's own padding. The
+//  route itself still runs between those, under the ends of the words above
+//  it, and the ground carries on level from its two ends to the widget's
+//  sides.
+//
+//  **It is as tall as the line above it lets it be.** The room under a
+//  trail is the trail's (`TrailLineRoom`): a line that fills the map's
+//  height comes down to within a few points of the ribbon, and its end mark
+//  further. Where the ribbon's own outline would reach what is drawn there,
+//  the ribbon is drawn lower (`height(under:within:width:)`).
 //
 //  A route with no heights has no ribbon, and keeps the hairline.
 //
@@ -70,11 +78,17 @@ struct TrailWidgetRibbon: View {
     /// scrim. Otherwise it takes the label colors of the plain fill.
     let onMap: Bool
     /// How far in from the ribbon's two sides the route starts and ends:
-    /// the widget's padding, which the ribbon is drawn through.
+    /// where the widget's content does, when the ribbon runs to its edges.
     let sideInset: Double
 
-    private enum Metrics {
+    enum Metrics {
         static let frame = TrailProfileFrame(topInset: 4, floorInset: 3)
+        /// The least there is between the ribbon's outline and what is
+        /// drawn on the line above it.
+        static let clearance: Double = 1.5
+        /// How wide a stretch of the outline is held, at its highest,
+        /// under the least room over it.
+        static let step: Double = 2
         static let edgeWidth: Double = 1.25
         static let markDiameter: Double = 5
         static let markRingDiameter: Double = 8
@@ -128,6 +142,57 @@ struct TrailWidgetRibbon: View {
             )
         }
         .accessibilityHidden(true)
+    }
+
+    /// How tall the ribbon stands, `width` wide, under a line that leaves
+    /// `room` under it: as tall as `heights` allows where its outline, and
+    /// the hiker's mark on it, stay clear of everything drawn on the line.
+    ///
+    /// The outline's height is the ground's level times the ribbon's rise,
+    /// so each place along it says how much rise the room over it allows,
+    /// and the ribbon takes the least of them. Low ground says nothing: it
+    /// is drawn at the ribbon's floor however tall the ribbon is. That is
+    /// what keeps a trail whose lowest point is its start, with its mark,
+    /// from flattening the ribbon of the climb that begins there.
+    ///
+    /// - Parameter room: `nil` with no map under the line, which is then
+    ///   fitted clear of the widget's foot.
+    func height(under room: TrailLineRoom?, within heights: ClosedRange<Double>, width: Double) -> Double {
+        guard let room, width > 0 else { return heights.upperBound }
+        let frame = Metrics.frame
+        var tallest = heights.upperBound
+
+        func keep(level: Double, reach: Double, clearOf span: ClosedRange<Double>) {
+            guard level > 0 else { return }
+            let rise = room.least(over: span) - Metrics.clearance - frame.floorInset - reach
+            tallest = min(tallest, frame.topInset + frame.floorInset + rise / level)
+        }
+
+        // The route runs between the ribbon's two sides, and the ground
+        // carries on level from its ends.
+        let routeWidth = max(0, width - sideInset * 2)
+        func highest(from: Double, upTo: Double) -> Double {
+            guard routeWidth > 0 else { return profile.highestLevel(over: 0...1) }
+            return profile.highestLevel(over: ((from - sideInset) / routeWidth)...((upTo - sideInset) / routeWidth))
+        }
+        var from = 0.0
+        while from < width {
+            let upTo = min(width, from + Metrics.step)
+            keep(level: highest(from: from, upTo: upTo), reach: Metrics.edgeWidth / 2, clearOf: from...upTo)
+            from = upTo
+        }
+        if let wayBehind {
+            let reach = Metrics.markRingDiameter / 2
+            let mark = Self.mark(
+                of: wayBehind,
+                on: profile,
+                in: CGSize(width: width, height: heights.upperBound),
+                sideInset: sideInset
+            )
+            let ground = profile.level(at: wayBehind.position)
+            keep(level: ground, reach: reach, clearOf: (mark.x - reach)...(mark.x + reach))
+        }
+        return max(heights.lowerBound, tallest)
     }
 
     /// The room the route itself is drawn in: the ribbon less its two sides.

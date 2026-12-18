@@ -696,11 +696,17 @@ is promoted, and stamps the version at build time: the tags, not
   way a walk is going: the Trail widget draws the line behind the hiker apart
   from the line ahead by `SharedTrailSnapshot.Walk.direction`, which the app
   writes by the rule that measures the distance left (`TrailWayBehind`).
-- **The Trail widget's ribbon stands in the room a rendered map leaves under
-  its trail**, on the widget's bottom edge (`TrailWidgetRibbon`). The
-  basemap's framing and the ribbon's height are one decision
-  (`UnitMercatorRect.framedMarginShare`, `TrailWidgetLayout.ribbonHeight`):
-  more ribbon, or less margin, puts the ribbon on the line.
+- **The Trail widget's content is held in by the system's margins as well
+  as its own padding, and its background is not.** A hosted render has no
+  margins, so what is drawn in the background and has to meet or clear the
+  content counts `widgetContentMargins` itself (`TrailWidgetContent.Foot`,
+  `RecordingWidgetContent.clockLineReach`), and is looked at in the system's
+  widget gallery.
+- **The Trail widget's ribbon is drawn with the map, in the widget's
+  background**, on its bottom edge (`TrailWidgetRibbon`). It is as tall as
+  the line over it leaves room for, measured by the projection that draws
+  the line (`TrailMapView.lineRoom(in:appearance:)`), so whatever is newly
+  drawn on the line joins `TrailStroke.Reach`, or the ribbon stands in it.
 - **The widget reads location, deliberately.** While a recording
   `isCapturingFixes`, `WidgetRecordingLocationSampler` appends sparse anchors
   to `pending-fixes.json`: at most one per 15 minutes, claimed with an App

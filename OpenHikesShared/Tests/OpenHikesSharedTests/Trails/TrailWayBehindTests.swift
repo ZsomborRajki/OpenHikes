@@ -185,6 +185,35 @@ struct TrailWayBehindTests {
 
     /// A paused leg is no distance, so the position is a share of the walked
     /// runs alone, and the leg itself is neither behind nor ahead.
+    /// A turnaround shorter than the cut's reach puts both passes inside it,
+    /// with the dot on both: the way out comes first along the line, and
+    /// taking it draws the loop at the top thin after the hiker walked it.
+    @Test("a turnaround shorter than the cut's reach keeps the cut on the pass the position names")
+    func cutKeepsToItsPassThroughAShortTurnaround() {
+        let line = Self.line([(0, 0), (200, 0), (200, 8), (194, 8), (200, 0), (0, 0)])
+        let dot = CGPoint(x: 195, y: 0)
+
+        let back = line.split(at: TrailWayBehind(position: 229.0 / 424, isTowardsStart: false), near: dot)
+        #expect(back.behind.first?.count == 6, "the way out and the loop are behind")
+        #expect(back.ahead.first?.count == 2)
+        #expect(back.ahead.first?.last == .zero)
+
+        let out = line.split(at: TrailWayBehind(position: 195.0 / 424, isTowardsStart: false), near: dot)
+        #expect(out.behind.first?.count == 2)
+        #expect(out.ahead.first?.count == 6, "the loop and the way back are ahead")
+    }
+
+    /// Two passes a couple of points apart, as a decimated out-and-back
+    /// draws them: the dot is seldom exactly as near the one as the other.
+    @Test("a dot a point nearer the other pass does not move the cut onto it")
+    func cutIgnoresANearerOtherPass() {
+        let split = Self.line([(0, 0), (100, 0), (100, 2), (0, 2)])
+            .split(at: TrailWayBehind(position: 107.0 / 202, isTowardsStart: false), near: CGPoint(x: 95, y: 0.8))
+        #expect(split.behind.first?.count == 4)
+        #expect(split.ahead.first?.count == 2)
+        #expect(split.ahead.first?.first?.y == 2)
+    }
+
     @Test("a paused leg is not length, and is cut into neither part")
     func pausedLegIsNotLength() {
         let line = Self.line([(0, 0), (50, 0), (50, 400), (100, 400)], pauses: [2])

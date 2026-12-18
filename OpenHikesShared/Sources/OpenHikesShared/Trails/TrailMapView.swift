@@ -119,7 +119,7 @@ public struct TrailMapView: View {
                     lineWidth: lineWidth,
                     marks: marks
                 )
-                    .padding(lineWidth * 4)
+                    .padding(Self.plainLineMargin(lineWidth: lineWidth))
             }
         }
     }
@@ -134,15 +134,17 @@ public struct TrailMapView: View {
     /// view tree is rendered to a static snapshot, so there's no later pass
     /// in which an asynchronously-loaded image could appear.
     private func resolvedBasemap(for size: CGSize) -> ResolvedBasemap? {
-        guard size.width > 0, size.height > 0, polyline.count > 1 else { return nil }
-        guard let basemap = basemaps?.image(
-            forAspectRatio: size.width / size.height,
-            appearance: colorScheme == .dark ? .dark : .light
-        ) else { return nil }
-        guard let data = imageData(basemap.fileName),
+        guard let basemap = basemap(for: size, appearance: colorScheme == .dark ? .dark : .light),
+              let data = imageData(basemap.fileName),
               let image = Image(basemapData: data)
         else { return nil }
         return ResolvedBasemap(basemap: basemap, image: image)
+    }
+
+    /// The map this view draws at `size`, before its image is read.
+    private func basemap(for size: CGSize, appearance: TrailBasemapAppearance) -> TrailBasemap? {
+        guard size.width > 0, size.height > 0, polyline.count > 1 else { return nil }
+        return basemaps?.image(forAspectRatio: size.width / size.height, appearance: appearance)
     }
 
     /// The rect an image of `aspectRatio` occupies when scaled to cover
@@ -166,9 +168,50 @@ public struct TrailMapView: View {
     }
 }
 
+public extension TrailMapView {
+    /// How far inside the room it is given the view holds a line with no
+    /// map under it, before the room it fits the line's own marks in: what
+    /// keeps the line off whatever is drawn over the view's edges. Whoever
+    /// takes more off the view to clear something counts this as cleared
+    /// already.
+    static func plainLineMargin(lineWidth: CGFloat) -> CGFloat {
+        lineWidth * plainLineMarginWidths
+    }
+
+    private static var plainLineMarginWidths: CGFloat { 4 }
+
+    /// The room under the line this view draws over its map when it is
+    /// given `size`, or `nil` where it has no map for that and fits the
+    /// line to the view instead.
+    ///
+    /// The same map, the same fill and the same projection as ``body``, so
+    /// what is measured is what is drawn. Asked of the view and not of its
+    /// parts, so that it cannot be asked about another line. It reads no
+    /// image: a map whose file is gone is measured as if it were drawn.
+    ///
+    /// - Parameter appearance: the map the view draws: its color scheme's.
+    func lineRoom(in size: CGSize, appearance: TrailBasemapAppearance) -> TrailLineRoom? {
+        guard let basemap = basemap(for: size, appearance: appearance) else { return nil }
+        let imageRect = Self.aspectFillRect(aspectRatio: basemap.aspectRatio, in: size)
+        return TrailStroke.room(
+            under: TrailStroke.Pieces(
+                points: polyline.map { basemap.point(of: $0, in: imageRect) },
+                pauseIndices: pauseIndices
+            ),
+            liveFixPoint: liveFix.map { basemap.point(of: $0, in: imageRect) },
+            reach: TrailStroke.Reach(
+                lineWidth: lineWidth,
+                casing: TrailStroke.Casing(map: basemap.appearance),
+                ends: ends
+            ),
+            in: size
+        )
+    }
+}
+
 public extension TrailBasemap {
     /// Where `coordinate` is drawn when this image is placed in `imageRect`:
-    /// the one projection the map's line and the question below share.
+    /// the one projection the map's line and the questions about it share.
     internal func point(of coordinate: SharedTrailSnapshot.CodableCoordinate, in imageRect: CGRect) -> CGPoint {
         let normalized = visibleRect.normalizedPoint(
             latitude: coordinate.latitude,
