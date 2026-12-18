@@ -527,10 +527,12 @@ is promoted, and stamps the version at build time: the tags, not
   by the row's own leaf and never by the list that builds the rows.
 - **The library's *History* lists what *Totals* counts** (`LibraryHistory`):
   a row for each outing of `LibraryTotals.outings(hikes:walks:asOf:)`, so
-  what counts as walked is decided there once, for both. It is a switch on
-  the library's list, standing where *Totals* stood, by the owner's
-  decision: off at every launch, and kept on `SheetPresentation`, never in
-  the list, which a rotation builds again (`ShownHistory`,
+  what counts as walked is decided there once, for both. A recording whose
+  line an edit left without stamps counts by the clock its own walk keeps
+  (`LibraryTotalsSweep`), so *Edit Route* keeps that walk's times. It is a
+  switch on the library's list, standing where *Totals* stood, by the
+  owner's decision: off at every launch, and kept on `SheetPresentation`,
+  never in the list, which a rotation builds again (`ShownHistory`,
   `MapSheetHistorySection.swift`). One loop keeps both screens true to the
   library (`LibraryFollow`).
 - **A drawn trail is an ordinary `Hike`.** `TrailDraftSave` writes the same row

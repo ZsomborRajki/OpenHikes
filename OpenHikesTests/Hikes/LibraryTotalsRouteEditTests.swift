@@ -15,6 +15,12 @@
 //  sweep rather than through hand-built facts, because the defect lived in
 //  the join between the two: each was right on its own.
 //
+//  A recording turned round is the other join. *Edit Route* takes the stamps
+//  off the line it reverses, so the hike has no clock of its own, and the
+//  walk the recording wrote of itself is never an outing. Between them the
+//  recording was in no figure and no row of the History. It counts by the
+//  clock that walk keeps.
+//
 
 import CoreLocation
 import Foundation
@@ -124,5 +130,87 @@ struct LibraryTotalsRouteEditTests {
         #expect(after.longest?.hikeID == hike.id)
         #expect(after.highest == nil, "not the redrawn line's top")
         #expect(after.steepest == nil)
+    }
+
+    /// Ten minutes north along the meridian, a point a minute.
+    private static let recordedRoute: [RouteCoordinate] = (0...10).map { index in
+        RouteCoordinate(
+            latitude: Line.start + Double(index) * 0.001,
+            longitude: Line.longitude,
+            timestamp: walkedAt.addingTimeInterval(Double(index) * 60)
+        )
+    }
+
+    /// A recording as Stop saves one: the line with its stamps, and the
+    /// walk it writes of itself.
+    private static func recording(in context: ModelContext) throws -> (hike: Hike, walk: HikeWalk) {
+        let hike = Fixture.hike(in: context, title: "Recorded", route: recordedRoute)
+        let walk = try #require(
+            HikeWalk.recorded(
+                hikeID: hike.id,
+                startedAt: walkedAt,
+                endedAt: walkedAt.addingTimeInterval(600),
+                activeSeconds: 540,
+                routeLengthMeters: hike.distanceMeters,
+                route: recordedRoute
+            )
+        )
+        context.insert(walk)
+        walk.hike = hike
+        try context.save()
+        return (hike, walk)
+    }
+
+    @Test("a recording turned round in Edit Route still counts once, as the hike, by the clock its walk keeps")
+    func aReversedRecordingStillCounts() async throws {
+        let container = try Fixture.modelContainer()
+        let context = ModelContext(container)
+        let (hike, walk) = try Self.recording(in: context)
+        let before = try await Self.totals(in: container)
+        #expect(before.allTime.outings == 1)
+
+        let session = RouteTrimSession()
+        session.routing = RouteReroute.Services(router: nil)
+        await session.load(RouteEditSources.reading(hike, drawn: hike.route, in: container))
+        await session.reverse()
+        #expect(await session.save(to: RouteTrimSession.Destination(hike: hike, context: context) { hike.route }))
+        let stamped = hike.route.contains { $0.timestamp != nil }
+        #expect(!stamped, "precondition: a line turned round loses its clock")
+        #expect(walk.endReason == .recorded)
+
+        let read = try await LibraryTotalsSweep.read(from: container)
+        let facts = try #require(read.hikes.first)
+        #expect(facts.clock == DateInterval(start: walk.startedAt, end: walk.endedAt))
+        #expect(facts.footprint != nil, "weighed against a walk over the ground of its whole line")
+
+        let after = LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: Self.walkedAt)
+        #expect(after.allTime.outings == 1, "once: the hike, and not its own walk as well")
+        #expect(after.allTime.distanceMeters == before.allTime.distanceMeters)
+        #expect(after.allTime.movingSeconds == walk.activeSeconds)
+
+        let history = LibraryHistory(hikes: read.hikes, walks: read.walks, asOf: Self.walkedAt, calendar: .current)
+        let entry = try #require(history.months.first?.entries.first)
+        #expect(history.count == 1)
+        #expect(entry.hikeID == hike.id)
+        #expect(entry.walk == nil, "the row opens the hike")
+        #expect(entry.date == walk.startedAt)
+        #expect(entry.seconds == walk.activeSeconds)
+    }
+
+    @Test("a line with no clock and no recording's walk is still nobody's walk")
+    func aClocklessLineWithNoRecordingIsNotCounted() async throws {
+        let container = try Fixture.modelContainer()
+        let context = ModelContext(container)
+        let drawn = Self.recordedRoute.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
+        let hike = Fixture.hike(in: context, title: "Drawn", route: drawn)
+        let followed = Self.walk(along: hike)
+        context.insert(followed)
+        followed.hike = hike
+        try context.save()
+
+        let read = try await LibraryTotalsSweep.read(from: container)
+        #expect(read.hikes.first?.clock == nil, "a followed walk is its own outing, and lends its trail no clock")
+        let totals = LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: Self.walkedAt)
+        #expect(totals.allTime.outings == 1)
     }
 }

@@ -14,6 +14,11 @@
 //    timed file from a friend counts too, and the screen says so. A trail
 //    saved from the community, and a drawn or planned line with no clock, is
 //    in the library without having been walked, and counts once it is.
+//    A recording keeps its clock when its line loses it: *Edit Route* takes
+//    the stamps off a line it turns round or begins elsewhere, and the walk
+//    the recording wrote of itself still says when it was walked and for
+//    how long. So such a recording counts by that walk's clock, once, as
+//    the hike it is, over the ground of its whole line (#2032).
 //  - **A walk along a saved trail is its own outing**, measured by what it
 //    covered, not by the trail's length: a trail walked six times is six
 //    walks and one `Hike`, and summing `Hike.distanceMeters` would be off by
@@ -209,12 +214,15 @@ nonisolated struct LibraryHikeFacts: Equatable, Sendable {
     let climbMeters: Double?
     let highestMeters: Double?
     let movingSeconds: TimeInterval?
-    /// First stamp to last, or `nil` for a hike with no clock.
+    /// First stamp to last, or, for a recording whose line has lost its
+    /// stamps to an edit, the clock its own walk keeps; `nil` for a hike
+    /// with no clock.
     let clock: DateInterval?
     let isFromCommunity: Bool
     /// Where its line lay over its clock, from its first stamped point to its
-    /// last; `nil`, which counts as anywhere — see the file header — for a
-    /// hike with no clock, a copy saved from the community, which is never
+    /// last, or the whole of a line whose clock its recording's walk keeps;
+    /// `nil`, which counts as anywhere — see the file header — for a hike
+    /// with no clock, a copy saved from the community, which is never
     /// weighed, and one whose line says nowhere.
     var footprint: LibraryFootprint?
 
@@ -624,6 +632,12 @@ nonisolated enum LibraryTotalsSweep {
         // keeping the route of every walked trail kept every recording's at
         // once.
         let followedIDs = Set(walks.filter { $0.endReason != .recorded }.map(\.hikeID))
+        // The clock each recording's own walk keeps, for a line that has
+        // lost its own — see ``Walked``.
+        let keptClocks = [UUID: KeptClock](
+            walks.lazy.filter { $0.endReason == .recorded }.map { ($0.hikeID, KeptClock($0)) },
+            uniquingKeysWith: { first, _ in first }
+        )
         var revisions: [UUID: String] = [:]
         var routes: [UUID: [RouteCoordinate]] = [:]
         let hikeFacts = hikes.compactMap { hike -> LibraryHikeFacts? in
@@ -635,9 +649,7 @@ nonisolated enum LibraryTotalsSweep {
                 if followedIDs.contains(hike.id) { routes[hike.id] = route }
             }
             let statistics = HikeRouteStatistics(distanceMeters: hike.distanceMeters, route: route)
-            let clock = statistics.duration == nil ? nil : statistics.startDate.flatMap { start in
-                statistics.endDate.map { DateInterval(start: start, end: max(start, $0)) }
-            }
+            let walked = Walked(statistics, kept: keptClocks[hike.id])
             let isFromCommunity = hike.importedFromListingID != nil
             return LibraryHikeFacts(
                 hikeID: hike.id,
@@ -646,14 +658,58 @@ nonisolated enum LibraryTotalsSweep {
                 distanceMeters: hike.distanceMeters,
                 climbMeters: statistics.elevationGain?.converted(to: .meters).value,
                 highestMeters: statistics.maxElevation?.converted(to: .meters).value,
-                movingSeconds: statistics.movingDuration ?? statistics.duration,
-                clock: clock,
+                movingSeconds: walked?.movingSeconds,
+                clock: walked?.clock,
                 isFromCommunity: isFromCommunity,
                 // Only a counted clock is ever weighed against a walk.
-                footprint: clock == nil || isFromCommunity ? nil : LibraryFootprint(clockedPartOf: route)
+                footprint: isFromCommunity ? nil : walked?.footprint(along: route)
             )
         }
         return (hikeFacts, walkFacts(walks, revisions: revisions, routes: routes))
+    }
+
+    /// What a recording's own walk says of when it was walked, read off the
+    /// row so that no walk is kept for it.
+    private struct KeptClock {
+        let clock: DateInterval
+        let activeSeconds: TimeInterval
+
+        init(_ walk: HikeWalk) {
+            clock = DateInterval(start: walk.startedAt, end: max(walk.startedAt, walk.endedAt))
+            activeSeconds = walk.activeSeconds
+        }
+    }
+
+    /// When a hike was walked and for how long: its line's own clock, from
+    /// the first stamp to the last, or the clock its recording's walk keeps
+    /// for a line that has none — see the file header. `nil` for a hike
+    /// nobody is known to have walked.
+    private struct Walked {
+        let clock: DateInterval
+        let movingSeconds: TimeInterval?
+        /// Whether the clock is the recording's walk's, and not the line's.
+        private let isKept: Bool
+
+        init?(_ statistics: HikeRouteStatistics, kept: KeptClock?) {
+            if let duration = statistics.duration, let start = statistics.startDate, let end = statistics.endDate {
+                clock = DateInterval(start: start, end: max(start, end))
+                movingSeconds = statistics.movingDuration ?? duration
+                isKept = false
+            } else if let kept {
+                clock = kept.clock
+                movingSeconds = kept.activeSeconds
+                isKept = true
+            } else {
+                return nil
+            }
+        }
+
+        /// The ground the clock is the time of: `route` from its first
+        /// stamped point to its last, or the whole of a line with no stamp
+        /// to say which part, which is what a recording's is.
+        func footprint(along route: [RouteCoordinate]) -> LibraryFootprint? {
+            isKept ? LibraryFootprint(points: route.lazy.map(\.clCoordinate)) : LibraryFootprint(clockedPartOf: route)
+        }
     }
 
     /// The *Totals* screen's figures: the library read, then counted, both
