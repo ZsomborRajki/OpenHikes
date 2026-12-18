@@ -77,8 +77,8 @@ struct HikeDetailWorkloadTests {
     /// Sharing the distances must not change a single number. The statistics
     /// built through the shared walk are compared against the ones built by a
     /// walk that measures its own segments, on a route carrying the awkward
-    /// cases the stats have to decline: a point with no elevation, and a point
-    /// with no timestamp — which also costs its successor a speed.
+    /// cases the stats have to decline: a point with no elevation, a point
+    /// with no timestamp, and one whose timestamp does not advance.
     @Test("shared-walk statistics match a standalone walk")
     func sharedWalkMatchesStandaloneWalk() async throws {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
@@ -88,10 +88,13 @@ struct HikeDetailWorkloadTests {
             RouteCoordinate(latitude: 47.631, longitude: 12.861, elevation: 640, timestamp: at(10)),
             RouteCoordinate(latitude: 47.632, longitude: 12.862, elevation: nil, timestamp: at(20)),
             RouteCoordinate(latitude: 47.633, longitude: 12.863, elevation: 610, timestamp: nil),
-            // Its predecessor carries no timestamp, so this segment has no
-            // elapsed time to divide by and contributes no speed.
+            // Its clock has not moved on from the last stamped point's, so it
+            // is no sample of the walk's speed.
             RouteCoordinate(latitude: 47.634, longitude: 12.864, elevation: 660, timestamp: at(20)),
+            // Two stretches long enough to measure a speed over, one after
+            // the other, which is what a fastest speed takes.
             RouteCoordinate(latitude: 47.640, longitude: 12.870, elevation: 700, timestamp: at(320)),
+            RouteCoordinate(latitude: 47.646, longitude: 12.876, elevation: 720, timestamp: at(620)),
         ]
         let distanceMeters = 1234.5
 
@@ -124,7 +127,7 @@ struct HikeDetailWorkloadTests {
 
         #expect(
             standalone.maxSpeed != nil,
-            "the fixture has a fastest segment, so the comparison above has to have something to compare"
+            "the fixture holds a fastest speed, so the comparison above has to have something to compare"
         )
         #expect(
             standalone.movingAverageSpeed != nil,

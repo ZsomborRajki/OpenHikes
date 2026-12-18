@@ -169,7 +169,7 @@ nonisolated public struct HikeRouteStatistics: Sendable {
         var lastTimestamp: Date?
         var elevation = ElevationAccumulator()
         var movingTime = MovingTimeAccumulator()
-        var fastestMetersPerSecond = 0.0
+        var sustainedSpeed = SustainedSpeedAccumulator()
         var inferredMeters = 0.0
         private var walkedMeters = 0.0
         private var timedMeters = 0.0
@@ -217,7 +217,7 @@ nonisolated public struct HikeRouteStatistics: Sendable {
             record(timestamp: point.timestamp)
             elevation.record(point)
             movingTime.record(point)
-            recordSpeed(to: point, segmentMeters: meters)
+            sustainedSpeed.record(point)
             recordInferred(to: point, segmentMeters: meters)
             previousPoint = point
         }
@@ -248,44 +248,6 @@ nonisolated public struct HikeRouteStatistics: Sendable {
                 firstTimestamp = timestamp
             }
             lastTimestamp = timestamp
-        }
-
-        /// The fastest segment the route can support — which is not the same
-        /// as the fastest one it contains.
-        ///
-        /// A recorded route arrives here already filtered: ``RecordingFixPolicy``
-        /// refuses a fix whose implied speed is past its own
-        /// ``RecordingFixPolicy/maximumSpeed`` unless something corroborates
-        /// it. An imported GPX is filtered by nobody, so a single noisy pair a
-        /// second apart and a hundred metres wide reports ~360 km/h as the
-        /// walk's maximum — wrong, and the largest number on the screen.
-        ///
-        /// The segment is discarded rather than capped. Capping would report
-        /// exactly the ceiling, which is a second invented number wearing the
-        /// same clothes as a measurement; discarding leaves the fastest
-        /// segment that is actually walkable, and a route with none reports no
-        /// maximum at all — the answer this already gives a walk with no clock.
-        /// It also means a leg spent on a chairlift stops being the headline
-        /// figure for the hike around it.
-        ///
-        /// Shares the recording path's threshold rather than declaring a
-        /// second one, so "faster than a person moves on foot" means one thing
-        /// across the app.
-        private mutating func recordSpeed(
-            to point: RouteCoordinate,
-            segmentMeters meters: Double
-        ) {
-            // A pause leg has a length and a span but no walk between them, so
-            // dividing one by the other measures the hiker's lunch break.
-            guard !point.isPauseBoundary,
-                  let previousPoint,
-                  let previousTimestamp = previousPoint.timestamp,
-                  let timestamp = point.timestamp else { return }
-            let elapsed = timestamp.timeIntervalSince(previousTimestamp)
-            guard elapsed > 0 else { return }
-            let speed = meters / elapsed
-            guard speed <= MovementThresholds.maximumOnFootSpeed else { return }
-            fastestMetersPerSecond = max(fastestMetersPerSecond, speed)
         }
 
         /// How much of the walked length crosses ground the recording never
@@ -327,6 +289,9 @@ nonisolated public struct HikeRouteStatistics: Sendable {
     /// ``averageSpeed``, and equal to it for a walk with no stop long enough
     /// to see.
     public let movingAverageSpeed: Measurement<UnitSpeed>?
+    /// The fastest the route was walked for about a minute, and never below
+    /// ``averageSpeed``. `nil` for a route with no stretch to measure it
+    /// over. See ``SustainedSpeedAccumulator``.
     public let maxSpeed: Measurement<UnitSpeed>?
     /// The part of the route that was reasoned about rather than measured, or
     /// `nil` when every segment came from a fix. See ``RouteProvenance``.
@@ -466,12 +431,18 @@ nonisolated public struct HikeRouteStatistics: Sendable {
                 unit: .metersPerSecond
             )
         }
-        maxSpeed = accumulator.fastestMetersPerSecond > 0
-            ? Measurement(
-                value: accumulator.fastestMetersPerSecond,
-                unit: .metersPerSecond
-            )
-            : nil
+        // Never below the average beside it: the fastest stretch of a walk
+        // cannot have been slower than the whole of it. The windows measure
+        // end to end, so a trail that doubles back every few metres reads
+        // slower in every one of them than it was walked, and the average,
+        // which is taken along the line, is then the better bound. Only an
+        // average that is itself a walking speed, or a route that is mostly
+        // a drive would report the drive.
+        let walkedAverage = averageSpeed.map(\.value)
+            .flatMap { $0 <= MovementThresholds.maximumOnFootSpeed ? $0 : nil }
+        maxSpeed = accumulator.sustainedSpeed.metersPerSecond.map { sustained in
+            Measurement(value: max(sustained, walkedAverage ?? 0), unit: .metersPerSecond)
+        }
         inferredDistance = accumulator.inferredMeters > 0
             ? Measurement(value: accumulator.inferredMeters, unit: .meters)
             : nil
