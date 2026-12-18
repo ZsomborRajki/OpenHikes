@@ -34,7 +34,9 @@ struct WalkSummaryCoverage: View {
     /// The graph's tracker, passed on and never read here — see
     /// ``TrackerState``.
     let tracker: TrackerState
-    /// The map's pin, which a touch on the graph moves.
+    /// The map's pin, which a touch on the graph moves as the summary's —
+    /// see ``WalkSummaryPin``.
+    let pin: WalkSummaryPin
     let highlight: RouteHighlight
 
     private var hike: Hike? { walk.hike }
@@ -49,6 +51,7 @@ struct WalkSummaryCoverage: View {
                     profile: profile,
                     coverage: coverage,
                     tracker: tracker,
+                    pin: pin,
                     highlight: highlight
                 )
             case .pending:
@@ -96,16 +99,18 @@ private struct WalkCompletionLine: View {
         let left = WalkSummaryView.leftUnhiked(walk.uncoveredMeters)
         // What was left stands beside the figure where the two fit one line,
         // and under it where they do not: a larger text size, or a language
-        // whose words for it are longer.
+        // whose words for it are longer. Under it, both take the lines they
+        // need: held to one, the largest text sizes cut "not hiked" off the
+        // distance it explains.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                figure
+                figure(wraps: false)
                 Spacer(minLength: 0)
-                remainder(left)
+                remainder(left, wraps: false)
             }
             VStack(alignment: .leading, spacing: 2) {
-                figure
-                remainder(left)
+                figure(wraps: true)
+                remainder(left, wraps: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,7 +120,7 @@ private struct WalkCompletionLine: View {
         .accessibilityIdentifier("walk-completion")
     }
 
-    private var figure: some View {
+    private func figure(wraps: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(WidgetFormat.percent(walk.coveredFraction))
                 .font(.system(.title2, design: .rounded, weight: .bold))
@@ -124,16 +129,19 @@ private struct WalkCompletionLine: View {
                 .font(.headline)
                 .foregroundStyle(.secondary)
         }
-        .lineLimit(1)
+        .lineLimit(wraps ? nil : 1)
     }
 
     @ViewBuilder
-    private func remainder(_ left: Double?) -> some View {
+    private func remainder(_ left: Double?, wraps: Bool) -> some View {
         if let left {
             Text("\(WalkSummaryView.length(left)) of the trail not hiked")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(wraps ? nil : 1)
+                // Its own height, whatever the stack is offered: a caption
+                // squeezed to one line is the cut this is here to end.
+                .fixedSize(horizontal: false, vertical: wraps)
         }
     }
 
@@ -158,6 +166,7 @@ private struct WalkElevationChart: View {
     let profile: RouteProfile
     let coverage: ElevationChartCoverage
     let tracker: TrackerState
+    let pin: WalkSummaryPin
     let highlight: RouteHighlight
 
     var body: some View {
@@ -168,14 +177,14 @@ private struct WalkElevationChart: View {
             tracker: tracker,
             onScrub: { distance in
                 tracker.trackerDistance = distance
-                highlight.move(to: profile.coordinate(atDistance: distance))
+                pin.move(highlight, to: profile.coordinate(atDistance: distance))
             },
             onScrubbingChanged: { scrubbing in
-                // The hike's screen is under this one, and with *Follow* on
-                // the pin is the live location's there: handed back as the
-                // finger lifts, as that screen hands its own back.
+                // With *Follow* on the pin is the live location's on the
+                // hike's own screen: handed back as the finger lifts, as
+                // that screen hands its own back.
                 if !scrubbing, hike?.autoFollowEnabled == true {
-                    highlight.move(to: nil)
+                    pin.move(highlight, to: nil)
                 }
             }
         )

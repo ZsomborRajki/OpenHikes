@@ -18,7 +18,13 @@
 //  hike was selected, so the map behind the summary said nothing about the
 //  walk until it was asked, and went on saying it over the hike's own
 //  screen. *Show on Map* is in the bar now, with *Share*, and brings the map
-//  to what is already drawn.
+//  to what is already drawn. The pin under the graph's tracker leaves with
+//  the summary too — see ``WalkSummaryPin``.
+//
+//  A screen pushed over the summary (*Map Modes* leads to one) takes both
+//  off the map, and coming back starts the summary's tasks again: the
+//  stretches are drawn again and the pin goes back under the tracker, which
+//  stays where the hiker left it.
 //
 //  The photographs are the hike's, in the section the hike's own screen
 //  draws them in (``HikePhotoSection``), so a hike with none offers to find
@@ -86,6 +92,8 @@ struct WalkSummaryView: View {
     /// The graph's tracker, in a reference type this body never reads — see
     /// ``TrackerState``.
     @State private var tracker = TrackerState()
+    /// The map's pin as this summary placed it — see ``WalkSummaryPin``.
+    @State private var pin = WalkSummaryPin()
 
     private static let sectionSpacing: CGFloat = 24
 
@@ -96,22 +104,14 @@ struct WalkSummaryView: View {
         return trail.profile
     }
 
-    /// Whether the trail on screen is still the one this walk was walked
-    /// along. The stretches are measured in metres from the start of *that*
-    /// route, so a route re-imported or edited since would draw them against
-    /// the wrong geometry — and the line, not its length, is what says so: a
-    /// reversed route is as long as it was. `false` while the profile is
-    /// still being built: there is nothing to draw along yet either way.
-    private var routeMatchesWalk: Bool {
-        guard let trail else { return false }
-        return trail.matches(walk, on: line)
-    }
-
     var body: some View {
-        // Each asked once a pass: the first compares the line, and the
-        // second names it.
+        // Each asked once a pass.
         let trailProfile = profile
-        let matches = routeMatchesWalk
+        let stretches = WalkSummaryStretchKey(walk: walk, line: line, trail: trail)
+        // Whether the trail on screen is still the one this walk was walked
+        // along. `false` while the trail is still being prepared: there is
+        // nothing to draw along yet either way.
+        let matches = stretches.isAlongTrail
         ScrollView {
             VStack(alignment: .leading, spacing: Self.sectionSpacing) {
                 WalkSummaryCoverage(
@@ -121,6 +121,7 @@ struct WalkSummaryView: View {
                     // not arrived.
                     trailHasChanged: trailProfile != nil && !matches,
                     tracker: tracker,
+                    pin: pin,
                     highlight: highlight
                 )
                 figureStrip(along: matches ? trailProfile : nil)
@@ -155,7 +156,7 @@ struct WalkSummaryView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                showOnMapButton(canDraw: matches)
+                showOnMapButton(canDraw: matches && !stretches.ranges.isEmpty)
             }
             // Its own glass: the tinted button beside it is the screen's
             // call to action, and one capsule round both would say they were
@@ -183,6 +184,11 @@ struct WalkSummaryView: View {
         .task(id: WalkSummaryRouteKey(walk: walk, line: line)) {
             await prepareTrail()
         }
+        // The stretches on the map, for the trail prepared above and the
+        // walk as it stands — see ``WalkSummaryStretchKey``.
+        .task(id: stretches) {
+            await showStretches()
+        }
         // A `.task` rather than an unstructured `Task`: that one outlived
         // this view, and a hiker who backed out and opened another trail
         // during the await had the old walk's stretches drawn over it by a
@@ -192,11 +198,14 @@ struct WalkSummaryView: View {
             guard showOnMapRequest > 0 else { return }
             await showOnMap()
         }
-        // Off the map with the summary, on *Back* and on a turn of the phone,
-        // which builds it again in the other host. Nothing brings it back
-        // without building it: no screen is pushed over a summary, and its
-        // share card and the gallery are covers, which leave it appeared.
-        .onDisappear { takeStretchesOffTheMap() }
+        // Off the map with the summary: on *Back*, on a turn of the phone,
+        // which builds it again in the other host, and under a screen pushed
+        // over it, which the tasks above starting again bring it back from.
+        // Its share card and the gallery are covers, and leave it appeared.
+        .onDisappear {
+            takeStretchesOffTheMap()
+            pin.release(highlight)
+        }
     }
 
     // MARK: Sections
@@ -263,56 +272,74 @@ struct WalkSummaryView: View {
     /// nothing, and a trail that has changed since, which the line under the
     /// graph explains. It used to stay live on a re-imported route, return
     /// silently, and leave the hiker tapping a control that did nothing.
+    ///
+    /// - Parameter canDraw: Whether the walk has stretches along the trail
+    ///   on screen.
     private func showOnMapButton(canDraw: Bool) -> some View {
         Button("Show on Map", systemImage: "map") {
             showOnMapRequest += 1
         }
         .prominentGlassButtonStyle()
         .tint(tint)
-        .disabled(hike == nil || walk.coverage.ranges.isEmpty || !canDraw)
+        .disabled(hike == nil || !canDraw)
         .accessibilityIdentifier("walk-show-on-map")
     }
 
     // MARK: The trail
 
-    /// Builds the trail for the line on screen, stands the graph's tracker
-    /// where the walk got to, and draws the walk's stretches on the map.
+    /// Builds the trail for the line on screen, and stands the graph's
+    /// tracker where the walk got to. The stretches follow from the trail —
+    /// see ``showStretches()``.
     private func prepareTrail() async {
         let key = WalkSummaryRouteKey(walk: walk, line: line)
-        // Clear an outdated line only when one exists: writing nil over
-        // nil rebuilds the summary without changing what it can show. Its
-        // stretches go with it: they were drawn along the line it was.
-        if let preparedKey = trail?.key, preparedKey != key {
-            trail = nil
-            takeStretchesOffTheMap()
+        if let trail, trail.key == key {
+            // Back from a screen pushed over this one, which starts this
+            // task again. The trail is prepared and the tracker is where
+            // the hiker left it: seeded again, a point scrubbed to before
+            // *Map Modes* was opened jumped back to the walk's furthest.
+            // The pin went as the summary left, and goes back under it.
+            placePin(along: trail)
+            return
         }
+        // Clear an outdated line only when one exists: writing nil over
+        // nil rebuilds the summary without changing what it can show.
+        if trail != nil { trail = nil }
         guard !key.route.isEmpty else { return }
         guard let prepared = try? await WalkSummaryTrail.prepare(along: key),
               !Task.isCancelled,
               key == WalkSummaryRouteKey(walk: walk, line: line) else { return }
         trail = prepared
-        placeTracker(along: prepared)
-        await drawStretches()
+        tracker.trackerDistance = prepared.trackerStart(of: walk, on: line)
+        placePin(along: prepared)
     }
 
-    /// Stands the tracker at the furthest point the walk reached, and the
-    /// map's pin where the hike's own screen would have it: nowhere with
-    /// *Follow* on, where the pin is the live location's, and under the
-    /// tracker with it off — see ``FollowInteractionPolicy``.
-    private func placeTracker(along trail: WalkSummaryTrail) {
-        let distance = trail.trackerStart(of: walk, on: line)
-        tracker.trackerDistance = distance
+    /// Stands the map's pin where the hike's own screen would have it:
+    /// nowhere with *Follow* on, where the pin is the live location's, and
+    /// under the tracker with it off — see ``FollowInteractionPolicy``. The
+    /// tracker starts at the furthest point the walk reached
+    /// (``WalkSummaryTrail/trackerStart(of:on:)``).
+    private func placePin(along trail: WalkSummaryTrail) {
         guard let hike else { return }
         switch FollowInteractionPolicy.highlightUpdate(
             autoFollowEnabled: hike.autoFollowEnabled,
             isScrubbing: false,
             profile: trail.profile,
-            trackerDistance: distance
+            trackerDistance: tracker.trackerDistance
         ) {
         case .unchanged: break
-        case .clear: highlight.move(to: nil)
-        case .move(let coordinate): highlight.move(to: coordinate)
+        case .clear: pin.move(highlight, to: nil)
+        case .move(let coordinate): pin.move(highlight, to: coordinate)
         }
+    }
+
+    /// Draws the walk's stretches, or takes off the ones this summary had
+    /// drawn where there are none to draw any more: the line has changed
+    /// and its trail is not prepared yet, or the walk is not along it.
+    private func showStretches() async {
+        // A cancelled drawing decides nothing: the summary has gone and
+        // taken its stretches, or a newer key is about to.
+        guard await !drawStretches(), !Task.isCancelled else { return }
+        takeStretchesOffTheMap()
     }
 
     /// Draws the covered stretches over the route, for as long as the

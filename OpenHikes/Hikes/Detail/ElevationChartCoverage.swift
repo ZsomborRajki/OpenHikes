@@ -28,6 +28,12 @@ nonisolated struct ElevationChartCoverage: Equatable, Sendable {
     /// stretches were measured along another line.
     let ranges: [ClosedRange<Double>]
 
+    /// Whether the walk covered the point `meters` along the route, which
+    /// the graph says in colour and its spoken value in words.
+    func covers(_ meters: Double) -> Bool {
+        ranges.contains { $0.contains(meters) }
+    }
+
     /// The coverage as bands across a graph `totalMeters` wide, in order and
     /// with no gap between them: a covered stretch in the hike's own colour,
     /// and what lies between two, before the first and after the last,

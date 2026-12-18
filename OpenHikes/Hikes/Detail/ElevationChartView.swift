@@ -161,7 +161,7 @@ struct ElevationChartView: View, Equatable {
         // area by coordinate, and there is no leaf inside to hang this on.
         .accessibilityIdentifier("elevation-chart")
         .accessibilityLabel("Elevation profile")
-        .modifier(ElevationChartSpokenPosition(profile: profile, tracker: tracker))
+        .modifier(ElevationChartSpokenPosition(profile: profile, tracker: tracker, coverage: coverage))
         // Reads the tracker inside the action, when a swipe arrives, and not
         // in this body.
         .accessibilityAdjustableAction { direction in
@@ -233,25 +233,47 @@ struct ElevationChartView: View, Equatable {
 /// boundary for the reads in its `body(content:)`, so a tracker write — once
 /// per scrub step, once per fix while following — re-runs this and leaves
 /// ``ElevationChartView`` alone.
-private struct ElevationChartSpokenPosition: ViewModifier {
+struct ElevationChartSpokenPosition: ViewModifier {
     let profile: RouteProfile
     /// Tracker/live-follow positions — see ``TrackerState``.
     let tracker: TrackerState
+    /// What a walk covered, on a walk's graph — see
+    /// ``description(of:in:coverage:)``.
+    var coverage: ElevationChartCoverage?
 
     func body(content: Content) -> some View {
         content.accessibilityValue(
-            Self.description(of: profile.sample(atDistance: tracker.trackerDistance), in: profile)
+            Self.description(
+                of: profile.sample(atDistance: tracker.trackerDistance),
+                in: profile,
+                coverage: coverage
+            )
         )
     }
 
     /// What the tracker is standing on, as the readout says it visually:
     /// elevation first, then how far along the trail it is. Spelled out in
     /// wide units — "535 meters", not "535 m" — because this is spoken.
-    private static func description(
+    ///
+    /// On a walk's graph it ends with whether the walk covered that point,
+    /// which the graph says in colour alone: without it two walks that
+    /// covered the same share of a trail, one its climb and one its road
+    /// back, were the same graph to a hiker stepping along it.
+    static func description(
         of sample: ElevationSample?,
-        in profile: RouteProfile
+        in profile: RouteProfile,
+        coverage: ElevationChartCoverage? = nil
     ) -> String {
         guard let sample else { return String(localized: "No elevation data") }
+        let position = position(of: sample, in: profile)
+        guard let coverage else { return position }
+        let state = coverage.covers(sample.distanceMeters)
+            ? String(localized: "walk.graph.hiked", defaultValue: "Hiked")
+            : String(localized: "walk.graph.notHiked", defaultValue: "Not hiked")
+        return String(localized: "\(position), \(state)")
+    }
+
+    private static func position(of sample: ElevationSample, in profile: RouteProfile) -> String {
         let elevation = HikeFormat.spokenElevation(
             Measurement(value: sample.elevation, unit: UnitLength.meters)
         )
@@ -326,8 +348,13 @@ struct ElevationChartPlot: View, Equatable {
     private static let casingWidth: CGFloat = 4.5
     private static let casingOpacity: Double = 0.3
     /// What a stretch a walk left out is drawn in: the system's gray, which
-    /// is no hike's colour and reads on a light sheet and a dark one.
+    /// reads on a light sheet and a dark one.
     private static let mutedColor = Color.gray
+    /// And how faintly, line and fill: a hike can be given that same gray
+    /// in *Route Style*, and drawn as heavily as a hiked stretch, a
+    /// left-out one was then the same line over the same fill.
+    private static let mutedLineOpacity: Double = 0.55
+    private static let mutedAreaOpacity: Double = 0.12
     /// How many labelled lines the y-axis asks for: the plot is short, and
     /// the readout over it says the heights that matter.
     private static let elevationTickCount = 3
@@ -342,8 +369,16 @@ struct ElevationChartPlot: View, Equatable {
 
     /// The x-scale all three charts share: the route from its start to its
     /// last plotted sample.
-    static func distanceDomain(of profile: RouteProfile) -> ClosedRange<Double> {
-        0...(profile.samples.last?.distanceMeters ?? 1)
+    ///
+    /// - Parameter reachingRouteEnd: To the end of the route instead, as a
+    ///   walk's graph is drawn (``coverage``). A walk's share is of the
+    ///   whole trail, and a trail whose last points carry no height ended
+    ///   its graph where the heights did: a walk over that first half
+    ///   filled the graph beside "50%". The stretch with no heights is a
+    ///   gap at the end, as one at the start has always been.
+    static func distanceDomain(of profile: RouteProfile, reachingRouteEnd: Bool = false) -> ClosedRange<Double> {
+        let lastHeight = profile.samples.last?.distanceMeters ?? 1
+        return 0...(reachingRouteEnd ? max(lastHeight, profile.totalDistanceMeters) : lastHeight)
     }
 
     // Everything this body draws comes from these six, compared as
@@ -373,13 +408,14 @@ struct ElevationChartPlot: View, Equatable {
         // fill ends at a baseline rather than fading to nothing — see
         // ``areaGradientBottomOpacity`` — which is legible over map tiles
         // whatever is behind it.
-        let length = Self.distanceDomain(of: profile).upperBound
+        let distances = Self.distanceDomain(of: profile, reachingRouteEnd: coverage != nil)
+        let length = distances.upperBound
         let bands = coverage?.bands(over: length) ?? ElevationChartShade.bands(of: shades, over: length)
         Chart {
             routeMarks(bands: bands)
             pauseMarks()
         }
-        .chartXScale(domain: Self.distanceDomain(of: profile))
+        .chartXScale(domain: distances)
         .chartYScale(domain: domain)
         .chartXAxis {
             AxisMarks { value in
@@ -422,6 +458,7 @@ struct ElevationChartPlot: View, Equatable {
                         profile: profile,
                         tint: tint,
                         domain: domain,
+                        distances: distances,
                         tracker: tracker,
                         onScrub: onScrub,
                         onScrubbingChanged: onScrubbingChanged
@@ -499,7 +536,13 @@ struct ElevationChartPlot: View, Equatable {
             )
         }
         .interpolationMethod(.catmullRom)
-        .foregroundStyle(bands.isEmpty ? AnyShapeStyle(tint) : AnyShapeStyle(Self.gradient(across: bands, tint: tint)))
+        .foregroundStyle(
+            bands.isEmpty
+                ? AnyShapeStyle(tint)
+                : AnyShapeStyle(
+                    Self.gradient(across: bands, tint: tint, opacity: 1, mutedOpacity: Self.mutedLineOpacity)
+                )
+        )
         .alignsMarkStylesWithPlotArea(!bands.isEmpty)
         .lineStyle(
             StrokeStyle(
@@ -514,7 +557,14 @@ struct ElevationChartPlot: View, Equatable {
     /// or each stretch's own.
     private func areaStyle(bands: [ElevationChartShade.Band]) -> AnyShapeStyle {
         guard bands.isEmpty else {
-            return AnyShapeStyle(Self.gradient(across: bands, tint: tint, opacity: Self.shadedAreaOpacity))
+            return AnyShapeStyle(
+                Self.gradient(
+                    across: bands,
+                    tint: tint,
+                    opacity: Self.shadedAreaOpacity,
+                    mutedOpacity: Self.mutedAreaOpacity
+                )
+            )
         }
         return AnyShapeStyle(
             LinearGradient(
@@ -530,11 +580,14 @@ struct ElevationChartPlot: View, Equatable {
     private static func gradient(
         across bands: [ElevationChartShade.Band],
         tint: Color,
-        opacity: Double = 1
+        opacity: Double,
+        mutedOpacity: Double
     ) -> LinearGradient {
         LinearGradient(
             stops: bands.flatMap { band in
-                let color = (band.isMuted ? mutedColor : band.shade?.color ?? tint).opacity(opacity)
+                let color = band.isMuted
+                    ? mutedColor.opacity(mutedOpacity)
+                    : (band.shade?.color ?? tint).opacity(opacity)
                 return [
                     Gradient.Stop(color: color, location: band.fractions.lowerBound),
                     Gradient.Stop(color: color, location: band.fractions.upperBound),
@@ -669,6 +722,9 @@ struct ElevationChartMarks: View, Equatable {
     let profile: RouteProfile
     let tint: Color
     let domain: ClosedRange<Double>
+    /// The x-scale, the plot's own — see
+    /// ``ElevationChartPlot/distanceDomain(of:reachingRouteEnd:)``.
+    let distances: ClosedRange<Double>
     let tracker: TrackerState
     let onScrub: (Double) -> Void
     let onScrubbingChanged: (Bool) -> Void
@@ -745,6 +801,7 @@ struct ElevationChartMarks: View, Equatable {
         lhs.plot == rhs.plot
             && lhs.tint == rhs.tint
             && lhs.domain == rhs.domain
+            && lhs.distances == rhs.distances
             && lhs.profile.samples == rhs.profile.samples
     }
 
@@ -784,7 +841,7 @@ struct ElevationChartMarks: View, Equatable {
             liveMarks(sample: liveSample)
         }
         .chartXScale(
-            domain: ElevationChartPlot.distanceDomain(of: profile),
+            domain: distances,
             range: .plotDimension(startPadding: plot.minX, endPadding: size.width - plot.maxX)
         )
         .chartYScale(
@@ -825,7 +882,7 @@ struct ElevationChartMarks: View, Equatable {
                 // real change.
                 .onEnded { _ in selection.wrappedValue = nil }
         }
-        .chartXScale(domain: ElevationChartPlot.distanceDomain(of: profile))
+        .chartXScale(domain: distances)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
     }
