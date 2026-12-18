@@ -107,6 +107,35 @@ struct ElevationChartCoverageTests {
             RouteCoordinate(latitude: 47.6 + Double(index) * 0.01, longitude: 12.9, elevation: height)
         }
 
+    @Test("a point is covered where a stretch holds it, its ends included")
+    func aPointIsCoveredWhereAStretchHoldsIt() {
+        let coverage = ElevationChartCoverage(ranges: [100...400, 700...900])
+        #expect(coverage.covers(100))
+        #expect(coverage.covers(250))
+        #expect(coverage.covers(900))
+        #expect(!coverage.covers(50))
+        #expect(!coverage.covers(550))
+        #expect(!ElevationChartCoverage(ranges: []).covers(0))
+    }
+
+    @Test("a walk's graph says in words whether the point under its tracker was hiked")
+    func theSpokenPositionSaysWhetherThePointWasHiked() throws {
+        let profile = RouteProfile(route: Self.route)
+        let length = try #require(profile.samples.last?.distanceMeters)
+        let coverage = ElevationChartCoverage(ranges: [0...(length / 2)])
+        let first = try #require(profile.sample(atDistance: 0))
+        let last = try #require(profile.sample(atDistance: length))
+
+        let hiked = ElevationChartSpokenPosition.description(of: first, in: profile, coverage: coverage)
+        let leftOut = ElevationChartSpokenPosition.description(of: last, in: profile, coverage: coverage)
+        #expect(hiked.hasSuffix(", Hiked"), "spoken as \(hiked)")
+        #expect(leftOut.hasSuffix(", Not hiked"), "spoken as \(leftOut)")
+        // The same point on the hike's own graph, which has no walk to say
+        // it of.
+        let plain = ElevationChartSpokenPosition.description(of: first, in: profile)
+        #expect(hiked == "\(plain), Hiked")
+    }
+
     @Test("the hiked half of a profile is drawn in the hike's colour and the rest in none")
     func theHikedHalfIsDrawnInTheHikesColor() throws {
         let profile = RouteProfile(route: Self.route)

@@ -22,6 +22,11 @@ final class RouteHighlight {
     /// Written only through ``move(to:)``, which is what keeps a repeat position
     /// from waking the map — see there.
     private(set) var coordinate: CLLocationCoordinate2D?
+    /// Counts the times the pin was asked for, so that a screen can take off
+    /// the one it placed and no other's — see ``clear(placedAt:)``. Every
+    /// asking counts, a repeat position too: it is who asked last that owns
+    /// the pin, wherever it stands. Nothing observes it.
+    @ObservationIgnored private(set) var revision = 0
 
     /// Moves the highlight, or clears it with `nil`, and notifies the map only
     /// when that actually changes where the pin belongs.
@@ -38,13 +43,27 @@ final class RouteHighlight {
     /// sites are spread across the detail view's scrub, its auto-follow updates
     /// and its toggles, and a missed guard is invisible until someone profiles
     /// a drag.
-    func move(to coordinate: CLLocationCoordinate2D?) {
+    ///
+    /// - Returns: What names this asking — see ``clear(placedAt:)``.
+    @discardableResult func move(to coordinate: CLLocationCoordinate2D?) -> Int {
+        revision += 1
         switch (self.coordinate, coordinate) {
-        case (nil, nil): return
+        case (nil, nil): break
         case let (current?, next?)
-            where current.latitude == next.latitude && current.longitude == next.longitude: return
+            where current.latitude == next.latitude && current.longitude == next.longitude: break
         default: self.coordinate = coordinate
         }
+        return revision
+    }
+
+    /// Takes the pin off, if it is still the one asked for at `revision`.
+    ///
+    /// For a screen that places the pin while it is up and is not the hike's
+    /// own (``WalkSummaryView``): leaving, it takes its pin with it, and
+    /// leaves one a screen has asked for since.
+    func clear(placedAt revision: Int?) {
+        guard let revision, revision == self.revision else { return }
+        move(to: nil)
     }
 }
 

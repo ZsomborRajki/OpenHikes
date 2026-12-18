@@ -103,6 +103,68 @@ extension WalkSummaryTrail {
     }
 }
 
+/// What the stretches a summary has on the map are drawn from, and so what
+/// drawing them is keyed on.
+///
+/// The walk's half as well as the line's. *Edit Route* rewrites a
+/// recording's walk with its line, and over iCloud the line can land
+/// first: the walk is then not along it, and nothing is drawn. Keyed on the
+/// line alone, the stretches stayed off the map when the walk caught up,
+/// under a graph that had its colours and a *Show on Map* that was live.
+nonisolated struct WalkSummaryStretchKey: Equatable, Sendable {
+    /// The prepared trail's line, by its revision. `nil` until the trail is
+    /// prepared from the line on screen.
+    let trailRevision: String?
+    /// Whether the trail on screen is still the one the walk was walked
+    /// along — see ``WalkSummaryTrail/matches(_:on:)``. The stretches are
+    /// measured in metres from the start of *that* route, so a route
+    /// re-imported or edited since would draw them against the wrong
+    /// geometry, and the line, not its length, is what says so: a reversed
+    /// route is as long as it was.
+    let isAlongTrail: Bool
+    /// What the walk covered, in metres from the start of the route.
+    let ranges: [ClosedRange<Double>]
+
+    /// - Parameter trail: The trail the summary has prepared, which may be
+    ///   an earlier line's for the moment between an edit and the next
+    ///   preparation.
+    @MainActor
+    init(walk: HikeWalk, line: ShownLine, trail: WalkSummaryTrail?) {
+        let prepared = trail.flatMap { $0.key == WalkSummaryRouteKey(walk: walk, line: line) ? $0 : nil }
+        trailRevision = prepared?.revision
+        isAlongTrail = prepared?.matches(walk, on: line) ?? false
+        ranges = walk.coverage.ranges
+    }
+}
+
+/// The map's pin for as long as a walk's summary has it.
+///
+/// The summary stands the pin under its graph's tracker, and a touch on the
+/// graph moves it, on a map the summary shares: the hike's own screen places
+/// the same pin, and so does a photograph. So the summary remembers the pin
+/// it asked for last, and takes that one with it when it leaves. It used to
+/// leave it: back in the library's history, the tracker's dot stood on a map
+/// with no graph to say what it was.
+final class WalkSummaryPin {
+    /// Non-isolated for the reason ``RouteHighlight``'s is.
+    nonisolated deinit { /* intentionally empty */ }
+
+    /// The pin this summary asked for last, as ``RouteHighlight`` names it.
+    private var placedAt: Int?
+
+    /// Moves the map's pin, or takes it off with `nil`, as the summary's.
+    func move(_ highlight: RouteHighlight, to coordinate: CLLocationCoordinate2D?) {
+        placedAt = highlight.move(to: coordinate)
+    }
+
+    /// Takes the summary's pin off the map, and leaves one another screen
+    /// has asked for since — see ``RouteHighlight/clear(placedAt:)``.
+    func release(_ highlight: RouteHighlight) {
+        highlight.clear(placedAt: placedAt)
+        placedAt = nil
+    }
+}
+
 /// What a walk's summary leads with — see ``WalkSummaryCoverage``.
 nonisolated enum WalkSummaryGraph {
     /// Nothing to draw a graph from: a trail with no heights, or a walk

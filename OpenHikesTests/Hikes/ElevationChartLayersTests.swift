@@ -150,6 +150,7 @@ struct ElevationChartLayersTests {
                 profile: profile,
                 tint: tint,
                 domain: domain,
+                distances: ElevationChartPlot.distanceDomain(of: profile),
                 tracker: tracker,
                 onScrub: { _ in /* no-op */ },
                 onScrubbingChanged: { _ in /* no-op */ }

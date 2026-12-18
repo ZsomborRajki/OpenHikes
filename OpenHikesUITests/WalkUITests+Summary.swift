@@ -59,4 +59,56 @@ extension WalkUITests {
             "with the summary still the screen on top"
         )
     }
+
+    /// A touch on the graph says, to VoiceOver as well, whether the point
+    /// under it was hiked, and the point stays under the tracker while a
+    /// screen is pushed over the summary: *Map Modes* leads to one, and
+    /// coming back from it starts the summary's work again.
+    @MainActor
+    func testSummaryKeepsItsScrubbedPointUnderAPushedScreen() {
+        // With photographs, which the share card further down opens on.
+        let app = launchWalkShare()
+        openWalkSummary(in: app)
+
+        let chart = element("elevation-chart", in: app)
+        XCTAssertTrue(chart.waitForExistence(timeout: UITestTimeout.existence))
+        let showOnMap = app.buttons["walk-show-on-map"]
+        XCTAssertTrue(waitUntil { showOnMap.isEnabled }, "the trail should be read")
+        let opened = chart.value as? String
+
+        chart.coordinate(withNormalizedOffset: CGVector(dx: Self.leftOutChartPosition, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntilValueChanges(from: opened, on: chart), "a tap moves the tracker")
+        let leftOut = chart.value as? String ?? ""
+        XCTAssertTrue(leftOut.hasSuffix("Not hiked"), "the half the walk left out is spoken as that: \(leftOut)")
+
+        chart.coordinate(withNormalizedOffset: CGVector(dx: Self.hikedChartPosition, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntilValueChanges(from: leftOut, on: chart))
+        let scrubbed = chart.value as? String ?? ""
+        XCTAssertTrue(scrubbed.hasSuffix(", Hiked"), "and the half it covered as hiked: \(scrubbed)")
+
+        // *Show on Map* lowers the sheet, which is what brings the map's
+        // own controls within reach.
+        showOnMap.tap()
+        openOfflineMaps(in: app)
+        popScreen(in: app)
+        XCTAssertTrue(
+            app.navigationBars["Hike Summary"].waitForExistence(timeout: UITestTimeout.navigation),
+            "Back from Offline Maps is the summary"
+        )
+        // Through the share card and back before looking: the summary's
+        // work starts again as it reappears, and a tracker it stood at the
+        // walk's furthest point again would be there long before this.
+        app.buttons["walk-share"].tap()
+        waitForWalkShareCard(in: app)
+        tapWhenReady(app.buttons["Close"])
+        XCTAssertTrue(chart.waitForExistence(timeout: UITestTimeout.navigation))
+        XCTAssertEqual(
+            chart.value as? String,
+            scrubbed,
+            "the tracker should still be where it was scrubbed to"
+        )
+    }
+
+    private static let leftOutChartPosition = 0.8
+    private static let hikedChartPosition = 0.25
 }
