@@ -17,7 +17,7 @@
 //  — the copy that actually ships, not a path in the repository — and assert
 //  the shape of what it declares. They cannot know whether a declaration is
 //  *right*; that argument lives in the manifest's own comments and in
-//  `docs/terms/`. What they can do is make a silent removal loud, and make
+//  the terms. What they can do is make a silent removal loud, and make
 //  anybody adding a collected type say so here as well.
 //
 //  The User ID and Fitness entries are the reason this file exists. Both were

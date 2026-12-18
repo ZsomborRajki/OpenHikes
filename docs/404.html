@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+  Every page this folder published has moved to openhikes.app, which the
+  OpenHikes Web repository serves. GitHub Pages still publishes this folder
+  at zsomborrajki.github.io/OpenHikes/, and answers every address under it
+  with this page, because nothing else is here. It sends each one on: the
+  privacy policy, the terms and the support page to the same page in the same
+  language, and the home page or anything else to the app's page. Earlier
+  builds and App Store listings link these addresses. *Documentation* in
+  AGENTS.md says why the folder stays.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>OpenHikes has moved to openhikes.app</title>
+<script>
+  (function () {
+    var languages = ['cs', 'de', 'el', 'es', 'fr', 'hr', 'hu', 'it', 'ja', 'nl', 'pl',
+      'pt-BR', 'pt-PT', 'ro', 'ru', 'sv', 'tr', 'uk'];
+    var path = location.pathname.replace(/^\/OpenHikes(?=\/|$)/, '');
+    var page = /^\/(?:([A-Za-z]{2}(?:-[A-Za-z]{2})?)\/)?(privacy|terms|support)(?:\/(?:index\.html)?)?$/.exec(path);
+    var target = 'https://openhikes.app/about/';
+    if (page) {
+      var language = languages.indexOf(page[1]) >= 0 ? page[1] + '/' : '';
+      target = 'https://openhikes.app/' + language + page[2] + '/' + location.hash;
+    }
+    location.replace(target);
+  })();
+</script>
+</head>
+<body>
+<p>OpenHikes has moved to <a href="https://openhikes.app/about/">openhikes.app</a>, with its <a href="https://openhikes.app/privacy/">Privacy Policy</a>, <a href="https://openhikes.app/terms/">Terms &amp; Conditions</a> and <a href="https://openhikes.app/support/">Support</a> page in every language.</p>
+</body>
+</html>

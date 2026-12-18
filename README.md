@@ -1,10 +1,10 @@
 # OpenHikes
 
-[![Download on the App Store](docs/images/app-store-badge.svg)](https://apps.apple.com/app/openhikes/id6787467479)
+[![Download on the App Store](https://openhikes.app/about/images/app-store-badge.svg)](https://apps.apple.com/app/openhikes/id6787467479)
 
 OpenHikes is a private, local-first hiking app for iPhone, iPad and Apple Watch, built with SwiftUI, SwiftData and MapKit. Record a hike, import a GPX file or draw a trail, then walk it and read its elevation profile. Download the offline map of any country before you go, free and with no account, and the map is there with no signal.
 
-There is no OpenHikes account and no server holding your hikes: they live on the device and sync through your own private iCloud database. The exceptions are the two ways to share a hike: publishing it to the community, where a person reviews it before other hikers can browse it, and sharing a link, which anybody who has it can open at openhikes.app until you stop sharing it, even after you delete the app. [The privacy policy](https://zsomborrajki.github.io/OpenHikes/privacy/) says exactly what each sends.
+There is no OpenHikes account and no server holding your hikes: they live on the device and sync through your own private iCloud database. The exceptions are the two ways to share a hike: publishing it to the community, where a person reviews it before other hikers can browse it, and sharing a link, which anybody who has it can open at openhikes.app until you stop sharing it, even after you delete the app. [The privacy policy](https://openhikes.app/privacy/) says exactly what each sends.
 
 ## Features
 
@@ -103,7 +103,7 @@ The tests, the optional tools and what CI runs are under *Build and test* in [`A
 | `OpenHikesUITests/` | UI automation |
 | `Scripts/` | Lint, the test runners, the simulated hike, the screenshot capture, the build of the community's OpenStreetMap routes and the gates CI runs |
 | `Screenshots/` | The App Store screenshot set |
-| `docs/` | The GitHub Pages site: the home, privacy, terms and support pages |
+| `docs/` | One page that sends the old GitHub Pages addresses on to [openhikes.app](https://openhikes.app/about/), where the app's page, privacy policy, terms and support page live, published from the [OpenHikes Web](https://github.com/ZsomborRajki/OpenHikesWeb) repository |
 
 ## License
 

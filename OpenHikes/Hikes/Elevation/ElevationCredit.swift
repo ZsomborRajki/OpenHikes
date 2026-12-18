@@ -19,7 +19,8 @@
 //  - (d) Nothing may suggest that Copernicus or Airbus endorses the app,
 //    which a credit worded as theirs does not.
 //
-//  `ElevationCreditTermsTests` holds the terms to both sentences.
+//  The OpenHikes Web repository, which publishes the terms, holds every
+//  language's page to both sentences in its documents test.
 //
 //  Neither sentence is localized, as no data credit in the app is (see
 //  ``TileAttribution``): it is the licensor's wording, not ours to translate.

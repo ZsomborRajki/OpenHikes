@@ -83,7 +83,7 @@ struct HikeDeletionPromptTests {
         #expect(photographs.lowerBound < walks.lowerBound)
     }
 
-    /// The promise `docs/privacy` and `docs/terms` both make is that removing
+    /// The promise the privacy policy and the terms both make is that removing
     /// a hike from your own device does not withdraw a submission. This is the
     /// one moment the app can say so — and it must not imply otherwise by
     /// staying quiet.
