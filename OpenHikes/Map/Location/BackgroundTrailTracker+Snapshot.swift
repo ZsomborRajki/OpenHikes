@@ -46,27 +46,91 @@ extension BackgroundTrailTracker {
         /// ``SharedTrailSnapshot/elevationProfileMeters``, or empty for a
         /// route with none.
         let profileMeters: [Double]
+        /// ``SharedTrailSnapshot/elevationProfilePauseIndices``, or empty
+        /// for a route no pause breaks.
+        let profilePauseIndices: [Int]
 
         init(_ profile: RouteProfile) {
             summary = profile.elevation
-            profileMeters = Self.profileMeters(of: profile)
+            let sketch = ProfileSketch(profile)
+            profileMeters = sketch.meters
+            profilePauseIndices = sketch.pauseIndices
+        }
+    }
+
+    /// A route's heights at even steps of its length, each read from the
+    /// walked piece its step is on.
+    ///
+    /// A pause, a lift or the jump between two GPX segments has no length
+    /// (see `RouteBoundary`), so the heights either side of one stand at
+    /// one distance, and the nearest sample to a step beside it can be
+    /// across it. A step that took that height would draw a slope where
+    /// the route counts no climb. So each step is read among the samples of
+    /// its own piece, and the steps a pause arrives at are named, for the
+    /// widget to draw the pieces apart.
+    nonisolated struct ProfileSketch: Sendable, Equatable {
+        /// The heights, or none for a route with no length or no heights.
+        var meters: [Double] = []
+        /// The indices into ``meters`` of the steps a pause arrives at.
+        var pauseIndices: [Int] = []
+
+        /// - Parameter count: how many steps. Each is a binary search among
+        ///   the plotted samples: cheap enough to take beside every match.
+        init(_ profile: RouteProfile, count: Int = SnapshotElevation.profileSampleCount) {
+            let total = profile.totalDistanceMeters
+            let samples = profile.samples
+            guard total > 0, count > 1, !samples.isEmpty else { return }
+            let pauses = profile.pauseDistances
+            let runs = Self.runs(of: samples, cutAt: pauses)
+
+            var crossed = 0
+            var previousPiece = 0
+            for step in 0..<count {
+                let distance = total * Double(step) / Double(count - 1)
+                // A step that stands on a pause is on the piece after it.
+                while crossed < pauses.count, pauses[crossed] <= distance { crossed += 1 }
+                if step > 0, crossed != previousPiece { pauseIndices.append(step) }
+                previousPiece = crossed
+                // A piece with no heights of its own takes the nearest there is.
+                let run = runs[crossed] ?? samples.indices
+                meters.append(samples[Self.nearest(to: distance, in: run, of: samples)].elevation)
+            }
         }
 
-        /// The route's heights at even steps of its length, or none for a
-        /// route with no length or no heights. Each is the plotted sample
-        /// nearest its step, which is O(log n): cheap enough to take beside
-        /// every match.
-        static func profileMeters(of profile: RouteProfile, count: Int = profileSampleCount) -> [Double] {
-            let total = profile.totalDistanceMeters
-            guard total > 0, count > 1 else { return [] }
-            var heights: [Double] = []
-            heights.reserveCapacity(count)
-            for index in 0..<count {
-                let distance = total * Double(index) / Double(count - 1)
-                guard let sample = profile.sample(atDistance: distance) else { return [] }
-                heights.append(sample.elevation)
+        /// The samples of each walked piece, by how many pauses come before
+        /// it. A sample standing on a pause is on the piece before it unless
+        /// it is the one the walk resumed at.
+        private static func runs(of samples: [ElevationSample], cutAt pauses: [Double]) -> [Int: Range<Int>] {
+            var runs: [Int: Range<Int>] = [:]
+            var crossed = 0
+            for (index, sample) in samples.enumerated() {
+                while crossed < pauses.count,
+                      pauses[crossed] < sample.distanceMeters
+                        || (pauses[crossed] == sample.distanceMeters && sample.resumesAfterPause) {
+                    crossed += 1
+                }
+                runs[crossed] = (runs[crossed]?.lowerBound ?? index)..<(index + 1)
             }
-            return heights
+            return runs
+        }
+
+        /// The sample of `run` nearest `distance`. The samples are in route
+        /// order, so their distances never decrease.
+        private static func nearest(to distance: Double, in run: Range<Int>, of samples: [ElevationSample]) -> Int {
+            var low = run.lowerBound
+            var high = run.upperBound - 1
+            while low < high {
+                let middle = (low + high) / 2
+                if samples[middle].distanceMeters < distance {
+                    low = middle + 1
+                } else {
+                    high = middle
+                }
+            }
+            guard low > run.lowerBound else { return low }
+            let before = distance - samples[low - 1].distanceMeters
+            let after = samples[low].distanceMeters - distance
+            return before <= after ? low - 1 : low
         }
     }
 
@@ -248,6 +312,7 @@ extension BackgroundTrailTracker {
             elevationGainMeters: elevation.summary.gainMeters,
             elevationLossMeters: elevation.summary.lossMeters,
             elevationProfileMeters: elevation.profileMeters.isEmpty ? nil : elevation.profileMeters,
+            elevationProfilePauseIndices: elevation.profilePauseIndices.isEmpty ? nil : elevation.profilePauseIndices,
             liveFix: liveFix
         )
     }

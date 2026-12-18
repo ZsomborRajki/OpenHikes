@@ -26,7 +26,15 @@
 //  publishes, so the heading can be minutes old. The clock time beside it is
 //  what stays true meanwhile (see `SharedTrailSnapshot.arrival`), and it is
 //  dropped once it is behind the entry's own date, when it would be a time
-//  the hiker has already missed.
+//  the hiker has already missed. The timeline holds an entry dated at the
+//  arrival for that (`TrailWidgetProvider.timeline(from:)`), so it goes on
+//  time with no reload.
+//
+//  **A recording's clock runs through a pause.** It is the session's clock,
+//  the one the app's recording bar ticks, which a pause does not stop: the
+//  app publishes that figure again while paused, and a heading standing
+//  still would jump at each write. The glyph before the title says the
+//  recording is paused.
 //
 //  A value and not a view, for the reason `HikeActivityPresentation` is one:
 //  the words are the widget, and a suite can read them without rendering.
@@ -163,12 +171,18 @@ nonisolated extension TrailStatsPresentation {
 
     /// What is still to climb, or the route's whole climb where the walk
     /// cannot say: a plain follow has no way ahead to measure.
+    ///
+    /// A walk that measured the way ahead and found no climb on it has no
+    /// line at all. The route's whole climb in this place would read as
+    /// what is left, on the descent from the top of it.
     private static func climbAheadLine(_ snapshot: SharedTrailSnapshot, locale: Locale) -> Line? {
-        if let ahead = TrailWidgetMetric.ascentLeft(meters: snapshot.walk?.ascentLeftMeters, locale: locale) {
-            return Line(
-                symbolName: ahead.symbolName,
-                text: String(localized: "stats.ascentLeft", defaultValue: "\(ahead.value) still to climb")
-            )
+        if let left = snapshot.walk?.ascentLeftMeters {
+            return TrailWidgetMetric.ascentLeft(meters: left, locale: locale).map { ahead in
+                Line(
+                    symbolName: ahead.symbolName,
+                    text: String(localized: "stats.ascentLeft", defaultValue: "\(ahead.value) still to climb")
+                )
+            }
         }
         return TrailWidgetMetric.ascent(meters: snapshot.elevationGainMeters, locale: locale).map { climb in
             Line(symbolName: climb.symbolName, text: climb.accessibilityPhrase)
@@ -219,9 +233,8 @@ nonisolated extension TrailStatsPresentation {
 
         title = snapshot.title
         stateGlyph = snapshot.isCapturingFixes ? .recording : .paused
-        // A running clock while fixes arrive, and the same figure standing
-        // still through a pause: the system's clock cannot be told to stop.
-        heading = snapshot.isCapturingFixes ? .clock(start: snapshot.clockStart) : .text(elapsed)
+        // The session's clock, which a pause does not stop: see the header.
+        heading = .clock(start: snapshot.clockStart)
         detail = Self.joined([distance?.value, speed?.value])
         chips = []
         progress = nil

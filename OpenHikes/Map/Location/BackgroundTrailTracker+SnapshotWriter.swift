@@ -157,6 +157,9 @@ extension BackgroundTrailTracker {
             // selected: the trail is rebuilt only when it changes.
             if snapshot.elevationProfileMeters == nil, !elevation.profileMeters.isEmpty {
                 snapshot.elevationProfileMeters = elevation.profileMeters
+                snapshot.elevationProfilePauseIndices = elevation.profilePauseIndices.isEmpty
+                    ? nil
+                    : elevation.profilePauseIndices
             }
             snapshot.updatedAt = .now
             SharedStore.save(snapshot)

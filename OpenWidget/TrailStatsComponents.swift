@@ -234,6 +234,10 @@ struct TrailStatsGrid: View {
 /// The ground behind the hiker is not shaded apart from the ground ahead.
 /// The payload says where the hiker is, not which way they are walking, and
 /// a walk heading back down the route has its start ahead of it.
+///
+/// Each walked piece of the route is a line of its own, with its own fill
+/// under it (``TrailStatsProfile/runs``). A lift or a drive between two of
+/// them is a gap, never a slope: the route counts no climb there.
 struct TrailStatsProfileChart: View {
     let profile: TrailStatsProfile
     let tint: Color
@@ -254,27 +258,35 @@ struct TrailStatsProfileChart: View {
 
     var body: some View {
         Canvas { context, size in
-            let line = Self.line(of: profile, in: size)
-            var area = line
-            area.addLine(to: CGPoint(x: size.width, y: size.height))
-            area.addLine(to: CGPoint(x: 0, y: size.height))
-            area.closeSubpath()
-            context.fill(
-                area,
-                with: .linearGradient(
-                    Gradient(colors: [
-                        tint.opacity(Metrics.fillTopOpacity),
-                        tint.opacity(Metrics.fillBottomOpacity),
-                    ]),
-                    startPoint: .zero,
-                    endPoint: CGPoint(x: 0, y: size.height)
+            for run in profile.runs {
+                let points = Self.points(of: run, of: profile, in: size)
+                guard let first = points.first, let last = points.last else { continue }
+                var line = Path()
+                line.addLines(points)
+                var area = line
+                area.addLine(to: CGPoint(x: last.x, y: size.height))
+                area.addLine(to: CGPoint(x: first.x, y: size.height))
+                area.closeSubpath()
+                context.fill(
+                    area,
+                    with: .linearGradient(
+                        Gradient(colors: [
+                            tint.opacity(Metrics.fillTopOpacity),
+                            tint.opacity(Metrics.fillBottomOpacity),
+                        ]),
+                        startPoint: .zero,
+                        endPoint: CGPoint(x: 0, y: size.height)
+                    )
                 )
-            )
-            context.stroke(
-                line,
-                with: .color(tint),
-                style: StrokeStyle(lineWidth: Metrics.lineWidth, lineCap: .round, lineJoin: .round)
-            )
+                // A piece too short for a second height is still drawn: the
+                // round cap makes a dot of its one point.
+                if points.count == 1 { line.addLine(to: first) }
+                context.stroke(
+                    line,
+                    with: .color(tint),
+                    style: StrokeStyle(lineWidth: Metrics.lineWidth, lineCap: .round, lineJoin: .round)
+                )
+            }
             if let position = profile.position {
                 Self.drawMark(at: Self.point(at: position, of: profile, in: size), tint: tint, size: size, in: &context)
             }
@@ -292,18 +304,10 @@ struct TrailStatsProfileChart: View {
         )
     }
 
-    private static func line(of profile: TrailStatsProfile, in size: CGSize) -> Path {
-        var path = Path()
+    /// Where the heights of one walked piece are drawn, in order.
+    static func points(of run: Range<Int>, of profile: TrailStatsProfile, in size: CGSize) -> [CGPoint] {
         let last = max(1, profile.levels.count - 1)
-        for index in profile.levels.indices {
-            let point = point(at: Double(index) / Double(last), of: profile, in: size)
-            if index == 0 {
-                path.move(to: point)
-            } else {
-                path.addLine(to: point)
-            }
-        }
-        return path
+        return run.map { point(at: Double($0) / Double(last), of: profile, in: size) }
     }
 
     /// The hiker: a dot on the line, and a hairline down to the foot of the

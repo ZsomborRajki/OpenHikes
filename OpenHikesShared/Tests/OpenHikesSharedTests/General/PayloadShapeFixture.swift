@@ -53,6 +53,7 @@ enum PayloadShapeFixture {
         elevationGainMeters: 512.5,
         elevationLossMeters: 498.5,
         elevationProfileMeters: [512.5, 640.5, 1011.5],
+        elevationProfilePauseIndices: [2],
         liveFix: SharedTrailSnapshot.LiveFix(
             coordinate: SharedTrailSnapshot.CodableCoordinate(
                 latitude: 47.6965,

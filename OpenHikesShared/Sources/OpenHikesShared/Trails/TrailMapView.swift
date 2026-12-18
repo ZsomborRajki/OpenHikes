@@ -74,16 +74,8 @@ public struct TrailMapView: View {
                     let imageRect = Self.aspectFillRect(aspectRatio: resolved.basemap.aspectRatio, in: size)
                     context.draw(resolved.image.interpolation(.high), in: imageRect)
 
-                    let rect = resolved.basemap.visibleRect
                     func place(_ coordinate: SharedTrailSnapshot.CodableCoordinate) -> CGPoint {
-                        let normalized = rect.normalizedPoint(
-                            latitude: coordinate.latitude,
-                            longitude: coordinate.longitude
-                        )
-                        return CGPoint(
-                            x: imageRect.minX + normalized.x * imageRect.width,
-                            y: imageRect.minY + normalized.y * imageRect.height
-                        )
+                        resolved.basemap.point(of: coordinate, in: imageRect)
                     }
 
                     TrailStroke.draw(
@@ -152,6 +144,55 @@ public struct TrailMapView: View {
             width: filled.width,
             height: filled.height
         )
+    }
+}
+
+public extension TrailBasemap {
+    /// Where `coordinate` is drawn when this image is placed in `imageRect`:
+    /// the one projection the map's line and the question below share.
+    internal func point(of coordinate: SharedTrailSnapshot.CodableCoordinate, in imageRect: CGRect) -> CGPoint {
+        let normalized = visibleRect.normalizedPoint(
+            latitude: coordinate.latitude,
+            longitude: coordinate.longitude
+        )
+        return CGPoint(
+            x: imageRect.minX + normalized.x * imageRect.width,
+            y: imageRect.minY + normalized.y * imageRect.height
+        )
+    }
+
+    /// Whether a view of `size` that this image fills draws every point of
+    /// `polyline`, with none of them cropped away.
+    func shows(_ polyline: [SharedTrailSnapshot.CodableCoordinate], filling size: CGSize) -> Bool {
+        let imageRect = TrailMapView.aspectFillRect(aspectRatio: aspectRatio, in: size)
+        // A point the fill puts on the view's very edge is still drawn.
+        let view = CGRect(origin: .zero, size: size).insetBy(dx: -Self.edgeSlack, dy: -Self.edgeSlack)
+        return polyline.allSatisfy { view.contains(point(of: $0, in: imageRect)) }
+    }
+
+    private static let edgeSlack: CGFloat = 0.5
+}
+
+public extension TrailBasemapSet {
+    /// The image a view of `size` draws under `polyline`, or `nil` where the
+    /// best there is would crop the line.
+    ///
+    /// ``image(forAspectRatio:appearance:)`` falls back across shape, so that
+    /// a half-rendered set still draws a map, and a shape near the view's
+    /// own loses only the padding it was rendered with. A set rendered
+    /// before a shape existed, or one a render left short of it, holds only
+    /// shapes far from the view's, and filling the view with one of those
+    /// crops the trail itself. A view that would sooner draw the whole line
+    /// with no map under it asks here.
+    func image(
+        showingAll polyline: [SharedTrailSnapshot.CodableCoordinate],
+        in size: CGSize,
+        appearance: TrailBasemapAppearance
+    ) -> TrailBasemap? {
+        guard size.width > 0, size.height > 0,
+              let basemap = image(forAspectRatio: size.width / size.height, appearance: appearance),
+              basemap.shows(polyline, filling: size) else { return nil }
+        return basemap
     }
 }
 

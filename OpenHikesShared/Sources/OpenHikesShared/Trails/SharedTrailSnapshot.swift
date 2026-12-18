@@ -57,6 +57,16 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
     /// field existed still decodes: the widget reads what the last launch
     /// left in the App Group until the app runs again.
     public var elevationProfileMeters: [Double]? // swiftlint:disable:this discouraged_optional_collection
+    /// The indices into ``elevationProfileMeters`` of the heights a pause
+    /// arrives at, in order: the convention ``pauseIndices`` keeps for the
+    /// line. `nil` for a route with no pause, and from a writer that sent
+    /// none.
+    ///
+    /// The step arriving at each one crosses a lift, a drive or the jump
+    /// between two GPX `<trkseg>`s. The route counts no climb over it, so
+    /// the profile draws no slope there: the heights either side are two
+    /// pieces of walking, and each is read from its own piece.
+    public var elevationProfilePauseIndices: [Int]? // swiftlint:disable:this discouraged_optional_collection
     /// Decimated route, in order — enough points to draw the trail's shape,
     /// not the full track. See ``line(of:cutAt:maxPoints:pauseEndBudget:coordinate:)``.
     public var polyline: [CodableCoordinate]
@@ -91,6 +101,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         elevationGainMeters: Double? = nil,
         elevationLossMeters: Double? = nil,
         elevationProfileMeters: [Double]? = nil, // swiftlint:disable:this discouraged_optional_collection
+        elevationProfilePauseIndices: [Int]? = nil, // swiftlint:disable:this discouraged_optional_collection
         liveFix: LiveFix? = nil,
         walk: Walk? = nil,
         updatedAt: Date = .now
@@ -104,6 +115,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         self.elevationGainMeters = elevationGainMeters
         self.elevationLossMeters = elevationLossMeters
         self.elevationProfileMeters = elevationProfileMeters
+        self.elevationProfilePauseIndices = elevationProfilePauseIndices
         self.polyline = polyline
         self.pauseIndices = pauseIndices
         self.liveFix = liveFix

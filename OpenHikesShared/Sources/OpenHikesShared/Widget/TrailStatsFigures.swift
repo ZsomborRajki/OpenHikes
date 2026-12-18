@@ -127,7 +127,13 @@ public extension SharedTrailSnapshot {
     /// The shape of the route's climb, with the hiker on it while there is a
     /// live fix, or `nil` for a route with no heights.
     var statsProfile: TrailStatsProfile? {
-        elevationProfileMeters.flatMap { TrailStatsProfile(heights: $0, position: fractionComplete) }
+        elevationProfileMeters.flatMap { heights in
+            TrailStatsProfile(
+                heights: heights,
+                pauseIndices: elevationProfilePauseIndices ?? [],
+                position: fractionComplete
+            )
+        }
     }
 }
 
@@ -167,27 +173,53 @@ public struct TrailStatsProfile: Sendable, Equatable {
     /// ``minimumReliefMeters`` above it or at its highest, whichever is the
     /// further.
     public let levels: [Double]
+    /// The walked pieces of the route, each a run of ``levels``, in order:
+    /// one run for a route nothing breaks.
+    ///
+    /// A pause, a lift or the jump between two GPX segments is no climb
+    /// (see ``SharedTrailSnapshot/elevationProfilePauseIndices``), so the
+    /// line is drawn a piece at a time and nothing joins two of them.
+    public let runs: [Range<Int>]
     /// Where the hiker is along the route, `0...1`, or `nil` with no fix.
     public let position: Double?
 
     /// `nil` for fewer than two heights, or for one that is not a number:
     /// there is no shape to draw.
-    public init?(heights: [Double], position: Double? = nil) {
+    ///
+    /// - Parameter pauseIndices: the heights a pause arrives at. One that
+    ///   names no height, or the first, breaks nothing and is passed over.
+    public init?(heights: [Double], pauseIndices: [Int] = [], position: Double? = nil) {
         guard heights.count > 1, heights.allSatisfy(\.isFinite),
               let low = heights.min(), let high = heights.max() else { return nil }
         let relief = max(high - low, Self.minimumReliefMeters)
         levels = heights.map { ($0 - low) / relief }
+        var pieces: [Range<Int>] = []
+        var start = 0
+        for index in pauseIndices.sorted() where index > start && index < heights.count {
+            pieces.append(start..<index)
+            start = index
+        }
+        pieces.append(start..<heights.count)
+        runs = pieces
         self.position = position.flatMap { $0.isFinite ? $0.clamped(to: 0...1) : nil }
     }
 
     /// The level `fraction` of the way along the route, read between the two
     /// heights either side of it: where the hiker's mark stands on the line.
+    ///
+    /// Between two pieces there is no line to stand on, so a place there
+    /// takes the height of the nearer piece's end.
     public func level(at fraction: Double) -> Double {
         guard fraction.isFinite, let last = levels.indices.last else { return 0 }
         let place = fraction.clamped(to: 0...1) * Double(last)
         let lower = Int(place.rounded(.down))
         let upper = min(lower + 1, last)
         let share = place - Double(lower)
+        if upper != lower, runs.contains(where: { $0.lowerBound == upper }) {
+            return levels[share < Self.midway ? lower : upper]
+        }
         return levels[lower] + (levels[upper] - levels[lower]) * share
     }
+
+    private static let midway = 0.5
 }

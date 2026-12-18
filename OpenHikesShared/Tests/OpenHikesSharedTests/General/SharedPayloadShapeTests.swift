@@ -67,6 +67,7 @@ struct SharedPayloadShapeTests {
                 "elevationLossMeters: number",
                 "elevationLowMeters: number",
                 "elevationProfileMeters[]: number",
+                "elevationProfilePauseIndices[]: number",
                 "hikeID: string",
                 "liveFix.coordinate.latitude: number",
                 "liveFix.coordinate.longitude: number",

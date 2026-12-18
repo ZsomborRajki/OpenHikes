@@ -37,6 +37,7 @@ struct TrailStatsContent: View {
 
     @Environment(\.widgetContentMargins) private var margins
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
+    @Environment(\.colorScheme) private var colorScheme
 
     private enum Metrics {
         /// The least the figures stand in from an edge, where the system
@@ -163,8 +164,12 @@ struct TrailStatsContent: View {
                 )
             }
             if let weather {
-                TrailWidgetTemperature(text: weather.formatted(), onMap: map.hasMap && showsBackground)
-                    .padding(Metrics.weatherInset)
+                let appearance: TrailBasemapAppearance = colorScheme == .dark ? .dark : .light
+                TrailWidgetTemperature(
+                    text: weather.formatted(),
+                    onMap: showsBackground && map.basemaps(in: layout.panel, appearance: appearance) != nil
+                )
+                .padding(Metrics.weatherInset)
             }
         }
         .frame(width: layout.panel.width, height: layout.panel.height, alignment: .topLeading)
@@ -179,6 +184,8 @@ struct TrailStatsBackdrop: View {
     /// Whether a temperature stands in the panel's corner and needs the map
     /// darkened under it.
     let dimsCorner: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
 
     private enum Metrics {
         static let routeLineWidth: Double = 3
@@ -204,21 +211,24 @@ struct TrailStatsBackdrop: View {
     }
 
     private var panel: some View {
-        ZStack {
+        // None where the map there is would crop the line: the map view
+        // then draws the line alone, fitted to the panel.
+        let basemaps = map.basemaps(in: layout.panel, appearance: colorScheme == .dark ? .dark : .light)
+        return ZStack {
             // A shade darker than the figures' ground, so the panel reads as
             // a panel before its map has rendered, and under a recording's
             // trace, which never has one.
             Rectangle().fill(.fill.tertiary.opacity(Metrics.panelFillOpacity))
             TrailMapView(
                 polyline: map.polyline,
-                basemaps: map.basemaps,
+                basemaps: basemaps,
                 tint: map.tint,
                 pauseIndices: map.pauseIndices,
                 liveFix: map.liveFix,
                 lineWidth: Metrics.routeLineWidth,
                 imageData: TrailWidgetBasemapImages.data(named:)
             )
-            if dimsCorner, map.hasMap {
+            if dimsCorner, basemaps != nil {
                 LinearGradient(
                     stops: [
                         .init(color: .black.opacity(Metrics.scrimOpacity), location: 0),

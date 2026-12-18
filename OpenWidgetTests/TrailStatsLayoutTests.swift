@@ -17,6 +17,10 @@ import WidgetKit
 
 @Suite("Trail stats layout")
 struct TrailStatsLayoutTests {
+    /// The map panel of a medium widget on the phone the placeholder maps
+    /// were rendered for.
+    private static let panel = CGSize(width: 101, height: 158)
+
     private static let polyline: [SharedTrailSnapshot.CodableCoordinate] = [
         .init(latitude: 47.63, longitude: 12.86),
         .init(latitude: 47.64, longitude: 12.87),
@@ -72,12 +76,35 @@ struct TrailStatsLayoutTests {
         var snapshot = TrailWidgetProvider.placeholderSnapshot
         snapshot.tintHex = "#FF9500FF"
         let map = TrailStatsMap(trail: snapshot, basemaps: TrailWidgetPlaceholderBasemaps.set)
-        #expect(map.hasMap)
+        #expect(map.basemaps(in: Self.panel, appearance: .light) == TrailWidgetPlaceholderBasemaps.set)
+        #expect(map.basemaps(in: Self.panel, appearance: .dark) == TrailWidgetPlaceholderBasemaps.set)
         #expect(map.polyline == snapshot.polyline)
         #expect(map.liveFix == nil)
         #expect(map.tint == Color(hex: "#FF9500FF"))
 
-        #expect(!TrailStatsMap(trail: snapshot, basemaps: nil).hasMap)
+        #expect(TrailStatsMap(trail: snapshot, basemaps: nil).basemaps(in: Self.panel, appearance: .light) == nil)
+    }
+
+    /// An install updated from a build that rendered two shapes has no
+    /// upright map until the app next refreshes the set, and a render can
+    /// leave a set short of one. The square map cropped to the panel loses
+    /// the trail's ends, so the panel draws the line alone, fitted.
+    @Test("a trail whose upright map is missing draws its line alone, not a map that crops it")
+    func missingUprightMap() throws {
+        let snapshot = TrailWidgetProvider.placeholderSnapshot
+        var older = TrailWidgetPlaceholderBasemaps.set
+        older.images.removeAll { $0.variant == .tall }
+        try #require(!older.images.isEmpty)
+        // The premise: the map the panel would otherwise fill itself with
+        // puts part of the route outside it.
+        let fallback = try #require(
+            older.image(forAspectRatio: Self.panel.width / Self.panel.height, appearance: .light)
+        )
+        #expect(!fallback.shows(snapshot.polyline, filling: Self.panel))
+
+        let map = TrailStatsMap(trail: snapshot, basemaps: older)
+        #expect(map.basemaps(in: Self.panel, appearance: .light) == nil)
+        #expect(map.basemaps(in: Self.panel, appearance: .dark) == nil)
     }
 
     /// A map is rendered for a line that stays where it is, and a recording's
@@ -92,7 +119,7 @@ struct TrailStatsLayoutTests {
             polyline: Self.polyline
         )
         let map = TrailStatsMap(recording: recording)
-        #expect(!map.hasMap)
+        #expect(map.basemaps(in: Self.panel, appearance: .light) == nil)
         #expect(map.basemaps == nil)
         #expect(map.liveFix == Self.polyline.last)
         #expect(map.pauseIndices.isEmpty)
@@ -121,6 +148,32 @@ struct TrailStatsLayoutTests {
         // Past either end is the end.
         #expect(TrailStatsProfileChart.point(at: 4, of: profile, in: size) == end)
         #expect(TrailStatsProfileChart.point(at: -1, of: profile, in: size) == start)
+    }
+
+    /// A lift between two walks is a gap in the line. Drawn through, it
+    /// would be a climb the route does not count.
+    @Test("the profile draws each walked piece apart, and nothing across a pause")
+    func profilePiecesAreDrawnApart() throws {
+        let profile = try #require(
+            TrailStatsProfile(heights: [1000, 1000, 1000, 1800, 1800], pauseIndices: [3])
+        )
+        let size = CGSize(width: 400, height: 60)
+        #expect(profile.runs.count == 2)
+
+        let lower = TrailStatsProfileChart.points(of: profile.runs[0], of: profile, in: size)
+        let upper = TrailStatsProfileChart.points(of: profile.runs[1], of: profile, in: size)
+        #expect(lower.map(\.x) == [0, 100, 200])
+        #expect(upper.map(\.x) == [300, 400])
+        // Each piece is level, and the second stands above the first.
+        #expect(Set(lower.map(\.y)).count == 1)
+        #expect(Set(upper.map(\.y)).count == 1)
+        #expect(try #require(upper.first).y < (try #require(lower.first).y))
+        // The hiker's mark in the gap stands at one piece's height or the
+        // other's, never between them.
+        let heights = Set(lower.map(\.y) + upper.map(\.y))
+        for fraction in stride(from: 0.5, through: 0.75, by: 0.05) {
+            #expect(heights.contains(TrailStatsProfileChart.point(at: fraction, of: profile, in: size).y))
+        }
     }
 
     @Test("the gallery shows a walk under way, with every figure the widget has")

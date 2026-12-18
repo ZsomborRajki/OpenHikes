@@ -109,8 +109,20 @@ struct TrailStatsMap {
         tint = .red
     }
 
-    /// Whether a rendered map is behind whatever is drawn on the panel.
-    var hasMap: Bool { polyline.count > 1 && !(basemaps?.images.isEmpty ?? true) }
+    /// The rendered maps a panel of `size` draws on, or `nil` where none of
+    /// them shows the whole line there, and the panel draws the line alone,
+    /// fitted to it.
+    ///
+    /// The panel is the shape `TrailBasemapVariant.tall` is rendered at, and
+    /// a set can be without that shape: one rendered before it existed,
+    /// until the app next refreshes it, or one a render left short. The
+    /// square or the wide map would then be cropped to the panel, and the
+    /// crop takes a trail's ends with it.
+    func basemaps(in size: CGSize, appearance: TrailBasemapAppearance) -> TrailBasemapSet? {
+        guard polyline.count > 1, let basemaps,
+              basemaps.image(showingAll: polyline, in: size, appearance: appearance) != nil else { return nil }
+        return basemaps
+    }
 }
 
 /// Where the map panel stands, worked out from the widget's size so that the

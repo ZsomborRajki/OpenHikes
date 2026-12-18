@@ -129,6 +129,19 @@ struct TrailStatsPresentationTests {
         #expect(presentation.accessibilityValue(showing: .lines, weather: nil).hasPrefix("Paused, "))
     }
 
+    /// The route's whole climb in this place would read as what is left: on
+    /// the way down from a 600 m climb it would say there were 600 m to go.
+    @Test("a walk with nothing left to climb says nothing about a climb")
+    func nothingLeftToClimb() {
+        let presentation = Self.presentation(Self.trail(fix: true, walk: Self.walk(ascentLeft: 0)))
+        #expect(presentation.lines.map(\.text) == ["\(Self.height(742)) now · top \(Self.height(1014))"])
+        #expect(!presentation.accessibilityValue(showing: .lines, weather: nil).contains("Ascent"))
+        // A walk that could not measure the way ahead still states the
+        // route's climb, as a plain follow does.
+        let unmeasured = Self.presentation(Self.trail(fix: true, walk: Self.walk(ascentLeft: nil)))
+        #expect(unmeasured.lines.first?.text == "Ascent \(Self.height(620))")
+    }
+
     @Test("a finished walk says Finished")
     func finishedWalk() {
         let presentation = Self.presentation(
@@ -179,7 +192,11 @@ struct TrailStatsPresentationTests {
 
     // MARK: A recording
 
-    private static func recording(capturing: Bool = true) -> SharedRecordingSnapshot {
+    private static func recording(
+        capturing: Bool = true,
+        elapsed: TimeInterval = 1740,
+        updatedAt: Date = written
+    ) -> SharedRecordingSnapshot {
         SharedRecordingSnapshot(
             sessionID: UUID(),
             startedAt: written.addingTimeInterval(-2000),
@@ -188,9 +205,9 @@ struct TrailStatsPresentationTests {
             polyline: [],
             elevationGainMeters: 180,
             averageSpeedMetersPerSecond: 1.4,
-            elapsedSeconds: 1740,
+            elapsedSeconds: elapsed,
             isCapturingFixes: capturing,
-            updatedAt: written
+            updatedAt: updatedAt
         )
     }
 
@@ -225,13 +242,34 @@ struct TrailStatsPresentationTests {
         #expect(presentation.accessibilityValue(showing: .lines, weather: nil).contains("climbed"))
     }
 
-    /// The system's clock cannot be told to stop, so a pause draws the
-    /// figure as text.
-    @Test("a paused recording's clock stands still")
+    /// The clock is the session's, which a pause does not stop: it is the
+    /// one the app's recording bar ticks. The glyph says the pause.
+    @Test("a paused recording keeps the session's clock running, under a pause glyph")
     func pausedRecording() {
         let presentation = TrailStatsPresentation(recording: Self.recording(capturing: false), locale: Self.locale)
         #expect(presentation.stateGlyph == .paused)
-        #expect(presentation.heading == .text(WidgetFormat.duration(seconds: 1740)))
+        #expect(presentation.heading == .clock(start: Self.written.addingTimeInterval(-1740)))
+    }
+
+    /// The app publishes again while paused, on a scene change, with the
+    /// session's clock five minutes on. A heading that stood still at the
+    /// pause would jump by those five minutes with nothing resumed.
+    @Test("a paused recording published again later shows the same clock")
+    func pausedRecordingPublishedAgain() {
+        let atPause = TrailStatsPresentation(
+            recording: Self.recording(capturing: false, elapsed: 600),
+            locale: Self.locale
+        )
+        let later = TrailStatsPresentation(
+            recording: Self.recording(
+                capturing: false,
+                elapsed: 900,
+                updatedAt: Self.written.addingTimeInterval(300)
+            ),
+            locale: Self.locale
+        )
+        #expect(atPause.heading == later.heading)
+        #expect(later.heading == .clock(start: Self.written.addingTimeInterval(-600)))
     }
 
     // MARK: Speech

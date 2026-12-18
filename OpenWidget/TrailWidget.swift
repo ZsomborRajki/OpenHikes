@@ -18,8 +18,8 @@ import SwiftUI
 import WidgetKit
 
 struct TrailWidgetEntry: TimelineEntry {
-    /// `var` only so ``droppingWeather(at:)`` can move a copy forward to the
-    /// moment the temperature goes off. Nothing else assigns it.
+    /// `var` only so ``advanced(to:)`` can move a copy forward to a moment
+    /// what it draws changes. Nothing else assigns it.
     var date: Date
     let snapshot: SharedTrailSnapshot?
     let recordingSnapshot: SharedRecordingSnapshot?
@@ -103,7 +103,9 @@ struct TrailWidgetEntry: TimelineEntry {
         }
     }
 
-    /// This same entry at `date`, with the temperature gone.
+    /// This same entry at `date`, later on: without the temperature once
+    /// its reading has expired by then, and dated so that whatever a view
+    /// reads against the entry's date, a walk's arrival, is read at `date`.
     ///
     /// The second half of how a reading stops being drawn. The first is the
     /// refresh date — see ``TrailWidgetProvider/nextReload(after:recording:weatherExpiresAt:)``
@@ -113,11 +115,11 @@ struct TrailWidgetEntry: TimelineEntry {
     /// long as the deferral lasts. An entry already in the timeline needs no
     /// permission to be shown, so this is what actually empties the corner on
     /// time. It costs no reload: the entries of one timeline are built once.
-    func droppingWeather(at date: Date) -> Self {
-        var dropped = self
-        dropped.date = date
-        dropped.weather = nil
-        return dropped
+    func advanced(to date: Date) -> Self {
+        var later = self
+        later.date = date
+        if let expiry = weather?.expiresAt, expiry <= date { later.weather = nil }
+        return later
     }
 
     /// Where tapping the widget goes. Absent in the empty state, where there
@@ -378,17 +380,21 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         timeline(from: currentEntry(date: date, pinnedTo: pinnedHikeID))
     }
 
-    /// `entry`, and the same entry without its temperature once the reading
-    /// expires, reloading at the cadence its recording, if any, earns.
+    /// `entry`, and the same entry again at each moment something it draws
+    /// stops being true, reloading at the cadence its recording, if any,
+    /// earns.
+    ///
+    /// Two things go off by the clock: the temperature, when its reading
+    /// expires, and the time a walk arrives, once that time has come. The
+    /// Trail Stats widget states the second ("arrive about 16:40"), and the
+    /// next reload can be six hours away, so the estimate would stand for
+    /// hours after the hiker was due. Each gets an entry dated at its
+    /// moment — see ``TrailWidgetEntry/advanced(to:)``.
     static func timeline(from entry: TrailWidgetEntry) -> Timeline<TrailWidgetEntry> {
         let date = entry.date
         let expiry = entry.weather?.expiresAt
-        var entries = [entry]
-        // The entry that draws no temperature, scheduled for the moment the
-        // one above stops being true. See ``TrailWidgetEntry/droppingWeather(at:)``.
-        if let expiry, expiry > date {
-            entries.append(entry.droppingWeather(at: expiry))
-        }
+        let changes = Set([expiry, entry.snapshot?.arrival].compactMap(\.self).filter { $0 > date })
+        let entries = [entry] + changes.sorted().map(entry.advanced(to:))
         return Timeline(
             entries: entries,
             policy: .after(
