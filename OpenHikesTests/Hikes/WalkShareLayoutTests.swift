@@ -208,7 +208,9 @@ struct WalkShareLayoutTests {
     }
 
     /// Resolved in each language the app ships, because the hosted tests run
-    /// in English, where every option begins with a capital anyway.
+    /// in English, where every option begins with a capital anyway. A name
+    /// in a script with no capitals, such as Japanese, passes as long as it
+    /// does not open in lower case.
     @Test(
         "each line colour is named as a word of its own, in every language",
         arguments: StringCatalogTests.translations
@@ -219,7 +221,7 @@ struct WalkShareLayoutTests {
             label.locale = Locale(identifier: language)
             let name = String(localized: label)
             #expect(name != String(localized: color.label), "\(color) has no \(language) name")
-            #expect(name.first?.isUppercase == true, "\(color) is offered as “\(name)” in \(language)")
+            #expect(name.first?.isLowercase == false, "\(color) is offered as “\(name)” in \(language)")
         }
     }
 }

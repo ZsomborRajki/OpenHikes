@@ -147,6 +147,15 @@ struct MapPurchaseLinksTests {
         #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/sv/terms/")
     }
 
+    /// A region or a script after the language reads the same pages.
+    @Test("a Japanese app opens the Japanese pages", arguments: ["ja", "ja-JP", "ja_JP", "ja-Jpan-JP"])
+    func japaneseOpensJapanesePages(localization: String) {
+        let language = PageLanguage(localization: localization)
+        #expect(language == .japanese)
+        #expect(language.privacyPolicy.absoluteString == "https://zsomborrajki.github.io/OpenHikes/ja/privacy/")
+        #expect(language.termsAndConditions.absoluteString == "https://zsomborrajki.github.io/OpenHikes/ja/terms/")
+    }
+
     /// Brazil's Portuguese, and `pt` with no region, which Apple's own
     /// localizations long used for it.
     @Test("a Brazilian Portuguese app opens Brazil's pages", arguments: ["pt-BR", "pt", "pt_BR"])
@@ -186,8 +195,7 @@ struct MapPurchaseLinksTests {
     func everyShippedLanguageHasPages() throws {
         let shipped = Bundle.main.localizations.filter { $0 != "Base" }
         try #require(
-            ["de", "fr", "es", "it", "ru", "pl", "uk", "ro", "nl", "hr", "tr", "el", "hu", "cs", "sv", "pt-BR", "pt-PT"]
-                .allSatisfy(shipped.contains),
+            StringCatalogTests.translations.allSatisfy(shipped.contains),
             "the bundle lists \(shipped), without every language these pages translate"
         )
         // Each localization reads the pages named for it, so the two
