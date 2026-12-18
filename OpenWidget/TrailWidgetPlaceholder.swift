@@ -64,8 +64,8 @@ extension TrailWidgetProvider {
 
     /// A generic loop shown in the widget gallery / as a redacted placeholder
     /// — never real trail data. It carries elevations so the gallery shows the
-    /// stat chips a real trail would draw rather than an emptier widget than
-    /// the one being chosen.
+    /// stat chips a real trail would draw, and the shape of its climb along
+    /// the bottom, rather than an emptier widget than the one being chosen.
     static let placeholderSnapshot = SharedTrailSnapshot(
         hikeID: UUID(),
         title: String(localized: "Trail"),
@@ -81,7 +81,8 @@ extension TrailWidgetProvider {
         elevationLowMeters: Placeholder.elevationLowMeters,
         elevationHighMeters: Placeholder.elevationHighMeters,
         elevationGainMeters: Placeholder.elevationGainMeters,
-        elevationLossMeters: Placeholder.elevationLossMeters
+        elevationLossMeters: Placeholder.elevationLossMeters,
+        elevationProfileMeters: Placeholder.heights
     )
 
     /// The same loop, part-walked. Only a preview needs it — the live states
@@ -100,13 +101,12 @@ extension TrailWidgetProvider {
         return snapshot
     }()
 
-    /// The followed trail with a walk along it and the shape of its climb:
-    /// what the Trail Stats widget's gallery draws, because most of its
-    /// figures exist only while somebody is walking.
+    /// The followed trail with a walk along it: what the Trail Stats
+    /// widget's gallery draws, because most of its figures exist only while
+    /// somebody is walking.
     static let walkedPlaceholderSnapshot: SharedTrailSnapshot = {
         var snapshot = followedPlaceholderSnapshot
         let left = 1 - Placeholder.walkedFraction
-        snapshot.elevationProfileMeters = Placeholder.heights
         snapshot.walk = SharedTrailSnapshot.Walk(
             state: .active,
             coveredFraction: Placeholder.walkedFraction,

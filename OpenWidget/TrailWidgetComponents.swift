@@ -7,7 +7,8 @@
 //  hairline along the bottom, and the one sentence VoiceOver reads instead of
 //  all of them. Kept apart from TrailWidget.swift so each can be reasoned
 //  about — and, for the layout and the speech, tested — without a rendered
-//  widget around it.
+//  widget around it. The elevation ribbon and the bottom line have files of
+//  their own (`TrailWidgetRibbon`, `TrailWidgetFooter`).
 //
 
 import OpenHikesShared
@@ -18,11 +19,25 @@ import WidgetKit
 /// so they can be checked for every family without rendering one.
 ///
 /// Home Screen families only. The accessory families draw no map, no chips and
-/// no bar, so none of these three numbers has anything to decide for them —
+/// no bar, so none of these numbers has anything to decide for them —
 /// see `TrailWidget.accessoryFamilies` and `TrailWidgetAccessories.swift`.
 struct TrailWidgetLayout: Equatable {
+    /// The room the bottom line takes, with the gap under it: what the map
+    /// is darkened behind, and what a line with no map under it keeps clear.
+    static let footerHeight: Double = 20
+    /// Between the bottom line and the ribbon or the bar under it.
+    static let footerSpacing: Double = 4
+
     let routeLineWidth: Double
     let padding: Double
+    /// How tall the elevation ribbon is, standing on the widget's bottom
+    /// edge.
+    ///
+    /// No taller than the room a rendered map leaves under a trail that
+    /// fills its height (``UnitMercatorRect/framedMarginShare``), at the
+    /// smallest a family is drawn, so the ribbon never stands in the line.
+    /// The large widget has the room to draw the climb taller.
+    let ribbonHeight: Double
     /// How many stat chips are stacked in the top-right corner beside the
     /// temperature. The chips are ordered most-useful-first, so truncating to
     /// this drops the least useful one — see
@@ -33,6 +48,7 @@ struct TrailWidgetLayout: Equatable {
         let isSmall = family == .systemSmall
         routeLineWidth = isSmall ? 3 : 4
         padding = isSmall ? 12 : 14
+        ribbonHeight = family == .systemLarge ? Self.largeRibbonHeight : Self.compactRibbonHeight
         // Three is every chip there is, and two is the floor rather than one:
         // the climb and the length are what the top-right corner exists to
         // say, and a 155 pt square that gave up the length would be a widget
@@ -41,6 +57,9 @@ struct TrailWidgetLayout: Equatable {
         // that has somewhere else to be read.
         metricLimit = isSmall ? 2 : 3
     }
+
+    private static let compactRibbonHeight: Double = 16
+    private static let largeRibbonHeight: Double = 30
 }
 
 /// The stat chips — each a glyph and a number — stacked down the widget's
@@ -184,6 +203,9 @@ struct TrailWidgetTemperature: View {
 /// report, and an empty track would read as "none of it done" rather than as
 /// "not being walked". A recording never draws one at all; see
 /// `RecordingWidgetContent` for why it has no denominator to be a fraction of.
+///
+/// Only for a route with no heights. One that has them draws its progress on
+/// the shape of its climb instead — see `TrailWidgetRibbon`.
 struct TrailWidgetProgressBar: View {
     let fraction: Double
     let tint: Color
@@ -246,10 +268,10 @@ struct TrailWidgetEmptyState: View {
 /// temperature has no words of its own. Two spellings of this would be two
 /// widgets, and only one of them would get fixed.
 ///
-/// The order is the order the facts are wanted in: where the walk stands, then
-/// the figures behind that, then the conditions it is happening in. Anything
-/// missing is omitted rather than announced, which is the same rule the chips
-/// follow.
+/// The order is the order the facts are wanted in: where the walk stands, with
+/// what the bottom line adds to that, then the figures behind it, then the
+/// conditions it is happening in. Anything missing is omitted rather than
+/// announced, which is the same rule the chips follow.
 ///
 /// **Nothing is said twice.** `status` is deliberately the *part* of a
 /// snapshot's status line the chips do not carry — `progressStatusText` for a
@@ -258,12 +280,15 @@ struct TrailWidgetEmptyState: View {
 /// `statusText` here would read "2.6 km, Ascent 420 m, Length 2.6 km" to
 /// someone who cannot see that it is one number.
 enum TrailWidgetSpeech {
+    /// - Parameter footer: the bottom line, if one is drawn. Its chip is the
+    ///   header's overflow, so it is said after the header's chips.
     static func value(
         status: String?,
         metrics: String,
-        weather: SharedWeatherReading?
+        weather: SharedWeatherReading?,
+        footer: TrailWidgetFooter? = nil
     ) -> String {
-        [status, metrics, weather?.spoken()]
+        ([status] + (footer?.spoken ?? []) + [metrics, footer?.metric?.accessibilityPhrase, weather?.spoken()])
             .compactMap(\.self)
             .filter { !$0.isEmpty }
             .joined(separator: ", ")

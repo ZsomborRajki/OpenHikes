@@ -692,7 +692,15 @@ is promoted, and stamps the version at build time: the tags, not
   share `TrailWidgetProvider`, `TrailWidgetEntry` and the pin's
   configuration, so which subject a widget shows is settled once. A redraw
   names every kind (`WidgetCenter.reloadTrailWidgets()`), never one, and a
-  figure a widget shows is in the payload: neither works one out.
+  figure a widget shows is in the payload: neither works one out. Nor which
+  way a walk is going: the Trail widget draws the line behind the hiker apart
+  from the line ahead by `SharedTrailSnapshot.Walk.direction`, which the app
+  writes by the rule that measures the distance left (`TrailWayBehind`).
+- **The Trail widget's ribbon stands in the room a rendered map leaves under
+  its trail**, on the widget's bottom edge (`TrailWidgetRibbon`). The
+  basemap's framing and the ribbon's height are one decision
+  (`UnitMercatorRect.framedMarginShare`, `TrailWidgetLayout.ribbonHeight`):
+  more ribbon, or less margin, puts the ribbon on the line.
 - **The widget reads location, deliberately.** While a recording
   `isCapturingFixes`, `WidgetRecordingLocationSampler` appends sparse anchors
   to `pending-fixes.json`: at most one per 15 minutes, claimed with an App

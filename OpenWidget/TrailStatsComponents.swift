@@ -232,8 +232,9 @@ struct TrailStatsGrid: View {
 /// when one function places all three.
 ///
 /// The ground behind the hiker is not shaded apart from the ground ahead.
-/// The payload says where the hiker is, not which way they are walking, and
-/// a walk heading back down the route has its start ahead of it.
+/// The bar above this chart already says how much of the trail is hiked, and
+/// a second shade here would say where, which is not the same figure: the
+/// Trail widget's ribbon is the place that is drawn (`TrailWidgetRibbon`).
 ///
 /// Each walked piece of the route is a line of its own, with its own fill
 /// under it (``TrailStatsProfile/runs``). A lift or a drive between two of
@@ -295,19 +296,16 @@ struct TrailStatsProfileChart: View {
         .accessibilityHidden(true)
     }
 
+    private static let frame = TrailProfileFrame(topInset: Metrics.topInset, floorInset: Metrics.floorInset)
+
     /// Where `fraction` of the way along the route is drawn.
     static func point(at fraction: Double, of profile: TrailStatsProfile, in size: CGSize) -> CGPoint {
-        let rise = max(0, size.height - Metrics.topInset - Metrics.floorInset)
-        return CGPoint(
-            x: fraction.clamped(to: 0...1) * size.width,
-            y: Metrics.topInset + (1 - profile.level(at: fraction)) * rise
-        )
+        frame.point(at: fraction, of: profile, in: size)
     }
 
     /// Where the heights of one walked piece are drawn, in order.
     static func points(of run: Range<Int>, of profile: TrailStatsProfile, in size: CGSize) -> [CGPoint] {
-        let last = max(1, profile.levels.count - 1)
-        return run.map { point(at: Double($0) / Double(last), of: profile, in: size) }
+        frame.points(of: run, of: profile, in: size)
     }
 
     /// The hiker: a dot on the line, and a hairline down to the foot of the
