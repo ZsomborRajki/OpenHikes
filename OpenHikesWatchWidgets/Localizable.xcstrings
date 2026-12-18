@@ -52,6 +52,12 @@
             "value" : "Annulla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -157,6 +163,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
           }
         },
         "nl" : {
@@ -266,6 +278,12 @@
             "value" : "Escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキング"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -367,6 +385,12 @@
           }
         },
         "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -479,6 +503,12 @@
             "value" : "OpenHikes ha bisogno della tua posizione per poter registrare un’escursione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを記録するには、OpenHikesに現在地が必要です。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -584,6 +614,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metti in pausa l’escursione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを一時停止"
           }
         },
         "nl" : {
@@ -692,6 +728,12 @@
             "value" : "In pausa"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -796,6 +838,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In pausa, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中、%@"
           }
         },
         "nl" : {
@@ -905,6 +953,12 @@
             "value" : "Mette in pausa l’escursione in registrazione, dal suo pannello nella schermata di blocco."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面の表示から、記録中のハイキングを一時停止します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1011,6 +1065,12 @@
             "value" : "In registrazione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録中"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1115,6 +1175,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In registrazione, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録中、%@"
           }
         },
         "nl" : {
@@ -1224,6 +1290,12 @@
             "value" : "Riprendi l’escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを再開"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1329,6 +1401,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprende l’escursione in pausa, dal suo pannello nella schermata di blocco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面の表示から、一時停止中のハイキングを再開します。"
           }
         },
         "nl" : {
@@ -1438,6 +1516,12 @@
             "value" : "Mostra un sentiero a tua scelta, il sentiero selezionato o un’escursione in fase di registrazione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選んだトレイル、選択中のトレイル、または記録中のハイキングを表示します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1544,6 +1628,12 @@
             "value" : "Avvia una registrazione o guarda quella in corso."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を開始するか、進行中の記録を確認します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1648,6 +1738,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tocca per registrare un’escursione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップしてハイキングを記録"
           }
         },
         "nl" : {
@@ -1757,6 +1853,12 @@
             "value" : "Attiva/disattiva registrazione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングの記録を切り替える"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1862,6 +1964,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sentiero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル"
           }
         },
         "nl" : {

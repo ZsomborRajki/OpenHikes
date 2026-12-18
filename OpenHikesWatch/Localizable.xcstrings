@@ -61,6 +61,12 @@
             "value" : "%@ in totale"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合計%@"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -171,6 +177,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ di dislivello positivo, %2$@ di dislivello negativo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登り %1$@、下り %2$@"
           }
         },
         "nl" : {
@@ -424,6 +436,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld escursioni in attesa del tuo iPhone"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "iPhoneを待っているハイキング%lld件"
                 }
               }
             }
@@ -721,6 +745,12 @@
             "value" : "%lld per cento"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldパーセント"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -899,6 +929,12 @@
             "value" : "Escursione interrotta – vai a «Registra»"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングが中断されました。“記録”を確認してください"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1003,6 +1039,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossibile avviare un allenamento: la registrazione non continuerebbe a schermo spento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークアウトを開始できなかったため、画面が暗くなると記録が続きません。"
           }
         },
         "nl" : {
@@ -1111,6 +1153,12 @@
             "value" : "Richiesta dei sentieri all’iPhone…"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneにトレイルを問い合わせています…"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1215,6 +1263,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausa automatica – la registrazione riprende quando riparti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動一時停止中。歩き出すと記録が再開されます。"
           }
         },
         "nl" : {
@@ -1323,6 +1377,12 @@
             "value" : "Velocità media"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均速度"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1429,6 +1489,12 @@
             "value" : "Vel. media"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均速度"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1533,6 +1599,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avvicina il tuo iPhone, con l’app OpenHikes installata, per trasferire i tuoi sentieri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルを転送するには、OpenHikesがインストールされたiPhoneを近くに置いてください。"
           }
         },
         "nl" : {
@@ -1642,6 +1714,12 @@
             "value" : "Annulla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1746,6 +1824,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dislivello +"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登り"
           }
         },
         "nl" : {
@@ -1854,6 +1938,12 @@
             "value" : "Continua"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続ける"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1958,6 +2048,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scarta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "破棄"
           }
         },
         "nl" : {
@@ -2066,6 +2162,12 @@
             "value" : "Scarta escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを破棄"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2172,6 +2274,12 @@
             "value" : "Scartare questa escursione?"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このハイキングを破棄しますか?"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2276,6 +2384,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Distanza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離"
           }
         },
         "nl" : {
@@ -2385,6 +2499,12 @@
             "value" : "Fine"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2489,6 +2609,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recupero del sentiero dall’iPhone…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneからこのトレイルを取得しています…"
           }
         },
         "nl" : {
@@ -2597,6 +2723,12 @@
             "value" : "Ricerca della tua posizione sul sentiero…"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル上の現在地を探しています…"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2701,6 +2833,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ricerca della tua posizione…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在地を探しています…"
           }
         },
         "nl" : {
@@ -2809,6 +2947,12 @@
             "value" : "Arrivo"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゴール"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2913,6 +3057,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Segui la tua posizione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在地に追従"
           }
         },
         "nl" : {
@@ -3028,6 +3178,12 @@
             "value" : "Completato"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3132,6 +3288,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All’incrocio, prosegui dritto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分岐点で直進してください"
           }
         },
         "nl" : {
@@ -3240,6 +3402,12 @@
             "value" : "Battito"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "心拍"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3344,6 +3512,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nasconde questo avviso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この警告を非表示にします。"
           }
         },
         "nl" : {
@@ -3453,6 +3627,12 @@
             "value" : "Escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキング"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3557,6 +3737,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escursione interrotta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングが中断されました"
           }
         },
         "nl" : {
@@ -3665,6 +3851,12 @@
             "value" : "Escursione conservata"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを保持しました"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3769,6 +3961,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escursione non salvata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングは保存されていません"
           }
         },
         "nl" : {
@@ -3877,6 +4075,12 @@
             "value" : "Importa un file GPX o registra un’escursione sul tuo iPhone e comparirà qui."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneでGPXファイルを読み込むかハイキングを記録すると、ここに表示されます。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3981,6 +4185,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Installa OpenHikes sull’iPhone abbinato a questo orologio per trasferire i sentieri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルを転送するには、このApple WatchとペアリングされているiPhoneにOpenHikesをインストールしてください。"
           }
         },
         "nl" : {
@@ -4089,6 +4299,12 @@
             "value" : "Non è stata salvata da nessuna parte, quindi non può essere recuperata."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "どこにも保存されていないため、復元できません。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4193,6 +4409,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al bivio, tieni la sinistra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分かれ道で左に進んでください"
           }
         },
         "nl" : {
@@ -4301,6 +4523,12 @@
             "value" : "Al bivio, tieni la destra"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分かれ道で右に進んでください"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4405,6 +4633,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ultima escursione non salvata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回のハイキングは保存されていません"
           }
         },
         "nl" : {
@@ -4513,6 +4747,12 @@
             "value" : "Ultimo sentiero: %@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後の位置: %@"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4617,6 +4857,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rimanenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り"
           }
         },
         "nl" : {
@@ -4725,6 +4971,12 @@
             "value" : "La localizzazione è disattivata, quindi la tua posizione non viene mostrata."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置情報がオフのため、現在地は表示されません。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4829,6 +5081,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mappa di %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のマップ"
           }
         },
         "nl" : {
@@ -4937,6 +5195,12 @@
             "value" : "OpenHikes non è sul tuo iPhone"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneにOpenHikesがありません"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5041,6 +5305,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ancora nessun sentiero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだトレイルがありません"
           }
         },
         "nl" : {
@@ -5149,6 +5419,12 @@
             "value" : "Impossibile registrare"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録していません"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5253,6 +5529,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deviazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル外"
           }
         },
         "nl" : {
@@ -5362,6 +5644,12 @@
             "value" : "Nessuna"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル上"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5466,6 +5754,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sul tuo iPhone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone上"
           }
         },
         "nl" : {
@@ -5574,6 +5868,12 @@
             "value" : "OpenHikes ha bisogno dell’accesso alla posizione per registrare un’escursione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを記録するには、OpenHikesに位置情報へのアクセスが必要です。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5678,6 +5978,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes ha bisogno dell’autorizzazione ad avviare un allenamento: è ciò che mantiene attiva la registrazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を続けるにはワークアウトの開始が必要なため、OpenHikesにその許可が必要です。"
           }
         },
         "nl" : {
@@ -5787,6 +6093,12 @@
             "value" : "OpenHikes ha bisogno della tua posizione per poter registrare un’escursione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを記録するには、OpenHikesに現在地が必要です。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5891,6 +6203,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止"
           }
         },
         "nl" : {
@@ -6000,6 +6318,12 @@
             "value" : "Metti in pausa l’escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを一時停止"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6104,6 +6428,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metti in pausa la registrazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を一時停止"
           }
         },
         "nl" : {
@@ -6212,6 +6542,12 @@
             "value" : "Metti in pausa la registrazione sull’iPhone"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneで記録を一時停止"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6316,6 +6652,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In pausa. La strada che fai ora non fa parte dell’escursione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中。今移動している分はハイキングに含まれません。"
           }
         },
         "nl" : {
@@ -6425,6 +6767,12 @@
             "value" : "Mette in pausa l’escursione in registrazione, dal suo pannello nella schermata di blocco."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面の表示から、記録中のハイキングを一時停止します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6529,6 +6877,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Progressi lungo il sentiero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル上の進行状況"
           }
         },
         "nl" : {
@@ -6637,6 +6991,12 @@
             "value" : "Registra"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6741,6 +7101,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registra questa escursione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このハイキングを記録"
           }
         },
         "nl" : {
@@ -6849,6 +7215,12 @@
             "value" : "In registrazione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録中"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6953,6 +7325,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrazione interrotta alle %@. Tutto ciò che precede è stato conservato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に記録が停止しました。それまでの分はすべて保持されています。"
           }
         },
         "nl" : {
@@ -7061,6 +7439,12 @@
             "value" : "Registra su questo orologio, con o senza iPhone. L’escursione passa all’iPhone quando torna a portata."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneがあってもなくても、このApple Watchで記録します。iPhoneが通信範囲内に戻ると、ハイキングがiPhoneに送られます。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7165,6 +7549,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprendi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再開"
           }
         },
         "nl" : {
@@ -7274,6 +7664,12 @@
             "value" : "Riprendi l’escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを再開"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7380,6 +7776,12 @@
             "value" : "Riprendi la registrazione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を再開"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7484,6 +7886,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprendi la registrazione sull’iPhone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneで記録を再開"
           }
         },
         "nl" : {
@@ -7593,6 +8001,12 @@
             "value" : "Riprende l’escursione in pausa, dal suo pannello nella schermata di blocco."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面の表示から、一時停止中のハイキングを再開します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7697,6 +8111,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salva escursione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを保存"
           }
         },
         "nl" : {
@@ -7805,6 +8225,12 @@
             "value" : "Salvataggio…"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存中…"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7911,6 +8337,12 @@
             "value" : "Inviati da iPhone"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneから送信"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8015,6 +8447,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inviata al tuo iPhone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneに送信しました。"
           }
         },
         "nl" : {
@@ -8124,6 +8562,12 @@
             "value" : "Mostra un sentiero a tua scelta, il sentiero selezionato o un’escursione in fase di registrazione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選んだトレイル、選択中のトレイル、または記録中のハイキングを表示します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8228,6 +8672,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partenza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタート"
           }
         },
         "nl" : {
@@ -8336,6 +8786,12 @@
             "value" : "Avvia escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを開始"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8440,6 +8896,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avvio…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始中…"
           }
         },
         "nl" : {
@@ -8548,6 +9010,12 @@
             "value" : "Interrompi"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8652,6 +9120,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Smetti di seguire la tua posizione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在地への追従を停止"
           }
         },
         "nl" : {
@@ -8760,6 +9234,12 @@
             "value" : "Interrompi la registrazione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を停止"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -8864,6 +9344,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interrompi la registrazione sull’iPhone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneで記録を停止"
           }
         },
         "nl" : {
@@ -8972,6 +9458,12 @@
             "value" : "La richiesta non è arrivata all’iPhone."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneに届きませんでした。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9076,6 +9568,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quell’escursione era troppo breve per essere conservata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのハイキングは短すぎるため保存できませんでした。"
           }
         },
         "nl" : {
@@ -9184,6 +9682,12 @@
             "value" : "Questo orologio non riesce a leggere l’escursione interrotta in questo momento. Riprova, oppure scartala per registrarne una nuova."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このApple Watchは現在、中断されたハイキングを読み込めません。もう一度試すか、破棄して新しいハイキングを記録してください。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9288,6 +9792,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Questo orologio non può avviare un allenamento, quindi la registrazione non potrebbe restare attiva."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このApple Watchではワークアウトを開始できないため、記録を続けることができませんでした。"
           }
         },
         "nl" : {
@@ -9396,6 +9906,12 @@
             "value" : "Questo orologio non è riuscito a scartare l’escursione. Riprova più tardi."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このApple Watchでハイキングを破棄できませんでした。しばらくしてからもう一度お試しください。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9502,6 +10018,12 @@
             "value" : "Lo spazio su questo orologio è esaurito. Libera dello spazio, poi riprova."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このApple Watchのストレージがいっぱいです。空き領域を増やしてから、もう一度お試しください。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9606,6 +10128,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tempo in cammino"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキング時間"
           }
         },
         "nl" : {
@@ -9715,6 +10243,12 @@
             "value" : "Attiva/disattiva registrazione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングの記録を切り替える"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9819,6 +10353,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sentiero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル"
           }
         },
         "nl" : {
@@ -9927,6 +10467,12 @@
             "value" : "Dati del sentiero"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルの数値"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10031,6 +10577,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sentieri"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル"
           }
         },
         "nl" : {
@@ -10139,6 +10691,12 @@
             "value" : "Riprova"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "やり直す"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10243,6 +10801,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All’incrocio, gira a sinistra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分岐点で左に曲がってください"
           }
         },
         "nl" : {
@@ -10351,6 +10915,12 @@
             "value" : "All’incrocio, gira a destra"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分岐点で右に曲がってください"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10455,6 +11025,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All’incrocio, gira decisamente a sinistra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分岐点で鋭角に左に曲がってください"
           }
         },
         "nl" : {
@@ -10563,6 +11139,12 @@
             "value" : "All’incrocio, gira decisamente a destra"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分岐点で鋭角に右に曲がってください"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10667,6 +11249,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruota la mappa mentre cammini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキング中にマップを回転"
           }
         },
         "nl" : {
@@ -10775,6 +11363,12 @@
             "value" : "In attesa dell’iPhone"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneを待機中"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10879,6 +11473,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In attesa che l’iPhone torni a portata…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneが通信範囲内に戻るのを待っています…"
           }
         },
         "nl" : {
@@ -10987,6 +11587,12 @@
             "value" : "In attesa dell’iPhone. Il trasferimento avverrà da solo."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneを待機中です。自動的に転送されます。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11091,6 +11697,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il tuo iPhone non ha potuto rispondere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneが応答できませんでした。"
           }
         },
         "nl" : {
@@ -11199,6 +11811,12 @@
             "value" : "Il tuo iPhone è fuori portata."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneが通信範囲外です。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -11303,6 +11921,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il tuo iPhone sta registrando"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneで記録中"
           }
         },
         "nl" : {

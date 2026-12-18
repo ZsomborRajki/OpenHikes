@@ -67,6 +67,12 @@
             "value" : "%1$@ · mancano %2$@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · 残り%2$@"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -171,6 +177,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ percorsi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@踏破"
           }
         },
         "nl" : {
@@ -279,6 +291,12 @@
             "value" : "%@ di lunghezza"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全長%@"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -383,6 +401,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ per cento completato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@パーセント完了"
           }
         },
         "nl" : {
@@ -491,6 +515,12 @@
             "value" : "%@ per cento percorso"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@パーセント踏破"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -595,6 +625,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "mancano %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り%@"
           }
         },
         "nl" : {
@@ -707,6 +743,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@%2$@ · mancano %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@ · 残り%3$@"
           }
         },
         "nl" : {
@@ -960,6 +1002,18 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld pt"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lldポイント"
                 }
               }
             }
@@ -1233,6 +1287,12 @@
             "value" : "Dislivello +"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登り"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1337,6 +1397,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Velocità media"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均速度"
           }
         },
         "nl" : {
@@ -1446,6 +1512,12 @@
             "value" : "Annulla"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャンセル"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1550,6 +1622,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dislivello restante"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残りの登り"
           }
         },
         "nl" : {
@@ -1658,6 +1736,12 @@
             "value" : "Completato"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1764,6 +1848,12 @@
             "value" : "Dislivello −"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下り"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1868,6 +1958,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Distanza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離"
           }
         },
         "nl" : {
@@ -1977,6 +2073,12 @@
             "value" : "Fine"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2081,6 +2183,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trascorso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "経過時間"
           }
         },
         "nl" : {
@@ -2189,6 +2297,12 @@
             "value" : "Altitudine"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標高"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2295,6 +2409,12 @@
             "value" : "Terminata"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2399,6 +2519,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Punto più alto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高地点"
           }
         },
         "nl" : {
@@ -2508,6 +2634,12 @@
             "value" : "Escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキング"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2612,6 +2744,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrazione escursione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングの記録"
           }
         },
         "nl" : {
@@ -2720,6 +2858,12 @@
             "value" : "Percorsi"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "踏破"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2824,6 +2968,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lunghezza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全長"
           }
         },
         "nl" : {
@@ -2932,6 +3082,12 @@
             "value" : "Punto più basso"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最低地点"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3038,6 +3194,12 @@
             "value" : "Fuori sentiero"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル外"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3139,6 +3301,12 @@
           }
         },
         "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes"
+          }
+        },
+        "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes"
@@ -3250,6 +3418,12 @@
             "value" : "OpenHikes non ha potuto farlo."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesはその操作を実行できませんでした。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3357,6 +3531,12 @@
             "value" : "OpenHikes ha bisogno della tua posizione per poter registrare un’escursione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを記録するには、OpenHikesに現在地が必要です。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3461,6 +3641,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止"
           }
         },
         "nl" : {
@@ -3570,6 +3756,12 @@
             "value" : "Metti in pausa l’escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを一時停止"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3676,6 +3868,12 @@
             "value" : "In pausa"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3780,6 +3978,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In pausa · "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中 · "
           }
         },
         "nl" : {
@@ -3889,6 +4093,12 @@
             "value" : "Mette in pausa l’escursione in registrazione, dal suo pannello nella schermata di blocco."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面の表示から、記録中のハイキングを一時停止します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -3994,6 +4204,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録中"
           }
         },
         "nl" : {
@@ -4102,6 +4318,12 @@
             "value" : "Registrazione in corso"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを記録中"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4206,6 +4428,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registrazione in pausa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録一時停止中"
           }
         },
         "nl" : {
@@ -4314,6 +4542,12 @@
             "value" : "Rimanenti"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4418,6 +4652,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprendi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再開"
           }
         },
         "nl" : {
@@ -4527,6 +4767,12 @@
             "value" : "Riprendi l’escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを再開"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4632,6 +4878,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprende l’escursione in pausa, dal suo pannello nella schermata di blocco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック画面の表示から、一時停止中のハイキングを再開します。"
           }
         },
         "nl" : {
@@ -4740,6 +4992,12 @@
             "value" : "Scegli un sentiero"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルを選択"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4844,6 +5102,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scegli un sentiero in OpenHikes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesでトレイルを選択"
           }
         },
         "nl" : {
@@ -4953,6 +5217,12 @@
             "value" : "Mostra un sentiero a tua scelta, il sentiero selezionato o un’escursione in fase di registrazione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選んだトレイル、選択中のトレイル、または記録中のハイキングを表示します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5057,6 +5327,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostra i dati del sentiero selezionato, o di un’escursione in fase di registrazione, accanto alla mappa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択中のトレイル、または記録中のハイキングの数値を、マップの横に表示します。"
           }
         },
         "nl" : {
@@ -5165,6 +5441,12 @@
             "value" : "Mostra il sentiero selezionato o un’escursione in fase di registrazione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択中のトレイル、または記録中のハイキングを表示します。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5271,6 +5553,12 @@
             "value" : "Avvia escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを開始"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5375,6 +5663,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avvia o interrompi la registrazione di un’escursione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングの記録を開始または停止します。"
           }
         },
         "nl" : {
@@ -5490,6 +5784,12 @@
             "value" : "arrivo ca. %@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ごろ到着"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5601,6 +5901,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mancano %@ di salita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残りの登り %@"
           }
         },
         "nl" : {
@@ -5716,6 +6022,12 @@
             "value" : "%@ di salita"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 登り済み"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5827,6 +6139,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Min %1$@ · max %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最低%1$@ · 最高%2$@"
           }
         },
         "nl" : {
@@ -5942,6 +6260,12 @@
             "value" : "%1$@ ora · max %2$@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在%1$@ · 最高%2$@"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6055,6 +6379,12 @@
             "value" : "Mancano %@"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り%@"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6159,6 +6489,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interrompi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
           }
         },
         "nl" : {
@@ -6267,6 +6603,12 @@
             "value" : "Interrompi escursione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングを停止"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6373,6 +6715,12 @@
             "value" : "Quell’escursione non è più in registrazione."
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのハイキングはもう記録されていません。"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6477,6 +6825,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tempo rimanente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残り時間"
           }
         },
         "nl" : {
@@ -6586,6 +6940,12 @@
             "value" : "Attiva/disattiva registrazione"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイキングの記録を切り替える"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6690,6 +7050,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Punti GPS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トラックポイント"
           }
         },
         "nl" : {
@@ -6798,6 +7164,12 @@
             "value" : "Sentiero"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイル"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6902,6 +7274,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lunghezza del sentiero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルの全長"
           }
         },
         "nl" : {
@@ -7010,6 +7388,12 @@
             "value" : "Statistiche del sentiero"
           }
         },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルの統計"
+          }
+        },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -7114,6 +7498,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Attiva «Posizione esatta» in Impostazioni per continuare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続けるには、“設定”で“正確な位置情報”をオンにしてください。"
           }
         },
         "nl" : {
@@ -7227,6 +7617,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ percorso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@踏破"
           }
         },
         "nl" : {

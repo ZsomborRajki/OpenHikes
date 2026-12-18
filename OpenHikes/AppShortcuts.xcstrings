@@ -86,6 +86,15 @@
             ]
           }
         },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で今日どれだけ歩いた",
+              "${applicationName}の今日の距離"
+            ]
+          }
+        },
         "nl" : {
           "stringSet" : {
             "state" : "translated",
@@ -254,6 +263,15 @@
             "values" : [
               "Quanta strada ho fatto in ${applicationName}",
               "Come va la mia escursione in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でどれだけ歩いた",
+              "${applicationName}のハイキングの状況"
             ]
           }
         },
@@ -433,6 +451,16 @@
               "Quanto è durata la mia escursione in ${applicationName}",
               "Quanto era lunga la mia escursione in ${applicationName}",
               "Riassumi un’escursione in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}のハイキングの時間",
+              "${applicationName}のハイキングの距離",
+              "${applicationName}でハイキングを要約"
             ]
           }
         },
@@ -630,6 +658,17 @@
             ]
           }
         },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でハイキングを開く",
+              "${applicationName}でハイキングを表示",
+              "${applicationName}で${hike}を開く",
+              "${applicationName}で${hike}を表示"
+            ]
+          }
+        },
         "nl" : {
           "stringSet" : {
             "state" : "translated",
@@ -815,6 +854,15 @@
             ]
           }
         },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でハイキングを一時停止",
+              "${applicationName}の記録を一時停止"
+            ]
+          }
+        },
         "nl" : {
           "stringSet" : {
             "state" : "translated",
@@ -988,6 +1036,16 @@
               "Registra lungo un sentiero in ${applicationName}",
               "Inizia a registrare lungo ${hike} in ${applicationName}",
               "Percorri ${hike} con ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でトレイルに沿って記録",
+              "${applicationName}で${hike}に沿って記録を開始",
+              "${applicationName}で${hike}を歩く"
             ]
           }
         },
@@ -1167,6 +1225,15 @@
             ]
           }
         },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でハイキングを再開",
+              "${applicationName}の記録を再開"
+            ]
+          }
+        },
         "nl" : {
           "stringSet" : {
             "state" : "translated",
@@ -1340,6 +1407,16 @@
               "Avvia un’escursione in ${applicationName}",
               "Inizia a registrare un’escursione in ${applicationName}",
               "Registra un’escursione con ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でハイキングを開始",
+              "${applicationName}でハイキングの記録を開始",
+              "${applicationName}でハイキングを記録"
             ]
           }
         },
@@ -1528,6 +1605,16 @@
             ]
           }
         },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でハイキングを停止",
+              "${applicationName}でハイキングを終了",
+              "${applicationName}でハイキングを保存"
+            ]
+          }
+        },
         "nl" : {
           "stringSet" : {
             "state" : "translated",
@@ -1701,6 +1788,15 @@
             "values" : [
               "Qual è stata la mia ultima escursione in ${applicationName}",
               "Mostra la mia ultima escursione in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}の前回のハイキング",
+              "${applicationName}で前回のハイキングを表示"
             ]
           }
         },
