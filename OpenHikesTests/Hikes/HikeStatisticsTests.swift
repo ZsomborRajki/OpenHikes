@@ -229,16 +229,21 @@ struct HikeStatisticsTests {
         #expect(speed.isApproximatelyEqual(to: hike.distanceMeters / 333, absoluteTolerance: 1e-6))
     }
 
-    /// Max speed is per-segment, so a single fast stretch has to surface even
-    /// when the walk as a whole is slow.
-    @Test("max speed finds the fastest single segment")
+    /// Max speed is a speed the walk kept up, measured over half a minute and
+    /// held for two in a row (``SustainedSpeedAccumulator``, whose own suite
+    /// is `SustainedSpeedTests`), so a fast stretch has to surface even when
+    /// the walk as a whole is slow.
+    @Test("max speed finds the fastest stretch the walk kept up")
     func maxSpeed() throws {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
-        // ~111 m per 0.001° of latitude: 111 m in 30 s, then 111 m in 300 s.
+        // ~111 m per 0.001° of latitude: 111 m every 30 s for a minute and a
+        // half, then 111 m in 300 s.
         let route = [
             RouteCoordinate(latitude: 47.630, longitude: 12.86, timestamp: start),
             RouteCoordinate(latitude: 47.631, longitude: 12.86, timestamp: start.addingTimeInterval(30)),
-            RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start.addingTimeInterval(330)),
+            RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start.addingTimeInterval(60)),
+            RouteCoordinate(latitude: 47.633, longitude: 12.86, timestamp: start.addingTimeInterval(90)),
+            RouteCoordinate(latitude: 47.634, longitude: 12.86, timestamp: start.addingTimeInterval(390)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
         let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value
@@ -249,33 +254,36 @@ struct HikeStatisticsTests {
 
     /// An imported GPX is cleaned by nobody — ``RecordingFixPolicy`` only sees
     /// fixes this app recorded itself. One pair a second apart and a hundred
-    /// metres wide is enough to report ~360 km/h as the walk's maximum, and it
-    /// would be the largest figure in the stats grid.
+    /// metres wide used to be enough to report ~360 km/h as the walk's
+    /// maximum, and it would be the largest figure in the stats grid.
     @Test("a segment nobody could have walked isn't the hike's fastest")
     func maxSpeedIgnoresImplausibleSegments() throws {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
         let route = [
             RouteCoordinate(latitude: 47.630, longitude: 12.86, timestamp: start),
+            RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start.addingTimeInterval(100)),
+            RouteCoordinate(latitude: 47.634, longitude: 12.86, timestamp: start.addingTimeInterval(200)),
             // ~111 m in one second: a dropped fix reacquired somewhere else.
-            RouteCoordinate(latitude: 47.631, longitude: 12.86, timestamp: start.addingTimeInterval(1)),
-            RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start.addingTimeInterval(101)),
+            RouteCoordinate(latitude: 47.635, longitude: 12.86, timestamp: start.addingTimeInterval(201)),
+            RouteCoordinate(latitude: 47.636, longitude: 12.86, timestamp: start.addingTimeInterval(301)),
+            RouteCoordinate(latitude: 47.637, longitude: 12.86, timestamp: start.addingTimeInterval(401)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
         let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value
 
         #expect(fastest <= RecordingFixPolicy.maximumSpeed)
-        // The surviving segment, reported as itself rather than capped at the
-        // ceiling — a clamp would invent a second number that looks measured.
-        #expect(fastest.isApproximatelyEqual(to: 1.11, absoluteTolerance: 0.1))
+        // The brisk start, 222 m in each 100 s, reported as itself: the jump
+        // neither is the figure nor is rounded down into one.
+        #expect(fastest.isApproximatelyEqual(to: 2.22, absoluteTolerance: 0.1))
     }
 
-    /// A track made entirely of implausible legs has no fastest segment to
+    /// A track made entirely of implausible legs has no fastest stretch to
     /// report, which is the same answer a walk with no clock gets. Better an
     /// absent tile than a confident wrong one.
     @Test("a route with nothing walkable in it reports no max speed")
     func maxSpeedAbsentWhenEverySegmentIsImplausible() {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
-        let route = (0..<4).map { idx in
+        let route = (0..<100).map { idx in
             RouteCoordinate(
                 latitude: 47.63 + Double(idx) * 0.001,
                 longitude: 12.86,
@@ -285,17 +293,17 @@ struct HikeStatisticsTests {
         #expect(Fixture.hike(in: context, route: route).routeStatistics.maxSpeed == nil)
     }
 
-    /// A segment is a speed sample only when both its ends carry a timestamp.
-    /// Here the first two segments have an unstamped end, so the fastest is
-    /// the last segment alone.
-    @Test("max speed skips segments with no elapsed time")
+    /// A point with no timestamp says where the route went and not when. The
+    /// stamped points either side of it still time the stretch between them.
+    @Test("max speed passes over points with no time")
     func maxSpeedSkipsUntimedSegments() throws {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
         let route = [
             RouteCoordinate(latitude: 47.630, longitude: 12.86, timestamp: start),
-            RouteCoordinate(latitude: 47.631, longitude: 12.86),                                    // no stamp
-            RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start),                  // no stamp before
-            RouteCoordinate(latitude: 47.633, longitude: 12.86, timestamp: start.addingTimeInterval(100)),
+            RouteCoordinate(latitude: 47.631, longitude: 12.86),
+            RouteCoordinate(latitude: 47.632, longitude: 12.86, timestamp: start.addingTimeInterval(200)),
+            RouteCoordinate(latitude: 47.633, longitude: 12.86),
+            RouteCoordinate(latitude: 47.634, longitude: 12.86, timestamp: start.addingTimeInterval(400)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
         let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value
@@ -304,7 +312,7 @@ struct HikeStatisticsTests {
     }
 
     /// Timestamps that advance while the position doesn't (a paused
-    /// recording) mean there is no fastest segment to report.
+    /// recording) mean there is no fastest stretch to report.
     @Test("standing still reports no max speed at all")
     func maxSpeedStationary() {
         let start = Date(timeIntervalSince1970: 1_750_000_000)
