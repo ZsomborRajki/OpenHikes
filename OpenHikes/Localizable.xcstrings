@@ -46055,6 +46055,118 @@
         }
       }
     },
+    "Draw a line on the map with your finger when you make a trail. It follows the paths under it, and the places it passes become stops." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Při vytváření trasy nakreslete prstem čáru na mapě. Drží se cest pod ní a místa, kterými prochází, se stanou zastávkami."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichne beim Erstellen eines Wegs mit dem Finger eine Linie auf die Karte. Sie folgt den Wegen darunter, und die Orte, an denen sie vorbeiführt, werden zu Stopps."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Όταν δημιουργείτε ένα μονοπάτι, σχεδιάστε μια γραμμή στον χάρτη με το δάχτυλό σας. Ακολουθεί τα μονοπάτια από κάτω και τα μέρη από τα οποία περνά γίνονται στάσεις."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibuja una línea en el mapa con el dedo al crear un sendero. Sigue los caminos que hay debajo, y los lugares por los que pasa se convierten en paradas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessinez une ligne sur la carte avec le doigt lorsque vous créez un sentier. Elle suit les chemins en dessous, et les lieux qu’elle traverse deviennent des étapes."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pri izradi staze nacrtajte prstom liniju na karti. Ona prati puteve ispod sebe, a mjesta kojima prolazi postaju zaustavljanja."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Útvonal készítésekor rajzoljon ujjal vonalat a térképre. A vonal az alatta futó utakat követi, az érintett helyek pedig megállók lesznek."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disegna una linea sulla mappa con il dito quando crei un sentiero. Segue i sentieri sottostanti e i luoghi da cui passa diventano tappe."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレイルを作成するときに、指でマップに線を描けます。線はその下の道に沿い、通過する場所が経由地になります。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teken met je vinger een lijn op de kaart wanneer je een pad maakt. De lijn volgt de paden eronder, en de plaatsen waar hij langs komt worden stops."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tworząc szlak, narysuj palcem linię na mapie. Biegnie ona po ścieżkach pod nią, a miejsca, przez które przechodzi, stają się przystankami."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhe uma linha no mapa com o dedo ao criar uma trilha. Ela segue os caminhos sob ela, e os lugares por onde passa viram paradas."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhe uma linha no mapa com o dedo ao criar um trilho. Ela segue os caminhos por baixo, e os locais por onde passa tornam-se paragens."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenați cu degetul o linie pe hartă când creați un traseu. Linia urmează potecile de dedesubt, iar locurile prin care trece devin opriri."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создавая тропу, проведите пальцем линию по карте. Она пойдет по дорожкам под ней, а места, через которые она проходит, станут остановками."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rita en linje på kartan med fingret när du skapar en led. Den följer stigarna under den, och platserna den passerar blir stopp."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parkur oluştururken haritaya parmağınızla bir çizgi çizin. Çizgi altındaki patikaları izler ve geçtiği yerler durak olur."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Створюючи стежку, проведіть пальцем лінію по карті. Вона піде доріжками під нею, а місця, через які вона проходить, стануть зупинками."
+          }
+        }
+      }
+    },
     "Draw a straight line" : {
       "localizations" : {
         "cs" : {
@@ -46163,6 +46275,454 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Провести пряму лінію"
+          }
+        }
+      }
+    },
+    "Draw on the map with one finger to add a route that follows the paths under it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreslením jedním prstem po mapě přidáte trasu, která se drží cest pod ním."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichne mit einem Finger auf der Karte, um eine Route hinzuzufügen, die den Wegen darunter folgt."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σχεδιάστε στον χάρτη με ένα δάχτυλο για να προσθέσετε μια διαδρομή που ακολουθεί τα μονοπάτια από κάτω."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibuja en el mapa con un dedo para añadir una ruta que sigue los caminos que hay debajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessinez sur la carte avec un doigt pour ajouter un itinéraire qui suit les chemins en dessous."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crtajte po karti jednim prstom da biste dodali rutu koja prati puteve ispod njega."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rajzoljon egy ujjal a térképre, hogy az alatta futó utakat követő útvonalat adjon hozzá."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disegna sulla mappa con un dito per aggiungere un percorso che segue i sentieri sottostanti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1本指でマップ上をなぞると、その下の道に沿ったルートが追加されます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teken met één vinger op de kaart om een route toe te voegen die de paden eronder volgt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rysuj jednym palcem po mapie, aby dodać trasę biegnącą po ścieżkach pod nim."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhe no mapa com um dedo para adicionar uma rota que segue os caminhos sob ele."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhe no mapa com um dedo para adicionar um percurso que segue os caminhos por baixo."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenați pe hartă cu un deget pentru a adăuga o rută care urmează potecile de dedesubt."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проведите одним пальцем по карте, чтобы добавить маршрут, который идет по дорожкам под ним."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rita på kartan med ett finger för att lägga till en rutt som följer stigarna under det."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altındaki patikaları izleyen bir rota eklemek için haritada tek parmakla çizin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проведіть одним пальцем по карті, щоб додати маршрут, який іде доріжками під ним."
+          }
+        }
+      }
+    },
+    "Draw Route" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreslit trasu"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route zeichnen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σχεδίαση διαδρομής"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibujar ruta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessiner l’itinéraire"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crtaj rutu"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Útvonal rajzolása"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disegna percorso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルートを描く"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teken route"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rysuj trasę"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhar Rota"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhar percurso"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenați ruta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нарисовать маршрут"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rita rutt"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota Çiz"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Намалювати маршрут"
+          }
+        }
+      }
+    },
+    "Draw Routes" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreslení tras"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routen zeichnen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σχεδίαση διαδρομών"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibujar rutas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessiner des itinéraires"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crtanje ruta"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Útvonalak rajzolása"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disegna percorsi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指でルートを描く"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Routes tekenen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rysowanie tras"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhar Rotas"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhar percursos"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenarea rutelor"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рисование маршрутов"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rita rutter"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rota Çizme"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Малювання маршрутів"
+          }
+        }
+      }
+    },
+    "Draw the route with one finger. Move the map with two." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasu kreslete jedním prstem. Mapu posouvejte dvěma."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichne die Route mit einem Finger. Bewege die Karte mit zwei."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σχεδιάστε τη διαδρομή με ένα δάχτυλο. Μετακινήστε τον χάρτη με δύο."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibuja la ruta con un dedo. Mueve el mapa con dos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessinez l’itinéraire avec un doigt. Déplacez la carte avec deux."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rutu crtajte jednim prstom. Kartu pomičite s dva."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az útvonalat egy ujjal rajzolja. A térképet kettővel mozgassa."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disegna il percorso con un dito. Sposta la mappa con due."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1本指でルートを描きます。マップは2本指で動かします。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teken de route met één vinger. Verplaats de kaart met twee."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rysuj trasę jednym palcem. Przesuwaj mapę dwoma."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhe a rota com um dedo. Mova o mapa com dois."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenhe o percurso com um dedo. Mova o mapa com dois."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenați ruta cu un deget. Mutați harta cu două."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рисуйте маршрут одним пальцем. Двигайте карту двумя."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rita rutten med ett finger. Flytta kartan med två."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotayı tek parmakla çizin. Haritayı iki parmakla kaydırın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Малюйте маршрут одним пальцем. Рухайте карту двома."
           }
         }
       }

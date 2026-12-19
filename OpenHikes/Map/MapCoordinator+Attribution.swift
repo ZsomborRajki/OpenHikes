@@ -130,6 +130,9 @@ extension MapView.Coordinator {
         let onCapsule = activityCapsule.isUp
         photoControlsClearance?.apply(flush: wantsFlush, onCapsule: onCapsule)
         trailDraftClearance?.apply(flush: wantsFlush, onCapsule: onCapsule)
+        // And the maker's draw button, which has the slot while the maker's
+        // screen is up.
+        traceMap.clearance?.apply(flush: wantsFlush, onCapsule: onCapsule)
         // The junction warnings button stands on the line when neither pill
         // is up, so it takes the same answer.
         applyJunctionButtonPlacement()

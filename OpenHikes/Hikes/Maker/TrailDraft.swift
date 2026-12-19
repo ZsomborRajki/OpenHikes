@@ -955,6 +955,30 @@ extension TrailDraft {
 
     /// Whether an answer in `snap` drew a way the router could have offered
     /// others beside — the answers a chosen way is laid over.
+    /// Puts a drawn line's points on the route, with the ways drawn between
+    /// them — see ``addTrace(_:)``, which works both out.
+    ///
+    /// Each way is kept as the one *chosen* between its two ends, which is
+    /// what it is: the hiker drew it. So it is written down with the stops,
+    /// and laid back over the router's own answer whenever that is asked for
+    /// again. And it is remembered as that leg's shape, so the line is on
+    /// the map as it was drawn the moment the finger lifts, with nothing
+    /// asked. Only a line that follows paths has ways, so only one drawn
+    /// with the toggle on.
+    ///
+    /// - Parameter atStart: whether the points go in front of the route's
+    ///   one point rather than after its last.
+    func addTraced(_ points: [TrailWaypoint], atStart: Bool, ways: [TrailLegChoice], returningToStart: Bool) {
+        for way in ways {
+            choices[way.ends] = way
+            memo.remember(TrailLeg(way))
+        }
+        waypoints.insert(contentsOf: points, at: atStart ? 0 : waypoints.count)
+        if waypoints.count != 1 { startIsOpen = false }
+        if returningToStart, waypoints.count >= Self.fewestPointsInALoop { returnsToStart = true }
+        rebuildLegs()
+    }
+
     private static func offersWays(_ snap: TrailLegSnap) -> Bool {
         switch snap {
         case .snapped, .unmapped(.endpointOffNetwork): true

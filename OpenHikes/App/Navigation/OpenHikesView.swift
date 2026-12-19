@@ -332,7 +332,7 @@ struct OpenHikesView: View {
             .ignoresSafeArea()
             .onAppear {
                 restoreLastSelectedHike()
-                claimMapTaps(mapModes: mapControls.mapModes)
+                claimMapTaps(mapModes: mapControls.mapModes, proPaywall: mapControls.proPaywall)
                 photoPins.gallerySources = sheet.photoGallery.sources
                 if AppLaunchEnvironment.usesLiveLocation {
                     appModel.locationManager.start()

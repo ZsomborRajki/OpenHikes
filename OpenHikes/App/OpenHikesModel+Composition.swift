@@ -232,15 +232,17 @@ extension OpenHikesModel {
     /// Hiking asks the Walking router — the same instance, so the same cache
     /// — for a leg the graph cannot join.
     static func makeTrailMaker(
-        container: ModelContainer,
-        graph trailGraphProvider: (any TrailGraphProviding)?,
-        overpassDeadline: OverpassRetryDeadline,
-        defaults: UserDefaults
+        _ container: ModelContainer,
+        _ trailGraphProvider: (any TrailGraphProviding)?,
+        _ overpassDeadline: OverpassRetryDeadline,
+        _ defaults: UserDefaults,
+        _ entitlement: MapEntitlementStore
     ) -> TrailDraftController {
         let directions = Self.makeDirectionsRouters()
         // One places library for the search and the stops' ground: see
         // ``makeMakerPlaceSquares()``.
         let placeSquares = Self.makeMakerPlaceSquares()
+        let ground = Self.makeTrailStopGround(graph: trailGraphProvider, places: placeSquares)
         return TrailDraftController(
             store: TrailDraftStore(context: container.mainContext),
             router: trailGraphProvider.map { provider in
@@ -250,13 +252,21 @@ extension OpenHikesModel {
             placeSource: Self.makeTrailPointSource(squares: placeSquares, retryDeadline: overpassDeadline),
             elevationSource: Self.makeTrailElevationSource(),
             naming: Self.makeTrailStopNaming(),
-            ground: Self.makeTrailStopGround(graph: trailGraphProvider, places: placeSquares),
+            ground: ground,
             travelRouters: directions,
             // The model's own defaults, so a UI-testing launch keeps its
             // recents in the scratch domain rather than the developer's.
             recents: TrailStopRecents(defaults: defaults),
             placeFilter: TrailPlaceFilter(defaults: defaults),
-            photos: TrailDraftPhotos(source: Self.makeTrailPhotoSource(), photoCopy: Self.makeTrailPhotoCopy())
+            photos: TrailDraftPhotos(source: Self.makeTrailPhotoSource(), photoCopy: Self.makeTrailPhotoCopy()),
+            // Drawing the route with a finger, behind OpenHikes Pro. It reads
+            // the maker's own graph, and the places from the squares its
+            // stops are named from, so a launch with neither keeps a drawn
+            // line as the stops it passes.
+            tracing: TrailDraftTracing(
+                tracer: TrailStrokeTracer(graph: trailGraphProvider, places: ground as? any TrailLinePlaceReading),
+                entitlement: { [entitlement] in entitlement.state }
+            )
         )
     }
 

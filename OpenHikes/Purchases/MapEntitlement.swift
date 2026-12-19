@@ -60,11 +60,17 @@ nonisolated enum MapEntitlementState: Sendable, Equatable {
     /// somewhere useful to go, and one whose entitlement has not resolved,
     /// where it has not.
     func tapAction(for provider: TileProvider) -> PaidFeatureTap {
-        guard provider.requiresPaidAccess else { return .allow }
+        provider.requiresPaidAccess ? paidFeatureTap : .allow
+    }
+
+    /// What a tap on anything behind the subscription should do: the three
+    /// answers above, for a feature that is not a map — drawing a route with
+    /// a finger (``TrailDraftTracing``).
+    var paidFeatureTap: PaidFeatureTap {
         switch self {
-        case .entitled: return .allow
-        case .notEntitled: return .unlock
-        case .unknown: return .wait
+        case .entitled: .allow
+        case .notEntitled: .unlock
+        case .unknown: .wait
         }
     }
 

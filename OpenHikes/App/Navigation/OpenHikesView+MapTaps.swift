@@ -32,7 +32,7 @@ extension OpenHikesView {
     /// outlives the view anyway, and the selection's own projection — whose
     /// storage does too, for the reason ``MapSheetHikes``'s `==` gives for the
     /// closures it excludes.
-    func claimMapTaps(mapModes: MapModesPresentation) {
+    func claimMapTaps(mapModes: MapModesPresentation, proPaywall: ProPaywallPresentation) {
         appModel.community.onOpenListing { [sheet, selection = $selectedHike, context = modelContext] listing in
             sheet.open(
                 listing,
@@ -71,6 +71,11 @@ extension OpenHikesView {
         // has gone — see ``MapModesPresentation``.
         mapModes.onOpenOfflineMaps { [sheet] in
             sheet.showOfflineCountries()
+        }
+        // And the paywall, which the maker's draw button asks for while
+        // drawing is not bought — see ``TrailDraftTracing``.
+        appModel.trailMaker.tracing.onUnlockRequested { [proPaywall] in
+            proPaywall.present()
         }
     }
 }

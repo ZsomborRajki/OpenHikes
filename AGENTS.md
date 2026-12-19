@@ -561,6 +561,27 @@ is promoted, and stamps the version at build time: the tags, not
   - **A stop is named from the app's own squares before Apple's geocoder, and
     nothing on that path asks Overpass** (`TrailStopNamer`,
     `TrailStopGround`).
+- **A line drawn with a finger in the maker is put on the route as stops,
+  with the way drawn between them** (`TrailDraftTracing`, `TrailStrokeTracer`,
+  `TrailTracePlan`), behind OpenHikes Pro (*Platform contracts*).
+  - **The gate is the switch's own.** Drawing is turned on only through
+    `TrailDraftTracing.toggle()`, which asks the subscription and raises the
+    paywall, and every stroke is asked again as it is taken.
+  - **A stretch on a path is a way the hiker chose** (`TrailLegChoice`), so
+    the router is asked nothing for it and lays it back over its own answer
+    after a restore. No way is longer than `TrailTracePlan.maximumLegMeters`,
+    which stays under the router's own limit, or a restore loses the way.
+  - **The places a line passes are read from the place squares alone, never
+    of Overpass** (`TrailLinePlaceReading`), for the reason a stop's name is.
+  - **A stroke never blocks drawing.** Strokes are read one at a time, each
+    with the route's ends as the one before it left them, and one that no
+    path was found for is kept as the stops it passes.
+  - **While drawing is on, one finger is the stroke's, and nothing of the
+    map's is switched off for it.** Every recognizer of MapKit's waits for
+    the stroke's to fail, and a second finger fails it at once
+    (`TrailStrokeRecognizer`, `MapTrailDraftTracing.swift`), so two fingers
+    move, pinch and turn the map as ever. A recognizer of the map's own that
+    is added later takes the coordinator as its delegate, or it waits too.
 - **A line somebody walked is never changed without saying so**
   (`RouteTrim`, `RouteStep`, `RouteEditSave`). *Edit Route* keeps every point
   it does not touch as it was saved. A stretch drawn where nobody recorded
@@ -1360,7 +1381,9 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
   - **`MapPaywallView` lists everything Pro unlocks and unlocks everything it
     lists**, because App Review checks both directions. Today that is the paid
     map styles (OpenHikes Dark, OpenHikes Terrain Dark, Stadia Outdoors,
-    Stamen Terrain, Thunderforest Outdoors) and offline Stadia maps. The two
+    Stamen Terrain, Thunderforest Outdoors), offline Stadia maps, and drawing
+    a route with a finger in the trail maker (`TrailDraftTracing`), by the
+    owner's decision. The two
     dark OpenHikes maps are behind Pro by the owner's decision, though
     nobody bills for their tiles, so the copy calls only the commercial
     maps billed per view; a downloaded country stays free, whichever map
@@ -1368,8 +1391,8 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     `OpenHikes.storekit`, the terms and the support page in every language
     and the About page (all three on openhikes.app), the README and App
     Store Connect together.
-  - Everything else is free, the community and the elevation squares
-    included.
+  - Everything else is free, the community, the elevation squares and the
+    rest of the trail maker included.
   - The paywall stays reachable from Settings' *OpenHikes Pro* row
     (`SettingsProRow`) even when no keys are bundled.
 - **Remember only the negative entitlement answer.** `MapEntitlementStore` starts

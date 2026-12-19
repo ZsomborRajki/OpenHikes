@@ -36,6 +36,10 @@
 //  map asks them, and so does the bar of its own screen, and one copy of
 //  each is presented from whichever is in front.
 //
+//  And the paywall, from the trail maker's draw button: the first thing
+//  behind OpenHikes Pro whose control is on the map
+//  (``ProPaywallPresentation``).
+//
 //  And one thing *Map Modes* opens goes the other way: *Offline Maps* is
 //  pushed onto the map sheet, and a push under a card lands behind it. So
 //  over a card, the card closes first, and the list opens once it has gone.
@@ -70,6 +74,9 @@ final class MapControlModals {
     let locationAccess = LocationAccessPrompt()
     /// The forecast, from the weather badge.
     let weatherDetail = WeatherDetailPresentation()
+    /// The paywall, from the trail maker's draw button while drawing is not
+    /// bought — see ``ProPaywallPresentation``.
+    let proPaywall = ProPaywallPresentation()
 
     /// How many place cards are up over the map sheet: one or none.
     private(set) var cardsInFront = 0
@@ -158,6 +165,7 @@ private extension View {
                 locationManager: model.locationManager,
                 offlineCountries: model.offlineCountries
             )
+            .proPaywallSheet(modals, from: presenter, entitlement: model.entitlement)
             .locationAccessAlert(modals, from: presenter)
             .offTrailQuestionAlert(modals, from: presenter, model: model)
             .recordingStopAlerts(modals, from: presenter, question: model.recordingStop)

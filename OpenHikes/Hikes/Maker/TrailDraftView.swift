@@ -122,6 +122,8 @@ struct TrailDraftView: View {
         List {
             Group {
                 TrailTravelModePicker(maker: maker)
+                // What a finger does on the map while drawing is on.
+                TrailDrawingHint(tracing: maker.tracing)
                 routeSection
                 // The gestures the map answers to, once — see
                 // ``TrailDraftTips``.

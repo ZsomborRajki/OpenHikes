@@ -12,7 +12,7 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 - **Recording** in the background, with crash recovery and barometric elevation. Pause and resume by hand, or let Auto-Pause do it when you stop somewhere. The track is matched to OpenStreetMap's paths and saved when you stop; any section the matcher moved can be checked afterwards.
 - **GPX import and export**: open files from Files, AirDrop or any share sheet, one hike per track, and share any hike back as GPX, with its places as waypoints.
 - **Links to a hike**: share a link that opens the hike at openhikes.app, for anybody without the app or at a computer, and stop it whenever you like.
-- **Drawing a trail**: press and hold to drop stops, or search for them by name. Each leg follows the paths OpenStreetMap has mapped, and a route can go back to its start as a loop.
+- **Drawing a trail**: press and hold to drop stops, or search for them by name. Each leg follows the paths OpenStreetMap has mapped, and a route can go back to its start as a loop. With Pro, draw the route with your finger instead: the line follows the paths under it, and the places it passes become its stops.
 - **Editing a route**: cut the ends off any hike, such as the drive a recording was left running through, pull a stretch onto another path, straighten or remove one, reverse the route, close it or double it back, and undo any of it or revert to the original whenever you like.
 - **Places** along a trail: huts, springs and waterfalls from OpenStreetMap, or places of your own, with your photographs and, where OpenStreetMap links one, the start of the place's Wikipedia article.
 - **Walking a saved trail**, with progress along it, the time left shown on the line ahead, a history of past walks and a shareable photo card.
@@ -29,7 +29,7 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 - **Community**: browse what others published, with no account needed, and publish your own, which a person reviews before anyone else sees it. Waymarked routes from OpenStreetMap, with photos from Wikimedia Commons, fill the same list.
 - **English, German, French, Spanish, Italian, Russian, Polish, Ukrainian, Romanian, Dutch, Croatian, Turkish, Greek, Hungarian, Czech, Swedish, Japanese, and Portuguese for Brazil and for Portugal**, following the device's language.
 
-**OpenHikes Pro**, a monthly subscription, unlocks the paid map styles (OpenHikes Dark, OpenHikes Terrain Dark, Stadia Outdoors, Stamen Terrain and Thunderforest Outdoors) and offline Stadia maps (Thunderforest's can't be downloaded ahead). Everything else is free, elevation for trails that have none and the community included.
+**OpenHikes Pro**, a monthly subscription, unlocks the paid map styles (OpenHikes Dark, OpenHikes Terrain Dark, Stadia Outdoors, Stamen Terrain and Thunderforest Outdoors), offline Stadia maps (Thunderforest's can't be downloaded ahead) and drawing a route with your finger in the trail maker. Everything else is free, elevation for trails that have none and the community included.
 
 ## Requirements
 

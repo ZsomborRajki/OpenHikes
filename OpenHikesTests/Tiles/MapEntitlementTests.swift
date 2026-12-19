@@ -130,6 +130,16 @@ struct MapEntitlementTests {
         }
     }
 
+    /// What a control that is itself behind the subscription does with a tap
+    /// — the trail maker's draw button, see ``TrailDraftTracing`` — which is
+    /// what a paid map's card does, for the same reasons.
+    @Test("a paid feature's tap goes by the entitlement alone")
+    func paidFeatureTaps() {
+        #expect(MapEntitlementState.entitled.paidFeatureTap == .allow)
+        #expect(MapEntitlementState.notEntitled.paidFeatureTap == .unlock)
+        #expect(MapEntitlementState.unknown.paidFeatureTap == .wait)
+    }
+
     /// The free sources are never gated, in any state — the same guarantee
     /// ``MapEntitlementState/allows(_:)`` makes, on the selection side.
     @Test("the free sources are selectable in every state")

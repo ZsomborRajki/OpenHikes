@@ -3,8 +3,8 @@
 //  OpenHikes
 //
 //  The one screen that sells anything. Reached only from a locked map card on
-//  *Map Modes* and from Settings' *OpenHikes Pro* row — never presented on
-//  its own: a hiking app that opens on a price is not the app this is trying
+//  *Map Modes*, from the trail maker's draw button and from Settings'
+//  *OpenHikes Pro* row — never presented on its own: a hiking app that opens on a price is not the app this is trying
 //  to be.
 //
 //  It is honest about what the money is for, because the honest answer is also
@@ -104,6 +104,16 @@ struct MapPaywallView: View {
             "map.fill",
             "Thunderforest Outdoors",
             "Bright, high-contrast trail map that stays readable in sunlight. Routes can’t be downloaded ahead."
+        ),
+        // The one row that is not a map: drawing in the trail maker — see
+        // ``TrailDraftTracing``, whose button opens this.
+        (
+            "hand.draw.fill",
+            "Draw Routes",
+            """
+                Draw a line on the map with your finger when you make a trail. It follows the paths under \
+                it, and the places it passes become stops.
+                """
         ),
         (
             "arrow.down.circle.fill",
@@ -332,6 +342,31 @@ struct MapPaywallView: View {
                 Restore couldn’t be completed. \(reason) Nothing has \
                 changed — you can try again in a moment.
                 """)
+        }
+    }
+}
+
+extension View {
+    /// Attaches the paywall a map control raises to `presenter`: the map
+    /// sheet's contents, or a place card over them — see
+    /// ``MapControlModals`` and ``ProPaywallPresentation``.
+    func proPaywallSheet(
+        _ modals: MapControlModals,
+        from presenter: MapControlModals.Presenter,
+        entitlement: MapEntitlementStore
+    ) -> some View {
+        modifier(ProPaywallSheetModifier(modals: modals, presenter: presenter, entitlement: entitlement))
+    }
+}
+
+private struct ProPaywallSheetModifier: ViewModifier {
+    let modals: MapControlModals
+    let presenter: MapControlModals.Presenter
+    let entitlement: MapEntitlementStore
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: modals.binding(modals.proPaywall.isPresentedBinding, for: presenter)) {
+            MapPaywallView(store: entitlement)
         }
     }
 }

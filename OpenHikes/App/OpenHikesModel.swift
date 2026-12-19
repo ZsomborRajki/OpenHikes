@@ -300,12 +300,8 @@ final class OpenHikesModel {
         // The maker routes over roads as well as trails, so it reads a graph
         // of its own where a launch has one: see
         // ``makeDependencies(container:defaults:)``.
-        trailMaker = Self.makeTrailMaker(
-            container: container,
-            graph: routingGraphProvider ?? trailGraphProvider,
-            overpassDeadline: overpassDeadline,
-            defaults: defaults
-        )
+        let makerGraph = routingGraphProvider ?? trailGraphProvider
+        trailMaker = Self.makeTrailMaker(container, makerGraph, overpassDeadline, defaults, entitlement)
         placePins = Self.makePlacePins(defaults: defaults, maker: trailMaker)
         self.selectedLine = selectedLine
         selectedLineStoreWatch = SelectedLineStoreWatch { selectedLine.refresh() }

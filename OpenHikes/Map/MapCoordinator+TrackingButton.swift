@@ -304,6 +304,8 @@ extension MapView.Coordinator {
         // And the junction warnings button, which stands on whichever of the
         // two is up.
         applyJunctionButtonAlpha(alpha)
+        // And the maker's draw button, in the same column.
+        applyTraceButtonAlpha(alpha)
         #endif
     }
 
