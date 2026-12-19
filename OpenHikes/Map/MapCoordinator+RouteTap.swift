@@ -187,6 +187,21 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         return tap.numberOfTapsRequired > 1
     }
 
+    /// Whether `other`, a recognizer that is not this map's own, has to wait
+    /// for one of this map's to give up. Only for the finger that draws a
+    /// route, which every gesture of MapKit's waits for while drawing is on
+    /// — see `MapTrailDraftTracing.swift`.
+    func gestureRecognizer(
+        _ recognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+        #if os(iOS)
+        mustWaitForTraceStroke(other, behind: recognizer)
+        #else
+        false
+        #endif
+    }
+
     /// Whether a recognizer on this map may start.
     ///
     /// The maker's two presses split the map between them and are refused
@@ -199,6 +214,13 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         guard let mapView = recognizer.view as? MKMapView else { return true }
         let point = recognizer.location(in: mapView)
+        #if os(iOS)
+        // A finger that paused half way along the line it is drawing is
+        // still drawing: it takes hold of no stop and drops no pin.
+        if isTracingStroke, recognizer === trailDraftDragRecognizer || recognizer is TrailDraftPinDropRecognizer {
+            return false
+        }
+        #endif
         if recognizer === trailDraftDragRecognizer {
             return trailDraftWaypointIndex(at: point, in: mapView) != nil
         }
@@ -217,6 +239,13 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         if recognizer is TrailDraftPinDropRecognizer {
             return mayDropTrailDraftPin(at: point, in: mapView)
         }
+        #if os(iOS)
+        // The finger that draws a route begins only while drawing is on —
+        // see `MapTrailDraftTracing.swift`.
+        if recognizer === traceMap.drawRecognizer {
+            return mayBeginTraceStroke(at: point, in: mapView)
+        }
+        #endif
         return true
     }
 
@@ -435,7 +464,7 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         #if os(iOS)
         if view === photoControls || view === attributionView { return true }
         if view === flattenButton { return true }
-        if view === trailDraftControls { return true }
+        if view === trailDraftControls || view === traceMap.glass { return true }
         if view === trailPointSearchControl || view === placesAroundMap.searchControl { return true }
         // TipKit draws the card's words and its ✕ in SwiftUI, none of it a
         // `UIControl`, so the card is the claim: a tap that closed a tip must

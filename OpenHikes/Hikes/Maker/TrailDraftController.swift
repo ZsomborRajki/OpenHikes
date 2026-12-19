@@ -158,6 +158,12 @@ final class TrailDraftController {
     /// ``TrailStopNamer``.
     let namer: TrailStopNamer
 
+    /// Drawing the route with a finger: whether the map takes strokes, and
+    /// the ones still being worked out. Held here like the others above, and
+    /// what it produces is written down as a tap's is — see
+    /// ``trace(_:)`` and ``TrailDraftTracing``.
+    let tracing: TrailDraftTracing
+
     /// The places the stop search was used to pick before, offered again
     /// before anything is typed. Kept across maker sessions and launches —
     /// see ``TrailStopRecents``.
@@ -269,9 +275,11 @@ final class TrailDraftController {
         travelRouters: [TrailTravelMode: any TrailLegRouting] = [:],
         recents: TrailStopRecents? = nil,
         placeFilter: TrailPlaceFilter? = nil,
-        photos: TrailDraftPhotos? = nil
+        photos: TrailDraftPhotos? = nil,
+        tracing: TrailDraftTracing? = nil
     ) {
         self.store = store
+        self.tracing = tracing ?? TrailDraftTracing()
         var providers = travelRouters
         providers[.hiking] = router
         routers = providers
@@ -355,6 +363,11 @@ final class TrailDraftController {
             // never told to stop.
             draft.cancelDrag()
             cancelRouting()
+            // Nor can a line a finger drew: its route would land on a screen
+            // that has gone. And the next opening pans, as every opening
+            // does — see ``TrailDraftTracing``.
+            tracing.cancel()
+            tracing.turnOff()
             // A search in flight has no screen left to add to, and the sheet
             // it would be read on is gone. See ``TrailPointFinder/clear()``.
             finder.clear()
@@ -656,6 +669,8 @@ final class TrailDraftController {
     /// does with what it has just turned into a hike.
     func discard() {
         cancelRouting()
+        // A line still being matched was drawn onto the drawing this empties.
+        tracing.cancel()
         // A search still out would land on the emptied drawing and write its
         // places down as a new one, which the next opening would restore.
         finder.clear()
@@ -740,6 +755,27 @@ final class TrailDraftController {
 }
 
 extension TrailDraftController {
+    /// Takes a line drawn on the map with a finger, and puts what it comes
+    /// to on the route: its stops, and the ways drawn between them — see
+    /// `TrailStroke.swift`.
+    ///
+    /// Refused unless the maker is up and drawing is on, for the reason
+    /// ``appendWaypoint(at:named:)`` gives. The stroke's route lands like a
+    /// tap's point: one edit, written down, named and measured.
+    func trace(_ stroke: TrailStroke) {
+        guard isEditing else { return }
+        tracing.add(stroke) { [weak self] in
+            guard let self else { return (.apart, false) }
+            // Paths are followed on foot, over the trail graph, and only
+            // while the maker's lines follow paths at all.
+            let followsPaths = draft.snapsToPaths && draft.travelMode == .hiking && canSnapToPaths
+            return (draft.traceEnds(for: stroke), followsPaths)
+        } deliver: { [weak self] route in
+            guard let self, isEditing else { return }
+            editLine { draft.addTrace(route) }
+        }
+    }
+
     /// Hands the legs that want an answer to the one reader — see the file
     /// header — starting it if none is running.
     private func resolveLegs(retryingRefusals: Bool = false) {

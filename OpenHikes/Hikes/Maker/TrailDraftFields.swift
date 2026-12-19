@@ -115,6 +115,31 @@ struct TrailDraftSnapToggle: View {
 /// says whether anything is wrong — the arrangement ``CuratedTrailNotice``
 /// already uses under *Search this area*, and the reason a leg with nothing
 /// mapped under it does not wear a warning triangle.
+/// What a finger does on the map while drawing is on: said in the sheet,
+/// under the mode bar, because the map has no room to say it and nothing on
+/// it shows that two fingers still move it — see
+/// `MapTrailDraftTracing.swift`.
+///
+/// A view of its own so that only it reads the switch: the screen it is on
+/// is rebuilt by nothing the map's button does.
+struct TrailDrawingHint: View {
+    let tracing: TrailDraftTracing
+
+    var body: some View {
+        if tracing.isOn {
+            Label {
+                Text("Draw the route with one finger. Move the map with two.")
+            } icon: {
+                Image(systemName: "hand.draw")
+                    .foregroundStyle(.tint)
+            }
+            .font(.subheadline)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("trail-draft-drawing-hint")
+        }
+    }
+}
+
 struct TrailDraftNoticeLabel: View {
     let notice: TrailLegNotice
 

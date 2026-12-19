@@ -304,6 +304,11 @@ struct MapView: MapViewRepresentable, Equatable {
         // maker's screen is up — including on a map rebuilt underneath one, as
         // a rotation rebuilds it.
         coordinator.observeTrailDraft(trailMaker, on: mapView)
+        // And the button that draws it with a finger, with the strokes still
+        // being worked out — see `MapTrailDraftTracing.swift`.
+        #if os(iOS)
+        coordinator.observeTrailDraftTracing(trailMaker, on: mapView)
+        #endif
         // And its colours, in whichever way the *Color By* control every hike
         // shares is set.
         coordinator.observeTrailDraftShading(trailMaker, coloring: routeShading, on: mapView)
@@ -485,8 +490,11 @@ struct MapView: MapViewRepresentable, Equatable {
         addTrailPointSearchControl(to: mapView, coordinator, alignedTo: guide)
         // And *Places Around Trail*'s, the third — see `TrailPlacesAround.swift`.
         addPlacesAroundSearchControl(to: mapView, coordinator, alignedTo: guide)
-        // And the junction warnings button, standing on whichever of the two
-        // pills above is up — so after both.
+        // And the maker's draw button, which has their slot while the
+        // maker's screen is up — see `MapTrailDraftTracing.swift`.
+        addTraceButton(to: mapView, coordinator, alignedTo: guide)
+        // And the junction warnings button, standing on whichever of those
+        // is up — so after all three.
         addJunctionButton(to: mapView, coordinator, alignedTo: guide)
         // Replaces the placeholders above with real positions as soon as the
         // map has a height to measure against, and again whenever that height

@@ -192,6 +192,9 @@ extension MapView {
         /// `MapCoordinator+JunctionButton.swift`, which owns everything that
         /// reads it.
         var junctionButton = JunctionButtonParts()
+        /// The maker's draw button, the stroke under a finger and the lines
+        /// waiting for their routes, kept for `MapTrailDraftTracing.swift`.
+        var traceMap = TrailTraceMapParts()
         /// The recording's or the walk's capsule at the foot of the leading
         /// column, kept for `MapCoordinator+ActivityCapsule.swift`.
         var activityCapsule = ActivityCapsuleParts()

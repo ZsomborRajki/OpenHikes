@@ -37,6 +37,9 @@ struct JunctionButtonParts {
     /// the pair for the credit line.
     var onPhotoControls: NSLayoutConstraint?
     var onTrailDraftControls: NSLayoutConstraint?
+    /// And a fourth: the maker's draw button, which has the slot while the
+    /// maker's screen is up — see `MapTrailDraftTracing.swift`.
+    var onTraceButton: NSLayoutConstraint?
     var onCreditLine: CreditLineClearance?
     /// The opacity the sheet's position alone calls for, as the camera
     /// pill's ``MapView/Coordinator/photoControlsSheetAlpha`` is.
@@ -99,9 +102,15 @@ extension MapView.Coordinator {
         else { return }
         let onPhoto = photoCaptureController?.isAvailable == true
         let onMaker = !onPhoto && trailDraftController?.isAvailable == true
+        // Neither pill is up on the maker's own screen, where its draw
+        // button has the slot.
+        let onTrace = !onPhoto && !onMaker && trailDraftController?.isEditing == true
         if onPhoto != onPhotoControls.isActive { onPhotoControls.isActive = onPhoto }
         if onMaker != onTrailDraftControls.isActive { onTrailDraftControls.isActive = onMaker }
-        if onPhoto || onMaker {
+        if let onTraceButton = parts.onTraceButton, onTrace != onTraceButton.isActive {
+            onTraceButton.isActive = onTrace
+        }
+        if onPhoto || onMaker || (onTrace && parts.onTraceButton != nil) {
             onCreditLine.deactivate()
         } else {
             onCreditLine.apply(flush: attributionView?.isHidden ?? false, onCapsule: activityCapsule.isUp)
@@ -168,6 +177,7 @@ extension MapView {
                 constant: -Self.junctionButtonSpacing
             )
         }
+        coordinator.junctionButton.onTraceButton = junctionButtonConstraint(parts.glass, onTraceButtonOf: coordinator)
         coordinator.applyJunctionButtonPlacement()
     }
 }
