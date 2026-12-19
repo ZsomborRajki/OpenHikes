@@ -568,20 +568,29 @@ is promoted, and stamps the version at build time: the tags, not
     `TrailDraftTracing.toggle()`, which asks the subscription and raises the
     paywall, and every stroke is asked again as it is taken.
   - **A stretch on a path is a way the hiker chose** (`TrailLegChoice`), so
-    the router is asked nothing for it and lays it back over its own answer
-    after a restore. No way is longer than `TrailTracePlan.maximumLegMeters`,
-    which stays under the router's own limit, or a restore loses the way.
+    the router is asked nothing for it, a restore begins on it, and it stays
+    drawn where the router has no way to offer (`TrailDraft.apply(_:to:)`).
+    No way is longer than `TrailTracePlan.maximumLegMeters`, which stays
+    under the router's own limit, or a restored way is drawn under the
+    router's refusal. A way run on to a pin further off than
+    `TrailTracePlan.maximumJoinMeters` is written down with its access
+    unchecked, never as snapped.
   - **The places a line passes are read from the place squares alone, never
     of Overpass** (`TrailLinePlaceReading`), for the reason a stop's name is.
-  - **A stroke never blocks drawing.** Strokes are read one at a time, each
-    with the route's ends as the one before it left them, and one that no
-    path was found for is kept as the stops it passes.
+  - **A line is on the route from the moment the finger lifts**, as it was
+    drawn (`TrailDraft.hold(_:)`), so Save, Back and a launch that never
+    comes keep it. What it came to replaces it, joined to the route as the
+    route is by then (`TrailDraft.settle(_:as:)`): the tracer is told
+    nothing of the route, a line read under a mode or a switch that has
+    changed is read again, and a line the hiker has changed is left theirs.
   - **While drawing is on, one finger is the stroke's, and nothing of the
     map's is switched off for it.** Every recognizer of MapKit's waits for
-    the stroke's to fail, and a second finger fails it at once
-    (`TrailStrokeRecognizer`, `MapTrailDraftTracing.swift`), so two fingers
-    move, pinch and turn the map as ever. A recognizer of the map's own that
-    is added later takes the coordinator as its delegate, or it waits too.
+    the stroke's to fail, and the stroke's is decided only as the finger
+    lifts (`TrailStrokeRecognizer`, `MapTrailDraftTracing.swift`), so a
+    second finger landing at any moment fails it and the whole gesture is
+    MapKit's. One that began could only be cancelled, with MapKit's own
+    long since failed. A recognizer of the map's own that is added later
+    takes the coordinator as its delegate, or it waits too.
 - **A line somebody walked is never changed without saying so**
   (`RouteTrim`, `RouteStep`, `RouteEditSave`). *Edit Route* keeps every point
   it does not touch as it was saved. A stretch drawn where nobody recorded

@@ -577,9 +577,6 @@ extension MapView.Coordinator {
     func trailDraftOverlayRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKOverlayRenderer? {
         if let renderer = trailDraftRenderer(for: polyline, on: mapView) { return renderer }
         if let renderer = trailDraftPreviewRenderer(for: polyline, on: mapView) { return renderer }
-        #if os(iOS)
-        if let renderer = trailDraftPendingStrokeRenderer(for: polyline, on: mapView) { return renderer }
-        #endif
         if let renderer = trailDraftAlternativeRenderer(for: polyline, on: mapView) { return renderer }
         return trailDraftShadeRenderer(for: polyline)
     }

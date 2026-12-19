@@ -23,7 +23,6 @@ import Synchronization
 nonisolated final class StubTrailStrokeTracer: TrailStrokeTracing {
     struct Asked: Equatable, Sendable {
         let stroke: TrailStroke
-        let ends: TrailTraceEnds
         let followingPaths: Bool
     }
 
@@ -39,30 +38,22 @@ nonisolated final class StubTrailStrokeTracer: TrailStrokeTracing {
         state = Mutex(State(isHolding: holding))
     }
 
-    /// The stroke joined to the route's ends as the plan joins it: the way
-    /// under the finger where it was to follow paths, and otherwise the
-    /// stops it is kept as.
+    /// The way under the finger where the stroke was to follow paths, and
+    /// otherwise the stops it is kept as.
     @concurrent
-    func route(
-        for stroke: TrailStroke,
-        between ends: TrailTraceEnds,
-        followingPaths: Bool
-    ) async -> TrailTraceRoute {
+    func trace(_ stroke: TrailStroke, followingPaths: Bool) async -> TrailTrace {
         await withCheckedContinuation { continuation in
             // Counted and held under one lock, so a release cannot fall
             // between the two and leave this stroke waiting for good.
             let goesThrough = state.withLock { state in
-                state.asked.append(Asked(stroke: stroke, ends: ends, followingPaths: followingPaths))
+                state.asked.append(Asked(stroke: stroke, followingPaths: followingPaths))
                 guard state.isHolding else { return true }
                 state.waiting.append(continuation)
                 return false
             }
             if goesThrough { continuation.resume() }
         }
-        let pieces = followingPaths
-            ? [TrailTracePiece(coordinates: stroke.coordinates, isMatched: true)]
-            : TrailStrokeMatcher.loose(stroke)
-        return TrailTracePlan.route(for: pieces, between: ends)
+        return followingPaths ? .asDrawn(stroke) : .loose(stroke)
     }
 
     var asked: [Asked] { state.withLock(\.asked) }

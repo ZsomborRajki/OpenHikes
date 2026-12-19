@@ -112,9 +112,11 @@ nonisolated struct TrailStrokeLine: Sendable {
     /// The line between two distances along it, both ends included.
     func stretch(from start: Double, to end: Double) -> [RouteCoordinate] {
         guard let first = coordinate(at: start), let last = coordinate(at: end), start < end else { return [] }
-        let inside = zip(coordinates, distances)
-            .filter { $0.1 > start && $0.1 < end }
-            .map(\.0)
+        // The distances only grow, so the points strictly between the two
+        // are one run of them.
+        let lower = distances.partitioningIndex { $0 > start }
+        let upper = distances.partitioningIndex { $0 >= end }
+        let inside = lower < upper ? coordinates[lower..<upper] : []
         return ([first] + inside + [last]).removingRepeats()
     }
 }
@@ -144,36 +146,16 @@ nonisolated enum TrailStrokeGeometry {
         }
     }
 
-    /// `line` with the points it does not need: Douglas and Peucker's
-    /// reduction, keeping every point further than `tolerance` from the line
-    /// through the points kept either side of it. The two ends always stay.
+    /// `line` with the points it does not need: every point further than
+    /// `tolerance` from the line through the points kept either side of it,
+    /// and its two ends. The reduction a shared hike's outline is made by,
+    /// measured as it is and for its reason — see
+    /// ``CommunityRouteOutline/simplify(_:toleranceMeters:)``.
     static func simplified(
         _ line: [CLLocationCoordinate2D],
         tolerance: Double
     ) -> [CLLocationCoordinate2D] {
-        guard line.count > 2 else { return line }
-        var keeps = [Bool](repeating: false, count: line.count)
-        keeps[0] = true
-        keeps[line.count - 1] = true
-        var spans = [(0, line.count - 1)]
-        while let (first, last) = spans.popLast() {
-            guard last - first > 1 else { continue }
-            var farthest = first
-            var reach = tolerance
-            for index in (first + 1)..<last {
-                let off = RouteGeometry.project(line[index], onSegmentFrom: line[first], to: line[last])
-                    .offRouteMeters
-                if off > reach {
-                    reach = off
-                    farthest = index
-                }
-            }
-            guard farthest != first else { continue }
-            keeps[farthest] = true
-            spans.append((first, farthest))
-            spans.append((farthest, last))
-        }
-        return zip(line, keeps).filter(\.1).map(\.0)
+        CommunityRouteOutline.simplify(line, toleranceMeters: tolerance)
     }
 
     /// ``simplified(_:tolerance:)`` to no more than `limit` points, widening
@@ -194,10 +176,9 @@ nonisolated enum TrailStrokeGeometry {
 }
 
 nonisolated extension [RouteCoordinate] {
-    /// The same points with none said twice in a row.
+    /// The same points with none said twice in a row. A line may come back
+    /// to a point it has been at, so only a run of one point is one.
     func removingRepeats() -> Self {
-        reduce(into: []) { kept, coordinate in
-            if kept.last != coordinate { kept.append(coordinate) }
-        }
+        chunked(by: ==).compactMap(\.first)
     }
 }

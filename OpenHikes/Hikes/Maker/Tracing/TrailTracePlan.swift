@@ -33,13 +33,23 @@
 //  - **A stretch too long to ask about again.** A way chosen is laid over
 //    the router's answer, and the router answers no leg longer than
 //    ``OverpassTrailLegRouter/maximumLegMeters``. So a drawn way longer than
-//    ``maximumLegMeters`` is cut into equal stretches, or the line would be
-//    lost at the next launch.
+//    ``maximumLegMeters`` is cut into equal stretches, or the next launch
+//    would draw it under the router's refusal.
 //  - **A loop.** A line drawn round to where the route begins closes it
 //    (``TrailDraft/returnsToStart``) rather than ending on a second pin
 //    there, and a loop needs three points, so one with fewer is given the
 //    points a third and two thirds of the way round.
 //  - **A place close behind another.** Left out: see ``stopPlaces(among:along:)``.
+//
+//  ## A way run on to a pin far from it says so
+//
+//  A line begun on the route's last pin runs from that pin, and one brought
+//  to a pin ends on it, so the drawn way is run on to the pin by a straight
+//  connector. A finger's reach can be hundreds of metres, and the path it
+//  followed that far from the pin. Past ``maximumJoinMeters``, which is how
+//  far a stop may be from the route a router gives it, nobody checked that
+//  the connector can be walked, and the way says so
+//  (``TrailTraceStop/hasUncheckedAccess``), as a router's own leg does.
 //
 
 import Algorithms
@@ -56,6 +66,22 @@ nonisolated struct TrailTraceStop: Equatable, Sendable {
     /// The drawn way here from the stop before, both ends included, or empty
     /// for a stretch the router is asked about.
     var way: [RouteCoordinate] = []
+    /// Whether ``way`` reaches a pin over a connector too long to take as
+    /// walked — see the file header.
+    var hasUncheckedAccess = false
+
+    /// Runs the drawn way on from the pin it was begun at, or to the pin it
+    /// was brought to. A stretch with no drawn way has none to run on, and
+    /// stays the router's.
+    mutating func run(from start: RouteCoordinate? = nil, to end: RouteCoordinate? = nil) {
+        guard let first = way.first, let last = way.last else { return }
+        for (pin, joint) in [(start, first), (end, last)] {
+            guard let pin else { continue }
+            let connector = RouteGeometry.distanceMeters(from: pin.clCoordinate, to: joint.clCoordinate)
+            if connector > TrailTracePlan.maximumJoinMeters { hasUncheckedAccess = true }
+        }
+        way = ([start].compacted() + way + [end].compacted()).removingRepeats()
+    }
 }
 
 /// What one drawn line adds to the route.
@@ -67,8 +93,40 @@ nonisolated struct TrailTraceRoute: Equatable, Sendable {
     /// The drawn way back to the start, or empty for one the router is asked
     /// about, and for a line that does not return.
     var wayBack: [RouteCoordinate] = []
+    /// ``TrailTraceStop/hasUncheckedAccess``, of the way back.
+    var wayBackHasUncheckedAccess = false
 
     static let nothing = Self(stops: [])
+}
+
+/// What a drawn line was found to be: its stretches, on mapped paths or
+/// not, and the places it passes.
+///
+/// Not a route yet, and on purpose. Where a line joins the route is a fact
+/// about the route, which the hiker can change while the line's paths are
+/// being found, so it is read in the turn the line is put there
+/// (``TrailDraft/settle(_:as:)``) and never carried across the wait.
+nonisolated struct TrailTrace: Sendable {
+    var pieces: [TrailTracePiece]
+    /// The places the line passes, each measured along
+    /// ``TrailTracePlan/line(of:)``.
+    var passed: [TrailPlaceRow] = []
+
+    /// The stroke with no path looked for: the stops it passes.
+    static func loose(_ stroke: TrailStroke) -> Self {
+        Self(pieces: TrailStrokeMatcher.loose(stroke))
+    }
+
+    /// The stroke as the one way it was drawn, which is what stands on the
+    /// route while its paths are found (``TrailDraft/hold(_:)``).
+    static func asDrawn(_ stroke: TrailStroke) -> Self {
+        Self(pieces: [TrailTracePiece(coordinates: stroke.coordinates.removingRepeats(), isMatched: true)])
+    }
+
+    /// The stops the line puts on a route it meets at `ends`.
+    func route(between ends: TrailTraceEnds) -> TrailTraceRoute {
+        TrailTracePlan.route(for: pieces, passing: passed, between: ends)
+    }
 }
 
 /// The route's ends a drawn line was begun from or brought to, which the
@@ -105,6 +163,10 @@ nonisolated enum TrailTracePlan {
     /// The most places one line stops at. Past it they are thinned evenly,
     /// so a line through a village is not a list of its benches.
     static let maximumPlaceStops = 10
+    /// The longest connector a drawn way is run on to a pin by without a
+    /// word: how far a stop may be from the route a router gives it
+    /// (``DirectionsTrailLegRouter/endpointToleranceMeters``).
+    static let maximumJoinMeters = DirectionsTrailLegRouter.endpointToleranceMeters
 
     /// The pieces end to end, each joint once: the line the places are
     /// looked for along.
@@ -128,7 +190,10 @@ nonisolated enum TrailTracePlan {
         let drawn = pieces.filter { $0.coordinates.count > 1 }
         guard let first = drawn.first?.coordinates.first else { return .nothing }
         let lines = drawn.map { TrailStrokeLine($0.coordinates) }
-        let total = lines.reduce(0) { $0 + $1.lengthMeters }
+        // How far along the whole line each piece begins, and after the
+        // last of them how long the line is.
+        let offsets = lines.reductions(0) { $0 + $1.lengthMeters }
+        let total = offsets.last ?? 0
         var cuts = stopPlaces(among: passed, along: total)
         if ends.closesLoop {
             // The line's own first point counts unless it is the route's last.
@@ -137,8 +202,7 @@ nonisolated enum TrailTracePlan {
         }
 
         var stops = [TrailTraceStop(coordinate: first, name: "")]
-        var offset = 0.0
-        for (piece, line) in zip(drawn, lines) {
+        for ((piece, line), offset) in zip(zip(drawn, lines), offsets) {
             if piece.isMatched {
                 let inside = cuts
                     .filter { $0.meters > offset && $0.meters < offset + line.lengthMeters }
@@ -149,7 +213,6 @@ nonisolated enum TrailTracePlan {
                     TrailTraceStop(coordinate: coordinate, name: "")
                 })
             }
-            offset += line.lengthMeters
         }
         return joined(TrailTraceRoute(stops: stops), to: ends)
     }
@@ -205,8 +268,9 @@ nonisolated extension TrailTracePlan {
         while cuts.count < count {
             let marks = [0] + cuts.map(\.meters) + [total]
             guard let widest = marks.adjacentPairs().max(by: { $0.1 - $0.0 < $1.1 - $1.0 }) else { break }
-            cuts.append(PlaceCut(name: "", meters: (widest.0 + widest.1) / 2))
-            cuts.sort { $0.meters < $1.meters }
+            let middle = (widest.0 + widest.1) / 2
+            // The cuts are in walking order, and stay so.
+            cuts.insert(PlaceCut(name: "", meters: middle), at: cuts.partitioningIndex { $0.meters > middle })
         }
         return cuts
     }
@@ -244,32 +308,22 @@ nonisolated private extension TrailTracePlan {
         if let start = ends.start, route.stops.count > 1 {
             // The line's own first stop is the route's last point.
             route.stops.removeFirst()
-            route.stops[0].way = extended(route.stops[0].way, from: start)
+            route.stops[0].run(from: start)
         }
         if let destination = ends.destination, let last = route.stops.indices.last, last > 0 {
             route.stops[last].coordinate = destination
-            route.stops[last].way = extended(route.stops[last].way, to: destination)
+            route.stops[last].run(to: destination)
         }
-        guard ends.closesLoop, let closing = route.stops.last,
+        guard ends.closesLoop, var closing = route.stops.last,
               let loopStart = ends.loopStart ?? route.stops.first?.coordinate else { return route }
         // A loop's points once the line's last becomes the way back.
         let pointsLeft = ends.pointsBefore + route.stops.count - 1
         guard pointsLeft >= fewestPointsInALoop else { return route }
         route.stops.removeLast()
         route.returnsToStart = true
-        route.wayBack = extended(closing.way, to: loopStart)
+        closing.run(to: loopStart)
+        route.wayBack = closing.way
+        route.wayBackHasUncheckedAccess = closing.hasUncheckedAccess
         return route
-    }
-
-    /// A drawn way run on to the point it was begun from or brought to. A
-    /// stretch with no drawn way has none to run on, and stays the
-    /// router's.
-    private static func extended(
-        _ way: [RouteCoordinate],
-        from start: RouteCoordinate? = nil,
-        to end: RouteCoordinate? = nil
-    ) -> [RouteCoordinate] {
-        guard !way.isEmpty else { return [] }
-        return ([start].compactMap(\.self) + way + [end].compactMap(\.self)).removingRepeats()
     }
 }

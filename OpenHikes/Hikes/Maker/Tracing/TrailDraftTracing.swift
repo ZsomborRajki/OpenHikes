@@ -22,20 +22,28 @@
 //
 //  ## One stroke at a time, in the order they were drawn
 //
-//  A second line drawn while the first is being matched is usually drawn
-//  *from* the first, and where it joins the route is read when its turn
-//  comes (``TrailDraft/traceEnds(for:)``), after the first has landed. So the
-//  strokes wait in a queue with one reader, as the legs do
-//  (``TrailDraftController``). Each is on the map, dashed, until its route
-//  replaces it.
+//  Each line is on the route from the moment the finger lifts, as it was
+//  drawn (``TrailDraft/hold(_:)``), and this is the queue their paths are
+//  found in: one reader, as the legs have (``TrailDraftController``), so a
+//  second line drawn from the first is put onto its paths after the first
+//  has been.
+//
+//  **A line is read again if what it was read under has changed.** Whether
+//  it follows paths is the maker's mode and switch, and a graph can take
+//  seconds to read. An answer about hiking paths is no answer for a route
+//  that has since become a drive, so the question is put again as the
+//  answer lands, and asked again if it comes out differently.
 //
 //  ## Render isolation
 //
-//  The map's coordinator observes ``isOn`` and ``pending`` and draws both
-//  itself. No SwiftUI body reads either — see *Render isolation, in
-//  practice* in the repository instructions.
+//  ``isOn`` is read by the map's coordinator, which draws the button and
+//  hands the finger over itself, and by the hint's own leaf
+//  (`TrailDraftFields.swift`), never by a screen's body. The queue is not
+//  observed at all: a line that waits is on the route, and the draft says
+//  so. See *Render isolation, in practice* in the repository instructions.
 //
 
+import DequeModule
 import Foundation
 import OpenHikesData
 
@@ -48,22 +56,18 @@ final class TrailDraftTracing {
     /// Whether a finger on the maker's map draws a line.
     private(set) var isOn = false
 
-    /// The lines drawn whose routes have not landed, oldest first: what the
-    /// map draws dashed.
-    private(set) var pending: [TrailStroke] = []
+    /// The lines whose paths are still being found, oldest first, each with
+    /// where its answer goes.
+    @ObservationIgnored private var queue: Deque<Waiting> = []
 
     @ObservationIgnored private let tracer: (any TrailStrokeTracing)?
     @ObservationIgnored private let entitlement: () -> MapEntitlementState
     @ObservationIgnored private var reader: Task<Void, Never>?
-    /// What each stroke in ``pending`` asks and where its route goes, in the
-    /// same order. Each stroke keeps its own: the ends a line is joined to
-    /// are that line's.
-    @ObservationIgnored private var waiting: [Waiting] = []
     @ObservationIgnored private var askForUnlock: (() -> Void)?
 
     /// - Parameters:
-    ///   - tracer: what turns a stroke into a route. `nil` for a preview or
-    ///     a suite, where every stroke is kept as the stops it passes.
+    ///   - tracer: what finds a stroke's paths. `nil` for a preview or a
+    ///     suite, where every stroke is kept as the stops it passes.
     ///   - entitlement: what the subscription says, read at each tap.
     init(
         tracer: (any TrailStrokeTracing)? = nil,
@@ -74,9 +78,13 @@ final class TrailDraftTracing {
     }
 
     private struct Waiting {
-        let question: () -> (ends: TrailTraceEnds, followingPaths: Bool)
-        let deliver: (TrailTraceRoute) -> Void
+        let stroke: TrailStroke
+        let followsPaths: () -> Bool
+        let deliver: (TrailTrace) -> Void
     }
+
+    /// The lines drawn whose paths have not been found, oldest first.
+    var pending: [TrailStroke] { queue.map(\.stroke) }
 
     /// What a tap on the draw button would do — see ``PaidFeatureTap``.
     /// Turning drawing off is never refused.
@@ -106,41 +114,41 @@ final class TrailDraftTracing {
         isOn = false
     }
 
-    /// Takes one drawn line, and hands its route to `deliver` when its turn
-    /// has come and gone.
+    /// Takes one drawn line, and hands what it was found to be to `deliver`
+    /// when its turn has come and gone. Answers whether it was taken: not
+    /// with drawing off, for a touch too short to be a line, or without the
+    /// subscription.
     ///
     /// - Parameters:
-    ///   - question: what to ask about the stroke, read as its turn comes:
-    ///     the route's ends as they are by then, and whether the line is to
-    ///     follow paths.
-    ///   - deliver: takes the route. Never called for a stroke that was
+    ///   - followsPaths: whether the line is to follow paths, read as its
+    ///     turn comes and again as its answer lands — see the file header.
+    ///   - deliver: takes the answer. Never called for a stroke that was
     ///     cancelled.
-    func add(
+    @discardableResult func add(
         _ stroke: TrailStroke,
-        asking question: @escaping () -> (ends: TrailTraceEnds, followingPaths: Bool),
-        deliver: @escaping (TrailTraceRoute) -> Void
-    ) {
-        guard isOn, stroke.isALine else { return }
+        asking followsPaths: @escaping () -> Bool,
+        deliver: @escaping (TrailTrace) -> Void
+    ) -> Bool {
+        guard isOn, stroke.isALine else { return false }
         guard entitlement().paidFeatureTap != .unlock else {
             isOn = false
-            return
+            return false
         }
-        pending.append(stroke)
-        waiting.append(Waiting(question: question, deliver: deliver))
-        guard reader == nil else { return }
+        queue.append(Waiting(stroke: stroke, followsPaths: followsPaths, deliver: deliver))
+        guard reader == nil else { return true }
         reader = Task { [weak self] in
-            while let next = self?.pending.first, let ask = self?.waiting.first {
-                let asked = ask.question()
-                let route = await Self.route(for: next, asked, using: self?.tracer)
+            while let next = self?.queue.first {
+                let alongPaths = next.followsPaths()
+                let trace = await Self.trace(next.stroke, followingPaths: alongPaths, using: self?.tracer)
                 guard !Task.isCancelled, let self else { return }
-                // Off the map and onto the route in one turn, so the dashed
-                // line is never gone before its legs are there.
-                pending.removeFirst()
-                waiting.removeFirst()
-                ask.deliver(route)
+                // Read under a mode or a switch that has changed since.
+                guard next.followsPaths() == alongPaths else { continue }
+                queue.removeFirst()
+                next.deliver(trace)
             }
             self?.reader = nil
         }
+        return true
     }
 
     /// Gives up on every stroke still waiting: the drawing they were for has
@@ -148,19 +156,16 @@ final class TrailDraftTracing {
     func cancel() {
         reader?.cancel()
         reader = nil
-        waiting = []
-        guard !pending.isEmpty else { return }
-        pending = []
+        guard !queue.isEmpty else { return }
+        queue = []
     }
 
-    private static func route(
-        for stroke: TrailStroke,
-        _ asked: (ends: TrailTraceEnds, followingPaths: Bool),
+    private static func trace(
+        _ stroke: TrailStroke,
+        followingPaths: Bool,
         using tracer: (any TrailStrokeTracing)?
-    ) async -> TrailTraceRoute {
-        guard let tracer else {
-            return TrailTracePlan.route(for: TrailStrokeMatcher.loose(stroke), between: asked.ends)
-        }
-        return await tracer.route(for: stroke, between: asked.ends, followingPaths: asked.followingPaths)
+    ) async -> TrailTrace {
+        guard let tracer else { return .loose(stroke) }
+        return await tracer.trace(stroke, followingPaths: followingPaths)
     }
 }

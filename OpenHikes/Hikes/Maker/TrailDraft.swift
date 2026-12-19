@@ -239,6 +239,11 @@ final class TrailDraft {
         legs.compactMap { choices[$0.ends] }
     }
 
+    /// The lines drawn with a finger that stand on the route as they were
+    /// drawn, oldest first, until their paths are found — see
+    /// `TrailDraft+Tracing.swift`, which is all that writes this.
+    @ObservationIgnored var heldLines: [TrailHeldLine] = []
+
     /// The line's length.
     ///
     /// The last element of the array above rather than a second sum of the
@@ -397,6 +402,7 @@ final class TrailDraft {
         self.returnsToStart = returnsToStart
         memo = TrailLegMemo()
         choices = Dictionary(chosenLegs.map { ($0.ends, $0) }) { _, latest in latest }
+        heldLines = []
         legs = []
         setSnapsToPaths(snapsToPaths)
         rebuildLegs()
@@ -410,6 +416,7 @@ final class TrailDraft {
         cancelDrag()
         memo = TrailLegMemo()
         choices = [:]
+        heldLines = []
         guard !isEmpty else { return }
         waypoints = []
         places = []
@@ -532,10 +539,18 @@ final class TrailDraft {
     /// A way the hiker chose between these ends is drawn over the router's
     /// own, which is then offered in its place — but only over an answer that
     /// found a way at all. A refusal or a gap is the router saying something
-    /// about the leg the choice cannot answer, and the choice stays for the
-    /// answer after it.
+    /// about the leg the choice cannot answer, so the leg says what the
+    /// router said, and the choice stays for the answer after it.
+    ///
+    /// **It is still drawn along the way chosen.** The line a refusal leaves
+    /// is the line Save keeps, and a straight one between two stops is
+    /// nobody's: the hiker picked a way, or drew it, and the router said
+    /// nothing against it. A way drawn with a finger is in no router's
+    /// answer at all, so without this a drawing reopened with no signal
+    /// came back as straight lines.
     func apply(_ route: TrailLegRoute, to ends: TrailLegEnds) {
-        let chosen = Self.offersWays(route.snap) ? choices[ends] : nil
+        let chosen = choices[ends]
+        let offersWays = Self.offersWays(route.snap)
         mutateLegs { leg in
             guard leg.ends == ends, leg.snap.isRouting else { return }
             leg.coordinates = route.coordinates
@@ -543,9 +558,14 @@ final class TrailDraft {
             leg.snap = route.snap
             leg.travelTime = route.travelTime
             leg.alternatives = route.alternatives
-            if let chosen {
+            guard let chosen else { return }
+            if offersWays {
                 leg = leg.taking(chosen)
                 choices[ends] = TrailLegChoice(leg)
+            } else {
+                leg.coordinates = chosen.coordinates
+                leg.distanceMeters = chosen.distanceMeters
+                leg.travelTime = chosen.travelTime
             }
         }
     }
@@ -595,24 +615,40 @@ final class TrailDraft {
     /// A loop has one leg more: from the last point back to the first, built
     /// and kept exactly as the others are. It arrives at the first point, so
     /// it carries that point's id, which no other leg does.
-    private func rebuildLegs() {
+    ///
+    /// **A leg nothing has resolved begins along the way chosen for it**,
+    /// where there is one and the toggle is on, and is asked about like any
+    /// other: the router's answer is what brings the other ways to offer
+    /// beside it (``apply(_:to:)``). That is a restored drawing, whose
+    /// choices come back from disk and whose shapes do not.
+    ///
+    /// - Parameter drawn: the ways of a line drawn with a finger whose paths
+    ///   are still being found. Each is the leg between its ends as it was
+    ///   drawn, waiting — see ``TrailHeldLine``.
+    private func rebuildLegs(waitingOn drawn: [TrailLegChoice] = []) {
         // Fewer than three points cannot return — see ``returnsToStart``.
         if returnsToStart, waypoints.count < Self.fewestPointsInALoop { returnsToStart = false }
         let resolved = legs.keyed(by: \.ends)
+        let waiting = drawn.keyed(by: \.ends)
         var rebuilt: [TrailLeg] = []
         rebuilt.reserveCapacity(waypoints.count)
         var pairs = Array(waypoints.adjacentPairs())
         if returnsToStart, let last = waypoints.last, let first = waypoints.first { pairs.append((last, first)) }
         for (previous, next) in pairs {
             let ends = TrailLegEnds(from: previous, to: next)
-            if var existing = resolved[ends] {
-                existing.id = next.id
-                rebuilt.append(existing)
+            var leg = if let way = waiting[ends] {
+                TrailLeg(way, snap: .routing)
+            } else if let existing = resolved[ends] {
+                existing
             } else if snapsToPaths, let remembered = memo.leg(ends, arrivingAt: next.id) {
-                rebuilt.append(remembered)
+                remembered
+            } else if snapsToPaths, let chosen = choices[ends] {
+                TrailLeg(chosen, snap: .freehand)
             } else {
-                rebuilt.append(TrailLeg.straight(arrivingAt: next.id, along: ends))
+                TrailLeg.straight(arrivingAt: next.id, along: ends)
             }
+            leg.id = next.id
+            rebuilt.append(leg)
         }
         refreshSlots()
         publish(rebuilt)
@@ -953,32 +989,62 @@ extension TrailDraft {
         publish(updated)
     }
 
-    /// Whether an answer in `snap` drew a way the router could have offered
-    /// others beside — the answers a chosen way is laid over.
     /// Puts a drawn line's points on the route, with the ways drawn between
-    /// them — see ``addTrace(_:)``, which works both out.
+    /// them — see `TrailDraft+Tracing.swift`, which works both out.
     ///
     /// Each way is kept as the one *chosen* between its two ends, which is
     /// what it is: the hiker drew it. So it is written down with the stops,
     /// and laid back over the router's own answer whenever that is asked for
     /// again. And it is remembered as that leg's shape, so the line is on
-    /// the map as it was drawn the moment the finger lifts, with nothing
+    /// the map along its paths the moment they are found, with nothing
     /// asked. Only a line that follows paths has ways, so only one drawn
     /// with the toggle on.
     ///
-    /// - Parameter atStart: whether the points go in front of the route's
-    ///   one point rather than after its last.
-    func addTraced(_ points: [TrailWaypoint], atStart: Bool, ways: [TrailLegChoice], returningToStart: Bool) {
-        for way in ways {
-            choices[way.ends] = way
-            memo.remember(TrailLeg(way))
+    /// - Parameters:
+    ///   - atStart: whether the points go in front of the route's one point
+    ///     rather than after its last.
+    ///   - waiting: whether the line's paths are still being found. Its ways
+    ///     are then legs that wait, as one being routed does, and nothing is
+    ///     chosen or remembered: they are the finger's, not a path's.
+    func addTraced(
+        _ points: [TrailWaypoint],
+        atStart: Bool,
+        ways: [TrailLegChoice],
+        returningToStart: Bool,
+        waiting: Bool = false
+    ) {
+        if !waiting {
+            for way in ways {
+                choices[way.ends] = way
+                memo.remember(TrailLeg(way))
+            }
         }
         waypoints.insert(contentsOf: points, at: atStart ? 0 : waypoints.count)
         if waypoints.count != 1 { startIsOpen = false }
         if returningToStart, waypoints.count >= Self.fewestPointsInALoop { returnsToStart = true }
-        rebuildLegs()
+        rebuildLegs(waitingOn: waiting ? ways : [])
     }
 
+    /// Takes a held line's points off the route again, and opens the loop it
+    /// closed. Answers the line with its points as they stood, with what
+    /// has been looked up about each since, or `nil` and changes nothing if
+    /// they were no longer on the route as the line left them: at the end of
+    /// the route it was put on, or in front of its one point, and where they
+    /// were put.
+    func removeTraced(_ line: TrailHeldLine) -> TrailHeldLine? {
+        let count = line.points.count
+        let run = Array(line.isAtStart ? waypoints.prefix(count) : waypoints.suffix(count))
+        let isAsLeft = run.elementsEqual(line.points) { $0.id == $1.id && $0.routeCoordinate == $1.routeCoordinate }
+        guard isAsLeft, !line.closedLoop || returnsToStart else { return nil }
+        if line.isAtStart { waypoints.removeFirst(count) } else { waypoints.removeLast(count) }
+        if line.closedLoop { returnsToStart = false }
+        if waypoints.count == 1 { startIsOpen = line.startWasOpen }
+        rebuildLegs()
+        return line.with(points: run)
+    }
+
+    /// Whether an answer in `snap` drew a way the router could have offered
+    /// others beside — the answers a chosen way is laid over.
     private static func offersWays(_ snap: TrailLegSnap) -> Bool {
         switch snap {
         case .snapped, .unmapped(.endpointOffNetwork): true

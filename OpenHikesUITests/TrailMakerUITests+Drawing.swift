@@ -3,7 +3,8 @@
 //  OpenHikesUITests
 //
 //  Drawing a route with a finger: the button on the map, the paywall it
-//  opens without OpenHikes Pro, and a line that fills the route.
+//  opens without OpenHikes Pro, a line that fills the route, and the second
+//  finger that gives the map back its pinch.
 //
 //  Under automation nothing routes and no graph is read, so a drawn line is
 //  kept as the stops it passes — its two ends, on a straight drag. Which
@@ -28,6 +29,15 @@ extension TrailMakerUITests {
     /// Long enough for the map's own recognizers to have given the touch up
     /// to the drawing, and well short of the press that drops a pin.
     private static let strokeLiftDuration: TimeInterval = 0.1
+    /// Where two fingers pinch: between the stroke's spots, above the mark.
+    private static let pinchSpot = CGVector(dx: 0.50, dy: 0.27)
+    /// How far each finger of the pinch travels, in points: several times
+    /// what a finger moves before it is drawing, and enough to zoom the
+    /// mark out from under its spot.
+    private static let pinchTravel: CGFloat = 96
+    /// How long after the first finger the second lands: the first is past
+    /// its half-way point by then.
+    private static let secondFingerDelay = 0.35
 
     // swiftlint:enable no_magic_numbers
 
@@ -165,6 +175,49 @@ extension TrailMakerUITests {
             element("trail-place-add-stop", in: app).exists,
             "a map that moved would have left open ground there, and a pin to add"
         )
+    }
+
+    /// Two fingers are the map's, however they arrive. A hand rarely lands
+    /// both at once: one comes down, is already moving, and the other
+    /// follows. The line under the first is given up and nothing of it
+    /// reaches the route, which has no undo to take it back with, and the
+    /// map zooms as it does with drawing off.
+    @MainActor
+    func testASecondFingerTakesTheMapBackFromADrawingFinger() {
+        let app = launchApp(arguments: ["--ui-test-entitled"])
+        let map = element("trail-map", in: app)
+        XCTAssertTrue(map.waitForExistence(timeout: UITestTimeout.navigation))
+        openTrailMaker(in: app)
+        drawTrailPoints([Self.markSpot], on: map, in: app)
+        let draw = element("map-draw-route-button", in: app)
+        XCTAssertTrue(waitUntil { draw.exists && draw.isHittable })
+        draw.tap()
+        XCTAssertTrue(waitUntil { draw.isSelected })
+
+        let screen = XCUIScreen.main
+        let display = ScreenshotDisplay(screen: screen, image: screen.screenshot().image, windowSize: app.frame.size)
+        XCTAssertTrue(ScreenshotDisplayGesture.spread(
+            around: map.coordinate(withNormalizedOffset: Self.pinchSpot).screenPoint,
+            by: Self.pinchTravel,
+            secondFingerAfter: Self.secondFingerDelay,
+            on: display
+        ))
+
+        // Drawing off again is what must follow the gesture, so whatever
+        // the first finger's line was going to add is on the route by now.
+        draw.tap()
+        XCTAssertTrue(waitUntil { !draw.isSelected })
+        XCTAssertTrue(element("trail-draft-point-1", in: app).exists)
+        XCTAssertFalse(
+            element("trail-draft-point-2", in: app).exists,
+            "the first finger's line must not reach the route"
+        )
+        dropPin(at: Self.markSpot, on: map)
+        XCTAssertTrue(
+            element("trail-place-add-stop", in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "the pinch should have zoomed the map, and taken the stop out from under its spot"
+        )
+        XCTAssertFalse(element("trail-place-remove-stop", in: app).exists)
     }
 
     /// One straight drag between the two spots.

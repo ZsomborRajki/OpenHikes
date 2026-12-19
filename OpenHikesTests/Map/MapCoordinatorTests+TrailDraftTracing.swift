@@ -6,10 +6,11 @@
 //  which gestures wait for which while the mode is on, and a stroke from
 //  the first point under the finger to the route it leaves.
 //
-//  What is deliberately **not** here is the gesture recognizer, for the
-//  reason `MapCoordinatorTests+TrailDraftEditing` gives: its state and its
-//  touches are the touch system's. The handler turns a gesture into the
-//  calls below, and these are the calls.
+//  What is deliberately **not** here is a touch, for the reason
+//  `MapCoordinatorTests+TrailDraftEditing` gives: touches are the touch
+//  system's, and a hosted suite cannot make one. The recognizer turns a
+//  gesture into the steps below, and these are the steps. That a second
+//  finger fails it is `TrailMakerUITests+Drawing`'s, with real fingers.
 //
 
 import CoreLocation
@@ -225,7 +226,55 @@ extension MapCoordinatorTests {
         #expect(!coordinator.gestureRecognizer(draw, shouldBeRequiredToFailBy: tap))
         // And nothing waits for any other recognizer of this map's.
         #expect(!coordinator.gestureRecognizer(tap, shouldBeRequiredToFailBy: mapKits))
-        #expect(draw.maximumNumberOfTouches == 1)
+        // It asks where it may begin itself, as the finger comes down, so
+        // the delegate's answer is never the one that stops it.
+        #expect(coordinator.gestureRecognizerShouldBegin(draw))
+        #endif
+    }
+
+    /// A second finger, or a call arriving mid-stroke: the line under the
+    /// finger is wiped and nothing of it reaches the route, which has no
+    /// undo to take it back with.
+    @Test("a stroke that was given up leaves nothing on the map or the route")
+    func givenUpStrokeLeavesNothing() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makerMap(coordinator)
+        defer { detach(map) }
+        let draw = try #require(coordinator.traceMap.drawRecognizer)
+        trailMaker.tracing.toggle()
+        await settle(until: "the finger to draw") { draw.isEnabled }
+        let x = map.bounds.midX
+
+        coordinator.takeTraceStep(.began(CGPoint(x: x, y: 500)), on: map)
+        coordinator.takeTraceStep(.moved(CGPoint(x: x, y: 300)), on: map)
+        #expect(coordinator.isTracingStroke)
+        coordinator.takeTraceStep(.gaveUp, on: map)
+
+        #expect(!coordinator.isTracingStroke)
+        #expect(coordinator.traceMap.points.isEmpty)
+        #expect(trailMaker.tracing.pending.isEmpty)
+        #expect(trailMaker.draft.waypoints.isEmpty)
+        #endif
+    }
+
+    @Test("a stroke the finger lifted from is on the route")
+    func liftedStrokeIsOnTheRoute() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makerMap(coordinator)
+        defer { detach(map) }
+        let draw = try #require(coordinator.traceMap.drawRecognizer)
+        trailMaker.tracing.toggle()
+        await settle(until: "the finger to draw") { draw.isEnabled }
+        let x = map.bounds.midX
+
+        coordinator.takeTraceStep(.began(CGPoint(x: x, y: 500)), on: map)
+        coordinator.takeTraceStep(.moved(CGPoint(x: x, y: 350)), on: map)
+        coordinator.takeTraceStep(.ended(CGPoint(x: x, y: 200)), on: map)
+
+        #expect(coordinator.traceMap.points.isEmpty)
+        #expect(trailMaker.draft.waypoints.count == 2)
         #endif
     }
 
@@ -282,8 +331,9 @@ extension MapCoordinatorTests {
 
         drawUpTheMiddle(coordinator, on: map)
 
-        #expect(coordinator.traceMap.points.isEmpty, "the finger's line stays on the map")
-        await settle(until: "the drawn line to reach the route") { trailMaker.draft.waypoints.count == 2 }
+        #expect(coordinator.traceMap.points.isEmpty, "the finger's line is the route's from here")
+        #expect(trailMaker.draft.waypoints.count == 2, "on the route as the finger lifts")
+        await settle(until: "the drawn line to settle") { trailMaker.tracing.pending.isEmpty }
         let start = try #require(trailMaker.draft.waypoints.first)
         let end = try #require(trailMaker.draft.waypoints.last)
         #expect(start.latitude.isApproximatelyEqual(to: from.latitude, absoluteTolerance: 0.0001))
@@ -310,8 +360,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    @Test("a line still being read is drawn dashed until its route lands")
-    func pendingStrokeIsDrawnDashed() async throws {
+    @Test("a line whose paths are not found yet is the route's own leg, dashed until they are")
+    func heldLineIsDrawnDashed() async throws {
         #if os(iOS)
         let tracer = StubTrailStrokeTracer(holding: true)
         let maker = TrailDraftController(tracing: TrailDraftTracing(tracer: tracer))
@@ -321,16 +371,22 @@ extension MapCoordinatorTests {
         maker.tracing.toggle()
 
         drawUpTheMiddle(coordinator, on: map)
-        await settle(until: "the waiting line to reach the map") { coordinator.traceMap.pendingLines.count == 1 }
+        #expect(maker.draft.legs.map(\.snap) == [.routing])
+        await settle(until: "the waiting leg to reach the map") { coordinator.trailDraftOverlays.count == 1 }
 
-        let line = try #require(coordinator.traceMap.pendingLines.first)
-        let renderer = try #require(coordinator.trailDraftPendingStrokeRenderer(for: line, on: map))
-        #expect(renderer.lineDashPattern?.isEmpty == false)
+        let held = try #require(coordinator.trailDraftOverlays.first)
+        let dashed = try #require(coordinator.mapView(map, rendererFor: held) as? MKPolylineRenderer)
+        #expect(dashed.lineDashPattern?.isEmpty == false)
+        // The finger's line, and not the straight line between its ends.
+        #expect(held.pointCount > 2)
 
         tracer.release()
-        await settle(until: "the waiting line to leave the map") { coordinator.traceMap.pendingLines.isEmpty }
+        await settle(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        await settle(until: "the settled leg to replace the waiting one") {
+            coordinator.trailDraftOverlays.count == 1 && coordinator.trailDraftOverlays.first !== held
+        }
         #expect(maker.draft.waypoints.count == 2)
-        #expect(!map.overlays.contains { $0 === line })
+        #expect(!map.overlays.contains { $0 === held })
         #endif
     }
 

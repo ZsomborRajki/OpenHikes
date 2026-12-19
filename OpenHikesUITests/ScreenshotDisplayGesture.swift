@@ -7,6 +7,10 @@
 //  API in screenshot automation, guarded by selector checks, like hinge's
 //  guarded simulator interfaces. No app target compiles this file.
 //
+//  The one functional test that reaches for it needs what no element
+//  gesture has either: two fingers that do not land together
+//  (``spread(around:by:secondFingerAfter:on:)``).
+//
 
 import ObjectiveC
 import UIKit
@@ -68,9 +72,31 @@ enum ScreenshotDisplayGesture {
         })
     }
 
+    /// A pinch as a hand makes one: two fingers drawn apart from either side
+    /// of `point`, the second landing `delay` seconds after the first, which
+    /// has moved by then. XCTest's own pinch puts both down in one instant,
+    /// which is the one case a recognizer that counts fingers as it begins
+    /// gets right.
+    static func spread(
+        around point: CGPoint,
+        by distance: CGFloat,
+        secondFingerAfter delay: Double,
+        on display: ScreenshotDisplay
+    ) -> Bool {
+        // A point half way, so the first finger is told to have moved
+        // before the second is down, whatever the event stream fills in.
+        func path(_ side: CGFloat) -> [CGPoint] {
+            [0, distance / 2, distance].map { CGPoint(x: point.x + side * (fingerSpacing + $0), y: point.y) }
+        }
+        return send(on: display, strokes: [
+            Stroke(points: path(-1)),
+            Stroke(start: delay, points: path(1)),
+        ])
+    }
+
     /// Sends one finger along each of `strokes`, from its own start: down at
-    /// its first point, across to its last, and up. A stroke of one point is
-    /// a tap.
+    /// its first point, across each of the others in even steps, and up. A
+    /// stroke of one point is a tap.
     private static func send(on display: ScreenshotDisplay, strokes: [Stroke]) -> Bool {
         let screen = display.screen
         let recordSelector = NSSelectorFromString("initWithName:displayID:interfaceOrientation:")
@@ -108,8 +134,9 @@ enum ScreenshotDisplayGesture {
                   ) else {
                 return false
             }
-            if path.count > 1, let end = path.last {
-                move(touch, moveSelector, display.natural(end), stroke.start + dragDuration)
+            for step in path.indices.dropFirst() {
+                let elapsed = dragDuration * Double(step) / Double(path.count - 1)
+                move(touch, moveSelector, display.natural(path[step]), stroke.start + elapsed)
             }
             lift(touch, liftSelector, stroke.start + (path.count > 1 ? dragDuration + holdBeforeLift : tapDuration))
             object.perform(NSSelectorFromString("addPointerEventPath:"), with: touch)

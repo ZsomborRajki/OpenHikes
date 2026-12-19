@@ -43,6 +43,7 @@
 //  (`TrailLeg.swift`).
 //
 
+import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
@@ -121,7 +122,7 @@ nonisolated extension TrailStrokeMatcher {
             if let held = nearest[way], held < projection { return }
             nearest[way] = projection
         }
-        return Array(nearest.values.sorted().prefix(maximumCandidates))
+        return nearest.values.min(count: maximumCandidates)
     }
 
     /// How likely a spot on the stroke is to mean the way `candidate` is on:
@@ -193,8 +194,8 @@ nonisolated private extension TrailStrokeMatcher {
             let asked = parameters(from: samples[end], to: samples[next], reach: reach)
             var nextScores = [Double](repeating: -.infinity, count: candidates[next].count)
             var nextBack = [Int](repeating: -1, count: candidates[next].count)
-            for (current, candidate) in candidates[next].enumerated() {
-                for (previous, score) in scores.enumerated() where score.isFinite {
+            for (current, candidate) in candidates[next].indexed() {
+                for (previous, score) in scores.indexed() where score.isFinite {
                     guard let walk = index.transition(
                         from: candidates[end][previous],
                         to: candidate,
@@ -214,8 +215,8 @@ nonisolated private extension TrailStrokeMatcher {
             back.append(nextBack)
             end = next
         }
-        guard var chosen = scores.indices.filter({ scores[$0].isFinite }).max(by: { scores[$0] < scores[$1] })
-        else { return [] }
+        let finite = scores.indexed().filter(\.element.isFinite)
+        guard var chosen = finite.max(by: { $0.element < $1.element })?.index else { return [] }
         var run: [TrailMatcherCandidate] = []
         for step in stride(from: back.count, through: 0, by: -1) {
             run.append(candidates[start + step][chosen])
@@ -235,15 +236,12 @@ nonisolated private extension TrailStrokeMatcher {
     ) -> [CLLocationCoordinate2D] {
         guard run.count > 1 else { return [] }
         var line = [run[0].projectedCoordinate]
-        for step in 1..<run.count {
-            let asked = parameters(
-                from: samples[start + step - 1], to: samples[start + step], reach: stroke.reachMeters
-            )
+        let spots = samples[start...].adjacentPairs()
+        for ((from, to), (previous, next)) in zip(run.adjacentPairs(), spots) {
+            let asked = parameters(from: previous, to: next, reach: stroke.reachMeters)
             // Asked once already, in choosing the run, so the shortest paths
             // under it are the ones the index remembers.
-            guard let walk = index.transition(from: run[step - 1], to: run[step], parameters: asked) else {
-                return []
-            }
+            guard let walk = index.transition(from: from, to: to, parameters: asked) else { return [] }
             line.append(contentsOf: walk.coordinates)
         }
         let cleaned = withoutSpurs(TrailMatcher.deduplicated(line), shorterThan: stroke.reachMeters)
@@ -329,7 +327,7 @@ nonisolated private struct PieceBuilder {
     private mutating func closeLoose(endingAt next: CLLocationCoordinate2D?) {
         let previous = pieces.last?.coordinates.last?.clCoordinate
         guard !loose.isEmpty || (previous != nil && next != nil) else { return }
-        let line = [previous].compactMap(\.self) + loose + [next].compactMap(\.self)
+        let line = [previous].compacted() + loose + [next].compacted()
         loose = []
         let kept = TrailStrokeGeometry.simplified(
             line,

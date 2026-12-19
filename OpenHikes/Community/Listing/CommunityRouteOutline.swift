@@ -199,8 +199,9 @@ nonisolated enum CommunityRouteOutline {
 // `nonisolated` on the extension, not decoration: `SWIFT_DEFAULT_ACTOR_ISOLATION
 // = MainActor` makes an unannotated extension main-actor isolated, and every
 // caller here is either the `@concurrent` upload path or the map's own
-// nonisolated decode.
-nonisolated private extension CommunityRouteOutline {
+// nonisolated decode. Not private: a line drawn with a finger in the trail
+// maker is reduced by the same rule (``TrailStrokeGeometry``).
+nonisolated extension CommunityRouteOutline {
     /// The classic algorithm, with two departures: each point is measured
     /// against the segment it would be replaced by rather than the line
     /// through it (see ``segmentDistanceMeters(of:from:to:)``), and the spans
