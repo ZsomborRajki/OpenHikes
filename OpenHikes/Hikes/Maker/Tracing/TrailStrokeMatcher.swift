@@ -75,7 +75,7 @@ nonisolated enum TrailStrokeMatcher {
         let line = stroke.coordinates.map(\.clCoordinate)
         let samples = TrailStrokeGeometry.resampled(line, every: stroke.reachMeters, limit: maximumSamples)
         guard samples.count > 1 else { return [] }
-        let candidates = samples.map { candidates(for: $0, within: stroke.reachMeters, in: index) }
+        let candidates = samples.map { Self.candidates(for: $0, within: stroke.reachMeters, in: index) }
         var builder = PieceBuilder(reachMeters: stroke.reachMeters)
         var start = 0
         while start < samples.count {
