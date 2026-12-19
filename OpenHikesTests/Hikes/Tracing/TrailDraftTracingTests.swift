@@ -7,9 +7,10 @@
 //  - **The gate is the switch's own.** Drawing is behind OpenHikes Pro, and
 //    the button is on the map, where nothing else can ask: a tap without the
 //    subscription asks for the paywall and turns nothing on.
-//  - **Strokes are read one at a time, in the order they were drawn**, each
-//    asked with the route's ends as they are once the stroke before it has
-//    landed — which is what lets a second line go on from the first.
+//  - **Strokes are read one at a time, in the order they were drawn**, so a
+//    second line is put onto its paths after the first has been.
+//  - **A stroke read under a mode that has changed is read again**, so an
+//    answer about hiking paths never lands on a route that became a drive.
 //  - **A stroke that was given up delivers nothing.**
 //
 
@@ -46,21 +47,19 @@ struct TrailDraftTracingTests {
         TrailDraftTracing(tracer: tracer) { subscription.state }
     }
 
-    /// Adds `stroke` with a question that asks nothing of a route.
-    private static func add(
+    /// Adds `stroke` as one that follows paths.
+    @discardableResult private static func add(
         _ stroke: TrailStroke,
         to tracing: TrailDraftTracing,
         into delivered: Delivered
-    ) {
-        tracing.add(stroke) {
-            (TrailTraceEnds(pointsBefore: delivered.routes.count), true)
-        } deliver: { route in
-            delivered.routes.append(route)
+    ) -> Bool {
+        tracing.add(stroke) { true } deliver: { trace in
+            delivered.traces.append(trace)
         }
     }
 
     private final class Delivered {
-        var routes: [TrailTraceRoute] = []
+        var traces: [TrailTrace] = []
     }
 
     // MARK: The gate
@@ -122,8 +121,9 @@ struct TrailDraftTracingTests {
         tracing.toggle()
         subscription.state = .notEntitled
 
-        Self.add(Self.first, to: tracing, into: delivered)
+        let isTaken = Self.add(Self.first, to: tracing, into: delivered)
 
+        #expect(!isTaken)
         #expect(tracing.pending.isEmpty)
         #expect(!tracing.isOn)
         #expect(tracer.askedCount == 0)
@@ -134,15 +134,15 @@ struct TrailDraftTracingTests {
         let tracing = Self.tracing(Subscription(.entitled), tracer: StubTrailStrokeTracer(holding: true))
         let delivered = Delivered()
 
-        Self.add(Self.first, to: tracing, into: delivered)
-        #expect(tracing.pending.isEmpty, "drawing is off")
+        #expect(!Self.add(Self.first, to: tracing, into: delivered), "drawing is off")
+        #expect(tracing.pending.isEmpty)
 
         tracing.toggle()
         let slip = Ground.stroke(through: [Ground.onRidge(47.7000), Ground.onRidge(47.7000, eastMeters: 6)])
-        Self.add(slip, to: tracing, into: delivered)
-        #expect(tracing.pending.isEmpty, "a slip is no line")
+        #expect(!Self.add(slip, to: tracing, into: delivered), "a slip is no line")
+        #expect(tracing.pending.isEmpty)
 
-        Self.add(Self.first, to: tracing, into: delivered)
+        #expect(Self.add(Self.first, to: tracing, into: delivered))
         #expect(tracing.pending == [Self.first])
     }
 
@@ -163,20 +163,17 @@ struct TrailDraftTracingTests {
         }
 
         tracer.releaseOne()
-        await settleDelegateHop(until: "the first route to land") { delivered.routes.count == 1 }
+        await settleDelegateHop(until: "the first route to land") { delivered.traces.count == 1 }
         #expect(tracing.pending == [Self.second])
 
         await settleDelegateHop(until: "the second stroke to be asked about") {
             tracer.askedCount == 2
         }
         tracer.release()
-        await settleDelegateHop(until: "the second route to land") { delivered.routes.count == 2 }
+        await settleDelegateHop(until: "the second route to land") { delivered.traces.count == 2 }
 
         #expect(tracing.pending.isEmpty)
-        let asked = tracer.asked
-        #expect(asked.map(\.stroke) == [Self.first, Self.second])
-        // The second was asked with the route as the first left it.
-        #expect(asked.map(\.ends.pointsBefore) == [0, 1])
+        #expect(tracer.asked.map(\.stroke) == [Self.first, Self.second])
     }
 
     @Test("each stroke keeps its own question and its own delivery")
@@ -186,15 +183,34 @@ struct TrailDraftTracingTests {
         var landed: [String] = []
         tracing.toggle()
 
-        tracing.add(Self.first) { (TrailTraceEnds(pointsBefore: 10), true) } deliver: { _ in landed.append("first") }
-        tracing.add(Self.second) { (TrailTraceEnds(pointsBefore: 20), false) } deliver: { _ in landed.append("second") }
+        tracing.add(Self.first) { true } deliver: { _ in landed.append("first") }
+        tracing.add(Self.second) { false } deliver: { _ in landed.append("second") }
         tracer.release()
         await settleDelegateHop(until: "both routes to land") { landed.count == 2 }
 
         #expect(landed == ["first", "second"])
-        let asked = tracer.asked
-        #expect(asked.map(\.ends.pointsBefore) == [10, 20])
-        #expect(asked.map(\.followingPaths) == [true, false])
+        #expect(tracer.asked.map(\.followingPaths) == [true, false])
+    }
+
+    @Test("a stroke read under a mode that changed meanwhile is read again, and lands once")
+    func readsAgainUnderAChangedMode() async {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        let tracing = Self.tracing(Subscription(.entitled), tracer: tracer)
+        var followsPaths = true
+        var landed: [TrailTrace] = []
+        tracing.toggle()
+        tracing.add(Self.first) { followsPaths } deliver: { landed.append($0) }
+        await settleDelegateHop(until: "the stroke to be asked about") { tracer.askedCount == 1 }
+
+        followsPaths = false
+        tracer.release()
+        await settleDelegateHop(until: "the stroke to land") { !landed.isEmpty }
+
+        #expect(tracer.asked.map(\.followingPaths) == [true, false])
+        #expect(landed.count == 1)
+        // The answer that landed is the one read under the mode as it is.
+        #expect(landed.first?.pieces.map(\.isMatched) == [false])
+        #expect(tracing.pending.isEmpty)
     }
 
     @Test("a stroke given up delivers nothing, and the next one drawn is read")
@@ -212,11 +228,11 @@ struct TrailDraftTracingTests {
         #expect(tracing.pending.isEmpty)
         Self.add(Self.second, to: tracing, into: delivered)
         tracer.release()
-        await settleDelegateHop(until: "the second route to land") { !delivered.routes.isEmpty }
+        await settleDelegateHop(until: "the second route to land") { !delivered.traces.isEmpty }
 
         // The effect that must follow the cancelled stroke's answer has
         // happened, and that answer went nowhere.
-        #expect(delivered.routes.count == 1)
+        #expect(delivered.traces.count == 1)
         #expect(tracing.pending.isEmpty)
     }
 
@@ -230,7 +246,7 @@ struct TrailDraftTracingTests {
 
         tracing.turnOff()
         tracer.release()
-        await settleDelegateHop(until: "the route to land") { delivered.routes.count == 1 }
+        await settleDelegateHop(until: "the route to land") { delivered.traces.count == 1 }
 
         #expect(!tracing.isOn)
     }
@@ -242,9 +258,9 @@ struct TrailDraftTracingTests {
         tracing.toggle()
 
         Self.add(Self.first, to: tracing, into: delivered)
-        await settleDelegateHop(until: "the route to land") { delivered.routes.count == 1 }
+        await settleDelegateHop(until: "the route to land") { delivered.traces.count == 1 }
 
-        let route = try #require(delivered.routes.first)
+        let route = try #require(delivered.traces.first).route(between: .apart)
         #expect(route.stops.count == 2)
         let isLoose = route.stops.allSatisfy(\.way.isEmpty)
         #expect(isLoose, "no stretch of it was put on a path")

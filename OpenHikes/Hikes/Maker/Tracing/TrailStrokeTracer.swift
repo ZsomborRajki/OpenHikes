@@ -3,14 +3,21 @@
 //  OpenHikes
 //
 //  A drawn line's answer: the trail graph under it read, the line put onto
-//  its paths, the places it passes found, and the stops all that comes to.
+//  its paths, and the places it passes found.
 //
-//  The three pieces are each their own file and their own suite: the match
-//  (``TrailStrokeMatcher``), the stops (``TrailTracePlan``) and the places
-//  (``TrailStopGround``). This is the one place they meet the device's data,
-//  and so the seam the maker's controller is handed, for the reason its
-//  router and its namer are seams — see *Deliberate test seams* in the
-//  repository instructions.
+//  The pieces are each their own file and their own suite: the match
+//  (``TrailStrokeMatcher``) and the places (``TrailStopGround``) here, and
+//  the stops they come to (``TrailTracePlan``) once the answer is back. This
+//  is the one place they meet the device's data, and so the seam the maker's
+//  controller is handed, for the reason its router and its namer are seams —
+//  see *Deliberate test seams* in the repository instructions.
+//
+//  ## It is asked nothing about the route
+//
+//  Reading a graph can take seconds, and the route is the hiker's to change
+//  meanwhile. So the answer is the line (``TrailTrace``), and where it joins
+//  the route is worked out when it lands, against the route as it is by
+//  then (``TrailDraft/settle(_:as:)``).
 //
 //  ## What it reads, and what it never asks
 //
@@ -24,28 +31,23 @@
 //
 //  ## Never a failure
 //
-//  Every way this can go wrong ends in a route: with no graph to read, the
+//  Every way this can go wrong ends in a line: with no graph to read, the
 //  stroke's own shape as stops the router is asked about; with no places,
 //  the line with its two ends. See `TrailLeg.swift` for the rule.
 //
 
+import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
 import os
 
-/// Turns a stroke into what it adds to the route.
+/// Finds what a stroke is on the ground.
 nonisolated protocol TrailStrokeTracing: Sendable {
-    /// - Parameters:
-    ///   - ends: the route's ends the stroke was begun from or brought to.
-    ///   - followingPaths: whether the maker's lines follow mapped paths on
-    ///     foot. Otherwise the stroke is kept as the stops it passes.
+    /// - Parameter followingPaths: whether the maker's lines follow mapped
+    ///   paths on foot. Otherwise the stroke is kept as the stops it passes.
     @concurrent
-    func route(
-        for stroke: TrailStroke,
-        between ends: TrailTraceEnds,
-        followingPaths: Bool
-    ) async -> TrailTraceRoute
+    func trace(_ stroke: TrailStroke, followingPaths: Bool) async -> TrailTrace
 }
 
 /// The places a line passes, read from the app's own squares.
@@ -82,19 +84,15 @@ actor TrailStrokeTracer: TrailStrokeTracing {
         self.places = places
     }
 
-    func route(
-        for stroke: TrailStroke,
-        between ends: TrailTraceEnds,
-        followingPaths: Bool
-    ) async -> TrailTraceRoute {
-        guard stroke.isALine else { return .nothing }
+    func trace(_ stroke: TrailStroke, followingPaths: Bool) async -> TrailTrace {
+        guard stroke.isALine else { return TrailTrace(pieces: []) }
         let pieces = await pieces(for: stroke, followingPaths: followingPaths)
         // Only a stretch on a path is cut at a place, so a line with none
         // has no use for them.
         let passed = pieces.contains(where: \.isMatched)
             ? await places?.places(along: TrailTracePlan.line(of: pieces)) ?? []
             : []
-        return TrailTracePlan.route(for: pieces, passing: passed, between: ends)
+        return TrailTrace(pieces: pieces, passed: passed)
     }
 
     /// The stroke on the paths under it, or as it was drawn where there are
@@ -143,7 +141,7 @@ actor TrailStrokeTracer: TrailStrokeTracing {
         let perDegree = RouteGeometry.metersPerDegreeLongitude(atLatitude: spot.latitude)
         guard perDegree > 1 else { return [] }
         let longitude = reach / perDegree
-        return [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)].map { north, east in
+        return product([-1.0, 1], [-1.0, 1]).map { north, east in
             CLLocationCoordinate2D(
                 latitude: min(max(spot.latitude + north * latitude, -90), 90),
                 longitude: RouteGeometry.normalizedLongitude(spot.longitude + east * longitude)

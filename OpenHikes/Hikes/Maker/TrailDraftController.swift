@@ -163,6 +163,9 @@ final class TrailDraftController {
     /// what it produces is written down as a tap's is — see
     /// ``trace(_:)`` and ``TrailDraftTracing``.
     let tracing: TrailDraftTracing
+    /// What drawn lines were found to be while a stop was under a finger,
+    /// oldest first — see ``settle(_:as:)``.
+    @ObservationIgnored private var tracesFoundDuringDrag: [(TrailStroke, TrailTrace)] = []
 
     /// The places the stop search was used to pick before, offered again
     /// before anything is typed. Kept across maker sessions and launches —
@@ -363,10 +366,11 @@ final class TrailDraftController {
             // never told to stop.
             draft.cancelDrag()
             cancelRouting()
-            // Nor can a line a finger drew: its route would land on a screen
-            // that has gone. And the next opening pans, as every opening
-            // does — see ``TrailDraftTracing``.
-            tracing.cancel()
+            // Nor does a line a finger drew go on being read. One whose
+            // paths were not found yet is kept as the stops it passes, so
+            // the drawing reopens on the shape it was given. And the next
+            // opening pans, as every opening does — see ``TrailDraftTracing``.
+            giveUpOnHeldLines()
             tracing.turnOff()
             // A search in flight has no screen left to add to, and the sheet
             // it would be read on is gone. See ``TrailPointFinder/clear()``.
@@ -630,6 +634,7 @@ final class TrailDraftController {
     ///   from a press that went nowhere and answer only the first with a
     ///   haptic.
     @discardableResult func endDrag() -> Bool {
+        defer { settleTracesFoundDuringDrag() }
         guard draft.endDrag() else { return false }
         commitLine()
         resolveLegs()
@@ -640,6 +645,7 @@ final class TrailDraftController {
     /// an edit.
     func cancelDrag() {
         draft.cancelDrag()
+        settleTracesFoundDuringDrag()
     }
 
     /// Turns path-following on or off, and re-resolves what is already drawn.
@@ -669,8 +675,10 @@ final class TrailDraftController {
     /// does with what it has just turned into a hike.
     func discard() {
         cancelRouting()
-        // A line still being matched was drawn onto the drawing this empties.
+        // A line whose paths are still being found was drawn onto the
+        // drawing this empties.
         tracing.cancel()
+        tracesFoundDuringDrag = []
         // A search still out would land on the emptied drawing and write its
         // places down as a new one, which the next opening would restore.
         finder.clear()
@@ -762,18 +770,72 @@ extension TrailDraftController {
     /// Refused unless the maker is up and drawing is on, for the reason
     /// ``appendWaypoint(at:named:)`` gives. The stroke's route lands like a
     /// tap's point: one edit, written down, named and measured.
+    ///
+    /// **The line is on the route before its paths are found**, as it was
+    /// drawn (``TrailDraft/hold(_:)``), so Save, Back and a launch that never
+    /// comes keep it. What it came to replaces it, joined to the route as the
+    /// route is by then (``TrailDraft/settle(_:as:)``).
     func trace(_ stroke: TrailStroke) {
         guard isEditing else { return }
-        tracing.add(stroke) { [weak self] in
-            guard let self else { return (.apart, false) }
-            // Paths are followed on foot, over the trail graph, and only
-            // while the maker's lines follow paths at all.
-            let followsPaths = draft.snapsToPaths && draft.travelMode == .hiking && canSnapToPaths
-            return (draft.traceEnds(for: stroke), followsPaths)
-        } deliver: { [weak self] route in
-            guard let self, isEditing else { return }
-            editLine { draft.addTrace(route) }
+        let isTaken = tracing.add(stroke) { [weak self] in
+            self?.tracesAlongPaths ?? false
+        } deliver: { [weak self] trace in
+            self?.settle(stroke, as: trace)
         }
+        guard isTaken else { return }
+        traceLine { draft.hold(stroke) }
+    }
+
+    /// Puts what a drawn line was found to be on the route, in place of the
+    /// line as it was drawn.
+    ///
+    /// **Not under a finger.** A stop being dragged is named by its place in
+    /// the route (``TrailWaypointDrag``), and a line settling changes which
+    /// stop stands there. So an answer that lands mid-drag waits for the
+    /// finger to let go.
+    private func settle(_ stroke: TrailStroke, as trace: TrailTrace) {
+        guard isEditing else { return }
+        guard draft.drag == nil else {
+            tracesFoundDuringDrag.append((stroke, trace))
+            return
+        }
+        traceLine { draft.settle(stroke, as: trace) }
+    }
+
+    private func settleTracesFoundDuringDrag() {
+        guard !tracesFoundDuringDrag.isEmpty else { return }
+        let found = tracesFoundDuringDrag
+        tracesFoundDuringDrag = []
+        for (stroke, trace) in found { settle(stroke, as: trace) }
+    }
+
+    /// Whether a drawn line is put onto paths: on foot, over the trail
+    /// graph, and only while the maker's lines follow paths at all.
+    private var tracesAlongPaths: Bool {
+        draft.snapsToPaths && draft.travelMode == .hiking && canSnapToPaths
+    }
+
+    /// What every change a drawn line makes to the route ends with.
+    ///
+    /// Not ``editLine(_:)``, which ends an edit that moved no point without
+    /// a word: a line settling can leave the points it stood on and still
+    /// have new legs to write down and ask about.
+    private func traceLine(_ change: () -> Void) {
+        change()
+        commitLine()
+        resolveLegs()
+    }
+
+    /// Stops reading the lines whose paths are not found yet, and keeps each
+    /// as the stops it passes (``TrailDraft/settleHeldLinesAsDrawn()``).
+    private func giveUpOnHeldLines() {
+        tracing.cancel()
+        tracesFoundDuringDrag = []
+        guard !draft.heldLines.isEmpty else { return }
+        draft.settleHeldLinesAsDrawn()
+        // Written down and nothing more: the maker is closing, and what it
+        // would measure or name is asked for when it opens again.
+        persist()
     }
 
     /// Hands the legs that want an answer to the one reader — see the file

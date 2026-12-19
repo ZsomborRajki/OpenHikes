@@ -2,9 +2,10 @@
 //  TrailDraftControllerTraceTests.swift
 //  OpenHikesTests
 //
-//  A stroke handed to the maker, as far as the route it leaves: asked with
-//  the route's ends and the maker's own switches, put on the line as one
-//  edit, written down, and never left behind by a maker that closed.
+//  A stroke handed to the maker, as far as the route it leaves: on the route
+//  as it was drawn from the moment it is handed over, read under the maker's
+//  own switches, replaced by what it was found to be, written down, and kept
+//  by a maker that closed before its paths were found.
 //
 
 import CoreLocation
@@ -48,12 +49,13 @@ struct TrailDraftControllerTraceTests {
 
         maker.trace(stroke)
         #expect(maker.tracing.pending == [stroke])
-        await settleDelegateHop(until: "the drawn line to reach the route") { maker.draft.waypoints.count == 2 }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
 
-        #expect(maker.tracing.pending.isEmpty)
+        #expect(maker.draft.waypoints.count == 2)
         #expect(maker.draft.canBeSaved)
         #expect(maker.draft.legs.map(\.snap) == [.snapped])
         #expect(maker.draft.legs.first?.coordinates == stroke.coordinates)
+        #expect(maker.draft.heldLines.isEmpty)
         #expect(tracer.asked.map(\.followingPaths) == [true])
         // Nothing left for the router: the way is the one drawn.
         await TrailDraftRoutingTests.routeAFollowingLeg(to: Ground.onRidge(47.7150), on: maker)
@@ -61,20 +63,16 @@ struct TrailDraftControllerTraceTests {
     }
 
     @Test("a second stroke begun where the first ended goes on from it")
-    func secondStrokeContinues() async throws {
-        let tracer = StubTrailStrokeTracer()
-        let maker = Self.maker(tracer: tracer)
+    func secondStrokeContinues() async {
+        let maker = Self.maker(tracer: StubTrailStrokeTracer())
 
         maker.trace(Self.stroke([Self.south, Self.middle]))
         maker.trace(Self.stroke([Ground.onRidge(47.7051, eastMeters: 10), Self.north]))
-        await settleDelegateHop(until: "both lines to reach the route") { maker.tracing.pending.isEmpty }
+        await settleDelegateHop(until: "both lines to reach their paths") { maker.tracing.pending.isEmpty }
 
-        #expect(maker.draft.waypoints.count == 3)
+        let stops = [Self.south, Self.middle, Self.north].map(RouteCoordinate.init)
+        #expect(maker.draft.waypoints.map(\.routeCoordinate) == stops)
         #expect(maker.draft.legs.map(\.snap) == [.snapped, .snapped])
-        // Asked only once the first had landed, with the end it left.
-        let second = try #require(tracer.asked.last)
-        #expect(second.ends.pointsBefore == 2)
-        #expect(second.ends.start == RouteCoordinate(Self.middle))
     }
 
     @Test("with Follow Paths off a stroke is asked to keep to the finger")
@@ -84,9 +82,10 @@ struct TrailDraftControllerTraceTests {
         maker.setSnapsToPaths(false)
 
         maker.trace(Self.stroke([Self.south, Self.north]))
-        await settleDelegateHop(until: "the drawn line to reach the route") { maker.draft.waypoints.count == 2 }
+        await settleDelegateHop(until: "the drawn line to settle") { maker.tracing.pending.isEmpty }
 
         #expect(tracer.asked.map(\.followingPaths) == [false])
+        #expect(maker.draft.waypoints.count == 2)
         #expect(maker.draft.legs.map(\.snap) == [.freehand])
     }
 
@@ -96,9 +95,10 @@ struct TrailDraftControllerTraceTests {
         let maker = Self.maker(tracer: tracer, router: nil)
 
         maker.trace(Self.stroke([Self.south, Self.north]))
-        await settleDelegateHop(until: "the drawn line to reach the route") { maker.draft.waypoints.count == 2 }
+        await settleDelegateHop(until: "the drawn line to settle") { maker.tracing.pending.isEmpty }
 
         #expect(tracer.asked.map(\.followingPaths) == [false])
+        #expect(maker.draft.waypoints.count == 2)
     }
 
     @Test("the drawn way is written down with the stops")
@@ -108,32 +108,42 @@ struct TrailDraftControllerTraceTests {
         let stroke = Self.stroke([Self.south, Self.north])
 
         maker.trace(stroke)
-        await settleDelegateHop(until: "the drawn line to reach the route") { maker.draft.waypoints.count == 2 }
+        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
 
         let stored = store.load()
         #expect(stored.waypoints.count == 2)
         #expect(stored.chosenLegs.map(\.coordinates) == [stroke.coordinates])
     }
 
-    @Test("a maker that closed before a stroke's route landed takes nothing from it")
-    func closedMakerTakesNothing() async {
+    @Test("a maker that closed before a line's paths were found keeps it as the stops it passes")
+    func closedMakerKeepsTheLineAsStops() async throws {
+        let store = TrailDraftStore(context: try Fixture.modelContext())
         let tracer = StubTrailStrokeTracer(holding: true)
-        let maker = Self.maker(tracer: tracer)
-        maker.trace(Self.stroke([Self.south, Self.north]))
+        let maker = Self.maker(tracer: tracer, store: store)
+        maker.trace(Self.stroke([Self.south, Ground.onRidge(47.7050, eastMeters: 150), Self.north]))
         await settleDelegateHop(until: "the stroke to be asked about") { tracer.askedCount == 1 }
 
         maker.setEditing(false)
+
         #expect(maker.tracing.pending.isEmpty)
         #expect(!maker.tracing.isOn, "the next opening pans")
+        #expect(maker.draft.heldLines.isEmpty)
+        // The bend is a stop, so the shape outlives the line.
+        #expect(maker.draft.waypoints.count == 3)
+        #expect(store.load().waypoints.count == 3)
+        let isWaiting = maker.draft.legs.contains(where: \.snap.isRouting)
+        #expect(!isWaiting, "nothing is left waiting for an answer that will not be taken")
+
+        // The effect that must follow the abandoned answer: a line drawn
+        // after it is read and lands, and the route has only what the two
+        // lines put there.
         tracer.release()
-        // The effect that must follow the abandoned answer: a stroke drawn
-        // after it is read and lands.
         maker.setEditing(true)
         maker.tracing.toggle()
-        maker.trace(Self.stroke([Self.middle, Self.north]))
-        await settleDelegateHop(until: "the later line to reach the route") { maker.draft.waypoints.count == 2 }
+        maker.trace(Self.stroke([Self.north, Ground.onRidge(47.7150)]))
+        await settleDelegateHop(until: "the later line to reach its paths") { maker.tracing.pending.isEmpty }
 
-        #expect(maker.draft.waypoints.first?.routeCoordinate == RouteCoordinate(Self.middle))
+        #expect(maker.draft.waypoints.count == 4)
     }
 
     @Test("a discarded drawing takes nothing from a stroke still being read")
@@ -144,11 +154,188 @@ struct TrailDraftControllerTraceTests {
         await settleDelegateHop(until: "the stroke to be asked about") { tracer.askedCount == 1 }
 
         maker.discard()
+        #expect(maker.draft.isEmpty)
+        #expect(maker.draft.heldLines.isEmpty)
         tracer.release()
         maker.trace(Self.stroke([Self.middle, Self.north]))
-        await settleDelegateHop(until: "the later line to reach the route") { maker.draft.waypoints.count == 2 }
+        await settleDelegateHop(until: "the later line to reach its paths") { maker.tracing.pending.isEmpty }
+
+        #expect(maker.draft.waypoints.map(\.routeCoordinate) == [Self.middle, Self.north].map(RouteCoordinate.init))
+    }
+
+    // MARK: While a line's paths are being found
+
+    @Test("a line is on the route as it was drawn from the moment it is handed over")
+    func lineIsHeldAtOnce() async throws {
+        let store = TrailDraftStore(context: try Fixture.modelContext())
+        let tracer = StubTrailStrokeTracer(holding: true)
+        let router = StubTrailLegRouter(answering: .snapped)
+        let maker = Self.maker(tracer: tracer, router: router, store: store)
+        let stroke = Self.stroke([Self.south, Ground.onRidge(47.7050, eastMeters: 80), Self.north])
+
+        maker.trace(stroke)
+
+        #expect(maker.draft.waypoints.map(\.routeCoordinate) == [Self.south, Self.north].map(RouteCoordinate.init))
+        #expect(maker.draft.canBeSaved)
+        #expect(maker.draft.legs.map(\.snap) == [.routing])
+        #expect(maker.draft.legs.first?.coordinates == stroke.coordinates)
+        // Written down as its stops, with no way chosen: the line is the
+        // finger's until its paths are found.
+        #expect(store.load().waypoints.count == 2)
+        #expect(store.load().chosenLegs.isEmpty)
+        // And the router is not asked about a leg the tracer is reading.
+        await settleDelegateHop(until: "the stroke to be asked about") { tracer.askedCount == 1 }
+        #expect(await router.askedCount() == 0)
+        tracer.release()
+    }
+
+    @Test("a route saved while a line's paths are being found has the line")
+    func saveKeepsALineStillBeingRead() async throws {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        defer { tracer.release() }
+        let context = try Fixture.modelContext()
+        let maker = Self.maker(tracer: tracer)
+        maker.appendWaypoint(at: Self.south, named: "Start")
+        maker.appendWaypoint(at: Self.middle, named: "Saddle")
+        let stroke = Self.stroke([Self.middle, Ground.onRidge(47.7075, eastMeters: 80), Self.north])
+        maker.trace(stroke)
+        await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
+
+        let hike = try #require(TrailDraftSave.hike(from: maker.draft, named: "Ridge", into: context).hike)
+        maker.discard()
+
+        #expect(maker.tracing.pending.isEmpty)
+        #expect(hike.route.last == RouteCoordinate(Self.north))
+        let bend = try #require(stroke.coordinates.dropFirst().first)
+        #expect(hike.route.contains(bend), "along the finger's line, not straight to its end")
+    }
+
+    @Test("a line read while the route became a drive is read again, and no hiking way is kept")
+    func modeChangedWhileReading() async {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        defer { tracer.release() }
+        let maker = TrailDraftController(
+            router: StubTrailLegRouter(answering: .snapped),
+            travelRouters: [.driving: StubTrailLegRouter(answering: .snapped)],
+            tracing: TrailDraftTracing(tracer: tracer)
+        )
+        maker.setEditing(true)
+        maker.tracing.toggle()
+        let stroke = Self.stroke([Self.south, Ground.onRidge(47.7050, eastMeters: 80), Self.north])
+        maker.trace(stroke)
+        await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
+
+        maker.setTravelMode(.driving)
+        #expect(maker.draft.legs.first?.coordinates != stroke.coordinates, "a new mode owns its shapes")
+        tracer.release()
+        await settleDelegateHop(until: "the line and its legs to settle") {
+            maker.tracing.pending.isEmpty && !maker.draft.isRouting
+        }
+
+        #expect(tracer.asked.map(\.followingPaths) == [true, false])
+        #expect(maker.draft.travelMode == .driving)
+        #expect(maker.draft.chosenLegs.isEmpty)
+        let keepsTheFootpath = maker.draft.legs.contains { $0.coordinates == stroke.coordinates }
+        #expect(!keepsTheFootpath)
+        // Kept as the stops it passes, the bend among them.
+        #expect(maker.draft.waypoints.count == 3)
+    }
+
+    @Test("a line is joined to the route as the route is when its paths are found")
+    func routeChangedWhileReading() async {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        defer { tracer.release() }
+        let maker = Self.maker(tracer: tracer)
+        maker.appendWaypoint(at: Self.south, named: "Start")
+        maker.appendWaypoint(at: Self.middle, named: "Saddle")
+        maker.appendWaypoint(at: Self.north, named: "Summit")
+        // Drawn from the summit round to the start, which closes the loop.
+        let round = Self.stroke([Self.north, Ground.onRidge(47.7050, eastMeters: 150), Self.south])
+        maker.trace(round)
+        #expect(maker.draft.returnsToStart)
+        await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
+
+        // The saddle becomes the start while the line is read.
+        maker.reorderWaypoints(fromOffsets: IndexSet(integer: 0), toOffset: 2)
+        tracer.release()
+        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
 
         #expect(maker.draft.waypoints.first?.routeCoordinate == RouteCoordinate(Self.middle))
+        #expect(!maker.draft.returnsToStart, "it was never drawn to the saddle")
+        #expect(maker.draft.waypoints.last?.routeCoordinate == RouteCoordinate(Self.south))
+        #expect(maker.draft.waypoints.count == 4)
+    }
+
+    @Test("a line's answer that lands while a stop is under a finger waits for the finger")
+    func settlesAfterADrag() async {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        let maker = Self.maker(tracer: tracer)
+        maker.appendWaypoint(at: Ground.onRidge(47.6900), named: "Start")
+        let stroke = Self.stroke([Self.south, Self.north])
+        maker.trace(stroke)
+        await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
+        #expect(maker.beginDrag(ofWaypointAt: 0))
+
+        tracer.release()
+        await settleDelegateHop(until: "the line to be read") { maker.tracing.pending.isEmpty }
+        #expect(maker.draft.legs.last?.snap == .routing, "still as it was drawn")
+
+        maker.cancelDrag()
+
+        #expect(maker.draft.legs.last?.snap == .snapped)
+        #expect(maker.draft.heldLines.isEmpty)
+    }
+
+    // MARK: A drawn way, later
+
+    @Test("a drawn way reopened where the router has no answer is still the way drawn")
+    func reopenedWithoutAnAnswerKeepsTheDrawnWay() async throws {
+        let store = TrailDraftStore(context: try Fixture.modelContext())
+        let maker = Self.maker(tracer: StubTrailStrokeTracer(), store: store)
+        let stroke = Self.stroke([Self.south, Ground.onRidge(47.7050, eastMeters: 80), Self.north])
+        maker.trace(stroke)
+        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+        try #require(store.load().chosenLegs.map(\.coordinates) == [stroke.coordinates])
+        maker.setEditing(false)
+
+        let noAnswer = StubTrailLegRouter(answering: .unmapped(.noPathBetween))
+        let reopened = TrailDraftController(store: store, router: noAnswer)
+        reopened.setEditing(true)
+        #expect(reopened.draft.routeCoordinates == stroke.coordinates, "on its way before any answer")
+        await settleDelegateHop(until: "the reopened leg to be answered") {
+            reopened.draft.legs.map(\.snap) == [.unmapped(.noPathBetween)]
+        }
+
+        #expect(reopened.draft.routeCoordinates == stroke.coordinates)
+        #expect(reopened.draft.chosenLegs.map(\.coordinates) == [stroke.coordinates])
+    }
+
+    @Test("a path run on to a pin far from it is not said to be on paths all the way")
+    func farPinIsNotSnapped() async throws {
+        let tracer = TrailStrokeTracer(graph: StubTrailGraphProvider(graph: Ground.graph()), places: nil)
+        let maker = TrailDraftController(
+            router: StubTrailLegRouter(answering: .snapped),
+            tracing: TrailDraftTracing(tracer: tracer)
+        )
+        maker.setEditing(true)
+        maker.tracing.toggle()
+        let pathStart = try #require(Ground.ridgeLatitudes.first)
+        let pathEnd = try #require(Ground.ridgeLatitudes.last)
+        let pin = Ground.onRidge(pathStart, eastMeters: 260)
+        maker.appendWaypoint(at: pin, named: "Car Park")
+        // Drawn zoomed far out, where a finger reaches the pin from the path.
+        let stroke = Ground.stroke(through: [Ground.onRidge(pathStart), Ground.onRidge(pathEnd)], reach: 300)
+
+        maker.trace(stroke)
+        await settleDelegateHop(until: "the line's paths to be found") { maker.tracing.pending.isEmpty }
+
+        let leg = try #require(maker.draft.legs.first)
+        #expect(leg.coordinates.first == RouteCoordinate(pin))
+        let firstOnPath = try #require(leg.coordinates.dropFirst().first)
+        let connector = RouteGeometry.distanceMeters(from: pin, to: firstOnPath.clCoordinate)
+        try #require(connector > TrailTracePlan.maximumJoinMeters)
+        #expect(leg.snap == .unmapped(.endpointOffNetwork))
+        #expect(maker.draft.chosenLegs.first?.hasUncheckedAccess == true, "and written down so")
     }
 
     @Test("a stroke is not taken while the maker is closed")

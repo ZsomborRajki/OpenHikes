@@ -341,16 +341,17 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
 /// an answer be applied to whichever leg still has those two ends when it
 /// lands, rather than to the index it was asked about.
 nonisolated extension TrailLeg {
-    /// The leg a way the hiker drew is: along it, and settled. Arriving at
-    /// no point yet, which whoever puts it in a route says.
-    init(_ drawn: TrailLegChoice) {
+    /// The leg a way the hiker chose or drew is: along it, in `snap`, or
+    /// settled as the way itself says where none is given. Arriving at no
+    /// point yet, which whoever puts it in a route says.
+    init(_ way: TrailLegChoice, snap: TrailLegSnap? = nil) {
         self.init(
             id: UUID(),
-            ends: drawn.ends,
-            coordinates: drawn.coordinates,
-            distanceMeters: drawn.distanceMeters,
-            snap: .snapped,
-            travelTime: drawn.travelTime
+            ends: way.ends,
+            coordinates: way.coordinates,
+            distanceMeters: way.distanceMeters,
+            snap: snap ?? (way.hasUncheckedAccess ? .unmapped(.endpointOffNetwork) : .snapped),
+            travelTime: way.travelTime
         )
     }
 }

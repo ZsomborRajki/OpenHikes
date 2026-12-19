@@ -239,13 +239,9 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         if recognizer is TrailDraftPinDropRecognizer {
             return mayDropTrailDraftPin(at: point, in: mapView)
         }
-        #if os(iOS)
-        // The finger that draws a route begins only while drawing is on —
-        // see `MapTrailDraftTracing.swift`.
-        if recognizer === traceMap.drawRecognizer {
-            return mayBeginTraceStroke(at: point, in: mapView)
-        }
-        #endif
+        // The finger that draws a route is not asked here: it asks where it
+        // may begin as it comes down, which is where it came down and not
+        // where it lifts — see ``TrailStrokeRecognizer``.
         return true
     }
 

@@ -86,13 +86,6 @@ extension MapView.Coordinator {
     /// The dashed line's renderer, or `nil` when this polyline is not it.
     func trailDraftPreviewRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard polyline === trailDraftPreview.line else { return nil }
-        return Self.trailDraftDashedRenderer(for: polyline, on: mapView)
-    }
-
-    /// A line that does not exist yet, in the short dash of a leg still
-    /// being routed: the card's preview, and a stroke drawn with a finger
-    /// while its route is worked out (`MapTrailDraftTracing.swift`).
-    static func trailDraftDashedRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer {
         let renderer = MKPolylineRenderer(polyline: polyline)
         #if os(macOS)
         renderer.strokeColor = NSColor(Color.accentColor)

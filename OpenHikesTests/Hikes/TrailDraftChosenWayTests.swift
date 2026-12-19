@@ -248,14 +248,21 @@ struct TrailDraftChosenWayTests {
     }
 
     /// A refusal says the leg could not be asked about; the choice is not an
-    /// answer to that, and waits for the next one.
-    @Test("a refusal is drawn as one, and the choice waits for the next answer")
-    func aRefusalLeavesTheChoiceWaiting() {
+    /// answer to that, and waits for the next one. The line stays on the way
+    /// chosen meanwhile: it is the line Save keeps, and the router said
+    /// nothing against it.
+    @Test("a refusal is said on the way chosen, and the choice waits for the next answer")
+    func aRefusalKeepsTheChosenWay() {
         let draft = Self.restored(choosing: Self.east)
+        #expect(draft.legs.first?.coordinates == Self.east.coordinates, "restored along the way chosen")
+        #expect(draft.legsAwaitingRoutes(retryingRefusals: false) == [Self.ends], "and still asked about")
+
         draft.beginRouting([Self.ends])
         draft.apply(.straight(along: Self.ends, .refused(.busy)), to: Self.ends)
 
-        #expect(draft.legs.first?.coordinates == Self.ends.straightCoordinates)
+        #expect(draft.legs.first?.snap == .refused(.busy))
+        #expect(draft.legs.first?.coordinates == Self.east.coordinates)
+        #expect(draft.legs.first?.distanceMeters == Self.east.distanceMeters)
         #expect(draft.chosenLegs.map(\.coordinates) == [Self.east.coordinates])
     }
 
