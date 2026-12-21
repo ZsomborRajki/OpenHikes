@@ -102,12 +102,6 @@ nonisolated struct TrailGraph: Codable, Equatable, Sendable {
     var isEmpty: Bool {
         nodes.isEmpty || edges.isEmpty
     }
-
-    /// Both graphs, each node and edge once: where the two hold the same id,
-    /// `other`'s copy — see ``init(merging:)``.
-    func merging(_ other: Self) -> Self {
-        Self(merging: [self, other])
-    }
 }
 
 nonisolated extension TrailGraph {
@@ -116,7 +110,7 @@ nonisolated extension TrailGraph {
     /// square has to be the graph Overpass gives, so that the two merge
     /// (*The trail graph* in `AGENTS.md`), and `==` on two graphs compares
     /// that order too, so the square's reader, Overpass's decoder and
-    /// ``merging(_:)`` all build through here rather than each sorting its
+    /// ``init(merging:)`` all build through here rather than each sorting its
     /// own way. It is in an extension so that the memberwise initializer
     /// stays, for a graph already in order.
     init(sorting nodes: some Sequence<TrailGraphNode>, edges: some Sequence<TrailGraphEdge>) {
@@ -130,13 +124,20 @@ nonisolated extension TrailGraph {
     /// same id, the copy of the last that holds it, because `keyed(by:)`
     /// keeps the last value it meets.
     ///
-    /// One table and one sort for them all. Folding ``merging(_:)`` over many
-    /// graphs sorts everything gathered so far at every step, which over a
-    /// recording's downloaded regions grows with the square of their count.
+    /// One table and one sort for them all. Merging many graphs one after
+    /// another sorts everything gathered so far at every step, which over a
+    /// long route's regions grows with the square of their count.
     init(merging graphs: [Self]) {
         self.init(
             sorting: graphs.lazy.flatMap(\.nodes).keyed(by: \.id).values,
             edges: graphs.lazy.flatMap(\.edges).keyed(by: \.id).values
         )
+    }
+
+    /// ``init(merging:)`` over `graphs`, or `nil` where there are none. One
+    /// graph alone is handed back as it is, not sorted again: live matching
+    /// reads a single region over and over.
+    static func merged(_ graphs: [Self]) -> Self? {
+        graphs.count > 1 ? Self(merging: graphs) : graphs.first
     }
 }

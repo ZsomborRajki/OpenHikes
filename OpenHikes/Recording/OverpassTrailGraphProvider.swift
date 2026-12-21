@@ -153,7 +153,8 @@ nonisolated extension TrailGraphProviding {
             }
         }
 
-        var graph = try await cachedGraph(covering: coordinates)
+        var graphs: [TrailGraph] = []
+        if let cached = try await cachedGraph(covering: coordinates) { graphs.append(cached) }
         // Past the network's budget, a region a download holds is read off
         // the device and merged here rather than kept, so a long route does
         // not push the regions kept for a recording out of the cache. One
@@ -168,9 +169,13 @@ nonisolated extension TrailGraphProviding {
                 }
                 continue
             }
-            graph = graph?.merging(downloaded) ?? downloaded
+            graphs.append(downloaded)
         }
-        return AssembledTrailGraph(graph: graph, failure: firstFailure, missingRegions: missingRegions)
+        return AssembledTrailGraph(
+            graph: TrailGraph.merged(graphs),
+            failure: firstFailure,
+            missingRegions: missingRegions
+        )
     }
 
     /// The first coordinate in each distinct region `coordinates` fall in, in
@@ -601,52 +606,30 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     func cachedGraph(
         covering coordinates: [CLLocationCoordinate2D]
     ) async throws -> TrailGraph? {
-        let keys = Set(coordinates.compactMap(region(containing:)))
-        guard !keys.isEmpty else { return nil }
-
-        var combined: TrailGraph?
-        for key in keys {
-            let resolvedGraph: TrailGraph?
-            if let cached = cachedGraph(
-                for: key,
-                allowExpired: false
-            ) {
-                resolvedGraph = cached.graph
-            } else if case let fetching = fetchKey(for: key), inFlight[fetching] != nil {
-                do {
-                    // Joins as a waiter rather than awaiting the task
-                    // directly: a measurement reading the cache and a
-                    // recording prefetching the same region share one
-                    // download, and the recording stopping must not cancel it
-                    // out from under the measurement.
-                    resolvedGraph = try await joinFetch(
-                        for: fetching,
-                        startingIfNeeded: false
-                    )
-                } catch {
-                    if let expired = cachedGraph(
-                        for: key,
-                        allowExpired: true
-                    ) {
-                        resolvedGraph = expired.graph
-                    } else {
-                        throw error
-                    }
-                }
-            } else if let expired = cachedGraph(
-                for: key,
-                allowExpired: true
-            ) {
-                resolvedGraph = expired.graph
-            } else {
-                resolvedGraph = nil
-            }
-
-            if let resolvedGraph {
-                combined = combined?.merging(resolvedGraph) ?? resolvedGraph
-            }
+        var graphs: [TrailGraph] = []
+        for key in Set(coordinates.compactMap(region(containing:))) {
+            if let graph = try await heldGraph(for: key) { graphs.append(graph) }
         }
-        return combined
+        return TrailGraph.merged(graphs)
+    }
+
+    /// `key`'s current copy, else the one on its way, else an expired one. A
+    /// fetch that fails is thrown only where there is no expired copy.
+    private func heldGraph(for key: TrailGraphRegion) async throws -> TrailGraph? {
+        if let current = cachedGraph(for: key, allowExpired: false) { return current.graph }
+        do {
+            // Joins as a waiter rather than awaiting the task directly: a
+            // measurement reading the cache and a recording prefetching the
+            // same region share one download, and the recording stopping must
+            // not cancel it out from under the measurement.
+            if let landed = try await joinFetch(for: fetchKey(for: key), startingIfNeeded: false) {
+                return landed
+            }
+        } catch {
+            guard let expired = cachedGraph(for: key, allowExpired: true) else { throw error }
+            return expired.graph
+        }
+        return cachedGraph(for: key, allowExpired: true)?.graph
     }
 
     /// Complete when every distinct region the route crosses has an unexpired
