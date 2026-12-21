@@ -1481,7 +1481,7 @@
 			repositoryURL = "https://github.com/apple/swift-collections/";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.7.7;
+				minimumVersion = 1.7.8;
 			};
 		};
 		F9B04210302D981D00E03D91 /* XCRemoteSwiftPackageReference "swift-algorithms" */ = {
