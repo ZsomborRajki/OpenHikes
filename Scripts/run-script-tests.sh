@@ -5847,13 +5847,102 @@ fi
 
 mkdir -p "$cells_work/not-a-build"
 echo "somebody's notes" > "$cells_work/not-a-build/notes.txt"
-run_script "trail-cells build refuses a directory that holds something else, and leaves it alone" \
+run_script "trail-cells build refuses a directory that holds something else before osmium runs, and leaves it alone" \
     "$trail_cells" build "$cells_work/extract.osm.pbf" --out "$cells_work/not-a-build"
+if expect_status 1 && expect_contains "$output" "not an earlier build" "the error" \
+    && expect_absent "$calls" "osmium" "the recorded calls"; then
+    if [[ "$(ls "$cells_work/not-a-build")" == "notes.txt" ]]; then
+        pass
+    else
+        fail "the directory was written into" "$(ls "$cells_work/not-a-build")"
+    fi
+fi
+
+run_script "trail-cells' tool refuses that directory too" \
+    "$OPENHIKES_TRAIL_CELLS_BUILD/trail-cells" build --relations "$cells_work/relations.opl" \
+    --ways "$cells_work/ways.opl" --out "$cells_work/not-a-build"
 if expect_status 1 && expect_contains "$output" "not an earlier build" "the error"; then
     if [[ "$(ls "$cells_work/not-a-build")" == "notes.txt" ]]; then
         pass
     else
         fail "the directory was written into" "$(ls "$cells_work/not-a-build")"
+    fi
+fi
+
+# A build that fails as it writes leaves the earlier one in --out whole, with
+# nothing beside it, and the next build replaces that one. Each of the four
+# kinds, over a copy of its build above. The limit no square is under is what
+# fails the write.
+for replace_case in \
+    "build:$cells_squares:manifest.json:relations.opl:ways.opl" \
+    "build-routes:$routes_squares:routes-manifest.json:routes-relations.opl:ways.opl" \
+    "build-places:$places_squares:places-manifest.json:place-relations.opl:place-ways.opl" \
+    "build-graph:$graph_squares:graph-manifest.json:graph-relations.opl:graph-ways.opl"; do
+    IFS=: read -r replace_command replace_from replace_manifest replace_relations replace_ways <<< "$replace_case"
+    replace_parent="$cells_work/replace-$replace_command"
+    replace_out="$replace_parent/squares"
+    mkdir -p "$replace_parent"
+    cp -R "$replace_from" "$replace_out"
+    # A square the next build does not write, and a manifest it would not
+    # write alike, even in the same second.
+    printf 'old' > "$replace_out/cells/old.cell"
+    printf '\n' >> "$replace_out/$replace_manifest"
+    cp -R "$replace_out" "$replace_parent/before"
+
+    OPENHIKES_TRAIL_CELLS_MAXIMUM_BYTES=1 \
+        STUB_OSMIUM_NODES="$cells_work/place-nodes.opl" \
+        STUB_OSMIUM_RELATIONS="$cells_work/$replace_relations" \
+        STUB_OSMIUM_WAYS="$cells_work/$replace_ways" \
+        run_script "trail-cells $replace_command keeps the earlier build when one fails as it writes" \
+        "$trail_cells" "$replace_command" "$cells_work/extract.osm.pbf" --out "$replace_out" --world
+    if expect_status 1 && expect_contains "$output" "past what one asset upload takes" "the error"; then
+        if ! diff -r "$replace_parent/before" "$replace_out" >/dev/null; then
+            fail "the earlier build was not kept as it was" "$(ls -R "$replace_out")"
+        elif [[ "$(ls "$replace_parent")" != $'before\nsquares\nsquares.work' ]]; then
+            fail "the failed build left more than its working files" "$(ls "$replace_parent")"
+        else
+            pass
+        fi
+    fi
+
+    STUB_OSMIUM_NODES="$cells_work/place-nodes.opl" \
+        STUB_OSMIUM_RELATIONS="$cells_work/$replace_relations" \
+        STUB_OSMIUM_WAYS="$cells_work/$replace_ways" \
+        run_script "trail-cells $replace_command replaces the earlier build once the new one is whole" \
+        "$trail_cells" "$replace_command" "$cells_work/extract.osm.pbf" --out "$replace_out" --world
+    if expect_status 0; then
+        if ! diff -r "$replace_from/cells" "$replace_out/cells" >/dev/null; then
+            fail "the squares are not the new build's" "$(ls "$replace_out/cells")"
+        elif [[ "$(ls "$replace_out")" != "cells"$'\n'"$replace_manifest" ]]; then
+            fail "the output is not one build" "$(ls "$replace_out")"
+        elif cmp -s "$replace_parent/before/$replace_manifest" "$replace_out/$replace_manifest"; then
+            fail "the manifest is the earlier build's"
+        elif [[ "$(ls "$replace_parent")" != $'before\nsquares' ]]; then
+            fail "the build left something beside it" "$(ls "$replace_parent")"
+        else
+            pass
+        fi
+    fi
+done
+
+# Squares that cannot be moved, which is found out only once the manifest has
+# been: it goes back beside them.
+replace_locked="$cells_work/replace-locked"
+mkdir -p "$replace_locked"
+cp -R "$cells_squares" "$replace_locked/squares"
+printf '\n' >> "$replace_locked/squares/manifest.json"
+cp -R "$replace_locked/squares" "$replace_locked/before"
+chmod 555 "$replace_locked/squares/cells"
+run_script "trail-cells build puts the earlier build back when it cannot be replaced" \
+    "$trail_cells" build "$cells_work/extract.osm.pbf" --out "$replace_locked/squares" --world
+chmod 755 "$replace_locked/squares/cells"
+if expect_status 1; then
+    if ! diff -r "$replace_locked/before" "$replace_locked/squares" >/dev/null; then
+        fail "the earlier build was not put back" "$(ls -R "$replace_locked/squares")"
+    elif [[ "$(ls "$replace_locked")" != $'before\nsquares\nsquares.work' ]]; then
+        fail "the failed build left more than its working files" "$(ls "$replace_locked")"
+    else
+        pass
     fi
 fi
 

@@ -143,18 +143,19 @@ enum PlaceSquareBuild {
             summary.relations += 1
         }
 
-        try TrailCellBuild.prepare(options.outputDirectory)
-        let squares = try write(filed, to: options.outputDirectory, summary: &summary)
-        try BuildManifest(
-            kind: manifestKind,
-            generation: PlaceSquareGrid.generation,
-            complete: options.coversTheWorld,
-            builtAt: Date(),
-            osmTimestamp: options.osmTimestamp,
-            routeCount: summary.places,
-            cells: squares
-        )
-        .write(to: options.outputDirectory)
+        try TrailCellBuild.replaceBuild(in: options.outputDirectory) { directory in
+            let squares = try write(filed, to: directory, summary: &summary)
+            try BuildManifest(
+                kind: manifestKind,
+                generation: PlaceSquareGrid.generation,
+                complete: options.coversTheWorld,
+                builtAt: Date(),
+                osmTimestamp: options.osmTimestamp,
+                routeCount: summary.places,
+                cells: squares
+            )
+            .write(to: directory)
+        }
         return summary
     }
 }
