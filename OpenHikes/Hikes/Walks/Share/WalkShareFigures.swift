@@ -7,12 +7,12 @@
 //
 //  Every figure is the walk's own, never the trail's: the distance is what the
 //  walk covered, the climb is what the covered stretches climb the way they
-//  were walked, and the speed is that distance over the active clock — so a
-//  walk abandoned halfway does not advertise the whole trail's ascent, a walk
-//  down from the trail's stored end does not advertise its climb, and a pause
-//  does not drag the speed down. The summary screen beside it shows the trail's
-//  figures for context; a card sent to somebody else has no such context to
-//  lean on.
+//  were walked, and the speed is the length walked, both ways counted, over
+//  the active clock — so a walk abandoned halfway does not advertise the whole
+//  trail's ascent, a walk down from the trail's stored end does not advertise
+//  its climb, and neither a pause nor turning back drags the speed down. The
+//  summary screen beside it shows the trail's figures for context; a card sent
+//  to somebody else has no such context to lean on.
 //
 
 import Foundation
@@ -86,7 +86,10 @@ nonisolated enum WalkShareStat: String, Codable, Sendable {
 nonisolated struct WalkShareFigures: Equatable, Sendable {
     /// The trail's name, which the card prints over the figures.
     let title: String
-    /// What the walk covered — the union of its stretches, not the trail.
+    /// The ground the walk covered, a stretch walked there and back counted
+    /// once: what *Distance* prints.
+    let coveredMeters: Double
+    /// The length walked, both ways counted: what the speed divides.
     let walkedMeters: Double
     let activeSeconds: Double
     /// The covered stretches' climb, each the way it was walked — see
@@ -98,8 +101,8 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
     let completion: Double
     let startedAt: Date
 
-    /// The covered distance over the active clock, or `nil` for a walk too
-    /// short to have a speed.
+    /// The length walked over the active clock, or `nil` for a walk too short
+    /// to have a speed.
     var averageMetersPerSecond: Double? {
         guard activeSeconds > 0, walkedMeters > 0 else { return nil }
         return walkedMeters / activeSeconds
@@ -111,7 +114,7 @@ nonisolated struct WalkShareFigures: Equatable, Sendable {
     func value(of stat: WalkShareStat, locale: Locale = .autoupdatingCurrent) -> String? {
         switch stat {
         case .distance:
-            return WidgetFormat.length(meters: walkedMeters, locale: locale)
+            return WidgetFormat.length(meters: coveredMeters, locale: locale)
         case .ascent:
             return ascentMeters.map { WidgetFormat.elevation(meters: $0, locale: locale) }
         case .descent:
@@ -156,7 +159,8 @@ extension WalkShareFigures {
         let climb = profile.flatMap { $0.climb(walking: coverage) }
         self.init(
             title: title,
-            walkedMeters: coverage.coveredMeters,
+            coveredMeters: coverage.coveredMeters,
+            walkedMeters: coverage.walkedMeters,
             activeSeconds: walk.activeSeconds,
             ascentMeters: climb?.gainMeters,
             descentMeters: climb?.lossMeters,
