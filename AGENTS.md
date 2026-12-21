@@ -2025,7 +2025,7 @@ Reopening one needs new evidence, not a fresh reading of the same code.
   report one.
 - **`StoreKitTest` cannot be used.** It needs a warnings-as-errors exemption,
   and even then `SKTestSession` never attaches under `xcodebuild test`, and
-  `AppStore.sync()` never returns in a hosted test
+  `AppStore.sync()` never returns in a hosted test, measured on Xcode 26.6
   (`MapEntitlementStoreLaunchTests`). Purchases are tested through the seams.
 - **ActivityKit is untestable in a hosted test.** Policy sits above
   `HikeActivityPresenting`, and the controller is `nil` under `isHostingTests`.
