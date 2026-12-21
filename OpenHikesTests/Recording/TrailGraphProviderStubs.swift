@@ -14,6 +14,14 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesShared
 
+nonisolated extension TrailGraph {
+    /// Both graphs, each node and edge once: where the two hold the same id,
+    /// `other`'s copy.
+    func merging(_ other: Self) -> Self {
+        Self(merging: [self, other])
+    }
+}
+
 actor StubTrailGraphProvider: TrailGraphProviding {
     let graph: TrailGraph
     let cachedGraphDelay: Duration?
