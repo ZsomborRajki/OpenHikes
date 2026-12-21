@@ -7,6 +7,8 @@
 # Car parks: every area for its fill, and for its icon with its size, named
 # or not.
 nwr/amenity=parking
+# The basemap drops access on these. The schema keeps only tagged ones.
+nwr/amenity=bench,toilets,waste_basket
 # Carto draws a vending machine only for these, by what it sells.
 n/amenity=vending_machine
 # Barriers a path crosses, drawn as icons.

@@ -8,6 +8,7 @@
 //
 
 import CoreGraphics
+import Foundation
 @testable import OpenHikes
 import Synchronization
 import Testing
@@ -84,6 +85,83 @@ struct VectorTileTrailIconTests {
         #expect(assets == ["carto-amenity-waste_basket", "carto-amenity-bench", "carto-barrier-gate"])
     }
 
+    /// At zoom 17 two grid steps in the source tile make one pixel. The
+    /// bench clears the cross itself by 25 pixels but sits under its name.
+    @Test("a new bench leaves a wayside cross and its name as they were")
+    func keepsCrossName() throws {
+        let target = VectorTileAddress(z: 17, x: 70_430, y: 45_254)
+        let cross = VectorTileFixture.Feature(
+            type: .point,
+            properties: ["kind": .string("wayside_cross"), "name": .string("Kreuz")],
+            geometry: VectorTileFixture.points([(2560, 2560)])
+        )
+        let bench = VectorTileFixture.Feature(
+            type: .point, properties: ["kind": .string("bench")], geometry: VectorTileFixture.points([(2560, 2610)])
+        )
+        let alone = try draw([cross], at: target)
+        let together = try draw([cross, bench], at: target)
+        #expect(VectorTileFixture.image(alone, has: "#333333"))
+        let before = try #require(alone.dataProvider?.data as Data?)
+        let after = try #require(together.dataProvider?.data as Data?)
+        #expect(before == after)
+    }
+
+    /// Vienna node 4226900393 is for customers. The basemap keeps neither
+    /// that tag nor any other access value. An older extras tile has no
+    /// second point with which to tell.
+    @Test("a toilet comes forward only with positive access and its unclassified copy stays out")
+    func toiletAccess() throws {
+        let vienna = VectorTileAddress(z: 15, x: 17_876, y: 11_361)
+        let path = VectorTileAddress(z: 17, x: 71_505, y: 45_444)
+        let closer = VectorTileAddress(z: 18, x: 143_010, y: 90_888)
+        let point = VectorTileFixture.Feature(
+            type: .point,
+            properties: ["kind": .string("toilets"), "min_zoom": .double(17)],
+            geometry: VectorTileFixture.points([(1525, 306)]),
+            id: 17_596_412_944_809
+        )
+        let basemap = try VectorTileFixture.decoded([.init(name: "pois", features: [point])])
+        func visible(_ access: String?, at target: VectorTileAddress) throws -> Bool {
+            var tile = basemap
+            if let access {
+                var extra = point
+                extra.id = 42_269_003_931
+                extra.properties = ["kind": .string("toilets"), "access": .string(access)]
+                tile = tile.merging(try VectorTileFixture.decoded([.init(name: "pois", features: [extra])]))
+            }
+            return !VectorTilePoints.candidates(
+                in: tile,
+                source: vienna,
+                target: target,
+                language: "en",
+                height: VectorTileFixture.height,
+                style: style
+            ).isEmpty
+        }
+        #expect(try !visible(nil, at: path))
+        #expect(try !visible("customers", at: path))
+        #expect(try !visible("unknown", at: path))
+        #expect(try visible("yes", at: path))
+        #expect(try visible("permissive", at: path))
+        #expect(try visible("public", at: path))
+        #expect(try visible(nil, at: closer))
+        #expect(try !visible("customers", at: closer))
+    }
+
+    @Test("the extras keep access on the amenities that can appear early")
+    func accessInTheArchive() throws {
+        let scripts = StringCatalogTests.sourceRoot.appending(path: "Scripts/lib")
+        let filter = try String(contentsOf: scripts.appending(path: "vector-extras.filter"), encoding: .utf8)
+        let schema = try String(contentsOf: scripts.appending(path: "vector-extras.yml"), encoding: .utf8)
+        let amenities = schema.components(separatedBy: "include_when: &trail_amenity\n").last?
+            .components(separatedBy: "\n  - source:")[0] ?? ""
+        let kinds = ["bench", "toilets", "waste_basket"]
+        #expect(filter.contains("nwr/amenity=" + kinds.joined(separator: ",")))
+        #expect(amenities.contains("amenity: [" + kinds.joined(separator: ", ") + "]"))
+        #expect(amenities.contains("tag_value: access"))
+        #expect(VectorTilePoints.supersedingKinds.isSuperset(of: kinds))
+    }
+
     @Test("only the icon comes forward, and only where the other marks have left room", arguments: [
         ("bench", nil, 17),
         ("toilets", nil, 17),
@@ -94,8 +172,9 @@ struct VectorTileTrailIconTests {
         ("waste_basket", nil, 18),
     ] as [(String, String?, Int)])
     func earlierIcons(kind: String, detail: String?, start: Int) throws {
-        #expect(style.look(kind: kind, detail: detail, named: true, z: start - 1) == nil)
-        let early = style.look(kind: kind, detail: detail, named: true, z: start)
+        let access = kind == "toilets" ? "yes" : nil
+        #expect(style.look(kind: kind, detail: detail, named: true, z: start - 1, access: access) == nil)
+        let early = style.look(kind: kind, detail: detail, named: true, z: start, access: access)
         let regular = style.look(kind: kind, detail: detail, named: true, z: 19)
         let look = try #require(early)
         let close = try #require(regular)

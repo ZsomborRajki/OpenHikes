@@ -9,7 +9,7 @@
 //  `VectorTilePoints.json`, with the icons they name in `CartoIcons.xcassets`.
 //  Carto's style and icons are CC0. Re-run the script to move to another
 //  Carto release. OpenHikes shows a few of those icons earlier on a walk
-//  (``trailIconZooms``), without changing the table.
+//  (``trailIcons``), without changing the table.
 //
 //  The archive names a point by its tag's value alone (`parking`, not
 //  `amenity=parking`), and the table is keyed the same way. A kind can come
@@ -73,6 +73,9 @@ nonisolated struct VectorTilePointStyle: Sendable {
         /// then take the trail icons in the order they came into view.
         /// Keep that order up close too, so a bin cannot replace its bench.
         var trailIconZoom: Int?
+        /// A borrowed icon has to leave even the last layer's names alone.
+        /// At its normal zoom the same point keeps its place in Carto's layer.
+        var isEarlyIcon = false
 
         var isStation: Bool { stationOrder != nil }
     }
@@ -108,6 +111,19 @@ nonisolated struct VectorTilePointStyle: Sendable {
         let opacity: CGFloat
     }
 
+    /// Where an explicit grant is needed, an absent tag says nothing.
+    /// The basemap drops even `access=customers` from toilets. Newer extras
+    /// keep the tag on the same element (``VectorTilePoints``).
+    struct TrailIcon: Sendable {
+        let zoom: Int
+        /// Empty when Carto's usual access check is enough.
+        var allowedAccess: Set<String> = []
+
+        func admits(_ access: String?) -> Bool {
+            allowedAccess.isEmpty || access.map(allowedAccess.contains) == true
+        }
+    }
+
     /// At zoom 17 a tile in Passau covers about 200 meters. The basemap
     /// already offers benches there, beside drinking water and picnic
     /// tables, but Carto waits until a tile covers only 50 meters. Show
@@ -116,14 +132,14 @@ nonisolated struct VectorTilePointStyle: Sendable {
     ///
     /// Keyed by the table's kind and, for information points, its detail.
     /// Resolved once when the table loads, also read by ``VectorTileDrawing``.
-    static let trailIconZooms = [
-        "bench": VectorTileStyle.z17,
-        "toilets": VectorTileStyle.z17,
-        "information=guidepost": VectorTileStyle.z17,
-        "information=map": VectorTileStyle.z17,
-        "information=tactile_map": VectorTileStyle.z17,
-        "information=board": VectorTileStyle.z18,
-        "waste_basket": VectorTileStyle.z18,
+    static let trailIcons = [
+        "bench": TrailIcon(zoom: VectorTileStyle.z17),
+        "toilets": TrailIcon(zoom: VectorTileStyle.z17, allowedAccess: ["yes", "permissive", "public"]),
+        "information=guidepost": TrailIcon(zoom: VectorTileStyle.z17),
+        "information=map": TrailIcon(zoom: VectorTileStyle.z17),
+        "information=tactile_map": TrailIcon(zoom: VectorTileStyle.z17),
+        "information=board": TrailIcon(zoom: VectorTileStyle.z18),
+        "waste_basket": TrailIcon(zoom: VectorTileStyle.z18),
     ]
 
     /// How a point of `kind` is drawn at zoom `z`, or `nil` where it is hidden.
@@ -156,7 +172,7 @@ nonisolated struct VectorTilePointStyle: Sendable {
         guard let band = bands.first(where: { $0.zooms.contains(z) }) else {
             // Before Carto's first band, borrow only its icon and only
             // in spare room. Keep every restriction and every later gap.
-            guard !restricted, let start = entry.trailIconZoom, z >= start,
+            guard !restricted, let trail = entry.trailIcon, z >= trail.zoom, trail.admits(access),
                   let first = bands.first, z < first.zooms.lowerBound, !first.icons.isEmpty
             else { return nil }
             return Look(
@@ -165,7 +181,8 @@ nonisolated struct VectorTilePointStyle: Sendable {
                 showsElevation: false,
                 icons: first.icons,
                 text: nil,
-                trailIconZoom: start
+                trailIconZoom: trail.zoom,
+                isEarlyIcon: true
             )
         }
         return Look(
@@ -174,7 +191,7 @@ nonisolated struct VectorTilePointStyle: Sendable {
             showsElevation: entry.showsElevation,
             icons: band.icons,
             text: band.text,
-            trailIconZoom: entry.lowPriority ? entry.trailIconZoom : nil
+            trailIconZoom: entry.lowPriority ? entry.trailIcon?.zoom : nil
         )
     }
 
@@ -198,7 +215,7 @@ nonisolated struct VectorTilePointStyle: Sendable {
 
     private struct Entry: Sendable {
         let detail: String?
-        let trailIconZoom: Int?
+        let trailIcon: TrailIcon?
         let naming: Naming
         let lowPriority: Bool
         let stationOrder: Int?
@@ -305,7 +322,7 @@ nonisolated extension VectorTilePointStyle {
             entries.map { entry in
                 Entry(
                     detail: entry.detail,
-                    trailIconZoom: Self.trailIconZooms[entry.detail.map { "\(entry.kind)=\($0)" } ?? entry.kind],
+                    trailIcon: Self.trailIcons[entry.detail.map { "\(entry.kind)=\($0)" } ?? entry.kind],
                     naming: entry.naming,
                     lowPriority: entry.lowPriority,
                     stationOrder: entry.stationOrder,
