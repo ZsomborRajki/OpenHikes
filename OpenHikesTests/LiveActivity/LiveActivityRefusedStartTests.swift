@@ -117,6 +117,54 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject == nil)
     }
 
+    /// The end a refused recording gets: the recorder finds no panel of its
+    /// own to end, and sweeps for an unowned one instead.
+    @Test("a refused recording is forgotten by the sweep for an unowned panel")
+    func foregroundSkipsASweptRecording() async {
+        let harness = await refusedFirstStart()
+
+        harness.controller.endUnowned(.recording)
+        harness.postDidBecomeActive()
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [recording])
+        #expect(harness.controller.activeSubject == nil)
+    }
+
+    @Test("a sweep for a recording's panel keeps a refused follow")
+    func sweepForARecordingKeepsARefusedFollow() async {
+        let following = HikeActivityAttributes.Subject.following(hikeID: LiveActivityHarness.hikeID)
+        let harness = LiveActivityHarness.harness()
+        harness.presenter.refusesStarts = 1
+        harness.controller.update(LiveActivityHarness.followingRequest())
+        await harness.controller.settle()
+
+        harness.controller.endUnowned(.recording)
+        harness.postDidBecomeActive()
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects == [following, following])
+        #expect(harness.controller.activeSubject == following)
+    }
+
+    @Test("the end of a follow forgets that trail's refusal and no other walk's")
+    func forgettingAFollowIsTargeted() async {
+        let refusedRecording = await refusedFirstStart()
+        refusedRecording.controller.forgetRefusedFollow(hikeID: nil)
+        refusedRecording.postDidBecomeActive()
+        await refusedRecording.controller.settle()
+        #expect(refusedRecording.controller.activeSubject == recording)
+
+        let refusedFollow = LiveActivityHarness.harness()
+        refusedFollow.presenter.refusesStarts = 1
+        refusedFollow.controller.update(LiveActivityHarness.followingRequest())
+        await refusedFollow.controller.settle()
+        refusedFollow.controller.forgetRefusedFollow(hikeID: UUID())
+        refusedFollow.postDidBecomeActive()
+        await refusedFollow.controller.settle()
+        #expect(refusedFollow.controller.activeSubject == .following(hikeID: LiveActivityHarness.hikeID))
+    }
+
     @Test("coming to the front does not offer a refused panel that would have gone stale")
     func foregroundSkipsAStaleRefusal() async {
         let harness = await refusedFirstStart()
