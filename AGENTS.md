@@ -410,10 +410,9 @@ is promoted, and stamps the version at build time: the tags, not
     `Hikes/Maker/`), never into `Models/`, `Views/` or `Services/`.
   - A folder's root holds what all of its subfolders use.
   - Tests mirror the same folders.
-- **`OpenHikesData` is what a hike *is*.** This package holds the six
-  `@Model` types (`Hike`, `HikeWalk`, `TrailPoint`, `HikeLocalState`,
-  `TrailDraftRecord`, `DeletedWatchWalk`), `OpenHikesSchema`, `RouteProfile`,
-  their stored value types and the framework-free logic over them.
+- **`OpenHikesData` is what a hike *is*.** This package holds the
+  `@Model` types, `OpenHikesSchema`, which lists them, `RouteProfile`, their
+  stored value types and the framework-free logic over them.
   - It defaults to `MainActor`, like the app. An app extension on one of its
     types takes the app's isolation, so a pure static there needs
     `nonisolated`.
@@ -774,13 +773,14 @@ is promoted, and stamps the version at build time: the tags, not
 ### Persistence and sync
 
 - **Two stores, one container.**
-  - `Hike`, `HikeWalk` and `TrailPoint` mirror to the hiker's private CloudKit
-    database.
-  - `HikeLocalState`, `TrailDraftRecord` and `DeletedWatchWalk` live in an
-    unmirrored configuration. They hold everything about *this* device: tile
-    claims, offline downloads, the walk in progress, recording ownership, a
-    drawing in progress, an unfinished community upload and the watch walks
-    whose hikes were deleted here.
+  - The types in `OpenHikesSchema.hikeModels` mirror to the hiker's private
+    CloudKit database.
+  - Those in `OpenHikesSchema.localStateModels` live in an unmirrored
+    configuration. They hold everything about *this* device: tile claims,
+    offline downloads, the walk in progress, recording ownership, a drawing in
+    progress, an unfinished community upload, the watch walks whose hikes were
+    deleted here, the links still to stop for hikes deleted here, and when
+    each link was first seen here.
   - The split matters. The tile sweep deletes what no hike claims, so mirrored
     claims would strip another device of its tiles.
 - **Build containers only through `ModelContainer.openHikes(…)`.**
