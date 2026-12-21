@@ -1038,11 +1038,12 @@ is promoted, and stamps the version at build time: the tags, not
   tile, under the raster style's id and keys, so saved coverage keeps
   answering.
 - **A drawn tile's key names neither its archives, its language nor its
-  colors.** `VectorTileArchives` keeps all three, and since when, and every
+  style.** `VectorTileArchives` keeps all three, and since when, and every
   drawing, the server's and a country's, takes its language from there, so
-  a copy drawn before any changed is drawn again. The colors are worked out
-  from the palettes and the relief's light (`VectorTileDrawing`), so a
-  change to either needs nothing more.
+  a copy drawn before any changed is drawn again. `VectorTileDrawing` reads
+  the palettes, the relief's light and the zooms at which OpenHikes shows
+  trail icons early (`VectorTilePointStyle.trailIconZooms`), so a change to
+  any of them needs nothing more.
 - **The look is OpenStreetMap Carto's**, and each rule is argued in the file
   that draws it, under `OpenHikes/Tiles/Vector/`. Points, icons and patterns
   are read out of Carto's style, never written by hand

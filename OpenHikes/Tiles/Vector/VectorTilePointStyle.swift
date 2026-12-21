@@ -8,7 +8,8 @@
 //  read out of its rules by `Scripts/carto-points.sh` into
 //  `VectorTilePoints.json`, with the icons they name in `CartoIcons.xcassets`.
 //  Carto's style and icons are CC0. Re-run the script to move to another
-//  Carto release; nothing here is written by hand.
+//  Carto release. OpenHikes shows a few of those icons earlier on a walk
+//  (``trailIconZooms``), without changing the table.
 //
 //  The archive names a point by its tag's value alone (`parking`, not
 //  `amenity=parking`), and the table is keyed the same way. A kind can come
@@ -68,6 +69,11 @@ nonisolated struct VectorTilePointStyle: Sendable {
         let icons: [Icon]
         let text: Text?
 
+        /// Within the last layer, leave room for gates and stiles first,
+        /// then take the trail icons in the order they came into view.
+        /// Keep that order up close too, so a bin cannot replace its bench.
+        var trailIconZoom: Int?
+
         var isStation: Bool { stationOrder != nil }
     }
 
@@ -102,8 +108,25 @@ nonisolated struct VectorTilePointStyle: Sendable {
         let opacity: CGFloat
     }
 
-    /// How a point of `kind` is drawn at zoom `z`, or `nil` where Carto draws
-    /// nothing of it there.
+    /// At zoom 17 a tile in Passau covers about 200 meters. The basemap
+    /// already offers benches there, beside drinking water and picnic
+    /// tables, but Carto waits until a tile covers only 50 meters. Show
+    /// places to rest and signs while the next junction is still in view.
+    /// Bins and boards often stand beside them and can wait another zoom.
+    ///
+    /// Keyed by the table's kind and, for information points, its detail.
+    /// Resolved once when the table loads, also read by ``VectorTileDrawing``.
+    static let trailIconZooms = [
+        "bench": VectorTileStyle.z17,
+        "toilets": VectorTileStyle.z17,
+        "information=guidepost": VectorTileStyle.z17,
+        "information=map": VectorTileStyle.z17,
+        "information=tactile_map": VectorTileStyle.z17,
+        "information=board": VectorTileStyle.z18,
+        "waste_basket": VectorTileStyle.z18,
+    ]
+
+    /// How a point of `kind` is drawn at zoom `z`, or `nil` where it is hidden.
     /// - Parameters:
     ///   - detail: the archive's `kind_detail`: a religion, a sport, a car
     ///     park's `parking` or a protected area's class.
@@ -130,13 +153,28 @@ nonisolated struct VectorTilePointStyle: Sendable {
             let areas = restricted ? entry.restrictedAreas : entry.areas
             if let range = areas.last(where: { $0.above < pixels }) { bands = range.bands }
         }
-        guard let band = bands.first(where: { $0.zooms.contains(z) }) else { return nil }
+        guard let band = bands.first(where: { $0.zooms.contains(z) }) else {
+            // Before Carto's first band, borrow only its icon and only
+            // in spare room. Keep every restriction and every later gap.
+            guard !restricted, let start = entry.trailIconZoom, z >= start,
+                  let first = bands.first, z < first.zooms.lowerBound, !first.icons.isEmpty
+            else { return nil }
+            return Look(
+                lowPriority: true,
+                stationOrder: nil,
+                showsElevation: false,
+                icons: first.icons,
+                text: nil,
+                trailIconZoom: start
+            )
+        }
         return Look(
             lowPriority: entry.lowPriority,
             stationOrder: entry.stationOrder,
             showsElevation: entry.showsElevation,
             icons: band.icons,
-            text: band.text
+            text: band.text,
+            trailIconZoom: entry.lowPriority ? entry.trailIconZoom : nil
         )
     }
 
@@ -160,6 +198,7 @@ nonisolated struct VectorTilePointStyle: Sendable {
 
     private struct Entry: Sendable {
         let detail: String?
+        let trailIconZoom: Int?
         let naming: Naming
         let lowPriority: Bool
         let stationOrder: Int?
@@ -266,6 +305,7 @@ nonisolated extension VectorTilePointStyle {
             entries.map { entry in
                 Entry(
                     detail: entry.detail,
+                    trailIconZoom: Self.trailIconZooms[entry.detail.map { "\(entry.kind)=\($0)" } ?? entry.kind],
                     naming: entry.naming,
                     lowPriority: entry.lowPriority,
                     stationOrder: entry.stationOrder,
