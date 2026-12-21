@@ -28,6 +28,7 @@ nonisolated enum WalkShareFixture {
     static func figures(title: String = "Ridge Loop") -> WalkShareFigures {
         WalkShareFigures(
             title: title,
+            coveredMeters: 5000,
             walkedMeters: 5000,
             activeSeconds: 3600,
             ascentMeters: 420,

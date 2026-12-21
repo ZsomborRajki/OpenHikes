@@ -4,8 +4,8 @@
 //
 //  What a walk's share card prints. Every figure is the walk's own — the
 //  covered distance, the covered stretches' climb the way they were walked,
-//  that distance over the active clock — and a figure with nothing true to
-//  say is left off rather than printed as a dash on somebody else's screen.
+//  the length walked over the active clock — and a figure with nothing true
+//  to say is left off rather than printed as a dash on somebody else's screen.
 //
 
 import Foundation
@@ -20,6 +20,7 @@ struct WalkShareFiguresTests {
     private static let metric = Locale(identifier: "de_DE")
 
     private func figures(
+        coveredMeters: Double = 5000,
         walkedMeters: Double = 5000,
         activeSeconds: Double = 3600,
         ascentMeters: Double? = 420,
@@ -27,6 +28,7 @@ struct WalkShareFiguresTests {
     ) -> WalkShareFigures {
         WalkShareFigures(
             title: "Ridge Loop",
+            coveredMeters: coveredMeters,
             walkedMeters: walkedMeters,
             activeSeconds: activeSeconds,
             ascentMeters: ascentMeters,
@@ -36,12 +38,14 @@ struct WalkShareFiguresTests {
         )
     }
 
-    @Test("the speed is the covered distance over the active clock")
-    func speedIsCoveredOverActive() throws {
-        let speed = try #require(figures(walkedMeters: 5000, activeSeconds: 3600).averageMetersPerSecond)
+    @Test("the speed is the length walked over the active clock")
+    func speedIsWalkedOverActive() throws {
+        let card = figures(coveredMeters: 2500, walkedMeters: 5000, activeSeconds: 3600)
+        let speed = try #require(card.averageMetersPerSecond)
 
         #expect(speed.isApproximatelyEqual(to: 5000.0 / 3600, absoluteTolerance: 1e-9))
-        #expect(figures().value(of: .speed, locale: Self.metric) == "5,0 km/h")
+        #expect(card.value(of: .speed, locale: Self.metric) == "5,0 km/h")
+        #expect(card.value(of: .distance, locale: Self.metric) == "2,5 km")
     }
 
     @Test("a walk with no distance or no clock has no speed to print")
@@ -60,7 +64,7 @@ struct WalkShareFiguresTests {
 
     @Test("distance and completion are formatted the way the app writes them")
     func distanceAndCompletion() {
-        let card = figures(walkedMeters: 2345, completion: 0.62)
+        let card = figures(coveredMeters: 2345, completion: 0.62)
 
         #expect(card.value(of: .distance, locale: Self.metric) == "2,3 km")
         #expect(card.value(of: .completion, locale: Locale(identifier: "en_US")) == "62%")
@@ -203,15 +207,18 @@ struct WalkShareFiguresTests {
     }
 
     /// The union covers the stretch once, and the hiker climbed it and came
-    /// back down it: the card counts the climb each way, and the distance and
-    /// completion stay the ground covered.
+    /// back down it: the card counts the climb and the speed each way, and the
+    /// distance and completion stay the ground covered.
     @Test("there and back over part of the trail climbs it and descends it")
-    func thereAndBackClimbsBothWays() {
+    func thereAndBackClimbsBothWays() throws {
         let card = card(walking: Array(0...25) + Array((0...24).reversed()))
 
         expectClimb(card, ascent: 50, descent: 50)
         #expect(card.completion.isApproximatelyEqual(to: 0.5, absoluteTolerance: 1e-9))
-        #expect(card.walkedMeters.isApproximatelyEqual(to: Self.hill.distances[25], absoluteTolerance: 1e-9))
+        #expect(card.coveredMeters.isApproximatelyEqual(to: Self.hill.distances[25], absoluteTolerance: 1e-9))
+        let speed = try #require(card.averageMetersPerSecond)
+        let walked = 2 * Self.hill.distances[25]
+        #expect(speed.isApproximatelyEqual(to: walked / card.activeSeconds, absoluteTolerance: 1e-9))
     }
 
     /// Two matchers feed a walk and neither is smoothed, so a walk straight up
