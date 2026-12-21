@@ -23,6 +23,7 @@ import ImageIO
 @testable import OpenHikes
 import RealModule
 import Testing
+import UniformTypeIdentifiers
 
 #if canImport(UIKit)
 import UIKit
@@ -96,6 +97,35 @@ struct PhotoMetadataStampTests {
         #expect(gps[kCGImagePropertyGPSLatitudeRef] as? String == "N")
         #expect(Self.isClose(gps[kCGImagePropertyGPSLongitude], to: Self.longitude))
         #expect(gps[kCGImagePropertyGPSLongitudeRef] as? String == "E")
+        #expect(gps[kCGImagePropertyGPSDateStamp] as? String == "2025:06:15")
+        #expect(gps[kCGImagePropertyGPSTimeStamp] as? String == "15:06:40")
+    }
+
+    /// Read from the EXIF block itself, because ImageIO's own properties can
+    /// be answered from XMP, which other software need not read.
+    @Test("the GPS clock is the UTC moment in the file's own EXIF", arguments: [UTType.jpeg, .png, .tiff])
+    func stampWritesTheGPSClock(type: UTType) async throws {
+        let original = try Self.sampleImage(type: type)
+        let stamped = try #require(
+            await offMain {
+                PhotoMetadataStamp.stamped(
+                    original,
+                    capturedAt: Self.capturedAt,
+                    coordinate: CLLocationCoordinate2D(
+                        latitude: Self.latitude,
+                        longitude: Self.longitude
+                    )
+                )
+            }
+        )
+
+        // EXIF ends the date with a NUL, which tells it from the start of
+        // `DateTimeOriginal`, and keeps the time as three rationals.
+        #expect(stamped.contains(Data("2025:06:15\0".utf8)))
+        let time: [UInt32] = [15, 1, 6, 1, 40, 1]
+        let bigEndian = Data(time.flatMap { withUnsafeBytes(of: $0.bigEndian, Array.init) })
+        let littleEndian = Data(time.flatMap { withUnsafeBytes(of: $0.littleEndian, Array.init) })
+        #expect(stamped.contains(bigEndian) || stamped.contains(littleEndian))
     }
 
     /// EXIF stores magnitudes and a hemisphere beside them, so a southern or
@@ -237,6 +267,18 @@ struct PhotoMetadataStampTests {
         #else
         return Data()
         #endif
+    }
+
+    /// The sample's pixels in another container, with no metadata.
+    nonisolated private static func sampleImage(type: UTType) throws -> Data {
+        let source = try #require(CGImageSourceCreateWithData(sampleJPEG() as CFData, nil))
+        let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        // swiftlint:disable:next legacy_objc_type
+        let output = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(output, type.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        try #require(CGImageDestinationFinalize(destination))
+        return output as Data
     }
 
     /// `false` for an absent value as well as a wrong one, so a GPS block

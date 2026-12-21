@@ -196,11 +196,12 @@ nonisolated enum PhotoMetadataStamp {
 
     /// The source's own metadata with the app's two facts written into it.
     ///
-    /// Every value goes through `CGImageMetadataSetValueMatchingImageProperty`,
-    /// which takes the familiar `kCGImageProperty…` constants and puts them in
-    /// the XMP namespace ImageIO reconciles back into EXIF and GPS on read.
-    /// Setting the XMP paths by hand would mean hard-coding that mapping here
-    /// and getting to maintain it.
+    /// Every value but the GPS clock goes through
+    /// `CGImageMetadataSetValueMatchingImageProperty`, which takes the
+    /// familiar `kCGImageProperty…` constants and puts them in the XMP
+    /// namespace ImageIO reconciles back into EXIF and GPS on read. Setting
+    /// the XMP paths by hand would mean hard-coding that mapping here and
+    /// getting to maintain it.
     private static func metadata(
         mergedInto source: CGImageSource,
         capturedAt: Date,
@@ -210,7 +211,7 @@ nonisolated enum PhotoMetadataStamp {
 
         // EXIF timestamps are local wall-clock with no zone, which is what
         // every camera writes and what every reader expects.
-        let local = timestamp(of: capturedAt, in: .current)
+        let local = timestamp(of: capturedAt)
         set(kCGImagePropertyExifDateTimeOriginal, to: local, in: metadata)
         set(kCGImagePropertyExifDateTimeDigitized, to: local, in: metadata)
 
@@ -244,23 +245,16 @@ nonisolated enum PhotoMetadataStamp {
             in: metadata
         )
         // The GPS block's own clock is UTC by specification, unlike the EXIF
-        // one directly above it.
-        let utc = timestamp(
-            of: capturedAt,
-            in: TimeZone(secondsFromGMT: 0) ?? .current
-        )
-        set(
-            kCGImagePropertyGPSDictionary,
-            kCGImagePropertyGPSDateStamp,
-            utc.date as CFString,
-            in: metadata
-        )
-        set(
-            kCGImagePropertyGPSDictionary,
-            kCGImagePropertyGPSTimeStamp,
-            utc.time as CFString,
-            in: metadata
-        )
+        // one above. One tag holds its date and time together: set apart
+        // through the image-property constants, the second replaces the first.
+        if !CGImageMetadataSetValueWithPath(
+            metadata,
+            nil,
+            "\(kCGImageMetadataPrefixExif):GPSTimeStamp" as CFString,
+            capturedAt.formatted(.iso8601) as CFString
+        ) {
+            logger.error("Could not set the GPS time on an image.")
+        }
         return metadata
     }
 
@@ -346,7 +340,8 @@ nonisolated enum PhotoMetadataStamp {
         )
     }
 
-    /// `yyyy:MM:dd` and `HH:mm:ss`, the two halves EXIF keeps a timestamp in.
+    /// `yyyy:MM:dd` and `HH:mm:ss` in the device's time zone, the two halves
+    /// of an EXIF timestamp.
     ///
     /// A comment here used to say this was built from components because
     /// `DateFormatter` is not `Sendable` and so could not be a `static let`.
@@ -360,10 +355,8 @@ nonisolated enum PhotoMetadataStamp {
     /// localized rendering would write Arabic-Indic digits into
     /// `DateTimeOriginal` on an Arabic device, which no reader of EXIF
     /// expects.
-    private static func timestamp(
-        of date: Date,
-        in timeZone: TimeZone
-    ) -> (date: String, time: String) {
+    private static func timestamp(of date: Date) -> (date: String, time: String) {
+        let timeZone = TimeZone.current
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         func rendered(_ format: Date.FormatString) -> String {
