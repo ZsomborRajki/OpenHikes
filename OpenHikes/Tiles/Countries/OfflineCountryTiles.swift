@@ -71,6 +71,8 @@ nonisolated final class OfflineCountryArchives: Sendable {
     }
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "OfflineCountries")
+    /// The newest build first, and one build's areas by code, so that which
+    /// of two areas answers for ground they share is the same at every launch.
     private let countries = Mutex<[Country]>([])
     /// When each country's build took the place of another one here, this
     /// launch. Later than its install by as long as opening it took, and a
@@ -81,6 +83,10 @@ nonisolated final class OfflineCountryArchives: Sendable {
 
     func replace(with countries: [Country]) {
         let now = Date()
+        let newestFirst = countries.sorted { first, second in
+            let builds = (first.record?.country.build ?? "", second.record?.country.build ?? "")
+            return builds.0 == builds.1 ? first.id < second.id : builds.0 > builds.1
+        }
         self.countries.withLock { held in
             let builds = Dictionary(
                 held.compactMap { country in country.record.map { (country.id, $0.country.build) } },
@@ -95,7 +101,7 @@ nonisolated final class OfflineCountryArchives: Sendable {
                     stamps[country.id] = now
                 }
             }
-            held = countries
+            held = newestFirst
         }
     }
 
@@ -224,15 +230,13 @@ nonisolated final class OfflineCountryArchives: Sendable {
     }
 
     /// The tiles of `set`'s squares named `names`, read out of each area's
-    /// file of them (`file`), the newer build's first.
+    /// file of them (`file`), the newest build's first.
     private func squares(
         named names: [String],
         of set: SquareArchive,
         in file: KeyPath<Country, PMTilesArchive?>
     ) -> [String: Data] {
-        let held = countries.withLock { $0 }
-            .filter { $0[keyPath: file] != nil }
-            .sorted { ($0.record?.country.build ?? "") > ($1.record?.country.build ?? "") }
+        let held = countries.withLock { $0 }.filter { $0[keyPath: file] != nil }
         guard !held.isEmpty else { return [:] }
         var found: [String: Data] = [:]
         for name in names {
@@ -265,26 +269,25 @@ nonisolated final class OfflineCountryArchives: Sendable {
         )
     }
 
-    /// The bytes the first area that holds `target` has for it, from the
-    /// tile at the deepest zoom both it and `deepest` reach, or `nil` where
-    /// no area holds it. Zoom 15 and closer come from the area's zoom-15
-    /// files where it has them, and from its zoom-14 tile around them where
-    /// it does not.
+    /// The bytes the downloaded areas have for `target`, from the tile at the
+    /// deepest zoom both the files and `deepest` reach, or `nil` where no
+    /// area holds it. Zoom 15 and closer come from the zoom-15 files of any
+    /// area that has the tile there, and from a zoom-14 tile around it only
+    /// where none does. Of two areas that hold it alike, the newer build's
+    /// answers, as for the day hikes.
     ///
-    /// The extras come from the same files, from `extrasFrom` down, so a
-    /// tile drawn offline is drawn from one build. A file that cannot be read
-    /// is passed over, as an area that does not hold the tile is.
+    /// The extras come from the same area's files, from `extrasFrom` down, so
+    /// a tile drawn offline is drawn from one build. A file that cannot be
+    /// read is passed over, as an area that does not hold the tile is.
     func tile(for target: VectorTileAddress, deepest: Int, extrasFrom extrasZoom: Int?) -> Found? {
-        let held = countries.withLock { $0 }
-        for country in held {
-            guard Self.box(of: target, meets: country.bounds) else { continue }
-            let layers = [(country.detail, country.detailExtras), (country.basemap, country.extras)]
-            for case let (basemap?, extras) in layers where target.z >= Int(basemap.header.minimumZoom) {
-                if let found = Self.tile(
-                    for: target, deepest: deepest, extrasFrom: extrasZoom, in: basemap, extras, of: country
-                ) {
-                    return found
-                }
+        let held = countries.withLock { $0 }.filter { Self.box(of: target, meets: $0.bounds) }
+        let layers: [(basemap: PMTilesArchive?, extras: PMTilesArchive?, country: Country)] =
+            held.map { ($0.detail, $0.detailExtras, $0) } + held.map { ($0.basemap, $0.extras, $0) }
+        for case let (basemap?, extras, country) in layers where target.z >= Int(basemap.header.minimumZoom) {
+            if let found = Self.tile(
+                for: target, deepest: deepest, extrasFrom: extrasZoom, in: basemap, extras, of: country
+            ) {
+                return found
             }
         }
         return nil
