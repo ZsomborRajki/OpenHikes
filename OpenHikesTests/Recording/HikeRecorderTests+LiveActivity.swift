@@ -20,6 +20,7 @@ import Foundation
 import OpenHikesShared
 import SwiftData
 import Testing
+import UIKit
 
 extension HikeRecorderTests {
     /// The two fixes the failure fixture below walks between. Named rather
@@ -28,7 +29,7 @@ extension HikeRecorderTests {
     private static let firstFixLatitude = 47.63
     private static let secondFixLatitude = 47.6302
 
-    private func liveActivityHarness() -> (
+    private func liveActivityHarness(lifecycleCenter: NotificationCenter = .default) -> (
         controller: HikeLiveActivityController,
         presenter: StubHikeActivityPresenter
     ) {
@@ -41,7 +42,8 @@ extension HikeRecorderTests {
             HikeLiveActivityController(
                 presenter: presenter,
                 defaults: defaults,
-                clock: clock.read
+                clock: clock.read,
+                lifecycleCenter: lifecycleCenter
             ),
             presenter
         )
@@ -121,6 +123,38 @@ extension HikeRecorderTests {
         #expect(
             harness.presenter.calls.last == .end(finalState: nil, dismissAfter: nil)
         )
+    }
+
+    /// A recording started and stopped on a locked phone: the system refuses
+    /// the panel, so there is none to end, and coming to the front must not
+    /// put one up for a walk that is over.
+    @Test("a refused recording that has ended is not offered again", arguments: [true, false])
+    func endedRefusedRecordingIsNotOffered(saving: Bool) async throws {
+        let center = NotificationCenter()
+        let harness = liveActivityHarness(lifecycleCenter: center)
+        harness.presenter.refusesStarts = .max
+        let recorder = makeRecorder(liveActivityController: harness.controller)
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        clock.advance(by: 10)
+        source.deliver(fix(latitude: 47.6302))
+        await harness.controller.settle()
+        #expect(harness.presenter.startedSubjects.count == 1)
+        #expect(harness.controller.activeSubject == nil, "precondition: the system refused it")
+
+        if saving {
+            _ = try await recorder.stop()
+        } else {
+            await recorder.discard()
+        }
+        await harness.controller.settle()
+        let startsAtTheEnd = harness.presenter.startedSubjects.count
+        harness.presenter.refusesStarts = 0
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        await harness.controller.settle()
+
+        #expect(harness.presenter.startedSubjects.count == startsAtTheEnd)
+        #expect(harness.controller.activeSubject == nil)
     }
 
     /// A recorder with its activity on screen, stopped straight into a

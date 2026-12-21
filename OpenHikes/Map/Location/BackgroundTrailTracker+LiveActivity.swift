@@ -72,8 +72,10 @@ extension BackgroundTrailTracker {
         finalState: HikeActivityAttributes.ContentState? = nil,
         dismissAfter: TimeInterval? = nil
     ) {
-        guard let liveActivityController,
-              let active = liveActivityController.activeSubject,
+        guard let liveActivityController else { return }
+        // Before the guard below: a refused follow has no active subject.
+        liveActivityController.forgetRefusedFollow(hikeID: hikeID)
+        guard let active = liveActivityController.activeSubject,
               !active.isRecording,
               hikeID == nil || active.hikeID == hikeID
         else { return }

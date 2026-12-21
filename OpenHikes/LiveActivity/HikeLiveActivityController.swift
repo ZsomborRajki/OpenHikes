@@ -434,7 +434,11 @@ final class HikeLiveActivityController {
     /// entitled to have it removed — and since ``reconcileWithPreferences()``
     /// runs precisely when `isEnabled` has gone false, that is now
     /// load-bearing rather than merely defensible.
+    ///
+    /// A refused start of `kind` is forgotten first: its walk is over, and
+    /// with no panel to its name this is the only end it gets.
     func endUnowned(_ kind: HikeActivityKind) {
+        if kind.matches(refusedStart?.request.attributes.subject) { refusedStart = nil }
         guard !kind.matches(current?.attributes.subject) else { return }
         enqueue { [presenter] in
             guard kind.matches(presenter.activeSubject) else { return }
@@ -668,8 +672,8 @@ final class HikeLiveActivityController {
     /// them, as it would any panel's.
     ///
     /// Not once the refused panel would itself have gone stale, nor for a
-    /// walk that has ended since (``end(subject:finalState:dismissAfter:)``
-    /// and ``endAll(dismissAfter:)`` forget the refusal), nor over a panel
+    /// walk that has ended since (every end forgets the refusal, and
+    /// ``forgetRefusedFollow(hikeID:)`` does for a follow), nor over a panel
     /// that has taken the screen since.
     private func offerRefusedStart() {
         guard let refused = refusedStart else { return }
@@ -757,5 +761,18 @@ final class HikeLiveActivityController {
     /// `async`, so "the update landed" is only answerable by draining.
     func settle() async {
         await pendingWork?.value
+    }
+}
+
+extension HikeLiveActivityController {
+    /// Forgets a followed trail the system refused a panel, once that follow
+    /// has ended: `hikeID`'s, or any trail's when it is `nil`. A refused
+    /// recording is left alone, because it is still going.
+    func forgetRefusedFollow(hikeID: UUID?) {
+        guard let subject = refusedStart?.request.attributes.subject,
+              !subject.isRecording,
+              hikeID == nil || subject.hikeID == hikeID
+        else { return }
+        refusedStart = nil
     }
 }
