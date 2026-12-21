@@ -2,7 +2,7 @@
 //  VectorTileDrawingTests.swift
 //  OpenHikesTests
 //
-//  The drawing changes with the colors and the trail icons' zooms, and
+//  The drawing changes with the colors and the trail icons' rules, and
 //  stays the same when only their order changes. `VectorTileArchivesTests`
 //  holds what a launch does with it.
 //
@@ -49,14 +49,22 @@ struct VectorTileDrawingTests {
         #expect(lit != drawing, "and a map with relief is not one without")
     }
 
-    @Test("showing a bench earlier redraws cached tiles even when the colors stay the same")
-    func trailIconZooms() {
+    @Test("a new zoom or access rule redraws cached tiles even when the colors stay the same")
+    func trailIconRules() {
         let maps = [Self.map("osm", .carto)]
-        let before = VectorTileDrawing.fingerprint(of: maps, trailIconZooms: [:])
-        let early = VectorTileDrawing.fingerprint(of: maps, trailIconZooms: ["bench": 17, "toilets": 17])
-        #expect(early != before)
-        #expect(early != VectorTileDrawing.fingerprint(of: maps, trailIconZooms: ["bench": 18, "toilets": 17]))
-        #expect(early == VectorTileDrawing.fingerprint(of: maps, trailIconZooms: ["toilets": 17, "bench": 17]))
+        let bench = VectorTilePointStyle.TrailIcon(zoom: 17)
+        let toilets = VectorTilePointStyle.TrailIcon(zoom: 17, allowedAccess: ["yes", "permissive"])
+        let rules = ["bench": bench, "toilets": toilets]
+        let drawing = VectorTileDrawing.fingerprint(of: maps, trailIcons: rules)
+        var reordered = ["toilets": toilets, "bench": bench]
+        reordered["toilets"]?.allowedAccess = ["permissive", "yes"]
+        #expect(drawing == VectorTileDrawing.fingerprint(of: maps, trailIcons: reordered))
+        var later = rules
+        later["bench"] = .init(zoom: 18)
+        #expect(drawing != VectorTileDrawing.fingerprint(of: maps, trailIcons: later))
+        var unrestricted = rules
+        unrestricted["toilets"]?.allowedAccess = []
+        #expect(drawing != VectorTileDrawing.fingerprint(of: maps, trailIcons: unrestricted))
     }
 
     @Test("this build's drawing is every vector map's, each in its own palette and light")
@@ -66,7 +74,7 @@ struct VectorTileDrawingTests {
         }
         #expect(maps.count == 4)
         #expect(VectorTileDrawing.current == VectorTileDrawing.fingerprint(of: maps))
-        #expect(VectorTileDrawing.current != VectorTileDrawing.fingerprint(of: maps, trailIconZooms: [:]))
+        #expect(VectorTileDrawing.current != VectorTileDrawing.fingerprint(of: maps, trailIcons: [:]))
         #expect(VectorTileDrawing.current != VectorTileDrawing.fingerprint(of: Array(maps.dropLast())))
     }
 }

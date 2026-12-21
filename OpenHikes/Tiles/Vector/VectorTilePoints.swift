@@ -9,7 +9,8 @@
 //  Room is claimed in the order Carto's layers claim it: the names of places
 //  first, then the stations, then the points' icons, then the names along
 //  roads and rivers, then the points' names, and last the low-priority icons
-//  and their names. Within each, the higher summit goes first, as Carto
+//  and their names. Icons shown early wait until after those names.
+//  Within each layer, the higher summit goes first, as Carto
 //  orders points by height, then the larger area, then the point the archive
 //  offers from a wider zoom; a station goes before a halt or a tram stop, and
 //  those before a subway entrance. An icon and its name are
@@ -96,11 +97,14 @@ nonisolated enum VectorTilePoints {
     /// extras' stands in its place: a mountain hut, which the basemap files
     /// by its `amenity` where it has one; Carto's stops, which the basemap
     /// keeps without their `station` tag; and the historic kinds the basemap
-    /// files as an attraction where they are tagged as one too.
+    /// files as an attraction where they are tagged as one too. The extras
+    /// also restore the access the basemap drops from trail amenities.
+    /// Otherwise an unmarked copy could still show beside a restricted one.
     static let supersedingKinds: Set<String> = [
         "alpine_hut", "wilderness_hut", "station", "halt", "tram_stop",
         "castle", "fort", "manor", "monument", "memorial", "archaeological_site", "city_gate", "wayside_cross",
         "wayside_shrine",
+        "bench", "toilets", "waste_basket",
     ]
 
     /// The basemap's kind for a named street or square mapped as an area,

@@ -8,8 +8,8 @@
 # `protected_areas`, `area_details`, `barriers`, `oneways`, `paths`,
 # `service_roads`, `construction`, `power`, `power_points`, `dams`,
 # `breakwaters`, `ridges`, `cliffs`, `cutlines`, `trees`, `intermittent`,
-# `culverts` and `building_names` are the layers of its own, and a car
-# park's `access` and an area's `area` the attributes. Most features wait
+# `culverts` and `building_names` are the layers of its own, and a point's
+# `access` and an area's `area` the attributes. Most features wait
 # for zoom 14 or 15: the
 # map draws deeper zooms from zoom 15, and Carto draws none of these wider.
 # The names of areas come in from the zoom Carto could first name each, by
@@ -533,6 +533,28 @@ layers:
 # feature here sets an `id`.
 - id: pois
   features:
+  # The basemap files a customers-only toilet without its access. Keep
+  # the tag where there is one, with the element id to replace the
+  # basemap's point even when it has no name. None of these icons has text.
+  - source: osm
+    geometry: point
+    min_zoom: 15
+    include_when: &trail_amenity
+      __all__:
+      - amenity: [bench, toilets, waste_basket]
+      - access: __any__
+    attributes: &trail_amenity_attributes
+    - key: kind
+      tag_value: amenity
+    - key: access
+      tag_value: access
+    - *name
+  - source: osm
+    geometry: polygon_point_on_surface
+    min_zoom: 15
+    include_when: *trail_amenity
+    attributes: *trail_amenity_attributes
+
   # A car park mapped as an area, at a point inside it, named or not: the
   # basemap keeps an area's point only when it is named, and never its size,
   # which Carto marks a car park by from zoom 14. Its access is kept because
@@ -1157,6 +1179,8 @@ layers:
       value: information
     - key: kind_detail
       tag_value: information
+    - key: access
+      tag_value: access
     - key: elevation
       tag_value: ele
       type: double

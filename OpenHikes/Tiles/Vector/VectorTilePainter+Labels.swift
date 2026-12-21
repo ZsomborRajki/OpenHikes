@@ -18,7 +18,8 @@ nonisolated extension VectorTilePainter {
     /// and paths and then their arrows, the points' names with the lakes'
     /// and the localities' (``PointNames``), the buildings' names, the house
     /// numbers, the names along water and ridges, and last the low-priority
-    /// icons and names — benches, bins, wayside crosses.
+    /// icons and names. Icons shown before their usual zoom take only
+    /// the space those names leave.
     /// - Parameter contours: the lines of equal height that may carry their
     ///   heights, on a map that draws them. A figure takes what room is
     ///   left when everything else has its own.
@@ -138,9 +139,14 @@ nonisolated extension VectorTilePainter {
         )
         let water = lineNames(lines, clearOf: room.taken)
         room = VectorTilePoints.Room(bounds: bounds, taken: water.taken)
-        let low = candidates.filter(\.look.lowPriority)
-        let lowIcons = VectorTilePoints.Icons(low, unit: unit, room: &room)
+        let low = candidates.filter { $0.look.lowPriority && !$0.look.isEarlyIcon }
+        var lowIcons = VectorTilePoints.Icons(low, unit: unit, room: &room)
         let lowNames = VectorTilePoints.Names(low, unit: unit, room: &room, fonts: &fonts)
+        // Even the last icon in the usual pass would take room before a
+        // wayside cross's name. Wait until the name itself has been placed.
+        for point in candidates where point.look.isEarlyIcon {
+            lowIcons.place(point, unit: unit, room: &room)
+        }
         lowIcons.draw(into: context, icons: points.icons, palette: palette)
         water.draw(into: context)
         numbers.draw(into: context)

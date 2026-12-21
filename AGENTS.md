@@ -1041,8 +1041,8 @@ is promoted, and stamps the version at build time: the tags, not
   style.** `VectorTileArchives` keeps all three, and since when, and every
   drawing, the server's and a country's, takes its language from there, so
   a copy drawn before any changed is drawn again. `VectorTileDrawing` reads
-  the palettes, the relief's light and the zooms at which OpenHikes shows
-  trail icons early (`VectorTilePointStyle.trailIconZooms`), so a change to
+  the palettes, the relief's light and the zoom and access rules for
+  early icons (`VectorTilePointStyle.trailIcons`), so a change to
   any of them needs nothing more.
 - **The look is OpenStreetMap Carto's**, and each rule is argued in the file
   that draws it, under `OpenHikes/Tiles/Vector/`. Points, icons and patterns
