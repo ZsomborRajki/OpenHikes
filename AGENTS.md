@@ -8,10 +8,10 @@ changing anything. [`README.md`](README.md) says what the app is,
 (releasing, CloudKit promotes, the tile server) and what is deployed, and
 open work lives in [issues](https://github.com/ZsomborRajki/OpenHikes/issues).
 
-Most source files open with a header that argues for their design. When a rule
-below names a type, a file or a test, that is where the longer reasoning lives.
-This file keeps what a change must not break and where to read on. How a
-feature behaves is in its source (see *Documentation*).
+This file keeps what a change must not break and where to read on. When a rule
+below names a type, a file or a test, read that before changing what the rule
+covers. How a feature behaves is in its source, and what earns a comment there
+is in *Documentation*.
 
 ## House rules
 
@@ -363,9 +363,10 @@ a change to recording, the map, the sheet or the render path; the PR template,
   - The project's own `custom_rules`: one `@Suite` per file; American
     spelling in names and in literals outside the test bundles (color,
     center, license, meter, gray); the typographic ’ in user-visible copy;
-    and `ForEach` over `x.indexed()`, never over `Array(x.enumerated())`.
-    Somebody else's vocabulary, such as an OSM tag or a wire key, carries
-    `swiftlint:disable:this`.
+    `ForEach` over `x.indexed()`, never over `Array(x.enumerated())`; and the
+    length of a file header (*Documentation*), whose limit is only ever
+    lowered. Somebody else's vocabulary, such as an OSM tag or a wire key,
+    carries `swiftlint:disable:this`.
 - **The Xcode build lints too**, through the SwiftLint build-tool plugin, but
   without `--strict`. Warnings never show there, but an *error* fails the
   prebuild step and with it every target, and some rules (`force_cast`,
@@ -1349,9 +1350,9 @@ Maps*. `OfflineCountries` is the one owner, on the main actor.
     already there.
   - **Copy is a simple explanation.** A footer, alert or empty state says what
     a control does, or what happened and what to do next, in a sentence or
-    two. The reasoning and the edge cases go in the code's comments, or on
-    the support page when a hiker needs them. `StringCatalogTests` holds
-    every English value under a length ceiling.
+    two. The reasoning and the edge cases stay out of it, and go on the
+    support page when a hiker needs them. `StringCatalogTests` holds every
+    English value under a length ceiling.
   - A count is a plural variation, never `if count == 1`. Figures are
     formatted per locale and never catalogued.
   - **One English word that a translation splits takes a second key**:
@@ -1495,8 +1496,8 @@ checkout's own build, as `run-ui-tests.sh` takes them
 
 ## Energy policies in force
 
-Each policy started as a measured finding and is now shipping behavior, argued
-in its source header. Do not weaken one without a measurement.
+Each policy started as a measured finding and is now shipping behavior. The
+type it names has the reason. Do not weaken one without a measurement.
 
 - **GPS accuracy follows conditions** (`Recording/RecordingEnergyPolicy.swift`).
   `desiredAccuracy` drops only for Low Power Mode or thermal `.serious` and
@@ -2229,11 +2230,25 @@ Each fact lives in one file:
 | `docs/` | Pages that forward every address the old GitHub Pages site published to the same page on openhikes.app, because earlier builds and listings link them; `docs/404.html` says how. The About page, the privacy policy, the terms and the support page are the OpenHikes Web repository's. It is not a documentation folder; new prose goes at the repository root. |
 
 - **Open work is a GitHub issue, never a checked-in list.**
-- **This file takes rules, not descriptions.** What a feature does, how it
-  was measured and why it is built that way go in the header of the type
-  that owns it, and a script's procedure in the script's header. A feature
-  earns a line here when a change somewhere else could break it, and the
-  line names the type to read.
+- **This file takes rules, not descriptions.** A feature earns a line here
+  when a change somewhere else could break it, and the line names the type to
+  read. What the feature does is in its code, a reason that code needs is a
+  comment there, by the next rule, and a script's procedure is in the
+  script's header.
+- **A comment says what the code cannot, once, and briefly.** It earns its
+  place when a later change could break something without it: a constraint
+  from a framework or a server, an order that matters, a value that was
+  measured, an obvious alternative that fails.
+  - A Swift file's header is at most 25 lines, and most files need two or
+    three. A doc comment is a sentence or two. A header that has to be
+    longer, as `CommunitySchema.swift`'s does, says so on its first line, in
+    a `swiftlint:disable:this file_header_length` with its reason.
+  - Say what is true now. How it came to be, what it replaced and the issue
+    it came from are in git.
+  - Don't restate the signature, list the callers, or repeat a reason another
+    file or this one already gives. Name the place that has it.
+  - Where this file names a type for a reason or a measurement, that type
+    keeps it, as briefly as the rest.
 - **Cite this file by section name.** Code comments cite sections such as
   *Schema and migration policy*, *Settled decisions*, *Deliberate test seams*
   and *The watch app*, so keep those names stable. Never cite a number or a

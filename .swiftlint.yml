@@ -475,6 +475,17 @@ custom_rules:
     message: "Declare one @Suite per file; move the second into a file of its own."
     severity: error
 
+  # A file header is at most 25 lines (*Documentation* in AGENTS.md). The
+  # limit here is the longest header left, and is only ever lowered, down to
+  # 25. The pattern's number is the limit plus one, and the message's is the
+  # limit. A match starts at the file's first line, so that is where a longer
+  # header carries its `swiftlint:disable:this`.
+  file_header_length:
+    name: "File Header Length"
+    regex: '\A(?://[^\n]*\n){145,}'
+    message: "Shorten the file header: 144 lines is the most the lint allows, and 25 is the rule (AGENTS.md)."
+    severity: error
+
   # The app writes one apostrophe, the typographic ’ (#848). A literal handed
   # to `Text(`, `String(localized:` or `LocalizedStringKey(` with a straight '
   # between two letters is a contraction or a possessive typed in a hurry, and

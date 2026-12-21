@@ -1,4 +1,4 @@
-//
+// swiftlint:disable:this file_header_length - the schema is the moderation gate, and this argues for each grant and index
 //  CommunitySchema.swift
 //  OpenHikes
 //
