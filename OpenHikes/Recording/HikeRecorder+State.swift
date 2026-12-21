@@ -122,7 +122,11 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         category: "RecordingLocation"
     )
 
-    private let manager = CLLocationManager()
+    private let manager: CLLocationManager
+    /// Where the Always half of a pause's watch is asked for. The app has one
+    /// significant-change registration, so `manager` never starts or stops it
+    /// itself: see ``SignificantLocationRegistration``.
+    private let movementWatch: any SignificantLocationMonitor
     /// The profile currently pushed at `CLLocationManager`. Held so a
     /// re-evaluation that reaches the same answer — which is most of them,
     /// since the conditions are checked on every accepted fix — costs nothing
@@ -136,6 +140,28 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     /// Drains that session's diagnostics for as long as it is held.
     private var sessionDiagnostics: Task<Void, Never>?
     #endif
+
+    /// - Parameter movementWatch: the pause's client of the launch's
+    ///   ``SignificantLocationRegistration``. `nil` is for a recorder with no
+    ///   other user of that registration beside it, as in a preview.
+    init(
+        manager: CLLocationManager = CLLocationManager(),
+        movementWatch: (any SignificantLocationMonitor)? = nil
+    ) {
+        self.manager = manager
+        self.movementWatch = movementWatch ?? manager
+    }
+
+    /// The launch's source. Its client answers from `manager`, so the
+    /// authorization a pause goes by is the one this source's delegate hears
+    /// change.
+    convenience init(registration: SignificantLocationRegistration) {
+        let ownManager = CLLocationManager()
+        self.init(
+            manager: ownManager,
+            movementWatch: registration.client(for: .pausedRecording, monitor: ownManager)
+        )
+    }
 
     var authorization: RecordingLocationAuthorization {
         switch manager.authorizationStatus {
@@ -242,7 +268,7 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     /// still being used.
     func startMovementWatch() {
         #if os(iOS)
-        guard manager.authorizationStatus == .authorizedAlways else {
+        guard movementWatch.isAlwaysAuthorized else {
             // Started rather than merely reconfigured, because this is also
             // the path a relaunch takes: a session recovered into a pause has
             // no feed running to re-point, and `apply` alone would leave a
@@ -255,7 +281,7 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         endBackgroundActivitySession()
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
-        manager.startMonitoringSignificantLocationChanges()
+        movementWatch.startSignificantLocationUpdates()
         #endif
     }
 
@@ -267,11 +293,10 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     /// metres for a watch no object in the new process is holding. A flag
     /// saying "this process started one" would be false in exactly that
     /// launch, which is the one that has to clear it. The cost of being wrong
-    /// the other way is one no-op call into the daemon.
+    /// the other way is nothing: the registration passes its first call on
+    /// whichever way it goes, and drops a wish that changes nothing.
     func stopMovementWatch() {
-        #if os(iOS)
-        manager.stopMonitoringSignificantLocationChanges()
-        #endif
+        movementWatch.stopSignificantLocationUpdates()
     }
 
     /// Reclaims the session a previous launch left outstanding, then ends it.
