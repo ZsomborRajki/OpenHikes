@@ -40,6 +40,9 @@
 //  the stretch, the ride a recording was paused through would be walked
 //  ground.
 //
+//  Except where a stretch that reaches an end of the line is taken out. That
+//  is a cut, and a cut at a pause takes the pause with it (``RouteTrim``).
+//
 //  ## The clock a step leaves
 //
 //  A stretch drawn along other ground was still walked, and for as long as
@@ -294,8 +297,6 @@ nonisolated public enum RouteSteps {
         /// On from where it ends: the line's own last point alone where the
         /// stretch reaches the end.
         var tail: [RouteCoordinate]
-        var reachesStart: Bool
-        var reachesEnd: Bool
     }
 
     private static func sides(of line: [RouteCoordinate], around range: ClosedRange<Double>) -> Sides? {
@@ -325,7 +326,7 @@ nonisolated public enum RouteSteps {
             tailBegin = stopped
         }
         if let headEnd, let tailBegin, headEnd >= tailBegin { return nil }
-        return Sides(head: head, tail: tail, reachesStart: lower <= 0, reachesEnd: upper >= total)
+        return Sides(head: head, tail: tail)
     }
 
     /// Where `point`, the point a cut `meters` along `line` ended or began
@@ -394,16 +395,18 @@ nonisolated public enum RouteSteps {
     }
 
     private static func paused(_ line: [RouteCoordinate], across range: ClosedRange<Double>) -> [RouteCoordinate] {
-        guard var sides = sides(of: line, around: range) else { return line }
         // A stretch that reaches an end leaves nothing either side of the
-        // pause to pause between: it is a cut.
-        if sides.reachesStart {
-            // Nothing arrives at a line's first point — see ``RouteTrim``.
-            sides.tail[0].boundary = nil
-            sides.tail[0].provenance = nil
-            return sides.tail
+        // pause to pause between: it is a cut, and takes a pause at its
+        // other edge with it.
+        let distances = RouteTrim.distances(along: line)
+        guard let total = distances.last else { return line }
+        if range.lowerBound <= 0 {
+            return RouteTrim.trimmed(line, distances: distances, keeping: min(range.upperBound, total)...total)
         }
-        if sides.reachesEnd { return sides.head }
+        if range.upperBound >= total {
+            return RouteTrim.trimmed(line, distances: distances, keeping: 0...range.lowerBound)
+        }
+        guard var sides = sides(of: line, around: range) else { return line }
         sides.tail[0].boundary = .paused
         sides.tail[0].provenance = nil
         return sides.head + sides.tail
@@ -463,7 +466,33 @@ nonisolated public enum RouteSteps {
         guard let first = line.first, let last = line.last, !isSameSpot(first, last) else { return line }
         var home = RouteCoordinate(latitude: first.latitude, longitude: first.longitude, elevation: first.elevation)
         home.provenance = .inferred
-        return line + between(path.points, after: last, before: home) + [home]
+        // A stored path runs between the line's two ends, as near as
+        // ``pathEndToleranceMeters``. One found while an end stood across a
+        // pause that a cut now takes off is still joined across that pause,
+        // or the ride would be walked ground.
+        var way = path.points
+        if let begins = way.first, isApart(begins, last) { arriveAcrossPause(at: &way[0]) }
+        if let ends = way.last, isApart(ends, first) { arriveAcrossPause(at: &home) }
+        return line + between(way, after: last, before: home) + [home]
+    }
+
+    /// How far from the line's own end a path found from it may begin or
+    /// end. It is found from where the handle stands, and the cut may take a
+    /// point ``RouteTrim/snapMeters`` away instead; the router leaves out an
+    /// end within 0.05 m of the trail, and ``RoutePath`` rounds by up to
+    /// 0.08 m. The rest is room: a gap this small joined straight adds no
+    /// ride, and a pause there would cut the walk in two.
+    private static let pathEndToleranceMeters = 1.0
+
+    /// Whether a path's end and the line's are too far apart for the path to
+    /// have been found from there.
+    private static func isApart(_ one: RouteCoordinate, _ other: RouteCoordinate) -> Bool {
+        RouteGeometry.distanceMeters(from: one.clCoordinate, to: other.clCoordinate) > pathEndToleranceMeters
+    }
+
+    private static func arriveAcrossPause(at point: inout RouteCoordinate) {
+        point.boundary = .paused
+        point.provenance = nil
     }
 
     private static func rotated(_ line: [RouteCoordinate], to meters: Double) -> [RouteCoordinate] {

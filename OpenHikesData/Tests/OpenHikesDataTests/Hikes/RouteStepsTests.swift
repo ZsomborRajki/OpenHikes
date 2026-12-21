@@ -217,7 +217,8 @@ struct RouteStepsTests {
         let home = try #require(Self.line.first)
 
         let straight = RouteSteps.applying(.closeLoop(.straight), to: Self.line)
-        let round = RouteSteps.applying(.closeLoop(Self.detour), to: Self.line)
+        let ends = RoutePath([Self.line[10].clCoordinate]).flat + Self.detour.flat + RoutePath([home.clCoordinate]).flat
+        let round = RouteSteps.applying(.closeLoop(RoutePath(flat: ends)), to: Self.line)
 
         #expect(straight.count == Self.line.count + 1)
         #expect(Array(straight.dropLast()) == Self.line)
@@ -227,6 +228,7 @@ struct RouteStepsTests {
         #expect(straight.last?.timestamp == nil)
         #expect(round.count == Self.line.count + 3)
         #expect(round.suffix(3).filter(\.isInferred).count == 3)
+        #expect(round.allSatisfy { !$0.isPauseBoundary })
         #expect(RouteSteps.applying(.closeLoop(.straight), to: Self.loop) == Self.loop)
     }
 

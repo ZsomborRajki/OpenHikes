@@ -131,6 +131,125 @@ extension RouteStepsTests {
         #expect(Array(redrawn.prefix(2)) == Array(driven.prefix(2)), "the drive is still a pause")
     }
 
+    @Test("a stretch taken out of an end as far as a pause takes the pause with it")
+    func aStretchTakenOutUpToAPause() {
+        let ride = Self.rideLine
+        let atTheRide = Self.step * 4
+        let total = ride.lengthMeters
+
+        let offTheEnd = RouteSteps.applying([.pause(atTheRide...total)], to: ride)
+        let fromTheStart = RouteSteps.applying([.pause(0...atTheRide)], to: ride)
+
+        #expect(offTheEnd.route == RouteTrim.trimmed(ride, keeping: 0...atTheRide))
+        #expect(offTheEnd.route == Array(ride[0...4]), "ending where the hiker stopped walking")
+        #expect(offTheEnd.recordedSeconds == 240)
+        #expect(fromTheStart.route == RouteTrim.trimmed(ride, keeping: atTheRide...total))
+        #expect(Self.places(fromTheStart.route) == Self.places(Array(ride[5...])), "beginning where it was resumed")
+        #expect(fromTheStart.route.allSatisfy { !$0.isPauseBoundary })
+    }
+
+    @Test("the rest of a line taken out from a stretch already taken out leaves nothing past it")
+    func twoStretchesTakenOutInARow() {
+        let middle = RouteStep.pause((Self.step * 4)...(Self.step * 6))
+
+        let toTheEnd = RouteSteps.applying([middle, .pause((Self.step * 4)...(Self.step * 8))], to: Self.line)
+        let toTheStart = RouteSteps.applying([middle, .pause(0...(Self.step * 4))], to: Self.line)
+
+        #expect(toTheEnd.route == Array(Self.line[0...4]))
+        #expect(toTheStart.route == Array(Self.line[6...]))
+    }
+
+    @Test("a step and a cut made after the pause went stand on the ground they stood on")
+    func stepsAfterAPauseTakenOff() {
+        let ride = Self.rideLine
+        let atTheRide = Self.step * 4
+        let redrawn = RouteStep.replace(Self.step...(Self.step * 2), with: .straight)
+        let cut = RouteStep.trim((Self.step * 0.5)...(Self.step * 2.5), endPauses: 0)
+
+        let offTheEnd = RouteSteps.applying([.pause(atTheRide...ride.lengthMeters), redrawn, cut], to: ride)
+        let fromTheStart = RouteSteps.applying([.pause(0...atTheRide), redrawn, cut], to: ride)
+
+        #expect(offTheEnd.route == RouteSteps.applying([redrawn, cut], to: Array(ride[0...4])).route)
+        #expect(offTheEnd.route.first?.longitude.isApproximatelyEqual(to: 0.0005, absoluteTolerance: 1e-9) == true)
+        #expect(offTheEnd.route.last?.longitude.isApproximatelyEqual(to: 0.0025, absoluteTolerance: 1e-9) == true)
+        #expect(fromTheStart.route.first?.longitude.isApproximatelyEqual(to: 0.0405, absoluteTolerance: 1e-9) == true)
+        #expect(fromTheStart.route.last?.longitude.isApproximatelyEqual(to: 0.0425, absoluteTolerance: 1e-9) == true)
+    }
+
+    @Test("a way home found from the far side of a pause since taken off never walks the ride")
+    func aWayHomeFromAcrossAPause() {
+        let ride = Self.rideLine
+        let atTheRide = Self.step * 4
+        let home = CLLocationCoordinate2D(latitude: 0.001, longitude: 0.02)
+        let fromTheFarSide = RoutePath([ride[5].clCoordinate, home, ride[0].clCoordinate])
+        let toTheFarSide = RoutePath([ride[8].clCoordinate, home, ride[4].clCoordinate])
+
+        let closedAtTheEnd = RouteSteps.applying(
+            [.pause(atTheRide...ride.lengthMeters), .closeLoop(fromTheFarSide)],
+            to: ride
+        ).route
+        let closedAtTheStart = RouteSteps.applying([.pause(0...atTheRide), .closeLoop(toTheFarSide)], to: ride).route
+
+        let wayBack = fromTheFarSide.points.lengthMeters
+        #expect(closedAtTheEnd.lengthMeters.isApproximatelyEqual(to: atTheRide + wayBack, absoluteTolerance: 1))
+        let wayRound = toTheFarSide.points.lengthMeters
+        #expect(closedAtTheStart.lengthMeters.isApproximatelyEqual(to: Self.step * 3 + wayRound, absoluteTolerance: 1))
+        #expect(closedAtTheEnd.inferredDistanceMeters.isApproximatelyEqual(to: wayBack, absoluteTolerance: 1))
+        // A path that begins and ends on the line's own ends is walked whole.
+        let whole = RoutePath([ride[4].clCoordinate, home, ride[0].clCoordinate])
+        let closed = RouteSteps.applying(.closeLoop(whole), to: Array(ride[0...4]))
+        #expect(closed.allSatisfy { !$0.isPauseBoundary })
+    }
+
+    @Test("a loop closed right after a cut that took a point beside the handle has no pause in it")
+    func aLoopClosedAfterASnappedCut() {
+        // The path is found from where the handle stands, and the router may
+        // leave out an end that stands this near the trail.
+        let offThePoint = 0.49
+        let droppedEnd = 0.04
+        func spot(at meters: Double) -> CLLocationCoordinate2D {
+            CLLocationCoordinate2D(latitude: 0, longitude: meters / Self.step / 1000)
+        }
+        let around = CLLocationCoordinate2D(latitude: 0.001, longitude: 0.005)
+        let end = Self.step * 6 + offThePoint
+        let start = Self.step * 3 - offThePoint
+
+        let cutAtTheEnd = RouteSteps.applying(
+            [
+                .trim(0...end, endPauses: 0),
+                .closeLoop(RoutePath([spot(at: end + droppedEnd), around, spot(at: 0)])),
+            ],
+            to: Self.line
+        ).route
+        let cutAtTheStart = RouteSteps.applying(
+            [
+                .trim(start...Self.total, endPauses: 0),
+                .closeLoop(RoutePath([spot(at: Self.total), around, spot(at: start - droppedEnd)])),
+            ],
+            to: Self.line
+        ).route
+
+        #expect(Array(cutAtTheEnd.prefix(7)) == Array(Self.line[0...6]), "precondition: the cut took the point")
+        #expect(cutAtTheEnd.count > 7, "precondition: the loop is closed")
+        #expect(cutAtTheEnd.allSatisfy { !$0.isPauseBoundary })
+        #expect(Array(cutAtTheStart.prefix(8)) == Array(Self.line[3...10]), "precondition: the cut took the point")
+        #expect(cutAtTheStart.count > 8, "precondition: the loop is closed")
+        #expect(cutAtTheStart.allSatisfy { !$0.isPauseBoundary })
+    }
+
+    @Test("a line opening or closing on pauses side by side loses all of them at the edge taken out")
+    func pausesSideBySide() {
+        let twice = Array(Self.rideLine[0...4]) + [Self.point(20, at: 1000, resumed: true)] + Self.rideLine[5...]
+        let atTheRide = Self.step * 4
+
+        let offTheEnd = RouteSteps.applying(.pause(atTheRide...twice.lengthMeters), to: twice)
+        let fromTheStart = RouteSteps.applying(.pause(0...atTheRide), to: twice)
+
+        #expect(offTheEnd == Array(twice[0...4]))
+        #expect(Self.places(fromTheStart) == Self.places(Array(twice[6...])))
+        #expect(RouteSteps.applying(.pause(0...twice.lengthMeters), to: twice) == twice, "that would leave no line")
+    }
+
     // MARK: A way drawn with no times
 
     @Test("a cut or a stretch taken out inside a way drawn with no times takes off its share of the crossing")
