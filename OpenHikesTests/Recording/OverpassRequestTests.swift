@@ -98,7 +98,6 @@ struct OverpassRequestTests {
             TrailGraphProviderError.server(statusCode: 404),
             TrailGraphProviderError.invalidResponse,
             TrailGraphProviderError.malformedGraph("not JSON"),
-            TrailGraphProviderError.storage("no room"),
             URLError(.notConnectedToInternet),
         ]
 

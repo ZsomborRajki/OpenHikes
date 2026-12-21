@@ -101,7 +101,7 @@ nonisolated enum OverpassRequest {
             return true
         case .server(let statusCode):
             return busyStatusCodes.contains(statusCode)
-        case .invalidResponse, .malformedGraph, .rateLimited, .storage:
+        case .invalidResponse, .malformedGraph, .rateLimited:
             return false
         }
     }

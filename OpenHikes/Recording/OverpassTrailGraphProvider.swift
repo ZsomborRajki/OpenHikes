@@ -244,7 +244,6 @@ nonisolated enum TrailGraphProviderError: LocalizedError, Equatable, Sendable {
     case malformedGraph(String)
     case rateLimited(retryAfter: TimeInterval)
     case server(statusCode: Int)
-    case storage(String)
 
     var errorDescription: String? {
         switch self {
@@ -253,7 +252,6 @@ nonisolated enum TrailGraphProviderError: LocalizedError, Equatable, Sendable {
         case .server(let statusCode): String(localized: "Overpass returned HTTP \(statusCode).")
         case .rateLimited: String(localized: "Overpass temporarily rate-limited trail downloads.")
         case .malformedGraph: String(localized: "The downloaded trail graph could not be decoded.")
-        case .storage: String(localized: "The trail graph cache could not be updated.")
         }
     }
 }
@@ -408,7 +406,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
 
     func prefetch(around coordinate: CLLocationCoordinate2D) async throws {
         guard let key = region(containing: coordinate) else { return }
-        if try cachedGraph(for: key, allowExpired: false) != nil { return }
+        if cachedGraph(for: key, allowExpired: false) != nil { return }
         try Task.checkCancellation()
         _ = try await joinFetch(for: fetchKey(for: key), startingIfNeeded: true)
     }
@@ -536,7 +534,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                     transport: capturedTransport
                 )
                 try Task.checkCancellation()
-                try await self?.finishFetch(of: region, for: key, fetchID: fetchID)
+                await self?.finishFetch(of: region, for: key, fetchID: fetchID)
                 return region.graph
             } catch {
                 // A `429` is recorded where Overpass sent it, in
@@ -570,13 +568,13 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         of region: (graph: TrailGraph, fetchedAt: Date?),
         for key: FetchKey,
         fetchID: UUID
-    ) throws {
+    ) {
         clearFetch(key, fetchID: fetchID)
         guard squares?.downloadSupersedes(key.region, readOver: key.arrival) != true else { return }
         var cached = CachedGraph(fetchedAt: region.fetchedAt ?? clock(), graph: region.graph, format: Self.cacheFormat)
         cached.downloadArrival = key.arrival
         remember(cached, for: key.region)
-        try write(cached, for: key.region)
+        write(cached, for: key.region)
         OverpassCache.trim(directory, keeping: Self.maximumCacheFiles, at: clock())
     }
 
@@ -609,7 +607,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         var combined: TrailGraph?
         for key in keys {
             let resolvedGraph: TrailGraph?
-            if let cached = try cachedGraph(
+            if let cached = cachedGraph(
                 for: key,
                 allowExpired: false
             ) {
@@ -626,7 +624,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                         startingIfNeeded: false
                     )
                 } catch {
-                    if let expired = try cachedGraph(
+                    if let expired = cachedGraph(
                         for: key,
                         allowExpired: true
                     ) {
@@ -635,7 +633,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                         throw error
                     }
                 }
-            } else if let expired = try cachedGraph(
+            } else if let expired = cachedGraph(
                 for: key,
                 allowExpired: true
             ) {
@@ -662,14 +660,16 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let keys = Set(coordinates.compactMap(region(containing:)))
         guard !keys.isEmpty else { return false }
         return keys.allSatisfy { key in
-            (try? cachedGraph(for: key, allowExpired: false)) != nil
+            cachedGraph(for: key, allowExpired: false) != nil
         }
     }
 
+    /// The region kept in memory or on disk, or `nil` for one that is not. A
+    /// file that will not decode is a miss too, and is deleted.
     private func cachedGraph(
         for key: TrailGraphRegion,
         allowExpired: Bool
-    ) throws -> CachedGraph? {
+    ) -> CachedGraph? {
         if let cached = memory[key] {
             guard allowExpired || isCurrent(cached, for: key) else { return nil }
             touch(key)
@@ -677,19 +677,14 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         }
 
         let url = fileURL(for: key)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        do {
-            let cached = try JSONDecoder().decode(
-                CachedGraph.self,
-                from: Data(contentsOf: url)
-            )
-            guard allowExpired || isCurrent(cached, for: key) else { return nil }
-            remember(cached, for: key)
-            return cached
-        } catch {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let cached = try? JSONDecoder().decode(CachedGraph.self, from: data) else {
             try? FileManager.default.removeItem(at: url)
-            throw TrailGraphProviderError.storage(error.localizedDescription)
+            return nil
         }
+        guard allowExpired || isCurrent(cached, for: key) else { return nil }
+        remember(cached, for: key)
+        return cached
     }
 
     /// Keeps `cached` as the most recently used region, dropping the least
@@ -724,23 +719,12 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
             && squares?.downloadSupersedes(key, readOver: cached.downloadArrival) != true
     }
 
-    private func write(
-        _ cached: CachedGraph,
-        for key: TrailGraphRegion
-    ) throws {
-        do {
-            try FileManager.default.createDirectory(
-                at: directory,
-                withIntermediateDirectories: true
-            )
-            Self.excludeFromBackup(directory)
-            try JSONEncoder().encode(cached).write(
-                to: fileURL(for: key),
-                options: .atomic
-            )
-        } catch {
-            throw TrailGraphProviderError.storage(error.localizedDescription)
-        }
+    /// Best effort, as ``OverpassFileStore`` is: the caller already has the
+    /// graph, so a write that fails must not fail the fetch.
+    private func write(_ cached: CachedGraph, for key: TrailGraphRegion) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        Self.excludeFromBackup(directory)
+        try? JSONEncoder().encode(cached).write(to: fileURL(for: key), options: .atomic)
     }
 
     private func fileURL(for key: TrailGraphRegion) -> URL {
