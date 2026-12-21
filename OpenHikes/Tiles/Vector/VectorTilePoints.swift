@@ -65,9 +65,8 @@ nonisolated enum VectorTilePoints {
     /// before a subway entrance, the highest summit first, then the larger
     /// area, and the rest settled the same way on every tile.
     struct Rank: Comparable {
-        /// The point's place in its layer's own order, as
-        /// ``VectorTilePointStyle/Look/stationOrder`` gives it; 0 for a
-        /// point with none.
+        /// Stations have their own order, as do the trail icons in the
+        /// last layer. Every other point takes its turn before those icons.
         let order: Int
         let height: Double
         /// The area's size on the picture, Carto's `way_pixels`; 0 for a
@@ -153,7 +152,7 @@ nonisolated enum VectorTilePoints {
             guard !look.icons.isEmpty || !lines.isEmpty else { continue }
             for point in geometry.points(of: feature) where bounds.contains(point) {
                 found.append(Candidate(anchor: point, lines: lines, look: look, rank: Rank(
-                    order: look.stationOrder ?? 0,
+                    order: look.stationOrder ?? look.trailIconZoom ?? 0,
                     height: rankedByHeight.contains(kind) ? elevation ?? -.infinity : -.infinity,
                     pixels: pixels ?? 0,
                     minimumZoom: feature.number("min_zoom") ?? .infinity,

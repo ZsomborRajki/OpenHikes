@@ -40,11 +40,9 @@
 //  would find that record, and take every tile drawn since in the other
 //  language for current.
 //
-//  Nor does the key say what colors a tile was drawn in, which a new build
-//  can change (``VectorTileDrawing``). So those are kept with the archives
-//  as well, and a launch that draws in other colors moves as a launch in
-//  another language does: one build's lake is never drawn beside another's
-//  in two blues.
+//  A build can change a tile's colors or when trail icons appear.
+//  The key says nothing of either, so a change to the drawing
+//  (``VectorTileDrawing``) moves the archives as a change of language does.
 //
 //  All of this is told apart by the device's clock, which can be set back.
 //  A copy stored later than now was stored before the clock went back, by
@@ -115,9 +113,8 @@ nonisolated final class VectorTileArchives: Sendable {
         var since: Date
         /// The language the names have been drawn in since then.
         var language: String
-        /// The colors drawn in since then (``VectorTileDrawing``), or `nil`
-        /// in a record kept by a build before the colors were kept, which
-        /// drew in colors nobody can say.
+        /// The drawing used since then (``VectorTileDrawing``), or `nil`
+        /// in a record from a build that did not keep it.
         var drawing: String? = VectorTileDrawing.current
 
         static func read(from file: URL) -> Self? {
@@ -162,8 +159,7 @@ nonisolated final class VectorTileArchives: Sendable {
     /// server's archives and the downloaded countries' alike: the app's, which
     /// holds for the launch.
     let language: String
-    /// The colors every provider is drawn in (``VectorTileDrawing``): this
-    /// build's.
+    /// This build's drawing across all vector providers (``VectorTileDrawing``).
     private let drawing: String
     private let state: Mutex<State>
     /// Held across a write of `file`, so two writes cannot land in the other
@@ -238,7 +234,7 @@ nonisolated final class VectorTileArchives: Sendable {
     ///   - file: where the newest manifest read is kept, with what this build
     ///     draws by it and the language it draws in; `nil` keeps none.
     ///   - language: the language the names are drawn in.
-    ///   - drawing: the colors the providers are drawn in.
+    ///   - drawing: the fingerprint of this build's vector map style.
     ///   - server: where the archives a manifest names are.
     ///   - mayAsk: whether the network may be asked now.
     ///   - now: the clock the read intervals run on.
@@ -301,8 +297,8 @@ nonisolated final class VectorTileArchives: Sendable {
     /// What a launch draws from: the kept manifest where it is at least as
     /// new as the bundled one and names something this build draws, as the
     /// server's, and the bundled one otherwise. It moved at `date` unless it
-    /// is what the device drew from before, in the same `language` and the
-    /// same colors, `drawing`, since a time no later than `date`.
+    /// is what the device drew from before, with the same `language` and
+    /// `drawing`, since a time no later than `date`.
     static func start(
         bundled: VectorTileArchiveManifest,
         kept: Kept?,
@@ -333,11 +329,8 @@ nonisolated final class VectorTileArchives: Sendable {
         state.withLock { $0.sources[providerID] }
     }
 
-    /// Whether the cache's copy of the tile `key` names, drawn at `storedAt`,
-    /// is to be drawn again: its provider has moved to other archives since,
-    /// or this launch draws names in another language or the map in other
-    /// colors than it did, or it was stored later than `now`, by a clock
-    /// that has been set back since.
+    /// Redraw a copy kept at `storedAt` if its archives, language or style
+    /// have changed or if the clock has moved back past `storedAt`.
     /// Safe in the map's draw pass, which it is asked from: it writes nothing
     /// down, and a move it finds later than `now` is made again from `now`
     /// in memory alone, kept by the next write.

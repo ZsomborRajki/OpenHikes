@@ -2,10 +2,9 @@
 //  VectorTileDrawingTests.swift
 //  OpenHikesTests
 //
-//  What tells the colors a build draws the vector maps in from another
-//  build's: the same for the same colors, whatever order they are listed
-//  in, and another for one color changed, in a palette or in a relief's
-//  light. `VectorTileArchivesTests` holds what a launch does with it.
+//  The drawing changes with the colors and the trail icons' zooms, and
+//  stays the same when only their order changes. `VectorTileArchivesTests`
+//  holds what a launch does with it.
 //
 
 @testable import OpenHikes
@@ -50,6 +49,16 @@ struct VectorTileDrawingTests {
         #expect(lit != drawing, "and a map with relief is not one without")
     }
 
+    @Test("showing a bench earlier redraws cached tiles even when the colors stay the same")
+    func trailIconZooms() {
+        let maps = [Self.map("osm", .carto)]
+        let before = VectorTileDrawing.fingerprint(of: maps, trailIconZooms: [:])
+        let early = VectorTileDrawing.fingerprint(of: maps, trailIconZooms: ["bench": 17, "toilets": 17])
+        #expect(early != before)
+        #expect(early != VectorTileDrawing.fingerprint(of: maps, trailIconZooms: ["bench": 18, "toilets": 17]))
+        #expect(early == VectorTileDrawing.fingerprint(of: maps, trailIconZooms: ["toilets": 17, "bench": 17]))
+    }
+
     @Test("this build's drawing is every vector map's, each in its own palette and light")
     func currentCoversTheCatalog() {
         let maps = TileProvider.all.filter { $0.vectorSource != nil }.map { provider in
@@ -57,6 +66,7 @@ struct VectorTileDrawingTests {
         }
         #expect(maps.count == 4)
         #expect(VectorTileDrawing.current == VectorTileDrawing.fingerprint(of: maps))
+        #expect(VectorTileDrawing.current != VectorTileDrawing.fingerprint(of: maps, trailIconZooms: [:]))
         #expect(VectorTileDrawing.current != VectorTileDrawing.fingerprint(of: Array(maps.dropLast())))
     }
 }
