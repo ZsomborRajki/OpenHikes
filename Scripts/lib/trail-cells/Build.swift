@@ -160,8 +160,12 @@ enum BuildError: Error, CustomStringConvertible {
 
 enum TrailCellBuild {
     /// The most one square's file may weigh: what CloudKit Web Services
-    /// accepts as one asset upload.
-    static let maximumCellBytes = 15 * 1024 * 1024
+    /// accepts as one asset upload. The environment can only lower it, which
+    /// is how Scripts/run-script-tests.sh makes a build fail as it writes.
+    static let maximumCellBytes = min(
+        15 * 1024 * 1024,
+        ProcessInfo.processInfo.environment["OPENHIKES_TRAIL_CELLS_MAXIMUM_BYTES"].flatMap(Int.init) ?? .max
+    )
 
     /// Why a relation in the extract was not filed, counted for the summary.
     enum Dropped: String, CaseIterable {
@@ -188,18 +192,19 @@ enum TrailCellBuild {
         let candidates = try relations(at: options.relationsPath, summary: &summary)
         let ways = try ways(at: options.waysPath, namedBy: candidates)
         let filed = file(candidates, ways: ways, summary: &summary)
-        try prepare(options.outputDirectory)
-        let cells = try write(filed, to: options.outputDirectory, summary: &summary)
-        try BuildManifest(
-            kind: nil,
-            generation: TrailCellGrid.generation,
-            complete: options.coversTheWorld,
-            builtAt: Date(),
-            osmTimestamp: options.osmTimestamp,
-            routeCount: summary.routes,
-            cells: cells
-        )
-        .write(to: options.outputDirectory)
+        try replaceBuild(in: options.outputDirectory) { directory in
+            let cells = try write(filed, to: directory, summary: &summary)
+            try BuildManifest(
+                kind: nil,
+                generation: TrailCellGrid.generation,
+                complete: options.coversTheWorld,
+                builtAt: Date(),
+                osmTimestamp: options.osmTimestamp,
+                routeCount: summary.routes,
+                cells: cells
+            )
+            .write(to: directory)
+        }
         return summary
     }
 }
@@ -335,25 +340,73 @@ private extension TrailCellBuild {
 // MARK: - Writing
 
 extension TrailCellBuild {
-    /// Empties a previous build out of `directory`, and refuses a directory
-    /// that holds anything else. Both builds' first step.
-    static func prepare(_ directory: URL) throws {
+    /// Puts the build `write` makes in `output`, in place of an earlier one.
+    ///
+    /// `write` is handed a staging directory beside `output`, with an empty
+    /// `cells/`, to write its squares and its manifest into. Only once it has
+    /// returned is an earlier build touched, so one that fails leaves it as
+    /// it was. An `output` that holds anything but a build is refused.
+    static func replaceBuild(in output: URL, with write: (URL) throws -> Void) throws {
+        // A link's own target, so that staging is on the disk the build is
+        // moved to and each move is a rename.
+        let output = output.resolvingSymlinksInPath()
+        guard try isReplaceable(output) else { throw BuildError.outputIsNotABuild(output.path) }
         let manager = FileManager.default
-        let cells = directory.appendingPathComponent(BuildManifest.cellDirectoryName, isDirectory: true)
+        let staging = output.appendingPathExtension("staging-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: staging) }
+        try manager.createDirectory(
+            at: staging.appendingPathComponent(BuildManifest.cellDirectoryName, isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        try write(staging)
+        try manager.createDirectory(at: output, withIntermediateDirectories: true)
+        try swap(staging, into: output)
+    }
+
+    /// Whether a build may go in `directory`: none there yet, an empty one, or
+    /// an earlier build's, which its manifest marks. `output_is_replaceable`
+    /// in Scripts/trail-cells.sh asks the same before osmium runs.
+    private static func isReplaceable(_ directory: URL) throws -> Bool {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: directory.path) else { return true }
         // Hidden files are the Finder's, not a reason to refuse.
-        let existing = ((try? manager.contentsOfDirectory(atPath: directory.path)) ?? [])
-            .filter { !$0.hasPrefix(".") }
-        let manifests = BuildManifest.fileNames
-        if !existing.isEmpty {
-            guard existing.contains(where: manifests.contains) else {
-                throw BuildError.outputIsNotABuild(directory.path)
-            }
-            try? manager.removeItem(at: cells)
-            for manifest in manifests {
-                try? manager.removeItem(at: directory.appendingPathComponent(manifest))
-            }
+        let entries = try manager.contentsOfDirectory(atPath: directory.path).filter { !$0.hasPrefix(".") }
+        return entries.isEmpty || entries.contains(where: BuildManifest.fileNames.contains)
+    }
+
+    /// Moves the build in `staging` into `output`, and deletes the one that
+    /// was there. A manifest goes first and comes back last, so `output` never
+    /// holds one without the squares it lists.
+    private static func swap(_ staging: URL, into output: URL) throws {
+        let manager = FileManager.default
+        let previous = output.appendingPathExtension("previous-\(UUID().uuidString)")
+        try manager.createDirectory(at: previous, withIntermediateDirectories: false)
+        let parts = BuildManifest.fileNames + [BuildManifest.cellDirectoryName]
+        func move(_ name: String, from source: URL, to destination: URL) throws -> Bool {
+            let part = source.appendingPathComponent(name)
+            guard manager.fileExists(atPath: part.path) else { return false }
+            try manager.moveItem(at: part, to: destination.appendingPathComponent(name))
+            return true
         }
-        try manager.createDirectory(at: cells, withIntermediateDirectories: true)
+        var setAside: [String] = []
+        do {
+            for name in parts where try move(name, from: output, to: previous) {
+                setAside.append(name)
+            }
+            for name in parts.reversed() {
+                _ = try move(name, from: staging, to: output)
+            }
+        } catch {
+            for name in setAside.reversed() {
+                try? manager.removeItem(at: output.appendingPathComponent(name))
+                _ = try? move(name, from: previous, to: output)
+            }
+            // Only an empty directory goes: a part that could not be put back
+            // is still in it.
+            rmdir(previous.path)
+            throw error
+        }
+        try? manager.removeItem(at: previous)
     }
 }
 

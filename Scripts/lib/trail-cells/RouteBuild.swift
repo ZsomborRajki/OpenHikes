@@ -60,18 +60,19 @@ enum RouteSquareBuild {
         if summary.ways == 0, withoutPositions > 0 {
             throw BuildError.waysCarryNoPositions(options.waysPath)
         }
-        try TrailCellBuild.prepare(options.outputDirectory)
-        let cells = try write(filing, catalogue: catalogue, to: options.outputDirectory, summary: &summary)
-        try BuildManifest(
-            kind: manifestKind,
-            generation: RouteSquareGrid.generation,
-            complete: options.coversTheWorld,
-            builtAt: Date(),
-            osmTimestamp: options.osmTimestamp,
-            routeCount: summary.routes,
-            cells: cells
-        )
-        .write(to: options.outputDirectory)
+        try TrailCellBuild.replaceBuild(in: options.outputDirectory) { directory in
+            let cells = try write(filing, catalogue: catalogue, to: directory, summary: &summary)
+            try BuildManifest(
+                kind: manifestKind,
+                generation: RouteSquareGrid.generation,
+                complete: options.coversTheWorld,
+                builtAt: Date(),
+                osmTimestamp: options.osmTimestamp,
+                routeCount: summary.routes,
+                cells: cells
+            )
+            .write(to: directory)
+        }
         return summary
     }
 }

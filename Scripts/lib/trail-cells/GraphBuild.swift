@@ -89,18 +89,19 @@ enum TrailGraphSquareBuild {
         }
         try spool.flush()
 
-        try TrailCellBuild.prepare(options.outputDirectory)
-        let squares = try write(spool, to: options.outputDirectory, summary: &summary)
-        try BuildManifest(
-            kind: manifestKind,
-            generation: TrailGraphSquareGrid.generation,
-            complete: options.coversTheWorld,
-            builtAt: Date(),
-            osmTimestamp: options.osmTimestamp,
-            routeCount: summary.trails,
-            cells: squares
-        )
-        .write(to: options.outputDirectory)
+        try TrailCellBuild.replaceBuild(in: options.outputDirectory) { directory in
+            let squares = try write(spool, to: directory, summary: &summary)
+            try BuildManifest(
+                kind: manifestKind,
+                generation: TrailGraphSquareGrid.generation,
+                complete: options.coversTheWorld,
+                builtAt: Date(),
+                osmTimestamp: options.osmTimestamp,
+                routeCount: summary.trails,
+                cells: squares
+            )
+            .write(to: directory)
+        }
         return summary
     }
 }

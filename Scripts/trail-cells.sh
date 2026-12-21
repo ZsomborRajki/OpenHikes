@@ -82,6 +82,10 @@
 #             Its working files go in <dir>.work and are deleted afterwards
 #             unless --keep-work. They are small beside the extract: Hungary's
 #             were 50 MB, for one in seventy-five of the world's hiking relations.
+#             The squares are written beside <dir> and replace an earlier build
+#             there only once they are whole, so that one needs room beside it
+#             until then. One stopped by Ctrl-C leaves <dir>.staging-…, which
+#             can be deleted.
 #             `pack` makes the archive the app reads out of what it wrote, and
 #             `upload` puts the same squares in the public database.
 #   build-routes
@@ -200,6 +204,9 @@
 #   is read before the plain name.
 #   OPENHIKES_TRAIL_CELLS_BUILD  Where the tool is compiled to
 #                                (default .build/trail-cells).
+#   OPENHIKES_TRAIL_CELLS_MAXIMUM_BYTES
+#                                The most a square's file may weigh, to have a
+#                                build fail in a test. It cannot raise the limit.
 #   OPENHIKES_R2_ENV             upload-archive's R2 keys (default
 #                                ~/.config/openhikes/r2-openhikes-tiles.env).
 #
@@ -317,6 +324,12 @@ build() {
     command -v osmium >/dev/null 2>&1 \
         || die "osmium is not installed. It reads the extract: brew install osmium-tool"
 
+    # Before osmium's passes over the extract rather than after them, as the
+    # tool would: BuildManifest.fileNames has the same names.
+    output_is_replaceable "$out" manifest.json routes-manifest.json places-manifest.json graph-manifest.json \
+        || die "$out is not an earlier build to replace: it is not a directory, or holds files and no \
+build's manifest. Name an empty directory, or a previous build's."
+
     prepare_tool "$tool" "${tool_flags[@]}"
     local work="$out.work"
     mkdir -p "$work"
@@ -427,7 +440,7 @@ build_routing() {
         || die "osmium is not installed. It reads the extract: brew install osmium-tool"
 
     # Before an hour of osmium rather than after it, as the tool would.
-    routing_output_is_replaceable "$out" || die "$out holds files and no routing-build.json, so it is not an \
+    output_is_replaceable "$out" routing-build.json || die "$out holds files and no routing-build.json, so it is not an \
 earlier routing build to replace. Name an empty directory, or a previous build's."
 
     prepare_tool "$tool" "${tool_flags[@]}"
@@ -493,7 +506,7 @@ earlier routing build to replace. Name an empty directory, or a previous build's
     # Checked again, since the build took the best part of an hour. The record
     # goes first and comes back last, so --out never holds a record without
     # the archive it names.
-    routing_output_is_replaceable "$out" || die "$out holds files and no routing-build.json any more, so \
+    output_is_replaceable "$out" routing-build.json || die "$out holds files and no routing-build.json any more, so \
 it was not replaced. The build is in $staged."
     mkdir -p "$out"
     rm -f "$out/routing-build.json" "$out"/*.pmtiles
@@ -506,14 +519,19 @@ it was not replaced. The build is in $staged."
     echo "Wrote $out"
 }
 
-# Whether build-routing may put its build in a directory: none there yet, an
-# empty one, or an earlier build's, which routing-build.json marks. The
-# trail-cells tool refuses any other directory the same way.
-routing_output_is_replaceable() {
-    local directory="$1" entries
-    [[ -d "$directory" ]] || return 0
-    [[ -f "$directory/routing-build.json" ]] && return 0
-    entries="$(find "$directory" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit)"
+# `output_is_replaceable <dir> <record>…`: whether a build may go in a
+# directory: none there yet, an empty one, or an earlier build's, which one of
+# the records marks. The trail-cells tool refuses any other the same way.
+output_is_replaceable() {
+    local directory="$1" record entries
+    shift
+    [[ -e "$directory" ]] || return 0
+    [[ -d "$directory" ]] || return 1
+    for record in "$@"; do
+        [[ ! -f "$directory/$record" ]] || return 0
+    done
+    # The slash has find look inside a directory --out names by a link.
+    entries="$(find "$directory/" -mindepth 1 -maxdepth 1 ! -name '.*' -print -quit)"
     [[ -z "$entries" ]]
 }
 
