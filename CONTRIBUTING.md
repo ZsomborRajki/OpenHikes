@@ -25,15 +25,8 @@ owns, and it is an exception argued for in *The community feature* in
 
 ## Setting up
 
-See [Requirements](README.md#requirements) and [Setup](README.md#setup). In
-short: Xcode 27 or later (the app deploys to iOS 18.4 and watchOS 11.0), and
-an Apple development team that can sign the WeatherKit entitlement, both App
-Groups, the iCloud container, push, Time Sensitive Notifications and HealthKit.
-
-`OpenHikes/Secrets.plist` holds the optional Stadia and Thunderforest keys. It
-is gitignored and **must never be committed** — `cp Secrets.example.plist
-OpenHikes/Secrets.plist` and edit the copy. A build with no keys works;
-[Requirements](README.md#requirements) says which maps need none.
+See [Requirements](README.md#requirements) and [Setup](README.md#setup). The
+Stadia and Thunderforest keys are optional: a build without them works.
 
 ## Before you open a pull request
 
@@ -66,30 +59,13 @@ isolation, in practice* in `AGENTS.md` says how to run and read it.
 
 ## Writing code here
 
-The conventions live in [`AGENTS.md`](AGENTS.md) and the linter enforces what
-it can. The handful that catch people out:
+Read *House rules* in [`AGENTS.md`](AGENTS.md) first: they are the ones that
+catch people out. Then read *Conventions* and the section on the area you are
+changing. The linter enforces what it can.
 
-- **Render isolation.** High-frequency state lives in stable `@Observable`
-  reference types, and parent SwiftUI bodies must not read it. Adding a read in
-  a body — or in a helper `func`, a computed `var`, or a `.toolbar` /
-  `.overlay` / `.safeAreaInset` closure, all of which are inlined into the body
-  that declares them — is how an idle map starts costing a core.
-- **One test class or `@Suite` per file.** SwiftLint enforces both halves:
-  `single_test_class` rejects a second `XCTestCase`, and the project's
-  `one_suite_per_file` custom rule rejects a second `@Suite`. Split the new
-  suite into a file named after its type.
-- **Tests use Swift Testing** (`@Suite`, `@Test`, `#expect`). Only
-  `OpenHikesUITests` uses XCTest, because Apple's UI automation and launch
-  metrics are not available through Swift Testing.
-- **No fixed sleeps as barriers.** Wait on the effect you expect —
-  `settleDelegateHop(until:)` for a delegate hop, the counter a UI test is
-  really waiting on — never on a duration.
-- **New Swift files are discovered automatically.** The target folders are
-  file-system-synchronized groups, so put a file in the folder belonging to the
-  target that should compile it and do not edit the project file.
-- **Accessibility is part of the contract.** A composite row is one element
-  with one label and one value; identifiers go on the leaf view, never on a
-  container. `AccessibilityUITests` and `AccessibilityLabelUITests` enforce it.
+A new test suite goes in a file named after its type. Only `OpenHikesUITests`
+uses XCTest, because Apple's UI automation and launch metrics are not available
+through Swift Testing.
 
 ## Commits and pull requests
 

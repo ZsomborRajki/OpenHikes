@@ -456,7 +456,7 @@ explicit_init:
 
 custom_rules:
   # `single_test_class` governs XCTestCase and nothing else, so for Swift
-  # Testing the one-@Suite-per-file rule in AGENTS.md and CONTRIBUTING.md was
+  # Testing the one-@Suite-per-file rule in AGENTS.md was
   # enforced by nobody — and a rule the linter cannot see is a rule a
   # contributor cannot tell the direction of. Thirty files carried two to five
   # suites each when this was added — 77 suites between them — and they were
