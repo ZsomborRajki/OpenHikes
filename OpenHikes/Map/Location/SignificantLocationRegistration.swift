@@ -2,7 +2,7 @@
 //  SignificantLocationRegistration.swift
 //  OpenHikes
 //
-//  The one significant-location-change registration this app has, and the two
+//  The one significant-location-change registration this app has, and the
 //  reasons it has for wanting it.
 //
 //  `startMonitoringSignificantLocationChanges()` is not a property of the
@@ -15,15 +15,17 @@
 //  started anything, and a `stop` issued on the other stood the whole thing
 //  down.
 //
-//  Two objects want that registration for unrelated reasons.
+//  Three objects want that registration for unrelated reasons.
 //  ``SignificantLocationFeed`` wants it while the app is on screen, so the
 //  weather badge can notice the hiker has changed region.
 //  ``BackgroundTrailTracker`` wants it while a followed trail is near, so a
-//  suspended app still matches fixes against it. Each held a manager of its
-//  own and called start and stop on it without knowing about the other, which
-//  is two bugs rather than one: the tracker re-syncing took the badge's feed
-//  down with it, and a tracker arming after the scene had resigned left the
-//  app registered with the feed's own flag saying it was not.
+//  suspended app still matches fixes against it.
+//  ``SystemRecordingLocationSource`` wants it while a recording is paused, so
+//  the hiker who walks on can be asked whether to resume. With a manager of
+//  its own to start and stop, each one's `stop` would end what the others
+//  started: the tracker re-syncing would take the badge's feed down, the feed
+//  standing down as the phone is pocketed would end the pause's watch, and a
+//  recording starting would end the tracker's matching.
 //
 //  So the decision is owned here, once. Delivery is not: each consumer keeps
 //  the manager it always had, because each needs its own delegate and
@@ -40,19 +42,23 @@ import Foundation
 final class SignificantLocationRegistration {
     /// Why the app wants significant-change delivery.
     ///
-    /// Two cases, and they are not variants of one thing: one is a foreground
-    /// convenience and the other is the whole of a background feature. They
-    /// share only the CoreLocation service underneath, which is precisely the
-    /// thing that has to be shared carefully.
+    /// The cases are not variants of one thing: one is a foreground
+    /// convenience and the others are background features. They share only the
+    /// CoreLocation service underneath, which is precisely the thing that has
+    /// to be shared carefully.
     enum Reason: Hashable, CaseIterable, Sendable {
         /// The weather badge's "have they moved far enough that the region
         /// this reading is for is now wrong" feed. Armed only while the app is
         /// on screen — see ``SignificantLocationFeed``.
         case movementFeed
         /// Background matching against a followed trail — see
-        /// ``BackgroundTrailTracker``. The one reason that is meant to stay
-        /// armed after the app leaves the foreground.
+        /// ``BackgroundTrailTracker``. Meant to stay armed after the app
+        /// leaves the foreground.
         case trailMatching
+        /// Noticing that the hiker has walked on from a paused recording — see
+        /// ``SystemRecordingLocationSource/startMovementWatch()``. Also meant
+        /// to stay armed in the background, for as long as the pause lasts.
+        case pausedRecording
     }
 
     /// The manager whose start and stop calls *are* this app's registration.

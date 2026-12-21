@@ -431,6 +431,7 @@ private extension OpenHikesModel {
     /// is the one place the production ones are named.
     static func makeRecorder(
         container: ModelContainer,
+        source: any RecordingLocationSource,
         trailGraphProvider: any TrailGraphProviding,
         defaults: UserDefaults,
         liveActivityController: HikeLiveActivityController?,
@@ -440,6 +441,7 @@ private extension OpenHikesModel {
     ) -> HikeRecorder {
         HikeRecorder(
             container: container,
+            source: source,
             elevationSource: SystemRecordingElevationSource(),
             motionSource: SystemRecordingMotionSource(),
             trailGraphProvider: trailGraphProvider,
@@ -561,11 +563,11 @@ private extension OpenHikesModel {
     /// The one owner of this app's significant-change registration.
     ///
     /// Composed here, and only here, because the thing it fixes is only
-    /// visible from here: ``SignificantLocationFeed`` and
-    /// ``BackgroundTrailTracker`` each took a manager of their own and neither
-    /// can see the other, but the registration those managers were starting
-    /// and stopping is one thing the app holds. A launch is where the two are
-    /// put together, so it is where the one registration belongs.
+    /// visible from here: ``SignificantLocationFeed``,
+    /// ``BackgroundTrailTracker`` and the recorder's location source each have
+    /// a manager of their own and none can see the others, but the
+    /// registration they want is one thing the app holds. A launch is where
+    /// they are put together, so it is where the one registration belongs.
     ///
     /// Its own dormant stand-in for the same reason each consumer has one: the
     /// manager it issues the start and stop calls on is never a consumer's,
@@ -581,7 +583,7 @@ private extension OpenHikesModel {
     /// ``HikingRouteSquares``.
     ///
     /// Same argument as
-    /// ``makeRecorder(container:trailGraphProvider:defaults:liveActivityController:movementReminders:workoutWriter:weatherState:)``:
+    /// ``makeRecorder(container:source:trailGraphProvider:defaults:liveActivityController:movementReminders:workoutWriter:weatherState:)``:
     /// "which map the user picked" is a choice about the environment, and the
     /// controller takes it as a closure so a suite can decide it outright
     /// instead of inheriting whatever the host app has stored. Read on each
@@ -738,6 +740,7 @@ private extension OpenHikesModel {
         )
         let recorder = Self.makeRecorder(
             container: container,
+            source: SystemRecordingLocationSource(registration: significantLocationRegistration),
             trailGraphProvider: graphs.trails,
             defaults: defaults,
             liveActivityController: liveActivities,
@@ -807,6 +810,7 @@ private extension OpenHikesModel {
         let recorder = HikeRecorder(
             container: container,
             saveModelContext: Self.uiTestingSave(),
+            source: SystemRecordingLocationSource(registration: significantLocationRegistration),
             trailGraphProvider: graphProvider,
             defaults: defaults,
             liveActivityController: liveActivities,

@@ -2,8 +2,8 @@
 //  SignificantLocationRegistrationTests.swift
 //  OpenHikesTests
 //
-//  What the app tells CoreLocation when two unrelated features want the same
-//  app-scoped registration, which is the thing neither feature's own suite can
+//  What the app tells CoreLocation when unrelated features want the same
+//  app-scoped registration, which is the thing no feature's own suite can
 //  see: every stub in `BackgroundTrackingTests` and `LocationPublishingTests`
 //  belongs to one consumer and answers only for it.
 //
@@ -20,11 +20,19 @@ struct SignificantLocationRegistrationTests {
     private let trailMatching: SignificantLocationRegistration.Client
     private let movementFeedMonitor = StubLocationMonitor()
     private let trailMatchingMonitor = StubLocationMonitor()
+    private let recordingMonitor = StubLocationMonitor()
+    /// The recorder's own source, because which of its calls state a wish is
+    /// the half a bare client would not show.
+    private let recordingSource: SystemRecordingLocationSource
 
     init() {
         registration = SignificantLocationRegistration(monitor: issuer)
         movementFeed = registration.client(for: .movementFeed, monitor: movementFeedMonitor)
         trailMatching = registration.client(for: .trailMatching, monitor: trailMatchingMonitor)
+        recordingMonitor.authorization = .always
+        recordingSource = SystemRecordingLocationSource(
+            movementWatch: registration.client(for: .pausedRecording, monitor: recordingMonitor)
+        )
     }
 
     /// The load-bearing one. A launch inherits whatever registration the
@@ -112,6 +120,57 @@ struct SignificantLocationRegistrationTests {
 
         #expect(issuer.startCount == 2)
         #expect(issuer.isMonitoring)
+    }
+
+    /// Starting, resuming, pausing and stopping a recording each end the
+    /// pause's watch, whether or not there is one.
+    @Test("a recording ending its watch leaves trail matching registered")
+    func recordingStopKeepsTrailMatching() {
+        trailMatching.startSignificantLocationUpdates()
+        recordingSource.stopMovementWatch()
+        #expect(registration.armed == [.trailMatching])
+
+        recordingSource.startMovementWatch()
+        #expect(registration.armed == [.trailMatching, .pausedRecording])
+
+        recordingSource.stopRecordingUpdates()
+        #expect(registration.armed == [.trailMatching])
+        #expect(issuer.isMonitoring)
+        #expect(issuer.startCount == 1)
+        #expect(issuer.stopCount == 0)
+    }
+
+    /// The phone going into a pocket at lunch: the badge's feed goes with the
+    /// screen, and the pause is watched from there on.
+    @Test("the badge's feed standing down leaves a pause watched")
+    func feedStandingDownKeepsPausedRecording() {
+        movementFeed.startSignificantLocationUpdates()
+        recordingSource.startMovementWatch()
+
+        movementFeed.stopSignificantLocationUpdates()
+
+        #expect(issuer.isMonitoring)
+        #expect(issuer.stopCount == 0)
+        #expect(registration.armed == [.pausedRecording])
+    }
+
+    @Test("a pause's watch ends with the pause when nothing else wants it")
+    func pausedRecordingStandsDown() {
+        recordingSource.startMovementWatch()
+        #expect(issuer.isMonitoring)
+
+        recordingSource.stopMovementWatch()
+
+        #expect(!issuer.isMonitoring)
+        #expect(registration.armed.isEmpty)
+    }
+
+    /// A watch left by a launch that died during a pause.
+    @Test("a recorder that never watched still ends an inherited registration")
+    func recordingClearsAnInheritedWatch() {
+        recordingSource.stopMovementWatch()
+
+        #expect(issuer.stopCount == 1)
     }
 
     /// Delivery is still per-manager: CoreLocation hands a significant change
