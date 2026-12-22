@@ -19,8 +19,13 @@ struct WalkSummaryTrailTests {
         RouteCoordinate(latitude: 47.012, longitude: 12.003),
     ]
 
-    private func walk(in context: ModelContext) -> HikeWalk {
-        let hike = Fixture.hike(in: context) { $0.replaceRoute(with: Self.route) }
+    /// A line that only climbs, so that a cut leaves less of its climb.
+    private static let climbingRoute = [600.0, 700, 800, 900].enumerated().map { index, height in
+        RouteCoordinate(latitude: 47 + Double(index) * 0.004, longitude: 12, elevation: height)
+    }
+
+    private func walk(in context: ModelContext, along route: [RouteCoordinate] = Self.route) -> HikeWalk {
+        let hike = Fixture.hike(in: context) { $0.replaceRoute(with: route) }
         let length = RouteProfile(route: hike.route).totalDistanceMeters
         let walk = HikeWalk(
             hikeID: hike.id,
@@ -94,6 +99,25 @@ struct WalkSummaryTrailTests {
         }
         await settleDelegateHop(until: "the new line has landed") { line.isSettled }
         #expect(!trail.matches(walk, on: line))
+    }
+
+    @Test("the trail's climb is the walked trail's, and is not read off the line an edit left")
+    func editedRouteHasNoClimbForTheWalk() async throws {
+        let context = try Fixture.modelContext()
+        let walk = walk(in: context, along: Self.climbingRoute)
+        let hike = try #require(walk.hike)
+        let line = try await shownLine(of: walk)
+        let walked = try await WalkSummaryTrail.prepare(along: WalkSummaryRouteKey(walk: walk, line: line))
+        let climb = try #require(walked.walkedProfile(of: walk, on: line)?.elevation.gainMeters)
+        #expect(climb > 0)
+
+        hike.replaceRoute(with: Array(Self.climbingRoute.prefix(2)))
+        await settleDelegateHop(until: "the new line has landed") { line.isSettled }
+        let edited = try await WalkSummaryTrail.prepare(along: WalkSummaryRouteKey(walk: walk, line: line))
+
+        #expect(edited.key.route.count == 2)
+        #expect(edited.profile.elevation.gainMeters != nil, "the new line has a climb of its own to mistake for it")
+        #expect(edited.walkedProfile(of: walk, on: line) == nil)
     }
 
     @Test("a route edit during drawing discards the old covered stretches")

@@ -60,6 +60,13 @@ nonisolated struct WalkSummaryTrail: Sendable {
         key == WalkSummaryRouteKey(walk: walk, line: line) && walk.isAlong(revision: revision)
     }
 
+    /// The profile the walk's figures and its trail's may be read from, or
+    /// `nil` once the trail is not the one that was walked.
+    @MainActor
+    func walkedProfile(of walk: HikeWalk, on line: ShownLine) -> RouteProfile? {
+        matches(walk, on: line) ? profile : nil
+    }
+
     /// An edit during the off-main calculation invalidates the request just
     /// as leaving the summary does. Neither may apply its old geometry or
     /// move the camera to a route the calculation was never about.
