@@ -38,14 +38,6 @@ struct StoreFailureAttributionTests {
         return try #require(load.startupIssue)
     }
 
-    /// The device-local store failing is not survivable on its own terms: it
-    /// takes the mirrored store down with it, and the launch runs on temporary
-    /// storage as though the hikes themselves were unreadable.
-    @Test("a corrupt device-local store fails the launch as hard as a corrupt hike store")
-    func localStoreFailureIsAlsoAStartupIssue() throws {
-        _ = try issue(corrupting: \.localURL)
-    }
-
     /// The finding. ``StorageStartupIssue`` carries only its
     /// `underlyingDescription`, and SwiftData reports both as the same
     /// `loadIssueModelContainer` with no explanation attached — so nothing

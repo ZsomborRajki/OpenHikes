@@ -72,12 +72,12 @@ struct TileInvalidationTests {
     /// asked for — so those bytes have to survive it.
     @Test("trimming unrelated tiles keeps an in-flight fetch's bytes")
     func trimKeepsAnUnrelatedInFlightFetch() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
         let residue = (0..<3).map { Self.osmKey($0) }
-        for key in residue { try stub.sandbox.browse(key: key) }
+        for key in residue { try stub.browse(key: key) }
 
         let fetched = Self.osmKey(9)
         let load = await heldFetch(of: fetched, from: cache)
@@ -107,13 +107,13 @@ struct TileInvalidationTests {
     /// the lock is what makes it an invariant, and this holds it to that.
     @Test("trimming the tile a fetch is in flight for still invalidates it")
     func trimStillInvalidatesTheFetchForTheTileItDeleted() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
         let fetched = Self.osmKey(0)
         let load = await heldFetch(of: fetched, from: cache)
-        try stub.sandbox.browse(key: fetched)
+        try stub.browse(key: fetched)
 
         let freed = await offMain { cache.trimCache(claimedBy: [], limit: 1) }
         #expect(freed > 0, "the trim has to have taken this tile for the race to exist")
@@ -134,12 +134,12 @@ struct TileInvalidationTests {
     /// the deletion path most certain to overlap with fetching.
     @Test("reclaiming unrelated durable tiles keeps an in-flight fetch's bytes")
     func reclaimKeepsAnUnrelatedInFlightFetch() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
         let residue = (0..<3).map { Self.osmKey($0) }
-        for key in residue { try stub.sandbox.save(key: key) }
+        for key in residue { try stub.save(key: key) }
 
         let fetched = Self.osmKey(9)
         let load = await heldFetch(of: fetched, from: cache)
@@ -167,13 +167,13 @@ struct TileInvalidationTests {
     /// version row is keyed by.
     @Test("reclaiming the tile a fetch is in flight for still invalidates it")
     func reclaimStillInvalidatesTheFetchForTheTileItDeleted() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let cache = stub.cache
 
         let fetched = Self.osmKey(0)
         let load = await heldFetch(of: fetched, from: cache)
-        try stub.sandbox.save(key: fetched)
+        try stub.save(key: fetched)
 
         let providerID = Self.osm
         let freed = await offMain {
@@ -201,14 +201,8 @@ struct TileInvalidationTests {
     /// the same moment.
     @Test("launch quota enforcement keeps an unrelated in-flight fetch's bytes")
     func launchEnforcementKeepsAnUnrelatedInFlightFetch() async throws {
-        StubTileProtocol.reset()
-        defer { StubTileProtocol.reset() }
-        // Built by hand rather than through `StubbedTileCache`, which has no
-        // way to shrink the licensed ceiling this test has to exceed.
-        let sandbox = TileSandbox(
-            sessionConfiguration: StubTileProtocol.sessionConfiguration(),
-            durableByteLimitScale: Self.scaleForThreeTiles
-        )
+        let sandbox = TileSandbox(scripted: true, durableByteLimitScale: Self.scaleForThreeTiles)
+        defer { sandbox.tearDown() }
         let cache = sandbox.cache
 
         for index in 0..<8 {

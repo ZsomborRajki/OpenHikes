@@ -76,12 +76,13 @@ struct OfflineCountryTerrainMapTests {
         relief: ReliefSquares,
         reachable: Bool = true,
         power: PowerState = PowerState(),
-        _ body: (StubbedTileCache) async throws -> Void
+        _ body: (TileSandbox) async throws -> Void
     ) async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = StubbedTileCache(
+            let stub = TileSandbox(
                 reachable: reachable,
+                scripted: true,
                 vectorSources: sources,
                 power: power,
                 countryArchives: archives,

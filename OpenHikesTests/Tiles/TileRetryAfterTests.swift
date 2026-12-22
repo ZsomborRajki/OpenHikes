@@ -314,9 +314,8 @@ struct TileRetryAfterTests {
     /// server named is waiting for the failure to be recorded against.
     @Test("a rate-limited fetch leaves its deadline behind for the renderer")
     func rateLimitedFetchRecordsAdvice() async throws {
-        StubTileProtocol.reset()
-        defer { StubTileProtocol.reset() }
-        let sandbox = TileSandbox(sessionConfiguration: StubTileProtocol.sessionConfiguration())
+        let sandbox = TileSandbox(scripted: true)
+        defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(
             with: .init(
                 statusCode: RetryAfterHeader.tooManyRequests,
@@ -336,9 +335,8 @@ struct TileRetryAfterTests {
     /// the tile backs off on the policy's own five seconds.
     @Test("a plain server error leaves no deadline")
     func plainErrorRecordsNothing() async {
-        StubTileProtocol.reset()
-        defer { StubTileProtocol.reset() }
-        let sandbox = TileSandbox(sessionConfiguration: StubTileProtocol.sessionConfiguration())
+        let sandbox = TileSandbox(scripted: true)
+        defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(with: .status(500))
 
         #expect(await sandbox.cache.loadTile(forKey: key, url: url()) == nil)
@@ -350,9 +348,8 @@ struct TileRetryAfterTests {
     /// them, and it is the step that would silently find nothing.
     @Test("the overlay finds the advice its renderer will ask for")
     func overlayTranslatesThePathToTheAdvisedKey() async {
-        StubTileProtocol.reset()
-        defer { StubTileProtocol.reset() }
-        let sandbox = TileSandbox(sessionConfiguration: StubTileProtocol.sessionConfiguration())
+        let sandbox = TileSandbox(scripted: true)
+        defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(
             with: .init(
                 statusCode: RetryAfterHeader.serviceUnavailable,

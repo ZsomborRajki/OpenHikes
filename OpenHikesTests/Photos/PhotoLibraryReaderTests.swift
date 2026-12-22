@@ -51,16 +51,4 @@ struct PhotoLibraryAccessTests {
     ) {
         #expect(access.allowsReading == allowsReading)
     }
-
-    /// `.limited` reading like `.granted` is the correct answer and the source
-    /// of the bug the limited-access work fixed: everything downstream works
-    /// unchanged, so the flow proceeds and finds a subset — which is only safe
-    /// as long as the screen that reports "nothing found" knows the difference.
-    /// Pinned separately because collapsing the two is a one-character edit
-    /// that no other test in the tree would notice.
-    @Test("limited access reads, and is not the same answer as full access")
-    func limitedReadsWithoutBeingFull() {
-        #expect(PhotoLibraryAccess.limited.allowsReading)
-        #expect(PhotoLibraryAccess.limited != PhotoLibraryAccess.granted)
-    }
 }

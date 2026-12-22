@@ -32,7 +32,7 @@ extension TileTransportTests {
     @Test("compacting the deletion table can't revive an invalidated fetch")
     func compactionCannotRevalidateAnInFlightFetch() async {
         let keyLimit = 4
-        let stub = StubbedTileCache(mutationKeyLimit: keyLimit)
+        let stub = TileSandbox(scripted: true, mutationKeyLimit: keyLimit)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         // Gated rather than delayed. The deletions below have to happen while

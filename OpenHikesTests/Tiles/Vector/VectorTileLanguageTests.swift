@@ -167,7 +167,7 @@ struct VectorTileLanguageTests {
     func serverTile(inAnotherLanguage: Bool) async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = try launchAfterGerman(inAnotherLanguage: inAnotherLanguage, keepingIn: directory)
-            let stub = StubbedTileCache(vectorArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorArchives: archives)
             defer { stub.tearDown() }
             serve()
             try placeDrawnInGerman(in: stub.browsedFile(for: Self.key))
@@ -186,7 +186,7 @@ struct VectorTileLanguageTests {
     func savedTile() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = try launchAfterGerman(inAnotherLanguage: true, keepingIn: directory)
-            let stub = StubbedTileCache(vectorArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorArchives: archives)
             defer { stub.tearDown() }
             serve()
             try placeDrawnInGerman(in: stub.savedFile(for: Self.key))
@@ -210,7 +210,7 @@ struct VectorTileLanguageTests {
     func savedTileWhileTheServerFails() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = try launchAfterGerman(inAnotherLanguage: true, keepingIn: directory)
-            let stub = StubbedTileCache(vectorArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorArchives: archives)
             defer { stub.tearDown() }
             serve(vector: .status(503))
             let file = stub.savedFile(for: Self.key)
@@ -236,7 +236,7 @@ struct VectorTileLanguageTests {
             let archives = try launchAfterGerman(inAnotherLanguage: inAnotherLanguage, keepingIn: directory)
             let countries = OfflineCountryArchives()
             countries.replace(with: [try slovenia(in: directory)])
-            let stub = StubbedTileCache(vectorArchives: archives, countryArchives: countries)
+            let stub = TileSandbox(scripted: true, vectorArchives: archives, countryArchives: countries)
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .tile() }
             try placeDrawnInGerman(in: stub.browsedFile(for: Self.key))

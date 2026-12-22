@@ -77,7 +77,7 @@ struct VectorTileRetirementTests {
     @Test("a basemap the server no longer has is drawn from the one the manifest names now, not the raster template")
     func retiredBasemapMoves() async throws {
         let (archives, manifests) = try archives(answer: .fixture(revision: 2, basemap: "planet-new"))
-        let stub = StubbedTileCache(vectorArchives: archives)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve(["planet-new"])
 
@@ -97,7 +97,7 @@ struct VectorTileRetirementTests {
     ])
     func retiredBasemapFallsBack(answer: VectorTileArchiveManifest?) async throws {
         let (archives, manifests) = try archives(answer: answer)
-        let stub = StubbedTileCache(vectorArchives: archives)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve([])
 
@@ -115,7 +115,7 @@ struct VectorTileRetirementTests {
     @Test("a saved tile whose basemap is gone stays the tile while the manifest cannot be read")
     func retiredBasemapKeepsASavedTile() async throws {
         let (archives, manifests) = try archives(answer: nil)
-        let stub = StubbedTileCache(vectorArchives: archives)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve([])
         let file = stub.savedFile(for: key)
@@ -136,7 +136,7 @@ struct VectorTileRetirementTests {
             answer: .fixture(revision: 2, basemap: "planet-old", extras: "extras-new"),
             extras: true
         )
-        let stub = StubbedTileCache(vectorArchives: archives)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve(["planet-old", "extras-new"])
 
@@ -157,7 +157,7 @@ struct VectorTileRetirementTests {
             answer: .fixture(revision: 2, basemap: "planet-old", extras: "extras-new"),
             extras: true
         )
-        let stub = StubbedTileCache(vectorArchives: archives)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         let host = vectorHost
         StubTileProtocol.respond { url in
@@ -175,7 +175,7 @@ struct VectorTileRetirementTests {
     @Test("a tile drawn before the archives moved is drawn again from the new ones")
     func tileDrawnBeforeAMoveIsRedrawn() async throws {
         let (archives, _) = try archives(answer: .fixture(revision: 2, basemap: "planet-new"))
-        let stub = StubbedTileCache(vectorArchives: archives)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve(["planet-old", "planet-new"])
         #expect(isDrawn(await stub.cache.loadTile(forKey: key, url: rasterURL)))

@@ -66,7 +66,7 @@ struct OfflineCountryRedrawTests {
     func browsedTile() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = StubbedTileCache(vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .tile() }
             try stub.place(in: stub.browsedFile(for: Self.key(Self.inside)), agedByDays: 1)
@@ -87,7 +87,7 @@ struct OfflineCountryRedrawTests {
     func memoryTile() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = StubbedTileCache(vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
             defer { stub.tearDown() }
             let image = try #require(TileImage(data: TileStore.tileData))
             let insideKey = Self.key(Self.inside)
@@ -111,7 +111,7 @@ struct OfflineCountryRedrawTests {
     func savedTile() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = StubbedTileCache(vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .tile() }
             let key = Self.key(Self.inside)

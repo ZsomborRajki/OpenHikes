@@ -70,12 +70,12 @@ struct MapEntitlementTests {
     /// rewriting it here would push a downgrade to a device that *is* entitled.
     @Test("the stored id is never rewritten by the fallback")
     func fallbackLeavesTheStoredIDAlone() {
-        let defaults = UserDefaults(suiteName: "MapEntitlementTests.\(UUID().uuidString)")
-        guard let defaults else {
+        let suite = "MapEntitlementTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suite) else {
             Issue.record("Couldn't create an isolated defaults suite")
             return
         }
-        defer { defaults.removePersistentDomain(forName: defaults.description) }
+        defer { defaults.removePersistentDomain(forName: suite) }
 
         defaults.set(TileProvider.stadiaOutdoors.id, forKey: SettingsKey.tileProviderID)
         let rendered = TileProvider.selected(in: defaults, entitlement: .notEntitled)

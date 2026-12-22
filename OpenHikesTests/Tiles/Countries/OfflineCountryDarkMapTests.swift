@@ -57,7 +57,7 @@ struct OfflineCountryDarkMapTests {
     func oneCountryTwoPictures() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             let archives = OfflineCountryArchives()
-            let stub = StubbedTileCache(vectorSources: sources, countryArchives: archives)
+            let stub = TileSandbox(scripted: true, vectorSources: sources, countryArchives: archives)
             defer { stub.tearDown() }
             StubTileProtocol.respond { _ in .status(503) }
             archives.replace(with: [try slovenia(in: directory)])

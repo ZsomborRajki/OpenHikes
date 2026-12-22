@@ -53,7 +53,7 @@ extension TileRendererSavedTileTests {
     /// One tile of saved coverage a day past its age, on its own renderer
     /// with a gate of its own.
     private func staleTile(
-        on stub: StubbedTileCache
+        on stub: TileSandbox
     ) throws -> (renderer: CachingTileOverlayRenderer, path: MKTileOverlayPath, key: String) {
         let path = Self.path(0)
         let key = Self.key(for: path)
@@ -79,7 +79,7 @@ extension TileRendererSavedTileTests {
         RefreshRefusal.offline, .lowDataMode,
     ])
     func refusedRefreshKeepsTheSavedCopy(refusal: RefreshRefusal) async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         stub.cache.setNetworkConditions(refusal.conditions)
@@ -102,7 +102,7 @@ extension TileRendererSavedTileTests {
     /// slot each time the copy is drawn again.
     @Test("a refresh while a Retry-After stands asks nobody, and backs off to the server's deadline")
     func standingRetryAfterWithholdsTheRefresh() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         let (renderer, path, key) = try staleTile(on: stub)
@@ -137,7 +137,7 @@ extension TileRendererSavedTileTests {
         StubTileProtocol.Response.status(500), Self.throttled,
     ])
     func failedRefreshBacksOff(response: StubTileProtocol.Response) async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: response)
         let (renderer, path, key) = try staleTile(on: stub)
@@ -172,7 +172,7 @@ extension TileRendererSavedTileTests {
     /// interval, so it outlasts the test however slowly the machine runs it.
     @Test("a saved copy whose refresh is backing off is drawn again without a request")
     func backedOffRefreshStillDrawsTheCopy() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .status(500))
         let (renderer, path, key) = try staleTile(on: stub)
@@ -197,7 +197,7 @@ extension TileRendererSavedTileTests {
     /// second: one refresh per tile, however often its copy is drawn.
     @Test("a saved copy drawn again while its refresh waits does not ask for a second")
     func copyDrawnAgainJoinsTheQueuedRefresh() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let gate = TileLoadGate()
         let renderer = renderer(on: stub, gate: gate)
@@ -230,7 +230,7 @@ extension TileRendererSavedTileTests {
     /// claims the ground it shows even when another hike saved it first.
     @Test("saved coverage drawn ahead of its refresh is still kept for the auto-saved hike")
     func staleCoverageIsOfferedToAutoSave() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let gate = TileLoadGate()
         let renderer = renderer(on: stub, gate: gate)

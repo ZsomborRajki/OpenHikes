@@ -62,9 +62,8 @@ struct TileUserAgentTests {
     /// above true and the policy still unmet.
     @Test("a tile request carries the contact to the server")
     func requestsCarryTheContact() async {
-        StubTileProtocol.reset()
-        defer { StubTileProtocol.reset() }
-        let sandbox = TileSandbox(sessionConfiguration: StubTileProtocol.sessionConfiguration())
+        let sandbox = TileSandbox(scripted: true)
+        defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         guard let url = URL(string: "https://tiles.example.invalid/14/2638/6357.png") else {
             preconditionFailure("Invalid test URL")

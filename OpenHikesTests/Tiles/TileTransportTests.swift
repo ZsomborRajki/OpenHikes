@@ -41,7 +41,7 @@ struct TileTransportTests {
     /// tier — not the durable one, because nobody asked to keep this.
     @Test("a tile that loads is returned and cached in the browsing tier")
     func successfulFetchIsCachedEphemerally() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
@@ -59,7 +59,7 @@ struct TileTransportTests {
     /// there is something to retry.
     @Test("a server error yields no tile and caches nothing", arguments: [404, 429, 500, 503])
     func serverErrorsAreRefused(status: Int) async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .status(status))
 
@@ -76,7 +76,7 @@ struct TileTransportTests {
     /// permanently undecodable file under a key that then looks populated.
     @Test("a 200 that isn't an image is refused")
     func undecodableBodyIsRefused() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .undecodable())
 
@@ -91,7 +91,7 @@ struct TileTransportTests {
     /// it looks at anything else.
     @Test("a response that isn't HTTP is refused")
     func nonHTTPResponseIsRefused() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: Response.nonHTTPTile)
 
@@ -103,7 +103,7 @@ struct TileTransportTests {
     /// not a crash and not an empty tile.
     @Test("a transport failure is a miss")
     func transportFailureIsAMiss() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: Response(failure: URLError(.timedOut)))
 
@@ -117,7 +117,7 @@ struct TileTransportTests {
     /// the configuration was handed.
     @Test("every tile request identifies the app, as OSM's policy requires")
     func requestsCarryTheIdentifyingUserAgent() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
@@ -136,7 +136,7 @@ struct TileTransportTests {
     /// re-fetched — this is the check that runs on the draw path.
     @Test("a tile in memory is served without touching the network")
     func memoryHitMakesNoRequest() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
@@ -152,7 +152,7 @@ struct TileTransportTests {
     /// request even on a cold memory cache.
     @Test("a tile on disk is served without a request", arguments: [false, true])
     func diskHitMakesNoRequest(durable: Bool) async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         // Nothing scripted: any request at all fails the test loudly.
         try stub.place(in: durable ? stub.savedFile(for: key) : stub.browsedFile(for: key))
@@ -168,7 +168,7 @@ struct TileTransportTests {
     /// real one.
     @Test("an expired tile is refetched rather than served")
     func expiredTileIsRefetched() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         try stub.place(in: stub.browsedFile(for: key), agedByDays: 8)
         StubTileProtocol.alwaysRespond(with: .tile())
@@ -184,7 +184,7 @@ struct TileTransportTests {
     /// is only meaningful against.
     @Test("a tile inside its TTL is still served from disk")
     func freshTileIsNotRefetched() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         try stub.place(in: stub.browsedFile(for: key), agedByDays: 6)
 
@@ -199,7 +199,7 @@ struct TileTransportTests {
     /// explicitly asked for cannot live there.
     @Test("a download writes to durable storage, not the browsing cache")
     func downloadWritesDurably() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
@@ -214,7 +214,7 @@ struct TileTransportTests {
     /// manifest only ever claims tiles that are really on disk.
     @Test("a download that fails saves nothing and says so")
     func failedDownloadReportsFailure() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .status(500))
 
@@ -226,7 +226,7 @@ struct TileTransportTests {
     /// server is asked for each tile once, not once per tier.
     @Test("a download promotes an already-browsed tile instead of refetching it")
     func downloadPromotesRatherThanRefetching() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         try stub.place(in: stub.browsedFile(for: key))
 
@@ -241,7 +241,7 @@ struct TileTransportTests {
     /// otherwise every visible tile fires a doomed load on every draw pass.
     @Test("offline, an uncached tile fails without a request")
     func offlineShortCircuits() async {
-        let stub = StubbedTileCache(reachable: false)
+        let stub = TileSandbox(reachable: false, scripted: true)
         defer { stub.tearDown() }
 
         #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
@@ -253,7 +253,7 @@ struct TileTransportTests {
     /// point of the feature.
     @Test("offline, a saved tile is still served")
     func offlineStillServesSavedTiles() async throws {
-        let stub = StubbedTileCache(reachable: false)
+        let stub = TileSandbox(reachable: false, scripted: true)
         defer { stub.tearDown() }
         try stub.place(in: stub.savedFile(for: key))
 
@@ -268,7 +268,7 @@ struct TileTransportTests {
     /// of holes until something else forces a draw pass.
     @Test("reconnecting notifies renderers so they can retry")
     func reconnectNotifiesObservers() async {
-        let stub = StubbedTileCache(reachable: false)
+        let stub = TileSandbox(reachable: false, scripted: true)
         defer { stub.tearDown() }
 
         final class Listener: TileCacheObserver, @unchecked Sendable {
@@ -314,7 +314,7 @@ struct TileTransportTests {
     /// the short-circuit stays in place.
     @Test("reconnecting lets requests through again")
     func reconnectResumesRequests() async {
-        let stub = StubbedTileCache(reachable: false)
+        let stub = TileSandbox(reachable: false, scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
@@ -337,7 +337,7 @@ struct TileTransportTests {
     /// mechanism at all.
     @Test("the map and a download don't ask for the same tile twice")
     func concurrentFetchesAreDeduplicated() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         // Held open so the two really do overlap rather than the second
@@ -360,7 +360,7 @@ struct TileTransportTests {
     /// the outcome rather than by reasoning about which landed first.
     @Test("a shared fetch still leaves exactly one file, in the durable tier")
     func deduplicatedFetchStillFilesDurably() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.setDelay(.milliseconds(150))
@@ -382,7 +382,7 @@ struct TileTransportTests {
     /// cache goes back to the network at all once the first round is over.
     @Test("a key is fetchable again once its in-flight fetch is done")
     func inFlightEntriesAreReleased() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         // The first attempt fails, so nothing is cached to answer the second.
         StubTileProtocol.alwaysRespond(with: .status(500))
@@ -399,7 +399,7 @@ struct TileTransportTests {
 
     @Test("removing a key invalidates its in-flight fetch")
     func removalWinsAgainstInFlightFetch() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.setDelay(.milliseconds(150))
@@ -423,7 +423,7 @@ struct TileTransportTests {
 
     @Test("same-key callers share the first in-flight URL")
     func sameKeyDifferentURLUsesFirstRequest() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.setDelay(.milliseconds(150))
@@ -454,7 +454,7 @@ struct TileTransportTests {
     /// join `TileRetryTests` takes on trust.
     @Test("the overlay reports a loaded tile to the renderer")
     func overlayReportsSuccess() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
@@ -473,7 +473,7 @@ struct TileTransportTests {
 
     @Test("the overlay reports a failed tile to the renderer")
     func overlayReportsFailure() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .status(500))
 

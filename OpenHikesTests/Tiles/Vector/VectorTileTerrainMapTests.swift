@@ -115,7 +115,7 @@ struct VectorTileTerrainMapTests {
     @Test("a tile is drawn in the terrain map's colors with its ground's shadow over them, and filed as the tile")
     func tileIsShaded() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.hillside())
-        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         serveLand()
 
@@ -143,7 +143,7 @@ struct VectorTileTerrainMapTests {
     func tileWithoutItsHeightsIsProvisional() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.hillside())
         database.fail(with: URLError(.timedOut))
-        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         serveLand()
 
@@ -166,7 +166,7 @@ struct VectorTileTerrainMapTests {
         for square in ground.keys where square.column == east {
             database.hold(.failed, as: ElevationSquareGrid.recordName(for: square))
         }
-        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         serveLand()
 
@@ -182,7 +182,7 @@ struct VectorTileTerrainMapTests {
     @Test("a tile too wide to be shaded is the terrain map without relief, filed, and asks for no heights")
     func wideTileIsNotShaded() async throws {
         let (library, database) = ReliefFixture.library()
-        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         serveLand()
         let wide = VectorTileAddress(z: 10, x: 550, y: 356)
@@ -196,7 +196,7 @@ struct VectorTileTerrainMapTests {
 
     @Test("a cache with nowhere to read heights draws the terrain map without relief")
     func noHeightsAtAll() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         serveLand()
 
@@ -209,7 +209,7 @@ struct VectorTileTerrainMapTests {
     @Test("the OpenHikes map asks for no heights")
     func lightMapAsksForNone() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.hillside())
-        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         serveLand()
 
@@ -228,7 +228,7 @@ struct VectorTileTerrainMapTests {
     )
     func noHeightsForATileThatIsNotDrawn(status: Int) async {
         let (library, database) = ReliefFixture.library(holding: Self.hillside())
-        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         let host = vectorHost
         StubTileProtocol.respond { url in url.host() == host ? .status(status) : .tile() }
