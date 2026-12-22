@@ -26,8 +26,8 @@ extension MapView.Coordinator {
         applyRouteShading(shading)
         reobserving(self, mapView, shading) {
             _ = shading.revision
-        } onChange: { coordinator, _, model in
-            coordinator.observeRouteShading(model, on: mapView)
+        } onChange: { coordinator, map, model in
+            coordinator.observeRouteShading(model, on: map)
         }
     }
 
