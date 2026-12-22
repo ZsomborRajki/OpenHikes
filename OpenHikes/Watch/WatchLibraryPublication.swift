@@ -30,6 +30,13 @@ import Foundation
 import OpenHikesShared
 
 struct WatchLibraryPublication {
+    /// The phone's switches that the watch follows, sent to it with the
+    /// library.
+    struct Switches: Equatable {
+        let autoPause: Bool
+        let junctionWarnings: Bool
+    }
+
     /// False for a launch whose store is the in-memory fallback, which
     /// offers nothing — see this file's header.
     let storageIsDurable: Bool
@@ -39,12 +46,9 @@ struct WatchLibraryPublication {
     /// session could take it, its write was refused, or a switch has moved
     /// since the last one taken.
     private(set) var isPending = false
-    // swiftlint:disable discouraged_optional_boolean
     /// The switches as the last context the session took carried them; `nil`
     /// before the first one, which carries both whatever they are.
-    private(set) var sentAutoPause: Bool?
-    private(set) var sentJunctionWarnings: Bool?
-    // swiftlint:enable discouraged_optional_boolean
+    private(set) var sentSwitches: Switches?
 
     init(storageIsDurable: Bool = true) {
         self.storageIsDurable = storageIsDurable
@@ -62,15 +66,7 @@ struct WatchLibraryPublication {
     /// what the watch was last sent, and says whether anything is pending.
     /// The suite's notification names no key, so this is asked on every one.
     mutating func switchesMayHaveChanged(defaults: UserDefaults) -> Bool {
-        if !isPending,
-           WatchSessionCoordinator.catalogToResend(
-               latest,
-               sentAutoPause: sentAutoPause,
-               sentJunctionWarnings: sentJunctionWarnings,
-               defaults: defaults
-           ) != nil {
-            isPending = true
-        }
+        if let sentSwitches, sentSwitches != Switches(defaults) { isPending = true }
         return isPending
     }
 
@@ -93,7 +89,21 @@ struct WatchLibraryPublication {
         let digest = WatchSessionCoordinator.digest(of: latest, defaults: defaults)
         try write(digest)
         isPending = false
-        sentAutoPause = digest.autoPauseEnabled
-        sentJunctionWarnings = digest.junctionWarningsEnabled
+        sentSwitches = Switches(digest)
+    }
+}
+
+extension WatchLibraryPublication.Switches {
+    /// The switches as `defaults` holds them now.
+    init(_ defaults: UserDefaults) {
+        self.init(
+            autoPause: defaults.isOn(.autoPause),
+            junctionWarnings: defaults.isOn(.junctionWarnings)
+        )
+    }
+
+    /// The switches as the watch reads them off `digest`.
+    init(_ digest: WatchLibraryDigest) {
+        self.init(autoPause: digest.isAutoPauseOn, junctionWarnings: digest.isJunctionWarningsOn)
     }
 }
