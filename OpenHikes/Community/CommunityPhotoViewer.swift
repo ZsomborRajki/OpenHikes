@@ -84,7 +84,7 @@ struct CommunityPhotoViewer: View {
     var actions: Context?
 
     /// No bigger than the file: ``CommunityPublisher/photoMaxPixelSize``
-    /// re-encodes every published photograph to 1600 points on its long edge,
+    /// re-encodes every published photograph to 1600 pixels on its long edge,
     /// so asking for more would be asking `ImageIO` to upscale.
     private static let pageMaxPixelSize = 1600
 

@@ -150,6 +150,9 @@ nonisolated enum CommunityRoutePayload {
     }
 
     /// The same, from bytes already in hand.
+    ///
+    /// The byte cap is applied here as well as before the read, because the
+    /// file system does not answer for every URL's size.
     static func contents(from data: Data, limits: Limits = .standard) -> Contents {
         guard data.count <= limits.maximumAssetBytes,
               let document = try? JSONDecoder().decode(CommunityRouteDocument.self, from: data)
@@ -204,12 +207,8 @@ nonisolated enum CommunityRoutePayload {
         )
     }
 
-    /// The same, from bytes already in hand.
-    ///
-    /// Where the suite works, and where the transport's own read lands once it
-    /// has a file. The byte cap is applied here as well rather than trusted to
-    /// the caller: this is the seam, and a seam that only checks what it is
-    /// told to check is one more thing to get wrong at the next call site.
+    /// The route in bytes already in hand, for a suite. The transport reads
+    /// ``contents(atAssetURL:limits:)``, which ends at the same checks.
     static func route(from data: Data, limits: Limits = .standard) -> [RouteCoordinate] {
         contents(from: data, limits: limits).route
     }

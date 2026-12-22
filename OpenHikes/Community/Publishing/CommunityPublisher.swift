@@ -103,24 +103,12 @@ nonisolated enum CommunityPublisher {
     /// asset quota, which this app pays for, and the download of anyone who
     /// opens the hike.
     ///
-    /// It was a dozen, on the argument that a dozen is a generous account of a
-    /// walk and ninety is an album nobody browsing scrolls. The argument about
-    /// *reading* still stands and is not what the number is set by — the
-    /// gallery pages one picture at a time and always did. What set it at
-    /// twelve was the bill, and the bill is a forecast: nothing is published
-    /// yet, so the quota this bounds is being spent by nobody. Raised to
-    /// thirty-six while that is true, which is three times the account a walk
-    /// needs and still an order of magnitude under a day's camera roll.
-    ///
-    /// **This is the number to bring back down first** if the public
-    /// database's asset quota becomes a real cost, and it is the cheapest
-    /// lever there is: it is read in one place on the way up
-    /// (``selectedPhotos(from:excluding:onThisDevice:)``) and quoted rather than restated
-    /// everywhere else, so lowering it changes what new uploads carry and
-    /// nothing about what is already published. At
-    /// ``photoMaxPixelSize``/``photoQuality`` a published photograph is a few
-    /// hundred kilobytes, so this is the difference between roughly four
-    /// megabytes an upload and twelve.
+    /// **This is the number to bring down first** if that quota becomes a real
+    /// cost: lowering it changes what new uploads carry and nothing about what
+    /// is already published. At ``photoMaxPixelSize``/``photoQuality`` a
+    /// published photograph is a few hundred kilobytes, so a full set is
+    /// roughly twelve megabytes. What has to change with it outside the app is
+    /// in *Rules that hold it up* in the repository instructions.
     static let maximumPhotos = 36
 
     /// Shares `hike`, waiting for CloudKit to accept it.

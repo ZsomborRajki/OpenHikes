@@ -5,7 +5,7 @@
 //  The photographs a hiker is about to send, one at a time and as large as the
 //  screen, with the same choice the strip offers on each.
 //
-//  The strip under *What gets shared* is a row of 76-point squares, which is
+//  The strip under *What gets shared* is a row of small squares, which is
 //  enough to count photographs and not enough to choose between them. A walk
 //  with sixty pictures on it is sixty decisions about what strangers will see,
 //  and the hiker had no way to look at any of them properly before making
@@ -14,8 +14,8 @@
 //  ## What it reuses
 //
 //  The pages are ``HikePhotoPager``, which ``HikePhotoViewer`` pages through:
-//  the same decode, the same pinch, and the same three ways a page that cannot
-//  be drawn says why.
+//  the same decode, the same pinch, and the same notice on a page that cannot
+//  be drawn saying why.
 //
 //  The choice is the strip's, not a copy of it: the toggle writes the same
 //  `excluded` set through ``CommunitySharePhotoStrip/toggle(_:in:)``, so

@@ -31,7 +31,10 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Where a mailed request is on the one-way trip from form to handoff.
+/// Where a mailed request is on the trip from form to handoff.
+///
+/// Not a one-way trip: both outcomes lead back to ``editing``, since neither
+/// is evidence that the request got anywhere.
 ///
 /// Both sheets declared this, with the same three cases and the same reason
 /// for two of them. There is no *sent*: what the app can observe is whether

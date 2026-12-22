@@ -318,14 +318,6 @@ nonisolated extension CommunityPublishingEligibility.Reason {
 enum CommunityPublishingCheck {
     private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
 
-    /// Cheap first, and then only if it has to.
-    ///
-    /// The retread check reads every hike this hiker has already sent and
-    /// walks their routes, so it is not asked of a hike that is already
-    /// refused for a reason needing no fetch at all. Ordering the rules by
-    /// cost is also ordering them by certainty, which is the order a hiker
-    /// should be told them in.
-    ///
     /// One already-shared hike, as much of it as the comparison and the offer
     /// need.
     ///
@@ -345,6 +337,14 @@ enum CommunityPublishingCheck {
     }
 
     /// `hike`'s eligibility, or `nil` when the check could not be made.
+    ///
+    /// Cheap first, and then only if it has to.
+    ///
+    /// The retread check reads every hike this hiker has already sent and
+    /// walks their routes, so it is not asked of a hike that is already
+    /// refused for a reason needing no fetch at all. Ordering the rules by
+    /// cost is also ordering them by certainty, which is the order a hiker
+    /// should be told them in.
     ///
     /// A fetch can fail, and a failure says nothing about the hikes. A line
     /// that could not be read is not a line that retraces nothing, and hikes

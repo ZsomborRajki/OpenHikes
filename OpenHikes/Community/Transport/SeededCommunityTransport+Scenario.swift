@@ -8,9 +8,9 @@
 #if DEBUG
 
 nonisolated extension SeededCommunityTransport.Scenario {
-    /// Whether this scenario has a database behind it at all, as opposed
-    /// to being empty or broken. The two that do differ only in what
-    /// ``publication(of:)`` says.
+    /// Whether the published hikes this scenario lists can be opened: their
+    /// lines, their contents and the photographs others added to them.
+    /// ``takenDown`` lists hikes and opens none.
     var servesListings: Bool {
         [.seeded, .published, .reviewing, .curated, .showcase, .commons].contains(self)
     }

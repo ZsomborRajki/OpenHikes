@@ -306,14 +306,12 @@ private extension CommunityPhotoShareSheet {
 
     /// Shown only when photographs from this hike have already been sent.
     ///
-    /// A warning rather than a refusal, for the reason
-    /// ``CommunityShareSheet``'s duplicate warning is one: a submission is
-    /// write-once, so a second send never replaces the first. It is a second
-    /// set beside it, a record of its own that the hiker can ask to have
-    /// removed through *Ask for Photo Removal* like the first — which is a
-    /// perfectly good thing to want, since it is the only way to add the
-    /// pictures from today's walk to a trail somebody contributed to in the
-    /// spring.
+    /// A warning rather than a refusal, because a submission is write-once and
+    /// so a second send never replaces the first. It is a second set beside
+    /// it, a record of its own that the hiker can ask to have removed through
+    /// *Ask for Photo Removal* like the first — which is a perfectly good
+    /// thing to want, since it is the only way to add the pictures from
+    /// today's walk to a trail somebody contributed to in the spring.
     var duplicateSection: some View {
         Section {
             CommunityFootnoteLabel(

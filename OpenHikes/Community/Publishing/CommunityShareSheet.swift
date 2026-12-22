@@ -490,11 +490,9 @@ private extension CommunityShareSheet {
     /// What the hiker can still do about a trail that is already in the list.
     ///
     /// The refusal above says the route is not going anywhere; this is the
-    /// half that is, and without it the sentence *your photographs are a
-    /// different matter* points at nothing. A hike saved from OpenStreetMap or
-    /// from another hiker reaches the contribution form straight from the
-    /// toolbar, because the cheap half of the eligibility can answer from the
-    /// hike alone. A hike that **retraces one this hiker already published**
+    /// half that is. A hike saved from OpenStreetMap or from another hiker
+    /// reaches the contribution form straight from the toolbar, because the
+    /// cheap half of the eligibility can answer from the hike alone. A hike that **retraces one this hiker already published**
     /// cannot: that answer needs every other hike they have sent and a pass
     /// over the routes, which is this screen's fetch and nobody else's. So
     /// this is where that case is offered, and it is the only place it can be.

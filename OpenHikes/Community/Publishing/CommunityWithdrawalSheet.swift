@@ -37,8 +37,6 @@ import Foundation
 import SwiftUI
 
 struct CommunityWithdrawalSheet: View {
-    /// Where the sheet is in the trip from form to handoff. Spelled the same
-    /// way ``CommunityReportSheet``'s is, and for the same reason.
     let withdrawal: CommunityWithdrawal
 
     @Environment(\.openURL) private var openURL

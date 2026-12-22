@@ -61,12 +61,10 @@ nonisolated enum CommunityStaging {
 
     /// The directory one attempt to share one hike stages into.
     ///
-    /// One per *attempt*, not per hike. Two shares can be in flight at once —
-    /// a re-share started while the first upload is still running, which the
-    /// form deliberately allows — and a name that only carried the hike would
-    /// stage both into one directory under the same file names. The second
-    /// writer would then decide what the first one uploaded, since an atomic
-    /// write makes a file whole rather than private.
+    /// One per *attempt*, not per hike, so that no attempt writes into a
+    /// directory another one uploads from or discards. A share killed
+    /// mid-upload leaves its directory behind until the sweep, and the next
+    /// share of the same hike must not stage among its files.
     ///
     /// - Parameter attempt: Unique to this share. Defaulted rather than
     ///   demanded because there is exactly one right value and a caller
@@ -88,8 +86,7 @@ nonisolated enum CommunityStaging {
     /// behind. A contribution and a share are two different uploads of two
     /// different things.
     ///
-    /// Unique per *attempt* for the reason a share's is, and the form allows
-    /// the same second send.
+    /// Unique per *attempt* for the reason a share's is.
     static func contributionDirectory(of hikeID: UUID, attempt: UUID = UUID()) -> URL {
         directory.appending(
             path: "CommunityPhotos-\(hikeID.uuidString)-\(attempt.uuidString)",
