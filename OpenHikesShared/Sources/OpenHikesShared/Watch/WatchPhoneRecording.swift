@@ -139,7 +139,6 @@ public struct WatchRecordingCommand: SharedPayload, Equatable, Identifiable {
     public enum Action: String, Codable, Sendable, CaseIterable {
         case pause = "pause"
         case resume = "resume"
-        case start = "start"
         case stop = "stop"
     }
 
@@ -162,8 +161,8 @@ public struct WatchRecordingCommand: SharedPayload, Equatable, Identifiable {
 ///
 /// Always carries the resulting state, refused or not, so the watch's screen
 /// is corrected by every answer rather than only by the ones that worked. A
-/// hiker who asked to start a hike while one was already running should see
-/// the hike that *is* running, not an error beside a blank screen.
+/// hiker whose Stop was refused should see the hike that *is* still running,
+/// not an error beside a blank screen.
 public struct WatchCommandOutcome: SharedPayload, Equatable {
     public static let currentSchemaVersion = 1
 

@@ -795,9 +795,9 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
     ///
     /// Commands take this door and nothing else — no transfer fallback. A
     /// *fact* delivered late is still a fact; a **button** delivered late is a
-    /// hike that starts ten minutes after the hiker gave up and put their
-    /// watch down. When the phone is out of range the watch says so and
-    /// disables the buttons, which is the honest answer.
+    /// Stop that ends a hike ten minutes after the hiker gave up and walked
+    /// on. When the phone is out of range the watch says so and disables the
+    /// buttons, which is the honest answer.
     func session(
         _ session: WCSession,
         didReceiveMessage message: [String: Any],

@@ -138,7 +138,7 @@ final class WatchRecordingMirror {
     /// the command, which is the same thing `HikeIntentCoordinator` does for
     /// its own callers and for the same reason: the recorder reports refusals
     /// by moving to a phase rather than by throwing, so a caller that merely
-    /// awaited `start()` would confirm a hike that never began.
+    /// awaited `resume()` would confirm a hike that is still paused.
     func perform(_ command: WatchRecordingCommand) async -> WatchCommandOutcome {
         guard let coordinator else {
             return WatchCommandOutcome(
@@ -152,10 +152,6 @@ final class WatchRecordingMirror {
             switch command.action {
             case .pause: _ = try await coordinator.pauseRecording()
             case .resume: _ = try await coordinator.resumeRecording()
-            // The prompt a start would meet is the phone's, and a phone in a
-            // pocket cannot show it — see
-            // ``HikeIntentCoordinator/startRecording(canPromptForLocation:)``.
-            case .start: _ = try await coordinator.startRecording(canPromptForLocation: false)
             case .stop: _ = try await coordinator.stopRecording()
             }
         } catch {
@@ -172,8 +168,8 @@ final class WatchRecordingMirror {
         let reading = await currentReading()
         // Do not count the reply as a delivered push: a successful Stop can
         // lose its reply while the watch retains a running reading. Forget
-        // even an identical pre-command push, because Start and Stop can
-        // both happen between publisher ticks.
+        // even an identical pre-command push, because a recording can begin
+        // on the phone and be stopped from the watch between publisher ticks.
         lastPublished = nil
         return WatchCommandOutcome(
             commandID: command.id,

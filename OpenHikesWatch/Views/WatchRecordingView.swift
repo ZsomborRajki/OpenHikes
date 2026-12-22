@@ -419,7 +419,7 @@ private struct PhoneRecordingPanel: View {
 ///
 /// Shown until it is read rather than for a few seconds: a hiker glancing at a
 /// wrist under a waterproof will miss a banner, and the one sentence that
-/// explains why their hike did not start is worth a tap to dismiss.
+/// explains why their hike did not stop is worth a tap to dismiss.
 private struct RefusalNote: View {
     let text: String
     let dismiss: () -> Void

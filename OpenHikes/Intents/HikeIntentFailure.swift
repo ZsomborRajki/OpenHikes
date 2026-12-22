@@ -29,17 +29,15 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     /// which is about the library and not about a hike in it.
     case hikeNotFound
     /// A start that is waiting on location the hiker has not given. Asked
-    /// for from somewhere that cannot put the prompt up — the watch — while
-    /// the phone has never been asked, or holds only approximate location;
-    /// asked for again while another Start waits on that prompt; or a Start
-    /// whose intent was cancelled before the prompt, or the precision sheet,
-    /// was answered, and which was withdrawn with it. Nothing was started,
-    /// and the hiker is told why rather than told it began. A Pause asked
-    /// for while a Start waits on either is refused with it too: there is
-    /// no recording to pause until the hiker answers.
+    /// for again while another Start waits on that prompt; or a Start whose
+    /// intent was cancelled before the prompt, or the precision sheet, was
+    /// answered, and which was withdrawn with it. Nothing was started, and
+    /// the hiker is told why rather than told it began. A Pause asked for
+    /// while a Start waits on either is refused with it too: there is no
+    /// recording to pause until the hiker answers.
     ///
-    /// The whole sentence is the description, for the reason
-    /// ``walking(trail:)`` gives: the watch shows the description alone.
+    /// The whole sentence is the description, because the watch, whose Pause
+    /// can be refused with it, shows the description alone.
     case needsLocationPermission
     /// Asked to stop, pause or report on a recording that is not running.
     case noActiveRecording
@@ -58,8 +56,8 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     /// asks about first (``RecordingStopStep/confirmDiscard``), and Siri, the
     /// control and the watch cannot ask. So it is left as it was.
     ///
-    /// The whole sentence is the description, for the reason ``walking(trail:)``
-    /// gives: the watch shows the description alone.
+    /// The whole sentence is the description, because the watch shows the
+    /// description alone.
     case recordingNeedsDiscardChoice
     /// The store could not be read. Carries nothing for the same reason
     /// ``couldNotSave`` does not.
@@ -70,11 +68,11 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     case unknownDay
     /// Asked to start a recording while a walk is under way along `trail`.
     /// A hiker walks or records, never both, and ending a walk is the
-    /// hiker's call to make on the screen, not Siri's or the watch's.
+    /// hiker's call to make on the screen, not Siri's or Control Center's.
     ///
     /// The whole sentence is the description, with no recovery suggestion:
-    /// the watch shows the description alone, and "You're hiking X." on its
-    /// own does not say that nothing started, or what to do instead.
+    /// "You're hiking X." on its own does not say that nothing started, or
+    /// what to do instead.
     case walking(trail: String)
 
     var errorDescription: String? {
