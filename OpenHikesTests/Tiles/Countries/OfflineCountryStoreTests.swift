@@ -31,7 +31,7 @@ struct OfflineCountryStoreTests {
             let record = OfflineCountryStore.Record(country: country, installedAt: Date(timeIntervalSince1970: 0))
             try store.write(installed: [record])
 
-            #expect(store.installed() == [record])
+            #expect(try store.indexedRecords() == [record])
             #expect(FileManager.default.fileExists(atPath: store.fileURL(for: file).path))
             #expect(!FileManager.default.fileExists(atPath: store.stagedURL(for: file).path))
         }
@@ -106,8 +106,8 @@ struct OfflineCountryStoreTests {
             let record = OfflineCountryStore.Record(country: country, installedAt: .now)
             try store.write(installed: [record])
 
-            #expect(store.installed() == [record])
-            store.sweep(keeping: store.installed(), pending: [])
+            #expect(try store.indexedRecords() == [record])
+            store.sweep(keeping: try store.indexedRecords(), pending: [])
             #expect(FileManager.default.fileExists(atPath: store.fileURL(for: extras).path))
         }
     }

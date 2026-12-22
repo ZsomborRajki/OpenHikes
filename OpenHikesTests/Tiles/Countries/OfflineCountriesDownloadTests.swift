@@ -77,7 +77,7 @@ struct OfflineCountriesDownloadTests {
             #expect(setup.countries.downloads["SI"] == nil)
             #expect(setup.countries.installedByteCount == Int64(basemap.count + extras.count))
             #expect(setup.store.pending().isEmpty)
-            #expect(setup.store.installed().map(\.country) == [country])
+            #expect(try setup.store.indexedRecords().map(\.country) == [country])
             let found = setup.archives.tile(for: VectorTileAddress(z: 0, x: 0, y: 0), deepest: 15, extrasFrom: 0)
             #expect(found?.basemap == Data("world".utf8))
             #expect(found?.extras == Data("extras".utf8))
@@ -237,7 +237,7 @@ struct OfflineCountriesDownloadTests {
                 setup.countries.update(for: "SI") == nil && setup.countries.downloads["SI"] == nil
             }
 
-            #expect(setup.store.installed().map(\.country.build) == ["20261117"])
+            #expect(try setup.store.indexedRecords().map(\.country.build) == ["20261117"])
             #expect(!FileManager.default.fileExists(atPath: setup.store.fileURL(for: oldFile).path))
         }
     }
@@ -255,7 +255,7 @@ struct OfflineCountriesDownloadTests {
             await settleDelegateHop(until: "the map has let the country go") { setup.archives.isEmpty }
 
             #expect(!setup.countries.isInstalled("SI"))
-            #expect(setup.store.installed().isEmpty)
+            #expect(try setup.store.indexedRecords().isEmpty)
             let file = try #require(country.files.first)
             #expect(!FileManager.default.fileExists(atPath: setup.store.fileURL(for: file).path))
         }

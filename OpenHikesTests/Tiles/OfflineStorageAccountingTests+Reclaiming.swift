@@ -33,7 +33,7 @@ extension StorageAccountingTests {
         await removeAllTiles()
         controller.endStorageAction()
 
-        #expect(controller.currentHike == nil, "a storage action is not the hiker asking for auto-save")
+        #expect(!controller.isSaving(for: selected), "a storage action is not the hiker asking for auto-save")
 
         isOn = true
         controller.switchDidChange()
@@ -92,7 +92,8 @@ extension StorageAccountingTests {
         let during = key(16, 33, 33)
         try await persist(key: during, tile: tile())
         controller.hikeSelectionChanged(to: second)
-        #expect(controller.currentHike == nil, "nothing is saved for while the deletion is under way")
+        #expect(!controller.isSaving(for: first), "nothing is saved for while the deletion is under way")
+        #expect(!controller.isSaving(for: second), "the hike selected meanwhile included")
         #expect(!sandbox.isSaved(during), "so a tile drawn meanwhile is not claimed")
 
         await removeAllTiles()

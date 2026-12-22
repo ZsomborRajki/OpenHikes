@@ -25,7 +25,7 @@ struct OfflineTileEnumerationTests {
 
     private func keys(maxZoom: Int = 14, providerMaxZoom: Int = 19) -> [String] {
         OfflineTileDownloader.tileKeys(
-            for: route,
+            in: TileBoundingBox(route: route),
             providerID: TileProvider.openStreetMap.id,
             providerMaxZoom: providerMaxZoom,
             maxZoom: maxZoom
@@ -109,10 +109,10 @@ struct OfflineTileEnumerationTests {
     @Test("provider is part of the identity of a tile")
     func providerNamespacesKeys() {
         let osm = OfflineTileDownloader.tileKeys(
-            for: route, providerID: "osm", providerMaxZoom: 19, maxZoom: 12
+            in: TileBoundingBox(route: route), providerID: "osm", providerMaxZoom: 19, maxZoom: 12
         )
         let other = OfflineTileDownloader.tileKeys(
-            for: route, providerID: "stadia_outdoors", providerMaxZoom: 20, maxZoom: 12
+            in: TileBoundingBox(route: route), providerID: "stadia_outdoors", providerMaxZoom: 20, maxZoom: 12
         )
         #expect(Set(osm).isDisjoint(with: Set(other)))
     }
@@ -175,7 +175,7 @@ struct OfflineTileEnumerationTests {
             CLLocationCoordinate2D(latitude: 55.0, longitude: 40.0),
         ]
         let keys = OfflineTileDownloader.tileKeys(
-            for: sprawling,
+            in: TileBoundingBox(route: sprawling),
             providerID: "osm",
             providerMaxZoom: 19,
             maxZoom: 19
@@ -193,7 +193,7 @@ struct OfflineTileEnumerationTests {
     func antimeridianRoute() {
         let acrossTheLine = Fixture.antimeridianRoute
         let keys = OfflineTileDownloader.tileKeys(
-            for: acrossTheLine,
+            in: TileBoundingBox(route: acrossTheLine),
             providerID: "osm",
             providerMaxZoom: 19,
             maxZoom: 16
@@ -210,7 +210,7 @@ struct OfflineTileEnumerationTests {
     func antimeridianCoversBothSides() {
         let acrossTheLine = Fixture.antimeridianRoute
         let keys = Set(OfflineTileDownloader.tileKeys(
-            for: acrossTheLine, providerID: "osm", providerMaxZoom: 19, maxZoom: 16
+            in: TileBoundingBox(route: acrossTheLine), providerID: "osm", providerMaxZoom: 19, maxZoom: 16
         ))
         for z in zoomLevels(in: Array(keys)) {
             for coordinate in acrossTheLine {
@@ -232,7 +232,7 @@ struct OfflineTileEnumerationTests {
             CLLocationCoordinate2D(latitude: 55.0, longitude: 40.0),
         ]
         let keys = OfflineTileDownloader.tileKeys(
-            for: sprawling, providerID: "osm", providerMaxZoom: 19, maxZoom: 19
+            in: TileBoundingBox(route: sprawling), providerID: "osm", providerMaxZoom: 19, maxZoom: 19
         )
         #expect(!keys.isEmpty, "a route this size still has an overview worth saving")
 

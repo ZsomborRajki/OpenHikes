@@ -80,7 +80,6 @@ struct AutoSaveControllerTests {
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil, isSwitchedOn: { false })
         let hike = fullHike()
         controller.hikeSelectionChanged(to: hike)
-        #expect(controller.currentHike == nil)
         #expect(!controller.isSaving(for: hike))
         #expect(!controller.isCapReached(for: hike))
     }
@@ -112,7 +111,7 @@ struct AutoSaveControllerTests {
         ) { $0.autoSavedTileKeys = (0..<AutoSaveTileStore.tileCap).map { "saved/\($0)" } }
         controller.hikeSelectionChanged(to: hike)
         await controller.waitForActivation()
-        #expect(controller.currentHike == nil)
+        #expect(!controller.isSaving(for: hike))
         #expect(!controller.isCapReached(for: hike))
     }
 
@@ -125,7 +124,7 @@ struct AutoSaveControllerTests {
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil, isSwitchedOn: { isOn })
         let hike = fullHike()
         controller.hikeSelectionChanged(to: hike)
-        #expect(controller.currentHike == nil)
+        #expect(!controller.isSaving(for: hike))
 
         isOn = true
         controller.switchDidChange()
@@ -144,19 +143,19 @@ struct AutoSaveControllerTests {
     func switchArmsNothingWithoutAHike() throws {
         nonisolated(unsafe) var isOn = false
         let controller = AutoSaveController(store: sandbox.store, drainInterval: nil, isSwitchedOn: { isOn })
+        let hike = fullHike()
         isOn = true
         controller.switchDidChange()
-        #expect(controller.currentHike == nil)
+        #expect(!controller.isSaving(for: hike))
 
         isOn = false
-        let hike = fullHike()
         try context.save()
         controller.hikeSelectionChanged(to: hike)
         context.delete(hike)
         try context.save()
         isOn = true
         controller.switchDidChange()
-        #expect(controller.currentHike == nil)
+        #expect(!controller.isSaving(for: hike))
     }
 
     /// The system base map draws no tiles, so there is nothing to auto-save
@@ -171,7 +170,7 @@ struct AutoSaveControllerTests {
         let hike = fullHike()
 
         controller.hikeSelectionChanged(to: hike)
-        #expect(controller.currentHike == nil)
+        #expect(!controller.isSaving(for: hike))
         #expect(!controller.isCapReached(for: hike))
     }
 
@@ -184,7 +183,7 @@ struct AutoSaveControllerTests {
         controller.hikeSelectionChanged(to: hike)
 
         controller.switchDidChange()
-        #expect(controller.currentHike == nil, "nothing is armed for a map that fetches nothing")
+        #expect(!controller.isSaving(for: hike), "nothing is armed for a map that fetches nothing")
         #expect(controller.selectedHike?.id == hike.id, "and the selection is still known for when one does")
     }
 
@@ -198,11 +197,11 @@ struct AutoSaveControllerTests {
         let hike = fullHike()
 
         controller.hikeSelectionChanged(to: hike)
-        #expect(controller.currentHike == nil)
+        #expect(!controller.isSaving(for: hike))
 
         rendersTiles = true
         controller.hikeSelectionChanged(to: hike)
-        #expect(controller.currentHike?.id == hike.id)
+        #expect(controller.isSaving(for: hike))
         #expect(controller.isCapReached(for: hike))
     }
 
@@ -218,7 +217,7 @@ struct AutoSaveControllerTests {
         let hike = Fixture.hike(in: context, route: route)
 
         controller.hikeSelectionChanged(to: hike)
-        #expect(controller.currentHike?.id == hike.id)
+        #expect(controller.isSaving(for: hike))
         await controller.waitForActivation()
 
         let key = "autosave-long-route/17/1/1@2.0"

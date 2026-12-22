@@ -111,7 +111,7 @@ struct OfflineCountriesDetailTests {
             }
 
             #expect(slovenia.files.allSatisfy(harness.fileExists))
-            #expect(harness.store.installed().first?.hasDetail == true)
+            #expect(try harness.store.indexedRecords().first?.hasDetail == true)
             #expect(harness.countries.addition(to: "SI") == nil)
         }
     }
@@ -143,7 +143,7 @@ struct OfflineCountriesDetailTests {
             for file in slovenia.files {
                 #expect(harness.fileExists(file) == !file.role.isDetail, "\(file.fileName)")
             }
-            #expect(harness.store.installed().first?.hasDetail == false)
+            #expect(try harness.store.indexedRecords().first?.hasDetail == false)
             #expect(harness.countries.removal(from: "SI") == nil)
         }
     }
@@ -194,7 +194,7 @@ struct OfflineCountriesDetailTests {
 
             #expect(harness.downloader.cancelled == ["SI"])
             #expect(harness.countries.downloads["SI"] == nil)
-            #expect(harness.store.installed().isEmpty)
+            #expect(try harness.store.indexedRecords().isEmpty)
         }
     }
 

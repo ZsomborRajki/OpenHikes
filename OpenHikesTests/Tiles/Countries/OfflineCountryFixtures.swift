@@ -417,3 +417,17 @@ struct OfflineCountryHarness {
         FileManager.default.fileExists(atPath: store.fileURL(for: file).path)
     }
 }
+
+nonisolated extension OfflineCountryStore {
+    /// An index that is kept and cannot be read, which is not an empty one.
+    struct UnreadableIndex: Error {}
+
+    /// The areas the index names. Throws where it cannot be read, so a test
+    /// that expects no areas fails on it rather than passing.
+    func indexedRecords() throws -> [Record] {
+        switch index() {
+        case .holding(let records): return records
+        case .unreadable: throw UnreadableIndex()
+        }
+    }
+}

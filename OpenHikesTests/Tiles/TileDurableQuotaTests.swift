@@ -22,14 +22,14 @@ struct TileDurableQuotaTests {
     /// Stadia's real ceiling divided by this leaves room for exactly three
     /// fixture tiles, so the fourth is the one that has to be refused.
     nonisolated private static var scaleForThreeTiles: Double {
-        Double(TileStore.tileByteCount * 3) / Double(TileProvider.stadiaDurableByteLimit)
+        Double(TileStore.tileByteCount * 3) / Double(DurableTileQuota.stadia.byteLimit)
     }
 
     /// Stadia's real ceiling divided by this leaves room for six fixture
     /// tiles — enough that an eight-tile store is over by two and the launch
     /// trim has deletions to make.
     nonisolated private static var scaleForSixTiles: Double {
-        Double(TileStore.tileByteCount * 6) / Double(TileProvider.stadiaDurableByteLimit)
+        Double(TileStore.tileByteCount * 6) / Double(DurableTileQuota.stadia.byteLimit)
     }
 
     nonisolated private static let stadia = TileProvider.stadiaOutdoors.id
@@ -64,10 +64,9 @@ struct TileDurableQuotaTests {
     func ceilingsFollowTheCatalog() async {
         let sandbox = TileSandbox()
         await offMain {
-            #expect(sandbox.cache.durableByteLimit(forProviderID: Self.stadia) != nil)
-            #expect(sandbox.cache.durableByteLimit(forProviderID: Self.osm) == nil)
-            #expect(sandbox.cache.durableByteLimit(forProviderID: nil) == nil)
+            #expect(sandbox.cache.durableSpace(forProviderID: Self.stadia)?.limit == DurableTileQuota.stadia.byteLimit)
             #expect(sandbox.cache.durableSpace(forProviderID: Self.osm) == nil)
+            #expect(TileCache.durableQuota(forProviderID: nil) == nil)
         }
     }
 

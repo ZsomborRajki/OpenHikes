@@ -17,7 +17,7 @@ import UIKit
 @Suite("Map chrome")
 struct MapChromeTests {
     nonisolated private static let darkMaps = [TileProvider.openHikesDark, .openHikesTerrainDark]
-    nonisolated private static let lightMaps = TileProvider.rasterSources.filter { !darkMaps.contains($0) }
+    nonisolated private static let lightMaps = Fixture.rasterProviders.filter { !darkMaps.contains($0) }
 
     @Test("the controls are light over every map drawn light", arguments: lightMaps)
     func lightTiles(provider: TileProvider) {

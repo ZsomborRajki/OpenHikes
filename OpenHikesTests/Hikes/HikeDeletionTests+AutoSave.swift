@@ -84,7 +84,7 @@ extension HikeDeletionTests {
         #expect(hike.autoSavedTileKeys == [Self.tileKey])
         // And the controller, which nothing else would re-arm: the selection
         // never changed, so there is no `onChange` to come.
-        #expect(controller.currentHike?.id == hike.id)
+        #expect(controller.isSaving(for: hike))
         #expect(sandbox.isSaved(Self.tileKey), "and the tile itself is untouched")
     }
 
@@ -111,7 +111,7 @@ extension HikeDeletionTests {
         // stand-down a moment earlier. Planning first would have left that
         // tile out of the plan and on disk, claimed by a hike that is gone.
         #expect(plan != nil)
-        #expect(controller.currentHike == nil, "and auto-save stays down for a hike that really went")
+        #expect(!controller.isSaving(for: hike), "and auto-save stays down for a hike that really went")
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 }

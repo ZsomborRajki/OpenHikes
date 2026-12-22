@@ -36,7 +36,7 @@ struct TileInvalidationTests {
     /// Stadia's real ceiling divided by this leaves room for three fixture
     /// tiles, so eight of them is comfortably over it.
     nonisolated private static var scaleForThreeTiles: Double {
-        Double(TileStore.tileByteCount * 3) / Double(TileProvider.stadiaDurableByteLimit)
+        Double(TileStore.tileByteCount * 3) / Double(DurableTileQuota.stadia.byteLimit)
     }
 
     nonisolated private static func osmKey(_ index: Int) -> String {

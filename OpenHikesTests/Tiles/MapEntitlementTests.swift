@@ -95,8 +95,8 @@ struct MapEntitlementTests {
     @Test("revoking entitlement changes the source resolved for an unchanged selection")
     func revocationReplacesTheRenderedSource() {
         for paid in TileProvider.all.filter(\.requiresPaidAccess) {
-            let entitled = TileProvider.renderable(id: paid.id, entitlement: .entitled).renderedSource
-            let revoked = TileProvider.renderable(id: paid.id, entitlement: .notEntitled).renderedSource
+            let entitled = TileProvider.renderable(id: paid.id, entitlement: .entitled).renderedBase.tileSource
+            let revoked = TileProvider.renderable(id: paid.id, entitlement: .notEntitled).renderedBase.tileSource
 
             #expect(revoked?.providerID == TileProvider.default.id)
             // The overlay is only *replaced* on a build that can render the

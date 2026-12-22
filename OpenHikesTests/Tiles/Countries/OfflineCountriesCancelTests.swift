@@ -121,7 +121,7 @@ struct OfflineCountriesCancelTests {
 
             #expect(harness.countries.isInstalled("SI"), "the area stays while its update cannot be stopped")
             #expect(harness.countries.downloads["SI"] != nil)
-            #expect(harness.store.installed().map(\.country) == [old])
+            #expect(try harness.store.indexedRecords().map(\.country) == [old])
 
             try Self.lockTheList(false, in: directory)
             harness.countries.delete("SI")

@@ -78,7 +78,7 @@ struct OfflineQuotaShortfallTests {
         let capped = OfflineTileDownloader.tileBudget(forProviderID: Self.stadia.id)
         #expect(capped < OfflineTileDownloader.tileBudget)
         #expect(
-            capped == Int(TileProvider.stadiaDurableByteLimit / TileCache.estimatedTileBytes)
+            capped == Int(DurableTileQuota.stadia.byteLimit / TileCache.estimatedTileBytes)
         )
     }
 
@@ -99,6 +99,7 @@ struct OfflineQuotaShortfallTests {
         let downloader = Self.downloader(.unlimited)
         let shortfall = await downloader.spaceShortfall(
             tiles: Self.tiles(100),
+            fetching: Self.tiles(100),
             source: Self.source(Self.osm)
         )
         #expect(shortfall == nil)
@@ -111,6 +112,7 @@ struct OfflineQuotaShortfallTests {
         )
         let shortfall = await downloader.spaceShortfall(
             tiles: Self.tiles(4),
+            fetching: Self.tiles(4),
             source: Self.source(Self.stadia)
         )
         #expect(shortfall == nil)
@@ -132,6 +134,7 @@ struct OfflineQuotaShortfallTests {
         let shortfall = try #require(
             await downloader.spaceShortfall(
                 tiles: Self.tiles(5),
+                fetching: Self.tiles(5),
                 source: Self.source(Self.stadia)
             )
         )
@@ -155,7 +158,11 @@ struct OfflineQuotaShortfallTests {
             )
         )
 
-        let whole = await downloader.spaceShortfall(tiles: plan, source: Self.source(Self.stadia))
+        let whole = await downloader.spaceShortfall(
+            tiles: plan,
+            fetching: plan,
+            source: Self.source(Self.stadia)
+        )
         let gap = await downloader.spaceShortfall(
             tiles: plan,
             fetching: Array(plan.suffix(1)),
@@ -182,7 +189,11 @@ struct OfflineQuotaShortfallTests {
         )
 
         let shortfall = try #require(
-            await downloader.spaceShortfall(tiles: Self.tiles(2), source: Self.source(provider))
+            await downloader.spaceShortfall(
+                tiles: Self.tiles(2),
+                fetching: Self.tiles(2),
+                source: Self.source(provider)
+            )
         )
         #expect(shortfall.licenseHolder == Self.license.holder)
         #expect(shortfall.limit == Self.bytes(forTiles: 4))
@@ -199,6 +210,7 @@ struct OfflineQuotaShortfallTests {
         )
         let shortfall = await downloader.spaceShortfall(
             tiles: Self.tiles(6),
+            fetching: Self.tiles(6),
             source: Self.source(Self.stadia)
         )
         #expect(shortfall == nil)
@@ -220,6 +232,7 @@ struct OfflineQuotaShortfallTests {
         let shortfall = try #require(
             await downloader.spaceShortfall(
                 tiles: Self.tiles(9),
+                fetching: Self.tiles(9),
                 source: Self.source(Self.stadia)
             )
         )

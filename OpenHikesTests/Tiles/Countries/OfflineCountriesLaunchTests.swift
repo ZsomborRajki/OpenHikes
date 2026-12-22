@@ -162,7 +162,7 @@ struct OfflineCountriesLaunchTests {
 
             #expect(!countries.isInstalled("SI"))
             #expect(countries.downloads["SI"] == nil)
-            #expect(store.installed().isEmpty)
+            #expect(try store.indexedRecords().isEmpty)
             #expect(store.pending().isEmpty)
             #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: oldFile).path))
             #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: newFile).path))

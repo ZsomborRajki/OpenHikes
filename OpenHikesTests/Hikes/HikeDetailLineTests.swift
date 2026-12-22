@@ -303,7 +303,7 @@ final class HikeDetailLineTests {
         }
         await model.autoSaveController.waitForActivation()
 
-        #expect(model.autoSaveController.currentHike?.id == imported.id, "auto-save stays with the map's hike")
+        #expect(model.autoSaveController.isSaving(for: imported), "auto-save stays with the map's hike")
         #expect(model.selectedLine.read(of: imported) === importedRead, "and the map keeps its read")
     }
 

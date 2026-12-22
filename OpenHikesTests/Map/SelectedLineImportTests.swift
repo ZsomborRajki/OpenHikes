@@ -353,7 +353,7 @@ final class SelectedLineImportTests {
         selection.autoSave.sceneDidBecomeActive()
         await selection.autoSave.waitForActivation()
 
-        #expect(selection.autoSave.currentHike?.id == next.id)
+        #expect(selection.autoSave.isSaving(for: next))
         #expect(try await claims(Self.movedRoute[2], for: next, key: "selected-line-import/17/waiting@2.0"))
     }
 }

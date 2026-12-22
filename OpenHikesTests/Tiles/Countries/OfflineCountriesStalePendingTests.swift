@@ -60,7 +60,7 @@ struct OfflineCountriesStalePendingTests {
             #expect(harness.countries.downloads["SI"] == nil, "nothing to try again")
             #expect(store.pending().isEmpty)
             #expect(harness.downloader.requests.isEmpty)
-            #expect(store.installed().map(\.country) == [country])
+            #expect(try store.indexedRecords().map(\.country) == [country])
         }
     }
 

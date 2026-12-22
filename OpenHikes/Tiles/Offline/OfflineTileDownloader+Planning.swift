@@ -103,25 +103,10 @@ nonisolated extension OfflineTileDownloader {
         return keys
     }
 
-    /// The cache keys every tile a download of `route` would produce for the
-    /// given provider and depth — so stored tiles can be measured and removed
-    /// after the fact. Deterministic: recomputing yields exactly the saved set.
-    static func tileKeys(
-        for route: [CLLocationCoordinate2D],
-        providerID: String,
-        providerMaxZoom: Int,
-        maxZoom: Int
-    ) -> [String] {
-        tileKeys(
-            in: TileBoundingBox(route: route),
-            providerID: providerID,
-            providerMaxZoom: providerMaxZoom,
-            maxZoom: maxZoom
-        )
-    }
-
-    /// The same, for a download planned over `box` — the spelling a record
-    /// that kept its ``OfflineDownloadRecord/footprint`` is recomputed with.
+    /// The cache keys of every tile a download planned over `box` would
+    /// produce for the given provider and depth, so stored tiles can be
+    /// measured and removed after the fact. Deterministic: recomputing yields
+    /// exactly the saved set.
     static func tileKeys(
         in box: TileBoundingBox?,
         providerID: String,

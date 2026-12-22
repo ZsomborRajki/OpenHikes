@@ -157,14 +157,6 @@ extension OfflineTileDownloader {
         )
     }
 
-    /// A fresh download fetches its whole plan.
-    func spaceShortfall(
-        tiles: [Tile],
-        source: ActiveTileSource
-    ) async -> SpaceShortfall? {
-        await spaceShortfall(tiles: tiles, fetching: tiles, source: source)
-    }
-
     /// The shortfall a download is waiting on, when it is waiting.
     /// Lets a view drive its confirmation off one optional rather than
     /// re-matching the phase.

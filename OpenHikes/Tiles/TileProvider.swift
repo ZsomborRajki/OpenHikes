@@ -174,12 +174,6 @@ nonisolated struct DurableTileQuota: Hashable, Sendable {
 }
 
 nonisolated extension TileProvider {
-    /// The figure ``DurableTileQuota/stadia`` sets, under the name the tests
-    /// that shrink it reason from.
-    static var stadiaDurableByteLimit: Int64 { DurableTileQuota.stadia.byteLimit }
-}
-
-nonisolated extension TileProvider {
     private static let osmMaximumZ = 19
     private static let thunderforestMaximumZ = 22
 
@@ -503,17 +497,6 @@ nonisolated extension TileProvider {
         openStreetMapRaster, stadiaOutdoors, stamenTerrain, thunderforestOutdoors,
     ]
 
-    /// The entries that actually fetch raster tiles — ``all`` minus both
-    /// entries that draw through the system base map.
-    ///
-    /// A view, not a chokepoint: today only the tests take it. Production code
-    /// that reasons about cache keys and download ceilings still filters
-    /// ``all`` itself — see `TileCache+DurableQuota.swift`. Routing those
-    /// through here would be worth doing and is a change to production
-    /// behaviour, not a rename, so until it happens do not read this as the
-    /// single definition its name suggests.
-    static let rasterSources: [TileProvider] = all.filter { !$0.usesSystemBaseMap }
-
     /// The vector source of every provider that has one, by provider id: what
     /// ``TileCache/shared`` draws from before it fetches a raster tile.
     static let vectorSources: [String: VectorTileSource] = Dictionary(
@@ -653,22 +636,6 @@ nonisolated extension TileProvider {
 }
 
 extension TileProvider {
-    /// The overlay source to draw this provider with, or `nil` when it draws no
-    /// raster tiles at all.
-    ///
-    /// `nil` is not an error and not a fallback: it is the instruction to leave
-    /// MapKit's own base map in place and start none of the tile pipeline. It
-    /// is returned instead of an ``ActiveTileSource`` with an empty template so
-    /// there is no value in the system that an overlay could be built from by
-    /// accident.
-    ///
-    /// Main-actor, unlike the rest of the catalog: it builds an
-    /// ``ActiveTileSource``, and only the views that decide what the map draws
-    /// ever need one.
-    var renderedSource: ActiveTileSource? {
-        usesSystemBaseMap ? nil : ActiveTileSource(self)
-    }
-
     /// What the map draws underneath everything else for this provider: one
     /// of MapKit's own maps, or this provider's tiles.
     var renderedBase: MapBase {
@@ -686,7 +653,10 @@ enum MapBase: Equatable {
     case system(SystemMapStyle)
     case tiles(ActiveTileSource)
 
-    /// The overlay source, or `nil` when MapKit's own map is drawn.
+    /// The overlay source, or `nil` when MapKit's own map is drawn: the
+    /// instruction to leave that map in place and start none of the tile
+    /// pipeline. Never a source with an empty template, which an overlay
+    /// could be built from by accident.
     var tileSource: ActiveTileSource? {
         guard case let .tiles(source) = self else { return nil }
         return source

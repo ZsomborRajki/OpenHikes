@@ -45,7 +45,7 @@ struct OfflineCountriesRecoveryTests {
 
             #expect(harness.countries.isInstalled("SI"))
             #expect(harness.fileExists(file))
-            #expect(store.installed().map(\.country) == [country])
+            #expect(try store.indexedRecords().map(\.country) == [country])
         }
     }
 
@@ -105,7 +105,7 @@ struct OfflineCountriesRecoveryTests {
             await settleDelegateHop(until: "the area is installed") { harness.countries.isInstalled("SI") }
             #expect(harness.downloader.requests.count == 2)
             #expect(country.files.allSatisfy(harness.fileExists))
-            #expect(harness.store.installed().map(\.country) == [country])
+            #expect(try harness.store.indexedRecords().map(\.country) == [country])
         }
     }
 

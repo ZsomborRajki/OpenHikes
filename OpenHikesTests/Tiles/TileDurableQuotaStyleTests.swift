@@ -17,13 +17,13 @@ struct TileDurableQuotaStyleTests {
     /// Stadia's real ceiling divided by this leaves room for exactly three
     /// fixture tiles.
     nonisolated private static var scaleForThreeTiles: Double {
-        Double(TileStore.tileByteCount * 3) / Double(TileProvider.stadiaDurableByteLimit)
+        Double(TileStore.tileByteCount * 3) / Double(DurableTileQuota.stadia.byteLimit)
     }
 
     /// Room for six fixture tiles: four of each style is under it per style
     /// and over it together.
     nonisolated private static var scaleForSixTiles: Double {
-        Double(TileStore.tileByteCount * 6) / Double(TileProvider.stadiaDurableByteLimit)
+        Double(TileStore.tileByteCount * 6) / Double(DurableTileQuota.stadia.byteLimit)
     }
 
     nonisolated private static let stadia = TileProvider.stadiaOutdoors.id

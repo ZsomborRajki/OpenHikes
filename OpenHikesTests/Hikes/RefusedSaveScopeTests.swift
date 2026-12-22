@@ -308,7 +308,7 @@ struct RefusedSaveScopeTests {
             return
         }
         #expect(hike.autoSavedTileKeys == [Self.corridorTileKey])
-        #expect(controller.currentHike?.id == hike.id)
+        #expect(controller.isSaving(for: hike))
         // And once on disk, after the save that lands next.
         try context.save()
         let stored = try #require(

@@ -60,7 +60,7 @@ struct TileOwnershipTests {
 
         let claimed = try await offMain { try ownership.tileKeys() }
         let expected = Set(OfflineTileDownloader.tileKeys(
-            for: Fixture.coordinates(Fixture.ridgeRoute),
+            in: TileBoundingBox(route: Fixture.coordinates(Fixture.ridgeRoute)),
             providerID: TileProvider.openStreetMap.id,
             providerMaxZoom: TileProvider.openStreetMap.maximumZ,
             maxZoom: 14
