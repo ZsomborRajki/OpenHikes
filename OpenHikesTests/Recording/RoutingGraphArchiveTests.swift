@@ -13,7 +13,7 @@ import Testing
 
 @Suite("Routing graph archive")
 struct RoutingGraphArchiveTests {
-    /// What the library looks a region up by (`Layout.routing`).
+    /// What the library looks a region up by (``TrailGraphSquareLibrary``).
     @Test("a tile is the region itself, and nothing that is not a z12 region is one")
     func aTileIsARegion() {
         let zoom = RoutingGraphArchive.zoom

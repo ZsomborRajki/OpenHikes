@@ -75,7 +75,6 @@ struct TrailJunctionRealProviderTests {
             squares: TrailGraphSquareLibrary(
                 database: database,
                 downloads: downloads,
-                layout: .routing,
                 clock: clock.read
             ),
             transport: { _ in throw URLError(.notConnectedToInternet) }

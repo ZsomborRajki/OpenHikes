@@ -367,14 +367,10 @@ struct SquareArchiveServerTests {
             Self.tilePath(Self.current): [.ok(Self.squareFile)],
         ])
         let reader = try Self.reader(tiles, bundled: nil)
-        let library = TrailGraphSquareLibrary(database: reader, layout: .routing, directory: nil)
+        let library = TrailGraphSquareLibrary(database: reader)
 
-        let answer = await library.graph(for: Self.region)
+        let fromTile = try #require(await library.graph(for: Self.region))
 
-        guard case .graph(let fromTile, _) = answer else {
-            Issue.record("the archive gave no answer: \(answer)")
-            return
-        }
         #expect(fromTile == fromOverpass)
     }
 }

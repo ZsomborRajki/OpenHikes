@@ -352,7 +352,6 @@ extension HikeRecorderTests {
             squares: TrailGraphSquareLibrary(
                 database: database,
                 downloads: downloads,
-                layout: .routing,
                 clock: clock.read
             ),
             transport: { _ in try overpass.respond() }

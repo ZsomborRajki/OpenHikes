@@ -16,11 +16,10 @@
 //  and lets a region it holds no tile for mean only that the file does not
 //  reach it.
 //
-//  ``TrailGraphSquareLibrary`` reads these before the squares it keeps and
-//  before the tile server, region by region, for both of a launch's
-//  providers. A protocol rather than ``OfflineCountryArchives`` itself, so a
-//  suite hands the library regions of its own, for the reason
-//  ``TrailCellFetching`` is one.
+//  ``TrailGraphSquareLibrary`` reads these before the tile server, region by
+//  region, for both of a launch's providers. A protocol rather than
+//  ``OfflineCountryArchives`` itself, so a suite hands the library regions
+//  of its own, for the reason ``TrailCellFetching`` is one.
 //
 
 import Foundation

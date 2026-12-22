@@ -2,12 +2,11 @@
 //  TrailGraphSquareLibraryCancellationTests.swift
 //  OpenHikesTests
 //
-//  What happens to the request for a square when the regions waiting on it
-//  give up: the last one to leave ends it, and one leaving while another
-//  still waits does not. The square's half of
-//  `OverpassTrailGraphCancellationTests.swift`, whose gate this one copies:
-//  a request held open on a continuation until the case lets it go, never on
-//  a clock, so a loaded machine cannot finish it first.
+//  What happens to the request for a square when the region asking for it is
+//  given up on: it ends, and the square is not taken for one that failed. The
+//  square's half of `OverpassTrailGraphCancellationTests.swift`, whose gate
+//  this one copies: a request held open on a continuation until the case lets
+//  it go, never on a clock, so a loaded machine cannot finish it first.
 //
 
 import CoreLocation
@@ -100,9 +99,7 @@ struct TrailGraphSquareLibraryCancellationTests {
     private static let pollInterval = Duration.milliseconds(5)
     private static let waitBudget = Duration.seconds(10)
 
-    /// Two regions of the square `TrailGraphSquareLibraryTests.squareName`.
     private static let region = TrailGraphSquareLibraryTests.region
-    private static let nextRegion = TrailGraphRegion(zoom: 12, x: 2193, y: 1430)
 
     private static func makeDatabase() -> GatedTrailCellDatabase {
         GatedTrailCellDatabase(
@@ -115,90 +112,52 @@ struct TrailGraphSquareLibraryCancellationTests {
         FileManager.default.temporaryDirectory.appendingPathComponent("graph-square-cancel-\(UUID().uuidString)")
     }
 
-    @Test("the last region giving up on a square ends its request, and keeps nothing", .timeLimit(.minutes(1)))
-    func theLastRegionEndsTheRequest() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let database = Self.makeDatabase()
-        let library = TrailGraphSquareLibrary.squares(database, directory: directory)
-        let name = TrailGraphSquareLibraryTests.squareName
-
-        let asking = Task { await library.graph(for: Self.region) }
-        try await waitFor("the request") { await database.gate.startedCount == 1 }
-        try await waitFor("the region to wait") { await library.waiterCount(forSquareNamed: name) == 1 }
-
-        asking.cancel()
-        try await waitFor("the request to hear of it") { await database.gate.cancelledCount == 1 }
-        // Lets a request that did not hear of it finish, so a broken run
-        // fails below rather than waiting on it for good.
-        await database.gate.release()
-        let answer = await asking.value
-
-        guard case .unreachable = answer else {
-            Issue.record("a region that gave up was answered: \(answer)")
-            return
-        }
-        #expect(await database.gate.completedCount == 0)
-        #expect(await library.waiterCount(forSquareNamed: name) == 0)
-        #expect(!FileManager.default.fileExists(atPath: directory.path), "nothing was kept")
-    }
-
-    @Test("a region giving up leaves the request running for another still waiting", .timeLimit(.minutes(1)))
-    func anotherRegionKeepsTheRequest() async throws {
-        let database = Self.makeDatabase()
-        let library = TrailGraphSquareLibrary.squares(database, directory: nil)
-        let name = TrailGraphSquareLibraryTests.squareName
-
-        let abandoned = Task { await library.graph(for: Self.region) }
-        let kept = Task { await library.graph(for: Self.nextRegion) }
-        try await waitFor("both regions to wait") { await library.waiterCount(forSquareNamed: name) == 2 }
-
-        abandoned.cancel()
-        try await waitFor("the one to leave") { await library.waiterCount(forSquareNamed: name) == 1 }
-        await database.gate.release()
-        let answer = await kept.value
-        let abandonedAnswer = await abandoned.value
-
-        guard case .graph = answer else {
-            Issue.record("the region still waiting was not answered: \(answer)")
-            return
-        }
-        guard case .unreachable = abandonedAnswer else {
-            Issue.record("the region that gave up was read out of the square for nobody: \(abandonedAnswer)")
-            return
-        }
-        #expect(await database.gate.cancelledCount == 0)
-        #expect(await database.gate.completedCount == 1)
-    }
-
     @Test("a region given up on before it asks starts no request", .timeLimit(.minutes(1)))
     func aRegionGivenUpOnAsksNothing() async {
         let database = Self.makeDatabase()
-        let library = TrailGraphSquareLibrary.squares(database, directory: nil)
+        let library = TrailGraphSquareLibrary(database: database)
 
         let answer = await Task {
             withUnsafeCurrentTask { $0?.cancel() }
             return await library.graph(for: Self.region)
         }.value
 
-        guard case .unreachable = answer else {
-            Issue.record("a region given up on was answered: \(answer)")
-            return
-        }
+        #expect(answer == nil)
         #expect(await database.gate.startedCount == 0)
     }
 
-    /// What the reference count is for: Stop cancels a recording's
-    /// prefetches, and the region's task cancelled under them has to reach
-    /// the square's request.
-    @Test("stopping a provider's prefetch ends the request for its square", .timeLimit(.minutes(1)))
+    /// The request cancelled under a region may throw, or hand back the
+    /// square as one that could not be read. Taken for a failure, either
+    /// would send the region to Overpass for the next minute.
+    @Test("a region given up on while its square is out does not leave the square alone", arguments: [false, true])
+    func aRegionGivenUpOnIsNoFailure(answering: Bool) async {
+        let square = TrailGraphSquareLibraryTests.squareName
+        let database = StubTrailCellDatabase(cells: [square: .failed])
+        database.cancelCallers(answering: answering)
+        let library = TrailGraphSquareLibrary(database: database)
+
+        let first = await Task { await library.graph(for: Self.region) }.value
+        let second = await Task { await library.graph(for: Self.region) }.value
+
+        #expect(first == nil)
+        #expect(second == nil)
+        #expect(database.requests == [[square], [square]])
+    }
+
+    /// Stop cancels a recording's prefetches, and the region's task cancelled
+    /// under them has to reach the square's request. Asked for again, the
+    /// region is read from the square, not from Overpass.
+    @Test(
+        "stopping a provider's prefetch ends the request for its square, which is asked for again",
+        .timeLimit(.minutes(1))
+    )
     func aStoppedPrefetchEndsTheRequest() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = Self.makeDatabase()
         let provider = OverpassTrailGraphProvider(
             directory: directory,
-            squares: TrailGraphSquareLibrary.squares(database, directory: nil),
+            squares: TrailGraphSquareLibrary(database: database),
             transport: { _ in
                 Issue.record("a region given up on asked Overpass")
                 throw URLError(.cancelled)
@@ -217,6 +176,10 @@ struct TrailGraphSquareLibraryCancellationTests {
         #expect(throws: (any Error).self) { try result.get() }
         #expect(await database.gate.completedCount == 0)
         #expect(await provider.hasCompleteCachedGraph(covering: [hut]) == false)
+
+        try await provider.prefetch(around: hut)
+        #expect(await database.gate.completedCount == 1)
+        #expect(await provider.hasCompleteCachedGraph(covering: [hut]))
     }
 
     /// Polls an actor-isolated condition against a wall-clock budget, for the
