@@ -115,10 +115,7 @@ nonisolated struct RecordingPoint: Equatable, Sendable {
                 ? .nonPedestrian
                 : nil,
             provenance: flags.contains(.inferred) ? .inferred : nil,
-            // The one flag that outlives the recording it was written in. Every
-            // reader of `.resumed` above this line is live — the matcher
-            // declining to bridge, the accumulator restarting its clock — and
-            // a saved route that dropped it had no way to say a walk with an
+            // Without it a saved route could not say that a walk with an
             // hour's lunch in it was ever interrupted. See ``RouteBoundary``.
             boundary: flags.contains(.resumed) ? .paused : nil
         )
@@ -132,10 +129,8 @@ nonisolated struct RecordingPoint: Equatable, Sendable {
 /// `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)`, and the same
 /// spelling has to exist as a key inside
 /// `NSLocationTemporaryUsageDescriptionDictionary` in `OpenHikes/Info.plist`.
-/// Rename either alone and the code compiles, the linter is happy, every suite
-/// passes, and a recording quietly never gets full accuracy — the same failure
-/// the *Settled decisions* entry on `MovementReminderKind` calls out for its
-/// own raw values.
+/// Rename either alone and the code compiles, and a recording quietly never
+/// gets full accuracy.
 ///
 /// Declared here so `InfoPlistContractTests` can assert the plist against the
 /// literal the recorder actually passes, rather than restating it and agreeing

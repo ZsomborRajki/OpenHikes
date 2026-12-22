@@ -2,13 +2,14 @@
 //  TrailGraphSquareFile.swift
 //  OpenHikes
 //
-//  One square of OpenStreetMap's trails, as the bytes its record's asset
-//  carries. ``TrailGraphSquareGrid`` says which square; this is what is in it.
+//  One square of the trail graph, as the bytes a tile of its archive holds
+//  (``RoutingGraphArchive``), and a public database record's asset.
+//  ``TrailGraphSquareGrid`` says which square; this is what is in it.
 //
 //  ## What a square holds: the ways an Overpass answer would
 //
-//  Each trail is its way: its id, its `highway`, the six other tags an edge of
-//  ``TrailGraph`` keeps, the name of a hiking route it is part of, and every
+//  Each way is written with its id, its `highway`, the six other tags an edge
+//  of ``TrailGraph`` keeps, the name of a hiking route it is part of, and every
 //  one of its nodes, with the node's id and position. Node ids because the
 //  graph is joined at them: two ways that share a node are a junction, and a
 //  graph read from a square has to merge with one read from Overpass, which
@@ -16,10 +17,11 @@
 //  stays the app's to decide — see `TrailGraphSquareLibrary.swift`.
 //
 //  What the tool that writes these decides is what cannot be left for later:
-//  which ways are trails (``TrailGraphHighway/trails``), which of them may be
-//  walked (``permitsWalking(_:)``), and which hiking route names one
-//  (``hikingRouteName(_:)``) — the two rules `OverpassTrailGraphDecoding`
-//  applies to an Overpass answer, written here once for both.
+//  which ways are kept (``TrailGraphHighway``), which of them may be walked
+//  (``permitsWalking(_:)``), and which hiking route names one
+//  (``hikingRouteName(_:)``) — the last two the rules
+//  ``OverpassTrailGraphProvider/decodeGraph(from:)`` applies to an Overpass
+//  answer, written here once for both.
 //
 //  ## The bytes
 //

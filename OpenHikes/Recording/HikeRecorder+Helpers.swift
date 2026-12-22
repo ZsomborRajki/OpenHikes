@@ -512,12 +512,13 @@ extension HikeRecorder {
     private func publishRecordingActivity(_ snapshot: SharedRecordingSnapshot) {
         guard let liveActivityController else { return }
         // A failed session has no panel to feed, and must not be handed a new
-        // one. `fail(_:endLocationUpdates:)` takes the activity down, but the
-        // recorder stays `isActive` afterwards, so the next scene transition
-        // still publishes — for the widget, which does want to hear that the
-        // fixes stopped. Reaching the controller with that publish would find
-        // nothing running and *start* a second activity, reporting a recording
-        // that failed as merely paused: exactly the panel `fail` just removed.
+        // one. `fail(_:endLocationUpdates:endsActivity:)` takes the activity
+        // down, except for a refused resume, but the recorder stays `isActive`
+        // afterwards, so the next scene transition still publishes — for the
+        // widget, which does want to hear that the fixes stopped. Reaching
+        // the controller with that publish would find nothing running and
+        // *start* a second activity, reporting a recording that failed as
+        // merely paused: exactly the panel `fail` just removed.
         // Resuming leaves `.failed` before it publishes, so the walk gets its
         // activity back the moment it is a walk again.
         if case .failed = phase { return }
@@ -603,20 +604,21 @@ extension HikeRecorder {
             // launch that concludes there is no recording reaches here holding
             // no handle to the panel the previous launch left up: a journal
             // that has gone by the time `recoverOpenSession` looks for it, or
-            // a `fail(_:endLocationUpdates:)` that lands before a session ever
-            // exists. Before this, both returned right here and the panel
-            // stayed for its full ten-minute stale window, reporting a walk
-            // that no longer exists. (Recovering and *then* discarding is not
-            // one of them: `finishRecovery` republishes on the way through, so
-            // the controller has adopted the panel by the time Discard is
-            // tapped and the ordinary branch below takes it.)
+            // a `fail(_:endLocationUpdates:endsActivity:)` that lands before a
+            // session ever exists. Left alone, the panel would stay for its
+            // full ten-minute stale window, reporting a walk that no longer
+            // exists. (Recovering and *then* discarding is not one of them:
+            // `finishRecovery` republishes on the way through, so the
+            // controller has adopted the panel by the time Discard is tapped
+            // and the ordinary branch below takes it.)
             //
             // `.recording` rather than everything: a followed trail from the
             // previous launch is still a walk the hiker is on, and the
             // tracker adopts it back on the next matched fix. The controller
             // refuses the sweep when there is nothing of that kind up, so this
             // is a cheap no-op on the ordinary paths that reach it — including
-            // `fail(_:endLocationUpdates:)`, which calls this unconditionally.
+            // `fail(_:endLocationUpdates:endsActivity:)`, which calls this for
+            // every failure but a refused resume.
             liveActivityController.endUnowned(.recording)
             return
         }

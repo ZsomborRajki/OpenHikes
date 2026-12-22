@@ -26,7 +26,7 @@ import Foundation
 /// The shape of every Overpass request this app makes, and the reading of
 /// every response.
 nonisolated enum OverpassRequest {
-    /// The public Overpass instance both callers ask by default.
+    /// The public Overpass instance every caller asks by default.
     ///
     /// Here rather than spelled at each `init` for the reason the rest of this
     /// file is here: two copies of a host name is the drift nobody notices.
@@ -241,7 +241,7 @@ nonisolated enum OverpassRequest {
         return answer
     }
 
-    /// The live transport both callers use unless a suite hands them one of
+    /// The live transport every caller uses unless a suite hands it one of
     /// its own — see *Deliberate test seams* in the repository instructions.
     ///
     /// It is three steps and the middle one is the reason this is here rather
@@ -269,7 +269,7 @@ nonisolated enum OverpassRequest {
         }
     }
 
-    /// Lowercased header names, the way both callers read them.
+    /// Lowercased header names, the way ``body(of:)`` looks one up.
     ///
     /// `HTTPURLResponse.allHeaderFields` preserves whatever case the server
     /// sent, and Overpass mirrors vary — a lookup for `"retry-after"` against
