@@ -77,16 +77,19 @@ enum TrailListRowMetrics {
     static let badgeOpacity: Double = 0.22
 }
 
+/// A word about a row's state, in the row's own colour.
+///
+/// Outside ``TrailListRow`` so that it can be named without saying what the
+/// row leads with.
+struct TrailListBadge {
+    let title: String
+    let tint: Color
+}
+
 /// One row in a list of trails or walks.
 struct TrailListRow<Leading: View>: View {
-    /// A word about the row's state, in the row's own colour.
-    struct Badge {
-        let title: String
-        let tint: Color
-    }
-
     let title: String
-    var badge: Badge?
+    var badge: TrailListBadge?
     let subtitle: String
     /// What to say instead of `subtitle`, where the drawn form is shorthand.
     var spokenSubtitle: String?

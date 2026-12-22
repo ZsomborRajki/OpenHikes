@@ -71,7 +71,7 @@ struct RouteAppearanceTests {
         var generator = SeededGenerator()
         let seed = generator.seed
         for _ in 0..<50 {
-            let hex = Hike.randomTintHex(using: &generator)
+            let hex = RouteTint.random(using: &generator).hexRGBA
             #expect(hex.count == 9, "expected #RRGGBBAA, got \(hex) (seed \(seed))")
             let color = try #require(Color(hex: hex), "seed \(seed)")
             #expect(color.hexRGBA == hex, "seed \(seed)")

@@ -43,7 +43,7 @@ struct HikeListElevationWatchTests {
 
     private func observe(_ stage: HikeListElevationStage) -> Task<Void, Never> {
         Task {
-            await HikeListMetrics.observeElevation(in: stage.hikes, container: stage.container) {
+            await HikeListMetrics.observeElevation(in: stage.hikes, sortedBy: .hilliest, container: stage.container) {
                 stage.didPublish()
             }
         }

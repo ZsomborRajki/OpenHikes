@@ -57,16 +57,9 @@ enum HikeListOrder {
     /// Stable by date within equal positions, so two hikes that somehow share
     /// a number — a store restored from a half-written state — do not swap
     /// places between redraws.
-    static func arrange(
-        _ hikes: [Hike],
-        activeHikeID: UUID?,
-        sort: HikeListSort = .newest
-    ) -> [Hike] {
-        arrange(hikes, activeHikeID: activeHikeID, sort: sort, positions: positions(of: hikes))
-    }
-
-    /// The same, from positions the caller has already read — see
-    /// ``positions(of:)``.
+    ///
+    /// - Parameter positions: Where the hiker has placed each hike, as the
+    ///   caller has already read them: see ``positions(of:)``.
     static func arrange(
         _ hikes: [Hike],
         activeHikeID: UUID?,
@@ -142,16 +135,6 @@ enum HikeListOrder {
             byHike[row.hikeID] = row
         }
         return byHike
-    }
-
-    /// The hikes whose elevation figures must be validated for this sort.
-    ///
-    /// A non-nil cache can describe an older route received from another
-    /// device, so every candidate is checked outside the body. The worker
-    /// reuses matching figures. Other orders need no route validation.
-    static func hikesForElevationValidation(in hikes: [Hike], for sort: HikeListSort) -> [UUID] {
-        guard sort == .hilliest else { return [] }
-        return hikes.map(\.id)
     }
 
     /// Applies a drag, and writes a position for every row while it is at it.

@@ -77,7 +77,7 @@ nonisolated enum RouteTint {
     /// it, and the thread sanitizer instruments the `inout` access anyway:
     /// once `Hike/randomTintHex()` grew a branch ahead of it, every recorder
     /// suite under TSan died with a SEGV on a wild address inside
-    /// `randomTintHex(using:)`. The standard library's own default draw
+    /// ``random(using:)``. The standard library's own default draw
     /// keeps that generator out of instrumented code.
     static func random() -> Color {
         color(hue: .random(in: 0..<1))

@@ -39,7 +39,6 @@ struct LibraryHistoryTests {
         LibraryHikeFacts(
             hikeID: id,
             title: "Walk",
-            date: date,
             distanceMeters: meters,
             climbMeters: 100,
             highestMeters: 1000,
@@ -111,7 +110,7 @@ struct LibraryHistoryTests {
     @Test("the walk a recording wrote of itself is not a second row")
     func aRecordingsOwnWalkIsNotListed() {
         let recording = Self.hike(on: Self.date(2026, 5))
-        let own = Self.walk(of: recording.hikeID, on: recording.date, recordingsOwn: true)
+        let own = Self.walk(of: recording.hikeID, on: Self.date(2026, 5), recordingsOwn: true)
         let entries = Self.entries(of: Self.history(hikes: [recording], walks: [own]))
         #expect(entries.count == 1)
         #expect(entries.first?.walk == nil)
@@ -123,7 +122,7 @@ struct LibraryHistoryTests {
     func aWalkInsideAClockIsNotListed() {
         let trail = Self.hike(on: Self.date(2026, 3), clock: false)
         let recording = Self.hike(on: Self.date(2026, 6), clockLasting: 4 * 3600)
-        let inside = Self.walk(of: trail.hikeID, on: recording.date.addingTimeInterval(600))
+        let inside = Self.walk(of: trail.hikeID, on: Self.date(2026, 6).addingTimeInterval(600))
         let entries = Self.entries(of: Self.history(hikes: [trail, recording], walks: [inside]))
         #expect(entries.map(\.hikeID) == [recording.hikeID])
     }
@@ -170,7 +169,7 @@ struct LibraryHistoryTests {
         let walks = [
             Self.walk(of: trail.hikeID, on: Self.date(2026, 2)),
             Self.walk(of: trail.hikeID, on: Self.date(2026, 7)),
-            Self.walk(of: hikes[1].hikeID, on: hikes[1].date, recordingsOwn: true),
+            Self.walk(of: hikes[1].hikeID, on: Self.date(2025, 11), recordingsOwn: true),
         ]
         let history = Self.history(hikes: hikes, walks: walks)
         let totals = LibraryTotals(hikes: hikes, walks: walks, asOf: Self.endOf2026, calendar: Self.calendar)

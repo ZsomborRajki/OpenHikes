@@ -19,11 +19,6 @@ import OpenHikesData
 import SwiftUI
 
 struct HikeRow: View {
-    struct Status {
-        let title: String
-        let tint: Color
-    }
-
     let hike: Hike
     var isSelected: Bool = false
     /// What is under way on this hike, if anything. Its phase is read by this
@@ -31,10 +26,9 @@ struct HikeRow: View {
     var activity: HikeRowActivity?
 
     var body: some View {
-        let status = activity?.status(of: hike)
         TrailListRow(
             title: hike.displayTitle,
-            badge: status.map { TrailListRow.Badge(title: $0.title, tint: $0.tint) },
+            badge: activity?.status(of: hike),
             subtitle: hike.subtitle,
             selectionTint: isSelected ? hike.tintOpaque : nil,
             identifier: "hike-row"
@@ -83,27 +77,27 @@ enum HikeRowActivity {
     /// `Recording` / `Paused`: the one thing about the row that changes, so a
     /// walk left running by mistake is visible from the list and one tap from
     /// the controls that end it.
-    func status(of hike: Hike) -> HikeRow.Status {
+    func status(of hike: Hike) -> TrailListBadge {
         switch self {
         case .recording(let recorder): Self.status(of: recorder.phase)
-        case .recordingElsewhere: HikeRow.Status(title: String(localized: "Recording"), tint: .red)
+        case .recordingElsewhere: TrailListBadge(title: String(localized: "Recording"), tint: .red)
         case .walk(let walk):
             switch walk.phase {
-            case .paused: HikeRow.Status(title: String(localized: "Paused"), tint: .secondary)
-            case .following, nil: HikeRow.Status(title: String(localized: "Active"), tint: hike.tintOpaque)
+            case .paused: TrailListBadge(title: String(localized: "Paused"), tint: .secondary)
+            case .following, nil: TrailListBadge(title: String(localized: "Active"), tint: hike.tintOpaque)
             }
         }
     }
 
-    private static func status(of phase: HikeRecorder.Phase) -> HikeRow.Status {
+    private static func status(of phase: HikeRecorder.Phase) -> TrailListBadge {
         switch phase {
-        case .idle: HikeRow.Status(title: String(localized: "Recording"), tint: .red)
-        case .recovering: HikeRow.Status(title: String(localized: "Recovering"), tint: .orange)
-        case .waitingForFix: HikeRow.Status(title: String(localized: "Finding GPS"), tint: .orange)
-        case .recording: HikeRow.Status(title: String(localized: "Recording"), tint: .red)
-        case .paused: HikeRow.Status(title: String(localized: "Paused"), tint: .secondary)
-        case .saving: HikeRow.Status(title: String(localized: "Saving"), tint: .orange)
-        case .failed: HikeRow.Status(title: String(localized: "Needs Attention"), tint: .red)
+        case .idle: TrailListBadge(title: String(localized: "Recording"), tint: .red)
+        case .recovering: TrailListBadge(title: String(localized: "Recovering"), tint: .orange)
+        case .waitingForFix: TrailListBadge(title: String(localized: "Finding GPS"), tint: .orange)
+        case .recording: TrailListBadge(title: String(localized: "Recording"), tint: .red)
+        case .paused: TrailListBadge(title: String(localized: "Paused"), tint: .secondary)
+        case .saving: TrailListBadge(title: String(localized: "Saving"), tint: .orange)
+        case .failed: TrailListBadge(title: String(localized: "Needs Attention"), tint: .red)
         }
     }
 }

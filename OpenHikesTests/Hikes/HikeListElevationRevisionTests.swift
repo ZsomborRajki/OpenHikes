@@ -73,9 +73,10 @@ struct HikeListElevationRevisionTests {
         try await sandbox.withStore { context in
             let received = try #require(try Self.hike(id, in: context))
             #expect(received.route == edit.route)
-            let candidates = HikeListOrder.hikesForElevationValidation(in: [received], for: .hilliest)
-            #expect(candidates == [id], "a non-nil figure is not evidence it measures this route")
-            #expect(await HikeListMetrics.fillElevation(for: candidates, in: context.container))
+            #expect(
+                await HikeListMetrics.fillElevation(for: [received.id], in: context.container),
+                "a non-nil figure is not evidence it measures this route"
+            )
             let fresh = try #require(try Self.hike(id, in: ModelContext(context.container)))
             try Self.expectClimb(edit.climb, on: fresh)
         }
@@ -95,7 +96,7 @@ struct HikeListElevationRevisionTests {
         try context.save()
         var publications = 0
         let observing = Task {
-            await HikeListMetrics.observeElevation(in: [hike], container: container) {
+            await HikeListMetrics.observeElevation(in: [hike], sortedBy: .hilliest, container: container) {
                 publications += 1
             }
         }

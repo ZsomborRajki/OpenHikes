@@ -73,7 +73,7 @@ struct HikeLinkSharingTests {
         let publisher = StubHikeLinkPublisher()
         let linkID = try linkID(await sharing(publisher).share(hike, source: source()))
 
-        #expect(HikeLink.isID(linkID))
+        #expect(HikeLinkIDShape.matches(linkID))
         #expect(publisher.published == [linkID])
         #expect(try rows().map(\.linkID) == [linkID])
         #expect(try rows().first?.isConfirmed == true)

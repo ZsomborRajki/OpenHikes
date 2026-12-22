@@ -78,4 +78,64 @@ struct StoredTrailBreakdownTests {
         #expect(surfaceOnly.needsTrailBreakdowns)
         #expect(unrecognizedSurface.needsTrailBreakdowns)
     }
+
+    /// The names and figures are on hikers' devices and in iCloud, so they are
+    /// spelled out here and not read off the categories.
+    @Test("every surface and grade is stored under its own name, with its metres as measured")
+    func theStoredFormIsHeld() {
+        let hike = Hike(title: "Thumsee", distanceMeters: 1000)
+        let surfaces: [String: Double] = [
+            "gravel": 700.5, "ground": 1.0 / 3, "paved": 200, "rock": 40.25, "unknown": 9, "unmapped": 0.1,
+        ]
+        hike.surfaceBreakdown = TrailSurfaceBreakdown(metersByCategory: [
+            .gravel: 700.5, .ground: 1.0 / 3, .paved: 200, .rock: 40.25, .unknown: 9, .unmapped: 0.1,
+        ])
+        #expect(hike.surfaceMetersByCategory == surfaces)
+        #expect(surfaces.count == TrailSurface.allCases.count, "a new surface is spelled out here too")
+
+        let grades: [String: Double] = [
+            "hiking": 700.5, "mountain_hiking": 1.0 / 3, "demanding_mountain_hiking": 200,
+            "alpine_hiking": 40.25, "demanding_alpine_hiking": 9, "difficult_alpine_hiking": 8,
+            "unknown": 7, "unmapped": 0.1,
+        ]
+        hike.difficultyBreakdown = TrailDifficultyBreakdown(metersByCategory: [
+            .hiking: 700.5, .mountainHiking: 1.0 / 3, .demandingMountainHiking: 200,
+            .alpineHiking: 40.25, .demandingAlpineHiking: 9, .difficultAlpineHiking: 8,
+            .unknown: 7, .unmapped: 0.1,
+        ])
+        #expect(hike.difficultyMetersByGrade == grades)
+        #expect(grades.count == TrailDifficulty.allCases.count, "a new grade is spelled out here too")
+
+        for name in surfaces.keys {
+            hike.surfaceMetersByCategory = [name: 12.5]
+            #expect(hike.surfaceBreakdown?.shares.map(\.category.rawValue) == [name])
+            #expect(hike.surfaceBreakdown?.totalMeters == 12.5)
+        }
+        for name in grades.keys {
+            hike.difficultyMetersByGrade = [name: 12.5]
+            #expect(hike.difficultyBreakdown?.shares.map(\.category.rawValue) == [name])
+            #expect(hike.difficultyBreakdown?.totalMeters == 12.5)
+        }
+    }
+
+    @Test("a category not known is dropped, one with no metres is not stored, and none left is none")
+    func unknownAndEmptyCategoriesAreDropped() {
+        let hike = Hike(title: "Thumsee", distanceMeters: 1000)
+
+        hike.difficultyMetersByGrade = ["hiking": 300, "moon_walking": 100]
+        #expect(hike.difficultyBreakdown?.shares.map(\.category) == [.hiking])
+        #expect(hike.difficultyBreakdown?.totalMeters == 300)
+        for unreadable: [String: Double] in [[:], ["moon_walking": 100], ["hiking": 0]] {
+            hike.difficultyMetersByGrade = unreadable
+            #expect(hike.difficultyBreakdown == nil, "\(unreadable)")
+        }
+
+        hike.difficultyBreakdown = TrailDifficultyBreakdown(metersByCategory: [.hiking: 300, .unknown: 0])
+        #expect(hike.difficultyMetersByGrade == ["hiking": 300])
+        hike.difficultyBreakdown = TrailDifficultyBreakdown(metersByCategory: [:])
+        #expect(hike.difficultyMetersByGrade.isEmpty)
+        hike.difficultyMetersByGrade = ["hiking": 300]
+        hike.difficultyBreakdown = nil
+        #expect(hike.difficultyMetersByGrade.isEmpty)
+    }
 }

@@ -59,6 +59,34 @@ struct LibraryTotalsSweepTests {
         #expect(read.walks.map(\.coveredMeters) == [1500])
     }
 
+    /// The row's own date is the day it was saved, or whatever a file's
+    /// metadata said, and never when it was walked.
+    @Test("a hike's own date places no outing: with no clock it is none, and with one it is at its start")
+    func aHikesDatePlacesNothing() async throws {
+        let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let walkedAt = now.addingTimeInterval(-86_400)
+        let route = [47.55, 47.57].map { RouteCoordinate(latitude: $0, longitude: 12.97) }
+        context.insert(Hike(title: "No clock", distanceMeters: 2000, date: now, route: route))
+        let clocked = route.enumerated().map { index, point in
+            RouteCoordinate(
+                latitude: point.latitude,
+                longitude: point.longitude,
+                timestamp: walkedAt.addingTimeInterval(Double(index) * 3600)
+            )
+        }
+        context.insert(Hike(title: "Clocked", distanceMeters: 2000, date: now, route: clocked))
+        try context.save()
+
+        let read = try await LibraryTotalsSweep.outings(from: container, asOf: now)
+
+        #expect(Set(read.hikes.map(\.title)) == ["No clock", "Clocked"])
+        let clockedID = try #require(read.hikes.first { $0.title == "Clocked" }).hikeID
+        #expect(read.outings.map(\.hikeID) == [clockedID])
+        #expect(read.outings.map(\.date) == [walkedAt])
+    }
+
     private static func walk(of hikeID: UUID, covering meters: Double, along revision: String?) -> HikeWalk {
         HikeWalk(
             hikeID: hikeID,

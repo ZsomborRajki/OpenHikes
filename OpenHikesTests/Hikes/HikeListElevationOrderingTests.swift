@@ -58,6 +58,7 @@ struct HikeListElevationOrderingTests {
         let task = Task {
             await HikeListMetrics.observeElevation(
                 in: stage.hikes,
+                sortedBy: .hilliest,
                 container: stage.container,
                 measuring: measurements.measure,
                 checking: looks.look
@@ -230,6 +231,7 @@ struct HikeListElevationOrderingTests {
         let task = Task {
             await HikeListMetrics.observeElevation(
                 in: stage.hikes,
+                sortedBy: .hilliest,
                 container: stage.container,
                 measuring: measurements.measure,
                 checking: StoreHistoryCheck.answer
