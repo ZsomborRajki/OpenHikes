@@ -58,8 +58,7 @@ import OpenHikesData
 /// The Overpass requests a curated search makes, and the arithmetic that
 /// decides which routes are worth asking about.
 ///
-/// A separate type from the fetcher for the reason ``CommunityQueryPolicy`` is
-/// separate from ``CommunityBrowser``: what is being decided here — which
+/// A separate type from the fetcher because what is being decided here — which
 /// routes count, how wide a box is worth asking for — is invisible in the
 /// result and would otherwise only be testable through the network.
 nonisolated enum CuratedTrailQuery {

@@ -35,10 +35,10 @@ struct CommunityListIsolationTests {
         }
     }
 
-    private static func region(kilometers: Double = 20) -> MKCoordinateRegion {
+    private static func region(latitude: Double = 47.63, kilometers: Double = 20) -> MKCoordinateRegion {
         let degrees = kilometers / 111.32
         return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
+            center: CLLocationCoordinate2D(latitude: latitude, longitude: 12.86),
             span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
         )
     }
@@ -106,11 +106,31 @@ struct CommunityListIsolationTests {
 
         let seen = notices.count
         browser.regionDidSettle(Self.region(kilometers: 5000))
-        #expect(browser.areaPrompt == .zoomIn)
+        #expect(browser.isTooFarOut)
         await settleDelegateHop(until: "the zoom line sees the map zoomed out") { notices.count == seen + 1 }
 
         await list.settle()
         #expect(list.count == 0, "the rows are the ones the list already drew")
+    }
+
+    /// Every settle writes ``CommunityBrowser/isTooFarOut``, and the views that
+    /// read it are always on screen.
+    @Test("a pan inside the zoom ceiling builds nothing that says how far out the map is")
+    func aPanBuildsNoNotice() async {
+        let transport = StubCommunityTransport()
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(Self.region())
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+        let notices = ObservationCounter { _ = CommunityAnswerNotices(browser: browser).body }
+        let empty = ObservationCounter { _ = CommunityEmptyRow(browser: browser).body }
+
+        browser.regionDidSettle(Self.region(latitude: 48.5))
+        await notices.settle()
+        await empty.settle()
+
+        #expect(notices.count == 0)
+        #expect(empty.count == 0)
     }
 
     @Test("a place's name reaches the heading and not the list")

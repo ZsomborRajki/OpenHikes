@@ -95,7 +95,7 @@ struct CommunityBrowserRowSketchTests {
         // Nothing for the ridge: had it been dropped and asked for again, it
         // would have no line now.
         transport.outlinesResult = .success(["lake": Self.outline])
-        browser.retry()
+        browser.searchVisibleArea()
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 2, "a second answer landed")

@@ -364,7 +364,7 @@ extension MapCoordinatorTests {
         // that region has to be one the pill can search.
         browser.stopBrowsing()
         browser.startBrowsing()
-        #expect(browser.areaPrompt != .zoomIn)
+        #expect(!browser.isTooFarOut)
         #endif
     }
 }

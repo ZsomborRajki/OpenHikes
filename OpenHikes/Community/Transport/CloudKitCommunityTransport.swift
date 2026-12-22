@@ -159,8 +159,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         // bounding box would need four comparisons against two fields and
         // would still be a box. The unit is metres, and the server's own
         // resolution is around ten kilometres — which is why
-        // ``CommunityQueryPolicy`` refuses to re-ask for a pan smaller than
-        // that would distinguish.
+        // ``CommunityQueryPolicy/minimumRadiusMeters`` is no smaller.
         let predicate = NSPredicate(
             format: "distanceToLocation:fromLocation:(%K, %@) < %f",
             CommunitySchema.Listing.location,

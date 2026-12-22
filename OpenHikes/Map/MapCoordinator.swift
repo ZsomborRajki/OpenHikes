@@ -448,7 +448,7 @@ extension MapView {
         /// which is started with them.
         var isObservingCommunityRoutes = false
         /// The same, for the *Search this area* pill's visibility.
-        var isObservingAreaPrompt = false
+        var isObservingAreaSearch = false
         /// Whether a callout is open, which the pill has to get out of the way
         /// of — see `withdrawAreaSearchForCallout(open:)`.
         var hasOpenCallout = false
@@ -933,17 +933,17 @@ extension MapView.Coordinator {
         // The community list follows the map, and this is the only place it
         // learns the map moved. Deliberately the *settled* region rather than
         // `mapViewDidChangeVisibleRegion`, which fires continuously through a
-        // pan: a hiker dragging across a county would otherwise ask a
-        // question per frame. What arrives here is still filtered again by
-        // ``CommunityQueryPolicy`` before anything reaches the network, and
-        // costs a comparison while browsing is off. The part of the map the
+        // pan: a hiker dragging across a county would otherwise be measured
+        // once a frame. What arrives here asks nothing, but for a
+        // tab just opened that is still waiting for a map it can ask about:
+        // see ``CommunityBrowser/regionDidSettle(_:)``. The part of the map the
         // hiker can see rather than the whole view, which runs on under the
         // sheet — see `MapCoordinator+AreaSearchRegion.swift`.
         let searchable = areaSearchRegion(of: mapView, sheet: .atMiddleDetent)
         community?.regionDidSettle(searchable)
         // And the trail maker's own area search, which asks OpenStreetMap for
         // places rather than routes, under a lower ceiling, and is otherwise
-        // the same offer about the same map. Nothing reaches the network here
+        // the same question about the same map. Nothing reaches the network here
         // either: it is a comparison, and a tap is what spends a request. See
         // ``TrailPointFinder/regionDidSettle(_:)``.
         trailDraftController?.finder.regionDidSettle(searchable)

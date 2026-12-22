@@ -76,7 +76,7 @@ extension CommunityCuratedScopeTests {
 
     /// The tap the button exists for, asking about somewhere new.
     @Test("Search this area asks for the curated trails too")
-    func takingTheOfferAsksOverpass() async {
+    func searchingTheAreaAsksOverpass() async {
         let transport = StubCommunityTransport()
         let browser = await browsing(transport)
 
@@ -87,18 +87,16 @@ extension CommunityCuratedScopeTests {
         #expect(transport.recording.nearbyScopes == [.withCuratedTrails, .withCuratedTrails])
     }
 
-    /// A tap with no offer standing is the same tap — it goes through
-    /// `retry()`, which is also what *Try Again* runs. A retry that dropped
-    /// the trails would leave a rate-limited hiker no way back to them but
-    /// panning away and returning.
-    @Test("a tap with no offer standing still asks for both")
-    func retryAsksOverpass() async {
+    /// The same call *Try Again* runs. One that dropped the trails would leave
+    /// a rate-limited hiker no way back to them but panning away and returning.
+    @Test("asking again about the same area still asks for both")
+    func askingAgainAsksOverpass() async {
         let transport = StubCommunityTransport()
         let browser = await browsing(transport)
 
         browser.searchVisibleArea()
         await settleRequests(of: browser)
-        browser.retry()
+        browser.searchVisibleArea()
         await settleRequests(of: browser)
 
         #expect(
@@ -162,7 +160,6 @@ extension CommunityCuratedScopeTests {
         let issued = browser.issuedRequests
 
         browser.searchVisibleArea()
-        browser.retry()
 
         #expect(browser.issuedRequests == issued)
         await held.open()
@@ -230,7 +227,7 @@ extension CommunityCuratedScopeTests {
         #expect(browser.curatedNotice != nil)
 
         transport.curatedOutcome = .trails(4)
-        browser.retry()
+        browser.searchVisibleArea()
         await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == nil)
@@ -289,7 +286,7 @@ extension CommunityCuratedScopeTests {
         browser.dismissCuratedNotice()
         #expect(browser.curatedNotice == nil)
 
-        browser.retry()
+        browser.searchVisibleArea()
         await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
@@ -379,22 +376,19 @@ extension CommunityCuratedScopeTests {
 
     /// The other half of keeping them: they are kept, not pinned to the
     /// screen. A map that moved while the tab was away is a different question,
-    /// and the answer is the offer the hiker already knows — not a silent
-    /// replacement of good rows with a published-only list.
-    @Test("a map that moved while the tab was away offers the new area")
-    func aPanWhileAwayRaisesTheOffer() async {
+    /// and the pill is how to ask it — not a silent replacement of good rows.
+    @Test("a map that moved while the tab was away is not asked about")
+    func aPanWhileAwayAsksNothing() async {
         let transport = StubCommunityTransport()
         let (browser, askedBefore) = await searchedThenLeftAndReturned(transport)
 
-        // Roughly 44 km north, comfortably past the policy's threshold.
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.startBrowsing()
         await settleRequests(of: browser)
 
-        #expect(browser.areaPrompt == .search, "the hiker is offered where they are now")
         #expect(
             transport.recording.nearbyScopes == askedBefore,
-            "the offer is an invitation, not a request"
+            "asking about the new area is the hiker's tap"
         )
         #expect(
             browser.nearbyListings.map(\.id).sorted() == ["curated-1", "theirs"],

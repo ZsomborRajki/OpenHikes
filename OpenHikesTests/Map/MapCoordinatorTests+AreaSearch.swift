@@ -14,10 +14,10 @@
 //  it is out of the way of the map's hit tests once the fade has landed.
 //  Whether the quarter-second actually *looks* like a fade is a device pass.
 //
-//  What raises and withdraws it is the *Community* tab rather than the offer —
+//  What raises and withdraws it is the *Community* tab rather than the region —
 //  see ``MapSheetList`` — so the fade is driven here by leaving the tab, and
-//  the offer's own comings and goings are asserted on the one thing they still
-//  decide: whether a tap can ask anything.
+//  the zoom ceiling is asserted on the one thing it decides: whether a tap can
+//  ask anything.
 //
 //  The caption under it is asserted here too, and on the same terms: what it
 //  says is ``CuratedTrailNotice``'s and is pinned there, so what is pinned
@@ -38,9 +38,7 @@ import Testing
 
 extension MapCoordinatorTests {
     private static let metersPerDegree: Double = 111_320
-    /// Far enough north of the resting region to clear
-    /// ``CommunityQueryPolicy``'s quarter-radius threshold, so a settle there
-    /// is an offer rather than the same question again.
+    /// Tens of kilometres north of the resting region.
     private static let pannedLatitude = 48.03
 
     private static func areaRegion(
@@ -55,8 +53,7 @@ extension MapCoordinatorTests {
         )
     }
 
-    /// A browser that has opted in and answered once, so the next pan past the
-    /// threshold is an offer rather than a question.
+    /// A browser that has opted in and answered once.
     ///
     /// `curatedOutcome` is armed **after** the opt-in has landed, deliberately.
     /// Opening the tab asks OpenStreetMap too — see ``CommunityNearbyScope`` —
@@ -84,12 +81,12 @@ extension MapCoordinatorTests {
     /// The region is settled again first, and that is not ceremony: attaching
     /// a real `MKMapView` delivers the map's *own* region through
     /// `regionDidChangeAnimated`, which is a continent wide and leaves the
-    /// browser at ``CommunityAreaPrompt/zoomIn``. Every test in this file that
+    /// browser too far out to ask. Every test in this file that
     /// asserts about an enabled pill re-settles somewhere askable after the
     /// attach, for the same reason.
     private func searchThisArea(_ browser: CommunityBrowser) async {
         browser.regionDidSettle(Self.areaRegion(latitude: Self.pannedLatitude))
-        await settle(until: "the offer to be raised") { browser.areaPrompt == .search }
+        #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
         while browser.requestsInFlight > 0 {
             await Task.yield()
@@ -106,7 +103,7 @@ extension MapCoordinatorTests {
         let pill = try #require(coordinator.areaSearchControl)
 
         // The tab is up, so the pill is: it belongs to the community list
-        // rather than to any one offer.
+        // rather than to any one region.
         await settle(until: "the pill to be raised") { !pill.isHidden }
         #expect(pill.alpha == 1)
         #expect(pill.isUserInteractionEnabled)
@@ -126,11 +123,10 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Taking the offer used to take the button with it, which put the one
-    /// control this list has somewhere the hiker had to earn by panning. It
-    /// stays, and asking again is a thing they can do.
-    @Test("taking the offer leaves the pill where it is")
-    func areaPillOutlivesTheOffer() async throws {
+    /// A pill that went with its answer would have to be earned back by
+    /// panning. It stays, and asking again is a thing the hiker can do.
+    @Test("a search that has answered leaves the pill where it is")
+    func areaPillOutlivesItsAnswer() async throws {
         #if os(iOS)
         let browser = await browsingBrowser()
         let coordinator = MapView.Coordinator()
@@ -139,19 +135,15 @@ extension MapCoordinatorTests {
         let pill = try #require(coordinator.areaSearchControl)
 
         browser.regionDidSettle(Self.areaRegion(latitude: Self.pannedLatitude))
-        await settle(until: "the offer to be raised") { browser.areaPrompt == .search }
+        #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
-        // On the **pill**, not on the browser. `commit` clears the prompt and
-        // starts the request in one turn, so the old wait — the prompt alone —
-        // asserted about a control that was still spinning; and waiting on
-        // `browser.isSearching` instead only moves the race, because the
-        // control catches up an observation hop later. The house rule is to
-        // wait on the effect, and the effect here is the pill answering again.
+        await settle(until: "the answer to land") { browser.requestsInFlight == 0 }
+        // And on the **pill**, which catches up an observation hop later.
         await settle(until: "the pill to answer again") {
             pill.isEnabled && !pill.isSearching
         }
 
-        #expect(browser.areaPrompt == .settled, "the offer was taken")
+        #expect(browser.issuedRequests == 2, "precondition: the tap asked")
         #expect(!pill.isHidden, "an answered area is still an area worth asking about again")
         #expect(pill.isUserInteractionEnabled)
         #endif
@@ -232,7 +224,7 @@ extension MapCoordinatorTests {
 
         transport.beforeListingsReturn = { await held.wait() }
         browser.regionDidSettle(Self.areaRegion(latitude: Self.pannedLatitude))
-        await settle(until: "the offer to be raised") { browser.areaPrompt == .search }
+        #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
 
         await settle(until: "the pill to start spinning") { pill.isSearching }
