@@ -136,9 +136,9 @@ nonisolated public enum RouteStep: Codable, Equatable, Sendable {
     case reverse
     /// A loop begun at this distance along it instead.
     case startAt(Double)
-    /// The two cuts the hiker had placed when the next step was made, with
-    /// ``RouteTrim/EndPauses`` as its raw value.
-    case trim(ClosedRange<Double>, endPauses: Int)
+    /// The two cuts the hiker had placed when the next step was made, and
+    /// the pauses on the line's own ends they took off.
+    case trim(ClosedRange<Double>, endPauses: RouteTrim.EndPauses)
 
     /// How many points of its own the step carries.
     public var pathCoordinateCount: Int {
@@ -282,7 +282,7 @@ nonisolated public enum RouteSteps {
         case .reverse: result = withoutTimes(turned(line))
         case let .startAt(meters): result = rotated(line, to: meters)
         case let .trim(range, endPauses):
-            result = RouteTrim.trimmed(line, keeping: range, takingOff: RouteTrim.EndPauses(rawValue: endPauses))
+            result = RouteTrim.trimmed(line, keeping: range, takingOff: endPauses)
         }
         return result.count > 1 && result.lengthMeters > 0 ? result : line
     }

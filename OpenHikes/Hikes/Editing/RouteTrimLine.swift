@@ -27,6 +27,20 @@ nonisolated enum RouteTrimHandle: Sendable {
         case .start: .start
         }
     }
+
+    /// Whether a cut standing `meters` along a whole line `wholeMeters` long
+    /// takes anything off this end of it: it has left the end, or takes off
+    /// the pause standing on it.
+    ///
+    /// Asked of one end at a time, so a view that follows one handle is not
+    /// drawn again when the other moves.
+    func isCut(at meters: Double, alongWholeOf wholeMeters: Double, takingOff pauses: RouteTrim.EndPauses) -> Bool {
+        if pauses.contains(endPause) { return true }
+        return switch self {
+        case .start: meters > 0
+        case .end: meters < wholeMeters
+        }
+    }
 }
 
 nonisolated extension RouteSteps.Applied {
@@ -334,21 +348,13 @@ nonisolated struct RouteTrimLine: Sendable {
     /// ``continuityWeight``. That is what keeps the handle on its own leg of
     /// an out-and-back, whose two legs lie on top of each other.
     func distance(nearest coordinate: CLLocationCoordinate2D, around anchor: Double) -> Double? {
-        var best: (cost: Double, meters: Double)?
-        for index in profile.candidateSegmentRange(near: anchor) {
-            let length = distances[index + 1] - distances[index]
-            // A paused leg is no part of the line — see ``RouteBoundary``.
-            guard length > 0 else { continue }
-            let projection = RouteGeometry.project(
-                coordinate,
-                onSegmentFrom: profile.coordinates[index],
-                to: profile.coordinates[index + 1]
-            )
-            let meters = distances[index] + projection.fraction * length
-            let cost = projection.offRouteMeters + Self.continuityWeight * abs(meters - anchor)
-            if cost < best?.cost ?? .greatestFiniteMagnitude { best = (cost, meters) }
+        distance(
+            of: coordinate,
+            onLegs: profile.candidateSegmentRange(near: anchor),
+            under: .greatestFiniteMagnitude
+        ) { offRouteMeters, meters in
+            offRouteMeters + Self.continuityWeight * abs(meters - anchor)
         }
-        return best?.meters
     }
 
     /// How many metres nearer the finger a spot has to be for each metre
@@ -359,8 +365,25 @@ nonisolated struct RouteTrimLine: Sendable {
     /// it, when that spot is within `reach` metres: where a finger took hold
     /// of the line. Of two passes over the same ground, the first.
     func distance(at coordinate: CLLocationCoordinate2D, within reach: Double) -> Double? {
-        var best: (off: Double, meters: Double)?
-        for index in profile.coordinates.indices.dropLast() {
+        distance(of: coordinate, onLegs: profile.coordinates.indices.dropLast(), under: reach) { offRouteMeters, _ in
+            offRouteMeters
+        }
+    }
+
+    /// How far along the line the best of the spots nearest `coordinate` on
+    /// each of `legs` is: the first of the least `cost`, which has to be under
+    /// `limit`.
+    ///
+    /// - Parameter cost: of a spot, by how far `coordinate` is off it and how
+    ///   far along the line it is.
+    private func distance(
+        of coordinate: CLLocationCoordinate2D,
+        onLegs legs: Range<Int>,
+        under limit: Double,
+        cost: (_ offRouteMeters: Double, _ meters: Double) -> Double
+    ) -> Double? {
+        var best: (cost: Double, meters: Double)?
+        for index in legs {
             let length = distances[index + 1] - distances[index]
             // A paused leg is no part of the line — see ``RouteBoundary``.
             guard length > 0 else { continue }
@@ -369,8 +392,9 @@ nonisolated struct RouteTrimLine: Sendable {
                 onSegmentFrom: profile.coordinates[index],
                 to: profile.coordinates[index + 1]
             )
-            guard projection.offRouteMeters < best?.off ?? reach else { continue }
-            best = (projection.offRouteMeters, distances[index] + projection.fraction * length)
+            let meters = distances[index] + projection.fraction * length
+            let spotCost = cost(projection.offRouteMeters, meters)
+            if spotCost < best?.cost ?? limit { best = (spotCost, meters) }
         }
         return best?.meters
     }

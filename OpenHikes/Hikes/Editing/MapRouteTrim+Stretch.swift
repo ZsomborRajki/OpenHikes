@@ -98,16 +98,8 @@ extension MapView.Coordinator {
         if state.pullCover === polyline { return routeTrimCoverRenderer(for: polyline) }
         let isPicked = state.picked === polyline
         guard isPicked || state.pullBand === polyline else { return nil }
-        let renderer = MKPolylineRenderer(polyline: polyline)
-        #if os(macOS)
-        renderer.strokeColor = NSColor.systemOrange
-        #else
-        renderer.strokeColor = UIColor.systemOrange
-        #endif
-        renderer.lineWidth = isPicked ? Self.trimFocusWidth : Self.pullBandWidth
-        renderer.lineDashPattern = [3, 5]
-        renderer.lineJoin = .round
-        renderer.lineCap = .round
+        let width = isPicked ? Self.trimFocusWidth : Self.pullBandWidth
+        let renderer = routeTrimDashedRenderer(for: polyline, width: width)
         guard isPicked else { return renderer }
         routeTrimMap.stretch.pickedRenderer = renderer
         if let session = routeTrimMap.session, let start = session.spot(of: .start), let end = session.spot(of: .end) {

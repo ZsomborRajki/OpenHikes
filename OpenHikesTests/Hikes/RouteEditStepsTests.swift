@@ -224,7 +224,7 @@ struct RouteEditStepsTests {
 
         await session.reverse()
 
-        #expect(session.steps == [.trim(0...Self.distances[8], endPauses: 0), .reverse])
+        #expect(session.steps == [.trim(0...Self.distances[8], endPauses: []), .reverse])
         #expect(session.trim == nil, "the handles are on the ends of what the cut left")
         #expect(session.totalMeters.isApproximatelyEqual(to: Self.distances[8], absoluteTolerance: 0.01))
         #expect(session.line?.route.first?.latitude == Self.route[8].latitude)
@@ -248,7 +248,7 @@ struct RouteEditStepsTests {
         session.move(.start, to: Self.distances[2])
 
         await session.beginStretch()
-        #expect(session.steps == [.trim(Self.distances[2]...Self.distances[10], endPauses: 0)])
+        #expect(session.steps == [.trim(Self.distances[2]...Self.distances[10], endPauses: [])])
         #expect(session.totalMeters.isApproximatelyEqual(to: Self.distances[8], absoluteTolerance: 0.01))
         #expect(!session.hasChanges)
         #expect(!session.canUndo, "there is nothing to take back but the picking")
@@ -313,7 +313,7 @@ struct RouteEditStepsTests {
             Issue.record("a pull should be a stretch replaced")
             return
         }
-        #expect(routed.steps.first == .trim(Self.distances[1]...Self.distances[10], endPauses: 0))
+        #expect(routed.steps.first == .trim(Self.distances[1]...Self.distances[10], endPauses: []))
         #expect(range.lowerBound.isApproximatelyEqual(to: made.lowerBound, absoluteTolerance: 0.001))
         #expect(range.upperBound.isApproximatelyEqual(to: made.upperBound, absoluteTolerance: 0.001))
         #expect(path.count == 5, "two legs, each with its way round, meeting at the spot")

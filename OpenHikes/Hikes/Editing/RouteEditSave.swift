@@ -70,13 +70,13 @@ nonisolated struct EditedLine: Equatable, Sendable {
         var takingOff: RouteTrim.EndPauses = []
 
         /// The ends of a whole line `wholeMeters` long that these take
-        /// anything off, by the rule ``RouteTrimSession/cuts(_:)`` keeps.
+        /// anything off — see ``RouteTrimHandle/isCut(at:alongWholeOf:takingOff:)``.
         func ends(alongWholeOf wholeMeters: Double) -> Set<RouteTrimHandle> {
-            var ends: Set<RouteTrimHandle> = []
-            guard let range else { return ends }
-            if range.lowerBound > 0 || takingOff.contains(.start) { ends.insert(.start) }
-            if range.upperBound < wholeMeters || takingOff.contains(.end) { ends.insert(.end) }
-            return ends
+            guard let range else { return [] }
+            return Set([RouteTrimHandle.start, .end].filter { handle in
+                let meters = handle == .start ? range.lowerBound : range.upperBound
+                return handle.isCut(at: meters, alongWholeOf: wholeMeters, takingOff: takingOff)
+            })
         }
     }
 
@@ -282,10 +282,6 @@ enum RouteEditOutcome: Equatable, Sendable {
     /// Saved, with the line whose clock Health's workout is written from —
     /// see ``EditedLine/workoutRoute``.
     case saved([RouteCoordinate])
-
-    var isSaved: Bool {
-        if case .saved = self { true } else { false }
-    }
 }
 
 enum RouteEditSave {
@@ -341,7 +337,7 @@ enum RouteEditSave {
         edit.editedUnderSubmissionID = hike.communitySubmissionID
         edit.assembly = edited.assembly ?? edit.assembly
         edit.trim = edited.cuts.range
-        edit.endPausesTakenOff = edited.cuts.range == nil ? [] : edited.cuts.takingOff
+        edit.endPausesTakenOff = edited.cuts.takingOff
         edit.routeSteps = edited.steps
         edit.notOnFoot = edited.notOnFoot
         edit.lineRevision = edited.revision

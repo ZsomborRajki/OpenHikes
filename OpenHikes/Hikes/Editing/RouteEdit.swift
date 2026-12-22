@@ -111,11 +111,10 @@ nonisolated struct RouteEdit: Codable, Equatable, Sendable {
     /// the line as it was saved, or that line itself: a trim is a pair of
     /// cuts on it, so *Edit Route* can move them back out as well as in.
     var trim: ClosedRange<Double>?
-    /// ``RouteTrim/EndPauses`` of ``trim``, as its raw value, or `nil` for
-    /// none: the pauses standing on the whole line's own ends that the cuts
-    /// take off, which no distance along the line can say. Read through
-    /// ``endPausesTakenOff``.
-    var trimEndPauses: Int?
+    /// ``RouteTrim/EndPauses`` of ``trim``, or `nil` for none: the pauses
+    /// standing on the whole line's own ends that the cuts take off, which no
+    /// distance along the line can say. Read through ``endPausesTakenOff``.
+    var trimEndPauses: RouteTrim.EndPauses?
     /// What was done to the whole line beyond its cuts, in the order it was
     /// done, or `nil` for nothing: a stretch drawn along another path or
     /// taken out, the line turned round or closed — see ``RouteStep``. They
@@ -160,8 +159,8 @@ nonisolated struct RouteEdit: Codable, Equatable, Sendable {
 
     /// The pauses on the whole line's ends that ``trim`` takes off.
     var endPausesTakenOff: RouteTrim.EndPauses {
-        get { RouteTrim.EndPauses(rawValue: trimEndPauses ?? 0) }
-        set { trimEndPauses = newValue.isEmpty ? nil : newValue.rawValue }
+        get { trimEndPauses ?? [] }
+        set { trimEndPauses = newValue.isEmpty ? nil : newValue }
     }
 
     /// How many stretches trail matching left for the hiker to look at,
@@ -262,10 +261,6 @@ extension Hike {
     var hasUnreadableRouteEdit: Bool {
         routeEditData != nil && routeEdit == nil
     }
-
-    /// Whether *Edit Route* has changed this hike's line and kept the one it
-    /// had, which is when *Revert to Original* has something to put back.
-    var hasOriginalRoute: Bool { routeEdit?.original != nil }
 
     /// Whether the shared copy of this hike shows a route it has since been
     /// edited away from — see ``RouteEdit/editedUnderSubmissionID``, and

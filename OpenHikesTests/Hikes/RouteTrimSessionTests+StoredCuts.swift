@@ -170,4 +170,22 @@ extension RouteTrimSessionTests {
         #expect(button.count == 2)
         #expect(session.hasChanges)
     }
+
+    @Test("whether one end is cut is asked again when its own handle moves, and not when the other does")
+    func oneCutDoesNotFollowTheOtherHandle() async throws {
+        let session = RouteTrimSession()
+        await session.load(Self.walkThenPausedDrive)
+        let drive = try #require(session.line?.carriedEnds.trailing)
+        session.takeOff(drive, at: .end)
+        let offer = ObservationCounter { _ = session.hasTakenOff(drive, at: .end) }
+        await offer.settle()
+
+        session.move(.start, to: session.totalMeters / 4)
+        await offer.settle()
+        #expect(offer.count == 0)
+
+        session.move(.end, to: session.totalMeters / 2)
+        await offer.settle()
+        #expect(offer.count == 1)
+    }
 }

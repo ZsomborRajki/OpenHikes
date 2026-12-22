@@ -58,7 +58,7 @@ extension RouteTrimSession {
     static let maximumPullMeters = 3000.0
 
     /// Whether a button that makes a step may be pressed.
-    var canMakeSteps: Bool { !isSaving && !isRouting && !isMakingStep }
+    var canMakeSteps: Bool { !isSaving && !isMakingStep }
 
     /// Whether there is a step to take back.
     var canUndo: Bool { !steps.isEmpty && !isSelectingStretch && canMakeSteps }
@@ -110,7 +110,7 @@ extension RouteTrimSession {
         await settled()
         guard line != nil, !isSaving, ground == nil || ground == stepGround else { return false }
         var next = steps
-        if let range = trim { next.append(.trim(range, endPauses: pausesTakenOff.rawValue)) }
+        if let range = trim { next.append(.trim(range, endPauses: pausesTakenOff)) }
         next.append(step)
         guard RouteSteps.pathCoordinateCount(of: next) <= RouteSteps.maximumPathCoordinates else {
             refusal = .tooMuchToKeep
@@ -127,15 +127,17 @@ extension RouteTrimSession {
     }
 
     private func takeBackLastStep() async {
-        var next = steps
-        var cuts = EditedLine.Cuts()
-        if case let .trim(range, endPauses)? = next.popLast() {
-            cuts = EditedLine.Cuts(range: range, takingOff: RouteTrim.EndPauses(rawValue: endPauses))
-        } else if case let .trim(range, endPauses)? = next.last {
-            next.removeLast()
-            cuts = EditedLine.Cuts(range: range, takingOff: RouteTrim.EndPauses(rawValue: endPauses))
+        await redrawGivingBackCut(of: steps.dropLast())
+    }
+
+    /// Draws the line with `made`, the cut they end on, if any, given back to
+    /// the handles.
+    private func redrawGivingBackCut(of made: [RouteStep]) async {
+        guard case let .trim(range, endPauses)? = made.last else {
+            await redraw(with: made)
+            return
         }
-        await redraw(with: next, cuts: cuts)
+        await redraw(with: made.dropLast(), cuts: EditedLine.Cuts(range: range, takingOff: endPauses))
     }
 
     // MARK: A stretch
@@ -147,7 +149,7 @@ extension RouteTrimSession {
         await holdingSteps {
             var next = steps
             let cut = trim
-            if let cut { next.append(.trim(cut, endPauses: pausesTakenOff.rawValue)) }
+            if let cut { next.append(.trim(cut, endPauses: pausesTakenOff)) }
             let picking = await redraw(with: next, selectingStretch: true, trimStepIsOnlyForTheStretch: cut != nil)
             guard picking else { return }
             let total = totalMeters
@@ -161,9 +163,8 @@ extension RouteTrimSession {
     func endStretch() async {
         guard isSelectingStretch, !isSaving else { return }
         await holdingSteps {
-            if trimStepIsOnlyForTheStretch, case let .trim(range, endPauses)? = steps.last {
-                let cuts = EditedLine.Cuts(range: range, takingOff: RouteTrim.EndPauses(rawValue: endPauses))
-                await redraw(with: Array(steps.dropLast()), cuts: cuts)
+            if trimStepIsOnlyForTheStretch {
+                await redrawGivingBackCut(of: steps)
             } else {
                 await redraw(with: steps)
             }

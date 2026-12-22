@@ -249,11 +249,11 @@ struct RouteStepsTests {
     @Test("steps apply in the order they were made, each to the line the one before left")
     func stepsInOrder() {
         let cutThenTurned = RouteSteps.applying(
-            [.trim(0...(Self.step * 6), endPauses: 0), .reverse],
+            [.trim(0...(Self.step * 6), endPauses: []), .reverse],
             to: Self.line
         )
         let turnedThenCut = RouteSteps.applying(
-            [.reverse, .trim(0...(Self.step * 6), endPauses: 0)],
+            [.reverse, .trim(0...(Self.step * 6), endPauses: [])],
             to: Self.line
         )
 
@@ -271,8 +271,8 @@ struct RouteStepsTests {
 
         #expect(ends([.replace((Self.step * 3)...(Self.step * 6), with: Self.detour)]) == [false, false])
         #expect(ends([.pause((Self.step * 3)...(Self.step * 6))]) == [false, false])
-        #expect(ends([.trim((Self.step * 2)...Self.total, endPauses: 0)]) == [true, false])
-        #expect(ends([.trim(0...(Self.step * 6), endPauses: 0)]) == [false, true])
+        #expect(ends([.trim((Self.step * 2)...Self.total, endPauses: [])]) == [true, false])
+        #expect(ends([.trim(0...(Self.step * 6), endPauses: [])]) == [false, true])
         #expect(ends([.pause(0...(Self.step * 3))]) == [true, false])
         #expect(ends([.reverse]) == [true, true])
         #expect(ends([.outAndBack]) == [false, true])
@@ -289,7 +289,7 @@ struct RouteStepsTests {
         #expect(RouteSteps.applying(.pause(0...Self.total), to: Self.line) == Self.line, "that would leave no line")
         #expect(RouteSteps.applying(.startAt(0), to: Self.loop) == Self.loop)
         #expect(RouteSteps.applying(.startAt(Self.loop.lengthMeters), to: Self.loop) == Self.loop)
-        #expect(RouteSteps.applying(.trim(beyond, endPauses: 0), to: Self.line) == Self.line)
+        #expect(RouteSteps.applying(.trim(beyond, endPauses: []), to: Self.line) == Self.line)
         #expect(RouteSteps.applying(.reverse, to: [Self.line[0]]) == [Self.line[0]])
         let unmoved = RouteSteps.applying([.pause(beyond)], to: Self.line)
         #expect(!unmoved.movesStart && !unmoved.movesEnd)
@@ -300,7 +300,7 @@ struct RouteStepsTests {
     @Test("steps are kept and read back as they were, and a path to a decimetre")
     func stepsRoundTrip() throws {
         let steps: [RouteStep] = [
-            .trim(10...900, endPauses: 2),
+            .trim(10...900, endPauses: .end),
             .replace(100...400, with: Self.detour),
             .pause(500...600),
             .reverse,
