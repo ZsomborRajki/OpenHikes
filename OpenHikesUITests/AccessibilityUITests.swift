@@ -33,9 +33,14 @@ nonisolated final class AccessibilityUITests: XCTestCase {
             arguments: [
                 "--ui-test-expanded-sheet",
                 "--ui-test-import-gpx=\(UITestFixture.gpxName)",
+                "--ui-test-weather",
             ]
         )
         awaitHikeRow(titled: UITestFixture.importedHikeTitle, in: app)
+        XCTAssertTrue(
+            element("weather-badge", in: app).waitForExistence(timeout: UITestTimeout.existence),
+            "the badge is drawn only once there is a reading, and an audit sees only what is drawn"
+        )
 
         try audit(app)
     }
@@ -281,13 +286,14 @@ nonisolated final class AccessibilityUITests: XCTestCase {
                 .waitForExistence(timeout: UITestTimeout.navigation)
         )
         XCTAssertEqual(
-            app.buttons["Delete photo"].label,
+            element("photo-delete-button", in: app).label,
             "Delete photo",
             "a trash glyph is not a label"
         )
         XCTAssertEqual(
-            app.buttons["Show where this photo was taken"].label,
-            "Show where this photo was taken"
+            element("photo-show-on-map-button", in: app).label,
+            "Show where this photo was taken",
+            "nor is a map glyph"
         )
         XCTAssertEqual(
             element("photo-gallery-back-button", in: app).label,

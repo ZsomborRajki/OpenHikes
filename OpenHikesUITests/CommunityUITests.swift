@@ -62,18 +62,20 @@ nonisolated final class CommunityUITests: XCTestCase {
     func testCommunityIsAbsentWithoutASeededDatabase() {
         let app = launchApp(arguments: ["--ui-test-expanded-sheet"])
 
+        // The heading first: it stands where the picker would, so once it is
+        // drawn the segment's absence is a fact and not a slow launch.
+        XCTAssertTrue(
+            app.staticTexts["Hikes"].waitForExistence(timeout: UITestTimeout.existence),
+            "a launch with no transport shows the old heading in the picker's place"
+        )
         // The segment rather than the picker's identifier, because the
         // segment is the thing a hiker could tap. A control that is absent
         // from the screen and a control whose container is merely not exposed
         // to the accessibility tree are the same assertion otherwise, and only
         // one of them is the guarantee being made.
         XCTAssertFalse(
-            app.buttons["Community"].waitForExistence(timeout: UITestTimeout.navigation),
+            app.buttons["Community"].exists,
             "an ordinary UI-test launch must not be able to select Community at all"
-        )
-        XCTAssertTrue(
-            app.staticTexts["Hikes"].exists,
-            "a launch with no transport shows the old heading in the picker's place"
         )
     }
 

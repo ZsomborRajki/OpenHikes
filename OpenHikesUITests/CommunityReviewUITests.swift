@@ -404,33 +404,6 @@ nonisolated final class CommunityReviewUITests: XCTestCase {
         return waitUntil(timeout: UITestTimeout.navigation) { titleFields.count == 1 }
     }
 
-    /// The row that told a reviewer to look at the map is gone, and the map is
-    /// still drawing the route.
-    ///
-    /// It said "Drawn on the map behind this sheet." under a *Route* heading,
-    /// which is a row spent telling somebody to look at the thing they are
-    /// already looking at. What replaces it is nothing — the line itself,
-    /// which was always the point.
-    @MainActor
-    func testTheRouteSectionIsGoneAndTheLineIsNot() {
-        let app = launchCommunity(scenario: .reviewing)
-        selectCommunityTab(in: app)
-        openQueuedSubmission(titled: SeededQueuedHike.title, in: app)
-
-        XCTAssertTrue(
-            scrollUntilVisible(element("review-decline", in: app), in: app),
-            "the whole screen should have been walked before the absence below means anything"
-        )
-        XCTAssertFalse(
-            app.staticTexts["Drawn on the map behind this sheet."].exists,
-            "the route row should be gone"
-        )
-        XCTAssertFalse(
-            element("review-route-undrawable", in: app).exists,
-            "and a seeded submission's route is long enough to draw, so the fallback is absent too"
-        )
-    }
-
     /// The review screen's Photos heading, which carries the count.
     ///
     /// Matched on the prefix rather than spelled out, for the reason

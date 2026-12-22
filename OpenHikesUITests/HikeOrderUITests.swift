@@ -69,16 +69,11 @@ nonisolated final class HikeOrderUITests: XCTestCase {
             thenHoldForDuration: 0.8
         )
 
-        _ = waitUntil(timeout: UITestTimeout.navigation) {
-            hikeRow(titled: "Seeded Trail 3", in: app).frame.minY
-                < hikeRow(titled: "Seeded Trail 1", in: app).frame.minY
-        }
-
-        let moved = hikeRow(titled: "Seeded Trail 3", in: app)
-        let displaced = hikeRow(titled: "Seeded Trail 1", in: app)
-        XCTAssertLessThan(
-            moved.frame.minY,
-            displaced.frame.minY,
+        XCTAssertTrue(
+            waitUntil {
+                hikeRow(titled: "Seeded Trail 3", in: app).frame.minY
+                    < hikeRow(titled: "Seeded Trail 1", in: app).frame.minY
+            },
             "the dragged hike should have come to rest above the row it was dropped on"
         )
 
