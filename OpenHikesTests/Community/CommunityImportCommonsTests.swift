@@ -205,4 +205,119 @@ struct CommunityImportCommonsTests {
         #expect(retried.isComplete)
         #expect(hike.photos.count == 2, "the one that landed the first time is not copied twice")
     }
+
+    // MARK: - Beside the other sets
+
+    private static let hut = TrailPlace(
+        latitude: 47.61,
+        longitude: 12.98,
+        name: "Kärlingerhaus",
+        symbol: .shelter,
+        note: ""
+    )
+
+    /// A preview holding the author's photographs, a contributed set and
+    /// Commons', two of each. Every pin claims the author's hut, and is taken
+    /// a minute after the one before it.
+    private static func mixedDetail(own: [URL], contributed: [URL], commons: [URL]) throws -> CommunityHikeDetail {
+        func pin(_ minute: Int) -> CommunityPhotoPin {
+            CommunityPhotoPin(
+                capturedAt: takenOn.addingTimeInterval(Double(minute) * 60),
+                coordinate: Fixture.ridgeRoute[minute].clCoordinate,
+                placeID: hut.id
+            )
+        }
+        var detail = CommunityHikeDetail(
+            listing: .stub(),
+            route: Fixture.ridgeRoute,
+            places: [hut],
+            trackDescription: nil,
+            photoPins: [pin(0), pin(1)],
+            photoFileURLs: own,
+            photosOnRecord: own.count,
+            contributions: [
+                CommunityPhotoContribution(
+                    id: "c1",
+                    photoSubmissionID: "c1-submission",
+                    authorName: "Bence",
+                    authorID: "c1-author",
+                    publishedAt: takenOn,
+                    photoPins: [pin(2), pin(3)],
+                    photoFileURLs: contributed,
+                    photosOnRecord: contributed.count
+                ),
+            ]
+        )
+        detail.commonsPhotos = try zip(commons, ["Cili", "Dora"]).enumerated().map { index, photo in
+            var license = try #require(license(photo.1))
+            license.fileSHA1 = "sha1-\(photo.1)"
+            return CommonsPhoto(
+                pin: pin(4 + index),
+                fileURL: photo.0,
+                credit: CommonsPhotoCredit(author: photo.1, license: license)
+            )
+        }
+        return detail
+    }
+
+    /// Every photograph of ``mixedDetail(own:contributed:commons:)`` on
+    /// `hike`, stamped as its own set is and as no other.
+    private static func expectOwnStamps(on hike: Hike) throws {
+        let photos = hike.photos.sorted { $0.capturedAt < $1.capturedAt }
+        try #require(photos.count == 6)
+        let place = try #require(hike.places.first).id
+        #expect(photos.map(\.importedAuthorName) == [nil, nil, "Bence", "Bence", "Cili", "Dora"])
+        #expect(photos.map(\.placeID) == [place, place, nil, nil, nil, nil])
+        #expect(photos.map(\.matchEvidence) == [nil, nil, nil, nil, .place, .place])
+        #expect(photos.map(\.license?.sourceURL.lastPathComponent) == [
+            nil, nil, nil, nil, "File:Cili.jpg", "File:Dora.jpg",
+        ])
+        #expect(photos.map(\.license?.fileSHA1) == [nil, nil, nil, nil, "sha1-Cili", "sha1-Dora"])
+        #expect(photos.allSatisfy { $0.importedFromListingID == hike.importedFromListingID && !$0.isOwn })
+    }
+
+    @Test("a preview with every kind of photograph gives each copy its own set's stamp, in the strip's order")
+    func everySetKeepsItsOwnStamp() async throws {
+        let staging = Staging()
+        let detail = try Self.mixedDetail(
+            own: [staging.file("own-0"), staging.file("own-1")],
+            contributed: [staging.file("c1-0"), staging.file("c1-1")],
+            commons: [staging.file("commons-0"), staging.file("commons-1")]
+        )
+        let (hike, copy) = try await imported(detail, in: PhotoStoreSandbox())
+
+        #expect(copy.isComplete)
+        #expect(hike.photos.map(\.capturedAt) == hike.photos.map(\.capturedAt).sorted())
+        try Self.expectOwnStamps(on: hike)
+    }
+
+    @Test("a photograph of each set that lands on the retry is stamped as it would have been")
+    func everySetKeepsItsOwnStampOnRetry() async throws {
+        let staging = Staging()
+        let missing = ["own-1", "c1-1", "commons-1"].map { staging.file($0, written: false) }
+        let detail = try Self.mixedDetail(
+            own: [staging.file("own-0"), missing[0]],
+            contributed: [staging.file("c1-0"), missing[1]],
+            commons: [staging.file("commons-0"), missing[2]]
+        )
+        let sandbox = PhotoStoreSandbox()
+        let (hike, first) = try await imported(detail, in: sandbox)
+        #expect(first.failed == [
+            .init(contributionID: nil, index: 1),
+            .init(contributionID: "c1", index: 1),
+            .init(contributionID: CommunityPhotoCopy.commonsSet, index: 1),
+        ])
+
+        for url in missing { try PhotoDiscoveryFixture.sampleImageData().write(to: url) }
+        let second = await CommunityImport.copyPhotos(
+            of: detail,
+            onto: hike,
+            after: first,
+            store: sandbox.store,
+            libraryWriter: StubPhotoLibraryWriter()
+        )
+
+        #expect(second.isComplete)
+        try Self.expectOwnStamps(on: hike)
+    }
 }
