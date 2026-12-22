@@ -185,9 +185,9 @@ extension HikeRecorder {
         provider: any TrailGraphProviding
     ) async {
         guard trailGraphNetworkDecision(.interactive).isAllowed else { return }
-        let coordinates = TrailGraphCorridor.prefetchCoordinates(
-            for: corridor,
-            provider: provider
+        let coordinates = provider.firstCoordinatePerRegion(
+            in: corridor,
+            limit: TrailGraphCorridor.maximumGapRegions
         )
         guard !coordinates.isEmpty else { return }
         Self.logger.debug(

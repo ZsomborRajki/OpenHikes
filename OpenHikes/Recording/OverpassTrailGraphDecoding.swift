@@ -93,7 +93,7 @@ extension OverpassTrailGraphProvider {
             guard let highway = element.tags["highway"],
                   allowedHighways.contains(highway),
                   element.nodes.count > 1,
-                  permitsWalking(element.tags) else { continue }
+                  TrailGraphSquareFile.permitsWalking(element.tags) else { continue }
 
             let nodeIDs = element.nodes
             for (index, (fromID, toID)) in nodeIDs.adjacentPairs().enumerated() {
@@ -123,13 +123,5 @@ extension OverpassTrailGraphProvider {
             }
         }
         return (graphNodes, edges)
-    }
-
-    /// The squares' rule, so a trail is walkable or not whichever brought
-    /// it — see ``TrailGraphSquareFile/permitsWalking(_:)``.
-    nonisolated static func permitsWalking(
-        _ tags: [String: String]
-    ) -> Bool {
-        TrailGraphSquareFile.permitsWalking(tags)
     }
 }

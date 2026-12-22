@@ -190,6 +190,34 @@ struct OverpassTrailGraphSquaresTests {
         #expect(await answering.requests == 0, "refused before Overpass was asked")
     }
 
+    /// `Retry-After` counts from the answer, and a request can be on the wire
+    /// for most of a minute.
+    @Test("a wait Overpass asks for runs from its answer, not from the request", arguments: [false, true])
+    func theWaitRunsFromTheAnswer(withSquares: Bool) async throws {
+        let directory = Self.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = TestClock()
+        let deadline = OverpassRetryDeadline()
+        let overpass = CountingOverpass(statusCode: 429, body: "", headers: ["retry-after": "120"])
+        let failing = StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
+        let provider = OverpassTrailGraphProvider(
+            directory: directory,
+            clock: clock.read,
+            squares: withSquares ? TrailGraphSquareLibrary(database: failing, clock: clock.read) : nil,
+            retryDeadline: deadline,
+            transport: { _ in
+                clock.advance(by: 20)
+                return await overpass.respond()
+            }
+        )
+
+        await #expect(throws: TrailGraphProviderError.rateLimited(retryAfter: 120)) {
+            try await provider.prefetch(around: Self.hut)
+        }
+
+        #expect(deadline.delay(at: clock.now) == 120)
+    }
+
     /// A region the squares cannot answer, while the shared deadline holds,
     /// is refused before Overpass is asked. That refusal is the deadline's
     /// own, read back, and must not be recorded again: at a later clock

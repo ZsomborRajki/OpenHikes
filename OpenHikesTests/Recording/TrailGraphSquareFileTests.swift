@@ -73,10 +73,6 @@ struct TrailGraphSquareFileTests {
         #expect(!TrailGraphSquareFile.permitsWalking(["access": "private"]))
         #expect(TrailGraphSquareFile.permitsWalking(["access": "private", "foot": "designated"]))
         #expect(!TrailGraphSquareFile.permitsWalking(["access": "yes", "foot": "private"]))
-        #expect(
-            OverpassTrailGraphProvider.permitsWalking(["access": "no"])
-                == TrailGraphSquareFile.permitsWalking(["access": "no"])
-        )
     }
 
     @Test("a hiking route names its ways by name, else by number, and the first in order wins")
