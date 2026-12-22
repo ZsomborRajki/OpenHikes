@@ -55,12 +55,7 @@ extension RouteEditSaveTests {
         let line = hike.route
         let distances = RouteTrim.distances(along: line)
         let cut = distances[Unreadable.kept.lowerBound]...distances[Unreadable.kept.upperBound]
-        let edited = try #require(EditedLine(
-            whole: line,
-            distances: distances,
-            cuts: EditedLine.Cuts(range: cut),
-            replacing: line
-        ))
+        let edited = try #require(Fixture.edited(line, keeping: cut, replacing: line))
 
         let outcome = RouteEditSave.write(edited, to: hike, replacing: line, in: context)
 

@@ -41,14 +41,8 @@ struct RouteEditForeignLineTests {
 
     /// `route` cut to its middle third.
     private static func middleThird(of route: [RouteCoordinate]) throws -> EditedLine {
-        let distances = RouteTrim.distances(along: route)
-        let length = try #require(distances.last)
-        return try #require(EditedLine(
-            whole: route,
-            distances: distances,
-            cuts: EditedLine.Cuts(range: length / 3...length * 2 / 3),
-            replacing: route
-        ))
+        let length = try #require(RouteTrim.distances(along: route).last)
+        return try #require(Fixture.edited(route, keeping: length / 3...length * 2 / 3, replacing: route))
     }
 
     /// What a 1.6 build's maker kept of how it drew a trail, as that build

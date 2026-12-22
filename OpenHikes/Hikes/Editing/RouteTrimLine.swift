@@ -29,6 +29,17 @@ nonisolated enum RouteTrimHandle: Sendable {
     }
 }
 
+nonisolated extension RouteSteps.Applied {
+    /// The ends of the line the steps moved. An end a step moved is an end
+    /// cut, for what a save does to the clock there.
+    var movedEnds: Set<RouteTrimHandle> {
+        var ends: Set<RouteTrimHandle> = []
+        if movesStart { ends.insert(.start) }
+        if movesEnd { ends.insert(.end) }
+        return ends
+    }
+}
+
 /// The line a session trims, measured once, off the main actor.
 nonisolated struct RouteTrimLine: Sendable {
     /// Where a cut stands on the map.
@@ -39,7 +50,11 @@ nonisolated struct RouteTrimLine: Sendable {
         let drawnFraction: Double
     }
 
-    let route: [RouteCoordinate]
+    /// The line the steps leave, and what they did to its ends and its clock.
+    let applied: RouteSteps.Applied
+    /// The steps made on the line the pieces put together. A line with any
+    /// has no stretches to point at: a step moves the ground they stood on.
+    let steps: [RouteStep]
     let profile: RouteProfile
     let carriedEnds: RouteCarriedEnds
     /// Whether the line comes back to where it began, the way it came or
@@ -55,27 +70,12 @@ nonisolated struct RouteTrimLine: Sendable {
     /// with no stretches to check.
     var pieces: [RouteAssembly.Piece] = []
     var pieceRanges: [ClosedRange<Int>?] = []
-    /// The steps made on the line the pieces put together — see
-    /// ``RouteStep``. A line with any has no stretches to point at: a step
-    /// moves the ground they stood on.
-    var steps: [RouteStep] = []
-    /// The ends of the line a step moved: the hike no longer begins, or
-    /// ends, where and when the line it was made from did.
-    var endsMovedBySteps: Set<RouteTrimHandle> = []
-    /// Whether the last of ``steps`` changed the line it was made on — see
-    /// ``RouteSteps/Applied/lastStepChangedLine``.
-    var lastStepChangedLine = true
-    /// How long the line was being recorded, carried through any step that
-    /// took its clock away — see ``RouteSteps/Applied/recordedSeconds``.
-    var recordedSeconds: TimeInterval = 0
-    /// The line as it stood before a step took its clock away, or empty —
-    /// see ``RouteSteps/Applied/clockedRoute``.
-    var clockedRoute: [RouteCoordinate] = []
     /// How far along the drawn polyline each point stands, 0 to 1, by the
     /// length MapKit measures a polyline in: map points, a paused leg's
     /// included, since the polyline is drawn across it.
     let drawnFractions: [Double]
 
+    var route: [RouteCoordinate] { applied.route }
     var distances: [Double] { profile.distances }
     var totalMeters: Double { profile.totalDistanceMeters }
 
@@ -88,23 +88,12 @@ nonisolated struct RouteTrimLine: Sendable {
         steps: [RouteStep] = []
     ) async throws(CancellationError) -> Self {
         let whole = sources.whole(under: assembly)
-        guard !steps.isEmpty else {
-            var line = try await measuring(whole.route)
-            line.checkRanges = whole.checkRanges
-            line.choices = Self.choices(of: assembly?.checks ?? [])
-            line.pieces = assembly?.pieces ?? []
-            line.pieceRanges = whole.pieceRanges
-            return line
-        }
-        let applied = RouteSteps.applying(steps, to: whole.route)
-        var line = try await measuring(applied.route)
+        var line = try await measuring(whole.route, steps: steps)
         line.choices = Self.choices(of: assembly?.checks ?? [])
-        line.steps = steps
-        line.lastStepChangedLine = applied.lastStepChangedLine
-        line.recordedSeconds = applied.recordedSeconds
-        line.clockedRoute = applied.clockedRoute
-        if applied.movesStart { line.endsMovedBySteps.insert(.start) }
-        if applied.movesEnd { line.endsMovedBySteps.insert(.end) }
+        guard steps.isEmpty else { return line }
+        line.checkRanges = whole.checkRanges
+        line.pieces = assembly?.pieces ?? []
+        line.pieceRanges = whole.pieceRanges
         return line
     }
 
@@ -220,21 +209,25 @@ nonisolated struct RouteTrimLine: Sendable {
         return Array(profile.coordinates[range])
     }
 
+    /// `whole` with `steps` made on it, measured.
     @concurrent
-    static func measuring(_ route: [RouteCoordinate]) async throws(CancellationError) -> Self {
+    static func measuring(
+        _ whole: [RouteCoordinate],
+        steps: [RouteStep] = []
+    ) async throws(CancellationError) -> Self {
         assertOffMainThread("A route is measured for trimming off the main thread")
-        let measured = try RouteProfile.cancellable(route: route)
-        let carried = RouteCarriedEnds.found(in: route, distances: measured.distances)
+        let stepped = RouteSteps.applying(steps, to: whole)
+        let measured = try RouteProfile.cancellable(route: stepped.route)
+        let carried = RouteCarriedEnds.found(in: stepped.route, distances: measured.distances)
         guard !Task.isCancelled else { throw CancellationError() }
-        var line = Self(
-            route: route,
+        return Self(
+            applied: stepped,
+            steps: steps,
             profile: measured,
             carriedEnds: carried,
-            shape: RouteShape.of(route: route),
+            shape: RouteShape.of(route: stepped.route),
             drawnFractions: Self.drawnFractions(of: measured.coordinates)
         )
-        line.recordedSeconds = RouteTrim.recordedSeconds(of: route)
-        return line
     }
 
     private static func drawnFractions(of coordinates: [CLLocationCoordinate2D]) -> [Double] {

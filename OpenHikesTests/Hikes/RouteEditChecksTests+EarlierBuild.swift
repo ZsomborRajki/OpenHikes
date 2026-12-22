@@ -70,7 +70,7 @@ extension RouteEditChecksTests {
 
         let line = try #require(session.line)
         #expect(line.route == stepped, "the line the step was made on, with the step made")
-        #expect(line.lastStepChangedLine, "the stretch taken out is still taken out")
+        #expect(line.applied.lastStepChangedLine, "the stretch taken out is still taken out")
         #expect(!session.hasChanges)
         let start = try #require(session.spot(of: .start)).coordinate
         let first = try #require(kept.first).clCoordinate
