@@ -243,17 +243,8 @@ final class TrailDraftElevation {
         // Before the debounce rather than after it, so the figure goes the
         // instant the line does rather than when the next answer disagrees
         // with it.
-        forget()
+        clear()
         changes.yield(revision)
-    }
-
-    /// Forgets everything and stops asking. What closing the maker does, and
-    /// what a saved or discarded drawing does.
-    ///
-    /// A change still waiting out the quiet period comes through it to find
-    /// the revision moved on, so it asks nothing about the next drawing.
-    func clear() {
-        forget()
     }
 
     /// The drawing has stood still for the quiet period since change
@@ -288,13 +279,13 @@ final class TrailDraftElevation {
             guard !Task.isCancelled else { return }
             let measured = await source.samples(of: route)
             // After the await too: the drawing may have moved while the
-            // answer was in flight, and this task is the thing ``forget()``
+            // answer was in flight, and this task is the thing ``clear()``
             // cancels when it does.
             //
             // And it guards the spinner as well as the figure, so no `defer`.
             // A cancelled question need not return before its successor is
             // asked, so by the time this one does the flag may be the next
-            // question's — and ``forget()`` already cleared it for this one.
+            // question's — and ``clear()`` already cleared it for this one.
             // A task nobody has cancelled is the newest, because every
             // change cancels the one before it.
             guard let self, !Task.isCancelled else { return }
@@ -307,13 +298,15 @@ final class TrailDraftElevation {
     }
 
     /// Drops the answer, cancels the question out about it, and moves the
-    /// revision on past any change still waiting out the quiet period.
+    /// revision on past any change still waiting out the quiet period, so
+    /// that one asks nothing about the next drawing. What a moved line does,
+    /// and closing the maker, saving and discarding.
     ///
     /// ``isMeasuring`` goes with it rather than waiting for the cancelled
     /// request to notice: what it says is *a number is coming for the line you
     /// are looking at*, and the moment that line changes it is no longer true
     /// of the question that is out.
-    private func forget() {
+    func clear() {
         measurement?.cancel()
         measurement = nil
         revision &+= 1

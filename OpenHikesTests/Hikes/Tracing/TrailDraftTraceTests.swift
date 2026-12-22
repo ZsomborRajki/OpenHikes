@@ -11,6 +11,9 @@
 //  asked of the router, and written down with the stops so a restore draws
 //  them again.
 //
+//  Every line is drawn as the app draws one: held on the route as the finger
+//  lifts, then settled as what it came to.
+//
 
 import CoreLocation
 import Foundation
@@ -40,13 +43,40 @@ struct TrailDraftTraceTests {
         (first...last).map { RouteCoordinate(spot($0)) }
     }
 
-    /// South to north with a named hut half way: three stops, two ways.
-    private static var hutRoute: TrailTraceRoute {
-        TrailTraceRoute(stops: [
-            TrailTraceStop(coordinate: RouteCoordinate(south), name: ""),
-            TrailTraceStop(coordinate: RouteCoordinate(middle), name: "Saddle Hut", way: way(from: 0, to: 5)),
-            TrailTraceStop(coordinate: RouteCoordinate(north), name: "", way: way(from: 5, to: 10)),
-        ])
+    /// The two ways ``drawHutLine(on:)`` puts on the route.
+    private static let hutWays = [way(from: 0, to: 5), way(from: 5, to: 10)]
+
+    /// Draws a line from south to north past a named hut half way: three
+    /// stops, two ways.
+    private static func drawHutLine(on draft: TrailDraft, with stroke: TrailStroke? = nil) {
+        draw(
+            stroke ?? Self.stroke([south, north]),
+            on: draft,
+            as: matched(way(from: 0, to: 10), passing: [(5, "Saddle Hut")])
+        )
+    }
+
+    /// `line` as one stretch on a path, past a named place at each of these
+    /// points of it.
+    private static func matched(
+        _ line: [RouteCoordinate],
+        passing places: [(index: Int, name: String)] = []
+    ) -> TrailTrace {
+        let distances = TrailStrokeLine(line).distances
+        return TrailTrace(
+            pieces: [TrailTracePiece(coordinates: line, isMatched: true)],
+            passed: places.map { index, name in
+                TrailPlaceRow(
+                    place: TrailPlace(coordinate: line[index].clCoordinate, name: name, symbol: .shelter),
+                    anchor: TrailPlaceAnchor(distanceAlongRouteMeters: distances[index], offRouteMeters: 0)
+                )
+            }
+        )
+    }
+
+    private static func draw(_ stroke: TrailStroke, on draft: TrailDraft, as trace: TrailTrace) {
+        draft.hold(stroke)
+        draft.settle(stroke, as: trace)
     }
 
     private static func stroke(_ spots: [CLLocationCoordinate2D], reach: Double = 40) -> TrailStroke {
@@ -59,7 +89,7 @@ struct TrailDraftTraceTests {
     func fillsAnEmptyRoute() {
         let draft = TrailDraft()
 
-        draft.addTrace(Self.hutRoute)
+        Self.drawHutLine(on: draft)
 
         #expect(draft.waypoints.map(\.name) == ["", "Saddle Hut", ""])
         #expect(draft.waypoints.first?.routeCoordinate == RouteCoordinate(Self.south))
@@ -72,10 +102,10 @@ struct TrailDraftTraceTests {
     func legsAreTheDrawnWays() {
         let draft = TrailDraft()
 
-        draft.addTrace(Self.hutRoute)
+        Self.drawHutLine(on: draft)
 
         #expect(draft.legs.map(\.snap) == [.snapped, .snapped])
-        #expect(draft.legs.map(\.coordinates) == Self.hutRoute.stops.map(\.way).filter { !$0.isEmpty })
+        #expect(draft.legs.map(\.coordinates) == Self.hutWays)
         #expect(draft.legsAwaitingRoutes(retryingRefusals: true).isEmpty)
         let length = RouteGeometry.distanceMeters(from: Self.south, to: Self.north)
         #expect(draft.distanceMeters.isApproximatelyEqual(to: length, absoluteTolerance: 1))
@@ -84,9 +114,9 @@ struct TrailDraftTraceTests {
     @Test("the drawn ways are written down with the stops, and a restore draws them again")
     func drawnWaysSurviveARestore() throws {
         let draft = TrailDraft()
-        draft.addTrace(Self.hutRoute)
+        Self.drawHutLine(on: draft)
         let chosen = draft.chosenLegs
-        #expect(chosen.map(\.coordinates) == Self.hutRoute.stops.map(\.way).filter { !$0.isEmpty })
+        #expect(chosen.map(\.coordinates) == Self.hutWays)
 
         // A restore, and the router's own answer for the first leg: some
         // other way round, with the drawn one nowhere in it.
@@ -100,17 +130,16 @@ struct TrailDraftTraceTests {
             to: ends
         )
 
-        #expect(restored.legs.first?.coordinates == Self.hutRoute.stops[1].way)
+        #expect(restored.legs.first?.coordinates == Self.hutWays[0])
     }
 
     @Test("stops with no way between them are joined straight, and asked about")
     func looseStopsAreAskedAbout() {
         let draft = TrailDraft()
-        let loose = TrailTraceRoute(stops: [Self.south, Self.middle, Self.north].map { spot in
-            TrailTraceStop(coordinate: RouteCoordinate(spot), name: "")
-        })
+        let spots = [Self.south, Self.middle, Self.north]
+        let loose = TrailTracePiece(coordinates: spots.map(RouteCoordinate.init), isMatched: false)
 
-        draft.addTrace(loose)
+        Self.draw(Self.stroke(spots), on: draft, as: TrailTrace(pieces: [loose]))
 
         #expect(draft.waypoints.count == 3)
         #expect(draft.legs.map(\.snap) == [.freehand, .freehand])
@@ -123,7 +152,8 @@ struct TrailDraftTraceTests {
         let draft = TrailDraft()
         draft.append(Self.south)
 
-        draft.addTrace(.nothing)
+        // A finger that never left the spot it was put down on.
+        Self.draw(Self.stroke([Self.north]), on: draft, as: TrailTrace(pieces: []))
 
         #expect(draft.waypoints.count == 1)
         #expect(draft.legs.isEmpty)
@@ -146,9 +176,7 @@ struct TrailDraftTraceTests {
 
         // What the plan makes of a line joined there: no first stop, and a
         // way that begins on the route's last point.
-        draft.addTrace(TrailTraceRoute(stops: [
-            TrailTraceStop(coordinate: RouteCoordinate(Self.north), name: "", way: Self.way(from: 0, to: 10)),
-        ]))
+        Self.draw(begun, on: draft, as: Self.matched(Self.way(from: 0, to: 10)))
 
         #expect(draft.waypoints.count == 3)
         #expect(draft.legs.last?.snap == .snapped)
@@ -163,25 +191,29 @@ struct TrailDraftTraceTests {
         let away = Self.stroke([Self.south, Self.north])
 
         #expect(draft.traceEnds(for: away).start == nil)
-        draft.addTrace(Self.hutRoute)
+        Self.drawHutLine(on: draft, with: away)
 
         #expect(draft.waypoints.count == 5)
         #expect(draft.legs.map(\.snap) == [.freehand, .freehand, .snapped, .snapped])
     }
 
-    @Test("a way drawn from a point that has since moved is asked about instead")
-    func staleWayIsNotKept() {
+    @Test("a way drawn from a point that has since moved is not run on from there, and the gap is asked about")
+    func wayIsNotRunFromAMovedPoint() {
         let draft = TrailDraft()
-        draft.append(Ground.onRidge(47.6950))
-        // The way begins on the south point, which the route no longer ends
-        // on.
-        draft.addTrace(TrailTraceRoute(stops: [
-            TrailTraceStop(coordinate: RouteCoordinate(Self.north), name: "", way: Self.way(from: 0, to: 10)),
-        ]))
+        let moved = Ground.onRidge(47.6950)
+        let way = Self.way(from: 0, to: 10)
+        draft.append(Self.south)
+        let stroke = Self.stroke([Self.south, Self.north])
+        draft.hold(stroke)
+        #expect(draft.waypoints.count == 2, "begun on the route's point")
 
-        #expect(draft.waypoints.count == 2)
-        #expect(draft.legs.map(\.snap) == [.freehand])
-        #expect(draft.chosenLegs.isEmpty)
+        draft.move(waypointAt: 0, to: moved)
+        draft.settle(stroke, as: Self.matched(way))
+
+        #expect(draft.waypoints.map(\.routeCoordinate) == [moved, Self.south, Self.north].map(RouteCoordinate.init))
+        #expect(draft.legs.map(\.snap) == [.freehand, .snapped])
+        #expect(draft.legsAwaitingRoutes(retryingRefusals: false).count == 1)
+        #expect(draft.chosenLegs.map(\.coordinates) == [way])
     }
 
     // MARK: The one point
@@ -208,7 +240,7 @@ struct TrailDraftTraceTests {
         #expect(ends.destination == RouteCoordinate(Self.north))
         #expect(ends.start == nil)
 
-        draft.addTrace(Self.hutRoute)
+        Self.drawHutLine(on: draft, with: brought)
 
         #expect(draft.waypoints.count == 3)
         #expect(draft.waypoints.last?.id == pin.id, "the pin the line was brought to is the destination")
@@ -223,7 +255,7 @@ struct TrailDraftTraceTests {
         #expect(draft.startIsOpen)
         let destination = try #require(draft.waypoints.first)
 
-        draft.addTrace(Self.hutRoute)
+        Self.drawHutLine(on: draft)
 
         #expect(!draft.startIsOpen)
         #expect(draft.waypoints.count == 4)
@@ -260,7 +292,7 @@ struct TrailDraftTraceTests {
         #expect(ends.closesLoop)
 
         let back = Array(Self.way(from: 0, to: 10).reversed())
-        draft.addTrace(TrailTraceRoute(stops: [], returnsToStart: true, wayBack: back))
+        Self.draw(home, on: draft, as: Self.matched(back))
 
         #expect(draft.returnsToStart)
         #expect(draft.waypoints.count == 3)
@@ -286,14 +318,11 @@ struct TrailDraftTraceTests {
         let start = RouteCoordinate(Self.south)
         let far = RouteCoordinate(Self.north)
 
-        draft.addTrace(TrailTraceRoute(
-            stops: [
-                TrailTraceStop(coordinate: start, name: ""),
-                TrailTraceStop(coordinate: east, name: "", way: [start, east]),
-                TrailTraceStop(coordinate: far, name: "", way: [east, far]),
-            ],
-            returnsToStart: true,
-            wayBack: Array(Self.way(from: 0, to: 10).reversed())
+        let round = Self.stroke([start, east, far, start].map(\.clCoordinate))
+        // Two huts, so the loop's stops stand where the line turns.
+        Self.draw(round, on: draft, as: Self.matched(
+            [start, east] + Self.way(from: 0, to: 10).reversed(),
+            passing: [(1, "East Hut"), (2, "Far Hut")]
         ))
 
         #expect(draft.returnsToStart)

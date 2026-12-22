@@ -97,7 +97,7 @@ extension TrailDraftRoutingTests {
         let router = StubTrailLegRouter(answering: .snapped)
         let maker = await Self.drawn(Trail.all, over: router)
 
-        maker.removeWaypoints(atOffsets: IndexSet([1]))
+        maker.removeStop(id: maker.draft.waypoints[1].id)
 
         await settleDelegateHop(until: "the rejoined leg to settle") {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
@@ -136,7 +136,7 @@ extension TrailDraftRoutingTests {
     func puttingAStopBackAsksNothing() async {
         let router = StubTrailLegRouter(answering: .snapped)
         let maker = await Self.drawn([Trail.first, Trail.second, Trail.third], over: router)
-        maker.removeWaypoints(atOffsets: IndexSet([1]))
+        maker.removeStop(id: maker.draft.waypoints[1].id)
         await settleDelegateHop(until: "the rejoined leg to settle") {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
@@ -304,7 +304,7 @@ extension TrailDraftRoutingTests {
         maker.setEditing(true)
         for latitude in Trail.all { maker.appendWaypoint(at: Self.place(latitude)) }
 
-        maker.removeWaypoints(atOffsets: IndexSet([0]))
+        maker.removeStop(id: maker.draft.waypoints[0].id)
 
         #expect(store.load().waypoints.count == 3)
         #expect(store.load().waypoints.first?.latitude == Trail.second)

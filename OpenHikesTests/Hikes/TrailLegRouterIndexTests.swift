@@ -145,7 +145,37 @@ struct TrailLegRouterIndexTests {
 
         #expect(whole.snap == .snapped)
         #expect(inner.snap == .snapped)
-        #expect(await router.indexBuildCount == 1, "the second leg reuses the first one's index")
+        #expect(await router.index.buildCount == 1, "the second leg reuses the first one's index")
+    }
+
+    /// The paths an index has found grow with every leg, and copying them
+    /// for each would cost more the longer the maker is open.
+    @Test("a kept index is added to where it stands, never copied")
+    func keptIndexIsNotCopied() {
+        let graph = Self.first.merging(Self.second)
+        var kept = TrailWalkingIndex()
+        func findPath(to node: Int64) -> (paths: Int, storage: Int) {
+            kept.withIndex(of: graph) { index in
+                // Room for every path here, so none of them moves the storage.
+                if index.shortestPathCache.isEmpty { index.shortestPathCache.reserveCapacity(64) }
+                _ = index.shortestPath(
+                    from: 1,
+                    to: node,
+                    maximumDistance: 10_000,
+                    bannedNodes: [],
+                    bannedEdges: []
+                )
+                return (index.shortestPathCache.count, unsafeBitCast(index.shortestPathCache, to: Int.self))
+            }
+        }
+
+        let before = findPath(to: 3)
+        let after = findPath(to: 5)
+
+        #expect(before.paths == 1)
+        #expect(after.paths == 2, "the second question adds to what the first one found")
+        #expect(after.storage == before.storage)
+        #expect(kept.buildCount == 1)
     }
 
     // MARK: What keeping the graph costs

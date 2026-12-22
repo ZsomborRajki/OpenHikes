@@ -40,7 +40,7 @@
 //    column instead, which is what the stem is then measured against.
 //
 //  The first two are ``rowInsets`` and a hidden row separator, which
-//  ``TrailDraftView`` puts on the stops' `ForEach`es and ``TrailAddStopRow`` on
+//  ``TrailDraftView`` puts on the stops' `ForEach`es and ``TrailRailButton`` on
 //  itself.
 //
 //  ## It reads the drawing itself
@@ -354,6 +354,30 @@ private struct TrailStopStem: View {
     }
 }
 
+/// A row of the route that is a button, on the same rail as its stops.
+private struct TrailRailButton<Rail: View>: View {
+    let title: LocalizedStringKey
+    var action: () -> Void
+    @ViewBuilder var rail: Rail
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .center, spacing: TrailStopRowView.railSpacing) {
+                rail
+                Text(title)
+                    .foregroundStyle(.tint)
+                    .padding(.vertical, TrailStopRowView.rowPadding)
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowInsets(TrailStopRowView.rowInsets)
+        .listRowSeparator(.hidden)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// *Add Stop*, under a route that has both ends.
 ///
 /// Absent while a start or destination field is still open: that field is the
@@ -369,28 +393,17 @@ struct TrailAddStopRow: View {
     var onAdd: () -> Void
 
     var body: some View {
-        Button(action: onAdd) {
-            HStack(alignment: .center, spacing: TrailStopRowView.railSpacing) {
-                VStack(spacing: 0) {
-                    TrailStopStem(isDrawn: true)
-                    Image(systemName: "plus.circle.fill")
-                        .font(.body)
-                        .foregroundStyle(.tint)
-                    Color.clear.frame(maxHeight: .infinity)
-                }
-                .frame(width: TrailStopRowView.railWidth)
-                .accessibilityHidden(true)
-                Text("Add Stop")
+        TrailRailButton(title: "Add Stop", action: onAdd) {
+            VStack(spacing: 0) {
+                TrailStopStem(isDrawn: true)
+                Image(systemName: "plus.circle.fill")
+                    .font(.body)
                     .foregroundStyle(.tint)
-                    .padding(.vertical, TrailStopRowView.rowPadding)
-                Spacer(minLength: 0)
+                Color.clear.frame(maxHeight: .infinity)
             }
-            .contentShape(.rect)
+            .frame(width: TrailStopRowView.railWidth)
+            .accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .listRowInsets(TrailStopRowView.rowInsets)
-        .listRowSeparator(.hidden)
-        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("trail-draft-add-stop")
     }
 }
@@ -419,22 +432,9 @@ struct TrailReturnRow: View {
     }
 
     private var offer: some View {
-        Button { onChange(true) } label: {
-            HStack(alignment: .center, spacing: TrailStopRowView.railSpacing) {
-                rail
-                Text("Back to Start")
-                    .foregroundStyle(.tint)
-                    .padding(.vertical, TrailStopRowView.rowPadding)
-                Spacer(minLength: 0)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .listRowInsets(TrailStopRowView.rowInsets)
-        .listRowSeparator(.hidden)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Ends the route where it starts")
-        .accessibilityIdentifier("trail-draft-return")
+        TrailRailButton(title: "Back to Start", action: { onChange(true) }, rail: { rail })
+            .accessibilityHint("Ends the route where it starts")
+            .accessibilityIdentifier("trail-draft-return")
     }
 
     /// The way back, as the last row of the route: how long the whole loop

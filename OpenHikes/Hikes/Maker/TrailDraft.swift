@@ -837,7 +837,7 @@ extension TrailDraft {
     }
 
     /// See ``returnsToStart``.
-    static let fewestPointsInALoop = 3
+    nonisolated static let fewestPointsInALoop = 3
 
     /// Puts a point into the middle of a leg.
     ///

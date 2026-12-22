@@ -72,25 +72,28 @@ struct TrailLegMemoTests {
         let leg = Self.leg(47.71, .refused(.busy))
         memo.remember(leg)
 
-        #expect(memo.isEmpty)
         #expect(memo.leg(leg.ends, arrivingAt: UUID()) == nil)
     }
 
     @Test("a leg nobody has asked about is not remembered")
     func doesNotRememberTheUnasked() {
         var memo = TrailLegMemo()
-        memo.remember([Self.leg(47.71, .freehand), Self.leg(47.72, .routing)])
+        let unasked = [Self.leg(47.71, .freehand), Self.leg(47.72, .routing)]
+        memo.remember(unasked)
 
-        #expect(memo.isEmpty)
+        #expect(unasked.allSatisfy { memo.leg($0.ends, arrivingAt: UUID()) == nil })
     }
 
     @Test("remembering the same leg twice keeps one slot")
     func rememberingTwiceKeepsOneSlot() {
         var memo = TrailLegMemo()
+        let later = Self.leg(47.71, .unmapped(.noPathBetween))
         memo.remember(Self.leg(47.71, .snapped))
-        memo.remember(Self.leg(47.71, .unmapped(.noPathBetween)))
+        memo.remember(later)
 
-        #expect(memo.count == 1)
+        var once = TrailLegMemo()
+        once.remember(later)
+        #expect(memo == once)
         #expect(
             memo.leg(Self.ends(47.71), arrivingAt: UUID())?.snap == .unmapped(.noPathBetween),
             "the later answer is the one that stands"
@@ -104,11 +107,10 @@ struct TrailLegMemoTests {
         var memo = TrailLegMemo()
         let first = Self.leg(47.0, .snapped)
         memo.remember(first)
-        for step in 1...TrailLegMemo.capacity {
-            memo.remember(Self.leg(47.0 + Double(step) / 100, .snapped))
-        }
+        let later = (1...TrailLegMemo.capacity).map { Self.leg(47.0 + Double($0) / 100, .snapped) }
+        memo.remember(later)
 
-        #expect(memo.count == TrailLegMemo.capacity)
+        #expect(later.allSatisfy { memo.leg($0.ends, arrivingAt: UUID()) != nil }, "as many as there is room for")
         #expect(memo.leg(first.ends, arrivingAt: UUID()) == nil)
     }
 
@@ -119,17 +121,18 @@ struct TrailLegMemoTests {
         var cache = TrailLegAnswerCache<TrailLegRoute>()
         let first = Self.ends(47.0)
         cache.store(.straight(along: first, .snapped), for: first)
+        let later = (1...TrailLegMemo.capacity).map { Self.ends(47.0 + Double($0) / 100) }
+        cache.store(.straight(along: later[0], .snapped), for: later[0])
+        // Answered again once another has been: in a second slot, it would
+        // push that other one out below.
         cache.store(.straight(along: first, .unmapped(.noPathBetween)), for: first)
-        #expect(cache.count == 1, "answering the same leg again keeps one slot")
         #expect(cache[first]?.snap == .unmapped(.noPathBetween))
 
-        for step in 1...TrailLegMemo.capacity {
-            let ends = Self.ends(47.0 + Double(step) / 100)
+        for ends in later.dropFirst() {
             cache.store(.straight(along: ends, .snapped), for: ends)
         }
 
-        #expect(cache.count == TrailLegMemo.capacity)
         #expect(cache[first] == nil)
-        #expect(cache[Self.ends(47.0 + Double(TrailLegMemo.capacity) / 100)] != nil)
+        #expect(later.allSatisfy { cache[$0] != nil }, "as many as there is room for, in one slot each")
     }
 }
