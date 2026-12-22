@@ -10,15 +10,16 @@
 #
 #   - a file with no suite in it stays, whatever it is;
 #   - a suite's `Suite+Something.swift` files go or stay with the suite;
-#   - a suite nested in `extension WidgetFeedSuites` goes by the enclosing type.
+#   - a suite nested in `extension WidgetFeedSuites` goes by the enclosing type;
+#   - a file comes back when one that stays names what it declares, such as a
+#     stub written beside another suite. Its tests are compiled and not run.
 #
-# So the mistake this can make is a helper written beside a suite that is left
-# out, and that is a compile error in the file that uses it, never a test that
-# quietly did not run. Its cure is a file of its own for the helper.
-#
-# A suite is read off its type's declaration at column 0. One the list names
-# and no file declares is refused here, a whole build before
-# Scripts/check-sanitized-selection.sh would miss it.
+# Declarations are read at column 0, and private ones aside, so the mistake this
+# can make is to miss a helper that is used without being named: a member some
+# suite's file adds to a type of the app's. That is a compile error in the file
+# that uses it, never a test that quietly did not run, and its cure is a file of
+# its own for the helper. A suite the list names and no file declares is refused
+# here, a whole build before Scripts/check-sanitized-selection.sh would miss it.
 #
 # Exit status:
 #   0  the settings were written
@@ -103,6 +104,7 @@ fi
 decided="$(
     cd "$tests"
     awk -v selected="${suites[*]}" '
+        # Every file is read twice: for what it declares, then for what it names.
         BEGIN {
             count = split(selected, names, " ")
             for (i = 1; i <= count; i++) {
@@ -110,23 +112,32 @@ decided="$(
                 keep[names[i]] = 1
             }
         }
-        FNR == 1 { attributed = 0; type = "" }
-        /^@Suite/ { attributed = 1 }
-        /^[A-Za-z@]/ {
-            line = $0
-            gsub(/"[^"]*"/, "", line)
-            if (match(line, /(^|[ )])(struct|class|enum|actor|extension) +[A-Za-z_][A-Za-z0-9_]*/)) {
-                type = substr(line, RSTART, RLENGTH)
-                sub(/.* /, "", type)
-                owners[FILENAME] = owners[FILENAME] " " type
-                if (attributed) suite[type] = 1
-                attributed = 0
+        FNR == 1 { attributed = 0; type = ""; pass[FILENAME]++ }
+        pass[FILENAME] == 1 {
+            if (/^@Suite/) attributed = 1
+            if (/^[A-Za-z@]/) {
+                line = $0
+                gsub(/"[^"]*"/, "", line)
+                if (match(line, /(^|[ )])(struct|class|enum|actor|extension) +[A-Za-z_][A-Za-z0-9_]*/)) {
+                    type = substr(line, RSTART, RLENGTH)
+                    sub(/.* /, "", type)
+                    owners[FILENAME] = owners[FILENAME] " " type
+                    if (attributed) suite[type] = 1
+                    attributed = 0
+                }
+                if (line !~ /private/ \
+                    && match(line, /(^|[ )])(struct|class|enum|actor|protocol|typealias|func|let|var) +[A-Za-z_][A-Za-z0-9_]*/)) {
+                    name = substr(line, RSTART, RLENGTH)
+                    sub(/.* /, "", name)
+                    declares[FILENAME] = declares[FILENAME] " " name
+                }
             }
+            if (/^[ \t]+@(Test|Suite)/ && type != "") suite[type] = 1
+            if (/^}/) type = ""
+            next
         }
-        /^[ \t]+@(Test|Suite)/ { if (type != "") suite[type] = 1 }
-        /^}/ { type = "" }
-        END {
-            for (name in keep) if (!(name in suite)) print "unknown\t" name
+        !decided {
+            decided = 1
             for (file in owners) {
                 count = split(owners[file], names, " ")
                 declared = 0
@@ -136,10 +147,42 @@ decided="$(
                     declared = 1
                     if (names[i] in keep) kept = 1
                 }
-                if (declared && !kept) print file
+                if (!declared || kept) continue
+                left[file] = 1
+                # A suite is all of its files, a helper the one that declares it.
+                for (i = 1; i <= count; i++) if (names[i] in suite) holds[names[i]] = holds[names[i]] "\n" file
+                count = split(declares[file], names, " ")
+                for (i = 1; i <= count; i++) if (!(names[i] in suite)) holds[names[i]] = holds[names[i]] "\n" file
             }
         }
-    ' "${files[@]}" | sort
+        {
+            # Text counts, because it can be an interpolation.
+            if (/^[ \t]*\/\//) next
+            count = split($0, words, /[^A-Za-z0-9_]+/)
+            for (i = 1; i <= count; i++) {
+                if (words[i] in holds && !((FILENAME, words[i]) in seen)) {
+                    seen[FILENAME, words[i]] = 1
+                    uses[FILENAME] = uses[FILENAME] " " words[i]
+                }
+            }
+        }
+        END {
+            for (name in keep) if (!(name in suite)) print "unknown\t" name
+            do {
+                returned = 0
+                for (file in uses) {
+                    if (file in left) continue
+                    count = split(uses[file], names, " ")
+                    delete uses[file]
+                    for (i = 1; i <= count; i++) {
+                        found = split(holds[names[i]], back, "\n")
+                        for (j = 1; j <= found; j++) if (back[j] in left) { delete left[back[j]]; returned = 1 }
+                    }
+                }
+            } while (returned)
+            for (file in left) print file
+        }
+    ' "${files[@]}" "${files[@]}" | sort
 )"
 
 unknown="$(sed -n $'s/^unknown\t//p' <<< "$decided")"
@@ -166,4 +209,4 @@ left_out=0
 } > "$xcconfig"
 
 echo "Compiling $(( ${#files[@]} - left_out )) of the ${#files[@]} files in $target;" \
-    "the other $left_out belong to suites this job does not run."
+    "the other $left_out hold only suites this job does not run."

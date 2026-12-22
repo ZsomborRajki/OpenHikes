@@ -548,17 +548,14 @@ fi
 destination="platform=iOS Simulator,id=$device_udid"
 if [[ -n "$xctestrun" ]]; then
     # The file carries the settings of the scheme it was built with, which need
-    # not be this one's: coverage is nobody's here, and `--parallel` below is
-    # what asks for clones.
+    # not be this one's: coverage is nobody's here, and only `--parallel` below
+    # asks for clones.
     base_command=(
         xcodebuild test-without-building
         -xctestrun "$xctestrun"
         -destination "$destination"
         -enableCodeCoverage NO
     )
-    if [[ -z "$parallel_workers" ]]; then
-        base_command+=(-parallel-testing-enabled NO)
-    fi
 else
     base_command=(
         xcodebuild test
@@ -615,6 +612,8 @@ if [[ -n "$parallel_workers" ]]; then
         -parallel-testing-enabled YES
         -parallel-testing-worker-count "$parallel_workers"
     )
+elif [[ -n "$xctestrun" ]]; then
+    command+=(-parallel-testing-enabled NO)
 fi
 if [[ -n "$result_bundle" ]]; then
     command+=(-resultBundlePath "$result_bundle")
@@ -628,6 +627,9 @@ fi
 # bundle is the only evidence there is. So it goes beside the one named, as
 # `<name>-serial.xcresult`.
 pinned_command=("${base_command[@]}" "${pinned_testing[@]+"${pinned_testing[@]}"}")
+if [[ -n "$xctestrun" ]]; then
+    pinned_command+=(-parallel-testing-enabled NO)
+fi
 pinned_result_bundle=""
 if [[ -n "$result_bundle" ]] && (( ${#pinned_testing[@]} > 0 )); then
     pinned_result_bundle="${result_bundle%/}"

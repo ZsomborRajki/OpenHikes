@@ -23,7 +23,7 @@
 # This is a file rather than a heredoc inside the workflow for the reason
 # `Scripts/check-coverage-floor.sh` gives. `Scripts/run-script-tests.sh` holds
 # it to its answers, and to starting each job for every script the workflow has
-# that job run.
+# that job run and whatever those call.
 #
 # Exit status:
 #   0  an answer was printed
@@ -69,6 +69,14 @@ starts() {
         # Pages site's addresses, and no test reads them.
         *.md|LICENSE|docs/*) ;;
 
+        # The other workflows, the issue forms and Dependabot's settings, which
+        # no job here reads. The archive job holds its Xcode to testflight.yml's.
+        .github/workflows/codeql.yml|.github/workflows/dependency-review.yml \
+            |.github/workflows/cancel-superseded-runs.yml|.github/ISSUE_TEMPLATE/*|.github/dependabot.yml)
+            echo "quality" ;;
+        .github/workflows/testflight.yml)
+            echo "quality archive" ;;
+
         # The packages' own suites. `swift test` runs them in `quality`, and
         # the Xcode project builds the packages' libraries without them.
         OpenHikesShared/Tests/*|OpenHikesData/Tests/*)
@@ -93,12 +101,13 @@ starts() {
         OpenHikesWatch/*|OpenHikesWatchWidgets/*)
             echo "quality debug-build unit-tests release-build archive" ;;
 
-        # A script one job runs. `quality` tests every one of them.
+        # What one job runs, itself or through another script. `quality` tests
+        # every one of them.
         Scripts/check-coverage-floor.sh|Scripts/coverage-exclusions.txt)
             echo "quality unit-tests" ;;
         Scripts/run-ui-tests.sh)
             echo "quality accessibility-ui-tests" ;;
-        Scripts/sync-string-catalogs.sh)
+        Scripts/sync-string-catalogs.sh|Scripts/check-string-extraction.sh|Scripts/string-extraction-exclusions.json)
             echo "quality debug-build" ;;
         Scripts/check-archive.sh)
             echo "quality archive" ;;
@@ -111,7 +120,6 @@ starts() {
         # of Scripts/lib is not here, because scripts share it and hosted
         # tests read the extras' schema and filter there.
         Scripts/run-script-tests.sh|Scripts/lint.sh|Scripts/check-resolved-pins.sh \
-            |Scripts/check-string-extraction.sh|Scripts/string-extraction-exclusions.json \
             |Scripts/cancel-branch-runs.sh|Scripts/carto-points.sh|Scripts/duo-pose.sh \
             |Scripts/install-git-hooks.sh|Scripts/offline-countries.sh|Scripts/periphery.sh \
             |Scripts/placeholder-basemaps.sh|Scripts/render-trace.sh|Scripts/screenshots.sh \
