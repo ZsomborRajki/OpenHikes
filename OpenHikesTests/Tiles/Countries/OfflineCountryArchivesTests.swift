@@ -19,21 +19,17 @@ struct OfflineCountryArchivesTests {
     private static let child = VectorTileAddress(z: 3, x: 4, y: 2)
 
     private func archives(in directory: URL) throws -> OfflineCountryArchives {
-        let basemap = directory.appending(path: "SI-20261117.pmtiles")
-        let extras = directory.appending(path: "SI-extras-20261117.pmtiles")
-        let basemapBytes = OfflineCountryFixture.archive(
+        let basemap = OfflineCountryFixture.archive(
             [Self.parent: Data("parent".utf8), Self.child: Data("child".utf8)],
             maximumZoom: 3
         )
-        try basemapBytes.write(to: basemap)
-        try OfflineCountryFixture.archive([Self.child: Data("extras".utf8)], maximumZoom: 3).write(to: extras)
+        let extras = OfflineCountryFixture.archive([Self.child: Data("extras".utf8)], maximumZoom: 3)
         let archives = OfflineCountryArchives()
         archives.replace(with: [
-            OfflineCountryArchives.Country(
-                id: "SI",
-                bounds: OfflineCountryFixture.bounds,
-                basemap: try PMTilesArchive(contentsOf: basemap),
-                extras: try PMTilesArchive(contentsOf: extras)
+            try OfflineCountryFixture.opened(
+                OfflineCountryFixture.country(bytes: basemap, extras: extras),
+                holding: [.basemap: basemap, .extras: extras],
+                in: directory
             ),
         ])
         return archives

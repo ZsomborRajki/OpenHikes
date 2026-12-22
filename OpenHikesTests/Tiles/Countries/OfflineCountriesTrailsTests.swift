@@ -150,17 +150,10 @@ struct OfflineCountriesTrailsTests {
                 -> OfflineCountryArchives.Country {
                 var listed = country
                 listed.build = build
-                let url = directory.appending(path: "\(country.id)-trails-\(build).pmtiles")
-                try Self.trails(bytes).write(to: url)
-                let base = directory.appending(path: "\(country.id)-\(build).pmtiles")
-                try basemap.write(to: base)
-                return OfflineCountryArchives.Country(
-                    id: country.id,
-                    bounds: country.bounds,
-                    basemap: try PMTilesArchive(contentsOf: base),
-                    extras: nil,
-                    record: OfflineCountryStore.Record(country: listed, installedAt: .now),
-                    trails: try PMTilesArchive(contentsOf: url)
+                return try OfflineCountryFixture.opened(
+                    listed,
+                    holding: [.basemap: basemap, .trails: Self.trails(bytes)],
+                    in: directory
                 )
             }
             let archives = OfflineCountryArchives()

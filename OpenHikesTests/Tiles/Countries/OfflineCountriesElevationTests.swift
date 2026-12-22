@@ -123,17 +123,10 @@ struct OfflineCountriesElevationTests {
                 -> OfflineCountryArchives.Country {
                 var listed = country
                 listed.build = build
-                let url = directory.appending(path: "\(country.id)-elevation-\(build).pmtiles")
-                try Self.elevation(Self.level(height)).write(to: url)
-                let base = directory.appending(path: "\(country.id)-\(build).pmtiles")
-                try basemap.write(to: base)
-                return OfflineCountryArchives.Country(
-                    id: country.id,
-                    bounds: country.bounds,
-                    basemap: try PMTilesArchive(contentsOf: base),
-                    extras: nil,
-                    record: OfflineCountryStore.Record(country: listed, installedAt: .now),
-                    elevation: try PMTilesArchive(contentsOf: url)
+                return try OfflineCountryFixture.opened(
+                    listed,
+                    holding: [.basemap: basemap, .elevation: Self.elevation(Self.level(height))],
+                    in: directory
                 )
             }
             let archives = OfflineCountryArchives()

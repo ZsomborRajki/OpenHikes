@@ -60,24 +60,14 @@ struct AutoSaveCountryTests {
 
     /// Slovenia, opened as an install records it, its archive holding
     /// ``inside`` and ``beside`` and nothing else.
-    private func slovenia(in directory: URL, minimumZoom: Int = 0, recorded: Bool = true) throws
-        -> OfflineCountryArchives.Country {
+    private func slovenia(in directory: URL, minimumZoom: Int = 0) throws -> OfflineCountryArchives.Country {
         let bytes = OfflineCountryFixture.archive(
             [Self.inside: Data("tile".utf8), Self.beside: Data("tile".utf8)],
             maximumZoom: max(Self.inside.z, minimumZoom),
             minimumZoom: minimumZoom
         )
-        // A file of its own each time, so one opened earlier is not written over.
-        let file = directory.appending(path: "SI-\(UUID().uuidString).pmtiles")
-        try bytes.write(to: file)
         let country = OfflineCountryFixture.country(bytes: bytes)
-        return OfflineCountryArchives.Country(
-            id: "SI",
-            bounds: country.bounds,
-            basemap: try PMTilesArchive(contentsOf: file),
-            extras: nil,
-            record: recorded ? OfflineCountryStore.Record(country: country, installedAt: .now) : nil
-        )
+        return try OfflineCountryFixture.opened(country, holding: [.basemap: bytes], in: directory)
     }
 
     /// The tile-thread path: the tile has been drawn, so its bytes are in the
@@ -156,7 +146,7 @@ struct AutoSaveCountryTests {
     /// The question errs toward keeping. An answer of yes for a tile the
     /// country could not draw would leave that ground with no map offline
     /// from either.
-    @Test("a country holds a tile only inside its outline, where its archive has it, once it has a record")
+    @Test("a country holds a tile only inside its outline, where its archive has it")
     func holdsOnlyWhatItCanDraw() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             #expect(!archives.holds(Self.inside, deepest: Self.deepest), "no country is downloaded")
@@ -174,9 +164,6 @@ struct AutoSaveCountryTests {
 
             archives.replace(with: [try slovenia(in: directory, minimumZoom: 15)])
             #expect(!archives.holds(Self.inside, deepest: Self.deepest), "its files start below this zoom")
-
-            archives.replace(with: [try slovenia(in: directory, recorded: false)])
-            #expect(!archives.holds(Self.inside, deepest: Self.deepest), "with no record there is no outline to ask")
         }
     }
 }

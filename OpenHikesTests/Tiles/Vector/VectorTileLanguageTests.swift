@@ -135,15 +135,11 @@ struct VectorTileLanguageTests {
     /// Slovenia's archive, holding the tile, installed before either launch.
     private func slovenia(in directory: URL) throws -> OfflineCountryArchives.Country {
         let bytes = OfflineCountryFixture.archive([Self.tile: VectorTileFixture.data(layers)], maximumZoom: 14)
-        let file = directory.appending(path: "SI-20261117.pmtiles")
-        try bytes.write(to: file)
-        let country = OfflineCountryFixture.country(bytes: bytes)
-        return OfflineCountryArchives.Country(
-            id: "SI",
-            bounds: country.bounds,
-            basemap: try PMTilesArchive(contentsOf: file),
-            extras: nil,
-            record: OfflineCountryStore.Record(country: country, installedAt: Self.hoursAgo(6))
+        return try OfflineCountryFixture.opened(
+            OfflineCountryFixture.country(bytes: bytes),
+            holding: [.basemap: bytes],
+            in: directory,
+            installedAt: Self.hoursAgo(6)
         )
     }
 

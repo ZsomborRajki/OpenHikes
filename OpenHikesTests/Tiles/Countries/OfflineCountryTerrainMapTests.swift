@@ -48,16 +48,8 @@ struct OfflineCountryTerrainMapTests {
 
     private func slovenia(in directory: URL) throws -> OfflineCountryArchives.Country {
         let bytes = OfflineCountryFixture.archive([Self.inside: landTile], maximumZoom: 14)
-        let file = directory.appending(path: "SI-20261117.pmtiles")
-        try bytes.write(to: file)
-        let country = OfflineCountryFixture.country(bytes: bytes, build: "20261117")
-        return OfflineCountryArchives.Country(
-            id: "SI",
-            bounds: country.bounds,
-            basemap: try PMTilesArchive(contentsOf: file),
-            extras: nil,
-            record: OfflineCountryStore.Record(country: country, installedAt: .now)
-        )
+        let country = OfflineCountryFixture.country(bytes: bytes)
+        return try OfflineCountryFixture.opened(country, holding: [.basemap: bytes], in: directory)
     }
 
     /// A hillside in shadow all over, under the tile.

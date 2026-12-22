@@ -40,20 +40,8 @@ extension OfflineCountries {
                 }
             }
             if !failed.isEmpty { opening.unopenable[id] = failed }
-            guard let basemap = opened[.basemap] else { continue }
-            opening.countries.append(OfflineCountryArchives.Country(
-                id: id,
-                bounds: record.country.bounds,
-                basemap: basemap,
-                extras: opened[.extras],
-                record: record,
-                detail: opened[.detail],
-                detailExtras: opened[.detailExtras],
-                trails: opened[.trails],
-                elevation: opened[.elevation],
-                routing: opened[.routing],
-                places: opened[.places]
-            ))
+            guard opened[.basemap] != nil else { continue }
+            opening.countries.append(OfflineCountryArchives.Country(record: record, archives: opened))
         }
         return opening
     }

@@ -176,6 +176,26 @@ nonisolated enum OfflineCountryFixture {
         return Data(prefix) + data
     }
 
+    /// `country` as the archives hold it once it is open: installed at
+    /// `installedAt`, and holding `files`, each written to `directory` under
+    /// a name of its own, so one opened earlier is not written over.
+    static func opened(
+        _ country: OfflineCountryManifest.Country,
+        holding files: [OfflineCountryManifest.Role: Data],
+        in directory: URL,
+        installedAt: Date = .now
+    ) throws -> OfflineCountryArchives.Country {
+        let archives = try files.mapValues { bytes in
+            let file = directory.appending(path: "\(UUID().uuidString).pmtiles")
+            try bytes.write(to: file)
+            return try PMTilesArchive(contentsOf: file)
+        }
+        return OfflineCountryArchives.Country(
+            record: OfflineCountryStore.Record(country: country, installedAt: installedAt),
+            archives: archives
+        )
+    }
+
     /// A directory of the calling suite's own, gone when `body` returns.
     static func withDirectory<Result>(_ body: (URL) async throws -> Result) async throws -> Result {
         let directory = FileManager.default.temporaryDirectory

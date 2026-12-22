@@ -109,17 +109,10 @@ struct OfflineCountriesPlacesTests {
             ) throws -> OfflineCountryArchives.Country {
                 var listed = country
                 listed.build = build
-                let url = directory.appending(path: "\(country.id)-places-\(build).pmtiles")
-                try Self.places(bytes).write(to: url)
-                let base = directory.appending(path: "\(country.id)-\(build).pmtiles")
-                try basemap.write(to: base)
-                return OfflineCountryArchives.Country(
-                    id: country.id,
-                    bounds: country.bounds,
-                    basemap: try PMTilesArchive(contentsOf: base),
-                    extras: nil,
-                    record: OfflineCountryStore.Record(country: listed, installedAt: .now),
-                    places: try PMTilesArchive(contentsOf: url)
+                return try OfflineCountryFixture.opened(
+                    listed,
+                    holding: [.basemap: basemap, .places: Self.places(bytes)],
+                    in: directory
                 )
             }
             let archives = OfflineCountryArchives()

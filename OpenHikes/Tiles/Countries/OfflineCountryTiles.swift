@@ -40,26 +40,29 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// The one the app's tile cache reads, which the countries' model fills.
     static let shared = OfflineCountryArchives()
 
+    /// A downloaded area, opened.
     struct Country: Sendable {
-        let id: String
-        let bounds: OfflineCountryManifest.Bounds
-        /// To zoom 14, and the extras drawn into it.
-        let basemap: PMTilesArchive
-        let extras: PMTilesArchive?
         /// What it was installed from: the outline, the build and when.
-        /// `nil` draws from it all the same, and redraws nothing.
-        var record: OfflineCountryStore.Record?
-        /// Zoom 15 and its extras, where the area has them.
-        var detail: PMTilesArchive?
-        var detailExtras: PMTilesArchive?
-        /// The day hikes' squares round it, where its download brought them.
-        var trails: PMTilesArchive?
-        /// The heights' squares of it, where its download brought them.
-        var elevation: PMTilesArchive?
-        /// The trail graph's regions of it, where its download brought them.
-        var routing: PMTilesArchive?
-        /// The places' squares round it, where its download brought them.
-        var places: PMTilesArchive?
+        let record: OfflineCountryStore.Record
+        /// Its files that opened, the basemap always among them.
+        let archives: [OfflineCountryManifest.Role: PMTilesArchive]
+        /// When what is drawn from it now arrived: its install, or the
+        /// moment this launch put it in place of another build, whichever is
+        /// later: a file the same build gained since is newer than the
+        /// moment that build was put in place.
+        let arrivedAt: Date
+
+        var id: String { record.country.id }
+
+        init(
+            record: OfflineCountryStore.Record,
+            archives: [OfflineCountryManifest.Role: PMTilesArchive],
+            replacedAt: Date? = nil
+        ) {
+            self.record = record
+            self.archives = archives
+            arrivedAt = max(record.installedAt, replacedAt ?? record.installedAt)
+        }
     }
 
     /// What a country holds for a tile: the archive tile it is drawn from,
@@ -70,38 +73,51 @@ nonisolated final class OfflineCountryArchives: Sendable {
         let extras: Data?
     }
 
-    private static let logger = Logger(subsystem: "OpenHikes", category: "OfflineCountries")
-    /// The newest build first, and one build's areas by code, so that which
-    /// of two areas answers for ground they share is the same at every launch.
-    private let countries = Mutex<[Country]>([])
-    /// When each country's build took the place of another one here, this
-    /// launch. Later than its install by as long as opening it took, and a
-    /// tile drawn in between came out of the build it replaced.
-    private let replacedAt = Mutex<[String: Date]>([:])
+    /// The areas, and what their dates are worked out from, behind one lock
+    /// so that no reader sees a build with another's date.
+    private struct State {
+        /// The newest build first, and one build's areas by code, so that
+        /// which of two areas answers for ground they share is the same at
+        /// every launch.
+        var countries: [Country] = []
+        /// When each area's build took the place of another one here, this
+        /// launch. Later than its install by as long as opening it took, and
+        /// a tile drawn in between came out of the build it replaced. Kept
+        /// for an area no longer among ``countries``: one whose map would not
+        /// open for a while comes back with the date it had.
+        var replacedAt: [String: Date] = [:]
+    }
 
-    var isEmpty: Bool { countries.withLock { $0.isEmpty } }
+    private static let logger = Logger(subsystem: "OpenHikes", category: "OfflineCountries")
+    private let state = Mutex(State())
+
+    /// The areas as they are now. A reader takes them and lets the lock go
+    /// before it reads a file.
+    private var countries: [Country] { state.withLock { $0.countries } }
+
+    var isEmpty: Bool { state.withLock { $0.countries.isEmpty } }
 
     func replace(with countries: [Country]) {
         let now = Date()
         let newestFirst = countries.sorted { first, second in
-            let builds = (first.record?.country.build ?? "", second.record?.country.build ?? "")
+            let builds = (first.record.country.build, second.record.country.build)
             return builds.0 == builds.1 ? first.id < second.id : builds.0 > builds.1
         }
-        self.countries.withLock { held in
+        state.withLock { state in
             let builds = Dictionary(
-                held.compactMap { country in country.record.map { (country.id, $0.country.build) } },
+                state.countries.map { ($0.id, $0.record.country.build) },
                 uniquingKeysWith: { first, _ in first }
             )
-            replacedAt.withLock { stamps in
-                for country in countries {
-                    guard let build = country.record?.country.build,
-                          let previous = builds[country.id],
-                          previous != build
-                    else { continue }
-                    stamps[country.id] = now
+            state.countries = newestFirst.map { country in
+                if let previous = builds[country.id], previous != country.record.country.build {
+                    state.replacedAt[country.id] = now
                 }
+                return Country(
+                    record: country.record,
+                    archives: country.archives,
+                    replacedAt: state.replacedAt[country.id]
+                )
             }
-            held = newestFirst
         }
     }
 
@@ -111,16 +127,10 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// because a country is cut along its outline grown by a margin, so a
     /// tile whose middle the outline holds is one the country has.
     func redraws(_ target: VectorTileAddress, drawnAt storedAt: Date) -> Bool {
-        let held = countries.withLock { $0 }
-        let stamps = replacedAt.withLock { $0 }
-        let newer = held.compactMap { country -> OfflineCountryStore.Record? in
-            guard let record = country.record else { return nil }
-            let since = max(record.installedAt, stamps[country.id] ?? record.installedAt)
-            return since > storedAt ? record : nil
-        }
+        let newer = countries.filter { $0.arrivedAt > storedAt }
         guard !newer.isEmpty else { return false }
         let middle = Self.middle(of: target)
-        return newer.contains { $0.country.contains(longitude: middle.longitude, latitude: middle.latitude) }
+        return newer.contains { $0.record.country.contains(longitude: middle.longitude, latitude: middle.latitude) }
     }
 
     /// Whether a downloaded country draws `target` with no signal: its
@@ -131,17 +141,17 @@ nonisolated final class OfflineCountryArchives: Sendable {
     ///
     /// What asks this keeps a tile too many and never one too few, so every
     /// doubt answers no: a tile on a country's edge, held only by the margin
-    /// it was cut with; a country opened with no record; a zoom its files do
-    /// not reach; a gap in its archive, where the map fell back to the
-    /// server; and a directory that could not be read.
+    /// it was cut with; a zoom its files do not reach; a gap in its archive,
+    /// where the map fell back to the server; and a directory that could not
+    /// be read.
     func holds(_ target: VectorTileAddress, deepest: Int) -> Bool {
-        let held = countries.withLock { $0 }
+        let held = countries
         guard !held.isEmpty else { return false }
         let middle = Self.middle(of: target)
         return held.contains { country in
-            guard country.record?.country.contains(longitude: middle.longitude, latitude: middle.latitude) == true
+            guard country.record.country.contains(longitude: middle.longitude, latitude: middle.latitude)
             else { return false }
-            return [country.detail, country.basemap].contains { basemap in
+            return [country.archives[.detail], country.archives[.basemap]].contains { basemap in
                 guard let basemap, let dataTile = Self.dataTile(of: target, deepest: deepest, in: basemap) else {
                     return false
                 }
@@ -161,7 +171,7 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// newer one has it; the squares the device keeps from the tile server
     /// mix builds the same way (``TrailCellStore``).
     func trailCells(named names: [String]) -> [String: Data] {
-        squares(named: names, of: .trails, in: \.trails)
+        squares(named: names, of: .trails)
     }
 
     /// The heights' squares of `squares` that a downloaded area covers, each
@@ -172,7 +182,7 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// build's answers, as for the day hikes.
     func elevationSquares(_ squares: [ElevationSquare]) -> [ElevationSquare: Data] {
         let names = squares.map(ElevationSquareGrid.recordName(for:))
-        let found = self.squares(named: names, of: .elevation, in: \.elevation)
+        let found = self.squares(named: names, of: .elevation)
         guard !found.isEmpty else { return [:] }
         return Dictionary(
             zip(squares, names).compactMap { square, name in found[name].map { (square, $0) } },
@@ -188,7 +198,7 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// areas that cover a region, the newer build's answers, as for the day
     /// hikes.
     func trailGraphSquare(named name: String) -> Data? {
-        squares(named: [name], of: .routing, in: \.routing)[name]
+        squares(named: [name], of: .routing)[name]
     }
 
     /// The places' squares of `names` that a downloaded area covers, by
@@ -198,14 +208,13 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// be read. Of two areas that cover a square, the newer build's answers,
     /// as for the day hikes.
     func placeSquares(named names: [String]) -> [String: Data] {
-        squares(named: names, of: .places, in: \.places)
+        squares(named: names, of: .places)
     }
 
     /// When the trail graph's region named `name` came onto this device in a
-    /// download that holds it: the area's install, or the moment this launch
-    /// put another build of it in place, whichever is later, by the rule
-    /// ``redraws(_:drawnAt:)`` reads; the latest of them where two areas hold
-    /// it. `nil` where no download holds the region.
+    /// download that holds it: the area's ``Country/arrivedAt``, which
+    /// ``redraws(_:drawnAt:)`` reads too, and the latest of them where two
+    /// areas hold it. `nil` where no download holds the region.
     ///
     /// Whether an area holds the region is its trail graph file's to say,
     /// the file ``trailGraphSquare(named:)`` reads the region out of, and
@@ -217,32 +226,27 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// may ask it each time it reads a region it keeps.
     func trailGraphSquareArrival(named name: String) -> Date? {
         guard let tile = SquareArchive.routing.tile(named: name) else { return nil }
-        let held = countries.withLock { $0 }
-        guard !held.isEmpty else { return nil }
-        let stamps = replacedAt.withLock { $0 }
-        let arrivals = held.compactMap { country -> Date? in
-            guard let routing = country.routing, let record = country.record,
+        let arrivals = countries.compactMap { country -> Date? in
+            guard let routing = country.archives[.routing],
                   (try? routing.contains(z: tile.zoom, x: tile.x, y: tile.y)) == true
             else { return nil }
-            return max(record.installedAt, stamps[country.id] ?? record.installedAt)
+            return country.arrivedAt
         }
         return arrivals.max()
     }
 
     /// The tiles of `set`'s squares named `names`, read out of each area's
-    /// file of them (`file`), the newest build's first.
-    private func squares(
-        named names: [String],
-        of set: SquareArchive,
-        in file: KeyPath<Country, PMTilesArchive?>
-    ) -> [String: Data] {
-        let held = countries.withLock { $0 }.filter { $0[keyPath: file] != nil }
+    /// file of them, the newest build's first. A set's file is the role of
+    /// the set's own name, and no area has one of the hiking routes.
+    private func squares(named names: [String], of set: SquareArchive) -> [String: Data] {
+        guard let role = OfflineCountryManifest.Role(rawValue: set.rawValue) else { return [:] }
+        let held = countries.filter { $0.archives[role] != nil }
         guard !held.isEmpty else { return [:] }
         var found: [String: Data] = [:]
         for name in names {
             guard let tile = set.tile(named: name) else { continue }
             for country in held {
-                guard let archive = country[keyPath: file] else { continue }
+                guard let archive = country.archives[role] else { continue }
                 do {
                     guard let bytes = try archive.tile(z: tile.zoom, x: tile.x, y: tile.y) else { continue }
                     found[name] = bytes
@@ -280,9 +284,10 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// a tile drawn offline is drawn from one build. A file that cannot be
     /// read is passed over, as an area that does not hold the tile is.
     func tile(for target: VectorTileAddress, deepest: Int, extrasFrom extrasZoom: Int?) -> Found? {
-        let held = countries.withLock { $0 }.filter { Self.box(of: target, meets: $0.bounds) }
+        let held = countries.filter { Self.box(of: target, meets: $0.record.country.bounds) }
         let layers: [(basemap: PMTilesArchive?, extras: PMTilesArchive?, country: Country)] =
-            held.map { ($0.detail, $0.detailExtras, $0) } + held.map { ($0.basemap, $0.extras, $0) }
+            held.map { ($0.archives[.detail], $0.archives[.detailExtras], $0) }
+            + held.map { ($0.archives[.basemap], $0.archives[.extras], $0) }
         for case let (basemap?, extras, country) in layers where target.z >= Int(basemap.header.minimumZoom) {
             if let found = Self.tile(
                 for: target, deepest: deepest, extrasFrom: extrasZoom, in: basemap, extras, of: country
