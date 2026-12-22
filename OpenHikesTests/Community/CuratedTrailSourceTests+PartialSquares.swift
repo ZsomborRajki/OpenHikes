@@ -123,7 +123,7 @@ extension CuratedTrailSourceTests {
     func pastADownloadWithNoSignal() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: URLError(.notConnectedToInternet))
-        let downloads = StubDownloadedTrailCells([
+        let downloads = StubDownloadedSquares([
             Valley.westSquare: TrailCellFile(relations: [Valley.nearLoop]).encoded(),
         ])
         let source = CuratedTrailSource(

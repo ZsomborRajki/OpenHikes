@@ -16,7 +16,7 @@
 //  the language changes (``VectorTileArchives/language``).
 //
 //  An area's day hikes are here too, for the Community tab's search to read
-//  before it asks the tile server (``trailCells(named:)``), its heights, for
+//  before it asks the tile server (``squares(named:of:)``), its heights, for
 //  a line with none (``elevationSquares(_:)``), its trail graph, for a
 //  recording, a walk's junctions and the trail maker
 //  (``trailGraphSquare(named:)``), and its places, for a place search to
@@ -158,20 +158,6 @@ nonisolated final class OfflineCountryArchives: Sendable {
                 return (try? basemap.contains(z: dataTile.z, x: dataTile.x, y: dataTile.y)) == true
             }
         }
-    }
-
-    /// The day hikes' squares of `names` that a downloaded area covers, by
-    /// name, each its ``TrailCellFile``'s bytes: an empty square's too,
-    /// which its file holds as a square with no routes. A name missing from
-    /// the answer is a square no area here covers, or whose file could not
-    /// be read.
-    ///
-    /// Of two areas that cover a square, the newer build's answers, so the
-    /// seam between two areas downloaded a refresh apart is read as the
-    /// newer one has it; the squares the device keeps from the tile server
-    /// mix builds the same way (``TrailCellStore``).
-    func trailCells(named names: [String]) -> [String: Data] {
-        squares(named: names, of: .trails)
     }
 
     /// The heights' squares of `squares` that a downloaded area covers, each
