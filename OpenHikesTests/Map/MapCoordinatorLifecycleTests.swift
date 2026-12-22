@@ -334,5 +334,35 @@ struct MapCoordinatorLifecycleTests {
             "298 deferred fixes are worth one chunk and one tail, whatever else happened while away"
         )
     }
+
+    /// The shading is the app model's and lives for the whole launch, so an
+    /// observation holding its map would keep a map taken down, tiles and
+    /// all, until the next change. The map nothing observes says MapKit
+    /// itself lets go here.
+    @Test("a map taken down is released while the shading it observed lives on")
+    func theShadingObservationLetsItsMapGo() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "MapCoordinatorLifecycleTests-\(UUID().uuidString)"))
+        let shading = RouteShading(provider: nil, defaults: defaults)
+        let coordinator = MapView.Coordinator()
+        weak var unobservedMap: MKMapView?
+        weak var observedMap: MKMapView?
+        autoreleasepool {
+            let unobserved = Self.makeMap()
+            let observed = Self.makeMap()
+            coordinator.observeRouteShading(shading, on: observed)
+            unobservedMap = unobserved
+            observedMap = observed
+            Self.detach(unobserved)
+            Self.detach(observed)
+        }
+
+        await settleDelegateHop(until: "MapKit to let go of a map nothing observes") {
+            unobservedMap == nil
+        }
+        await settleDelegateHop(until: "the map whose shading was observed to be released") {
+            observedMap == nil
+        }
+        withExtendedLifetime((shading, coordinator)) { /* both outlive the map */ }
+    }
 }
 #endif
