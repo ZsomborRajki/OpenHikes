@@ -14,22 +14,21 @@ import OpenHikesShared
 /// at a viewpoint, eating lunch, or waiting out a shower.
 ///
 /// Derived from timestamps and coordinates alone, deliberately. The recording
-/// pipeline knows a great deal more than that — Core Motion's verdict reaches
-/// ``RecordingPointFlags/motionStationary``, and the live accumulator reads it
-/// — but none of it survives into ``RouteCoordinate``, which carries a
-/// position, a height, a time and two enums. So a recorded hike arrives here
-/// knowing exactly what an imported GPX knows, and the alternative — a moving
-/// average that exists for hikes this app recorded and is absent for the ones
-/// the hiker brought with them — would be a worse answer than one rule that
-/// works on both.
+/// pipeline knows a great deal more than that — Core Motion's verdict that the
+/// hiker is still reaches `RecordingPointFlags.motionStationary`, and the live
+/// accumulator reads it — but a route does not keep that verdict, and the one
+/// it does keep, ``RouteCoordinate/motion``, is not read here. So a recorded
+/// hike is measured exactly as an imported GPX is, and the alternative — a
+/// moving average that exists for hikes this app recorded and is absent for
+/// the ones the hiker brought with them — would be a worse answer than one
+/// rule that works on both.
 ///
-/// The rule itself is not a new one. ``RecordingDistanceAccumulator`` already
-/// decides when a hiker has stopped, and does it exactly this way: a window
-/// of ``RecordingDistanceAccumulator/stationaryInterval`` with less than
-/// ``RecordingDistanceAccumulator/stationaryNetDisplacement`` of net
-/// displacement across it is somebody standing still rather than somebody
-/// walking. Those two constants are shared rather than copied, so the two
-/// readings cannot drift. ``RecordingFixPolicy`` arrives at the same rate
+/// A window of ``MovementThresholds/stationaryInterval`` with less than
+/// ``MovementThresholds/stationaryNetDisplacement`` of net displacement across
+/// it is somebody standing still rather than somebody walking. The app's
+/// `RecordingDistanceAccumulator` takes GPS wander back out of a live
+/// recording by the same two constants, shared rather than copied, so the two
+/// readings cannot drift. `RecordingFixPolicy` arrives at the same rate
 /// independently — five metres inside ten seconds is the smallest movement it
 /// will accept a fix for — which is some corroboration that half a metre per
 /// second is where this app already draws the line.

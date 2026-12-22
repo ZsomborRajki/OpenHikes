@@ -65,13 +65,10 @@ nonisolated enum GPXImport {
         let photographs: [Photograph]
         /// Every other `<wpt>`, as a marked place — see ``TrailPlace``.
         ///
-        /// **This is new behaviour for files this app did not write**, and it
-        /// is the point of reading them at all: before Phase 4 a `<wpt>` that
-        /// was not one of our photographs was dropped on the floor, so a GPX
-        /// carrying the huts, the springs and the summits somebody else had
-        /// marked arrived as a bare line. They are kept now, which is the
-        /// same trade the track's own `<desc>` and `<author>` already make —
-        /// what the sender put in the file is what the hiker asked to import.
+        /// Kept whichever app wrote the file, so the huts, the springs and the
+        /// summits somebody else marked arrive with the line. It is the same
+        /// trade the track's own `<desc>` and `<author>` make: what the sender
+        /// put in the file is what the hiker asked to import.
         let places: [TrailPlace]
         /// Where each of ``places`` stands among the file's places, rising.
         ///
@@ -301,8 +298,9 @@ nonisolated enum GPXImport {
             name: nonEmpty(words.name)
                 ?? nonEmpty(document.fileWords.chosen.name),
             // Bounded here, where the file enters, for the reason
-            // ``HikeTitle`` bounds the name two lines up — see
-            // ``BoundedText``. All three land on mirrored columns and the
+            // ``HikeTitle`` bounds a name — see ``BoundedText``. The name
+            // above is kept whole, and ``HikeImport`` bounds it. The
+            // description, author and keywords land on mirrored columns and the
             // description travels on to the public database when a hike is
             // shared, so an unattended file with a `<desc>` spending the whole
             // 32 MB budget would otherwise make a row that CloudKit cannot
@@ -451,11 +449,10 @@ nonisolated enum GPXImport {
     /// unstated symbol is a state rather than a missing value.
     ///
     /// The name and note are bounded here, where the file enters, for the
-    /// reason ``HikeTitle`` bounds the track's own name two screens up: both
-    /// land on mirrored columns, and an unattended file is exactly the input
-    /// that argument is about. A `<wpt>` with nothing but a coordinate is
-    /// still a place — the map draws it as an unnamed pin, which is what the
-    /// file said.
+    /// reason ``HikeTitle`` bounds a hike's name: both land on mirrored
+    /// columns, and an unattended file is exactly the input that argument is
+    /// about. A `<wpt>` with nothing but a coordinate is still a place — the
+    /// map draws it as an unnamed pin, which is what the file said.
     private static func place(_ waypoint: ParsedPoint) -> TrailPlace? {
         guard !isPhotograph(waypoint), let point = point(waypoint) else { return nil }
         return TrailPlace(
@@ -526,10 +523,10 @@ nonisolated enum GPXImport {
 
     /// Whether a `<wpt>` is labelled as one of our photographs.
     ///
-    /// Its own question since Phase 4, because two readings now depend on it:
-    /// a photograph is one thing, and everything that is *not* a photograph is
-    /// a marked place. One predicate is what keeps a `<wpt>` from being read
-    /// as both. The rule is ``isPhotograph(symbol:name:isTimed:photographName:)``.
+    /// Its own question, because two readings depend on it: a photograph is
+    /// one thing, and everything that is *not* a photograph is a marked
+    /// place. One predicate is what keeps a `<wpt>` from being read as both.
+    /// The rule is ``isPhotograph(symbol:name:isTimed:photographName:)``.
     private static func isPhotograph(_ waypoint: ParsedPoint) -> Bool {
         isPhotograph(symbol: waypoint.symbol, name: waypoint.name, isTimed: waypoint.time != nil)
     }
@@ -878,10 +875,9 @@ nonisolated private extension GPXImport {
             )
         }
 
-        /// Starts a fresh run for the track being read, keeping the empty ones
-        /// an exporter leaves behind: `track(from:)` drops those, and dropping
-        /// them here instead would lose the `<trk>` they belong to along the
-        /// way.
+        /// Starts a fresh run for the track being read, even for the empty
+        /// `<trkseg>` an exporter leaves behind:
+        /// ``GPXImport/contents(of:limits:)`` drops those.
         private func openTrackSegment() {
             document.trackSegments.append(
                 ParsedSegment(containerIndex: max(currentTrackIndex, 0))
