@@ -191,6 +191,10 @@ struct CommunityShareSheet: View {
             // will be published, and both are questions about a send that is
             // not going to happen — leaving them drawn and greyed would be the
             // app pretending to still be considering it.
+            //
+            // The answer can land after the form has been drawn. What was
+            // typed by then stays in the drafts and still reaches the hike on
+            // the way out, through ``commitTitle()`` and ``commitNotes()``.
             if let reason = eligibility?.reason {
                 refusalSection(reason)
                 // The offer the refusal leaves unspoken, where there is one.
@@ -198,7 +202,6 @@ struct CommunityShareSheet: View {
                 if let target = eligibility?.photoTarget {
                     contributeSection(target)
                 }
-                contentsSection(offered: offered)
             } else {
                 contentsSection(offered: offered)
                 nameSection
