@@ -549,6 +549,7 @@ final class TrailDraft {
     /// answer at all, so without this a drawing reopened with no signal
     /// came back as straight lines.
     func apply(_ route: TrailLegRoute, to ends: TrailLegEnds) {
+        guard isAwaitingRoute(ends) else { return }
         let chosen = choices[ends]
         let offersWays = Self.offersWays(route.snap)
         mutateLegs { leg in
@@ -579,6 +580,7 @@ final class TrailDraft {
     /// stay dashed for the rest of the drawing. Dropped back to freehand
     /// instead, so the next pass picks it up.
     func abandonRouting(of ends: TrailLegEnds) {
+        guard isAwaitingRoute(ends) else { return }
         mutateLegs { leg in
             guard leg.ends == ends, leg.snap.isRouting else { return }
             leg.snap = .freehand
@@ -589,6 +591,7 @@ final class TrailDraft {
     /// already are — what the maker closing does, so a draft resumed later
     /// does not come back dashed forever.
     func stopRouting() {
+        releaseHeldLegs()
         mutateLegs { leg in
             guard leg.snap.isRouting else { return }
             leg.snap = .freehand
@@ -625,10 +628,13 @@ final class TrailDraft {
     /// - Parameter drawn: the ways of a line drawn with a finger whose paths
     ///   are still being found. Each is the leg between its ends as it was
     ///   drawn, waiting — see ``TrailHeldLine``.
-    private func rebuildLegs(waitingOn drawn: [TrailLegChoice] = []) {
+    /// - Parameter replaced: legs not to be kept as they are drawn now,
+    ///   though their ends stay: the way back that a drawn one takes the
+    ///   place of, or gives back.
+    private func rebuildLegs(waitingOn drawn: [TrailLegChoice] = [], replacing replaced: [TrailLegEnds] = []) {
         // Fewer than three points cannot return — see ``returnsToStart``.
         if returnsToStart, waypoints.count < Self.fewestPointsInALoop { returnsToStart = false }
-        let resolved = legs.keyed(by: \.ends)
+        let resolved = legs.filter { !replaced.contains($0.ends) }.keyed(by: \.ends)
         let waiting = drawn.keyed(by: \.ends)
         var rebuilt: [TrailLeg] = []
         rebuilt.reserveCapacity(waypoints.count)
@@ -665,6 +671,7 @@ final class TrailDraft {
     /// Drops every leg back to the straight line between its ends. What
     /// turning the toggle off does.
     private func straightenLegs() {
+        releaseHeldLegs()
         mutateLegs { leg in
             leg.coordinates = leg.ends.straightCoordinates
             leg.distanceMeters = leg.ends.straightDistanceMeters
@@ -1022,25 +1029,24 @@ extension TrailDraft {
         waypoints.insert(contentsOf: points, at: atStart ? 0 : waypoints.count)
         if waypoints.count != 1 { startIsOpen = false }
         if returningToStart, waypoints.count >= Self.fewestPointsInALoop { returnsToStart = true }
-        rebuildLegs(waitingOn: waiting ? ways : [])
+        rebuildLegs(waitingOn: waiting ? ways : [], replacing: ways.map(\.ends))
     }
 
     /// Takes a held line's points off the route again, and opens the loop it
-    /// closed. Answers the line with its points as they stood, with what
-    /// has been looked up about each since, or `nil` and changes nothing if
-    /// they were no longer on the route as the line left them: at the end of
-    /// the route it was put on, or in front of its one point, and where they
-    /// were put.
+    /// closed or gives back the way home it stood over. Answers the line
+    /// with its points as they stood, with what has been looked up about each
+    /// since, or `nil` and changes nothing if they were no longer on the
+    /// route as the line left them: at the end of the route it was put on, or
+    /// in front of its one point, and where they were put. A way home drawn
+    /// over a loop's own has to be one still: the loop closed, and its last
+    /// point where the line was begun.
     func removeTraced(_ line: TrailHeldLine) -> TrailHeldLine? {
-        let count = line.points.count
-        let run = Array(line.isAtStart ? waypoints.prefix(count) : waypoints.suffix(count))
-        let isAsLeft = run.elementsEqual(line.points) { $0.id == $1.id && $0.routeCoordinate == $1.routeCoordinate }
-        guard isAsLeft, !line.closedLoop || returnsToStart else { return nil }
-        if line.isAtStart { waypoints.removeFirst(count) } else { waypoints.removeLast(count) }
+        guard let stood = standing(line) else { return nil }
+        waypoints.removeAll { point in stood.points.contains { $0.id == point.id } }
         if line.closedLoop { returnsToStart = false }
         if waypoints.count == 1 { startIsOpen = line.startWasOpen }
-        rebuildLegs()
-        return line.with(points: run)
+        rebuildLegs(replacing: line.ways)
+        return stood
     }
 
     /// Whether an answer in `snap` drew a way the router could have offered

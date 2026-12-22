@@ -865,8 +865,9 @@ extension TrailDraftController {
             for await ends in stream {
                 guard !Task.isCancelled, let self else { return }
                 // Asked only while it is still waiting: a leg an edit has
-                // taken away, or one the switch straightened, is not.
-                guard draft.legs.contains(where: { $0.ends == ends && $0.snap.isRouting }) else {
+                // taken away, one the switch straightened, or one a finger
+                // has since drawn over is not.
+                guard draft.isAwaitingRoute(ends) else {
                     legsInFlight.remove(ends)
                     continue
                 }

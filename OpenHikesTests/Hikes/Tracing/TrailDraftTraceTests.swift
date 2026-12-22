@@ -268,15 +268,15 @@ struct TrailDraftTraceTests {
         #expect(draft.returnLeg?.coordinates == back)
     }
 
-    @Test("a route that is already a loop is not asked to close again")
-    func loopIsNotClosedTwice() {
+    @Test("a route that is already a loop is met at its start only by its way back")
+    func loopIsMetByItsWayBack() {
         let draft = TrailDraft()
-        for spot in [Self.south, Ground.onRidge(47.7050, eastMeters: 600), Self.north] { draft.append(spot) }
+        let east = Ground.onRidge(47.7050, eastMeters: 600)
+        for spot in [Self.south, east, Self.north] { draft.append(spot) }
         draft.setReturnsToStart(true)
 
-        let ends = draft.traceEnds(for: Self.stroke([Self.north, Self.south]))
-
-        #expect(ends.loopStart == nil)
+        #expect(draft.traceEnds(for: Self.stroke([Self.north, Self.south])).loopStart == RouteCoordinate(Self.south))
+        #expect(draft.traceEnds(for: Self.stroke([east, Self.south])).loopStart == nil)
     }
 
     @Test("a loop of its own keeps its way back")
