@@ -213,8 +213,7 @@ struct TrailTracePlanTests {
         let route = TrailTracePlan.route(for: [Self.matched(line)], between: ends)
 
         #expect(route.returnsToStart)
-        #expect(route.stops.count == TrailTracePlan.fewestPointsInALoop)
-        #expect(TrailTracePlan.fewestPointsInALoop == TrailDraft.fewestPointsInALoop)
+        #expect(route.stops.count == TrailDraft.fewestPointsInALoop)
         let back = route.wayBack
         #expect(back.first == route.stops.last?.coordinate)
         #expect(back.last == route.stops.first?.coordinate)

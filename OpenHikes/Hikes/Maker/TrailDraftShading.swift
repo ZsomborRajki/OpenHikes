@@ -61,10 +61,8 @@ final class TrailDraftShading {
     /// section, which is shown while this is not empty.
     private(set) var offered: Set<RouteColoring> = []
 
-    /// The graded stretches of the line, in route order.
-    @ObservationIgnored private(set) var difficulty: [RouteShading.Stretch] = []
-    /// The line's stretches by steepness, in route order.
-    @ObservationIgnored private(set) var steepness: [RouteShading.Stretch] = []
+    /// The line's stretches in each colouring that has some, in route order.
+    @ObservationIgnored private var stretches: [RouteColoring: [RouteShading.Stretch]] = [:]
 
     /// The measurement in flight, if any. Readable so a suite can wait on the
     /// effect rather than on a duration.
@@ -86,11 +84,7 @@ final class TrailDraftShading {
 
     /// The stretches to draw for `coloring`: none at all for *None*.
     func stretches(for coloring: RouteColoring) -> [RouteShading.Stretch] {
-        switch coloring {
-        case .difficulty: difficulty
-        case .elevation: steepness
-        case .off: []
-        }
+        stretches[coloring] ?? []
     }
 
     /// The line moved: both answers are about a trail that no longer exists.
@@ -110,10 +104,10 @@ final class TrailDraftShading {
         let route = draft.routeCoordinates
         guard samples.describes(route) else { return }
         let measured = Self.withoutDegradedLegs(samples.interpolating(route), legs: draft.legs)
-        start {
-            .steepness(await RouteSteepness.measuredRuns(route: measured).map { run in
+        start(.elevation) {
+            await RouteSteepness.measuredRuns(route: measured).map { run in
                 RouteShading.Stretch(shade: run.shade, coordinates: run.coordinates, meters: run.meters)
-            })
+            }
         }
     }
 
@@ -150,48 +144,41 @@ final class TrailDraftShading {
         guard draft.travelMode == .hiking, let provider, !draft.isRouting else { return }
         let route = draft.routeCoordinates
         guard route.count > 1 else { return }
-        start {
+        start(.difficulty) {
             let runs = await HikeTrailAnalysis.difficultyRuns(route: route, provider: provider, downloading: false)
-            return .difficulty(runs.compactMap { run in
+            return runs.compactMap { run in
                 run.category.shade.map { shade in
                     RouteShading.Stretch(shade: shade, coordinates: run.coordinates, meters: run.meters)
                 }
-            })
+            }
         }
     }
 
-    /// One of the two answers.
-    private enum Answer {
-        case difficulty([RouteShading.Stretch])
-        case steepness([RouteShading.Stretch])
-    }
-
-    /// Runs `measure` and publishes its answer, unless the line has moved on
-    /// by the time it lands.
+    /// Runs `measure` and publishes its answer as the line's `coloring`,
+    /// unless the line has moved on by the time it lands.
     ///
     /// Chained onto the measurement already running rather than replacing
     /// it: the grades and the heights are two questions about one line, and
     /// one landing must not cancel the other.
-    private func start(_ measure: @escaping @Sendable () async -> Answer) {
+    private func start(
+        _ coloring: RouteColoring,
+        _ measure: @escaping @Sendable () async -> [RouteShading.Stretch]
+    ) {
         let started = generation
         let previous = measurement
         measurement = Task { [weak self] in
             await previous?.value
             let answered = await measure()
             guard let self, !Task.isCancelled, started == generation else { return }
-            publish(answered)
+            publish(answered, as: coloring)
         }
     }
 
-    private func publish(_ answer: Answer) {
-        switch answer {
-        case .difficulty(let stretches):
-            difficulty = stretches
-            if !stretches.isEmpty { offer(.difficulty) }
-        case .steepness(let stretches):
-            steepness = stretches
-            if !stretches.isEmpty { offer(.elevation) }
-        }
+    private func publish(_ measured: [RouteShading.Stretch], as coloring: RouteColoring) {
+        // No entry for an answer with nothing in it, so ``forget()`` wakes
+        // the map only when there were colours to take off it.
+        stretches[coloring] = measured.isEmpty ? nil : measured
+        if !measured.isEmpty { offer(coloring) }
         revision &+= 1
     }
 
@@ -207,9 +194,8 @@ final class TrailDraftShading {
         generation &+= 1
         measurement?.cancel()
         measurement = nil
-        guard !difficulty.isEmpty || !steepness.isEmpty else { return }
-        difficulty = []
-        steepness = []
+        guard !stretches.isEmpty else { return }
+        stretches = [:]
         revision &+= 1
     }
 }

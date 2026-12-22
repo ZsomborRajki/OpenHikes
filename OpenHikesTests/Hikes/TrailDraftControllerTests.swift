@@ -371,7 +371,7 @@ struct TrailDraftControllerTests {
         let leg = try #require(maker.draft.legs.dropFirst().first?.ends)
         // The first stop goes, so B to C is the first leg now, and what was
         // second in the list is C to D.
-        maker.removeWaypoints(atOffsets: IndexSet(integer: 0))
+        maker.removeStop(id: maker.draft.waypoints[0].id)
         // Nearer C to D than B to C, so only the remembered leg puts it
         // between B and C.
         let nearerCD = CLLocationCoordinate2D(latitude: 47.6330, longitude: Line.longitude + 0.0005)

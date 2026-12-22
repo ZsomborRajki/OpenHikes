@@ -505,12 +505,6 @@ final class TrailDraftController {
         BoundedText.boundedOrEmpty(name, to: .title)
     }
 
-    /// Takes points out of the line.
-    func removeWaypoints(atOffsets offsets: IndexSet) {
-        guard isEditing else { return }
-        editLine { draft.remove(atOffsets: offsets) }
-    }
-
     /// Puts the points in the order the route list's rows stand in after a
     /// drag — see ``TrailDraft/arrangeRows(_:)``.
     func arrangeRows(_ order: [String]) {
@@ -559,8 +553,8 @@ final class TrailDraftController {
 
     /// Takes a stop off the line — the place sheet's *Remove Stop*.
     func removeStop(id: UUID) {
-        guard let index = draft.waypoints.firstIndex(where: { $0.id == id }) else { return }
-        removeWaypoints(atOffsets: IndexSet(integer: index))
+        guard isEditing, let index = draft.waypoints.firstIndex(where: { $0.id == id }) else { return }
+        editLine { draft.remove(atOffsets: IndexSet(integer: index)) }
     }
 
     /// Takes a place off this trail — the place sheet's *Remove*.

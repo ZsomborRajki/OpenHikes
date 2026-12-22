@@ -206,12 +206,6 @@ extension TrailDraft {
         for index in heldLines.indices { heldLines[index].ownsItsLegs = false }
     }
 
-    /// Puts what a drawn line came to on the route. Changes nothing for a
-    /// line that came to nothing.
-    func addTrace(_ route: TrailTraceRoute) {
-        place(route, waiting: false, inPlaceOf: nil)
-    }
-
     /// What a route put down, for the line that may have to take it up
     /// again.
     private struct Placed {

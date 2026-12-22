@@ -62,9 +62,6 @@ nonisolated struct TrailLegMemo: Equatable, Sendable {
     /// shape where it stands.
     private var shapes: OrderedDictionary<TrailLegEnds, TrailLeg> = [:]
 
-    var isEmpty: Bool { shapes.isEmpty }
-    var count: Int { shapes.count }
-
     /// Remembers `leg`, if it is the kind worth remembering.
     ///
     /// Silently ignores the others rather than refusing them, because every
@@ -118,8 +115,6 @@ nonisolated struct TrailLegMemo: Equatable, Sendable {
 nonisolated struct TrailLegAnswerCache<Answer: Sendable>: Sendable {
     /// In the order each pair of ends was first answered.
     private var answers: OrderedDictionary<TrailLegEnds, Answer> = [:]
-
-    var count: Int { answers.count }
 
     subscript(ends: TrailLegEnds) -> Answer? { answers[ends] }
 

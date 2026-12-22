@@ -175,7 +175,7 @@ struct TrailDraftSaveTests {
 
         #expect(outcome.hike == nil)
         if case .refused(let refusal) = outcome {
-            #expect(refusal == .tooShort)
+            #expect(refusal == .notSaved)
         }
     }
 
@@ -268,7 +268,7 @@ struct TrailDraftSaveTests {
             Issue.record("a single point should not become a hike")
             return
         }
-        #expect(refusal == .tooShort)
+        #expect(refusal == .notSaved)
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 
@@ -284,7 +284,7 @@ struct TrailDraftSaveTests {
             Issue.record("an empty draft should not become a hike")
             return
         }
-        #expect(refusal == .tooShort)
+        #expect(refusal == .notSaved)
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 

@@ -30,13 +30,14 @@
 //  the stops made a second kind of hike that reopened in the maker and was
 //  routed afresh, which is not what the hiker had saved.
 //
-//  Two points is the floor, and it is a refusal rather than a disabled button
-//  alone: one point is a place, and a `Hike` whose route is a single
-//  coordinate has no length, no profile and nothing to draw. **The places
-//  marked along it do not count towards that floor and cannot rescue a draft
-//  below it**, which is the same distinction everywhere else in this feature:
-//  a place is a spot on the ground beside a trail, not part of one, and a
-//  saved hike with no route is not a hike whatever is marked near it.
+//  Two points is the floor, which is where the *Save* button comes on
+//  (``TrailDraft/canBeSaved``): one point is a place, and a `Hike` whose
+//  route is a single coordinate has no length, no profile and nothing to
+//  draw. **The places marked along it do not count towards that floor and
+//  cannot rescue a draft below it**, which is the same distinction
+//  everywhere else in this feature: a place is a spot on the ground beside a
+//  trail, not part of one, and a saved hike with no route is not a hike
+//  whatever is marked near it.
 //
 //  **Only the places the line passes are kept.** A search puts everything it
 //  found near the drawing onto it, which is the right amount while the route
@@ -84,9 +85,8 @@ import SwiftData
 
 /// What one Save did.
 ///
-/// An enumeration rather than an optional `Hike`, because the two refusals are
-/// different sentences — one is about the line and one is about the disk —
-/// and only one of them means the draft is worth keeping.
+/// An enumeration rather than an optional `Hike`, because a refusal is said to
+/// the hiker, and leaves the draft where it was.
 enum TrailDraftSaveOutcome {
     case refused(TrailDraftRefusal)
     case saved(Hike)
@@ -106,12 +106,9 @@ enum TrailDraftRefusal: LocalizedError, Equatable, Sendable {
     /// sentence anybody can act on, so it is logged where it is useful and the
     /// alert says the part that is the hiker's to know.
     case notSaved
-    /// Fewer than two points: a place rather than a trail.
-    case tooShort
 
     var errorDescription: String? {
         switch self {
-        case .tooShort: String(localized: "This trail needs at least two points.")
         case .notSaved: String(localized: "This trail couldn’t be saved.")
         }
     }
@@ -120,8 +117,6 @@ enum TrailDraftRefusal: LocalizedError, Equatable, Sendable {
         switch self {
         // Says the drawing is still there, because the obvious reading of a
         // failed save is that it is gone.
-        case .tooShort:
-            String(localized: "Tap the map to add another point, then save again.")
         case .notSaved:
             String(localized: "Your drawing wasn’t lost. Check that the device has storage available, then save again.")
         }
@@ -167,7 +162,8 @@ enum TrailDraftSave {
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> TrailDraftSaveOutcome {
         let waypoints = draft.waypoints
-        guard waypoints.count > 1 else { return .refused(.tooShort) }
+        // The *Save* button is off below two points, so nobody is told this.
+        guard waypoints.count > 1 else { return .refused(.notSaved) }
 
         // Flattened once and used twice, because it is the expensive half of
         // this function: a snapped trail is thousands of coordinates and

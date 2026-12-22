@@ -157,10 +157,6 @@ nonisolated enum TrailTracePlan {
     /// The least two stops are apart along the line: a place this close
     /// behind another stop is passed, not stopped at.
     static let minimumPlaceGapMeters: Double = 200
-    /// The fewest points a route that returns to its start has:
-    /// ``TrailDraft/fewestPointsInALoop``, said again because that one is
-    /// the main actor's.
-    static let fewestPointsInALoop = 3
     /// The most places one line stops at. Past it they are thinned evenly,
     /// so a line through a village is not a list of its benches.
     static let maximumPlaceStops = 10
@@ -199,7 +195,7 @@ nonisolated enum TrailTracePlan {
         if ends.closesLoop {
             // The line's own first point counts unless it is the route's last.
             let held = ends.pointsBefore + (ends.start == nil ? 1 : 0)
-            cuts = loopCuts(cuts, along: total, atLeast: fewestPointsInALoop - held)
+            cuts = loopCuts(cuts, along: total, atLeast: TrailDraft.fewestPointsInALoop - held)
         }
 
         var stops = [TrailTraceStop(coordinate: first, name: "")]
@@ -319,7 +315,7 @@ nonisolated private extension TrailTracePlan {
               let loopStart = ends.loopStart ?? route.stops.first?.coordinate else { return route }
         // A loop's points once the line's last becomes the way back.
         let pointsLeft = ends.pointsBefore + route.stops.count - 1
-        guard pointsLeft >= fewestPointsInALoop else { return route }
+        guard pointsLeft >= TrailDraft.fewestPointsInALoop else { return route }
         route.stops.removeLast()
         route.returnsToStart = true
         closing.run(to: loopStart)

@@ -82,10 +82,7 @@ struct TrailDraftView: View {
 
     @Environment(\.modelContext) private var modelContext
 
-    /// The one refusal a hiker can reach from the Save button — the store said
-    /// no. ``TrailDraftRefusal/tooShort`` is unreachable from here because the
-    /// button is disabled, and it exists because
-    /// ``TrailDraftSave`` is asked by more than a button.
+    /// Why the last save did not go through: the store said no.
     @State private var refusal: TrailDraftRefusal?
     /// Whether the ✕ is asking what to do with the drawing — see ``close()``.
     @State private var isConfirmingClose = false

@@ -170,25 +170,6 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     /// How much of an alternative may run along a route already offered.
     static let maximumSharedFraction = 0.7
 
-    /// The graph index that was last built, and the graph it was built over.
-    ///
-    /// Keyed on the graph rather than on the regions it covers, because the
-    /// same regions answer with a different graph once one that was missing
-    /// arrives, or one that expired is fetched again. Comparing costs next to
-    /// nothing beside what each leg already pays: the provider hands back the
-    /// graph it keeps for a leg in one region, whose storage this shares, so
-    /// the arrays compare by identity; a leg across several is a graph the
-    /// provider has just merged and sorted, and one pass comparing it is
-    /// cheaper than that merge, let alone an index build.
-    ///
-    /// Keeping the graph costs its nodes and no more, for as long as the
-    /// router lives: the index holds the graph's own array of edges rather
-    /// than a copy — see ``TrailMatcherGraphIndex/init(graph:network:)``.
-    private struct BuiltIndex {
-        let graph: TrailGraph
-        var value: TrailMatcherGraphIndex
-    }
-
     /// Where a coordinate lands on the nearest mapped path.
     ///
     /// Not `private`: the routing below is a `private extension`, whose
@@ -215,13 +196,9 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     /// Bounded, because this router lives as long as the app — see
     /// ``TrailLegAnswerCache``.
     private var cache = TrailLegAnswerCache<Settled>()
-    private var index: BuiltIndex?
-    /// How many indexes this router has built.
-    ///
-    /// A test seam, as ``OverpassTrailGraphProvider/waiterCount(for:)`` is:
-    /// reusing the index is the whole of what keeping one is for, and it is
-    /// otherwise unobservable. Nothing in the app reads it.
-    private(set) var indexBuildCount = 0
+    /// See ``TrailWalkingIndex``. Readable for the suite that counts its
+    /// builds.
+    private(set) var index = TrailWalkingIndex()
 
     /// - Parameter fallback: Apple Maps walking directions, asked for a leg
     ///   the trail graph could not route. `nil` in a suite about the graph.
@@ -292,15 +269,17 @@ actor OverpassTrailLegRouter: TrailLegRouting {
             return .straight(along: ends, .unmapped(.tooFarApart))
         }
         do {
-            let assembled = try await graph(covering: Self.corridor(along: ends))
+            let assembled = try await provider.assembledGraph(covering: Self.corridor(along: ends))
             try Task.checkCancellation()
             let route = if let graph = assembled.graph, !graph.isEmpty {
-                resolve(ends, over: graph)
+                index.withIndex(of: graph) { Self.route(ends, using: &$0) }
             } else {
                 TrailLegRoute.straight(along: ends, .unmapped(.noPathBetween))
             }
-            // What the regions that arrived could not join, the one that did
-            // not may: its failure is the answer, so *Retry* can ask again.
+            // The provider skips a region it could not fetch rather than
+            // abandoning the rest. What the regions that arrived could not
+            // join, the one that did not may: its failure is the answer, so
+            // *Retry* can ask again.
             if route.snap != .snapped, let failure = assembled.failure { throw failure }
             return route
         } catch {
@@ -331,22 +310,6 @@ actor OverpassTrailLegRouter: TrailLegRouting {
     ) -> TrailLegRoute {
         cache.store(Settled(route: route, ground: ground), for: ends)
         return route
-    }
-
-    /// The graph covering one leg's corridor, downloading whatever it crosses
-    /// that is not cached yet, and the first region it could not fetch.
-    ///
-    /// The provider skips a region it could not fetch rather than abandoning
-    /// the rest, so a leg spanning two can be handed half a graph. Half a
-    /// graph that joins the ends is a path, and is drawn. Half a graph that
-    /// does not is no answer about the half that is missing, and
-    /// ``graphRoute(_:)`` reports the region's failure instead of
-    /// ``TrailLegGap/noPathBetween`` — which a drawing would keep, with no
-    /// *Retry* to ask again once the region could be fetched.
-    private func graph(
-        covering corridor: [CLLocationCoordinate2D]
-    ) async throws -> AssembledTrailGraph {
-        try await provider.assembledGraph(covering: corridor)
     }
 
     /// The points a leg's graph has to cover: its two ends, and a point in
@@ -383,21 +346,6 @@ actor OverpassTrailLegRouter: TrailLegRouting {
             from: ends.startCoordinate,
             to: ends.endCoordinate
         )
-    }
-
-    /// Routes `ends` over `graph`, reusing the built index when it was built
-    /// over this same graph — see ``BuiltIndex``.
-    private func resolve(_ ends: TrailLegEnds, over graph: TrailGraph) -> TrailLegRoute {
-        var built: TrailMatcherGraphIndex
-        if let index, index.graph == graph {
-            built = index.value
-        } else {
-            built = TrailMatcherGraphIndex(graph: graph, network: .walking)
-            indexBuildCount += 1
-        }
-        let route = Self.route(ends, using: &built)
-        index = BuiltIndex(graph: graph, value: built)
-        return route
     }
 }
 

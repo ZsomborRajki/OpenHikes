@@ -61,18 +61,9 @@ nonisolated protocol TrailLinePlaceReading: Sendable {
 actor TrailStrokeTracer: TrailStrokeTracing {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
-    /// The index a stroke was last matched over, kept for the next: a hiker
-    /// draws a line and then another beside it, over the same ground.
-    /// ``OverpassTrailLegRouter`` keeps one for the same reason, and says
-    /// what comparing two graphs costs.
-    private struct BuiltIndex {
-        let graph: TrailGraph
-        var value: TrailMatcherGraphIndex
-    }
-
     private let graph: (any TrailGraphProviding)?
     private let places: (any TrailLinePlaceReading)?
-    private var index: BuiltIndex?
+    private var index = TrailWalkingIndex()
 
     /// - Parameters:
     ///   - graph: the maker's trail graph. `nil` in a launch with none,
@@ -105,10 +96,7 @@ actor TrailStrokeTracer: TrailStrokeTracing {
             Self.logger.info("A drawn line found no trail graph to follow.")
             return TrailStrokeMatcher.loose(stroke)
         }
-        var built = index.flatMap { $0.graph == ground ? $0.value : nil }
-            ?? TrailMatcherGraphIndex(graph: ground, network: .walking)
-        let matched = TrailStrokeMatcher.match(stroke, using: &built)
-        index = BuiltIndex(graph: ground, value: built)
+        let matched = index.withIndex(of: ground) { TrailStrokeMatcher.match(stroke, using: &$0) }
         return matched.isEmpty ? TrailStrokeMatcher.loose(stroke) : matched
     }
 
