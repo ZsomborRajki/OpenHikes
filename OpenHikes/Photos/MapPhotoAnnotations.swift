@@ -116,7 +116,7 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
                 // user having asked for it, so it says the least it can and
                 // leaves the explanation to the page a tap opens.
                 unavailability = reason
-                showPlaceholder(Self.symbol(for: reason))
+                showPlaceholder(reason.symbolName)
                 accessibilityLabel = Self.label(for: pin, unavailable: reason)
             case .loading:
                 // Cancelled, before its decode ran or while it did — this
@@ -124,19 +124,6 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
                 // its own placeholder.
                 break
             }
-        }
-    }
-
-    private static func symbol(for reason: PhotoUnavailability) -> String {
-        switch reason {
-        case .notOnThisDevice: "icloud.slash"
-        case .notDownloaded: "icloud.and.arrow.down"
-        case .goneFromCommons: "photo.badge.exclamationmark"
-        case .unreadable: "exclamationmark.triangle"
-        // A pin rather than a broken picture: on this surface the row is not
-        // failing at anything. Where it was taken is exactly what it has, and
-        // exactly what the map is for.
-        case .placeOnly: "mappin.and.ellipse"
         }
     }
 
@@ -167,21 +154,8 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
         for pin: PhotoMapPin,
         unavailable reason: PhotoUnavailability?
     ) -> String {
-        let base = label(for: pin)
-        switch reason {
-        case .none:
-            return base
-        case .notOnThisDevice:
-            return String(localized: "\(base), not on this device")
-        case .notDownloaded:
-            return String(localized: "\(base), not downloaded")
-        case .goneFromCommons:
-            return String(localized: "\(base), no longer on Wikimedia Commons")
-        case .unreadable:
-            return String(localized: "\(base), unavailable")
-        case .placeOnly:
-            return String(localized: "\(base), place only, no photo in the file")
-        }
+        let name = label(for: pin)
+        return reason?.spoken(after: name) ?? name
     }
 }
 #endif
