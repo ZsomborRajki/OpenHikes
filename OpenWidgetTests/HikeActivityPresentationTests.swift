@@ -46,10 +46,9 @@ struct HikeActivityPresentationTests {
             for: Self.runningRecording,
             locale: Self.locale
         )
-        #expect(presentation.showsElapsedTimer)
+        #expect(presentation.secondary == .clock(since: Self.runningRecording.timerStart))
         #expect(presentation.progress == nil)
         #expect(presentation.statusLabel == nil)
-        #expect(presentation.secondaryValue == nil)
         #expect(presentation.primaryCaption == "Distance")
         #expect(presentation.symbolName == "figure.hiking")
     }
@@ -64,10 +63,8 @@ struct HikeActivityPresentationTests {
             for: paused,
             locale: Self.locale
         )
-        #expect(!presentation.showsElapsedTimer)
+        #expect(presentation.secondary == .figure(value: "1:00:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Paused")
-        #expect(presentation.secondaryValue == presentation.elapsedText)
-        #expect(presentation.elapsedText == "1:00:00")
         #expect(presentation.accessibilityLabel.contains("paused"))
     }
 
@@ -83,9 +80,8 @@ struct HikeActivityPresentationTests {
         )
         #expect(!finished.isPaused)
         #expect(!finished.isTicking)
-        #expect(!presentation.showsElapsedTimer)
+        #expect(presentation.secondary == .figure(value: "1:00:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Finished")
-        #expect(presentation.secondaryValue == presentation.elapsedText)
         #expect(presentation.symbolName == "checkmark.circle.fill")
         #expect(presentation.accessibilityLabel.contains("finished"))
     }
@@ -148,7 +144,8 @@ struct HikeActivityPresentationTests {
         #expect(presentation.primaryCaption == "Complete")
         #expect(presentation.progress == 0.62)
         #expect(presentation.statusLabel == nil)
-        #expect(presentation.secondaryCaption == "Remaining")
+        let remaining = WidgetFormat.length(meters: 3800, locale: Self.locale)
+        #expect(presentation.secondary == .figure(value: remaining, caption: "Remaining"))
         #expect(presentation.metrics.map(\.kind) == [.currentElevation, .ascent])
         #expect(presentation.accessibilityValue.contains("62 percent complete"))
     }
@@ -195,7 +192,7 @@ struct HikeActivityPresentationTests {
         #expect(presentation.statusLabel == "Off trail")
         #expect(presentation.symbolName == "exclamationmark.triangle.fill")
         #expect(presentation.primaryCaption == "Trail length")
-        #expect(presentation.secondaryValue == nil)
+        #expect(presentation.secondary == nil)
         #expect(presentation.accessibilityLabel.contains("off trail"))
     }
 
@@ -210,7 +207,8 @@ struct HikeActivityPresentationTests {
             ),
             locale: Self.locale
         )
-        #expect(!presentation.showsElapsedTimer)
+        let remaining = WidgetFormat.length(meters: 9900, locale: Self.locale)
+        #expect(presentation.secondary == .figure(value: remaining, caption: "Remaining"))
     }
 
     /// The numbers are formatted through the same functions the widget uses,
@@ -241,16 +239,17 @@ struct HikeActivityPresentationTests {
         #expect(!presentation.accessibilityValue.hasSuffix(", "))
     }
 
-    /// The precedence the Lock Screen panel and the Dynamic Island both draw
-    /// from. It used to be worked out separately in each of them, which is
-    /// what makes it worth an assertion now that it is not.
+    /// Counted back from the update by the time already walked, so the clock
+    /// reads the recording's own elapsed time and not the time since it began.
     @Test("a running clock takes the second slot outright")
     func runningClockTakesTheSecondSlot() {
+        var running = Self.runningRecording
+        running.updatedAt = Date(timeIntervalSince1970: 1_010_000)
         let presentation = Self.recordingAttributes.presentation(
-            for: Self.runningRecording,
+            for: running,
             locale: Self.locale
         )
-        #expect(presentation.secondaryFigure == .elapsed)
+        #expect(presentation.secondary == .clock(since: Date(timeIntervalSince1970: 1_006_400)))
     }
 
     @Test("a stopped clock hands the second slot to the figure")
@@ -261,22 +260,17 @@ struct HikeActivityPresentationTests {
             for: paused,
             locale: Self.locale
         )
-        #expect(
-            presentation.secondaryFigure
-                == .figure(value: presentation.elapsedText, caption: "Elapsed")
-        )
+        #expect(presentation.secondary == .figure(value: "1:00:00", caption: "Elapsed"))
     }
 
     /// Empty rather than dashed: a hiker who has lost the trail has no
     /// "remaining" that means anything, and an absent region collapses.
     @Test("nothing to say in the second slot leaves it empty")
     func nothingToSayLeavesTheSecondSlotEmpty() {
-        var presentation = Self.recordingAttributes.presentation(
-            for: Self.runningRecording,
+        let presentation = Self.followingAttributes.presentation(
+            for: HikeActivityAttributes.ContentState(distanceMeters: 6200),
             locale: Self.locale
         )
-        presentation.showsElapsedTimer = false
-        presentation.secondaryValue = nil
-        #expect(presentation.secondaryFigure == nil)
+        #expect(presentation.secondary == nil)
     }
 }

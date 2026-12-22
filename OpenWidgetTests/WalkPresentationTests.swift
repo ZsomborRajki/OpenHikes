@@ -45,9 +45,8 @@ struct WalkPresentationTests {
         let plain = Self.presentation(.init(distanceMeters: 6200, offRouteMeters: 4))
         #expect(plain.primaryValue == "62%")
         #expect(plain.primaryCaption == "Complete")
-        #expect(!plain.showsElapsedTimer)
-        #expect(plain.secondaryCaption == "Remaining")
-        #expect(plain.secondaryValue != nil)
+        let remaining = WidgetFormat.length(meters: 3800, locale: Self.locale)
+        #expect(plain.secondary == .figure(value: remaining, caption: "Remaining"))
         #expect(plain.statusLabel == nil)
         #expect(!plain.metrics.contains { $0.kind == .remaining })
         #expect(plain.accessibilityValue.contains("percent complete"))
@@ -59,8 +58,10 @@ struct WalkPresentationTests {
         #expect(presentation.primaryValue == "50%")
         #expect(presentation.primaryCaption == "Hiked")
         #expect(presentation.progress == 0.5)
-        #expect(presentation.showsElapsedTimer)
-        #expect(presentation.secondaryValue == nil, "the live timer takes the second slot")
+        #expect(
+            presentation.secondary == .clock(since: Self.walking.timerStart),
+            "the live timer takes the second slot"
+        )
         #expect(presentation.statusLabel == nil)
         #expect(
             presentation.metrics.first?.kind == .remaining,
@@ -117,11 +118,9 @@ struct WalkPresentationTests {
         var paused = Self.walking
         paused.runState = .paused
         let presentation = Self.presentation(paused)
-        #expect(!presentation.showsElapsedTimer)
+        #expect(presentation.secondary == .figure(value: "0:45:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Paused")
         #expect(presentation.symbolName == "pause.circle.fill")
-        #expect(presentation.secondaryValue == presentation.elapsedText)
-        #expect(presentation.elapsedText == "0:45:00")
         #expect(presentation.accessibilityLabel.contains("paused"))
     }
 
@@ -129,7 +128,7 @@ struct WalkPresentationTests {
     @Test("a finished walk says finished with its final coverage")
     func finishedWalkSaysFinished() {
         let presentation = Self.presentation(Self.walking.finished())
-        #expect(!presentation.showsElapsedTimer)
+        #expect(presentation.secondary == .figure(value: "0:45:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Finished")
         #expect(presentation.symbolName == "checkmark.circle.fill")
         #expect(presentation.primaryValue == "50%")

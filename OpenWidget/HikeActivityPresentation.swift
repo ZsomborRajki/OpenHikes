@@ -33,59 +33,22 @@ nonisolated struct HikeActivityPresentation: Sendable, Equatable {
     /// The one number worth the largest type on the screen.
     var primaryValue: String
     var primaryCaption: String
-    /// The second number, where there is one. `nil` for a running recording,
-    /// whose second slot is the self-ticking clock — see ``showsElapsedTimer``.
-    var secondaryValue: String?
-    var secondaryCaption: String?
+    /// The second figure, or `nil` for an empty slot rather than a dash: a
+    /// hiker who has lost the trail has no "remaining" that means anything.
+    var secondary: Secondary?
     var metrics: [TrailWidgetMetric]
     /// Fraction of the trail walked, 0...1, or `nil` when there is nothing to
     /// measure against — every recording, and a follow with no live fix.
     var progress: Double?
-    /// Whether the view should draw a system-ticked `Text(timerInterval:)`
-    /// from ``timerStart`` rather than ``elapsedText``.
-    ///
-    /// The distinction is the whole reason both exist: a running clock must
-    /// tick without the app sending an update, and a paused one must not tick
-    /// at all.
-    var showsElapsedTimer: Bool
-    var timerStart: Date
-    /// The clock as text, for the paused case and for VoiceOver — which reads
-    /// a `Text(timerInterval:)` as an unhelpful running number.
-    var elapsedText: String
     var accessibilityLabel: String
     var accessibilityValue: String
-}
 
-nonisolated extension HikeActivityPresentation {
-    /// What belongs in the second slot, decided once.
-    ///
-    /// Both surfaces that draw one — the Lock Screen panel and the Dynamic
-    /// Island's trailing region — worked this out for themselves, and the
-    /// precedence is not obvious enough to be safe written twice: a live
-    /// clock takes the slot outright, a figure fills it when there is no
-    /// clock, and an absent figure leaves the slot *empty* rather than
-    /// dashed — a hiker who has lost the trail has no "remaining" that means
-    /// anything.
-    ///
-    /// The two surfaces still draw each case their own way — the panel labels
-    /// its clock and the island aligns to its edge — so this decides what,
-    /// not how.
-    enum SecondaryFigure: Sendable, Equatable {
-        /// The self-ticking clock, drawn from ``timerStart``.
-        case elapsed
-        /// A number and its caption.
+    enum Secondary: Sendable, Equatable {
+        /// A running clock, which the system ticks without the app sending an
+        /// update. It cannot be told to stop, so a stopped clock is a
+        /// ``figure(value:caption:)``.
+        case clock(since: Date)
         case figure(value: String, caption: String)
-    }
-
-    /// `nil` when the slot stays empty, which both surfaces want: an absent
-    /// region collapses, and that is the right answer rather than a dash.
-    var secondaryFigure: SecondaryFigure? {
-        if showsElapsedTimer { return .elapsed }
-        guard let secondaryValue else { return nil }
-        // The caption is optional on the payload and the figure needs one, so
-        // the default is here rather than at each call site — where it was
-        // written as `?? ""` twice.
-        return .figure(value: secondaryValue, caption: secondaryCaption ?? "")
     }
 }
 
@@ -151,16 +114,11 @@ nonisolated extension HikeActivityAttributes {
             statusLabel: status.label,
             primaryValue: distance,
             primaryCaption: String(localized: "Distance"),
-            // Only when the clock has stopped. A running recording puts the
-            // live timer in this slot instead, which the view builds from
-            // `timerStart`.
-            secondaryValue: state.isTicking ? nil : elapsed,
-            secondaryCaption: String(localized: "Elapsed"),
+            secondary: state.isTicking
+                ? .clock(since: state.timerStart)
+                : .figure(value: elapsed, caption: String(localized: "Elapsed")),
             metrics: metrics,
             progress: nil,
-            showsElapsedTimer: state.isTicking,
-            timerStart: state.timerStart,
-            elapsedText: elapsed,
             accessibilityLabel: status.label.map { "\(title), \($0.lowercased())" }
                 ?? title,
             accessibilityValue: Self.spoken(
@@ -231,7 +189,13 @@ nonisolated extension HikeActivityAttributes {
             locale: locale
         )
         let percentage = progress.map { WidgetFormat.percent($0, locale: locale) }
-        let showsTimer = walk.isWalking && state.isTicking
+        let secondary: HikeActivityPresentation.Secondary? = if walk.isWalking, state.isTicking {
+            .clock(since: state.timerStart)
+        } else if walk.isWalking {
+            .figure(value: elapsed, caption: String(localized: "Elapsed"))
+        } else {
+            walk.remaining.map { .figure(value: $0, caption: String(localized: "Remaining")) }
+        }
         return HikeActivityPresentation(
             title: title,
             symbolName: status.symbolName,
@@ -240,18 +204,9 @@ nonisolated extension HikeActivityAttributes {
             primaryCaption: walk.isWalking
                 ? String(localized: "Hiked")
                 : (progress == nil ? String(localized: "Trail length") : String(localized: "Complete")),
-            // A running walk puts its live timer here instead, exactly as a
-            // running recording does; a paused or finished one shows the
-            // frozen clock, and a plain follow keeps the distance left.
-            secondaryValue: walk.isWalking
-                ? (showsTimer ? nil : elapsed)
-                : walk.remaining,
-            secondaryCaption: walk.isWalking ? String(localized: "Elapsed") : String(localized: "Remaining"),
+            secondary: secondary,
             metrics: metrics,
             progress: progress,
-            showsElapsedTimer: showsTimer,
-            timerStart: state.timerStart,
-            elapsedText: elapsed,
             accessibilityLabel: status.label.map { "\(title), \($0.lowercased())" }
                 ?? title,
             accessibilityValue: Self.spoken(

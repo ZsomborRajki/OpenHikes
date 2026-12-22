@@ -117,7 +117,7 @@ struct HikeLiveActivity: Widget {
     private func expandedTrailing(
         _ presentation: HikeActivityPresentation
     ) -> some View {
-        if presentation.secondaryFigure != nil {
+        if presentation.secondary != nil {
             HikeActivitySecondaryFigure(presentation: presentation)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
