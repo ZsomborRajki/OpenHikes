@@ -90,7 +90,7 @@ final class BackgroundTrackingProximityTests {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
         defaults = try makeScratchDefaults()
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         monitor.authorization = .always
         SharedStore.clear()
     }

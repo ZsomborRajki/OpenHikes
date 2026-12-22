@@ -92,7 +92,7 @@ final class AutoSaveController {
     /// means.
     @ObservationIgnored private let mapRendersTiles: () -> Bool
     /// Whether the hiker has asked for browsed tiles to be kept —
-    /// ``SettingsKey/autoSaveTilesEnabled``. A closure for the reason
+    /// ``SettingsSwitch/autoSaveTiles``. A closure for the reason
     /// ``mapRendersTiles`` is, and read at each announcement rather than
     /// captured, so the switch takes effect without rebuilding anything. The
     /// default answers "on", which is what a suite about saving means.
@@ -204,13 +204,6 @@ final class AutoSaveController {
             return
         }
         applySelection(eligibleHike)
-    }
-
-    /// The hiker's switch as `defaults` holds it, off where nothing has
-    /// written it: the one reading of ``SettingsKey/autoSaveTilesEnabled``,
-    /// for the composition root and ``StoredSettings`` alike.
-    nonisolated static func isSwitchedOn(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: SettingsKey.autoSaveTilesEnabled) as? Bool ?? SettingsDefault.autoSaveTilesEnabled
     }
 
     /// Called when *Auto-Save Tiles* is switched in Settings, so the hike the

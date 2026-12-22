@@ -15,7 +15,7 @@
 //  The switch is the awkward part of that bargain. A `ModelConfiguration` is
 //  fixed for the life of its container, so flipping it cannot take effect
 //  until the app is next launched — ``OpenHikesModel`` reads
-//  ``SettingsKey/cloudSyncEnabled`` when it builds the container, and
+//  ``SettingsSwitch/cloudSync`` when it builds the container, and
 //  ``pendingRelaunch`` is what makes the gap between the switch and the
 //  behaviour something the settings screen says out loud rather than something
 //  the user discovers.
@@ -69,7 +69,7 @@ final class CloudSyncCoordinator {
     var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
-            defaults.set(isEnabled, forKey: SettingsKey.cloudSyncEnabled)
+            defaults.set(isEnabled, forKey: SettingsSwitch.cloudSync.key)
             updateSettingsMirror()
             refreshStatus()
         }
@@ -134,8 +134,7 @@ final class CloudSyncCoordinator {
     /// that has to decide before there is a coordinator to ask: the container
     /// is built first, and the coordinator takes what it was built with.
     static func isEnabled(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: SettingsKey.cloudSyncEnabled) as? Bool
-            ?? SettingsDefault.cloudSyncEnabled
+        defaults.isOn(.cloudSync)
     }
 
     /// - Parameter isSyncingThisLaunch: Whether the container this coordinator

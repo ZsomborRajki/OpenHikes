@@ -42,7 +42,7 @@ extension HikeRecorderTests {
     private func refusalHarness() -> RefusalHarness {
         let presenter = StubHikeActivityPresenter()
         let defaults = UserDefaults(suiteName: "recorder-resume-refusal-\(UUID().uuidString)") ?? .standard
-        defaults.set(true, forKey: SettingsKey.liveActivitiesEnabled)
+        defaults.set(true, forKey: SettingsSwitch.liveActivities.key)
         return (HikeLiveActivityController(presenter: presenter, defaults: defaults, clock: clock.read), presenter)
     }
 

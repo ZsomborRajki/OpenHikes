@@ -1189,7 +1189,7 @@ extension BackgroundTrailTracker {
     /// made in Settings is in force at the next question rather than at the
     /// next launch.
     private var isTrackingEnabled: Bool {
-        defaults.bool(forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.isOn(.backgroundTracking)
     }
 
     /// Whether a region is worth having registered at all.

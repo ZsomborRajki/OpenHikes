@@ -139,7 +139,7 @@ extension HikeRecorderTests {
         #expect(source.movementWatchStarts == 1, "precondition: the pause is being watched")
         let stopsBefore = source.stopCount
 
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         await harness.controller.settle()
 
         #expect(
@@ -236,7 +236,7 @@ extension HikeRecorderTests {
         hikeRecorder.journalQueue.enqueue { await write.wait() }
 
         hikeRecorder.pause()
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.controller.reconcileWithPreferences()
         write.open()
         await hikeRecorder.journalQueue.drain()

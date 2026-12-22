@@ -105,7 +105,7 @@ struct ResumeReminderAuthorizationTests {
         let harness = MovementReminderHarness.harness()
         guard await holdEarnedReminder(subject, in: harness) else { return }
 
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.notifier.answerPrompt(allowing: true)
         await harness.controller.settle()
 
@@ -123,7 +123,7 @@ struct ResumeReminderAuthorizationTests {
         guard await holdEarnedReminder(subject, in: harness) else { return }
 
         UserDefaults(suiteName: harness.suiteName)?
-            .set(false, forKey: SettingsKey.movementRemindersEnabled)
+            .set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.notifier.answerPrompt(allowing: true)
         await harness.controller.settle()
 

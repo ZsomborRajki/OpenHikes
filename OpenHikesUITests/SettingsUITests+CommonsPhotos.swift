@@ -4,7 +4,7 @@
 //
 //  *Add Photos from Wikimedia Commons* on the Photos settings page: on until
 //  the hiker turns it off, off keeps a hike's strip empty, and turned on again
-//  the next opening asks — see `SettingsKey.commonsPhotosEnabled`.
+//  the next opening asks — see `SettingsSwitch.commonsPhotos`.
 //
 //  `--ui-test-hike-commons` stands the seeded source in for Commons, so the
 //  strip fills within a moment of the line landing when the switch lets it.

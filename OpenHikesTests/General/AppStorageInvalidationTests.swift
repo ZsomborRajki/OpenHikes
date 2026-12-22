@@ -43,6 +43,25 @@ private struct StoredSettingsProbe: View {
     }
 }
 
+/// A settings row's shape: a switch bound by ``SettingsSwitch`` alone.
+private struct SwitchProbe: View {
+    let log: SwitchLog
+    @AppStorage(.autoPause) private var isOn: Bool
+
+    var body: some View {
+        log.record(isOn)
+        return Text(verbatim: "\(isOn)").onAppear { log.set = { isOn = $0 } }
+    }
+}
+
+/// What a ``SwitchProbe`` drew, and the way to flip its switch.
+private final class SwitchLog {
+    private(set) var drawn: [Bool] = []
+    var set: ((Bool) -> Void)?
+
+    func record(_ value: Bool) { drawn.append(value) }
+}
+
 @MainActor
 @Suite("App storage invalidation")
 struct AppStorageInvalidationTests {
@@ -100,6 +119,30 @@ struct AppStorageInvalidationTests {
             counter.count == before + Self.unrelatedWrites,
             "the premise: one body per write, and none of them to the key the probe reads"
         )
+    }
+
+    @Test("a switch bound with @AppStorage follows the store the view is given, both ways")
+    func switchFollowsTheGivenStore() async throws {
+        let defaults = try defaults()
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
+        let log = SwitchLog()
+        let window = try host(SwitchProbe(log: log), defaults: defaults)
+        defer { dismiss(window) }
+        await settleDelegateHop(until: "the probe has appeared") {
+            render(window)
+            return log.set != nil
+        }
+        #expect(log.drawn.last == false, "the given store's answer, and not the switch's initial one")
+
+        defaults.removeObject(forKey: SettingsSwitch.autoPause.key)
+        await settleDelegateHop(until: "the probe has drawn the switch as nobody has set it") {
+            render(window)
+            return log.drawn.last == true
+        }
+        #expect(log.drawn.last == true)
+
+        log.set?(false)
+        #expect(!defaults.isOn(.autoPause), "a write goes to the given store")
     }
 
     @Test("a body reading stored settings re-runs only for its own key")

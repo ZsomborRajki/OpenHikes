@@ -4,7 +4,7 @@
 //
 //  *Add Photos from Wikimedia Commons* turned off: nothing is asked, a
 //  question already out keeps nothing, and the hike stays owed for when the
-//  switch is turned on again — see `SettingsKey.commonsPhotosEnabled`.
+//  switch is turned on again — see `SettingsSwitch.commonsPhotos`.
 //
 
 import Foundation

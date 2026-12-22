@@ -138,7 +138,7 @@ struct OpenHikesView: View {
     private var showsHikingRoutes: Bool { appModel.storedSettings.showsHikingRoutes }
 
     /// Opt-in second copy, in the system photo library, of every photo taken
-    /// in OpenHikes. Off by default; ``SettingsKey/savePhotosToLibrary`` says
+    /// in OpenHikes. Off by default; ``SettingsSwitch/savePhotosToLibrary`` says
     /// which access it needs and when that is asked for. Read when a photo is
     /// filed, so nothing in this body depends on it.
     var savePhotosToLibrary: Bool { appModel.storedSettings.savesPhotosToLibrary }

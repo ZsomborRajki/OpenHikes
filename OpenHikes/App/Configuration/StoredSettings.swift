@@ -23,8 +23,8 @@ import OpenHikesData
 /// position is published.
 /// The map screen's root, the hikes list and the hike detail screen each held
 /// one, so every one of those writes was a pass of all three. Here the suite's
-/// change notification re-reads each value and assigns only the ones that
-/// moved, so a screen reading one re-runs when that setting changes and not
+/// change notification re-reads each value, and Observation publishes only the
+/// ones that moved, so a screen reading one re-runs when that setting changes and not
 /// when something else is written beside it.
 ///
 /// Who writes these is unchanged. *Map Modes* and the settings screen keep
@@ -38,22 +38,22 @@ import OpenHikesData
 final class StoredSettings {
     /// The chosen map — see ``TileProvider/renderable(id:entitlement:)`` for
     /// the one actually drawn.
-    private(set) var tileProviderID: String
+    private(set) var tileProviderID = TileProvider.default.id
     /// Whether OpenStreetMap's hiking routes are drawn over it.
-    private(set) var showsHikingRoutes: Bool
+    private(set) var showsHikingRoutes = SettingsSwitch.hikingRoutes.initial
     /// The hikes list's order, as ``HikeListSort``'s raw value.
-    private(set) var hikeListSort: String
+    private(set) var hikeListSort = HikeListSort.newest.rawValue
     /// Whether a photo filed by the app is also saved to the photo library.
     /// Only ever read when one is filed, so no screen depends on it.
-    private(set) var savesPhotosToLibrary: Bool
+    private(set) var savesPhotosToLibrary = SettingsSwitch.savePhotosToLibrary.initial
     /// Whether the map around the selected hike is kept as it is browsed —
-    /// see ``SettingsKey/autoSaveTilesEnabled``. Read by the hike screen's
+    /// see ``SettingsSwitch/autoSaveTiles``. Read by the hike screen's
     /// note about its saved map, and by nothing above it.
-    private(set) var autoSavesTiles: Bool
+    private(set) var autoSavesTiles = SettingsSwitch.autoSaveTiles.initial
     /// Whether a hike with no photographs is given Wikimedia Commons' the
-    /// first time it is opened — see ``SettingsKey/commonsPhotosEnabled``.
+    /// first time it is opened — see ``SettingsSwitch/commonsPhotos``.
     /// Read by the hike's photo section, and by nothing above it.
-    private(set) var addsCommonsPhotos: Bool
+    private(set) var addsCommonsPhotos = SettingsSwitch.commonsPhotos.initial
 
     @ObservationIgnored private let defaults: UserDefaults
     /// Holds the suite's change notification, and takes it down with this —
@@ -63,12 +63,7 @@ final class StoredSettings {
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
-        tileProviderID = Self.tileProviderID(in: defaults)
-        showsHikingRoutes = Self.showsHikingRoutes(in: defaults)
-        hikeListSort = Self.hikeListSort(in: defaults)
-        savesPhotosToLibrary = Self.savesPhotosToLibrary(in: defaults)
-        autoSavesTiles = Self.autoSavesTiles(in: defaults)
-        addsCommonsPhotos = Self.addsCommonsPhotos(in: defaults)
+        refresh()
         // Scoped to this suite, never the process-wide notification. A write
         // made on the main thread is delivered before it returns, so an
         // `@AppStorage` binding on *Map Modes* and the screens reading this move
@@ -92,52 +87,15 @@ final class StoredSettings {
         defaults.set(rawValue, forKey: SettingsKey.hikeListSort)
     }
 
-    /// Re-reads every value and assigns only the ones that moved.
-    ///
-    /// The notification names no key, so this runs for every write the app
-    /// makes, and the comparisons say what the class is for. They are not what
-    /// stops an equal assignment waking a reader: `@Observable` already
-    /// filters those for an `Equatable` value — see *Render isolation, in
-    /// practice* in the repository instructions.
+    /// Re-reads every value, on every write the app makes to the suite,
+    /// because the notification names no key. The values that did not move wake
+    /// no reader: `@Observable` drops an equal write to an `Equatable` property.
     private func refresh() {
-        let provider = Self.tileProviderID(in: defaults)
-        if provider != tileProviderID { tileProviderID = provider }
-        let routes = Self.showsHikingRoutes(in: defaults)
-        if routes != showsHikingRoutes { showsHikingRoutes = routes }
-        let sort = Self.hikeListSort(in: defaults)
-        if sort != hikeListSort { hikeListSort = sort }
-        let photos = Self.savesPhotosToLibrary(in: defaults)
-        if photos != savesPhotosToLibrary { savesPhotosToLibrary = photos }
-        let autoSave = Self.autoSavesTiles(in: defaults)
-        if autoSave != autoSavesTiles { autoSavesTiles = autoSave }
-        let commons = Self.addsCommonsPhotos(in: defaults)
-        if commons != addsCommonsPhotos { addsCommonsPhotos = commons }
-    }
-
-    // Each falls back to what the `@AppStorage` it replaced declared, so a key
-    // nothing has written yet reads the same either way.
-
-    private static func tileProviderID(in defaults: UserDefaults) -> String {
-        defaults.string(forKey: SettingsKey.tileProviderID) ?? TileProvider.default.id
-    }
-
-    private static func showsHikingRoutes(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: SettingsKey.showsHikingRoutes) as? Bool ?? SettingsDefault.showsHikingRoutes
-    }
-
-    private static func hikeListSort(in defaults: UserDefaults) -> String {
-        defaults.string(forKey: SettingsKey.hikeListSort) ?? HikeListSort.newest.rawValue
-    }
-
-    private static func savesPhotosToLibrary(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: SettingsKey.savePhotosToLibrary) as? Bool ?? SettingsDefault.savePhotosToLibrary
-    }
-
-    private static func autoSavesTiles(in defaults: UserDefaults) -> Bool {
-        AutoSaveController.isSwitchedOn(in: defaults)
-    }
-
-    private static func addsCommonsPhotos(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: SettingsKey.commonsPhotosEnabled) as? Bool ?? SettingsDefault.commonsPhotosEnabled
+        tileProviderID = defaults.string(forKey: SettingsKey.tileProviderID) ?? TileProvider.default.id
+        showsHikingRoutes = defaults.isOn(.hikingRoutes)
+        hikeListSort = defaults.string(forKey: SettingsKey.hikeListSort) ?? HikeListSort.newest.rawValue
+        savesPhotosToLibrary = defaults.isOn(.savePhotosToLibrary)
+        autoSavesTiles = defaults.isOn(.autoSaveTiles)
+        addsCommonsPhotos = defaults.isOn(.commonsPhotos)
     }
 }

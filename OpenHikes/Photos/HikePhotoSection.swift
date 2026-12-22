@@ -65,7 +65,7 @@ struct HikePhotoSection: View {
     /// this section and nothing above it.
     let commons: HikeCommonsPhotos
     /// Where the hiker's switch for ``commons`` is read — see
-    /// ``SettingsKey/commonsPhotosEnabled``. Read in this body, so turning
+    /// ``SettingsSwitch/commonsPhotos``. Read in this body, so turning
     /// it off redraws this section and nothing above it.
     let settings: StoredSettings
     var store: HikePhotoStore = .shared

@@ -95,12 +95,12 @@ struct HikeWorkoutExportRetryTests {
         await Self.settle(hike, on: harness)
         harness.writer.failure = nil
 
-        harness.defaults.set(false, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
         await Self.retry(on: harness)
         #expect(harness.writer.written.count == 1)
         #expect(Self.isOwed(hike, on: harness))
 
-        harness.defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
         await Self.retry(on: harness)
         #expect(harness.writer.written.count == 2)
         #expect(Self.isOwed(hike, on: harness) == false)
@@ -114,7 +114,7 @@ struct HikeWorkoutExportRetryTests {
         await Self.settle(hike, on: harness)
 
         #expect(Self.isOwed(hike, on: harness) == false)
-        harness.defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
         await Self.retry(on: harness)
         #expect(harness.writer.written.isEmpty, "turning it on is not a reason to write hikes saved before")
     }

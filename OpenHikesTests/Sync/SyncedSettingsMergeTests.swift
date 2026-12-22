@@ -38,14 +38,14 @@ struct SyncedSettingsMergeTests {
         let result = SyncedSettingsMerge.adopting(
             local: [
                 SettingsKey.tileProviderID: .text(Constants.stadia),
-                SettingsKey.savePhotosToLibrary: .boolean(true),
+                SettingsSwitch.savePhotosToLibrary.key: .boolean(true),
             ],
             remote: [:]
         )
 
         #expect(result.pull.isEmpty)
         #expect(result.push[SettingsKey.tileProviderID] == .text(Constants.stadia))
-        #expect(result.push[SettingsKey.savePhotosToLibrary] == .boolean(true))
+        #expect(result.push[SettingsSwitch.savePhotosToLibrary.key] == .boolean(true))
     }
 
     /// The steady state, which is almost every launch: nothing to say in
@@ -54,7 +54,7 @@ struct SyncedSettingsMergeTests {
     func agreementIsSilent() {
         let both: [String: SyncedSettingValue] = [
             SettingsKey.tileProviderID: .text(Constants.stadia),
-            SettingsKey.savePhotosToLibrary: .boolean(false),
+            SettingsSwitch.savePhotosToLibrary.key: .boolean(false),
         ]
 
         let result = SyncedSettingsMerge.adopting(local: both, remote: both)
@@ -77,7 +77,7 @@ struct SyncedSettingsMergeTests {
     @Test("Only the allowlisted keys are considered")
     func nonAllowlistedKeysAreIgnored() {
         let result = SyncedSettingsMerge.adopting(
-            local: [SettingsKey.backgroundTrackingEnabled: .boolean(true)],
+            local: [SettingsSwitch.backgroundTracking.key: .boolean(true)],
             remote: [SettingsKey.lastSelectedHikeID: .text(UUID().uuidString)]
         )
 
@@ -92,15 +92,15 @@ struct SyncedSettingsMergeTests {
         let push = SyncedSettingsMerge.pushing(
             local: [
                 SettingsKey.tileProviderID: .text(Constants.osm),
-                SettingsKey.savePhotosToLibrary: .boolean(true),
+                SettingsSwitch.savePhotosToLibrary.key: .boolean(true),
             ],
             baseline: [
                 SettingsKey.tileProviderID: .text(Constants.osm),
-                SettingsKey.savePhotosToLibrary: .boolean(false),
+                SettingsSwitch.savePhotosToLibrary.key: .boolean(false),
             ]
         )
 
-        #expect(push == [SettingsKey.savePhotosToLibrary: .boolean(true)])
+        #expect(push == [SettingsSwitch.savePhotosToLibrary.key: .boolean(true)])
     }
 
     /// An incoming change is taken key by key: a key it does not name stays,
@@ -109,31 +109,31 @@ struct SyncedSettingsMergeTests {
     func reconcileRespectsKeysAndPendingEdits() {
         let baseline: [String: SyncedSettingValue] = [
             SettingsKey.tileProviderID: .text(Constants.osm),
-            SettingsKey.showsHikingRoutes: .boolean(false),
-            SettingsKey.savePhotosToLibrary: .boolean(false),
+            SettingsSwitch.hikingRoutes.key: .boolean(false),
+            SettingsSwitch.savePhotosToLibrary.key: .boolean(false),
         ]
         let result = SyncedSettingsMerge.reconciling(
-            keys: [SettingsKey.tileProviderID, SettingsKey.savePhotosToLibrary],
+            keys: [SettingsKey.tileProviderID, SettingsSwitch.savePhotosToLibrary.key],
             local: [
                 SettingsKey.tileProviderID: .text(Constants.osm),
-                SettingsKey.showsHikingRoutes: .boolean(false),
-                SettingsKey.savePhotosToLibrary: .boolean(true),
+                SettingsSwitch.hikingRoutes.key: .boolean(false),
+                SettingsSwitch.savePhotosToLibrary.key: .boolean(true),
             ],
             remote: [
                 SettingsKey.tileProviderID: .text(Constants.stadia),
-                SettingsKey.showsHikingRoutes: .boolean(true),
-                SettingsKey.savePhotosToLibrary: .boolean(false),
+                SettingsSwitch.hikingRoutes.key: .boolean(true),
+                SettingsSwitch.savePhotosToLibrary.key: .boolean(false),
             ],
             baseline: baseline
         )
 
         #expect(result.pull == [SettingsKey.tileProviderID: .text(Constants.stadia)])
-        #expect(result.push == [SettingsKey.savePhotosToLibrary: .boolean(true)])
+        #expect(result.push == [SettingsSwitch.savePhotosToLibrary.key: .boolean(true)])
     }
 
     @Test("At adoption, an opt-out held here outranks iCloud's true; no opinion here adopts it")
     func optOutOutranksRemoteAtAdoption() {
-        let key = SettingsKey.commonsPhotosEnabled
+        let key = SettingsSwitch.commonsPhotos.key
         #expect(SyncedSetting.all.contains { $0.key == key && $0.keepsOptOut })
 
         let held = SyncedSettingsMerge.adopting(local: [key: .boolean(false)], remote: [key: .boolean(true)])
@@ -152,11 +152,11 @@ struct SyncedSettingsMergeTests {
 
         #expect(keys == [
             SettingsKey.tileProviderID,
-            SettingsKey.showsHikingRoutes,
-            SettingsKey.savePhotosToLibrary,
-            SettingsKey.commonsPhotosEnabled,
+            SettingsSwitch.hikingRoutes.key,
+            SettingsSwitch.savePhotosToLibrary.key,
+            SettingsSwitch.commonsPhotos.key,
         ])
-        #expect(!keys.contains(SettingsKey.backgroundTrackingEnabled))
+        #expect(!keys.contains(SettingsSwitch.backgroundTracking.key))
         #expect(!keys.contains(SettingsKey.lastSelectedHikeID))
         #expect(!keys.contains(SettingsKey.lastMatchedDistance))
     }

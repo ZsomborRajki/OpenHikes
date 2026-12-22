@@ -94,9 +94,9 @@ struct AutoSaveControllerTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        #expect(!AutoSaveController.isSwitchedOn(in: defaults), "nothing is saved for until the hiker asks")
-        defaults.set(true, forKey: SettingsKey.autoSaveTilesEnabled)
-        #expect(AutoSaveController.isSwitchedOn(in: defaults))
+        #expect(!defaults.isOn(.autoSaveTiles), "nothing is saved for until the hiker asks")
+        defaults.set(true, forKey: SettingsSwitch.autoSaveTiles.key)
+        #expect(defaults.isOn(.autoSaveTiles))
     }
 
     /// A one-point hike has no corridor worth speaking of. Its points are

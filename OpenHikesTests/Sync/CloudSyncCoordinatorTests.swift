@@ -47,7 +47,7 @@ struct CloudSyncCoordinatorTests {
     @Test("sync is on unless the user has said otherwise")
     func enabledByDefault() throws {
         let defaults = try Self.defaults()
-        #expect(SettingsDefault.cloudSyncEnabled)
+        #expect(SettingsSwitch.cloudSync.initial)
         #expect(CloudSyncCoordinator.isEnabled(in: defaults))
         #expect(Self.coordinator(defaults: defaults, isSyncingThisLaunch: true).isEnabled)
     }
@@ -61,7 +61,7 @@ struct CloudSyncCoordinatorTests {
 
         coordinator.isEnabled = false
 
-        #expect(defaults.bool(forKey: SettingsKey.cloudSyncEnabled) == false)
+        #expect(defaults.bool(forKey: SettingsSwitch.cloudSync.key) == false)
         #expect(!CloudSyncCoordinator.isEnabled(in: defaults))
         // What the next launch would build its container with.
         let relaunched = Self.coordinator(defaults: defaults, isSyncingThisLaunch: false)
@@ -90,7 +90,7 @@ struct CloudSyncCoordinatorTests {
     @Test("turning sync back on asks for the same relaunch")
     func flippingOnAsksForARelaunch() throws {
         let defaults = try Self.defaults()
-        defaults.set(false, forKey: SettingsKey.cloudSyncEnabled)
+        defaults.set(false, forKey: SettingsSwitch.cloudSync.key)
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: false)
         #expect(!coordinator.pendingRelaunch)
 
@@ -148,7 +148,7 @@ struct CloudSyncCoordinatorTests {
     )
     func settingsMirrorStaysOffUnderTests(enabled: Bool) throws {
         let defaults = try Self.defaults()
-        defaults.set(enabled, forKey: SettingsKey.cloudSyncEnabled)
+        defaults.set(enabled, forKey: SettingsSwitch.cloudSync.key)
         let mirror = SyncedSettingsMirror(defaults: defaults)
         let coordinator = CloudSyncCoordinator(
             defaults: defaults,
@@ -237,7 +237,7 @@ struct CloudSyncCoordinatorTests {
     @Test("a launch with sync switched off says so instead of checking iCloud")
     func disabledLaunchSettlesTheRow() throws {
         let defaults = try Self.defaults()
-        defaults.set(false, forKey: SettingsKey.cloudSyncEnabled)
+        defaults.set(false, forKey: SettingsSwitch.cloudSync.key)
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: false)
 
         coordinator.start()
@@ -253,7 +253,7 @@ struct CloudSyncCoordinatorTests {
     @Test("coming back to a switched-off launch keeps saying the same thing")
     func returningToADisabledLaunchSaysTheSameThing() throws {
         let defaults = try Self.defaults()
-        defaults.set(false, forKey: SettingsKey.cloudSyncEnabled)
+        defaults.set(false, forKey: SettingsSwitch.cloudSync.key)
         let coordinator = Self.coordinator(defaults: defaults, isSyncingThisLaunch: false)
         coordinator.start()
 

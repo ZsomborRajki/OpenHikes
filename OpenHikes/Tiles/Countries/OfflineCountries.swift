@@ -211,10 +211,10 @@ final class OfflineCountries {
         self.freeSpace = freeSpace ?? { store.availableBytes() }
         self.checksFile = checksFile
         self.measuresFiles = measuresFiles
-        includesDetail = defaults?.object(forKey: SettingsKey.offlineCountriesDetail) as? Bool
-            ?? SettingsDefault.offlineCountriesDetail
-        includesElevation = defaults?.object(forKey: SettingsKey.offlineCountriesElevation) as? Bool
-            ?? SettingsDefault.offlineCountriesElevation
+        includesDetail = defaults?.isOn(.offlineCountriesDetail)
+            ?? SettingsSwitch.offlineCountriesDetail.initial
+        includesElevation = defaults?.isOn(.offlineCountriesElevation)
+            ?? SettingsSwitch.offlineCountriesElevation.initial
         downloader?.onEvent = { [weak self] event in self?.handle(event) }
     }
 
@@ -629,14 +629,14 @@ extension OfflineCountries {
     func setIncludesDetail(_ isOn: Bool) {
         guard isOn != includesDetail else { return }
         includesDetail = isOn
-        defaults?.set(isOn, forKey: SettingsKey.offlineCountriesDetail)
+        defaults?.set(isOn, forKey: SettingsSwitch.offlineCountriesDetail.key)
     }
 
     /// Turns *Elevation Data* on or off, on *Extra Detail*'s terms.
     func setIncludesElevation(_ isOn: Bool) {
         guard isOn != includesElevation else { return }
         includesElevation = isOn
-        defaults?.set(isOn, forKey: SettingsKey.offlineCountriesElevation)
+        defaults?.set(isOn, forKey: SettingsSwitch.offlineCountriesElevation.key)
     }
 
     /// Deletes `files`, what a switch no longer asks for, from the area

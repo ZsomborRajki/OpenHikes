@@ -53,7 +53,7 @@ import UIKit
 /// table is testable without a view, a scene or an application object.
 nonisolated enum ScreenWakePolicy {
     /// - Parameters:
-    ///   - enabled: the hiker's switch — ``SettingsKey/keepScreenAwake``.
+    ///   - enabled: the hiker's switch — ``SettingsSwitch/keepScreenAwake``.
     ///   - subjectIsLive: whether the thing this screen is about is actually
     ///     happening: a recording session that exists, or a walk under way.
     ///     A screen with nothing live on it never holds the display, however
@@ -149,7 +149,7 @@ private struct KeepScreenAwake: ViewModifier {
     let coordinator: ScreenWakeCoordinator
     let isLive: () -> Bool
 
-    @AppStorage(SettingsKey.keepScreenAwake) private var enabled = SettingsDefault.keepScreenAwake
+    @AppStorage(.keepScreenAwake) private var enabled: Bool
     @Environment(\.scenePhase) private var scenePhase
     /// Identity for this screen's claim, stable for as long as the view is.
     @State private var claim = UUID()

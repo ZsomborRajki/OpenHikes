@@ -245,7 +245,7 @@ enum MovementReminderHarness {
         let notifier = StubMovementReminderNotifier()
         let suiteName = "movement-reminders-\(UUID().uuidString)"
         let suite = UserDefaults(suiteName: suiteName) ?? .standard
-        suite.set(remindersEnabled, forKey: SettingsKey.movementRemindersEnabled)
+        suite.set(remindersEnabled, forKey: SettingsSwitch.movementReminders.key)
         let center = NotificationCenter()
         let reminderClock = clock ?? TestClock(start)
         return Harness(

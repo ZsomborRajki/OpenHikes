@@ -46,7 +46,7 @@
 //
 //  The switch is off until a hiker turns it on, because Health is their most
 //  sensitive store and the app has no business writing to it merely because
-//  they recorded a walk — the same shape ``SettingsKey/keepScreenAwake`` and
+//  they recorded a walk — the same shape ``SettingsSwitch/keepScreenAwake`` and
 //  *Also Save to Photos* already take.
 //
 

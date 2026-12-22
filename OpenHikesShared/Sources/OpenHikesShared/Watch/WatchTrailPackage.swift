@@ -356,11 +356,11 @@ public struct WatchLibraryDigest: SharedPayload, Equatable {
 
     /// The switch as the watch reads it: the phone's answer, or the
     /// switch's own default before there is one, which is on, as the
-    /// phone's `SettingsDefault.autoPauseEnabled` is.
+    /// phone's `SettingsSwitch.autoPause` is.
     public var isAutoPauseOn: Bool { autoPauseEnabled ?? true }
 
     /// The switch as the watch reads it: the phone's answer, or off before
-    /// there is one, as the phone's `SettingsDefault.junctionWarningsEnabled`
+    /// there is one, as the phone's `SettingsSwitch.junctionWarnings`
     /// is.
     public var isJunctionWarningsOn: Bool { junctionWarningsEnabled ?? false }
 

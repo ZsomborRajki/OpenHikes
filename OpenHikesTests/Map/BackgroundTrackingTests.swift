@@ -195,7 +195,7 @@ final class BackgroundTrackingAuthorizationTests {
     /// user has left the app. Nothing else will start monitoring for them.
     @Test("granting Always afterwards arms monitoring")
     func grantingAlwaysLaterStarts() {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         seedSelection()
         let tracker = makeTracker()
         tracker.setEnabled(true)
@@ -211,7 +211,7 @@ final class BackgroundTrackingAuthorizationTests {
     /// start spending battery.
     @Test("granting Always with the feature off starts nothing")
     func grantingAlwaysWhileDisabledStartsNothing() {
-        defaults.set(false, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(false, forKey: SettingsSwitch.backgroundTracking.key)
         makeTracker()
 
         monitor.grantAlways()
@@ -224,7 +224,7 @@ final class BackgroundTrackingAuthorizationTests {
     /// doesn't re-arm here simply stops updating, silently, forever.
     @Test("a launch with tracking on and Always granted re-arms monitoring")
     func launchReArmsMonitoring() {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         monitor.authorization = .always
         seedSelection()
 
@@ -248,7 +248,7 @@ final class BackgroundTrackingAuthorizationTests {
     /// them.
     @Test("a launch with tracking on but nothing selected arms nothing")
     func launchWithoutSelectionDoesNotArm() {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         monitor.authorization = .always
 
         makeTracker()
@@ -259,7 +259,7 @@ final class BackgroundTrackingAuthorizationTests {
     /// …and the grant arriving later doesn't change that.
     @Test("granting Always with nothing selected starts nothing")
     func grantingAlwaysWithoutSelectionStartsNothing() {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         makeTracker()
 
         monitor.grantAlways()

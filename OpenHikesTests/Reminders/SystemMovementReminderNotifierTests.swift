@@ -129,7 +129,7 @@ struct SystemMovementReminderNotifierTests {
     func aHeldBackReminderIsNotSpent() async {
         let center = StubCenter()
         let suite = UserDefaults(suiteName: "movement-reminders-\(UUID().uuidString)") ?? .standard
-        suite.set(true, forKey: SettingsKey.movementRemindersEnabled)
+        suite.set(true, forKey: SettingsSwitch.movementReminders.key)
         let controller = MovementReminderController(
             notifier: SystemMovementReminderNotifier(center: center),
             defaults: suite,

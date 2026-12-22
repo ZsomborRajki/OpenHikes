@@ -82,21 +82,21 @@ struct SyncedSettingsMirrorOrderingTests {
     func incomingChangeLeavesOtherPendingEdit() throws {
         let harness = try Self.harness(agreeingOn: [
             SettingsKey.tileProviderID: Constants.osm,
-            SettingsKey.showsHikingRoutes: false,
+            SettingsSwitch.hikingRoutes.key: false,
         ])
 
-        harness.defaults.set(true, forKey: SettingsKey.showsHikingRoutes)
+        harness.defaults.set(true, forKey: SettingsSwitch.hikingRoutes.key)
         harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
         harness.mirror.cloudDidChange(Self.serverChange(SettingsKey.tileProviderID))
 
         #expect(harness.localProvider == Constants.stadia)
-        #expect(harness.defaults.bool(forKey: SettingsKey.showsHikingRoutes))
+        #expect(harness.defaults.bool(forKey: SettingsSwitch.hikingRoutes.key))
 
         harness.mirror.defaultsDidChange()
 
-        #expect(harness.store.object(forKey: SettingsKey.showsHikingRoutes) as? Bool == true)
+        #expect(harness.store.object(forKey: SettingsSwitch.hikingRoutes.key) as? Bool == true)
         #expect(harness.remoteProvider == Constants.stadia)
-        #expect(harness.store.writes == [SettingsKey.showsHikingRoutes])
+        #expect(harness.store.writes == [SettingsSwitch.hikingRoutes.key])
     }
 
     /// The same key edited on both devices, with the remote notification
@@ -172,15 +172,15 @@ struct SyncedSettingsMirrorOrderingTests {
     func changeWithoutKeysReconcilesAll() throws {
         let harness = try Self.harness(agreeingOn: [
             SettingsKey.tileProviderID: Constants.osm,
-            SettingsKey.savePhotosToLibrary: false,
+            SettingsSwitch.savePhotosToLibrary.key: false,
         ])
 
         harness.store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
-        harness.store.receive(true, forKey: SettingsKey.savePhotosToLibrary)
+        harness.store.receive(true, forKey: SettingsSwitch.savePhotosToLibrary.key)
         harness.mirror.cloudDidChange(SyncedSettingsCloudChange(reason: .server))
 
         #expect(harness.localProvider == Constants.stadia)
-        #expect(harness.defaults.bool(forKey: SettingsKey.savePhotosToLibrary))
+        #expect(harness.defaults.bool(forKey: SettingsSwitch.savePhotosToLibrary.key))
     }
 
     /// iCloud holds `true`, and the hiker turns Commons photographs off here
@@ -189,19 +189,19 @@ struct SyncedSettingsMirrorOrderingTests {
     @Test("An opt-out made while sync was off survives sync resuming, and is sent")
     func optOutSurvivesResume() throws {
         let harness = try Self.harness(agreeingOn: [
-            SettingsKey.commonsPhotosEnabled: true,
-            SettingsKey.savePhotosToLibrary: true,
+            SettingsSwitch.commonsPhotos.key: true,
+            SettingsSwitch.savePhotosToLibrary.key: true,
         ])
 
         harness.mirror.stop()
-        harness.defaults.set(false, forKey: SettingsKey.commonsPhotosEnabled)
-        harness.defaults.set(false, forKey: SettingsKey.savePhotosToLibrary)
+        harness.defaults.set(false, forKey: SettingsSwitch.commonsPhotos.key)
+        harness.defaults.set(false, forKey: SettingsSwitch.savePhotosToLibrary.key)
         harness.mirror.start()
 
-        #expect(harness.defaults.object(forKey: SettingsKey.commonsPhotosEnabled) as? Bool == false)
-        #expect(harness.store.object(forKey: SettingsKey.commonsPhotosEnabled) as? Bool == false)
+        #expect(harness.defaults.object(forKey: SettingsSwitch.commonsPhotos.key) as? Bool == false)
+        #expect(harness.store.object(forKey: SettingsSwitch.commonsPhotos.key) as? Bool == false)
         #expect(
-            harness.defaults.object(forKey: SettingsKey.savePhotosToLibrary) as? Bool == true,
+            harness.defaults.object(forKey: SettingsSwitch.savePhotosToLibrary.key) as? Bool == true,
             "a setting that keeps no opt-out still adopts iCloud's"
         )
     }
@@ -216,7 +216,7 @@ struct SyncedSettingsMirrorOrderingTests {
     func accountChangeAdoptsRemoteFirst(reason: SyncedSettingsCloudChange.Reason) throws {
         let harness = try Self.harness(agreeingOn: [
             SettingsKey.tileProviderID: Constants.osm,
-            SettingsKey.savePhotosToLibrary: true,
+            SettingsSwitch.savePhotosToLibrary.key: true,
         ])
 
         harness.defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
@@ -225,7 +225,7 @@ struct SyncedSettingsMirrorOrderingTests {
 
         #expect(harness.localProvider == Constants.stadia)
         #expect(harness.remoteProvider == Constants.stadia)
-        #expect(harness.store.object(forKey: SettingsKey.savePhotosToLibrary) as? Bool == true)
+        #expect(harness.store.object(forKey: SettingsSwitch.savePhotosToLibrary.key) as? Bool == true)
 
         // Adopting set the baseline, so the defaults notification for the
         // mirror's own write sends nothing back.
@@ -244,7 +244,7 @@ struct SyncedSettingsMirrorOrderingTests {
         let defaults = try #require(UserDefaults(suiteName: name))
         let agreed: [String: Any] = [
             SettingsKey.tileProviderID: Constants.osm,
-            SettingsKey.savePhotosToLibrary: false,
+            SettingsSwitch.savePhotosToLibrary.key: false,
         ]
         for (key, value) in agreed { defaults.set(value, forKey: key) }
         let store = InMemoryCloudSettingsStore(agreed)
@@ -253,7 +253,7 @@ struct SyncedSettingsMirrorOrderingTests {
         defer { mirror.stop() }
 
         store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
-        store.receive(true, forKey: SettingsKey.savePhotosToLibrary)
+        store.receive(true, forKey: SettingsSwitch.savePhotosToLibrary.key)
         center.post(
             name: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
             object: store,
@@ -267,6 +267,6 @@ struct SyncedSettingsMirrorOrderingTests {
             defaults.string(forKey: SettingsKey.tileProviderID) == Constants.stadia
         }
         #expect(defaults.string(forKey: SettingsKey.tileProviderID) == Constants.stadia)
-        #expect(!defaults.bool(forKey: SettingsKey.savePhotosToLibrary))
+        #expect(!defaults.bool(forKey: SettingsSwitch.savePhotosToLibrary.key))
     }
 }

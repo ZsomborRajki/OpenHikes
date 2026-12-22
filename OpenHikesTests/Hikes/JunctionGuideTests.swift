@@ -190,7 +190,7 @@ struct JunctionGuideTests {
         #expect(feed.isRunning)
         #expect(voice.sentences == ["Junction warnings on"])
         #expect(guide.junctions.map(\.towardsEnd) == [.keepLeft])
-        #expect(defaults.bool(forKey: SettingsKey.junctionWarningsEnabled))
+        #expect(defaults.bool(forKey: SettingsSwitch.junctionWarnings.key))
     }
 
     @Test("walking up to the fork, the distance is said, then which way at it")
@@ -271,7 +271,7 @@ struct JunctionGuideTests {
 
         #expect(!feed.isRunning)
         #expect(voice.sentences == ["Junction warnings on"])
-        #expect(defaults.object(forKey: SettingsKey.junctionWarningsEnabled) as? Bool == false)
+        #expect(defaults.object(forKey: SettingsSwitch.junctionWarnings.key) as? Bool == false)
     }
 
     @Test("a line with no junction worth a word takes no fixes")

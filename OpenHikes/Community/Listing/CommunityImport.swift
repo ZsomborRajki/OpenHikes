@@ -15,7 +15,7 @@
 //
 //  The imported copies never reach the hiker's photo library. The library
 //  mirror is an opt-in for photographs the hiker *took*
-//  (``SettingsKey/savePhotosToLibrary``), and honouring it here would quietly
+//  (``SettingsSwitch/savePhotosToLibrary``), and honouring it here would quietly
 //  file a stranger's pictures into a library somebody curates by hand — a
 //  thing they did not ask for and would have to undo one at a time. So the
 //  writer is passed `false` unconditionally rather than read from defaults.

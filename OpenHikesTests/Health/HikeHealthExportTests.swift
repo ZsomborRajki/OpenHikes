@@ -88,7 +88,7 @@ struct HikeHealthExportTests {
         await harness.settle()
         #expect(harness.writer.written.count == 1)
 
-        harness.defaults.set(false, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
         _ = try harness.persist(sessionID: UUID())
         await harness.settle()
 
@@ -339,8 +339,8 @@ struct HikeHealthExportTests {
             defaults = suite ?? .standard
             switch savesToHealth {
             case .neverSet: break
-            case .off: defaults.set(false, forKey: SettingsKey.savesHikesToHealth)
-            case .on: defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+            case .off: defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
+            case .on: defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
             }
             let stub = StubWorkoutWriter()
             writer = stub

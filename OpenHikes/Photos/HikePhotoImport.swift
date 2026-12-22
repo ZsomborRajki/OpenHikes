@@ -45,7 +45,7 @@ nonisolated enum HikePhotoImport {
     /// Stores image bytes and attaches them to `hike`.
     ///
     /// - Parameter savesToPhotoLibrary: The user's opt-in — see
-    ///   ``SettingsKey/savePhotosToLibrary``. Off by default, and the reason
+    ///   ``SettingsSwitch/savePhotosToLibrary``. Off by default, and the reason
     ///   the library permission prompt appears here rather than at launch.
     /// - Parameter assetLocalIdentifier: The library asset these bytes were
     ///   copied out of, for a photo that came out of the user's photo library

@@ -39,7 +39,7 @@ struct WatchLibraryPublicationTests {
         #expect(publication.isPending)
         #expect(publication.sentAutoPause == nil, "the watch was sent nothing")
 
-        defaults.set(false, forKey: SettingsKey.autoPauseEnabled)
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         let owed1 = publication.switchesMayHaveChanged(defaults: defaults)
         #expect(owed1)
 
@@ -49,7 +49,7 @@ struct WatchLibraryPublicationTests {
         #expect(written.map(\.autoPauseEnabled) == [false])
         #expect(!publication.isPending)
         #expect(publication.sentAutoPause == false)
-        #expect(publication.sentJunctionWarnings == SettingsDefault.junctionWarningsEnabled)
+        #expect(publication.sentJunctionWarnings == SettingsSwitch.junctionWarnings.initial)
     }
 
     /// The case the old order lost: a switch the watch never got, and a
@@ -62,7 +62,7 @@ struct WatchLibraryPublicationTests {
         try publication.flush(defaults: defaults) { _ in /* taken */ }
         #expect(publication.sentAutoPause == true)
 
-        defaults.set(false, forKey: SettingsKey.autoPauseEnabled)
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         let owed2 = publication.switchesMayHaveChanged(defaults: defaults)
         #expect(owed2)
         let refused: Void? = try? publication.flush(defaults: defaults) { _ in throw Refused() }
@@ -90,12 +90,12 @@ struct WatchLibraryPublicationTests {
         try publication.flush(defaults: defaults) { _ in written += 1 }
         #expect(written == 0, "nothing pending writes nothing")
 
-        defaults.set(!SettingsDefault.junctionWarningsEnabled, forKey: SettingsKey.junctionWarningsEnabled)
+        defaults.set(!SettingsSwitch.junctionWarnings.initial, forKey: SettingsSwitch.junctionWarnings.key)
         let owed5 = publication.switchesMayHaveChanged(defaults: defaults)
         #expect(owed5)
         try publication.flush(defaults: defaults) { _ in written += 1 }
         #expect(written == 1)
-        #expect(publication.sentJunctionWarnings == !SettingsDefault.junctionWarningsEnabled)
+        #expect(publication.sentJunctionWarnings == !SettingsSwitch.junctionWarnings.initial)
     }
 
     @Test("nothing offered has nothing to send, whatever the switches do")
@@ -103,7 +103,7 @@ struct WatchLibraryPublicationTests {
         let defaults = try Self.defaults()
         var publication = WatchLibraryPublication()
 
-        defaults.set(false, forKey: SettingsKey.autoPauseEnabled)
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         let owed6 = publication.switchesMayHaveChanged(defaults: defaults)
         #expect(!owed6)
         var written = 0

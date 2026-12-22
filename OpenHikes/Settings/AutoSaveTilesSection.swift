@@ -25,7 +25,7 @@ struct AutoSaveTilesSection: View {
     /// ``AutoSaveController/switchDidChange()``.
     let autoSave: AutoSaveController
 
-    @AppStorage(SettingsKey.autoSaveTilesEnabled) private var isOn = SettingsDefault.autoSaveTilesEnabled
+    @AppStorage(.autoSaveTiles) private var isOn: Bool
 
     var body: some View {
         Section {

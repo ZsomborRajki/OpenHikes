@@ -35,7 +35,7 @@ struct TileLayerTests {
 
     @Test("the switch is on by default, and the layer follows it")
     func layerFollowsTheSwitch() {
-        #expect(SettingsDefault.showsHikingRoutes)
+        #expect(SettingsSwitch.hikingRoutes.initial)
         #expect(TileLayer.shown(isOn: false) == nil)
         #expect(TileLayer.shown(isOn: true) == layer)
     }

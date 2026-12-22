@@ -41,7 +41,7 @@ enum LiveActivityHarness {
         guard let defaults = UserDefaults(suiteName: "live-activity-\(UUID().uuidString)") else {
             return .standard
         }
-        defaults.set(liveActivities, forKey: SettingsKey.liveActivitiesEnabled)
+        defaults.set(liveActivities, forKey: SettingsSwitch.liveActivities.key)
         return defaults
     }
 

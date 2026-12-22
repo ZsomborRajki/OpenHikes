@@ -83,8 +83,7 @@ enum HikeWorkoutExport {
     /// turning it off between one hike and the next takes effect on the next
     /// one.
     static func isEnabled(in defaults: UserDefaults) -> Bool {
-        defaults.object(forKey: SettingsKey.savesHikesToHealth) as? Bool
-            ?? SettingsDefault.savesHikesToHealth
+        defaults.isOn(.saveHikesToHealth)
     }
 
     /// Writes `request`, marking its hike as written to Health before Health

@@ -19,8 +19,7 @@ struct LockScreenSettings: View {
     /// ``BackgroundTrackingSection``.
     let locationManager: LocationManager
 
-    @AppStorage(SettingsKey.liveActivitiesEnabled) private var liveActivitiesEnabled =
-        SettingsDefault.liveActivitiesEnabled
+    @AppStorage(.liveActivities) private var liveActivitiesEnabled: Bool
 
     static var title: String { String(localized: "Lock Screen & Widget") }
 
@@ -37,7 +36,7 @@ struct LockScreenSettings: View {
 
     /// The one switch the hiker owns over the Lock Screen banner.
     ///
-    /// On by default — see ``SettingsDefault/liveActivitiesEnabled``. The
+    /// On by default — see ``SettingsSwitch/liveActivities``. The
     /// switch is the app's half of the answer: a hiker who turned Live
     /// Activities off for OpenHikes in the system's own Settings sees nothing
     /// however this reads. The support page says so; the footer says only

@@ -97,8 +97,7 @@ extension AutoPauseWatch.Fix {
 extension HikeRecorder {
     /// The hiker's switch, read at every decision.
     var isAutoPauseEnabled: Bool {
-        defaults.object(forKey: SettingsKey.autoPauseEnabled) as? Bool
-            ?? SettingsDefault.autoPauseEnabled
+        defaults.isOn(.autoPause)
     }
 
     /// Whether the recording is paused by the app, and will resume by itself.

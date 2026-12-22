@@ -198,8 +198,7 @@ final class MovementReminderController {
 
     /// The hiker's own switch, read fresh every time.
     var isEnabled: Bool {
-        defaults.object(forKey: SettingsKey.movementRemindersEnabled) as? Bool
-            ?? SettingsDefault.movementRemindersEnabled
+        defaults.isOn(.movementReminders)
     }
 
     /// Whether a paused recording is still worth a location feed, read at the

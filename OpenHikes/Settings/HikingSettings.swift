@@ -18,10 +18,9 @@
 import SwiftUI
 
 struct HikingSettings: View {
-    @AppStorage(SettingsKey.autoPauseEnabled) private var autoPauseEnabled = SettingsDefault.autoPauseEnabled
-    @AppStorage(SettingsKey.movementRemindersEnabled) private var movementRemindersEnabled =
-        SettingsDefault.movementRemindersEnabled
-    @AppStorage(SettingsKey.keepScreenAwake) private var keepScreenAwake = SettingsDefault.keepScreenAwake
+    @AppStorage(.autoPause) private var autoPauseEnabled: Bool
+    @AppStorage(.movementReminders) private var movementRemindersEnabled: Bool
+    @AppStorage(.keepScreenAwake) private var keepScreenAwake: Bool
 
     /// A key of its own for the "Hiking" that the easiest difficulty grade
     /// also reads in English: there it is a grade, and here it is being out
@@ -40,7 +39,7 @@ struct HikingSettings: View {
         #endif
     }
 
-    /// On by default — see ``SettingsDefault/autoPauseEnabled``. Named as
+    /// On by default — see ``SettingsSwitch/autoPause``. Named as
     /// Apple names its own, in Settings › Workout. The five minutes is
     /// ``AutoPausePolicy/minimumStopSeconds``.
     private var autoPauseSection: some View {
@@ -52,7 +51,7 @@ struct HikingSettings: View {
         }
     }
 
-    /// On by default — see ``SettingsDefault/movementRemindersEnabled``.
+    /// On by default — see ``SettingsSwitch/movementReminders``.
     ///
     /// One switch for every reminder ``MovementReminderController`` decides:
     /// resume and pause for a recording, a long auto-pause, resume for a
@@ -79,7 +78,7 @@ struct HikingSettings: View {
     /// The one switch that can cost a hiker battery rather than save it, and
     /// so the one whose footer has to say what it costs.
     ///
-    /// Off by default — see ``SettingsDefault/keepScreenAwake``. The footer
+    /// Off by default — see ``SettingsSwitch/keepScreenAwake``. The footer
     /// names the scope because the scope is what makes the switch affordable:
     /// it holds the display only while a hike is live and the app is in
     /// front. A hiker who reads "keep the screen on" as "for the whole hike"
