@@ -681,22 +681,7 @@ if expect_status 2 && expect_contains "$output" "More than one" "the error"; the
     pass
 fi
 
-# The CI accessibility job boots its device by name and reads it back with
-# booted_simulator_udid. The image has one device of that name per iOS runtime,
-# and a boot that dies leaves both shut down.
-simulator_lib="$repository_root/Scripts/lib/simulator.sh"
-
-run_script "booted_simulator_udid reads back the booted device, not its namesake" \
-    bash -c 'source "$1"; booted_simulator_udid "$2"' _ "$simulator_lib" "iPhone 17 Pro"
-if expect_status 0 && expect_contains "$output" "$pro_udid" "the UDID"; then
-    if [[ "$output" == "$pro_udid" ]]; then
-        pass
-    else
-        fail "printed more than the booted device's UDID" "$output"
-    fi
-fi
-
-cat > "$work/devices-boot-died.txt" <<'EOF'
+cat > "$work/devices-two-runtimes.txt" <<'EOF'
 == Devices ==
 -- iOS 27.0 --
     iPhone 18 Pro (66666666-6666-6666-6666-666666666666) (Shutdown)
@@ -704,27 +689,13 @@ cat > "$work/devices-boot-died.txt" <<'EOF'
     iPhone 18 Pro (77777777-7777-7777-7777-777777777777) (Shutdown)
 EOF
 
-STUB_DEVICES="$work/devices-boot-died.txt" \
-    run_script "booted_simulator_udid says a boot did not hold, not that the name is ambiguous" \
-        bash -c 'source "$1"; booted_simulator_udid "$2"' _ "$simulator_lib" "iPhone 18 Pro"
-if expect_status 1 \
-    && expect_contains "$output" "did not stay up" "the error" \
-    && expect_contains "$output" "77777777-7777-7777-7777-777777777777  (Shutdown)" "the device list" \
-    && expect_absent "$output" "More than one" "the error"; then
-    pass
-fi
+# The CI unit-test and accessibility jobs name their device before they boot or
+# build anything, with sdk_simulator_udid: the device of that name on the
+# runtime of the Xcode's own SDK, whichever newer runtimes the image adds, with
+# or without a namesake.
+simulator_lib="$repository_root/Scripts/lib/simulator.sh"
 
-STUB_DEVICES="$work/devices-duplicate-name.txt" \
-    run_script "booted_simulator_udid refuses to guess between two booted devices of one name" \
-        bash -c 'source "$1"; booted_simulator_udid "$2"' _ "$simulator_lib" "iPhone 17 Pro"
-if expect_status 1 && expect_contains "$output" "More than one booted" "the error"; then
-    pass
-fi
-
-# The CI unit-test job names its device before it builds, with
-# sdk_simulator_udid: the device of that name on the runtime of the Xcode's own
-# SDK, whichever newer runtimes the image adds, with or without a namesake.
-STUB_DEVICES="$work/devices-boot-died.txt" STUB_IOS_SDK_VERSION="27.0" \
+STUB_DEVICES="$work/devices-two-runtimes.txt" STUB_IOS_SDK_VERSION="27.0" \
     run_script "sdk_simulator_udid picks the device on the SDK's runtime, not the newest" \
         bash -c 'source "$1"; sdk_simulator_udid "$2"' _ "$simulator_lib" "iPhone 18 Pro"
 if expect_status 0 && [[ "$output" == "66666666-6666-6666-6666-666666666666" ]]; then
@@ -733,7 +704,7 @@ elif [[ "$status" == 0 ]]; then
     fail "printed something other than the iOS 27.0 device's UDID" "$output"
 fi
 
-STUB_DEVICES="$work/devices-boot-died.txt" STUB_IOS_SDK_VERSION="27.1" \
+STUB_DEVICES="$work/devices-two-runtimes.txt" STUB_IOS_SDK_VERSION="27.1" \
     run_script "sdk_simulator_udid refuses a name the SDK's runtime has no device of" \
         bash -c 'source "$1"; sdk_simulator_udid "$2"' _ "$simulator_lib" "iPhone 18 Pro"
 if expect_status 1 \
@@ -742,7 +713,7 @@ if expect_status 1 \
     pass
 fi
 
-STUB_DEVICES="$work/devices-boot-died.txt" \
+STUB_DEVICES="$work/devices-two-runtimes.txt" \
     run_script "sdk_simulator_udid fails when the Xcode has no iOS Simulator SDK" \
         bash -c 'source "$1"; sdk_simulator_udid "$2"' _ "$simulator_lib" "iPhone 18 Pro"
 if expect_status 1 && expect_contains "$output" "no iOS Simulator SDK" "the error"; then
