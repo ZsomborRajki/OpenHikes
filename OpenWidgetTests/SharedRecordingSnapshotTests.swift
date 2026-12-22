@@ -20,6 +20,7 @@ struct SharedRecordingSnapshotTests {
                 .init(latitude: 47.63, longitude: 12.86),
                 .init(latitude: 47.64, longitude: 12.87),
             ],
+            pauseIndices: [1],
             isCapturingFixes: false
         )
 
@@ -100,5 +101,29 @@ struct SharedRecordingSnapshotTests {
         #expect(decoded.elapsedSeconds == nil)
         #expect(decoded.recordedSeconds == 600)
         #expect(decoded.clockStart == started)
+    }
+
+    /// The app can be updated while an older build's recording is still in
+    /// the App Group, and the widget draws it until the app writes again.
+    @Test("a payload written without pauses still decodes, and names none")
+    func payloadWithoutPauses() throws {
+        let snapshot = SharedRecordingSnapshot(
+            sessionID: UUID(),
+            startedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            distanceMeters: 1400,
+            pointCount: 320,
+            polyline: [.init(latitude: 47.63, longitude: 12.86), .init(latitude: 47.64, longitude: 12.87)],
+            pauseIndices: [1]
+        )
+        var fields = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any]
+        )
+        #expect(fields.removeValue(forKey: "pauseIndices") != nil)
+
+        let decoded = try SharedRecordingSnapshot.decodeCurrentFormat(
+            from: JSONSerialization.data(withJSONObject: fields)
+        )
+        #expect(decoded.pauseIndices == nil)
+        #expect(decoded.polyline == snapshot.polyline)
     }
 }

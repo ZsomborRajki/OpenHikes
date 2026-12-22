@@ -198,8 +198,8 @@ extension HikeRecorder {
         }
 
         guard trace.applyLiveMatch(
-            committing: stablePoints.map(\.coordinate),
-            provisional: (provisionalPoints + newerPoints).map(\.coordinate),
+            committing: stablePoints,
+            provisional: provisionalPoints + newerPoints,
             expectedGeneration: expectedGeneration
         ) else { return false }
 
@@ -488,7 +488,9 @@ extension HikeRecorder {
         } ?? true
         guard force || firstPoint || intervalElapsed else { return }
 
-        snapshot.polyline = trace.widgetPolyline()
+        let line = trace.widgetPolyline()
+        snapshot.polyline = line.polyline
+        snapshot.pauseIndices = line.pauseIndices.isEmpty ? nil : line.pauseIndices
         lastSharedSnapshotAt = now
         lastSharedSnapshotPointCount = stats.pointCount
         let reloadWidget = force || firstPoint
@@ -671,15 +673,12 @@ extension HikeRecorder {
             let windowStart = Self.liveWindowRetainedStart(in: points)
             liveMatchWindow = Array(points[windowStart...])
             let stable = windowStart > 0
-                ? Array(points[...windowStart]).map(\.coordinate)
+                ? Array(points[...windowStart])
                 : []
-            trace.replace(
-                stable: stable,
-                provisional: liveMatchWindow.map(\.coordinate)
-            )
+            trace.replace(stable: stable, provisional: liveMatchWindow)
             scheduleLiveMatching()
         } else {
-            trace.replace(with: points.map(\.coordinate))
+            trace.replace(with: points)
         }
     }
 

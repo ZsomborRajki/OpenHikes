@@ -103,7 +103,7 @@ struct TrailStatsMap {
     /// moves, and a map is rendered for a line that stays where it is.
     init(recording snapshot: SharedRecordingSnapshot) {
         polyline = snapshot.polyline
-        pauseIndices = []
+        pauseIndices = snapshot.pauseIndices ?? []
         liveFix = snapshot.polyline.last
         basemaps = nil
         tint = .red

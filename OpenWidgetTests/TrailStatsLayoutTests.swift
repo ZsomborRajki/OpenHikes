@@ -111,7 +111,7 @@ struct TrailStatsLayoutTests {
     /// trace does not.
     @Test("a recording's panel is its trace alone, with the hiker at its end")
     func recordingMap() {
-        let recording = SharedRecordingSnapshot(
+        var recording = SharedRecordingSnapshot(
             sessionID: UUID(),
             startedAt: Date(timeIntervalSince1970: 1_750_000_000),
             distanceMeters: 1400,
@@ -123,6 +123,9 @@ struct TrailStatsLayoutTests {
         #expect(map.basemaps == nil)
         #expect(map.liveFix == Self.polyline.last)
         #expect(map.pauseIndices.isEmpty)
+
+        recording.pauseIndices = [1]
+        #expect(TrailStatsMap(recording: recording).pauseIndices == [1], "broken where the hike was paused")
     }
 
     // MARK: The profile

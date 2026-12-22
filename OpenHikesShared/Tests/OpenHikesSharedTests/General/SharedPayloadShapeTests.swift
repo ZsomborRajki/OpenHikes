@@ -107,6 +107,7 @@ struct SharedPayloadShapeTests {
                 "elapsedSeconds: number",
                 "elevationGainMeters: number",
                 "isCapturingFixes: bool",
+                "pauseIndices[]: number",
                 "pointCount: number",
                 "polyline[].latitude: number",
                 "polyline[].longitude: number",
