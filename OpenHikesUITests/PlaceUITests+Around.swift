@@ -60,6 +60,36 @@ extension PlaceUITests {
         XCTAssertFalse(element("places-around-searching", in: app).exists, "narrowing asks nothing")
     }
 
+    /// With every kind off there is nothing to ask for, so the screen says
+    /// what it is waiting for rather than that it is looking — opened that
+    /// way too, because the kinds are kept.
+    @MainActor
+    func testPlacesAroundAsksForAKindWhenEveryKindIsOff() {
+        let app = openPlacesAround()
+        let onTrail = element("places-around-on-trail", in: app)
+        XCTAssertTrue(element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation))
+
+        switchOffEveryPlaceKind(in: app)
+        XCTAssertEqual(element(PlaceKindFixture.prompt, in: app).label, PlaceKindFixture.promptText)
+
+        popScreen(in: app)
+        scrollToTap(element("hike-place-search", in: app), in: app)
+        XCTAssertTrue(
+            element(PlaceKindFixture.prompt, in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "opened with every kind off, it still asks for one"
+        )
+        XCTAssertFalse(element("places-around-searching", in: app).exists, "and nothing says a search is under way")
+
+        element(PlaceKindFixture.shelter, in: app).tap()
+        XCTAssertTrue(element(PlaceKindFixture.prompt, in: app).waitForNonExistence(timeout: UITestTimeout.existence))
+        XCTAssertTrue(onTrail.waitForExistence(timeout: UITestTimeout.navigation))
+        XCTAssertTrue(
+            app.buttons["Add \(PlaceKindFixture.shelterName)"].waitForExistence(timeout: UITestTimeout.navigation),
+            "the kind switched on is searched for"
+        )
+        XCTAssertFalse(element("places-around-searching", in: app).exists)
+    }
+
     @MainActor
     func testPlacesAroundCardAddsThePlaceAndTakesItsPhotos() {
         let app = openPlacesAround()

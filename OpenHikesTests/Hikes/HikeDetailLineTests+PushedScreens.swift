@@ -131,6 +131,35 @@ extension HikeDetailLineTests {
         try await expectColdLine(opened, in: window)
     }
 
+    /// The row that opens the screen is offered before the line has landed.
+    @Test("Places Around Trail opened before its line has landed searches along it once it has")
+    func placesAroundSearchesOnceItsLineLands() async throws {
+        let hike = Fixture.hike(in: container.mainContext)
+        hike.addPlace(TrailPlace(latitude: 47, longitude: 12, name: "Hut"), in: container.mainContext)
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        await select(hike)
+        let line = ShownLine()
+        let search = HikePlacesAroundSearch()
+        let window = try host(pushed: HikePlacesAroundView(
+            hike: hike,
+            line: line,
+            around: TrailPlacesAround(finder: TrailPointFinder(source: EmptyPlaceSource())),
+            mapController: MapController(),
+            placePins: model.placePins,
+            search: search
+        ))
+        defer { Self.takeDown(window) }
+        await settleDelegateHop(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        #expect(search.phase == .idle, "no line to ask along, so nothing is asked")
+
+        line.show(hike, selection: model.selectedLine, followedBy: model.selectedLineStoreWatch)
+
+        await settleDelegateHop(until: "the line has been asked about") {
+            window.layoutIfNeeded()
+            return search.phase == .found
+        }
+    }
+
     @available(iOS 27.0, *)
     @Test("a walk's summary decodes none of the line on the main actor")
     func aWalkSummaryDecodesNothing() async throws {
@@ -264,4 +293,9 @@ extension HikeDetailLineTests {
             (self.model.placePins.rows.first?.anchor?.offRouteMeters ?? .infinity) < before
         }
     }
+}
+
+/// OpenStreetMap with nothing mapped.
+private struct EmptyPlaceSource: TrailPointSourcing {
+    func places(near _: CommunitySearchArea, showing _: Set<TrailPlaceSymbol>) -> [TrailPlace] { [] }
 }

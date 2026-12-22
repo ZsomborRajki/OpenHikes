@@ -32,7 +32,33 @@ nonisolated enum PlaceFixture {
     ]
 }
 
+/// The chips on *Places Around Trail* and *Places Nearby*, and the line that
+/// stands under them while every one is off.
+nonisolated enum PlaceKindFixture {
+    static let kinds = ["Camp", "Parking", "Shelter", "Summit", "Viewpoint", "Water"]
+    static let shelter = "trail-place-kind-Shelter"
+    /// The hut the seeded places have on the line.
+    static let shelterName = "Lakeshore Hut"
+    static let prompt = "places-choose-kind"
+    static let promptText = "Choose a kind of place to look for."
+}
+
 extension XCTestCase {
+    /// Taps every chip of a places screen off, and waits for the line that
+    /// asks for one.
+    @MainActor
+    func switchOffEveryPlaceKind(in app: XCUIApplication) {
+        for kind in PlaceKindFixture.kinds {
+            let chip = element("trail-place-kind-\(kind)", in: app)
+            XCTAssertTrue(chip.waitForExistence(timeout: UITestTimeout.existence))
+            chip.tap()
+        }
+        XCTAssertTrue(
+            element(PlaceKindFixture.prompt, in: app).waitForExistence(timeout: UITestTimeout.existence),
+            "with every kind off the screen asks for one"
+        )
+    }
+
     /// Opens one of the open hike's places from its row under *Places*.
     @MainActor
     func openPlace(named name: String, in app: XCUIApplication) {
