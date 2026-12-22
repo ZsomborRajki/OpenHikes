@@ -393,22 +393,22 @@ nonisolated private extension TrailCellLibrary {
     /// The squares within reach of `boxes`: those a downloaded area brought,
     /// then those kept from earlier searches, then the rest from the server.
     /// `nil` when the squares do not reach the area: too many of them, or a
-    /// server that lists no set that is the whole world and none of the area's
-    /// on this device. See ``TrailCellAnswer/uncovered``.
+    /// server that lists none this build reads and none of the area's on this
+    /// device. See ``TrailCellAnswer/uncovered``.
     func reading(reaching boxes: [CuratedTrailQuery.BoundingBox]) async throws -> Reading? {
         let names = Self.recordNames(reaching: boxes)
         guard !names.isEmpty, names.count <= Self.maximumCellsPerSearch else { return nil }
 
         let reading = try await reader.read(names)
         if reading.shortfall == .uncovered {
-            // A server that lists no whole world says nothing of the squares
-            // already here, a download's above all, which were each read out
-            // of one: see ``TrailCellAnswer/partial(_:)``.
+            // A server that lists no squares says nothing of the ones already
+            // here, a download's above all, which were each read out of a set
+            // that was the whole world: see ``TrailCellAnswer/partial(_:)``.
             guard !reading.files.isEmpty else {
-                Self.logger.notice("The trail squares are not the whole world, so they give no answer.")
+                Self.logger.notice("The server lists no trail squares this build reads, so they give no answer.")
                 return nil
             }
-            Self.logger.notice("The trail squares are not the whole world; offering the ones this device holds.")
+            Self.logger.notice("The server lists no trail squares this build reads; offering the ones held here.")
         }
         return Reading(
             cells: names.compactMap { reading.files[$0] },

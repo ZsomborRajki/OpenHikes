@@ -157,7 +157,7 @@ nonisolated struct PlaceSquareLibrary: Sendable {
             break
 
         case .uncovered:
-            Self.logger.notice("The place squares are not the whole world, so they give no answer.")
+            Self.logger.notice("The server lists no place squares this build reads, so they give no answer.")
             return .uncovered
 
         case .unreachable, .unreadable:

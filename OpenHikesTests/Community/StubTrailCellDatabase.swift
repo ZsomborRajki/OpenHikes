@@ -2,23 +2,22 @@
 //  StubTrailCellDatabase.swift
 //  OpenHikesTests
 //
-//  What a suite's trail squares are fetched from instead of the public
-//  database, and the squares themselves.
+//  What a suite's pre-built squares are fetched from instead of the tile
+//  server, and some squares.
 //
 //  Its own file because every set of squares is fetched through
-//  ``TrailCellFetching``, so the suites of all four drive it: the day
-//  hikes', the places', the trail graph's and the hiking-routes layer's.
-//  The squares here are the day hikes'.
+//  ``TrailCellFetching``, so the suites of all of them drive it. The squares
+//  here are the day hikes'.
 //
 
 import Foundation
 @testable import OpenHikes
 import Synchronization
 
-/// What the squares are fetched from instead of CloudKit.
+/// What the squares are fetched from instead of the tile server.
 ///
 /// A stub for the reason ``StubCuratedTrailSource`` is one: the real
-/// conformance reaches the public database, and no suite may. See
+/// conformance reaches the tile server, and no suite may. See
 /// ``TrailCellFetching``.
 ///
 /// `final class` behind a `Mutex` rather than an actor, for the reason that
@@ -37,8 +36,8 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
 
     private let state: Mutex<State>
 
-    /// - Parameter cells: What the database holds, by record name. A square
-    ///   asked about and not named here is one it has no record of.
+    /// - Parameter cells: What the server holds, by square name. A square
+    ///   asked about and not named here is one it has no tile for.
     init(manifest: TrailCellFetch.Manifest = .complete, cells: [String: TrailCellFetch.Cell] = [:]) {
         state = Mutex(State(manifest: manifest, cells: cells))
     }
@@ -52,7 +51,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
         state.withLock { $0.failure = error }
     }
 
-    /// Changes what the database holds under `name`, as an upload would.
+    /// Changes what the server holds under `name`, as a new archive would.
     func hold(_ cell: TrailCellFetch.Cell, as name: String) {
         state.withLock { $0.cells[name] = cell }
     }
@@ -122,12 +121,12 @@ nonisolated enum TrailCellFixture {
         )
     }
 
-    /// A square holding `relations`, as the bytes its record's asset carries.
+    /// A square holding `relations`, as the bytes of its tile.
     static func found(_ relations: [TrailCellFile.Relation]) -> TrailCellFetch.Cell {
         .found(TrailCellFile(relations: relations).encoded())
     }
 
-    /// The record name of the square that holds a point.
+    /// The name of the square that holds a point.
     static func name(at latitude: Double, _ longitude: Double) -> String {
         TrailCellGrid.recordName(
             for: TrailCellGrid.cell(containingLatitude: latitude, longitude: longitude)
