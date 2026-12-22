@@ -13,7 +13,7 @@
 //  at.
 //
 //  The suite is written against the trace's public behaviour rather than
-//  against those two expressions: a route appended a fix at a time, then read
+//  against that arithmetic: a route appended a fix at a time, then read
 //  back as the widget would read it. What that buys is an exact identity to
 //  assert against, because a coordinate the trace kept is bit-for-bit the one
 //  that went in.
