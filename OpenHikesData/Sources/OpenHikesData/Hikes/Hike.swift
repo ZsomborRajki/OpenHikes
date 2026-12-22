@@ -183,13 +183,11 @@ public final class Hike {
     /// and let a second copy be sent, which is the duplicate the whole gate
     /// exists to refuse.
     ///
-    /// The one thing that does clear it is a second share of the same hike,
-    /// which makes a second submission — see
-    /// ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``.
-    /// This column and ``communitySubmissionID`` are read together as one
-    /// answer about one submission, so a new submission arrives with no
-    /// listing known for it yet, and the two are written in the same commit so
-    /// they cannot be seen describing two different sends.
+    /// A second share does not clear it: a hike that still names a submission
+    /// is refused one. This column and ``communitySubmissionID`` are
+    /// read together as one answer about one submission, so a share and a
+    /// reset each write both in one commit, and the two cannot be seen
+    /// describing two different sends.
     ///
     /// Mirrored for the reason ``communitySubmissionID`` is: publication is an
     /// account-level fact, and a second device should not offer to share a

@@ -287,8 +287,8 @@ nonisolated private extension GPXExport {
             if let elevation = photograph.coordinate.elevation, elevation.isFinite {
                 xml += "    <ele>\(elevation.formatted(elevationStyle))</ele>\n"
             }
-            // GPX 1.1 fixes `<wpt>`'s children too, and `<time>` comes before
-            // `<ele>`'s successors but after `<ele>` itself.
+            // GPX 1.1 fixes the order of `<wpt>`'s children too: `<ele>`,
+            // `<time>`, then the rest.
             xml += "    <time>\(timeStyle.format(photograph.capturedAt))</time>\n"
             xml += "    <name>\(escaped(photographName))</name>\n"
             if let credit = photograph.credit {
@@ -401,12 +401,11 @@ nonisolated private extension GPXExport {
         let attributes = "lat=\"\(latitude)\" lon=\"\(longitude)\""
         // A non-finite height is not a height, and writing one is worse than
         // dropping it: `inf` and `nan` are not `xsd:decimal`, so a strict
-        // reader refuses the whole file, and this app's own importer drops the
-        // value silently on the way back in — `GPXImport` and
-        // `CommunityRoutePayload` both guard `isFinite` at the door. This is
-        // the same guard, one step earlier, on the way out. Hikes stored
-        // before those guards existed, and any synced from a device that had
-        // not got them, are the population it is for.
+        // reader refuses the whole file. `GPXImport` and
+        // `CommunityRoutePayload` refuse one on the way in, through
+        // `PlausibleElevation`, which refuses a placeholder such as `-9999` as
+        // well. This asks only whether the number can be written, for a route
+        // that was stored, or synced from another device, without that check.
         let elevation = point.elevation.flatMap { $0.isFinite ? $0 : nil }
         guard elevation != nil || point.timestamp != nil else {
             xml += "      <trkpt \(attributes)/>\n"
