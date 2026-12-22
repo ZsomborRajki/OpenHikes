@@ -109,8 +109,8 @@ nonisolated enum RouteShadeBlend {
         from previous: DirectionalPolylineRenderer.Shade,
         to next: DirectionalPolylineRenderer.Shade
     ) -> Piece? {
-        let before = points(of: previous.polyline)
-        let after = points(of: next.polyline)
+        let before = previous.polyline.mapPoints
+        let after = next.polyline.mapPoints
         guard let end = before.last, let start = after.first, end.x == start.x, end.y == start.y,
               previous.color != next.color,
               let gradient = linearGradient(from: previous.color, to: next.color),
@@ -193,10 +193,6 @@ nonisolated enum RouteShadeBlend {
             colors: [start, end] as CFArray,
             locations: [0, 1]
         )
-    }
-
-    private static func points(of polyline: MKPolyline) -> [MKMapPoint] {
-        Array(UnsafeBufferPointer(start: polyline.points(), count: polyline.pointCount))
     }
 
     private static func length(of points: [MKMapPoint]) -> Double {

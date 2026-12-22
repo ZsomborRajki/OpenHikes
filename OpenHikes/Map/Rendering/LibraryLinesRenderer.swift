@@ -131,11 +131,7 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
 
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         let scale = contentScaleFactor
-        // How far a stroke reaches past its line's bounding rectangle, in map
-        // points: the whole width of line and outline, which is more than
-        // half of it, so a line just outside a tile still draws its edge in.
-        let width = Double(lineWidth)
-        let reach = (width + RouteBorder.width(forLineWidth: width) * 2) * Double(scale / zoomScale)
+        let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
         let crossing = state.withLockUnchecked { state in
             state.lines.filter { $0.boundingMapRect.insetBy(dx: -reach, dy: -reach).intersects(mapRect) }
         }
@@ -167,17 +163,6 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
             }
         }
         context.endTransparencyLayer()
-        context.restoreGState()
-    }
-
-    /// Runs `draw` with the context moved from the world's corner to
-    /// `polyline`'s, which is where a renderer of `polyline` measures from.
-    private func drawInPlace(of polyline: MKPolyline, context: CGContext, _ draw: () -> Void) {
-        let origin = overlay.boundingMapRect.origin
-        let own = polyline.boundingMapRect.origin
-        context.saveGState()
-        context.translateBy(x: own.x - origin.x, y: own.y - origin.y)
-        draw()
         context.restoreGState()
     }
 

@@ -194,7 +194,7 @@ nonisolated extension DirectionalPolylineRenderer {
         zoomScale: MKZoomScale
     ) -> CGRect? {
         guard runs.count > 1, alpha > 0, alpha < 1 else { return nil }
-        let reach = runReach(zoomScale: zoomScale)
+        let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
         let bounds = runs.reduce(MKMapRect.null) { $0.union($1.polyline.boundingMapRect) }
             .insetBy(dx: -reach, dy: -reach)
             .intersection(mapRect)
@@ -205,16 +205,9 @@ nonisolated extension DirectionalPolylineRenderer {
     /// The runs' copies whose strokes can reach into `mapRect`, leaving out
     /// the runs that are nowhere near it.
     private func runLines(reaching mapRect: MKMapRect, zoomScale: MKZoomScale) -> [RunLine] {
-        let reach = runReach(zoomScale: zoomScale)
+        let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
         let near = mapRect.insetBy(dx: -reach, dy: -reach)
         return runLines(forScale: contentScaleFactor).filter { $0.polyline.boundingMapRect.intersects(near) }
-    }
-
-    /// How far the widest thing a run strokes, its border, reaches, in map
-    /// points at `zoomScale`.
-    private func runReach(zoomScale: MKZoomScale) -> Double {
-        let width = Double(lineWidth)
-        return (width + RouteBorder.width(forLineWidth: width) * 2) * Double(contentScaleFactor / zoomScale)
     }
 
     /// The runs' copies for a renderer at `scale` — none for a line that

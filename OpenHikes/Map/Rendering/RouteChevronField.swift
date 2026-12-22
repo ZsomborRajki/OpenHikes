@@ -49,37 +49,36 @@ nonisolated struct RouteChevronField {
         let y: Int
     }
 
-    /// Side of one bucket, in map points. Set from the widest clearance the
-    /// pass will ask about, which makes the search the nine cells around the
-    /// candidate; a smaller cell still answers correctly, only over more of
-    /// them.
+    /// The clearance demanded of a chevron running along the same ground as an
+    /// earlier one, in either direction — the way home over the way out, or a
+    /// second lap of a loop.
+    private let retrace: Double
+    /// The clearance demanded when the two headings genuinely differ, where
+    /// both chevrons carry something worth reading and the only thing to avoid
+    /// is overdraw.
+    private let crossing: Double
+    /// Side of one bucket, in map points: the wider clearance, so whatever a
+    /// candidate conflicts with is in one of the nine cells around it.
     private let cell: Double
     private var buckets: [Cell: [RouteChevron]] = [:]
 
-    init(cellSize: Double) {
-        cell = cellSize.isFinite && cellSize > 0 ? cellSize : 1
+    init(retrace: Double, crossing: Double) {
+        self.retrace = retrace
+        self.crossing = crossing
+        let widest = max(retrace, crossing)
+        cell = widest.isFinite && widest > 0 ? widest : 1
     }
 
     /// Answers whether `chevron` is clear to draw, and records it when it is.
     ///
-    /// `retrace` is the clearance demanded of a chevron running along the same
-    /// ground as an earlier one, in either direction — the way home over the
-    /// way out, or a second lap of a loop. `crossing` is the clearance demanded
-    /// when the two headings genuinely differ, where both chevrons carry
-    /// something worth reading and the only thing to avoid is overdraw.
-    ///
     /// A dropped chevron is not recorded: it left no ink, so it has no claim on
     /// the ground it would have covered.
-    mutating func claim(_ chevron: RouteChevron, retrace: Double, crossing: Double) -> Bool {
-        let reach = searchReach(retrace: retrace, crossing: crossing)
+    mutating func claim(_ chevron: RouteChevron) -> Bool {
         let home = cellIndex(x: chevron.x, y: chevron.y)
-        for gx in (home.x - reach)...(home.x + reach) {
-            for gy in (home.y - reach)...(home.y + reach) {
+        for gx in (home.x - 1)...(home.x + 1) {
+            for gy in (home.y - 1)...(home.y + 1) {
                 guard let placed = buckets[Cell(x: gx, y: gy)] else { continue }
-                let blocked = placed.contains { other in
-                    conflicts(chevron, with: other, retrace: retrace, crossing: crossing)
-                }
-                if blocked { return false }
+                if placed.contains(where: { conflicts(chevron, with: $0) }) { return false }
             }
         }
         buckets[home, default: []].append(chevron)
@@ -88,25 +87,12 @@ nonisolated struct RouteChevronField {
 
     /// Whether the two are close enough to read as one mark, at the clearance
     /// their headings call for.
-    private func conflicts(
-        _ chevron: RouteChevron,
-        with other: RouteChevron,
-        retrace: Double,
-        crossing: Double
-    ) -> Bool {
+    private func conflicts(_ chevron: RouteChevron, with other: RouteChevron) -> Bool {
         let dx = chevron.x - other.x, dy = chevron.y - other.y
         // Unsigned: a heading and its reverse both mean the same ground.
         let alignment = abs(chevron.ux * other.ux + chevron.uy * other.uy)
         let clearance = alignment >= RouteChevronMetrics.collinearAlignment ? retrace : crossing
         return dx * dx + dy * dy < clearance * clearance
-    }
-
-    /// How many cells out the search has to look. One, for the cell size the
-    /// renderer passes; more if a caller buckets finer than it compares.
-    private func searchReach(retrace: Double, crossing: Double) -> Int {
-        let widest = max(retrace, crossing)
-        guard widest.isFinite, widest > 0 else { return 0 }
-        return max(1, Int((widest / cell).rounded(.up)))
     }
 
     private func cellIndex(x: Double, y: Double) -> Cell {
