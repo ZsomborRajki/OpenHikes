@@ -36,7 +36,8 @@ extension HikeRecorderTests {
         // Seven minutes from the first fix to the last, five of them paused:
         // the *Duration* the hike's own screen works out from its route.
         #expect(hike.durationSeconds == 420)
-        #expect(hike.durationSeconds == hike.routeStatistics.duration)
+        let statistics = HikeRouteStatistics(distanceMeters: hike.distanceMeters, route: hike.route)
+        #expect(hike.durationSeconds == statistics.duration)
     }
 
     @Test("a refused save takes the clock back off the draft with its route")

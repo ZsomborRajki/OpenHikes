@@ -38,11 +38,9 @@ struct RouteProfileElevationTests {
     /// the min and a NaN *last* as the max, and `ClosedRange` checks
     /// `lower <= upper`, which fails either way.
     ///
-    /// The trailing end is the one the stdlib `min()`/`max()` this replaced
-    /// did not punish, and so the one no fixture here used to cover. Delete
-    /// the `.filter(\.isFinite)` in `elevationRange` and this is the case
-    /// that catches it — by trapping, like the leading one above, which is
-    /// why neither builds the range itself in an `#expect`.
+    /// So let ``RouteProfile``'s build admit such a height into its samples
+    /// and this case fails by trapping, as the leading one below does, which
+    /// is why neither builds the range itself in an `#expect`.
     @Test("a route whose last height is not a number still yields a usable range")
     func trailingNonFiniteHeightIsSteppedOver() throws {
         let profile = RouteProfile(route: Self.route([600, 700, 650, .nan]))

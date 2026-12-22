@@ -74,8 +74,7 @@ nonisolated public extension RouteProfile {
         let exit = climbMarks[past - 1]
         // The count never goes down — a run's provisional figure is committed
         // as the very sum it reported — so neither difference is below zero.
-        // The floor only guards that.
-        return (max(0, exit.gainMeters - entry.gainMeters), max(0, exit.lossMeters - entry.lossMeters))
+        return (exit.gainMeters - entry.gainMeters, exit.lossMeters - entry.lossMeters)
     }
 
     /// What `stretches` climb and drop between them: each one's

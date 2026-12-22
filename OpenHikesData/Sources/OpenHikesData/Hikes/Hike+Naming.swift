@@ -8,7 +8,6 @@
 //  `Hike+Presentation.swift`.
 //
 
-import CoreLocation
 import Foundation
 
 public extension Hike {
@@ -52,9 +51,5 @@ public extension Hike {
         )
         let day = date.formatted(date: .abbreviated, time: .omitted)
         return "\(length) · \(day)"
-    }
-
-    var coordinates: [CLLocationCoordinate2D] {
-        route.map(\.clCoordinate)
     }
 }

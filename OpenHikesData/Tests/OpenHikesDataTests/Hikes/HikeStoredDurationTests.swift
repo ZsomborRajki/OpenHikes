@@ -81,6 +81,7 @@ struct HikeStoredDurationTests {
         let hike = Hike(title: shape, distanceMeters: 1000, route: Self.route(stamps))
 
         #expect(hike.durationSeconds == expected, "\(shape)")
-        #expect(hike.durationSeconds == hike.routeStatistics.duration, "\(shape)")
+        let statistics = HikeRouteStatistics(distanceMeters: hike.distanceMeters, route: hike.route)
+        #expect(hike.durationSeconds == statistics.duration, "\(shape)")
     }
 }

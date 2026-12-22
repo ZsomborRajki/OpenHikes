@@ -98,9 +98,7 @@ struct ElevationChartWorkloadTests {
     /// by comparison, and every comparison against a NaN is false — so a
     /// bucket whose first sample was poisoned kept it and dropped the summit
     /// that was actually walked, on a chart whose y-scale is derived from what
-    /// survives. `elevationRange` then filtered the NaN back out, so the
-    /// number on screen came from a series the peak was no longer in and
-    /// nothing looked wrong.
+    /// survives.
     @Test("a non-finite height does not cost its bucket the summit")
     func nonFiniteHeightsDoNotDisplaceExtremes() throws {
         // Every 500th point, which puts one at or near the head of a bucket

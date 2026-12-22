@@ -64,7 +64,7 @@ struct PauseBoundaryTests {
         #expect(prepared.route.map(\.isPauseBoundary) == [false, false, true, false])
         // A pause is the hiker's decision, not the app's guess, so the route
         // claims nothing was inferred across it.
-        #expect(!prepared.route.containsInferredGeometry)
+        #expect(prepared.route.inferredSegments.isEmpty)
     }
 
     @Test("a walk recorded without a pause carries no boundary")

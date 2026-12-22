@@ -169,7 +169,7 @@ public final class HikeLocalState {
     /// pass over a route it already has.
     ///
     /// Cached at all because the alternative is worse than it looks:
-    /// ``Hike/routeStatistics`` walks every point of every route, and sorting
+    /// ``HikeRouteStatistics`` walks every point of every route, and sorting
     /// a library by climb would do that for every hike on every redraw. See
     /// ``HikeListMetrics``, which fills these off the main actor.
     public var climbMeters: Double?

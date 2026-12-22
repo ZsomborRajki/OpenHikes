@@ -65,17 +65,6 @@ public enum HikeListSort: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Whether this order needs cached elevation figures.
-    ///
-    /// Only ``hilliest`` does. The list validates and fills that cache outside
-    /// its body; other orders need no route work.
-    public var needsElevation: Bool {
-        switch self {
-        case .hilliest: true
-        case .newest, .alphabetical, .longest, .mostWalked: false
-        }
-    }
-
     /// Everything this order needs from one hike, read once.
     ///
     /// `name` is empty for every order but ``alphabetical``, and `figure` is

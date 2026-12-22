@@ -39,9 +39,7 @@ struct RouteInferenceTests {
             measured(47.65, 12.88),
         ]
 
-        #expect(!route.containsInferredGeometry)
         #expect(route.inferredSegments.isEmpty)
-        #expect(route.inferredDistanceMeters == 0)
     }
 
     @Test("an inferred run starts at the last measured position")
@@ -77,7 +75,6 @@ struct RouteInferenceTests {
         let segments = route.inferredSegments
         #expect(segments.count == 2)
         #expect(segments.allSatisfy { $0.count == 2 })
-        #expect(route.containsInferredGeometry)
     }
 
     @Test("a route that is inferred from its second point is still anchored")
@@ -97,42 +94,25 @@ struct RouteInferenceTests {
         let route = [inferred(47.63, 12.86)]
 
         #expect(route.inferredSegments.isEmpty)
-        #expect(route.inferredDistanceMeters == 0)
-        #expect(!route.containsInferredGeometry)
+        #expect(HikeRouteStatistics(distanceMeters: 0, route: route).inferredMeters == nil)
     }
 
-    @Test("inferred distance measures only the unobserved segments")
-    func inferredDistanceCountsOnlyItsOwnSegments() {
-        let route = [
-            measured(47.63, 12.86),
-            measured(47.64, 12.86),
-            inferred(47.65, 12.86),
-        ]
-
-        let expected = RouteGeometry.distanceMeters(
-            from: CLLocationCoordinate2D(latitude: 47.64, longitude: 12.86),
-            to: CLLocationCoordinate2D(latitude: 47.65, longitude: 12.86)
-        )
-        #expect(route.inferredDistanceMeters.isApproximatelyEqual(to: expected, absoluteTolerance: 0.001))
-    }
-
-    @Test("statistics report the inferred share of a route's length")
+    @Test("statistics report the length of the unobserved segments, and only theirs")
     func statisticsSurfaceInferredDistance() throws {
         let route = [
             measured(47.63, 12.86),
             measured(47.64, 12.86),
             inferred(47.65, 12.86),
         ]
-
-        let statistics = HikeRouteStatistics(
-            distanceMeters: route.inferredDistanceMeters * 3,
-            route: route
+        let expected = RouteGeometry.distanceMeters(
+            from: CLLocationCoordinate2D(latitude: 47.64, longitude: 12.86),
+            to: CLLocationCoordinate2D(latitude: 47.65, longitude: 12.86)
         )
+
+        let statistics = HikeRouteStatistics(distanceMeters: route.lengthMeters, route: route)
 
         let inferredMeters = try #require(statistics.inferredMeters)
-        #expect(
-            inferredMeters.isApproximatelyEqual(to: route.inferredDistanceMeters, absoluteTolerance: 0.001)
-        )
+        #expect(inferredMeters.isApproximatelyEqual(to: expected, absoluteTolerance: 0.001))
     }
 
     @Test("a measured route reports no inferred distance at all")

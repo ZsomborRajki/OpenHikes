@@ -194,7 +194,8 @@ extension RouteStepsTests {
         #expect(closedAtTheEnd.lengthMeters.isApproximatelyEqual(to: atTheRide + wayBack, absoluteTolerance: 1))
         let wayRound = toTheFarSide.points.lengthMeters
         #expect(closedAtTheStart.lengthMeters.isApproximatelyEqual(to: Self.step * 3 + wayRound, absoluteTolerance: 1))
-        #expect(closedAtTheEnd.inferredDistanceMeters.isApproximatelyEqual(to: wayBack, absoluteTolerance: 1))
+        let statistics = HikeRouteStatistics(distanceMeters: closedAtTheEnd.lengthMeters, route: closedAtTheEnd)
+        #expect(statistics.inferredMeters?.isApproximatelyEqual(to: wayBack, absoluteTolerance: 1) == true)
         // A path that begins and ends on the line's own ends is walked whole.
         let whole = RoutePath([ride[4].clCoordinate, home, ride[0].clCoordinate])
         let closed = RouteSteps.applying(.closeLoop(whole), to: Array(ride[0...4]))

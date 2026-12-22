@@ -224,9 +224,6 @@ nonisolated public struct RouteCoordinate: Codable, Hashable, Sendable {
     public init(_ coordinate: CLLocationCoordinate2D) {
         latitude = coordinate.latitude
         longitude = coordinate.longitude
-        motion = nil
-        provenance = nil
-        boundary = nil
     }
 
     public var clCoordinate: CLLocationCoordinate2D {

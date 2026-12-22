@@ -792,7 +792,6 @@ public extension Hike {
             mergedKeys.formUnion(existing.savedTileKeys)
             return true
         }
-        guard !mergedKeys.isEmpty else { return }
         offlineDownloads.append(
             OfflineDownloadRecord(
                 providerID: record.providerID,
