@@ -2,23 +2,18 @@
 //  PhotoCapturePresentation.swift
 //  OpenHikes
 //
-//  Where the camera and the photo picker are actually put on screen.
+//  Where the camera and the photo picker are actually put on screen, and the
+//  alerts that say what they could not do.
 //
-//  Split in two, because the two halves have to hang off different views.
+//  All of it goes on the sheet's *contents*. The app keeps its sheet up
+//  permanently, and a view can only have one modal presented at a time: a
+//  `.photosPicker`, a `.fullScreenCover` or an alert attached to the same view
+//  as that sheet is never presented — no error, no picker, nothing — and an
+//  alert can even take the sheet down. This is the same reason ``MapSheet``
+//  presents the GPX importer from inside itself.
 //
-//  The pickers go *inside* the sheet. The app keeps its sheet up permanently,
-//  and a view can only have one modal presented at a time: a `.photosPicker`
-//  or `.fullScreenCover` attached to the same view as that sheet is simply
-//  never presented — no error, no picker, nothing. This is the same reason
-//  ``MapSheet`` presents the GPX importer from inside itself.
-//
-//  The alerts stay on the root view, where the app's other alerts already are.
-//  An alert is not a view-controller presentation and reaches the screen over
-//  the sheet regardless, and keeping it out of the sheet means it survives the
-//  sheet being rebuilt.
-//
-//  The state is one value rather than five flags, so it can be threaded to two
-//  places without widening every call site.
+//  The state is one value rather than a flag for each, so it can be handed to
+//  the pickers and to the alerts without widening every call site.
 //
 
 import OpenHikesShared
@@ -28,10 +23,9 @@ import SwiftUI
 /// Everything the camera and the picker need to be on screen, and everything
 /// they can report back.
 ///
-/// A single value rather than separate `@State` flags because the root view
-/// owns all of it and hands all of it to one modifier: the pieces are only
-/// ever passed together, and the two failures are alternatives rather than
-/// independent states.
+/// A single value rather than separate `@State` flags because the pieces are
+/// only ever passed together, and the two failures are alternatives rather
+/// than independent states.
 struct PhotoCaptureState {
     var showCamera = false
     var showLibraryPicker = false
@@ -92,8 +86,8 @@ private struct PhotoCapturePickers: ViewModifier {
     let onPicked: ([PhotosPickerItem]) -> Void
 
     /// A walk produces a handful of pictures at a time at most, and every one
-    /// picked is decoded, re-encoded and written; an unbounded selection would
-    /// be a long stall with no progress to show for it.
+    /// picked is loaded, placed and written in turn; an unbounded selection
+    /// would be a long stall with no progress to show for it.
     private static let selectionLimit = 10
 
     func body(content: Content) -> some View {

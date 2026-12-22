@@ -9,15 +9,16 @@
 //  and share them; ``CommunitySharePhotoViewer`` pages through the same
 //  photographs to decide which of them go public. What each one puts *around*
 //  the pages differs — that is the whole of what those two screens are — and
-//  what the pages themselves do must not: the decode, the three ways a file
-//  can fail to be drawn, and the paging that a swipe and the two chevrons
-//  drive together. Two copies of that is how one gallery ends up with a
-//  spinner that never resolves while the other says *Not on This Device*.
+//  what the pages themselves do must not: the decode, what a page says when
+//  its file cannot be drawn, and the paging. Two copies of that is how one
+//  gallery ends up with a spinner that never resolves while the other says
+//  *Not on This Device*.
 //
 //  Paging is a horizontally paged `ScrollView` rather than a `TabView`, so a
-//  swipe and the step buttons drive the same `scrollPosition` and cannot
-//  disagree about which photo is showing. Snapped to the pages themselves
-//  rather than by `.paging` — see ``ScrollTargetBehavior/photoPages``.
+//  swipe drives the same `scrollPosition` as the share form's step buttons
+//  and the full-screen gallery's arrow keys, and they cannot disagree about
+//  which photo is showing. Snapped to the pages themselves rather than by
+//  `.paging` — see ``ScrollTargetBehavior/photoPages``.
 //
 
 import OpenHikesData
@@ -27,7 +28,7 @@ import SwiftUI
 struct HikePhotoPager: View {
     let photos: [HikePhoto]
     /// The page the scroll view is resting on. Owned by the gallery, which
-    /// steps it from its own buttons and titles itself from it.
+    /// steps it and titles itself from it.
     @Binding var currentID: UUID?
     let store: HikePhotoStore
     /// Told what each page's load found out about its file — see
@@ -61,10 +62,9 @@ struct HikePhotoPager: View {
 
 /// One full-bleed page.
 ///
-/// Separate from the viewer so paging redraws a page rather than the toolbar,
-/// the title and the button pill with it — and so the `.task(id:)` that
-/// decodes belongs to the page that needs it and is cancelled when that page
-/// is recycled.
+/// Separate from the viewer so paging redraws a page rather than the bars
+/// with it — and so the `.task(id:)` that decodes belongs to the page that
+/// needs it and is cancelled when that page is recycled.
 struct HikePhotoPage: View {
     let photo: HikePhoto
     let store: HikePhotoStore
@@ -98,9 +98,10 @@ struct HikePhotoPage: View {
     /// Retry is worth offering rather than being a placebo: an unreadable file
     /// is often a temporary condition — a photo whose bytes haven't finished
     /// coming down from a restore, a volume that wasn't mounted — and the
-    /// alternative to a button is leaving the screen and coming back. Which is
-    /// also why only that state offers it: nothing is on its way to a device
-    /// that simply never had the file.
+    /// alternative to a button is leaving the screen and coming back. So is a
+    /// Commons copy that could not be downloaded just now. Nothing is on its
+    /// way to a device that simply never had the file, so that page offers no
+    /// retry.
     @State private var attempt = 0
 
     var body: some View {

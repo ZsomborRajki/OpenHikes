@@ -4,12 +4,11 @@
 //
 //  How a screen offers itself to the map's camera pill.
 //
-//  Both screens that can receive a photo — the hike detail view and the
-//  recording view — need the same three-line dance: claim on appear, hand the
-//  claim back on disappear, and re-claim when the hike underneath them
-//  changes. Doing it twice invites the two copies to drift, and the failure it
-//  would drift into is a pill that files photos under the previous screen's
-//  hike.
+//  Every screen that can receive a photo needs the same three-line dance:
+//  claim on appear, hand the claim back on disappear, and re-claim when the
+//  hike underneath it changes. Doing it in each invites the copies to drift,
+//  and the failure they would drift into is a pill that files photos under the
+//  previous screen's hike.
 //
 //  The token, not the hike, is what a release is checked against. SwiftUI
 //  presents the incoming screen before it tears the outgoing one down, so an

@@ -230,13 +230,13 @@ nonisolated enum HikePhotoLoader {
         }
     }
 
-    /// Which of the two empty answers this is, asked only once a decode has
-    /// already failed.
+    /// Why there is no picture, as far as the row and the disk can say, asked
+    /// only once a decode has already failed.
     ///
     /// The `fileExists` behind it is never paid on the path where the picture
     /// draws, which is the overwhelming majority of them — and the answer is
-    /// worth a stat call on the path where it doesn't, because the two states
-    /// deserve different words and only one of them can be retried.
+    /// worth a stat call on the path where it doesn't, because each reason
+    /// deserves its own words and its own way out.
     private static func unavailability(
         of photo: HikePhoto,
         in store: some HikePhotoReading
@@ -266,8 +266,8 @@ nonisolated enum PhotoUnavailability: Sendable {
     case goneFromCommons
     /// A copy of a Wikimedia Commons photograph whose file is not here, and
     /// which could not be downloaded again just now — no connection, Low Data
-    /// Mode, Commons busy. The one of the missing files that is worth asking
-    /// for again. See ``HikePhotoStore/restore(_:)``.
+    /// Mode, Commons busy. Worth asking for again, which no other missing file
+    /// is. See ``HikePhotoStore/restore(_:)``.
     case notDownloaded
     /// No file under the name the row claims. What a mirrored photo looks like
     /// on every device but the one it was added on — the camera writes its
@@ -289,8 +289,8 @@ nonisolated enum PhotoUnavailability: Sendable {
     /// find, on any device, ever.
     case placeOnly
     /// A file is there and could not be decoded — bytes still arriving from a
-    /// restore, a volume that wasn't mounted, a truncated write. The one of
-    /// the two that is worth asking about again.
+    /// restore, a volume that wasn't mounted, a truncated write. Worth asking
+    /// about again.
     case unreadable
 }
 
@@ -310,7 +310,6 @@ nonisolated enum PhotoDisplay: Sendable {
     case loading
     case ready(LoadedPhotoImage)
     /// The store had nothing to give for a photo the hike still lists, and
-    /// which of the two reasons it was. Final until the file comes back or the
-    /// row goes.
+    /// why. Final until the file comes back or the row goes.
     case unavailable(PhotoUnavailability)
 }

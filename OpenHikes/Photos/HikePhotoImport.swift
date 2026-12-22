@@ -4,7 +4,7 @@
 //
 //  Adding a photo to a hike, and taking one away again.
 //
-//  The order matters and is the same on both paths: the app's own copy is
+//  The order matters and is the same on every path: the app's own copy is
 //  written first, and only then is anything else attempted. A photo library
 //  save that is refused, a hike whose route turns out to have no coordinate to
 //  pin to — neither is allowed to be the difference between having the picture

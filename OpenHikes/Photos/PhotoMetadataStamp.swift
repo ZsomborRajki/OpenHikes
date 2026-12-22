@@ -21,7 +21,7 @@
 //  metadata arrives stripped all over again. So the bytes get it too.
 //
 //  The second is a copy of somebody else's photograph leaving the app: a
-//  Wikimedia Commons picture saved with a trail, shared on its own or packed
+//  Wikimedia Commons picture kept on a hike, shared on its own or packed
 //  into an archive. Its credit — author, licence, source page — was kept on
 //  the photo's row rather than in its bytes, and a file that goes somewhere
 //  without it is a file whose licence has not been honoured. So the copy that

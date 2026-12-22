@@ -24,8 +24,8 @@ import Foundation
 /// The open licence a photograph was shared under, and the page that says so.
 ///
 /// Present on exactly one kind of ``HikePhoto``: a copy of a Wikimedia Commons
-/// photograph, saved with an OpenStreetMap trail. Its presence is also what
-/// makes ``HikePhoto/isOwn`` false whatever else the row says — a picture under
+/// photograph, whatever put it on the hike. Its presence is also what makes
+/// ``HikePhoto/isOwn`` false whatever else the row says — a picture under
 /// somebody else's licence is never this hiker's to publish.
 nonisolated public struct HikePhotoLicense: Codable, Hashable, Sendable {
     /// The licence's short name as Commons spells it — "CC BY-SA 4.0",

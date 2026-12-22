@@ -128,11 +128,11 @@ struct HikePhotoNotice: View {
     /// Nothing to press, on purpose. "Try Again" would be a placebo — photo
     /// files do not travel between devices and nothing is fetching this one,
     /// which is a decision rather than an omission; see *Settled decisions* in
-    /// the repository instructions. And the removal the other state offers
-    /// would take the row out of the hike on *every* device, including the one
-    /// whose copy of the picture is perfectly fine. The toolbar's trash is
-    /// still there for somebody who means exactly that; it is not what this
-    /// page suggests they meant.
+    /// the repository instructions. And *Remove Photo* would take the row out
+    /// of the hike on *every* device, including the one whose copy of the
+    /// picture is perfectly fine. The toolbar's trash is still there for
+    /// somebody who means exactly that; it is not what this page suggests they
+    /// meant.
     private var notOnThisDevice: some View {
         ContentUnavailableView {
             Label("Not on This Device", systemImage: "icloud.slash")
