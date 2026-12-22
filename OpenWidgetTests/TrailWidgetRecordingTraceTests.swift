@@ -63,9 +63,8 @@ struct TrailWidgetRecordingTraceTests {
         return try #require(ImageRenderer(content: line).uiImage).size.height
     }
 
-    /// How far down from its top `view` first draws anything, and how far
-    /// up from its bottom it last does, in points.
-    private static func drawnInsets(of view: some View) throws -> (top: Double, bottom: Double) {
+    /// The alpha of every pixel `view` draws, row by row from the top.
+    private static func alphas(of view: some View) throws -> [[UInt8]] {
         let renderer = ImageRenderer(content: view)
         renderer.scale = scale
         let image = try #require(renderer.cgImage)
@@ -85,12 +84,16 @@ struct TrailWidgetRecordingTraceTests {
             }
         )
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        // Rows from the top, as the bitmap holds them.
-        let drawn = (0..<height).filter { row in
-            (0..<width).contains { pixels[(row * width + $0) * 4 + 3] > 8 }
-        }
+        return (0..<height).map { row in (0..<width).map { pixels[(row * width + $0) * 4 + 3] } }
+    }
+
+    /// How far down from its top `view` first draws anything, and how far
+    /// up from its bottom it last does, in points.
+    private static func drawnInsets(of view: some View) throws -> (top: Double, bottom: Double) {
+        let rows = try alphas(of: view)
+        let drawn = rows.indices.filter { row in rows[row].contains { $0 > 8 } }
         let first = try #require(drawn.first), last = try #require(drawn.last)
-        return (Double(first) / scale, Double(height - 1 - last) / scale)
+        return (Double(first) / scale, Double(rows.count - 1 - last) / scale)
     }
 
     @Test("on a Home Screen a recording's trace stops above its clock's line, in every size")
@@ -114,6 +117,30 @@ struct TrailWidgetRecordingTraceTests {
                 #expect(abs(insets.top - insets.bottom) <= 3, "\(size), \(trace)")
             }
         }
+    }
+
+    /// Straight up in three legs, the middle one a drive: with it named as a
+    /// pause, the solid line is gone from the middle of the widget and stays
+    /// at either end.
+    @Test("a recording's trace is not drawn as trail where it was paused")
+    func traceBreaksAtAPause() throws {
+        let size = CGSize(width: 170, height: 170)
+        var paused = Self.recording([47.56, 47.57, 47.59, 47.60].map { .init(latitude: $0, longitude: 13) })
+        func solidRows() throws -> Set<Int> {
+            let view = Content.trace(of: paused, layout: TrailWidgetLayout(family: .systemSmall), margin: Self.margin)
+                .frame(width: size.width, height: size.height)
+            let rows = try Self.alphas(of: view)
+            return Set(rows.indices.filter { row in rows[row].contains { $0 > 250 } })
+        }
+        let whole = try solidRows()
+        paused.pauseIndices = [2]
+        let broken = try solidRows()
+
+        let middle = Set((whole.count / 2 - 10 + (whole.min() ?? 0))..<(whole.count / 2 + 10 + (whole.min() ?? 0)))
+        #expect(whole.isSuperset(of: middle))
+        #expect(broken.isDisjoint(with: middle))
+        #expect(broken.min() == whole.min())
+        #expect(broken.max() == whole.max())
     }
 
     /// The hosted render's margin, and a widget with none: the trace keeps

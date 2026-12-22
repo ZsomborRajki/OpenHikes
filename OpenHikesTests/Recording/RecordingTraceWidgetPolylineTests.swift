@@ -71,7 +71,7 @@ struct RecordingTraceWidgetPolylineTests {
 
     @Test("a trace with nothing in it publishes no line")
     func emptyTraceProducesNothing() {
-        #expect(RecordingTrace().widgetPolyline().isEmpty)
+        #expect(RecordingTrace().widgetPolyline().polyline.isEmpty)
     }
 
     /// The guard exists because the stride below it divides by
@@ -80,9 +80,9 @@ struct RecordingTraceWidgetPolylineTests {
     func zeroBudgetProducesNothing() {
         let trace = Self.trace(over: Self.route(5))
 
-        #expect(trace.widgetPolyline(maxPoints: 0).isEmpty)
+        #expect(trace.widgetPolyline(maxPoints: 0).polyline.isEmpty)
         #expect(
-            trace.widgetPolyline(maxPoints: 1).count == 1,
+            trace.widgetPolyline(maxPoints: 1).polyline.count == 1,
             "otherwise the empty result above says nothing about the budget"
         )
     }
@@ -92,7 +92,7 @@ struct RecordingTraceWidgetPolylineTests {
     @Test("a single fix is carried through as a single point")
     func singleFixIsCarriedThrough() throws {
         let route = Self.route(1)
-        let polyline = Self.trace(over: route).widgetPolyline()
+        let polyline = Self.trace(over: route).widgetPolyline().polyline
 
         #expect(polyline.count == 1)
         let only = try #require(polyline.first)
@@ -105,7 +105,7 @@ struct RecordingTraceWidgetPolylineTests {
     @Test("a route inside the budget is published whole and in order")
     func shortRouteIsPublishedUnchanged() {
         let route = Self.route(40)
-        let polyline = Self.trace(over: route).widgetPolyline()
+        let polyline = Self.trace(over: route).widgetPolyline().polyline
 
         #expect(polyline.map(\.latitude) == route.map(\.latitude))
         #expect(polyline.map(\.longitude) == route.map(\.longitude))
@@ -128,7 +128,7 @@ struct RecordingTraceWidgetPolylineTests {
         #expect(trace.tail.count > 1, "and the walk has to end mid-chunk, so the tail overlaps too")
 
         let generousBudget = Self.multiChunkPointCount * 2
-        let polyline = trace.widgetPolyline(maxPoints: generousBudget)
+        let polyline = trace.widgetPolyline(maxPoints: generousBudget).polyline
         #expect(polyline.count == route.count)
         #expect(polyline.map(\.latitude) == route.map(\.latitude))
     }
@@ -139,7 +139,7 @@ struct RecordingTraceWidgetPolylineTests {
     func longRouteIsDownsampledInPlace() {
         let route = Self.route(Self.multiChunkPointCount)
         let budget = 180
-        let polyline = Self.trace(over: route).widgetPolyline(maxPoints: budget)
+        let polyline = Self.trace(over: route).widgetPolyline(maxPoints: budget).polyline
 
         #expect(polyline.count == budget)
         let indices = Self.routeIndices(of: polyline, in: route)
@@ -169,7 +169,7 @@ struct RecordingTraceWidgetPolylineTests {
         for _ in 0..<sweeps {
             let route = Self.route(Int.random(in: 1...longestRoute, using: &generator))
             let budget = Int.random(in: 1...largestBudget, using: &generator)
-            let polyline = Self.trace(over: route).widgetPolyline(maxPoints: budget)
+            let polyline = Self.trace(over: route).widgetPolyline(maxPoints: budget).polyline
             let expectedCount = min(budget, route.count)
             let context = "\(route.count) points, budget \(budget) (seed \(seed))"
 

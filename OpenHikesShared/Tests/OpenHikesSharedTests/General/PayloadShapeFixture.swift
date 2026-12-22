@@ -86,6 +86,7 @@ enum PayloadShapeFixture {
             SharedTrailSnapshot.CodableCoordinate(latitude: 47.6961, longitude: 12.8543),
             SharedTrailSnapshot.CodableCoordinate(latitude: 47.6972, longitude: 12.8559),
         ],
+        pauseIndices: [1],
         elevationGainMeters: 88.5,
         averageSpeedMetersPerSecond: 1.35,
         elapsedSeconds: 540.5,

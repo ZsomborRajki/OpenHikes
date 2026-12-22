@@ -69,7 +69,16 @@ extension MapView {
         /// `MapCoordinator+WalkTimeLeft.swift`.
         var walkTimeLeft = WalkTimeLeftMapState()
         var recordingChunkOverlays: [MKPolyline] = []
-        var recordingTailOverlay: MKPolyline?
+        /// The tail's walked runs: one, but for while a pause is inside the
+        /// live matcher's window.
+        var recordingTailOverlays: [MKPolyline] = []
+        /// The stretches the recording was paused across: those between its
+        /// sealed chunks, each added once, and those inside its tail.
+        var recordingPausedOverlays: [MKPolyline] = []
+        var recordingTailPausedOverlays: [MKPolyline] = []
+        /// How many of the trace's chunks are drawn. Not the count of their
+        /// overlays: a fix alone between two pauses is a chunk with no line.
+        private var appliedChunkCount = 0
         private var recordingTraceGeneration = -1
         /// What the drawn overlays currently correspond to. `nil` means nothing
         /// is drawn, which is not the same as "drawn at revision 0".
@@ -461,6 +470,7 @@ extension MapView {
         private static let routeInsetTop: CGFloat = 80
         private static let initialCenterMeters: CLLocationDistance = 2000
         private static let recordingAlpha: CGFloat = 0.9
+        private static let recordingWidth: CGFloat = 4
         /// Internal alongside the threshold above, so the dot's own file can
         /// read them — see `MapCoordinator+Highlight.swift`.
         static let overlapFadedAlpha: CGFloat = 0.25
@@ -749,12 +759,11 @@ private extension MapView.Coordinator {
         on mapView: MKMapView
     ) {
         if recordingTraceGeneration != trace.generation {
-            mapView.removeOverlays(recordingChunkOverlays)
-            if let recordingTailOverlay {
-                mapView.removeOverlay(recordingTailOverlay)
-            }
+            mapView.removeOverlays(recordingChunkOverlays + recordingPausedOverlays)
+            removeRecordingTail(from: mapView)
             recordingChunkOverlays = []
-            recordingTailOverlay = nil
+            recordingPausedOverlays = []
+            appliedChunkCount = 0
             recordingTraceGeneration = trace.generation
             // The overlays are gone, so the token describing what was
             // drawn describes nothing. Invalidate it, or the rebuild
@@ -762,18 +771,25 @@ private extension MapView.Coordinator {
             appliedTailRevision = nil
         }
 
-        // No `count > 1` guard: the loop's index *is* `recordingChunkOverlays.count`,
-        // so skipping a chunk would stall every later one forever. A chunk
-        // is always `RecordingTrace.chunkSize` points by construction —
-        // the trace seals one only when the stable tail has that many.
-        while recordingChunkOverlays.count < trace.committedChunks.count {
-            let coordinates = trace.committedChunks[recordingChunkOverlays.count]
-            let overlay = MKPolyline(
-                coordinates: coordinates,
-                count: coordinates.count
-            )
-            recordingChunkOverlays.append(overlay)
-            mapView.addOverlay(overlay, level: .aboveLabels)
+        // Every overlay is kept before it is added: MapKit may ask for its
+        // renderer while adding it, and that is told by identity.
+        var added: [MKPolyline] = []
+        while appliedChunkCount < trace.committedChunks.count {
+            let chunk = trace.committedChunks[appliedChunkCount]
+            if chunk.count > 1 {
+                let line = MKPolyline(coordinates: chunk, count: chunk.count)
+                recordingChunkOverlays.append(line)
+                added.append(line)
+            }
+            // A chunk a pause sealed is always followed by the point the walk
+            // resumed at, so the leg is there to draw with it.
+            let leg = trace.pausedLeg(afterChunk: appliedChunkCount)
+            if !leg.isEmpty {
+                let pause = MKPolyline(coordinates: leg, count: leg.count)
+                recordingPausedOverlays.append(pause)
+                added.append(pause)
+            }
+            appliedChunkCount += 1
         }
 
         // Guarded on the trace's own change token rather than rebuilt
@@ -782,19 +798,27 @@ private extension MapView.Coordinator {
         // the old — the most expensive thing on the per-fix path.
         if appliedTailRevision != trace.tailRevision {
             appliedTailRevision = trace.tailRevision
-            if let recordingTailOverlay {
-                mapView.removeOverlay(recordingTailOverlay)
-                self.recordingTailOverlay = nil
+            removeRecordingTail(from: mapView)
+            let runs = TrailRuns(pointCount: trace.tail.count, pauseIndices: trace.tailPauseIndices)
+            recordingTailOverlays = runs.walkedRuns.map { run in
+                MKPolyline(coordinates: Array(trace.tail[run]), count: run.count)
             }
-            if trace.tail.count > 1 {
-                let tail = MKPolyline(
-                    coordinates: trace.tail,
-                    count: trace.tail.count
-                )
-                recordingTailOverlay = tail
-                mapView.addOverlay(tail, level: .aboveLabels)
+            recordingTailPausedOverlays = runs.pausedStretches.map { stretch in
+                MKPolyline(coordinates: Array(trace.tail[stretch]), count: stretch.count)
             }
+            added += recordingTailOverlays + recordingTailPausedOverlays
         }
+        for overlay in added {
+            mapView.addOverlay(overlay, level: .aboveLabels)
+        }
+    }
+
+    func removeRecordingTail(from mapView: MKMapView) {
+        for overlay in recordingTailOverlays + recordingTailPausedOverlays {
+            mapView.removeOverlay(overlay)
+        }
+        recordingTailOverlays = []
+        recordingTailPausedOverlays = []
     }
 }
 
@@ -950,7 +974,13 @@ extension MapView.Coordinator {
             if let renderer = trailDraftOverlayRenderer(for: polyline, on: mapView) {
                 return renderer
             }
-            if recordingTailOverlay === polyline
+            if recordingPausedOverlays.contains(where: { $0 === polyline })
+                || recordingTailPausedOverlays.contains(where: { $0 === polyline }) {
+                let renderer = MKPolylineRenderer(polyline: polyline)
+                Self.applyPausedStyle(to: renderer, tint: .systemRed, lineWidth: Self.recordingWidth)
+                return renderer
+            }
+            if recordingTailOverlays.contains(where: { $0 === polyline })
                 || recordingChunkOverlays.contains(where: { $0 === polyline }) {
                 let renderer = BorderedPolylineRenderer(polyline: polyline)
                 outlineByTheMap(renderer, on: mapView)
@@ -959,7 +989,7 @@ extension MapView.Coordinator {
                 #else
                 renderer.strokeColor = UIColor.systemRed.withAlphaComponent(Self.recordingAlpha)
                 #endif
-                renderer.lineWidth = 4
+                renderer.lineWidth = Self.recordingWidth
                 renderer.lineDashPattern = [10, 6]
                 renderer.lineJoin = .round
                 renderer.lineCap = .round

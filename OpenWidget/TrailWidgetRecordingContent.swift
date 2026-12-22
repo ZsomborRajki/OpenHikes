@@ -140,6 +140,7 @@ extension TrailWidgetEntryView {
                 polyline: snapshot.polyline,
                 basemaps: nil,
                 tint: .red,
+                pauseIndices: snapshot.pauseIndices ?? [],
                 liveFix: snapshot.polyline.last,
                 lineWidth: layout.routeLineWidth,
                 ends: .start

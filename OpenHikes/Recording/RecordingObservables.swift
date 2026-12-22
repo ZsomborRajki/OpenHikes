@@ -3,6 +3,7 @@
 //  OpenHikes
 //
 
+import Algorithms
 import CoreLocation
 import DequeModule
 import Foundation
@@ -104,8 +105,19 @@ final class RecordingTrace {
 
     static let chunkSize = 256
 
+    /// The sealed line: each chunk full, or cut short where the recording was
+    /// paused, and one point long where a pause left a fix alone.
+    ///
+    /// What comes after a chunk, the next one or ``tail``, begins on its last
+    /// point, unless ``pausedLeg(afterChunk:)`` has a leg between the two.
     @ObservationIgnored private(set) var committedChunks: [[CLLocationCoordinate2D]] = []
+    /// The chunks a pause sealed.
+    @ObservationIgnored private var pausedSeams: Set<Int> = []
     @ObservationIgnored private(set) var tail: [CLLocationCoordinate2D] = []
+    /// The indices into ``tail`` of the points a pause arrives at, in order:
+    /// the convention ``TrailRuns`` reads. Only live matching leaves any,
+    /// while a pause is inside its window; one that is settled seals a chunk.
+    @ObservationIgnored private(set) var tailPauseIndices: [Int] = []
     @ObservationIgnored private(set) var generation = 0
     /// The change token for the tail, which a consumer draws apart from the
     /// sealed chunks. `revision` says "something moved"; this says the tail
@@ -116,9 +128,10 @@ final class RecordingTrace {
     /// Drained from the front every time a chunk is sealed, so it's a `Deque`
     /// rather than an `Array`: `removeFirst(_:)` on an array shifts every
     /// surviving element down, and this runs on the main actor once per 255
-    /// fixes for the whole life of a recording.
+    /// fixes for the whole life of a recording. Always one walked run: a
+    /// pause seals it.
     @ObservationIgnored private var stableTail: Deque<CLLocationCoordinate2D> = []
-    @ObservationIgnored private var provisionalTail: [CLLocationCoordinate2D] = []
+    @ObservationIgnored private var provisionalTail: [ProvisionalPoint] = []
     /// Bumped whenever `stableTail` or `committedChunks` moves. `rebuildTail()`
     /// uses it to decide whether the stable prefix of `tail` is still valid,
     /// which is what lets the common case avoid copying it.
@@ -131,21 +144,36 @@ final class RecordingTrace {
     @ObservationIgnored private var previousProvisional: [CLLocationCoordinate2D] = []
     private(set) var revision = 0
 
-    /// The whole line drawn so far, as one array, for a reader that wants its
-    /// extent once — *Places Nearby* framing the walk as it opens, see
-    /// ``PlacesNearbyFrame``. Copies every coordinate, so never per fix.
+    private struct ProvisionalPoint {
+        let coordinate: CLLocationCoordinate2D
+        let arrivesAcrossPause: Bool
+    }
+
+    /// The whole line so far, as one array, for a reader that wants its
+    /// extent or its shape once: *Places Nearby* framing the walk as it opens
+    /// (``PlacesNearbyFrame``), and the name offered at Stop, which is handed
+    /// the paused legs beside it. Joined across every pause, so never to be
+    /// drawn, and it copies every coordinate, so never per fix.
     var recordedCoordinates: [CLLocationCoordinate2D] {
         committedChunks.flatMap(\.self) + tail
     }
 
-    func append(
-        _ coordinate: CLLocationCoordinate2D,
-        provisional: Bool = false
-    ) {
+    /// The leg the recording was paused across after chunk `index`, from its
+    /// last point to the first of what comes after it, or nothing
+    /// where the line walks on.
+    func pausedLeg(afterChunk index: Int) -> [CLLocationCoordinate2D] {
+        guard pausedSeams.contains(index),
+              let start = committedChunks[index].last,
+              let end = index + 1 < committedChunks.count ? committedChunks[index + 1].first : tail.first
+        else { return [] }
+        return [start, end]
+    }
+
+    func append(_ point: RecordingPoint, provisional: Bool = false) {
         if provisional {
-            Self.appendDistinct(coordinate, to: &provisionalTail)
+            appendProvisional(point.coordinate, arrivesAcrossPause: point.flags.contains(.resumed))
         } else {
-            appendStable([coordinate])
+            appendStable([point])
             provisionalTail = []
         }
         if rebuildTail() {
@@ -153,42 +181,48 @@ final class RecordingTrace {
         }
     }
 
-    func replace(with coordinates: [CLLocationCoordinate2D]) {
-        replace(stable: coordinates, provisional: [])
+    func replace(with points: [RecordingPoint]) {
+        replace(stable: points, provisional: [])
     }
 
+    /// - Parameters:
+    ///   - stablePoints: the settled line, from the recording's first point.
+    ///   - provisionalPoints: the live matcher's window, which begins on the
+    ///     last settled point.
     func replace(
-        stable stableCoordinates: [CLLocationCoordinate2D],
-        provisional provisionalCoordinates: [CLLocationCoordinate2D]
+        stable stablePoints: [RecordingPoint],
+        provisional provisionalPoints: [RecordingPoint]
     ) {
         generation &+= 1
-        committedChunks = []
+        clearChunks()
         clearTails()
-        guard !stableCoordinates.isEmpty
-            || !provisionalCoordinates.isEmpty else {
+        guard !stablePoints.isEmpty
+            || !provisionalPoints.isEmpty else {
             revision &+= 1
             return
         }
 
-        appendStable(stableCoordinates)
-        for coordinate in provisionalCoordinates {
-            Self.appendDistinct(coordinate, to: &provisionalTail)
-        }
+        appendStable(stablePoints)
+        replaceProvisional(with: provisionalPoints)
         _ = rebuildTail()
         revision &+= 1
     }
 
+    /// Takes a finished match of the live window.
+    ///
+    /// Each half begins on a point the line already has: the window opens on
+    /// the last settled point, and the provisional half on the last one
+    /// `stablePoints` settles. So a pause named on either half's first point
+    /// is one the line is already broken at, and read again it would leave
+    /// that fix, moved a little by the match, standing alone between two.
     @discardableResult func applyLiveMatch(
-        committing stableCoordinates: [CLLocationCoordinate2D],
-        provisional provisionalCoordinates: [CLLocationCoordinate2D],
+        committing stablePoints: [RecordingPoint],
+        provisional provisionalPoints: [RecordingPoint],
         expectedGeneration: Int
     ) -> Bool {
         guard generation == expectedGeneration else { return false }
-        appendStable(stableCoordinates)
-        provisionalTail = []
-        for coordinate in provisionalCoordinates {
-            Self.appendDistinct(coordinate, to: &provisionalTail)
-        }
+        appendStable(stablePoints, continuingFromFirst: true)
+        replaceProvisional(with: provisionalPoints)
         // A match that lands on the geometry already drawn is not news. Saying
         // so anyway would cost an overlay rebuild to draw the same line, and a
         // stationary recorder produces exactly that match repeatedly.
@@ -200,9 +234,14 @@ final class RecordingTrace {
 
     func reset() {
         generation &+= 1
-        committedChunks = []
+        clearChunks()
         clearTails()
         revision &+= 1
+    }
+
+    private func clearChunks() {
+        committedChunks = []
+        pausedSeams = []
     }
 
     /// Empties both halves of the tail and invalidates the cached stable
@@ -213,16 +252,39 @@ final class RecordingTrace {
         stableTail = []
         provisionalTail = []
         tail = []
+        tailPauseIndices = []
         tailStableCount = 0
     }
 
-    private func appendStable(
-        _ coordinates: [CLLocationCoordinate2D]
-    ) {
-        guard !coordinates.isEmpty else { return }
+    private func replaceProvisional(with points: [RecordingPoint]) {
+        provisionalTail = []
+        for (index, point) in points.indexed() {
+            appendProvisional(
+                point.coordinate,
+                arrivesAcrossPause: index > points.startIndex && point.flags.contains(.resumed)
+            )
+        }
+    }
+
+    private func appendProvisional(_ coordinate: CLLocationCoordinate2D, arrivesAcrossPause: Bool) {
+        guard Self.isDistinct(coordinate, from: provisionalTail.last?.coordinate) else { return }
+        provisionalTail.append(ProvisionalPoint(coordinate: coordinate, arrivesAcrossPause: arrivesAcrossPause))
+    }
+
+    /// - Parameter continuingFromFirst: whether the first point is one the
+    ///   line already has, so that a pause named on it is not another.
+    private func appendStable(_ points: [RecordingPoint], continuingFromFirst: Bool = false) {
         var appended = false
-        for coordinate in coordinates {
-            appended = Self.appendDistinct(coordinate, to: &stableTail) || appended
+        for (index, point) in points.indexed() where Self.isDistinct(point.coordinate, from: stableTail.last) {
+            let continues = continuingFromFirst && index == points.startIndex
+            if point.flags.contains(.resumed), !continues, !stableTail.isEmpty {
+                sealFullChunks()
+                pausedSeams.insert(committedChunks.count)
+                committedChunks.append(Array(stableTail))
+                stableTail.removeAll(keepingCapacity: true)
+            }
+            stableTail.append(point.coordinate)
+            appended = true
         }
         // A fix too close to the last one is dropped, which leaves the stable
         // prefix byte-for-byte what it was. Bumping the revision anyway would
@@ -230,6 +292,10 @@ final class RecordingTrace {
         // produce the identical tail.
         guard appended else { return }
         stableRevision &+= 1
+        sealFullChunks()
+    }
+
+    private func sealFullChunks() {
         while stableTail.count >= Self.chunkSize {
             committedChunks.append(
                 Array(stableTail.prefix(Self.chunkSize))
@@ -252,6 +318,8 @@ final class RecordingTrace {
     /// prefix cannot have changed without `stableRevision` saying so.
     private func rebuildTail() -> Bool {
         let changed: Bool
+        let previousPauses = tailPauseIndices
+        tailPauseIndices.removeAll(keepingCapacity: true)
         if tailStableRevision != stableRevision {
             tail = Array(stableTail)
             tailStableCount = tail.count
@@ -263,7 +331,8 @@ final class RecordingTrace {
             previousProvisional.append(contentsOf: tail[tailStableCount...])
             tail.removeLast(tail.count - tailStableCount)
             appendProvisionalToTail()
-            changed = !Self.isSame(previousProvisional, tail[tailStableCount...])
+            changed = previousPauses != tailPauseIndices
+                || !Self.isSame(previousProvisional, tail[tailStableCount...])
         }
         if changed {
             tailRevision &+= 1
@@ -272,8 +341,11 @@ final class RecordingTrace {
     }
 
     private func appendProvisionalToTail() {
-        for coordinate in provisionalTail {
-            Self.appendDistinct(coordinate, to: &tail)
+        for point in provisionalTail where Self.isDistinct(point.coordinate, from: tail.last) {
+            if point.arrivesAcrossPause, !tail.isEmpty {
+                tailPauseIndices.append(tail.count)
+            }
+            tail.append(point.coordinate)
         }
     }
 
@@ -290,43 +362,51 @@ final class RecordingTrace {
         return true
     }
 
-    /// Appends `coordinate` unless it is close enough to the previous one to be
-    /// noise, and reports whether it was in fact appended.
-    @discardableResult private static func appendDistinct<C>(
+    /// Whether `coordinate` is far enough from the point before it to be more
+    /// than noise.
+    private static func isDistinct(
         _ coordinate: CLLocationCoordinate2D,
-        to coordinates: inout C
-    ) -> Bool where C: RangeReplaceableCollection & BidirectionalCollection,
-        C.Element == CLLocationCoordinate2D {
+        from previous: CLLocationCoordinate2D?
+    ) -> Bool {
         let minimumDistinctDistanceMeters = 0.05
-        if let previous = coordinates.last,
-           RouteGeometry.distanceMeters(
-               from: previous,
-               to: coordinate
-           ) <= minimumDistinctDistanceMeters {
-            return false
-        }
-        coordinates.append(coordinate)
-        return true
+        guard let previous else { return true }
+        return RouteGeometry.distanceMeters(from: previous, to: coordinate) > minimumDistinctDistanceMeters
     }
 
+    /// The line a widget draws: at most `maxPoints` of the points kept, and
+    /// the indices among them a pause arrives at, both ends of each kept as
+    /// ``SharedTrailSnapshot/line(of:cutAt:maxPoints:pauseEndBudget:coordinate:)``
+    /// keeps a saved route's.
     func widgetPolyline(
         maxPoints: Int = 180
-    ) -> [SharedTrailSnapshot.CodableCoordinate] {
-        // Each chunk begins on the last point of the one before it, and the
-        // tail on the last chunk's.
-        let line = (committedChunks + [tail]).reduce(into: [CLLocationCoordinate2D]()) { line, run in
-            line += run.dropFirst(line.isEmpty ? 0 : 1)
+    ) -> (polyline: [SharedTrailSnapshot.CodableCoordinate], pauseIndices: [Int]) {
+        var line: [CLLocationCoordinate2D] = []
+        var pauseIndices: [Int] = []
+        for (index, chunk) in committedChunks.indexed() {
+            line += chunk
+            if pausedSeams.contains(index) {
+                pauseIndices.append(line.count)
+            } else {
+                // What comes next begins on this chunk's last point.
+                line.removeLast()
+            }
         }
-        let outputCount = min(maxPoints, line.count)
-        guard outputCount > 0 else { return [] }
+        pauseIndices += tailPauseIndices.map { line.count + $0 }
+        line += tail
 
-        let stride = outputCount > 1 ? Double(line.count - 1) / Double(outputCount - 1) : 0
-        return (0..<outputCount).map { index in
-            let coordinate = line[Int((Double(index) * stride).rounded())]
-            return SharedTrailSnapshot.CodableCoordinate(
-                latitude: coordinate.latitude,
-                longitude: coordinate.longitude
-            )
+        // The sampling keeps a line's two ends whatever it is asked for.
+        guard maxPoints > 1 else {
+            return (line.prefix(max(0, maxPoints)).map(Self.codable), [])
         }
+        return SharedTrailSnapshot.line(
+            of: line,
+            cutAt: TrailRuns(pointCount: line.count, pauseIndices: pauseIndices),
+            maxPoints: maxPoints,
+            coordinate: Self.codable
+        )
+    }
+
+    private static func codable(_ coordinate: CLLocationCoordinate2D) -> SharedTrailSnapshot.CodableCoordinate {
+        SharedTrailSnapshot.CodableCoordinate(latitude: coordinate.latitude, longitude: coordinate.longitude)
     }
 }

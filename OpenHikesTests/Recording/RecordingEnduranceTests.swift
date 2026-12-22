@@ -67,7 +67,7 @@ extension HikeRecorderTests {
         )
         let liveDistance = hikeRecorder.stats.distanceMeters
         let liveElevationGain = hikeRecorder.stats.elevationGainMeters
-        let widgetPolyline = hikeRecorder.trace.widgetPolyline()
+        let widgetPolyline = hikeRecorder.trace.widgetPolyline().polyline
 
         let hike = try await hikeRecorder.stop()
 

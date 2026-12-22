@@ -28,9 +28,9 @@ import AppKit
 
 public struct TrailMapView: View {
     private let polyline: [SharedTrailSnapshot.CodableCoordinate]
-    /// ``SharedTrailSnapshot/pauseIndices``, into `polyline`: the legs drawn
-    /// as a pause rather than as trail. Empty for a line with no pauses, and
-    /// for the recording widget's trace, which carries none.
+    /// ``SharedTrailSnapshot/pauseIndices``, or a recording's own, into
+    /// `polyline`: the legs drawn as a pause rather than as trail. Empty for
+    /// a line with no pauses.
     private let pauseIndices: [Int]
     private let liveFix: SharedTrailSnapshot.CodableCoordinate?
     private let basemaps: TrailBasemapSet?

@@ -304,7 +304,7 @@ extension HikeRecorder {
         if liveMatchingEnabled {
             liveMatchWindow.append(accepted)
         }
-        trace.append(accepted.coordinate, provisional: liveMatchingEnabled)
+        trace.append(accepted, provisional: liveMatchingEnabled)
         stats.update(from: accumulator)
         // The metres this fix bought, credited to whatever the live matcher
         // last called the ground underfoot. Deliberately the *last* answer

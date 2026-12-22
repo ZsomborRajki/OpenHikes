@@ -57,9 +57,10 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
     private(set) var segments = RecordingSegmentLedger()
     /// The legs the walk's pauses have opened so far, each from the last
     /// point before a pause to the first after it, for the shape the live
-    /// line is read as at Stop — see ``RouteShape/PausedLeg``. The line on
-    /// the map is joined across them, and a pause can carry a hiker a long
-    /// way. One entry per pause, so a few dozen at the most.
+    /// line is read as at Stop — see ``RouteShape/PausedLeg``. The line it is
+    /// read off, ``RecordingTrace/recordedCoordinates``, is joined across
+    /// them, and a pause can carry a hiker a long way. One entry per pause,
+    /// so a few dozen at the most.
     private(set) var pausedLegs: [RouteShape.PausedLeg] = []
     /// Whether the walk so far has a leg the save would keep — see
     /// ``hasWalkedLeg``.

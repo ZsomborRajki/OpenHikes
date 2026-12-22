@@ -35,6 +35,15 @@ public struct SharedRecordingSnapshot: SharedPayload, Equatable {
     /// ``recordedSeconds``, which has the dates to fall back on.
     public var elapsedSeconds: TimeInterval?
     public var polyline: [SharedTrailSnapshot.CodableCoordinate]
+    /// The indices into ``polyline`` of the points a pause arrives at, in
+    /// order: the convention ``SharedTrailSnapshot/pauseIndices`` keeps, and
+    /// drawn as that line's are. `nil` for a recording not paused yet, and
+    /// from a writer that sent none.
+    ///
+    /// Optional, and not empty, so that a payload a build wrote before the
+    /// field existed still decodes: the widget reads what the last launch
+    /// left in the App Group until the app writes again.
+    public var pauseIndices: [Int]? // swiftlint:disable:this discouraged_optional_collection
     public var isCapturingFixes: Bool
     public var updatedAt: Date
 
@@ -44,6 +53,7 @@ public struct SharedRecordingSnapshot: SharedPayload, Equatable {
         distanceMeters: Double,
         pointCount: Int,
         polyline: [SharedTrailSnapshot.CodableCoordinate],
+        pauseIndices: [Int]? = nil, // swiftlint:disable:this discouraged_optional_collection
         elevationGainMeters: Double? = nil,
         averageSpeedMetersPerSecond: Double? = nil,
         elapsedSeconds: TimeInterval? = nil,
@@ -58,6 +68,7 @@ public struct SharedRecordingSnapshot: SharedPayload, Equatable {
         self.averageSpeedMetersPerSecond = averageSpeedMetersPerSecond
         self.elapsedSeconds = elapsedSeconds
         self.polyline = polyline
+        self.pauseIndices = pauseIndices
         self.isCapturingFixes = isCapturingFixes
         self.updatedAt = updatedAt
         schemaVersion = Self.currentSchemaVersion

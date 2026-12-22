@@ -120,14 +120,26 @@ extension MapView.Coordinator {
     /// Left a plain `MKPolylineRenderer` for the reason the inferred one is:
     /// a direction along this stretch is precisely what isn't known.
     func applyPausedStyle(to renderer: MKPolylineRenderer) {
-        applyInferredStyle(to: renderer)
         #if os(macOS)
-        renderer.strokeColor = NSColor(routeTint)
-            .withAlphaComponent(Self.pausedRouteAlpha)
+        let tint = NSColor(routeTint)
         #else
-        renderer.strokeColor = UIColor(routeTint)
-            .withAlphaComponent(Self.pausedRouteAlpha)
+        let tint = UIColor(routeTint)
         #endif
+        Self.applyPausedStyle(to: renderer, tint: tint, lineWidth: CGFloat(routeWidth))
+    }
+
+    #if os(macOS)
+    typealias LineColor = NSColor
+    #else
+    typealias LineColor = UIColor
+    #endif
+
+    /// ``applyPausedStyle(to:)`` for a line of any tint and width: the
+    /// recording's, whose pauses look as they will once the hike is saved.
+    static func applyPausedStyle(to renderer: MKPolylineRenderer, tint: LineColor, lineWidth: CGFloat) {
+        renderer.strokeColor = tint.withAlphaComponent(Self.pausedRouteAlpha)
+        renderer.lineWidth = lineWidth * Self.inferredRouteWidthFactor
+        renderer.lineJoin = .round
         // swiftlint:disable:next legacy_objc_type
         renderer.lineDashPattern = Self.pausedRouteDashPattern.map { NSNumber(value: $0) }
         renderer.lineCap = .round
