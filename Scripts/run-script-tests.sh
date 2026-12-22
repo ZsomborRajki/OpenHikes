@@ -960,13 +960,15 @@ fi
 
 run_script "run-ui-tests --xctestrun reaches both passes of a parallel --all" \
     "$ui_tests" --device "iPhone 17 Pro" --all --xctestrun "$built_products" --dry-run
-if expect_status 0 \
-    && expect_contains "$output" "-parallel-testing-enabled YES" "the printed invocation" \
-    && expect_absent "$output" "-parallel-testing-enabled NO" "the printed invocation"; then
-    if [[ "$(grep -c -- "test-without-building -xctestrun $built_products" <<< "$output")" == 2 ]]; then
+if expect_status 0; then
+    fanned_pass="$(grep -- "-parallel-testing-enabled YES" <<< "$output" || true)"
+    pinned_pass="$(tail -n 1 <<< "$output")"
+    if expect_contains "$fanned_pass" "test-without-building -xctestrun $built_products" "the first pass" \
+        && expect_absent "$fanned_pass" "-parallel-testing-enabled NO" "the first pass" \
+        && expect_contains "$pinned_pass" "test-without-building -xctestrun $built_products" "the pinned pass" \
+        && expect_contains "$pinned_pass" "-only-testing:$ui_bundle/$pinned_test" "the pinned pass" \
+        && expect_contains "$pinned_pass" "-parallel-testing-enabled NO" "the pinned pass"; then
         pass
-    else
-        fail "only one of the two passes was given the products" "$output"
     fi
 fi
 
@@ -1626,6 +1628,7 @@ LICENSE.swift
 README.md.orig
 a-path/nobody.thought-about
 .github/workflows/ci.yml
+.github/workflows/a-new-one.yml
 .github/actions/verify-xcode/action.yml
 .swiftlint.yml
 OpenHikes.xctestplan
@@ -1661,8 +1664,12 @@ OpenHikesWatchWidgets/A.swift|quality debug-build unit-tests release-build archi
 Scripts/check-coverage-floor.sh|quality debug-build unit-tests
 Scripts/run-ui-tests.sh|quality debug-build accessibility-ui-tests
 Scripts/sync-string-catalogs.sh|quality debug-build
+Scripts/check-string-extraction.sh|quality debug-build
+Scripts/string-extraction-exclusions.json|quality debug-build
 Scripts/check-archive.sh|quality archive
 Scripts/sanitized-sources.sh|quality thread-sanitizer
+.github/workflows/testflight.yml|quality archive
+.github/workflows/codeql.yml|quality
 Scripts/run-script-tests.sh|quality
 Scripts/lib/offline-countries/Tool.swift|quality
 PATHS
@@ -1697,8 +1704,9 @@ fi
 
 # The filter against the workflow and the tests it speaks for, so that neither
 # can move away from it: every job has an answer, every script a job runs
-# starts that job, and so does every file under Scripts that a hosted test
-# reads. Each line is `<job>|<path>`.
+# starts that job, with whatever that script runs, sources or reads in turn,
+# and so does every file under Scripts that a hosted test reads. Each line is
+# `<job>|<path>`.
 workflow="$repository_root/.github/workflows/ci.yml"
 wanted="$(
     awk '
@@ -1707,7 +1715,7 @@ wanted="$(
         job == "" || job == "changes" || /^ *#/ { next }
         {
             line = $0
-            while (match(line, /Scripts\/[A-Za-z0-9_\/.-]+/)) {
+            while (match(line, /(Scripts|\.github)\/[A-Za-z0-9_\/.-]+/)) {
                 print job "|" substr(line, RSTART, RLENGTH)
                 line = substr(line, RSTART + RLENGTH)
             }
@@ -1716,12 +1724,31 @@ wanted="$(
     grep -rhoE '"Scripts/[^"]+\.[a-z]+"' "$repository_root/OpenHikesTests" "$repository_root/OpenWidgetTests" \
         | tr -d '"' | sed 's/^/unit-tests|/'
 )"
-current="ci-changed-code starts a job for every script it runs and every file its tests read"
+# What a script calls is read as the names of other files under Scripts in it,
+# outside its comments, which can only find a call too many. `quality` starts
+# for them all, and its own script is this one, which names every other.
+script_files="$(cd "$repository_root" && find Scripts -type f ! -name '.*' | sort)"
+wanted="$(grep -v '^quality|' <<< "$wanted" | sort -u)"
+unread="$wanted"
+while [[ -n "$unread" ]]; do
+    called=""
+    while IFS='|' read -r job path; do
+        [[ "$path" =~ ^Scripts/.*\.(sh|swift)$ ]] || continue
+        text="$(grep -vE '^[[:space:]]*(#|//)' "$repository_root/$path" || true)"
+        while IFS= read -r file; do
+            [[ "$file" == "$path" || "$text" != *"${file##*/}"* ]] || called+="$job|$file"$'\n'
+        done <<< "$script_files"
+    done <<< "$unread"
+    unread="$(sort -u <<< "$called" | sed '/^$/d' | grep -vxF -- "$wanted" || true)"
+    [[ -z "$unread" ]] || wanted+=$'\n'"$unread"
+done
+current="ci-changed-code starts a job for every script it runs, whatever that calls, and every file its tests read"
 unanswered=""
 while IFS='|' read -r job path; do
     answers="$(printf '%s\n' "$path" | "$changed_code" 2> /dev/null)"
     grep -qxF -- "$job=true" <<< "$answers" || unanswered+="$job is not started by $path"$'\n'
 done < <(sort -u <<< "$wanted")
+[[ "$verbose" == false ]] || printf '%s\n' "$wanted"
 if [[ "$(sort -u <<< "$wanted" | wc -l)" -lt 10 ]]; then
     fail "found hardly any script in the workflow" "$wanted"
 elif [[ -n "$unanswered" ]]; then
@@ -1758,14 +1785,41 @@ sources_tests="$work/sanitized/SomeTests"
 sources_config="$work/sanitized/out/sanitized.xcconfig"
 mkdir -p "$sources_tests/Deep"
 cat > "$sources_tests/KeptTests.swift" <<'FIXTURE'
-@Suite("the class of a kept suite")
+@Suite("A kept suite")
 struct KeptTests {
-    @Test func one() {}
+    @Test func one() { _ = Stub() }
 }
+
+private struct Stub {}
 FIXTURE
 cat > "$sources_tests/KeptTests+More.swift" <<'FIXTURE'
 extension KeptTests {
+    // Nothing like NamedTests.
+    @Test func two() { _ = "\(SharedStub())" }
+}
+FIXTURE
+# Suites nobody named that stay whole: one for the stub a kept suite uses, and
+# one for the type nested in it that the stub uses.
+cat > "$sources_tests/StubbedTests.swift" <<'FIXTURE'
+final class SharedStub { let rig = RigTests.Sandbox() }
+
+@Suite struct StubbedTests {
+    @Test func one() {}
+}
+FIXTURE
+cat > "$sources_tests/StubbedTests+More.swift" <<'FIXTURE'
+extension StubbedTests {
     @Test func two() {}
+}
+FIXTURE
+cat > "$sources_tests/RigTests.swift" <<'FIXTURE'
+@Suite struct RigTests {
+    @Test func one() {}
+}
+FIXTURE
+cat > "$sources_tests/RigTests+Sandbox.swift" <<'FIXTURE'
+extension RigTests {
+    struct Sandbox {}
 }
 FIXTURE
 cat > "$sources_tests/Deep/OtherTests.swift" <<'FIXTURE'
@@ -1792,6 +1846,13 @@ struct PlainTests {
     @Test func one() {}
 }
 FIXTURE
+# Its name on the kept list is only talk.
+cat > "$sources_tests/NamedTests.swift" <<'FIXTURE'
+@Suite("unlike struct KeptTests")
+struct NamedTests {
+    @Test func one() {}
+}
+FIXTURE
 echo 'enum Umbrella {}' > "$sources_tests/Umbrella.swift"
 cat > "$sources_tests/NestedTests.swift" <<'FIXTURE'
 extension Umbrella {
@@ -1811,27 +1872,18 @@ cat > "$sources_tests/Helper.swift" <<'FIXTURE'
 struct Helper {}
 extension String { var shouted: String { uppercased() } }
 FIXTURE
-cat > "$sources_tests/BothTests.swift" <<'FIXTURE'
-extension OtherTests {
-    @Test func three() {}
-}
-
-extension KeptTests {
-    @Test func three() {}
-}
-FIXTURE
 
 left_out() {
     sed -n 's/^SANITIZED_LEAVES_OUT_SomeTests = *//p' "$sources_config" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' '
 }
 
-run_script "sanitized-sources leaves out the files of the suites not named, and nothing else" \
+run_script "sanitized-sources leaves out the files of the suites not named, but for what a kept one uses" \
     "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests Umbrella
 if expect_status 0 \
     && expect_contains "$(cat "$sources_config")" \
         'EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(SANITIZED_LEAVES_OUT_$(TARGET_NAME))' "the settings" \
-    && expect_contains "$output" "Compiling 7 of the 10 files" "the summary"; then
-    if [[ "$(left_out)" == "*/SomeTests/Deep/OtherTests+Helpers.swift */SomeTests/Deep/OtherTests.swift */SomeTests/PlainTests.swift " ]]; then
+    && expect_contains "$output" "Compiling 10 of the 14 files" "the summary"; then
+    if [[ "$(left_out)" == "*/SomeTests/Deep/OtherTests+Helpers.swift */SomeTests/Deep/OtherTests.swift */SomeTests/NamedTests.swift */SomeTests/PlainTests.swift " ]]; then
         pass
     else
         fail "left out something else" "$(left_out)"
@@ -1839,7 +1891,7 @@ if expect_status 0 \
 fi
 
 run_script "sanitized-sources leaves an enclosing type's nested suites out whole" \
-    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests OtherTests PlainTests
+    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests OtherTests PlainTests NamedTests
 if expect_status 0; then
     if [[ "$(left_out)" == "*/SomeTests/NestedTests+More.swift */SomeTests/NestedTests.swift */SomeTests/Umbrella.swift " ]]; then
         pass

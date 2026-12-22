@@ -137,9 +137,10 @@ tests` (with strict suite preconditions and the coverage floor),
   them and only test. A setting their tests need goes on that build.
 - **`Thread sanitizer` compiles only the suites it runs**
   (`Scripts/sanitized-sources.sh`), from the one list, `SANITIZED_SUITES` in
-  `ci.yml`, through a scheme of its own, `OpenHikesSanitized`. A helper written
-  in the file of a suite off that list is missing from its build, and a suite
-  on the list that uses it fails to compile: give the helper its own file.
+  `ci.yml`, through a scheme of its own, `OpenHikesSanitized`. A file of
+  another suite is compiled too when one of theirs names a type in it. What the
+  script cannot see is a member added to one of the app's types: where that
+  build fails on one, give it a file of its own.
 - **The toolchain is pinned.** CI uses the `xcode-27` image with Xcode 27.2
   pinned by `DEVELOPER_DIR` at the top of `ci.yml`, and its Swift is 6.4. A
   local Xcode 27.x matches only while `xcrun swift --version` says 6.4 too.
