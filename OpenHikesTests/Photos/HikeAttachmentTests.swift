@@ -11,7 +11,7 @@
 //  `modelContext` becomes nil instead. So a guard that asked only `isDeleted`
 //  would wave through every write to a hike the user had already deleted and
 //  saved — which is the whole window
-//  ``HikePhotoImport/add(_:to:coordinate:savesToPhotoLibrary:)`` exists to
+//  ``HikePhotoImport/add(_:to:coordinate:mirroredBy:)`` exists to
 //  close, since an import runs for seconds while the hikes list is one swipe
 //  away.
 //

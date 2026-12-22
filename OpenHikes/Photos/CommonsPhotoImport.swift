@@ -41,7 +41,6 @@ enum CommonsPhotoImport {
         to hike: Hike,
         pinStillHolds: @MainActor () async -> Bool = { true },
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Bool {
         // Asked before the read and again after it: the hike can be deleted
@@ -53,15 +52,12 @@ enum CommonsPhotoImport {
             data,
             to: hike,
             coordinate: photo.pin.coordinate,
-            // Never the hiker's setting: it is somebody else's picture.
-            savesToPhotoLibrary: false,
             capturedAt: photo.pin.capturedAt,
             matchEvidence: .place,
             importedAuthorName: photo.credit.author,
             license: photo.credit.license,
             pinStillHolds: pinStillHolds,
             store: store,
-            libraryWriter: libraryWriter,
             save: save
         )
         return stored != nil

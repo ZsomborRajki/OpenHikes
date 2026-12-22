@@ -104,7 +104,6 @@ struct HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         )
@@ -132,7 +131,6 @@ struct HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: coordinate,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         )
@@ -151,7 +149,6 @@ struct HikePhotoImportTests {
             Data("not a picture".utf8),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             store: sandbox.store
         )
 
@@ -178,7 +175,6 @@ struct HikePhotoImportTests {
                 data,
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         }
@@ -219,7 +215,6 @@ struct HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 assetLocalIdentifier: "asset-1",
                 store: sandbox.store
             )
@@ -228,7 +223,6 @@ struct HikePhotoImportTests {
             Self.sampleImageData(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             assetLocalIdentifier: "asset-1",
             store: sandbox.store
         )
@@ -255,7 +249,6 @@ struct HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         }
@@ -280,7 +273,7 @@ struct HikePhotoImportTests {
                 captured: frame,
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
+                mirroredBy: nil,
                 capturedAt: Self.shutter.addingTimeInterval(Self.reviewInterval),
                 store: sandbox.store
             )
@@ -304,7 +297,7 @@ struct HikePhotoImportTests {
                 captured: frame,
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
+                mirroredBy: nil,
                 capturedAt: accepted,
                 store: sandbox.store
             )

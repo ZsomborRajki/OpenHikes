@@ -215,7 +215,6 @@ struct HikePlaceStagedPhotoTests {
                 data,
                 to: hike,
                 coordinate: Self.elsewhereOnTheTrail,
-                savesToPhotoLibrary: false,
                 capturedAt: cameInAt,
                 assetLocalIdentifier: "asset-7",
                 store: Self.store(),

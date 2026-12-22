@@ -46,7 +46,7 @@ extension OpenHikesView {
                 captured: frame,
                 to: subject.hike,
                 coordinate: subject.coordinate,
-                savesToPhotoLibrary: savePhotosToLibrary,
+                mirroredBy: savePhotosToLibrary ? PhotoLibraryWriter() : nil,
                 placeID: subject.placeID
             )
             // A photo that cannot be encoded or written is gone the moment the

@@ -110,8 +110,7 @@ struct CommunityImportCommonsTests {
         let outcome = await CommunityImport.importHike(
             detail,
             into: try Fixture.modelContext(),
-            store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter()
+            store: sandbox.store
         )
         guard case let .imported(hike, photos) = outcome else { throw NotImported() }
         return (hike, photos)
@@ -198,8 +197,7 @@ struct CommunityImportCommonsTests {
             of: detail,
             onto: hike,
             after: first,
-            store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter()
+            store: sandbox.store
         )
 
         #expect(retried.isComplete)
@@ -313,8 +311,7 @@ struct CommunityImportCommonsTests {
             of: detail,
             onto: hike,
             after: first,
-            store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter()
+            store: sandbox.store
         )
 
         #expect(second.isComplete)

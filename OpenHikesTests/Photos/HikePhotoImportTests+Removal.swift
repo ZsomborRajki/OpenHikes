@@ -31,7 +31,6 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         )
@@ -60,7 +59,6 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         )
@@ -96,7 +94,6 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         )
@@ -129,7 +126,6 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: sandbox.store
             )
         )

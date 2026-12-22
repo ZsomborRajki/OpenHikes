@@ -52,18 +52,15 @@ final class TrailDraftPhotoCopy {
     @ObservationIgnored private var tail: Task<Void, Never>?
     private var isRetrying = false
     @ObservationIgnored private let store: HikePhotoStore
-    @ObservationIgnored private let libraryWriter: any PhotoLibraryWriting
     @ObservationIgnored private let save: (ModelContext) throws -> Void
 
     /// - Parameters: The hand-off's own seams, so a suite can make the store
     ///   or the save refuse without Wikimedia or a full disk.
     init(
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: @escaping (ModelContext) throws -> Void = { try $0.save() }
     ) {
         self.store = store
-        self.libraryWriter = libraryWriter
         self.save = save
     }
 
@@ -127,7 +124,6 @@ final class TrailDraftPhotoCopy {
         guard let left = await handOff.attach(
             to: hike,
             store: store,
-            libraryWriter: libraryWriter,
             save: save
         ) else { return nil }
         return Missed(hike: hike, hikeTitle: hike.title, photos: left)

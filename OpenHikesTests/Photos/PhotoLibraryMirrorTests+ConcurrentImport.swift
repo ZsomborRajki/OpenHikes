@@ -29,7 +29,6 @@ extension PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 assetLocalIdentifier: asset,
                 placeID: filedUnderPlace ? place.id : nil,
                 store: sandbox.store
@@ -44,10 +43,9 @@ extension PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: true,
+                mirroredBy: writer,
                 capturedAt: Self.capturedAt,
-                store: sandbox.store,
-                libraryWriter: writer
+                store: sandbox.store
             )
         )
         let duplicate = try #require(imported)
@@ -77,7 +75,6 @@ extension PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 assetLocalIdentifier: asset,
                 store: sandbox.store
             )
@@ -88,9 +85,8 @@ extension PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: true,
+                mirroredBy: writer,
                 store: sandbox.store,
-                libraryWriter: writer,
                 save: { modelContext in
                     commits += 1
                     if commits == 2 {

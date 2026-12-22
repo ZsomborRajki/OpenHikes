@@ -39,7 +39,6 @@ extension HikeRecorderTests {
             Photos.sampleImageData(),
             to: orphan,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             store: store
         )
         try context.save()

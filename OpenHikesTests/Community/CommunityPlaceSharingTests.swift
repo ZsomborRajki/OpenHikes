@@ -247,8 +247,7 @@ struct CommunityPlaceSharingTests {
         let outcome = await CommunityImport.importHike(
             detail,
             into: context,
-            store: store,
-            libraryWriter: StubPhotoLibraryWriter()
+            store: store
         )
 
         let hike = try #require(outcome.hike)
@@ -275,7 +274,6 @@ struct CommunityPlaceSharingTests {
             Self.sampleJPEG(),
             to: hike,
             coordinate: Self.hut.clCoordinate,
-            savesToPhotoLibrary: false,
             placeID: Self.hut.id,
             store: store,
             save: { _ in /* in memory */ }

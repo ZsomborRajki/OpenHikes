@@ -145,7 +145,6 @@ struct CommunityImportPhotoRetryTests {
             detail,
             into: context,
             store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter(),
             save: save
         )
         guard case let .imported(hike, photos) = outcome else {
@@ -165,8 +164,7 @@ struct CommunityImportPhotoRetryTests {
             of: detail,
             onto: hike,
             after: previous,
-            store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter()
+            store: sandbox.store
         )
     }
 

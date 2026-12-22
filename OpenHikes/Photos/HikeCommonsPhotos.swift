@@ -154,7 +154,6 @@ final class HikeCommonsPhotos {
     /// Where the downloads go, a directory per question under it.
     @ObservationIgnored private let root: URL
     @ObservationIgnored private let store: HikePhotoStore
-    @ObservationIgnored private let libraryWriter: any PhotoLibraryWriting
     @ObservationIgnored private let save: @MainActor (ModelContext) throws -> Void
 
     /// Whether this launch has swept what an earlier one left under the
@@ -167,13 +166,11 @@ final class HikeCommonsPhotos {
         source: @escaping @MainActor () -> (any CommonsPhotoSourcing)? = OpenHikesModel.makeHikeCommonsPhotoSource,
         root: URL? = nil,
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }
     ) {
         makeSource = source
         self.root = root ?? Self.defaultRoot
         self.store = store
-        self.libraryWriter = libraryWriter
         self.save = save
     }
 
@@ -233,7 +230,6 @@ final class HikeCommonsPhotos {
             line: line,
             isOn: isOn,
             store: store,
-            libraryWriter: libraryWriter,
             save: save
         )
         let question = Task { [weak self] in
@@ -309,7 +305,6 @@ private extension HikeCommonsPhotos {
         private let line: Line
         private let isOn: @MainActor () -> Bool
         private let store: HikePhotoStore
-        private let libraryWriter: any PhotoLibraryWriting
         private let save: @MainActor (ModelContext) throws -> Void
         /// The Commons pages dealt with so far, so a photograph is copied
         /// once at most — and one the hiker deleted after it landed is not
@@ -321,14 +316,12 @@ private extension HikeCommonsPhotos {
             line: Line,
             isOn: @escaping @MainActor () -> Bool,
             store: HikePhotoStore,
-            libraryWriter: any PhotoLibraryWriting,
             save: @escaping @MainActor (ModelContext) throws -> Void
         ) {
             self.hike = hike
             self.line = line
             self.isOn = isOn
             self.store = store
-            self.libraryWriter = libraryWriter
             self.save = save
         }
 
@@ -374,7 +367,6 @@ private extension HikeCommonsPhotos {
                 // edit can land while the file is written.
                 pinStillHolds: { self.isCurrent },
                 store: store,
-                libraryWriter: libraryWriter,
                 save: { try self.save($0) }
             )
             if copied { markAsked() }
