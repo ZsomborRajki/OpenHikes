@@ -60,8 +60,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// One hike's line as the map holds it: the polylines MapKit draws, and the
-/// points a tap is measured against.
+/// One hike's line as the map holds it: the library's, and the polylines
+/// MapKit draws and a tap is measured against.
 struct LibraryLineDrawing {
     let line: LibraryLine
     let rendered: LibraryLinesRenderer.Line
@@ -196,29 +196,16 @@ extension MapView.Coordinator {
     /// Asked by ``routeTapTarget(at:in:)``, which owns the recognizer and the
     /// order — see `MapCoordinator+RouteTap.swift`.
     ///
-    /// Each run's bounding rectangle first, for the reason
-    /// ``isTapOnDrawnRoute(at:in:)`` asks the route's: most of a library is
-    /// nowhere near a thumb, and a run that is costs its own points and no
-    /// more — at most ``LibraryLineOutline/maximumPoints`` a hike. Nearest
-    /// wins, so a thumb between two trails opens the one under it.
+    /// Each run is a line of its own, so the gap a pause leaves opens nothing.
+    /// Nearest wins, so a thumb between two trails opens the one under it.
     ///
     /// Nothing while a recording is under way — see the file header.
     func libraryHikeID(forTapAt point: CGPoint, in mapView: MKMapView) -> UUID? {
         guard !libraryMap.drawings.isEmpty, libraryMap.recording?.isRecording != true else { return nil }
-        let tolerance = Self.lineTapTolerancePoints
-        var hikes: [UUID] = []
-        var projected: [[CGPoint]] = []
-        for drawing in libraryMap.drawings {
-            for (polyline, run) in zip(drawing.rendered.polylines, drawing.line.runs) {
-                let bounds = mapView
-                    .convert(MKCoordinateRegion(polyline.boundingMapRect), toRectTo: mapView)
-                    .insetBy(dx: -tolerance, dy: -tolerance)
-                guard bounds.contains(point) else { continue }
-                hikes.append(drawing.line.hikeID)
-                projected.append(run.map { mapView.convert($0, toPointTo: mapView) })
-            }
+        let runs = libraryMap.drawings.flatMap { drawing in
+            drawing.rendered.polylines.map { (hikeID: drawing.line.hikeID, polyline: $0) }
         }
-        return RouteHitTest.nearest(to: point, among: projected, tolerance: tolerance).map { hikes[$0] }
+        return nearestLine(to: point, among: runs.map(\.polyline), in: mapView).map { runs[$0].hikeID }
     }
 }
 #endif

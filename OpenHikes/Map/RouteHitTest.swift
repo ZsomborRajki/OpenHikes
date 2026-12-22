@@ -29,7 +29,7 @@
 //  a tilted camera, which is two fingertips — and a hit-test that quietly
 //  stops working when the map is tilted is worse than one that costs the 2.2
 //  ms the projection was measured at. See
-//  ``MapView/Coordinator/routeTapTarget(at:in:)`` for the guard that keeps an
+//  ``MapView/Coordinator/nearestLine(to:among:in:)`` for the guard that keeps an
 //  ordinary miss from paying it.
 //
 //  ## Over terrain

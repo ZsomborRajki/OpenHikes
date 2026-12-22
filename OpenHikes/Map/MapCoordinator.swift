@@ -37,14 +37,6 @@ extension MapView {
         /// is fitted to, and a new line for the same hike is not.
         var routeRevision: Int?
         var routeOverlay: MKPolyline?
-        /// The drawn route's points, kept beside the polyline MapKit owns
-        /// because the two are asked different questions — the same split, for
-        /// the same reason, as ``CommunityRouteDrawing``: MapKit draws the
-        /// first, and a tap projects the second through the map to find out
-        /// what a thumb landed on. Reading them back out of an `MKPolyline`
-        /// means a `getCoordinates` call into a buffer on every tap, for
-        /// points this already had.
-        var routeCoordinates: [CLLocationCoordinate2D] = []
         /// The stretches of the drawn route that were inferred rather than
         /// measured. Separate overlays because MapKit styles a polyline as a
         /// whole, and this is the one part of the line that has to be drawn

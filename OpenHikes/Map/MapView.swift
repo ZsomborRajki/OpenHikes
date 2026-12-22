@@ -639,7 +639,7 @@ struct MapView: MapViewRepresentable, Equatable {
     ///
     /// The same route means the same line, not only the same hike: *Edit
     /// Route*, filled heights and mirroring all replace a hike's line under
-    /// its id, and the polyline, the points a tap is tested against, the
+    /// its id, and the polyline, which a tap is tested against too, the
     /// cut at its pauses and its coloured stretches must all follow (#1228).
     /// Only a new hike is fitted to. A new line for the hike already on
     /// screen is redrawn where the hiker is looking, because it can arrive
@@ -661,9 +661,6 @@ struct MapView: MapViewRepresentable, Equatable {
         if let existing = coordinator.routeOverlay {
             mapView.removeOverlay(existing)
             coordinator.routeOverlay = nil
-            // With the line, because a tap hit-tests these points and a route
-            // that is no longer drawn must not still be tappable.
-            coordinator.routeCoordinates = []
             coordinator.cutRoute(nil)
         }
         if !coordinator.inferredRouteOverlays.isEmpty {
@@ -688,9 +685,6 @@ struct MapView: MapViewRepresentable, Equatable {
         // takes the new polyline's style from those.
         let polyline = MKPolyline(coordinates: route.coordinates, count: route.coordinates.count)
         coordinator.routeOverlay = polyline
-        // Kept alongside so a tap can be answered without reading them back
-        // out of MapKit — see ``MapView/Coordinator/routeCoordinates``.
-        coordinator.routeCoordinates = route.coordinates
         // Before the overlay goes on, because MapKit asks for its renderer
         // from that call on.
         coordinator.cutRoute(route)
