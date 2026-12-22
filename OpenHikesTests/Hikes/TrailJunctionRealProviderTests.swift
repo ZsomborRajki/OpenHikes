@@ -66,7 +66,7 @@ struct TrailJunctionRealProviderTests {
     static func provider(
         in directory: URL,
         database: StubTrailCellDatabase,
-        downloads: StubDownloadedRegions
+        downloads: StubDownloadedSquares
     ) -> OverpassTrailGraphProvider {
         let clock = TestClock()
         return OverpassTrailGraphProvider(
@@ -91,7 +91,7 @@ struct TrailJunctionRealProviderTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = StubTrailCellDatabase()
         database.fail(with: URLError(.notConnectedToInternet))
-        let downloads = StubDownloadedRegions([Self.name(0): Self.forkSquare(inRegion: 0)])
+        let downloads = StubDownloadedSquares([Self.name(0): Self.forkSquare(inRegion: 0)])
         let provider = Self.provider(in: directory, database: database, downloads: downloads)
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
@@ -111,7 +111,7 @@ struct TrailJunctionRealProviderTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = StubTrailCellDatabase()
         database.fail(with: URLError(.notConnectedToInternet))
-        let downloads = StubDownloadedRegions([
+        let downloads = StubDownloadedSquares([
             Self.name(-1): Self.trailSquare(inRegion: -1),
             Self.name(0): Self.forkSquare(inRegion: 0),
             Self.name(1): Self.trailSquare(inRegion: 1),
@@ -140,7 +140,7 @@ struct TrailJunctionRealProviderTests {
             Self.name(0): .found(Self.forkSquare(inRegion: 0)),
             Self.name(1): .found(Self.trailSquare(inRegion: 1)),
         ])
-        let provider = Self.provider(in: directory, database: database, downloads: StubDownloadedRegions())
+        let provider = Self.provider(in: directory, database: database, downloads: StubDownloadedSquares())
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
 

@@ -31,7 +31,7 @@ struct TrailGraphSquareLibraryDownloadTests {
         _ database: StubTrailCellDatabase,
         downloading regions: [String: Data]
     ) -> TrailGraphSquareLibrary {
-        TrailGraphSquareLibrary(database: database, downloads: StubDownloadedRegions(regions))
+        TrailGraphSquareLibrary(database: database, downloads: StubDownloadedSquares(regions))
     }
 
     @Test("a region a download covers is read out of it, and the server is asked nothing")
@@ -92,7 +92,7 @@ struct TrailGraphSquareLibraryDownloadTests {
 
     @Test("a copy asked for before a download that holds its region came is superseded, and one since is not")
     func supersededByALaterDownload() {
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let library = TrailGraphSquareLibrary(database: StubTrailCellDatabase(), downloads: downloads)
         let arrival = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(!library.downloadSupersedes(Self.region, readOver: nil), "no download yet")

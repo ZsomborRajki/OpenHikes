@@ -15,12 +15,11 @@
 //  server's bytes would have drawn, and is kept current by the same rule when
 //  the language changes (``VectorTileArchives/language``).
 //
-//  An area's day hikes are here too, for the Community tab's search to read
-//  before it asks the tile server (``squares(named:of:)``), its heights, for
-//  a line with none (``squares(named:of:)``), its trail graph, for a
-//  recording, a walk's junctions and the trail maker
-//  (``trailGraphSquare(named:)``), and its places, for a place search to
-//  read before the tile server and Overpass (``squares(named:of:)``).
+//  An area's squares are here too, for each set's library to read before it
+//  asks the tile server (``DownloadedSquares``): its day hikes, for the
+//  Community tab's search, its heights, for a line with none, its trail
+//  graph, for a recording, a walk's junctions and the trail maker, and its
+//  places, for a place search.
 //
 //  The cache files a drawn tile under the provider's key, which says nothing
 //  of the build it was drawn from, so a tile drawn before a country's build
@@ -160,24 +159,13 @@ nonisolated final class OfflineCountryArchives: Sendable {
         }
     }
 
-    /// The trail graph's region named `name`
-    /// (``RoutingGraphArchive/squareName(for:)``) where a downloaded area
-    /// covers it: its ``TrailGraphSquareFile``'s bytes, an empty region's
-    /// too, which its file holds as a region with no ways. `nil` for a
-    /// region no area here covers, or whose file could not be read. Of two
-    /// areas that cover a region, the newer build's answers, as for the day
-    /// hikes.
-    func trailGraphSquare(named name: String) -> Data? {
-        squares(named: [name], of: .routing)[name]
-    }
-
     /// When the trail graph's region named `name` came onto this device in a
     /// download that holds it: the area's ``Country/arrivedAt``, which
     /// ``redraws(_:drawnAt:)`` reads too, and the latest of them where two
     /// areas hold it. `nil` where no download holds the region.
     ///
     /// Whether an area holds the region is its trail graph file's to say,
-    /// the file ``trailGraphSquare(named:)`` reads the region out of, and
+    /// the file ``squares(named:of:)`` reads the region out of, and
     /// never the area's bounds: those are its map's, and the trail graph is
     /// cut with a wider margin round the outline than the map
     /// (`Scripts/offline-countries.sh`), so a region past the map's edge is

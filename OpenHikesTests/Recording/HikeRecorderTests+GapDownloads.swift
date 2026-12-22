@@ -201,7 +201,7 @@ extension HikeRecorderTests {
         let overpass = GapOverpass()
         let provider = cornerGapProvider(
             database: database,
-            downloads: StubDownloadedRegions([CornerGap.southWestName: CornerGap.pathSquare]),
+            downloads: StubDownloadedSquares([CornerGap.southWestName: CornerGap.pathSquare]),
             overpass: overpass
         )
         let recorder = try await recordCornerGap(over: provider)
@@ -221,7 +221,7 @@ extension HikeRecorderTests {
     @Test("Stop bridges a lost stretch from a download, not from a copy of the region kept from before it came")
     func stopBridgesAGapFromADownloadOverAKeptCopy() async throws {
         let database = StubTrailCellDatabase(cells: [CornerGap.southWestName: .found(CornerGap.shortcutSquare)])
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let provider = cornerGapProvider(database: database, downloads: downloads, overpass: GapOverpass())
         try await provider.prefetch(around: CornerGap.southWestCenter)
         let kept = try await provider.cachedGraph(covering: [CornerGap.southWestCenter])
@@ -250,7 +250,7 @@ extension HikeRecorderTests {
         let database = StubTrailCellDatabase(cells: [northWestName: .found(CornerGap.firstWayAsStreetSquare)])
         let provider = cornerGapProvider(
             database: database,
-            downloads: StubDownloadedRegions([CornerGap.southWestName: CornerGap.pathSquare]),
+            downloads: StubDownloadedSquares([CornerGap.southWestName: CornerGap.pathSquare]),
             overpass: GapOverpass()
         )
         try await provider.prefetch(around: CornerGap.before)
@@ -272,7 +272,7 @@ extension HikeRecorderTests {
     func recoveredStopWaitsForTheDownloads() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: URLError(.notConnectedToInternet))
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let provider = cornerGapProvider(database: database, downloads: downloads, overpass: GapOverpass())
         let journal = TrackJournal(directory: directory, clock: clock.read)
         try await journal.start(sessionID: UUID(), startedAt: clock.now)
@@ -343,7 +343,7 @@ extension HikeRecorderTests {
 
     private func cornerGapProvider(
         database: StubTrailCellDatabase,
-        downloads: StubDownloadedRegions,
+        downloads: StubDownloadedSquares,
         overpass: GapOverpass
     ) -> OverpassTrailGraphProvider {
         OverpassTrailGraphProvider(

@@ -36,7 +36,7 @@ struct OverpassTrailGraphArrivalTests {
     private static func provider(
         in directory: URL,
         server: any TrailCellFetching,
-        downloads: StubDownloadedRegions,
+        downloads: StubDownloadedSquares,
         clock: TestClock
     ) -> OverpassTrailGraphProvider {
         OverpassTrailGraphProvider(
@@ -59,7 +59,7 @@ struct OverpassTrailGraphArrivalTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let server = HeldTrailGraphServer(holding: Self.name)
         let provider = Self.provider(in: directory, server: server, downloads: downloads, clock: clock)
         let region = try #require(provider.region(containing: Self.hut))
@@ -94,7 +94,7 @@ struct OverpassTrailGraphArrivalTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         downloads.install(OverpassTrailGraphDownloadsTests.square, as: Self.name, at: clock.now)
         clock.advance(by: 60)
         let server = StubTrailCellDatabase()

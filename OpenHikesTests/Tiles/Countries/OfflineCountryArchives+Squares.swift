@@ -24,4 +24,8 @@ nonisolated extension OfflineCountryArchives {
             held[square] = found[ElevationSquareGrid.recordName(for: square)]
         }
     }
+
+    func trailGraphSquare(named name: String) -> Data? {
+        squares(named: [name], of: .routing)[name]
+    }
 }

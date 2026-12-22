@@ -63,7 +63,7 @@ struct OverpassTrailGraphDownloadsTests {
     private static func provider(
         in directory: URL,
         database: StubTrailCellDatabase,
-        downloads: StubDownloadedRegions,
+        downloads: StubDownloadedSquares,
         overpass: UnreachableOverpass,
         clock: TestClock = TestClock()
     ) -> OverpassTrailGraphProvider {
@@ -92,7 +92,7 @@ struct OverpassTrailGraphDownloadsTests {
         let provider = Self.provider(
             in: directory,
             database: database,
-            downloads: StubDownloadedRegions([Self.name: Self.square]),
+            downloads: StubDownloadedSquares([Self.name: Self.square]),
             overpass: overpass
         )
 
@@ -115,7 +115,7 @@ struct OverpassTrailGraphDownloadsTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let database = StubTrailCellDatabase(cells: [Self.name: .found(Self.empty)])
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
             in: directory, database: database, downloads: downloads, overpass: overpass, clock: clock
@@ -174,7 +174,7 @@ struct OverpassTrailGraphDownloadsTests {
         database.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, database: database, downloads: StubDownloadedRegions(held), overpass: overpass
+            in: directory, database: database, downloads: StubDownloadedSquares(held), overpass: overpass
         )
 
         let assembled = try await provider.assembledGraph(covering: middles)
@@ -203,7 +203,7 @@ struct OverpassTrailGraphDownloadsTests {
         database.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, database: database, downloads: StubDownloadedRegions(held), overpass: overpass
+            in: directory, database: database, downloads: StubDownloadedSquares(held), overpass: overpass
         )
 
         let assembled = try await provider.assembledGraph(covering: regions.map(Self.middle(of:)))
@@ -232,7 +232,7 @@ struct OverpassTrailGraphDownloadsTests {
         let database = StubTrailCellDatabase(cells: [Self.name(of: lastRegion): .found(Self.farSquare(around: last))])
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, database: database, downloads: StubDownloadedRegions(held), overpass: overpass
+            in: directory, database: database, downloads: StubDownloadedSquares(held), overpass: overpass
         )
         try await provider.prefetch(around: last)
         database.fail(with: URLError(.notConnectedToInternet))

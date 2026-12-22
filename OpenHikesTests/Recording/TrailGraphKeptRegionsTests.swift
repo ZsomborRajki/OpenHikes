@@ -65,7 +65,7 @@ struct TrailGraphKeptRegionsTests {
         in directory: URL,
         database: StubTrailCellDatabase,
         overpass: CountedOverpass,
-        downloads: StubDownloadedRegions = StubDownloadedRegions(),
+        downloads: StubDownloadedSquares = StubDownloadedSquares(),
         clock: TestClock = TestClock()
     ) -> OverpassTrailGraphProvider {
         OverpassTrailGraphProvider(
@@ -170,7 +170,7 @@ struct TrailGraphKeptRegionsTests {
         let lastName = OverpassTrailGraphDownloadsTests.name(of: try #require(regions.last))
         let clock = TestClock()
         let database = StubTrailCellDatabase()
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         downloads.install(Self.square(around: last, naming: "Newer"), as: lastName, at: clock.now)
         let overpass = CountedOverpass()
         let provider = Self.provider(

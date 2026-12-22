@@ -129,7 +129,7 @@ struct OverpassTrailGraphSquaresTests {
         let overpass = CountingOverpass()
         let library = TrailGraphSquareLibrary(
             database: database,
-            downloads: StubDownloadedRegions(downloaded ? [name: bytes] : [:]),
+            downloads: StubDownloadedSquares(downloaded ? [name: bytes] : [:]),
             clock: clock.read
         )
         func launch() -> OverpassTrailGraphProvider {
