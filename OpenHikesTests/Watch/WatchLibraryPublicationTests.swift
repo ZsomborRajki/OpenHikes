@@ -26,6 +26,13 @@ struct WatchLibraryPublicationTests {
         try #require(UserDefaults(suiteName: "watch-library-publication-\(UUID().uuidString)"))
     }
 
+    private static func switches(
+        autoPause: Bool = SettingsSwitch.autoPause.initial,
+        junctionWarnings: Bool = SettingsSwitch.junctionWarnings.initial
+    ) -> WatchLibraryPublication.Switches {
+        .init(autoPause: autoPause, junctionWarnings: junctionWarnings)
+    }
+
     /// One refused write, a switch turned off before the next, and the next
     /// taken: the watch is sent the switch as it stands at that write.
     @Test("a refused context stays pending, and the next write carries the newer switch")
@@ -37,7 +44,7 @@ struct WatchLibraryPublicationTests {
         let refused: Void? = try? publication.flush(defaults: defaults) { _ in throw Refused() }
         #expect(refused == nil, "precondition: the session refused the context")
         #expect(publication.isPending)
-        #expect(publication.sentAutoPause == nil, "the watch was sent nothing")
+        #expect(publication.sentSwitches == nil, "the watch was sent nothing")
 
         defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         let owed1 = publication.switchesMayHaveChanged(defaults: defaults)
@@ -48,8 +55,7 @@ struct WatchLibraryPublicationTests {
 
         #expect(written.map(\.autoPauseEnabled) == [false])
         #expect(!publication.isPending)
-        #expect(publication.sentAutoPause == false)
-        #expect(publication.sentJunctionWarnings == SettingsSwitch.junctionWarnings.initial)
+        #expect(publication.sentSwitches == Self.switches(autoPause: false))
     }
 
     /// The case the old order lost: a switch the watch never got, and a
@@ -60,7 +66,7 @@ struct WatchLibraryPublicationTests {
         var publication = WatchLibraryPublication()
         publication.offer(Self.catalog)
         try publication.flush(defaults: defaults) { _ in /* taken */ }
-        #expect(publication.sentAutoPause == true)
+        #expect(publication.sentSwitches == Self.switches(autoPause: true))
 
         defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         let owed2 = publication.switchesMayHaveChanged(defaults: defaults)
@@ -68,13 +74,17 @@ struct WatchLibraryPublicationTests {
         let refused: Void? = try? publication.flush(defaults: defaults) { _ in throw Refused() }
         #expect(refused == nil, "precondition: the session refused the context")
 
-        #expect(publication.sentAutoPause == true, "what the watch still has")
+        #expect(publication.sentSwitches == Self.switches(autoPause: true), "what the watch still has")
         let owed3 = publication.switchesMayHaveChanged(defaults: defaults)
         #expect(owed3, "the same value is still owed")
         var written: [WatchLibraryDigest] = []
         try publication.flush(defaults: defaults) { written.append($0) }
         #expect(written.map(\.autoPauseEnabled) == [false])
-        #expect(publication.sentAutoPause == false)
+        #expect(publication.sentSwitches == Self.switches(autoPause: false))
+
+        defaults.set("osm", forKey: SettingsKey.tileProviderID)
+        let owedAfterAnotherKey = publication.switchesMayHaveChanged(defaults: defaults)
+        #expect(!owedAfterAnotherKey, "another key of the suite changed")
     }
 
     @Test("once taken, only a switch that moved makes the library pending again")
@@ -95,7 +105,29 @@ struct WatchLibraryPublicationTests {
         #expect(owed5)
         try publication.flush(defaults: defaults) { _ in written += 1 }
         #expect(written == 1)
-        #expect(publication.sentJunctionWarnings == !SettingsSwitch.junctionWarnings.initial)
+        #expect(
+            publication.sentSwitches == Self.switches(junctionWarnings: !SettingsSwitch.junctionWarnings.initial)
+        )
+    }
+
+    @Test("a switch moved and moved back before the library went leaves it pending")
+    func switchMovedBackStaysPending() throws {
+        let defaults = try Self.defaults()
+        var publication = WatchLibraryPublication()
+        publication.offer(Self.catalog)
+        try publication.flush(defaults: defaults) { _ in /* taken */ }
+
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
+        let owedMoved = publication.switchesMayHaveChanged(defaults: defaults)
+        #expect(owedMoved)
+        defaults.set(true, forKey: SettingsSwitch.autoPause.key)
+        let owedMovedBack = publication.switchesMayHaveChanged(defaults: defaults)
+        #expect(owedMovedBack)
+
+        var written: [WatchLibraryDigest] = []
+        try publication.flush(defaults: defaults) { written.append($0) }
+        #expect(written.map(\.autoPauseEnabled) == [true])
+        #expect(!publication.isPending)
     }
 
     @Test("nothing offered has nothing to send, whatever the switches do")

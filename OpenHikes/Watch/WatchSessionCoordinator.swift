@@ -235,10 +235,11 @@ final class WatchSessionCoordinator: NSObject {
     /// swept, so a library leaving after a send lists it: the order
     /// ``WatchSentTrailShelf/keeps(_:sentAt:under:)`` relies on.
     static func digest(of catalog: SharedHikeCatalog, defaults: UserDefaults) -> WatchLibraryDigest {
-        WatchLibraryDigest(
+        let switches = WatchLibraryPublication.Switches(defaults)
+        return WatchLibraryDigest(
             hikes: Array(catalog.hikes.prefix(WatchLibraryDigest.hikeBudget)),
-            autoPauseEnabled: defaults.isOn(.autoPause),
-            junctionWarningsEnabled: defaults.isOn(.junctionWarnings),
+            autoPauseEnabled: switches.autoPause,
+            junctionWarningsEnabled: switches.junctionWarnings,
             sentHikes: WatchSentHikes.stored(in: defaults).rows(in: catalog)
         )
     }
@@ -379,24 +380,6 @@ final class WatchSessionCoordinator: NSObject {
         guard library.switchesMayHaveChanged(defaults: defaults) else { return }
         flushLibrary()
         #endif
-    }
-
-    /// The library to send the watch again, because the Auto-Pause switch in
-    /// `defaults` is no longer `sentAutoPause`, or the junction warnings
-    /// switch no longer `sentJunctionWarnings`, or `nil`. Nothing before the
-    /// first library has gone, because that one carries both switches, and
-    /// nothing when another key of the suite changed.
-    static func catalogToResend(
-        _ latest: SharedHikeCatalog?,
-        sentAutoPause: Bool?, // swiftlint:disable:this discouraged_optional_boolean
-        sentJunctionWarnings: Bool?, // swiftlint:disable:this discouraged_optional_boolean
-        defaults: UserDefaults
-    ) -> SharedHikeCatalog? {
-        guard let latest, let sentAutoPause else { return nil }
-        let digest = digest(of: latest, defaults: defaults)
-        let junctionsMoved = sentJunctionWarnings.map { digest.junctionWarningsEnabled != $0 } ?? false
-        guard digest.autoPauseEnabled != sentAutoPause || junctionsMoved else { return nil }
-        return latest
     }
 
     /// Sets the library as the session's context, if it still has to go
