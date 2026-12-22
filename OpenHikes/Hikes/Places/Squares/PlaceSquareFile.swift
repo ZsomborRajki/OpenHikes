@@ -2,8 +2,8 @@
 //  PlaceSquareFile.swift
 //  OpenHikes
 //
-//  One square of OpenStreetMap's places, as the bytes its record's asset
-//  carries. ``PlaceSquareGrid`` says which square; this is what is in it.
+//  One square of OpenStreetMap's places, as the bytes of its tile in the
+//  archive. ``PlaceSquareGrid`` says which square; this is what is in it.
 //
 //  ## What a square holds: the elements an Overpass search would answer with
 //

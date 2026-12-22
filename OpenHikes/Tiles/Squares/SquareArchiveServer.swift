@@ -5,10 +5,8 @@
 //  One set of OpenStreetMap's pre-built squares on the OpenHikes tile
 //  server: which archive of it to read, and its squares, answered as the
 //  public database answered for them (``TrailCellFetching``), so each set's
-//  own library reads them as it always did: ``TrailCellLibrary``,
-//  ``HikingRouteSquares``, ``PlaceSquareLibrary`` and
-//  ``TrailGraphSquareLibrary``. See ``SquareArchive`` for what an archive
-//  is, and which tile of it a square is.
+//  own library reads them as it always did. See ``SquareArchive`` for what an
+//  archive is, and which tile of it a square is.
 //
 //  ## Which archive
 //

@@ -5,10 +5,8 @@
 //  Naming, kinding and describing a place the hiker made.
 //
 //  Offered from a place's screen, and only for the hiker's own places — see
-//  ``TrailPlace/isHikersOwn``. The recording screen's *Add Place* asks the
-//  same three questions in its own sheet, beside what OpenStreetMap has
-//  mapped there; the kind picker is the one piece the two share — see
-//  ``TrailPlaceKindPicker``.
+//  ``TrailPlace/isHikersOwn``. *Add Place* asks the same three questions of a
+//  new one, in ``HikePlaceAdder``, with the same ``TrailPlaceKindPicker``.
 //
 
 import OpenHikesData

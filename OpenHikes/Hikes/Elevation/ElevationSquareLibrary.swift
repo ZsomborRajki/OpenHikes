@@ -7,10 +7,9 @@
 //  ones this device already holds — those a downloaded area brought
 //  (``DownloadedSquares``), then those kept from earlier answers —
 //  one request for the rest, and the height at each point read off the four
-//  posts around it. See
-//  ``ElevationSquareGrid`` for the squares, and ``CuratedElevationSourcing``
-//  for the three callers — a curated route, a drawn trail and a library hike
-//  with no heights.
+//  posts around it. The relief of the Terrain maps is shaded from the same
+//  squares, read through here too (``ReliefSquares``). See
+//  ``ElevationSquareGrid`` for the squares.
 //
 //  ## Free, and nobody else's
 //

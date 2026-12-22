@@ -9,13 +9,13 @@
 //  ``CuratedTrailSource``, whose unit is a *relation* a hiker comes back to and
 //  which therefore keeps a memory cache in front of its disk one.
 //
-//  **What is kept is on disk, and it is kept for one case.** A refused search
-//  would otherwise draw an empty map in a valley that answered an hour ago,
-//  and three of five first attempts came back `504` the day this was measured.
-//  So a successful search is written down, and the failure branch of a search
-//  — and nowhere else — reads it back as *what happens to be on this device
-//  near here*. See ``TrailPointStore``, which owns that bargain, the cap and
-//  the argument for both.
+//  **What is kept is on disk.** A refused search would otherwise draw an empty
+//  map in a valley that answered an hour ago, and three of five first attempts
+//  came back `504` the day this was measured. So a successful search is
+//  written down, and read back as *what happens to be on this device near
+//  here*: what *Add Place* offers before its search answers, and what a
+//  refused search draws. See ``TrailPointStore``, which owns that bargain, the
+//  cap and the argument for both.
 //
 //  What stays refused is the *other* shape: one file per search **box**, so a
 //  later search inside a stored one costs no request. That is the coverage
@@ -80,12 +80,12 @@ nonisolated protocol TrailPointSourcing: Sendable {
     /// Places already on this device standing within `area`, drawn as one
     /// of `symbols`, nearest its centre first, asking nothing of Overpass.
     ///
-    /// **What a refused search draws instead of nothing.** It makes no claim
-    /// to be the area's places — nothing records which areas have been
-    /// searched — so it is only ever used where the alternative is an empty
-    /// map and the hiker has already been told the search was refused. The
-    /// same bargain ``CuratedTrailSourcing/cachedTrails(near:limit:)`` makes
-    /// one feature over, and for the same reasons.
+    /// **What *Add Place* offers before its search answers, and what a
+    /// refused search draws instead of nothing.** It makes no claim to be the
+    /// area's places — nothing records which areas have been searched — so it
+    /// is only ever used where the alternative is nothing. The same bargain
+    /// ``CuratedTrailSourcing/cachedTrails(near:limit:)`` makes one feature
+    /// over, and for the same reasons.
     ///
     /// **Of the kinds asked for, before `limit` is spent.** A download holds
     /// every kind, so read of all of them, the car parks nearest the middle
@@ -94,8 +94,7 @@ nonisolated protocol TrailPointSourcing: Sendable {
     /// away and draw nothing. A place drawn as no symbol is kept, as the
     /// callers' own filters keep one.
     ///
-    /// Never throws. A cache with nothing in it is an answer, and this is
-    /// reached on a path where something has already failed.
+    /// Never throws. A cache with nothing in it is an answer.
     @concurrent
     func cachedPlaces(
         near area: CommunitySearchArea,

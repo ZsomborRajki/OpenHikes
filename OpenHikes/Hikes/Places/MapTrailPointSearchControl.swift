@@ -18,11 +18,11 @@
 //  Everywhere else in the maker the exclusions fall out of existing
 //  definitions: the camera pill and the draw pill are offered on opposite
 //  answers to *is a screen pushed*, so neither knows the other exists. This
-//  pair is not like that, and the plan issue assumed it was. Selecting the
-//  *Community* tab is what raises the other pill, and a tab selection survives
-//  a push — so a hiker browsing shared trails who then taps *make a trail* had
-//  two pills in one strip, one asking OpenStreetMap for routes and one asking
-//  it for places, with no way to tell which was which.
+//  pair is not like that. Selecting the *Community* tab is what raises the
+//  other pill, and a tab selection survives a push — so a hiker browsing
+//  shared trails who then taps *make a trail* had two pills in one strip, one
+//  asking OpenStreetMap for routes and one asking it for places, with no way
+//  to tell which was which.
 //
 //  ``MapView/Coordinator/withdrawAreaSearchForDrawing(_:)`` is the rule, and
 //  the maker's is the one that stays: it is what the hiker is doing. It is

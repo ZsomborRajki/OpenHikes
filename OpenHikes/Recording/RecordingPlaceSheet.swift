@@ -50,7 +50,7 @@ struct RecordingPlaceSheet: View {
     let hike: Hike
     /// Where the hiker was standing when they tapped *Add Place*. Held rather
     /// than followed: the place is where they stopped, not where they have
-    /// walked to while typing its name.
+    /// walked to since.
     ///
     /// `nil` while the walk has no fix of its own, as after a Resume until the
     /// next one lands. Nothing can be marked then, but *Places Nearby* reads

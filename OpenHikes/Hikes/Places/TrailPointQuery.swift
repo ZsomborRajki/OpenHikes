@@ -49,10 +49,9 @@
 //  **`junction` and `caution` are asked for nothing at all.** The only OSM
 //  answer for a junction *is* the guidepost, which is the 579 rows above; and
 //  a hazard — loose rock, a ford that is up, a traverse nobody liked — is a
-//  judgement about a place rather than a tag on one. Both stay hand-placed,
-//  which is exactly what Phase 4 already builds. A search that has nothing to
-//  offer for two of eight symbols is a search that says so rather than one
-//  that invents a mapping.
+//  judgement about a place rather than a tag on one. Both stay hand-placed.
+//  A search that has nothing to offer for two of eight symbols is a search
+//  that says so rather than one that invents a mapping.
 //
 //  ## Nodes, except where the thing is a building
 //
@@ -121,9 +120,9 @@ nonisolated enum TrailPointQuery {
     /// 578 pins is not a map, so the nearest few to the line are what the
     /// hiker is offered — see ``TrailPointRanking``. Forty because it is about
     /// what a valley's worth of drawn trail actually has beside it and about
-    /// as long a list as anybody scrolls; it is the one number in this phase
-    /// picked by argument rather than measured, and the thing to check it
-    /// against is a screenshot rather than a paragraph.
+    /// as long a list as anybody scrolls; it is picked by argument rather
+    /// than measured, and the thing to check it against is a screenshot rather
+    /// than a paragraph.
     static let maximumResults = 40
 
     /// How many stored places a refused search may draw from.

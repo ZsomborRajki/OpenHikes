@@ -39,9 +39,8 @@ nonisolated extension TrailPlace {
     ///
     /// The fallback chain rather than an empty label, because unnamed is the
     /// normal case and a row of blanks is unreadable — a waterfall, a spring
-    /// and a viewpoint mostly have no name at all, which is the measurement
-    /// the plan issue makes against OpenStreetMap and the reason a place is
-    /// built from a symbol and a distance rather than from a name.
+    /// and a viewpoint mostly have no name at all, which is the reason a place
+    /// is built from a symbol and a distance rather than from a name.
     var displayName: String {
         if !name.isEmpty { return name }
         return Self.unnamedName(for: symbol)

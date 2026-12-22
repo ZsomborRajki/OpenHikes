@@ -25,7 +25,7 @@
 //  trailhead, is dropped by the shipping code — which is why the coordinates
 //  are points of the `ThumseeLoopPlaces` fixture's own track.
 //
-//  ## What the three are shaped for
+//  ## What the places are shaped for
 //
 //  - Two within ``NearbyPlaceSuggestions/matchRadiusMeters`` of the trailhead,
 //    which is where the recording scenarios stand, so *Mapped Here* has rows.
