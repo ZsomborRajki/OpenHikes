@@ -13,6 +13,8 @@
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
+import SwiftData
 import Testing
 
 @Suite("Hike deletion prompt")
@@ -21,12 +23,14 @@ struct HikeDeletionPromptTests {
         title: String = "Ben Nevis",
         photos: Int = 0,
         walks: Int = 0,
+        hasSharedLink: Bool = false,
         publication: CommunityPublicationState = .notShared
     ) -> HikeDeletionPrompt {
         HikeDeletionPrompt(
             title: title,
             photoCount: photos,
             walkCount: walks,
+            hasSharedLink: hasSharedLink,
             publication: publication
         )
     }
@@ -109,6 +113,54 @@ struct HikeDeletionPromptTests {
         let message = Self.prompt(publication: .notShared).message
         #expect(!message.lowercased().contains("community"))
         #expect(!message.lowercased().contains("published"))
+    }
+
+    /// A hiker told that a published copy stays up would expect a link to stay
+    /// up too, and the deletion stops it.
+    @Test("a hike with a link is told the link stops working, however many it has", arguments: [1, 2])
+    func sharedLinkStops(links: Int) throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        for _ in 0..<links { Self.link(to: hike.id, isConfirmed: true, in: context) }
+        #expect(
+            HikeDeletionPrompt(hike: hike).message == """
+                Its route and statistics are deleted for good. \
+                This also removes it from your other devices. \
+                Any shared link to it stops working.
+                """
+        )
+    }
+
+    /// Another hike's link, and a link whose save never landed and so was
+    /// never handed out, are neither of them this hike's to lose.
+    @Test("a hike nobody holds a link to is told nothing about one")
+    func noLinkSaysNothing() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let unlinked = """
+            Its route and statistics are deleted for good. \
+            This also removes it from your other devices.
+            """
+        #expect(HikeDeletionPrompt(hike: hike).message == unlinked)
+
+        Self.link(to: UUID(), isConfirmed: true, in: context)
+        Self.link(to: hike.id, isConfirmed: false, in: context)
+        #expect(HikeDeletionPrompt(hike: hike).message == unlinked)
+    }
+
+    /// The link stops and the community's copy does not, so a hike shared
+    /// both ways is told both.
+    @Test("a hike shared by link and published is told what happens to each")
+    func linkAndPublishedCopy() {
+        let message = Self.prompt(hasSharedLink: true, publication: .published).message
+        #expect(message.contains("link to it stops working"))
+        #expect(message.contains("does not take it down"))
+    }
+
+    private static func link(to hikeID: UUID, isConfirmed: Bool, in context: ModelContext) {
+        let link = HikeShareLink(linkID: HikeLink.makeID(), hikeID: hikeID, digest: "", createdAt: .now)
+        link.isConfirmed = isConfirmed
+        context.insert(link)
     }
 
     /// The button is named for the act rather than left as "Delete", so the
