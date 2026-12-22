@@ -201,6 +201,37 @@ struct HikePlacesAroundSearchTests {
         #expect(search.row(Self.hut.id)?.place.osm?.elementID == 2)
     }
 
+    @Test("an element an area answers with twice is one row, asked about under its first id")
+    func elementTwiceInOneAreaIsOneRow() async {
+        let search = HikePlacesAroundSearch()
+        let sameHut = Self.place(2, latitude: 47.61, offEast: 400, symbol: .shelter)
+
+        await search.receiveArea([Self.hut, sameHut, Self.summit], along: Line.route).value
+
+        #expect(search.found.map(\.id) == [Self.hut.id, Self.summit.id])
+        #expect(search.askedAbout == [Self.hut.id, Self.summit.id])
+        #expect(search.row(sameHut.id) == nil)
+        #expect(search.row(Self.summit.id)?.place.osm?.elementID == 3)
+    }
+
+    /// Cancelling keeps what was found, so what it is listed under is kept too.
+    @Test("a place found before a search was cancelled is still one row when the next one answers for it")
+    func cancellingKeepsWhatPlacesAreListedUnder() async {
+        let search = await Self.searched([Self.spring, Self.hut])
+        let sameHut = Self.place(2, latitude: 47.61, offEast: 400, symbol: .shelter)
+
+        let out = search.search(along: Line.route, from: AnsweringSource(answer: []), showing: Self.everything)
+        search.cancel()
+        await out.value
+        await search.search(
+            along: Line.route,
+            from: AnsweringSource(answer: [sameHut, Self.summit]),
+            showing: Self.everything
+        ).value
+
+        #expect(search.found.map(\.id) == [Self.spring.id, Self.hut.id, Self.summit.id])
+    }
+
     @Test("a place with no element is one row per id")
     func placeWithoutAnElementIsKeptByID() {
         let search = HikePlacesAroundSearch()
