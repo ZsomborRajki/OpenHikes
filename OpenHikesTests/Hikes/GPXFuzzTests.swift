@@ -289,8 +289,8 @@ struct GPXFuzzTests {
             distanceMeters: track.distanceMeters,
             route: track.route
         )
-        if let speed = statistics.maxSpeed, !speed.value.isFinite {
-            return "max speed is \(speed.value)"
+        if let speed = statistics.maxMetersPerSecond, !speed.isFinite {
+            return "max speed is \(speed)"
         }
         if let duration = statistics.duration, !duration.isFinite || duration < 0 {
             return "duration is \(duration)"

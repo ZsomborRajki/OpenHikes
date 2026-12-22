@@ -69,7 +69,7 @@ struct TrailPlaceCardTests {
     @Test("An OpenStreetMap elevation is shown in the reader's unit")
     func elevationInTheReadersUnit() {
         let fact = TrailPlaceFact(kind: .elevation, value: "1250 m")
-        let expected = HikeFormat.elevation(Measurement(value: 1250, unit: UnitLength.meters))
+        let expected = HikeFormat.elevation(1250)
 
         #expect(fact.displayValue == expected)
         #expect(TrailPlaceFact(kind: .elevation, value: "1250").displayValue == expected)

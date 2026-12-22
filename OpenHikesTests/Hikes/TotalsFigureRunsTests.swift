@@ -100,7 +100,7 @@ struct TotalsFigureRunsTests {
             TotalsFormat.distance(1_058_300, locale: locale),
             TotalsFormat.distance(9300, locale: locale),
             TotalsFormat.distance(0, locale: locale),
-            HikeFormat.elevation(Measurement(value: 27_224, unit: UnitLength.meters), locale: locale),
+            HikeFormat.elevation(27_224, locale: locale),
             TotalsFormat.axisDistance(150, in: TotalsFormat.chartUnit(in: locale), locale: locale),
         ]
         for figure in figures {

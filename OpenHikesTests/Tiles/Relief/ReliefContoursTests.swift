@@ -270,7 +270,7 @@ struct ReliefContoursTests {
     ])
     func unitIsTheSummits(identifier: String) {
         let locale = Locale(identifier: identifier)
-        let summit = HikeFormat.elevation(Measurement(value: 1000, unit: .meters), locale: locale)
+        let summit = HikeFormat.elevation(1000, locale: locale)
 
         #expect((ReliefContours.Unit.reading(in: locale) == .feet) == summit.contains("ft"), "\(summit)")
     }

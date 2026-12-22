@@ -97,7 +97,7 @@ nonisolated extension VectorTileRasterizer {
             from: dataTile,
             drawing: target,
             language: language,
-            height: { HikeFormat.elevation(Measurement(value: $0, unit: .meters)) },
+            height: { HikeFormat.elevation($0) },
             palette: TileProvider.vectorPalette(forProviderID: providerID),
             relief: relief(of: heights, providerID: providerID)
         )

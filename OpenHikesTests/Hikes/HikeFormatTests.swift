@@ -43,7 +43,7 @@ struct HikeFormatTests {
     @Test("elevations are rounded to whole units")
     func elevation() {
         let text = HikeFormat.elevation(
-            Measurement(value: 217.4382, unit: .meters),
+            217.4382,
             locale: Locale(identifier: "de_DE")
         )
         #expect(text == "217 m")
@@ -63,12 +63,12 @@ struct HikeFormatTests {
     func speed() {
         let metric = Locale(identifier: "de_DE")
 
-        let fast = HikeFormat.speed(Measurement(value: 10, unit: .metersPerSecond), locale: metric)
+        let fast = HikeFormat.speed(10, locale: metric)
         #expect(fast == "36,0 km/h")
 
         // 1 m/s is 3.6 km/h: the conversion has to happen at all, and the
         // digit it lands on has to survive the rounding.
-        let walking = HikeFormat.speed(Measurement(value: 1, unit: .metersPerSecond), locale: metric)
+        let walking = HikeFormat.speed(1, locale: metric)
         #expect(walking == "3,6 km/h")
     }
 }

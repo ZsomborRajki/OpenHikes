@@ -196,8 +196,8 @@ struct CommunityRoutePayloadTests {
         #expect(read[30].elevation == nil)
         #expect(read[90].elevation == nil)
         let stats = HikeRouteStatistics(distanceMeters: read.lengthMeters, route: read)
-        #expect(stats.elevationGain?.value == 119)
-        #expect(stats.minElevation?.value == 1000)
+        #expect(stats.elevation.gainMeters == 119)
+        #expect(stats.elevation.lowMeters == 1000)
     }
 
     @Test("a published summit beside a pause keeps its height", arguments: [1, 2, 3, 4])
@@ -212,7 +212,7 @@ struct CommunityRoutePayloadTests {
 
         #expect(read == published)
         let stats = HikeRouteStatistics(distanceMeters: read.lengthMeters, route: read)
-        #expect(stats.maxElevation?.value == 1300)
+        #expect(stats.elevation.highMeters == 1300)
     }
 
     /// The same for a timestamp, which decodes from a number the same way and

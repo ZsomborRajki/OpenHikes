@@ -221,7 +221,7 @@ extension TrailPlaceFact {
         switch kind {
         case .elevation:
             guard let meters = Double(value.replacingOccurrences(of: " m", with: "")) else { return value }
-            return HikeFormat.elevation(Measurement(value: meters, unit: UnitLength.meters))
+            return HikeFormat.elevation(meters)
         case .drinkingWater, .fee:
             switch value.lowercased() {
             case "yes": return String(localized: "Yes")

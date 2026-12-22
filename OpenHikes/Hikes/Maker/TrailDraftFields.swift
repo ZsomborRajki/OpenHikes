@@ -255,13 +255,13 @@ struct TrailDraftLineHeader: View {
     }
 
     private static func height(_ meters: Double) -> String {
-        HikeFormat.elevation(Measurement(value: meters, unit: UnitLength.meters))
+        HikeFormat.elevation(meters)
     }
 
     /// The same height with its unit said in full, because "m" is read out as
     /// a letter otherwise.
     private static func spokenHeight(_ meters: Double) -> String {
-        HikeFormat.spokenElevation(Measurement(value: meters, unit: UnitLength.meters))
+        HikeFormat.spokenElevation(meters)
     }
 
     private static func length(_ meters: Double) -> String {

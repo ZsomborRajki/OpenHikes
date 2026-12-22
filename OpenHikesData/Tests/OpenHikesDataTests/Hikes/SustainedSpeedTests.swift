@@ -77,7 +77,7 @@ struct SustainedSpeedTests {
 
     /// The hike's Max Speed, in metres per second.
     private static func fastest(of route: [RouteCoordinate]) -> Double? {
-        statistics(of: route).maxSpeed?.converted(to: .metersPerSecond).value
+        statistics(of: route).maxMetersPerSecond
     }
 
     // MARK: A walk at one pace
@@ -209,8 +209,8 @@ struct SustainedSpeedTests {
             return Self.fix(along: Double(index), at: Double(index) * 5, aside: Double(leg <= 3 ? leg : 6 - leg) * 7)
         }
         let statistics = Self.statistics(of: route)
-        let fastest = try #require(statistics.maxSpeed).converted(to: .metersPerSecond).value
-        let average = try #require(statistics.averageSpeed).converted(to: .metersPerSecond).value
+        let fastest = try #require(statistics.maxMetersPerSecond)
+        let average = try #require(statistics.averageMetersPerSecond)
         #expect(average.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
         #expect(fastest < average)
     }
@@ -241,8 +241,8 @@ struct SustainedSpeedTests {
         }
         route += Self.stretch(for: 140, from: 1396, at: 380)
         let statistics = Self.statistics(of: route)
-        let fastest = try #require(statistics.maxSpeed).converted(to: .metersPerSecond).value
-        #expect(try #require(statistics.averageSpeed).converted(to: .metersPerSecond).value > 3)
+        let fastest = try #require(statistics.maxMetersPerSecond)
+        #expect(try #require(statistics.averageMetersPerSecond) > 3)
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 
@@ -255,8 +255,8 @@ struct SustainedSpeedTests {
         route += Self.stretch(for: 180, from: 168, at: 120, speed: 10, every: 5)
         route += Self.stretch(for: 120, from: 1968, at: 300, every: 5)
         let statistics = Self.statistics(of: route)
-        let fastest = try #require(statistics.maxSpeed).converted(to: .metersPerSecond).value
-        #expect(try #require(statistics.averageSpeed).converted(to: .metersPerSecond).value > 5)
+        let fastest = try #require(statistics.maxMetersPerSecond)
+        #expect(try #require(statistics.averageMetersPerSecond) > 5)
         #expect(fastest.isApproximatelyEqual(to: Self.pace, absoluteTolerance: Self.tolerance))
     }
 

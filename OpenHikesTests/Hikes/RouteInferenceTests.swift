@@ -129,9 +129,9 @@ struct RouteInferenceTests {
             route: route
         )
 
-        let inferredDistance = try #require(statistics.inferredDistance)
+        let inferredMeters = try #require(statistics.inferredMeters)
         #expect(
-            inferredDistance.value.isApproximatelyEqual(to: route.inferredDistanceMeters, absoluteTolerance: 0.001)
+            inferredMeters.isApproximatelyEqual(to: route.inferredDistanceMeters, absoluteTolerance: 0.001)
         )
     }
 
@@ -144,7 +144,7 @@ struct RouteInferenceTests {
 
         let statistics = HikeRouteStatistics(distanceMeters: 1113, route: route)
 
-        #expect(statistics.inferredDistance == nil)
+        #expect(statistics.inferredMeters == nil)
     }
 
     @Test("a drawn route carries its inferred stretches to the map")

@@ -164,24 +164,57 @@ nonisolated public struct RouteElevationSummary: Sendable, Equatable {
 }
 
 nonisolated public struct HikeRouteStatistics: Sendable {
-    private struct Accumulator {
-        var firstTimestamp: Date?
-        var lastTimestamp: Date?
-        var elevation = ElevationAccumulator()
-        var movingTime = MovingTimeAccumulator()
-        var sustainedSpeed = SustainedSpeedAccumulator()
-        var inferredMeters = 0.0
+    public let pointCount: Int
+    public let startDate: Date?
+    public let endDate: Date?
+    public let duration: TimeInterval?
+    /// The part of ``duration`` the hiker spent moving — see
+    /// ``MovingTimeAccumulator``. `nil` when the route carries no clock, and
+    /// also when the rule was able to judge every window in it and called them
+    /// all stops, which is what a stationary recording's own sparse fixes look
+    /// like.
+    public let movingDuration: TimeInterval?
+    public let elevation: RouteElevationSummary
+    /// Distance over the whole clock, lunch and all. Kept exactly as it was:
+    /// it is what every hike this app has already saved reports, and quietly
+    /// redefining it would rewrite the history of walks nobody re-recorded.
+    ///
+    /// The distance is the part of the route the clock actually covers — all
+    /// of it for a route stamped throughout, less for a GPX whose stamps start
+    /// late or stop early. See ``Builder/timedDistanceFraction``.
+    public let averageMetersPerSecond: Double?
+    /// The same distance over ``movingDuration`` instead. Always at least
+    /// ``averageMetersPerSecond``, and equal to it for a walk with no stop
+    /// long enough to see.
+    public let movingAverageMetersPerSecond: Double?
+    /// The fastest the route was walked for a minute and a half, or `nil`
+    /// for a route with no stretch to measure it over. It is not held to
+    /// ``averageMetersPerSecond``, and can read under it: see
+    /// ``SustainedSpeedAccumulator``, which says why.
+    public let maxMetersPerSecond: Double?
+    /// The part of the route that was reasoned about rather than measured, or
+    /// `nil` when every segment came from a fix. See ``RouteProvenance``.
+    public let inferredMeters: Double?
+
+    /// Takes the route one point at a time, so a caller that is already
+    /// walking it can produce these statistics from that same pass:
+    /// ``RouteProfile`` works out every leg's length for its own index, which
+    /// is the expensive part.
+    public struct Builder {
+        private let distanceMeters: Double
+        private var pointCount = 0
+        private var firstTimestamp: Date?
+        private var lastTimestamp: Date?
+        private var elevation = ElevationAccumulator()
+        private var movingTime = MovingTimeAccumulator()
+        private var sustainedSpeed = SustainedSpeedAccumulator()
+        private var inferredMeters = 0.0
         private var walkedMeters = 0.0
         private var timedMeters = 0.0
         /// Metres walked since the last stamped point, held until a later
         /// stamp claims them. Whatever is left here when the route ends is
         /// the untimed tail, and is never claimed.
         private var pendingMeters = 0.0
-        var previousPoint: RouteCoordinate?
-
-        var duration: TimeInterval? {
-            HikeRouteStatistics.clock(from: firstTimestamp, to: lastTimestamp)
-        }
 
         /// The share of the walked length that lies between the first and the
         /// last stamped point — the only stretch ``duration`` is a clock for.
@@ -195,31 +228,25 @@ nonisolated public struct HikeRouteStatistics: Sendable {
         /// reported — for a route stamped throughout, and also for one that
         /// loses its stamps only in the middle, where the elapsed clock spans
         /// the gap regardless.
-        var timedDistanceFraction: Double {
+        private var timedDistanceFraction: Double {
             guard walkedMeters > 0 else { return 1 }
             return min(timedMeters / walkedMeters, 1)
         }
 
-        /// - Parameter segmentMeters: distance from the previous point, or 0
-        ///   for the first. A closure because the caller that already has the
-        ///   number — ``RouteProfile``'s walk — should hand it over for free.
-        ///   It is read once per point rather than only for the segments that
-        ///   carry a speed: timestamp coverage counts every metre, including
-        ///   the ones no clock reaches.
-        mutating func consume(
-            _ point: RouteCoordinate,
-            segmentMeters: () -> Double
-        ) {
-            let meters = segmentMeters()
-            // Before the timestamp is recorded, so that the segment arriving
-            // at the first stamped point is still outside the clock.
-            recordCoverage(point, segmentMeters: meters)
-            record(timestamp: point.timestamp)
+        public init(distanceMeters: Double) {
+            self.distanceMeters = distanceMeters
+        }
+
+        /// - Parameter segmentMeters: the length of the leg arriving at
+        ///   `point`, as ``RouteCoordinate/legMeters(from:)`` gives it, and 0
+        ///   for the first point, which arrives from nowhere.
+        public mutating func consume(_ point: RouteCoordinate, segmentMeters: Double) {
+            pointCount += 1
+            record(point.timestamp, segmentMeters: segmentMeters)
             elevation.record(point)
             movingTime.record(point)
             sustainedSpeed.record(point)
-            recordInferred(to: point, segmentMeters: meters)
-            previousPoint = point
+            if point.isInferred { inferredMeters += segmentMeters }
         }
 
         /// Books the segment against the walked length, and against the timed
@@ -228,129 +255,50 @@ nonisolated public struct HikeRouteStatistics: Sendable {
         /// Metres between two stamped points count even when the points
         /// between them carry no stamp — the elapsed clock spans them either
         /// way — so they wait in `pendingMeters` for the next stamp to claim
-        /// them. Metres before the first stamp are never pending, and the ones
-        /// after the last stamp are pending forever, which is how a leading
-        /// and a trailing untimed stretch both fall out of the total.
-        private mutating func recordCoverage(
-            _ point: RouteCoordinate,
-            segmentMeters meters: Double
-        ) {
-            walkedMeters += meters
-            if firstTimestamp != nil { pendingMeters += meters }
-            guard point.timestamp != nil else { return }
+        /// them. Metres before the first stamp are never pending, the segment
+        /// arriving at it included, and the ones after the last stamp are
+        /// pending forever, which is how a leading and a trailing untimed
+        /// stretch both fall out of the total.
+        private mutating func record(_ timestamp: Date?, segmentMeters: Double) {
+            walkedMeters += segmentMeters
+            if firstTimestamp != nil { pendingMeters += segmentMeters }
+            guard let timestamp else { return }
             timedMeters += pendingMeters
             pendingMeters = 0
-        }
-
-        private mutating func record(timestamp: Date?) {
-            guard let timestamp else { return }
-            if firstTimestamp == nil {
-                firstTimestamp = timestamp
-            }
+            firstTimestamp = firstTimestamp ?? timestamp
             lastTimestamp = timestamp
         }
 
-        /// How much of the walked length crosses ground the recording never
-        /// observed. ``RouteProvenance`` marks the segment arriving at a
-        /// point, so the first point — which arrives from nowhere — is
-        /// excluded by requiring a predecessor.
-        private mutating func recordInferred(
-            to point: RouteCoordinate,
-            segmentMeters meters: Double
-        ) {
-            guard previousPoint != nil, point.isInferred else { return }
-            inferredMeters += meters
-        }
-    }
-
-    public let pointCount: Int
-    public let startDate: Date?
-    public let endDate: Date?
-    public let duration: TimeInterval?
-    /// The part of ``duration`` the hiker spent moving — see
-    /// ``MovingTimeAccumulator``. `nil` when the route carries no clock, and
-    /// also when the rule was able to judge every window in it and called them
-    /// all stops, which is what a stationary recording's own sparse fixes look
-    /// like.
-    public let movingDuration: TimeInterval?
-    public let maxElevation: Measurement<UnitLength>?
-    public let minElevation: Measurement<UnitLength>?
-    public let elevationGain: Measurement<UnitLength>?
-    public let elevationLoss: Measurement<UnitLength>?
-    /// Distance over the whole clock, lunch and all. Kept exactly as it was:
-    /// it is what every hike this app has already saved reports, and quietly
-    /// redefining it would rewrite the history of walks nobody re-recorded.
-    ///
-    /// The distance is the part of the route the clock actually covers — all
-    /// of it for a route stamped throughout, less for a GPX whose stamps start
-    /// late or stop early. See ``Accumulator/timedDistanceFraction``.
-    public let averageSpeed: Measurement<UnitSpeed>?
-    /// The same distance over ``movingDuration`` instead. Always at least
-    /// ``averageSpeed``, and equal to it for a walk with no stop long enough
-    /// to see.
-    public let movingAverageSpeed: Measurement<UnitSpeed>?
-    /// The fastest the route was walked for a minute and a half, or `nil`
-    /// for a route with no stretch to measure it over. It is not held to
-    /// ``averageSpeed``, and can read under it: see
-    /// ``SustainedSpeedAccumulator``, which says why.
-    public let maxSpeed: Measurement<UnitSpeed>?
-    /// The part of the route that was reasoned about rather than measured, or
-    /// `nil` when every segment came from a fix. See ``RouteProvenance``.
-    public let inferredDistance: Measurement<UnitLength>?
-
-    /// Feeds the accumulator one point at a time, so a caller that is already
-    /// walking the route can produce these statistics from that same pass.
-    ///
-    /// Opening a hike used to walk its route twice — once here and once in
-    /// ``RouteProfile`` — and each walk computed its own per-segment
-    /// distances, which is the expensive part. ``RouteProfile`` computes them
-    /// unconditionally (they are its cumulative index), so it now drives this
-    /// builder as it goes and the second walk is gone.
-    public struct Builder {
-        private let distanceMeters: Double
-        private var accumulator = Accumulator()
-        private var pointCount = 0
-
-        public init(distanceMeters: Double) {
-            self.distanceMeters = distanceMeters
-        }
-
-        /// - Parameter segmentMeters: distance from the previously consumed
-        ///   point, or 0 for the first. Evaluated once per point — see
-        ///   ``Accumulator/consume(_:segmentMeters:)``.
-        public mutating func consume(
-            _ point: RouteCoordinate,
-            segmentMeters: @autoclosure () -> Double
-        ) {
-            pointCount += 1
-            accumulator.consume(point, segmentMeters: segmentMeters)
-        }
-
         public consuming func finish() -> HikeRouteStatistics {
-            HikeRouteStatistics(
-                distanceMeters: distanceMeters,
+            let elapsedSeconds = HikeRouteStatistics.clock(from: firstTimestamp, to: lastTimestamp)
+            // Moving time is a part of the elapsed clock, so it is reported
+            // only alongside one and never longer than one. The accumulator
+            // refuses to measure backwards, but a route whose last timestamp
+            // precedes its own high-water mark still ends earlier than it
+            // walked, and the row would otherwise claim more movement than the
+            // hike lasted.
+            let movingSeconds = elapsedSeconds.flatMap { elapsed in
+                let moving = min(movingTime.seconds, elapsed)
+                return moving > 0 ? moving : nil
+            }
+            // One distance through both clocks, the part of it they cover,
+            // rather than the metres the moving windows happened to contain: a
+            // hiker who found the two rows disagreeing about how far they went
+            // would be right to stop believing either.
+            let timedDistanceMeters = distanceMeters * timedDistanceFraction
+            return HikeRouteStatistics(
                 pointCount: pointCount,
-                accumulator: accumulator
+                startDate: firstTimestamp,
+                endDate: lastTimestamp,
+                duration: elapsedSeconds,
+                movingDuration: movingSeconds,
+                elevation: RouteElevationSummary(elevation),
+                averageMetersPerSecond: elapsedSeconds.map { timedDistanceMeters / $0 },
+                movingAverageMetersPerSecond: movingSeconds.map { timedDistanceMeters / $0 },
+                maxMetersPerSecond: sustainedSpeed.metersPerSecond,
+                inferredMeters: inferredMeters > 0 ? inferredMeters : nil
             )
         }
-    }
-
-    /// Walks `route` on its own, computing the per-segment distances it needs.
-    ///
-    /// The hike detail path goes through ``Builder`` instead, driven by the
-    /// walk ``RouteProfile`` performs anyway; this is for callers with nothing
-    /// else to walk for. Its legs are measured by the same rule —
-    /// ``RouteCoordinate/legMeters(from:)``, which gives a paused leg no
-    /// length — so the two paths agree.
-    public init(distanceMeters: Double, route: [RouteCoordinate]) {
-        var builder = Builder(distanceMeters: distanceMeters)
-        var previous: RouteCoordinate?
-        for point in route {
-            let origin = previous
-            previous = point
-            builder.consume(point, segmentMeters: origin.map(point.legMeters(from:)) ?? 0)
-        }
-        self = builder.finish()
     }
 
     /// ``duration`` without the walk: the first stamped point and the last
@@ -370,74 +318,24 @@ nonisolated public struct HikeRouteStatistics: Sendable {
         guard let first, let last, last > first else { return nil }
         return last.timeIntervalSince(first)
     }
+}
 
-    private init(
-        distanceMeters: Double,
-        pointCount: Int,
-        accumulator: Accumulator
-    ) {
-        self.pointCount = pointCount
-        startDate = accumulator.firstTimestamp
-        endDate = accumulator.lastTimestamp
-        duration = accumulator.duration
-        // Divided into the same distance the row above it uses, rather than
-        // into the metres the moving windows happened to contain: the two rows
-        // are the one distance seen through two clocks, and a hiker who found
-        // them disagreeing about how far they went would be right to stop
-        // believing either.
-        // Moving time is a part of the elapsed clock, so it is reported only
-        // alongside one and never longer than one. The accumulator refuses to
-        // measure backwards, but a route whose last timestamp precedes its own
-        // high-water mark still ends earlier than it walked, and the row would
-        // otherwise claim more movement than the hike lasted.
-        movingDuration = accumulator.duration.flatMap { duration in
-            let moving = min(accumulator.movingTime.seconds, duration)
-            return moving > 0 ? moving : nil
+nonisolated public extension HikeRouteStatistics {
+    /// Walks `route` on its own, computing the per-segment distances it needs.
+    ///
+    /// The hike detail path goes through ``Builder`` instead, driven by the
+    /// walk ``RouteProfile`` performs anyway; this is for callers with nothing
+    /// else to walk for. Its legs are measured by the same rule —
+    /// ``RouteCoordinate/legMeters(from:)``, which gives a paused leg no
+    /// length — so the two paths agree.
+    init(distanceMeters: Double, route: [RouteCoordinate]) {
+        var builder = Builder(distanceMeters: distanceMeters)
+        var previous: RouteCoordinate?
+        for point in route {
+            builder.consume(point, segmentMeters: previous.map(point.legMeters(from:)) ?? 0)
+            previous = point
         }
-        maxElevation = accumulator.elevation.maximumMeters.map { meters in
-            Measurement(value: meters, unit: .meters)
-        }
-        minElevation = accumulator.elevation.minimumMeters.map { meters in
-            Measurement(value: meters, unit: .meters)
-        }
-        if accumulator.elevation.hasChange {
-            elevationGain = Measurement(
-                value: accumulator.elevation.gainMeters,
-                unit: .meters
-            )
-            elevationLoss = Measurement(
-                value: accumulator.elevation.lossMeters,
-                unit: .meters
-            )
-        } else {
-            elevationGain = nil
-            elevationLoss = nil
-        }
-        // Both clocks measure the stretch between the first and the last
-        // stamped point, so both are divided into the length of that stretch
-        // rather than the length of the whole route. For a route stamped
-        // throughout — every hike this app has recorded — the cut is the whole
-        // route and neither number moves. See
-        // ``Accumulator/timedDistanceFraction``.
-        let timedDistanceMeters = distanceMeters * accumulator.timedDistanceFraction
-        averageSpeed = accumulator.duration.map { duration in
-            Measurement(
-                value: timedDistanceMeters / duration,
-                unit: .metersPerSecond
-            )
-        }
-        movingAverageSpeed = movingDuration.map { moving in
-            Measurement(
-                value: timedDistanceMeters / moving,
-                unit: .metersPerSecond
-            )
-        }
-        maxSpeed = accumulator.sustainedSpeed.metersPerSecond.map { sustained in
-            Measurement(value: sustained, unit: .metersPerSecond)
-        }
-        inferredDistance = accumulator.inferredMeters > 0
-            ? Measurement(value: accumulator.inferredMeters, unit: .meters)
-            : nil
+        self = builder.finish()
     }
 }
 

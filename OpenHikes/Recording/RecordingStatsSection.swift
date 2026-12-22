@@ -46,17 +46,13 @@ struct RecordingStatsSection: View {
     }
 
     private var elevationGain: String {
-        guard let gain = stats.elevationGainMeters else { return "—" }
-        return HikeFormat.elevation(
-            Measurement(value: gain, unit: UnitLength.meters)
-        )
+        guard let meters = stats.elevationGainMeters else { return "—" }
+        return HikeFormat.elevation(meters)
     }
 
     private var averageSpeed: String {
-        guard let speed = stats.averageSpeedMetersPerSecond else { return "—" }
-        return HikeFormat.speed(
-            Measurement(value: speed, unit: UnitSpeed.metersPerSecond)
-        )
+        guard let metersPerSecond = stats.averageSpeedMetersPerSecond else { return "—" }
+        return HikeFormat.speed(metersPerSecond)
     }
 
     /// The last few minutes rather than the whole walk — and the word
@@ -65,10 +61,8 @@ struct RecordingStatsSection: View {
     /// the distance beside this has stopped counting for the same reason.
     private var currentSpeed: String {
         if stats.isStationary { return String(localized: "Stopped") }
-        guard let speed = stats.recentSpeedMetersPerSecond else { return "—" }
-        return HikeFormat.speed(
-            Measurement(value: speed, unit: UnitSpeed.metersPerSecond)
-        )
+        guard let metersPerSecond = stats.recentSpeedMetersPerSecond else { return "—" }
+        return HikeFormat.speed(metersPerSecond)
     }
 
     /// A radius, so it is formatted like the distance above it rather than

@@ -29,7 +29,7 @@ nonisolated enum TotalsFormat {
     }
 
     static func height(_ meters: Double) -> String {
-        HikeFormat.elevation(Measurement(value: meters, unit: UnitLength.meters))
+        HikeFormat.elevation(meters)
     }
 
     /// Miles where ``distance(_:locale:)`` writes miles, and kilometres

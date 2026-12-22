@@ -22,7 +22,7 @@ import Testing
 struct ElevationFormatTests {
     private static func elevation(_ meters: Double, _ identifier: String) -> String {
         HikeFormat.elevation(
-            Measurement(value: meters, unit: .meters),
+            meters,
             locale: Locale(identifier: identifier)
         )
     }
@@ -149,7 +149,7 @@ struct ElevationFormatTests {
     func spoken(identifier: String, meters: Double, expected: String) {
         #expect(
             HikeFormat.spokenElevation(
-                Measurement(value: meters, unit: .meters),
+                meters,
                 locale: Locale(identifier: identifier)
             ) == expected
         )
@@ -180,7 +180,7 @@ struct ElevationFormatTests {
     func spokenNonFinite() {
         #expect(
             HikeFormat.spokenElevation(
-                Measurement(value: .nan, unit: .meters),
+                .nan,
                 locale: Locale(identifier: "en_US")
             ) == "—"
         )

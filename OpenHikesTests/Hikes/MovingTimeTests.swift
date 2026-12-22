@@ -117,10 +117,8 @@ struct MovingTimeTests {
             ),
             "expected about 1200 s of moving time, got \(moving)"
         )
-        let elapsedAverage = try #require(stats.averageSpeed)
-            .converted(to: .metersPerSecond).value
-        let movingAverage = try #require(stats.movingAverageSpeed)
-            .converted(to: .metersPerSecond).value
+        let elapsedAverage = try #require(stats.averageMetersPerSecond)
+        let movingAverage = try #require(stats.movingAverageMetersPerSecond)
         #expect(movingAverage.isApproximatelyEqual(to: Self.walkingSpeed, absoluteTolerance: 0.15))
         #expect(movingAverage > elapsedAverage * 2)
     }
@@ -222,8 +220,8 @@ struct MovingTimeTests {
             for: Self.walk([Leg(seconds: 900, metersPerSecond: Self.walkingSpeed)])
         )
         let locale = Locale(identifier: "de_DE")
-        let moving = try #require(stats.movingAverageSpeed)
-        let overall = try #require(stats.averageSpeed)
+        let moving = try #require(stats.movingAverageMetersPerSecond)
+        let overall = try #require(stats.averageMetersPerSecond)
 
         #expect(stats.movingDuration == stats.duration)
         #expect(moving == overall)
@@ -293,7 +291,7 @@ struct MovingTimeTests {
 
         #expect(stats.duration == 1800)
         #expect(stats.movingDuration == nil)
-        #expect(stats.movingAverageSpeed == nil)
+        #expect(stats.movingAverageMetersPerSecond == nil)
     }
 
     @Test("a single point has neither clock")
@@ -304,7 +302,7 @@ struct MovingTimeTests {
 
         #expect(stats.duration == nil)
         #expect(stats.movingDuration == nil)
-        #expect(stats.movingAverageSpeed == nil)
+        #expect(stats.movingAverageMetersPerSecond == nil)
     }
 
     /// Every point stamped with the same instant: a real shape, no clock. The
@@ -323,7 +321,7 @@ struct MovingTimeTests {
 
         #expect(stats.duration == nil)
         #expect(stats.movingDuration == nil)
-        #expect(stats.movingAverageSpeed == nil)
+        #expect(stats.movingAverageMetersPerSecond == nil)
     }
 
     /// A GPX with its points out of order. The offending sample used to be

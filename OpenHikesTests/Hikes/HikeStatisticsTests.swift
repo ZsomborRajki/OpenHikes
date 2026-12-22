@@ -35,10 +35,10 @@ struct HikeStatisticsTests {
     @Test("gain and loss accumulate every step, not just the extremes")
     func elevationGainAndLoss() throws {
         let stats = Fixture.hike(in: context).routeStatistics
-        #expect(try #require(stats.elevationGain).converted(to: .meters).value == 200)
-        #expect(try #require(stats.elevationLoss).converted(to: .meters).value == 60)
-        #expect(try #require(stats.maxElevation).converted(to: .meters).value == 260)
-        #expect(try #require(stats.minElevation).converted(to: .meters).value == 100)
+        #expect(try #require(stats.elevation.gainMeters) == 200)
+        #expect(try #require(stats.elevation.lossMeters) == 60)
+        #expect(try #require(stats.elevation.highMeters) == 260)
+        #expect(try #require(stats.elevation.lowMeters) == 100)
     }
 
     @Test("a route without elevation reports no elevation stats")
@@ -48,10 +48,10 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.64, longitude: 12.86),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
-        #expect(stats.elevationGain == nil)
-        #expect(stats.elevationLoss == nil)
-        #expect(stats.maxElevation == nil)
-        #expect(stats.minElevation == nil)
+        #expect(stats.elevation.gainMeters == nil)
+        #expect(stats.elevation.lossMeters == nil)
+        #expect(stats.elevation.highMeters == nil)
+        #expect(stats.elevation.lowMeters == nil)
     }
 
     /// One elevation reading is a measurement, not a profile — there's no
@@ -63,9 +63,9 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.64, longitude: 12.86),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
-        #expect(stats.elevationGain == nil)
-        #expect(stats.elevationLoss == nil)
-        #expect(stats.maxElevation?.value == 600)
+        #expect(stats.elevation.gainMeters == nil)
+        #expect(stats.elevation.lossMeters == nil)
+        #expect(stats.elevation.highMeters == 600)
     }
 
     /// A flat stretch is neither climb nor descent — deltas of exactly zero
@@ -76,8 +76,8 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.63 + Double(idx) * 0.001, longitude: 12.86, elevation: 600)
         }
         let stats = Fixture.hike(in: context, route: route).routeStatistics
-        #expect(try #require(stats.elevationGain).value == 0)
-        #expect(try #require(stats.elevationLoss).value == 0)
+        #expect(try #require(stats.elevation.gainMeters) == 0)
+        #expect(try #require(stats.elevation.lossMeters) == 0)
     }
 
     /// The user-visible end of the deadband. An imported GPX recorded by a
@@ -96,7 +96,7 @@ struct HikeStatisticsTests {
             )
         }
         let stats = Fixture.hike(in: context, route: route).routeStatistics
-        let gain = try #require(stats.elevationGain).converted(to: .meters).value
+        let gain = try #require(stats.elevation.gainMeters)
         #expect(
             gain < 10,
             """
@@ -125,8 +125,8 @@ struct HikeStatisticsTests {
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
         #expect(stats.duration == nil)
-        #expect(stats.averageSpeed == nil)
-        #expect(stats.maxSpeed == nil)
+        #expect(stats.averageMetersPerSecond == nil)
+        #expect(stats.maxMetersPerSecond == nil)
     }
 
     /// Some exporters stamp every point with the same instant. That's not a
@@ -140,8 +140,8 @@ struct HikeStatisticsTests {
         }
         let stats = Fixture.hike(in: context, route: route).routeStatistics
         #expect(stats.duration == nil)
-        #expect(stats.averageSpeed == nil)
-        #expect(stats.maxSpeed == nil)
+        #expect(stats.averageMetersPerSecond == nil)
+        #expect(stats.maxMetersPerSecond == nil)
     }
 
     // MARK: Speed
@@ -150,7 +150,7 @@ struct HikeStatisticsTests {
     func averageSpeed() throws {
         let hike = Fixture.hike(in: context)
         let stats = hike.routeStatistics
-        let speed = try #require(stats.averageSpeed).converted(to: .metersPerSecond).value
+        let speed = try #require(stats.averageMetersPerSecond)
         let expected = hike.distanceMeters / (try #require(stats.duration))
         #expect(speed.isApproximatelyEqual(to: expected, absoluteTolerance: 1e-9))
     }
@@ -175,7 +175,7 @@ struct HikeStatisticsTests {
             from: route[3].clCoordinate,
             to: route[4].clCoordinate
         )
-        let speed = try #require(stats.averageSpeed).converted(to: .metersPerSecond).value
+        let speed = try #require(stats.averageMetersPerSecond)
         #expect(try #require(stats.duration) == 111)
         #expect(
             speed.isApproximatelyEqual(to: timedMeters / 111, absoluteTolerance: 1e-6),
@@ -187,7 +187,7 @@ struct HikeStatisticsTests {
         )
         // Both rows are the one distance seen through two clocks, so the
         // moving row takes the same cut. Nothing here is a stop.
-        let moving = try #require(stats.movingAverageSpeed).converted(to: .metersPerSecond).value
+        let moving = try #require(stats.movingAverageMetersPerSecond)
         #expect(moving.isApproximatelyEqual(to: speed, absoluteTolerance: 1e-6))
     }
 
@@ -207,7 +207,7 @@ struct HikeStatisticsTests {
             from: route[0].clCoordinate,
             to: route[1].clCoordinate
         )
-        let speed = try #require(stats.averageSpeed).converted(to: .metersPerSecond).value
+        let speed = try #require(stats.averageMetersPerSecond)
         #expect(speed.isApproximatelyEqual(to: timedMeters / 111, absoluteTolerance: 1e-6))
     }
 
@@ -225,7 +225,7 @@ struct HikeStatisticsTests {
         ]
         let hike = Fixture.hike(in: context, route: route)
         let stats = hike.routeStatistics
-        let speed = try #require(stats.averageSpeed).converted(to: .metersPerSecond).value
+        let speed = try #require(stats.averageMetersPerSecond)
         #expect(speed.isApproximatelyEqual(to: hike.distanceMeters / 333, absoluteTolerance: 1e-6))
     }
 
@@ -246,8 +246,8 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.634, longitude: 12.86, timestamp: start.addingTimeInterval(390)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
-        let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value
-        let average = try #require(stats.averageSpeed).converted(to: .metersPerSecond).value
+        let fastest = try #require(stats.maxMetersPerSecond)
+        let average = try #require(stats.averageMetersPerSecond)
         #expect(fastest.isApproximatelyEqual(to: 3.7, absoluteTolerance: 0.1))
         #expect(fastest > average)
     }
@@ -271,7 +271,7 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.640, longitude: 12.86, timestamp: start.addingTimeInterval(601)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
-        let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value
+        let fastest = try #require(stats.maxMetersPerSecond)
 
         #expect(fastest <= RecordingFixPolicy.maximumSpeed)
         // The brisk start, 222 m in each 100 s, reported as itself: the jump
@@ -293,7 +293,7 @@ struct HikeStatisticsTests {
                 timestamp: start.addingTimeInterval(Double(idx))
             )
         }
-        #expect(Fixture.hike(in: context, route: route).routeStatistics.maxSpeed == nil)
+        #expect(Fixture.hike(in: context, route: route).routeStatistics.maxMetersPerSecond == nil)
     }
 
     /// A point with no timestamp says where the route went and not when. The
@@ -311,7 +311,7 @@ struct HikeStatisticsTests {
             RouteCoordinate(latitude: 47.636, longitude: 12.86, timestamp: start.addingTimeInterval(600)),
         ]
         let stats = Fixture.hike(in: context, route: route).routeStatistics
-        let fastest = try #require(stats.maxSpeed).converted(to: .metersPerSecond).value
+        let fastest = try #require(stats.maxMetersPerSecond)
         #expect(fastest.isFinite)
         #expect(fastest.isApproximatelyEqual(to: 1.11, absoluteTolerance: 0.1))
     }
@@ -324,7 +324,7 @@ struct HikeStatisticsTests {
         let route = (0..<3).map { idx in
             RouteCoordinate(latitude: 47.63, longitude: 12.86, timestamp: start.addingTimeInterval(Double(idx) * 60))
         }
-        #expect(Fixture.hike(in: context, route: route).routeStatistics.maxSpeed == nil)
+        #expect(Fixture.hike(in: context, route: route).routeStatistics.maxMetersPerSecond == nil)
     }
 
     // MARK: Presentation

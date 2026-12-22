@@ -97,7 +97,7 @@ struct RecordedMaxSpeedTests {
     private static func savedMaxSpeed(of points: [RecordingPoint]) throws -> (segment: Double, shown: Double) {
         let prepared = try RecordingPreparation.prepare(points: points, startedAt: start)
         let statistics = HikeRouteStatistics(distanceMeters: prepared.distanceMeters, route: prepared.route)
-        let shown = try #require(statistics.maxSpeed).converted(to: .metersPerSecond).value
+        let shown = try #require(statistics.maxMetersPerSecond)
         return (fastestSegment(of: prepared.route), shown)
     }
 

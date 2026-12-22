@@ -110,13 +110,13 @@ struct HikeDetailWorkloadTests {
 
         let expected = [
             "Duration": standalone.duration.map(HikeFormat.duration),
-            "Elevation Gain": standalone.elevationGain.map { HikeFormat.elevation($0) },
-            "Elevation Loss": standalone.elevationLoss.map { HikeFormat.elevation($0) },
-            "Max Elevation": standalone.maxElevation.map { HikeFormat.elevation($0) },
-            "Min Elevation": standalone.minElevation.map { HikeFormat.elevation($0) },
-            "Overall Avg Speed": standalone.averageSpeed.map { HikeFormat.speed($0) },
-            "Moving Avg Speed": standalone.movingAverageSpeed.map { HikeFormat.speed($0) },
-            "Max Speed": standalone.maxSpeed.map { HikeFormat.speed($0) },
+            "Elevation Gain": standalone.elevation.gainMeters.map { HikeFormat.elevation($0) },
+            "Elevation Loss": standalone.elevation.lossMeters.map { HikeFormat.elevation($0) },
+            "Max Elevation": standalone.elevation.highMeters.map { HikeFormat.elevation($0) },
+            "Min Elevation": standalone.elevation.lowMeters.map { HikeFormat.elevation($0) },
+            "Overall Avg Speed": standalone.averageMetersPerSecond.map { HikeFormat.speed($0) },
+            "Moving Avg Speed": standalone.movingAverageMetersPerSecond.map { HikeFormat.speed($0) },
+            "Max Speed": standalone.maxMetersPerSecond.map { HikeFormat.speed($0) },
         ]
         for (label, value) in expected {
             let stat = prepared.stats.first { stat in stat.label == label }
@@ -127,11 +127,11 @@ struct HikeDetailWorkloadTests {
         }
 
         #expect(
-            standalone.maxSpeed != nil,
+            standalone.maxMetersPerSecond != nil,
             "the fixture holds a fastest speed, so the comparison above has to have something to compare"
         )
         #expect(
-            standalone.movingAverageSpeed != nil,
+            standalone.movingAverageMetersPerSecond != nil,
             "the fixture never stops, so both speed rows have to be present for the comparison to mean anything"
         )
         #expect(prepared.profile.coordinates.count == route.count)

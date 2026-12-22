@@ -40,8 +40,8 @@ struct HikeListMetricsSidecarTests {
         #expect(state.listOrder == 3)
         let climb = try #require(state.climbMeters)
         let descent = try #require(state.descentMeters)
-        let expectedClimb = try #require(hike.routeStatistics.elevationGain?.value)
-        let expectedDescent = try #require(hike.routeStatistics.elevationLoss?.value)
+        let expectedClimb = try #require(hike.routeStatistics.elevation.gainMeters)
+        let expectedDescent = try #require(hike.routeStatistics.elevation.lossMeters)
         #expect(climb.isApproximatelyEqual(to: expectedClimb, absoluteTolerance: 1e-6))
         #expect(descent.isApproximatelyEqual(to: expectedDescent, absoluteTolerance: 1e-6))
     }

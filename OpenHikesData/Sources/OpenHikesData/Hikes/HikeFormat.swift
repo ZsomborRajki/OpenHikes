@@ -139,11 +139,11 @@ nonisolated public enum HikeFormat {
     /// assert whatever the machine happened to be set to — which is exactly
     /// how a formatting bug survives a green test run.
     public static func elevation(
-        _ measurement: Measurement<UnitLength>,
+        _ meters: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard measurement.value.isFinite else { return "—" }
-        return WidgetFormat.elevation(meters: measurement.converted(to: .meters).value, locale: locale)
+        guard meters.isFinite else { return "—" }
+        return WidgetFormat.elevation(meters: meters, locale: locale)
     }
 
     /// The same height, in words, for a sentence that is read aloud.
@@ -154,15 +154,11 @@ nonisolated public enum HikeFormat {
     /// draws "1,755 ft" — rather than the "535 meters at 0.4 miles" this used
     /// to say.
     public static func spokenElevation(
-        _ measurement: Measurement<UnitLength>,
+        _ meters: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard measurement.value.isFinite else { return "—" }
-        return WidgetFormat.elevation(
-            meters: measurement.converted(to: .meters).value,
-            locale: locale,
-            width: .wide
-        )
+        guard meters.isFinite else { return "—" }
+        return WidgetFormat.elevation(meters: meters, locale: locale, width: .wide)
     }
 
     /// One decimal, in whatever unit the reader's region measures speed in.
@@ -184,13 +180,10 @@ nonisolated public enum HikeFormat {
     /// simulator's own region would assert whatever the machine happened to be
     /// set to — which is how a formatting bug survives a green test run.
     public static func speed(
-        _ measurement: Measurement<UnitSpeed>,
+        _ metersPerSecond: Double,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        guard measurement.value.isFinite else { return "—" }
-        return WidgetFormat.speed(
-            metersPerSecond: measurement.converted(to: .metersPerSecond).value,
-            locale: locale
-        )
+        guard metersPerSecond.isFinite else { return "—" }
+        return WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale)
     }
 }
