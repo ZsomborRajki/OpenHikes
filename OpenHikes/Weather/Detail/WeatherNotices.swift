@@ -88,10 +88,8 @@ struct WeatherAlertsCard: View {
 /// reason its row exists. WeatherKit returns `nil` rather than an empty list
 /// where it has no alerting partner, and drawing both as "None" would tell a
 /// hiker in a country nobody reports from that the ridge is clear — on the
-/// authority of an app that has no idea. See ``WeatherAlerts``. Nothing at
-/// all is drawn for a reading restored from a build that never asked for
-/// `.alerts`, nor while an alert stands: that one is at the head of the
-/// sheet.
+/// authority of an app that has no idea. See ``WeatherAlerts``. No row is
+/// drawn while an alert stands: that one is at the head of the sheet.
 ///
 /// The age is the other half of the badge's dimming: the map shows only that
 /// something is off, deliberately, because a timestamp over the map is
@@ -135,7 +133,7 @@ struct WeatherStandingCard: View {
                     value: String(localized: "Not reported here")
                 )
             )
-        case .active, .none:
+        case .active:
             break
         }
         items.append(

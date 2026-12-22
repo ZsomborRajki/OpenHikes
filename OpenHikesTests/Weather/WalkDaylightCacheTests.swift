@@ -24,14 +24,26 @@ struct WalkDaylightCacheTests {
     private static let daylight = WeatherDaylight(civilDusk: noon.addingTimeInterval(8 * 3600))
     private static let snapshot = reading(capturedAt: noon, daylight: daylight)
 
-    private static func reading(capturedAt: Date, daylight: WeatherDaylight) -> WeatherSnapshot {
+    /// `daylight` is that of the reading's one day, and `nil` for no day.
+    private static func reading(capturedAt: Date, daylight: WeatherDaylight?) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "sun.max.fill",
             temperature: Measurement(value: 12, unit: UnitTemperature.celsius),
             conditionDescription: "Clear",
             capturedAt: capturedAt,
             conditions: .preview,
-            daylight: daylight
+            days: daylight.map { light in
+                [
+                    WeatherDaySummary(
+                        date: capturedAt.addingTimeInterval(-12 * 3600),
+                        symbolName: "sun.max.fill",
+                        highTemperature: Measurement(value: 16, unit: UnitTemperature.celsius),
+                        lowTemperature: Measurement(value: 4, unit: UnitTemperature.celsius),
+                        precipitationChance: 0,
+                        civilDusk: light.civilDusk
+                    ),
+                ]
+            } ?? []
         )
     }
 
@@ -113,6 +125,20 @@ struct WalkDaylightCacheTests {
         manager.focus(on: walked, willRequest: true)
 
         #expect(manager.state.subject == walked)
+        #expect(manager.daylight(forWalkOn: Self.walkedID, at: Self.budapest) == Self.daylight)
+    }
+
+    /// A reading taken after the last day of its forecast keeps no day, so it
+    /// has no dusk to give, and must not hide the dusk another one has.
+    @Test("a reading with no day has no dusk, and an older one still answers")
+    func aReadingWithNoDayIsPassedOver() {
+        let manager = WeatherManager(widgetPublisher: .inert)
+        let walked = WeatherSubject.trail(Self.budapest, hikeID: Self.walkedID, name: "Ridge Loop")
+        let later = Self.noon.addingTimeInterval(3600)
+        manager.applyUITestSnapshot(Self.reading(capturedAt: later, daylight: nil), subject: walked)
+        #expect(manager.daylight(forWalkOn: Self.walkedID, at: Self.budapest) == nil)
+
+        manager.applyUITestSnapshot(Self.snapshot, subject: .me(Self.budapest))
         #expect(manager.daylight(forWalkOn: Self.walkedID, at: Self.budapest) == Self.daylight)
     }
 

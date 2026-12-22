@@ -81,52 +81,19 @@ nonisolated struct WeatherSnapshot: Equatable, Sendable {
     let hourly: [WeatherHourSummary]
     /// The week ahead, from the same response — see ``WeatherDaySummary``.
     ///
-    /// **Empty rather than optional, which is ``hourly``'s treatment and
-    /// deliberately not ``daylight``'s.** The worry that argues for an
-    /// optional is real: `.daily` was in the request before anything read more
-    /// than its first day, so a blob written by one of those builds carries no
-    /// week, and that is not the same fact as a provider with no daily
-    /// forecast for the point. It is answered by the reset policy rather than
-    /// by a third state — the stored field is non-optional, so such a blob
-    /// fails to decode once and is replaced seconds after launch rather than
-    /// being read as an answer about the weather. See ``WeatherReadingStore``,
-    /// whose header calls that the whole cost of adding a field.
+    /// Begins with the day the reading was taken on, whose dusk is the
+    /// walk's — see ``WeatherManager/daylight(forWalkOn:at:)``. The sheet
+    /// draws the day in progress instead — see ``WeatherToday``.
     ///
-    /// An optional would buy nothing here anyway. ``daylight`` is optional
-    /// because *absent* and *present with no sunset* are different things a
-    /// reader can see; `nil` and `[]` are not, because the only code that
-    /// reads this asks one question of it, which is whether there are rows to
-    /// draw.
+    /// Empty, as ``hourly`` is, where the provider had no daily forecast for
+    /// the point, and where the reading was taken after the last day of the
+    /// forecast that came with it.
     let days: [WeatherDaySummary]
-    /// The day's light and its temperature range — see ``WeatherDaylight``.
-    ///
-    /// The day the reading was taken on. The walk's dusk is read from it, and
-    /// a reading from another day has a dusk that has passed. The sheet's
-    /// *Daylight* card draws the day in progress instead, from ``days`` —
-    /// see ``WeatherToday``.
-    ///
-    /// **Optional, where ``conditions`` is not and ``hourly`` is empty-but-
-    /// present.** The three are deliberately different and the difference is
-    /// the reset policy. A blob written before `conditions` existed *should*
-    /// fail to decode and be refetched, because a reading without them is
-    /// wrong. An empty strip is a real answer. And an absent daylight is a
-    /// real answer twice over: a provider with no daily data for the point,
-    /// and a reading restored from a build that did not ask for `.daily` — so
-    /// this one is `nil`-able rather than decode-failing, and an old blob
-    /// keeps working until the next fetch fills it in.
-    let daylight: WeatherDaylight?
     /// What `.alerts` said about this place — see ``WeatherAlerts``.
-    ///
-    /// Optional for the reason ``daylight`` is, plus one that is specific to
-    /// it and sharper: the type's own ``WeatherAlerts/unavailable`` already
-    /// means *nobody is watching here*, and a blob written by a build that
-    /// never asked for `.alerts` must not decode as that. "This build did not
-    /// ask" and "this region has no alerting partner" are different facts and
-    /// only one of them is about the weather, so the absent case is the
-    /// optional's `nil` and `unavailable` is kept for the answer WeatherKit
-    /// actually gave.
-    let alerts: WeatherAlerts?
+    let alerts: WeatherAlerts
 
+    /// Alerts default to ``WeatherAlerts/unavailable``, which claims nothing:
+    /// a reading that leaves them out must never pass for an all-clear.
     init(
         symbolName: String,
         temperature: Measurement<UnitTemperature>,
@@ -135,8 +102,7 @@ nonisolated struct WeatherSnapshot: Equatable, Sendable {
         conditions: WeatherConditions,
         hourly: [WeatherHourSummary] = [],
         days: [WeatherDaySummary] = [],
-        daylight: WeatherDaylight? = nil,
-        alerts: WeatherAlerts? = nil
+        alerts: WeatherAlerts = .unavailable
     ) {
         self.symbolName = symbolName
         self.temperature = temperature
@@ -145,16 +111,14 @@ nonisolated struct WeatherSnapshot: Equatable, Sendable {
         self.conditions = conditions
         self.hourly = hourly
         self.days = days
-        self.daylight = daylight
         self.alerts = alerts
     }
 
     init(
         _ weather: CurrentWeather,
-        hourly: [WeatherHourSummary] = [],
-        days: [WeatherDaySummary] = [],
-        daylight: WeatherDaylight? = nil,
-        alerts: WeatherAlerts? = nil
+        hourly: [WeatherHourSummary],
+        days: [WeatherDaySummary],
+        alerts: WeatherAlerts
     ) {
         self.init(
             symbolName: weather.symbolName,
@@ -164,7 +128,6 @@ nonisolated struct WeatherSnapshot: Equatable, Sendable {
             conditions: WeatherConditions(weather),
             hourly: hourly,
             days: days,
-            daylight: daylight,
             alerts: alerts
         )
     }
@@ -207,15 +170,10 @@ extension WeatherHourSummary {
 }
 
 extension WeatherDaySummary {
-    /// The one place WeatherKit's daily shape is read as a forecast.
+    /// The one place WeatherKit's daily shape is read.
     ///
-    /// The other reader of `.daily` is ``WeatherDaylight``, which takes one
-    /// day's sun out of the same ten. They are deliberately separate: that one
-    /// answers *when does the light go on the day the reading was taken*, for
-    /// the walk's dusk, and this one answers *which day should I walk*, which
-    /// is a fact about the week. Each day keeps its own sun as well, for the
-    /// sheet's *Daylight* card, which draws the day in progress when the
-    /// sheet opens rather than the day the reading was taken on — see
+    /// Each day keeps its own sun: the first day's is the walk's dusk, and
+    /// the sheet's *Daylight* card draws the day in progress — see
     /// ``WeatherToday``.
     ///
     /// `nonisolated` for the reason ``WeatherHourSummary``'s own mapping is:
@@ -686,11 +644,16 @@ final class WeatherManager {
     /// before a new one arrives. The newest capture wins because the cache is
     /// ordered by use, and a trail last opened yesterday still holds
     /// yesterday's dusk.
+    ///
+    /// The light is that of the first of ``WeatherSnapshot/days``, the day
+    /// the reading was taken on, and not of the day in progress: a dusk that
+    /// has passed is one ``DuskWatch`` says nothing about. A reading with no
+    /// days is passed over, so that it cannot hide an older one that has them.
     func daylight(forWalkOn hikeID: UUID, at coordinate: CLLocationCoordinate2D?) -> WeatherDaylight? {
         cache.values
-            .filter { $0.snapshot.daylight != nil && $0.subject.isAbout(walkOn: hikeID, at: coordinate) }
+            .filter { !$0.snapshot.days.isEmpty && $0.subject.isAbout(walkOn: hikeID, at: coordinate) }
             .max { $0.snapshot.capturedAt < $1.snapshot.capturedAt }?
-            .snapshot.daylight
+            .snapshot.days.first?.daylight
     }
 
     /// Fetches current weather for `subject`, keeping the last reading for it
@@ -863,8 +826,8 @@ final class WeatherManager {
         for subject: WeatherSubject,
         standing: () -> (WeatherSnapshot, WeatherSubject)?
     ) async {
-        guard let notifier, let alerts = snapshot.alerts else { return }
-        guard !touchAlertWatch(for: subject).unannounced(in: alerts).isEmpty else { return }
+        guard let notifier else { return }
+        guard !touchAlertWatch(for: subject).unannounced(in: snapshot.alerts).isEmpty else { return }
         // Asked rather than assumed, and asked only when there is something to
         // say: `authorize()` prompts the first time, and a prompt that arrives
         // because a storm warning just came in is a question about something
@@ -872,11 +835,10 @@ final class WeatherManager {
         // something that may never happen.
         guard await notifier.authorize(),
               !Task.isCancelled,
-              let (reading, place) = standing(),
-              let standingAlerts = reading.alerts else { return }
+              let (reading, place) = standing() else { return }
         let pass = UUID()
         var watch = touchAlertWatch(for: place)
-        let worthSaying = watch.observed(standingAlerts, by: pass)
+        let worthSaying = watch.observed(reading.alerts, by: pass)
         alertWatches[place.key] = watch
         guard let worst = worthSaying.first else { return }
         let shown = await notifier.post(
@@ -1000,13 +962,13 @@ extension WeatherSnapshot {
             conditions: .preview,
             hourly: WeatherHourSummary.previewStrip,
             days: WeatherDaySummary.previewWeek,
-            daylight: .uiTestFixture
+            alerts: .clear
         )
     }
 }
 
 extension WeatherDaylight {
-    /// The daylight `--ui-test-weather` publishes.
+    /// The first day's light in the week `--ui-test-weather` publishes.
     ///
     /// Relative to the launch rather than at fixed clock times, for the reason
     /// ``WeatherSnapshot/uiTestFixture`` is computed: a run at nine in the
@@ -1018,15 +980,7 @@ extension WeatherDaylight {
         return Self(
             sunrise: now.addingTimeInterval(-Preview.sunriseSecondsAgo),
             sunset: now.addingTimeInterval(Preview.sunsetSecondsAhead),
-            civilDusk: now.addingTimeInterval(Preview.civilDuskSecondsAhead),
-            highTemperature: Measurement(
-                value: Preview.highCelsius,
-                unit: UnitTemperature.celsius
-            ),
-            lowTemperature: Measurement(
-                value: Preview.lowCelsius,
-                unit: UnitTemperature.celsius
-            )
+            civilDusk: now.addingTimeInterval(Preview.civilDuskSecondsAhead)
         )
     }
 
@@ -1040,8 +994,6 @@ extension WeatherDaylight {
         /// temperate latitudes — and far enough from it that a row wired to
         /// the wrong one shows.
         static let civilDuskSecondsAhead: TimeInterval = 120 * 60
-        static let highCelsius: Double = 16
-        static let lowCelsius: Double = 4
     }
 }
 

@@ -79,8 +79,7 @@ extension WeatherSkyTests {
             conditionDescription: "Cloudy",
             capturedAt: try time(day: 0, evening, in: calendar),
             conditions: .preview,
-            days: week,
-            daylight: week.first?.daylight
+            days: week
         )
     }
 
