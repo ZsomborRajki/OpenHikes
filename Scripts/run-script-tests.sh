@@ -2673,6 +2673,24 @@ if expect_status 0 && expect_contains "$output" "Waypoints: 4" "the summary"; th
     pass
 fi
 
+# Long enough that the list of waypoints overfills a pipe's 64 KB, so a reader
+# that stops after the first line fails the writer.
+long_route_gpx="$work/long-route.gpx"
+awk 'BEGIN {
+    print "<gpx version=\"1.1\" creator=\"script-tests\"><trk><trkseg>"
+    for (i = 0; i < 8000; i++) {
+        printf "<trkpt lat=\"47.%06d\" lon=\"12.%06d\"/>\n", 500000 + i, 600000 + i
+    }
+    print "</trkseg></trk></gpx>"
+}' > "$long_route_gpx"
+run_script "simulate-hike --full summarises a route of thousands of points" \
+    "$simulate_hike" start --device "$pro_udid" --route "$long_route_gpx" --full --dry-run
+if expect_status 0 \
+    && expect_contains "$output" "Waypoints: 8000 (47.500000,12.600000 -> 47.507999,12.607999)" \
+        "the summary"; then
+    pass
+fi
+
 run_script "simulate-hike hands the waypoints and the playback options to simctl" \
     "$simulate_hike" start --device "$pro_udid" --route "$route_gpx" --speed 4 --interval 2
 if expect_status 0 \

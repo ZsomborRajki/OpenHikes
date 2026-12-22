@@ -166,8 +166,10 @@ if (( waypoint_count < 2 )); then
     exit 1
 fi
 
-first_waypoint="$(printf '%s\n' "$waypoints" | head -1)"
-last_waypoint="$(printf '%s\n' "$waypoints" | tail -1)"
+# Not through `head -1`: it leaves the pipe early, and on a long route the
+# writer's failure ends the script under `pipefail`.
+first_waypoint="${waypoints%%$'\n'*}"
+last_waypoint="${waypoints##*$'\n'}"
 echo "Route: $route"
 echo "Simulator: $device"
 echo "Waypoints: $waypoint_count ($first_waypoint -> $last_waypoint)"
