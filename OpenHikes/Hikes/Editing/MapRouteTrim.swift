@@ -252,7 +252,7 @@ extension MapView.Coordinator {
 
     /// The renderer for one of this file's polylines, or `nil` for any other.
     func routeTrimRenderer(for polyline: MKPolyline) -> MKPolylineRenderer? {
-        if routeTrimMap.focus === polyline { return routeTrimFocusRenderer(for: polyline) }
+        if routeTrimMap.focus === polyline { return routeTrimDashedRenderer(for: polyline, width: Self.trimFocusWidth) }
         if let kept = routeTrimKeptRenderer(for: polyline) { return kept }
         if let stretch = routeStretchRenderer(for: polyline) { return stretch }
         let isLeading = routeTrimMap.leadingCover === polyline
@@ -290,15 +290,16 @@ extension MapView.Coordinator {
         return renderer
     }
 
-    /// The stretch being looked at: dashed in orange, over everything else.
-    private func routeTrimFocusRenderer(for polyline: MKPolyline) -> MKPolylineRenderer {
+    /// A stretch being looked at, picked out or pulled: dashed in orange, over
+    /// everything else.
+    func routeTrimDashedRenderer(for polyline: MKPolyline, width: CGFloat) -> MKPolylineRenderer {
         let renderer = MKPolylineRenderer(polyline: polyline)
         #if os(macOS)
         renderer.strokeColor = NSColor.systemOrange
         #else
         renderer.strokeColor = UIColor.systemOrange
         #endif
-        renderer.lineWidth = Self.trimFocusWidth
+        renderer.lineWidth = width
         renderer.lineDashPattern = [3, 5]
         renderer.lineJoin = .round
         renderer.lineCap = .round

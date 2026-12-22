@@ -99,7 +99,8 @@ final class RouteTrimSession {
     /// ``keptEndsMeet`` is, for the menu that reads it.
     private(set) var canStartLoopAtCut = false
     /// Whether a path is being asked for, which shows a spinner beside the
-    /// button that asked.
+    /// button that asked. Set only inside ``holdingSteps(_:)``: the buttons
+    /// are held by ``isMakingStep`` and do not ask this.
     var isRouting = false
     /// Whether a step is being worked out and drawn, which holds every
     /// control that changes the line: one change at a time, each made on
@@ -300,11 +301,6 @@ final class RouteTrimSession {
         junctionSearch = Task { [weak self] in await self?.findJunctions() }
     }
 
-    /// A hike with nothing but its line — see ``load(_:)``.
-    func load(_ route: [RouteCoordinate]) async {
-        await load(RouteEditSources(current: route))
-    }
-
     // MARK: The cuts
 
     func position(of handle: RouteTrimHandle) -> Double {
@@ -319,11 +315,7 @@ final class RouteTrimSession {
     func cuts(_ handle: RouteTrimHandle) -> Bool {
         // Picking a stretch out, the handles cut nothing.
         guard !isSelectingStretch else { return false }
-        if pausesTakenOff.contains(handle.endPause) { return true }
-        return switch handle {
-        case .start: startMeters > 0
-        case .end: endMeters < totalMeters
-        }
+        return handle.isCut(at: position(of: handle), alongWholeOf: totalMeters, takingOff: pausesTakenOff)
     }
 
     /// Moves one cut, held at least ``minimumKeptMeters`` short of the other
@@ -627,7 +619,7 @@ extension RouteTrimSession {
         line = after
         startMeters = min(max(cuts.range?.lowerBound ?? 0, 0), after.totalMeters)
         endMeters = min(max(cuts.range?.upperBound ?? after.totalMeters, startMeters), after.totalMeters)
-        pausesTakenOff = cuts.range == nil ? [] : cuts.takingOff
+        pausesTakenOff = cuts.takingOff
         anchors = [.start: (after, startMeters), .end: (after, endMeters)]
         noteCuts()
         focusedCheckID = nil

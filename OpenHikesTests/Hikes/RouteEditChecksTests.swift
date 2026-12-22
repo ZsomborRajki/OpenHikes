@@ -134,7 +134,7 @@ struct RouteEditChecksTests {
         let sources = await RouteEditSources.reading(hike, drawn: Self.saved, in: context.container)
 
         #expect(sources == RouteEditSources(current: Self.saved))
-        #expect(sources.whole.route == Self.saved)
+        #expect(try await sources.openedLine().route == Self.saved)
         #expect(!sources.isMissingOriginal)
     }
 

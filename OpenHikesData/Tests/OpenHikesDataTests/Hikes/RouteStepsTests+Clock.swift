@@ -90,7 +90,7 @@ extension RouteStepsTests {
         let long = (0..<count).map { Self.point(Double($0) / 100) }
         let length = long.lengthMeters
         // Doubled back, then cut short of home, so it may be doubled again.
-        let steps: [RouteStep] = [.outAndBack, .trim(0...(length * 2 - 500), endPauses: 0), .outAndBack]
+        let steps: [RouteStep] = [.outAndBack, .trim(0...(length * 2 - 500), endPauses: []), .outAndBack]
 
         let applied = RouteSteps.applying(steps, to: long)
 
@@ -164,7 +164,7 @@ extension RouteStepsTests {
         let ride = Self.rideLine
         let atTheRide = Self.step * 4
         let redrawn = RouteStep.replace(Self.step...(Self.step * 2), with: .straight)
-        let cut = RouteStep.trim((Self.step * 0.5)...(Self.step * 2.5), endPauses: 0)
+        let cut = RouteStep.trim((Self.step * 0.5)...(Self.step * 2.5), endPauses: [])
 
         let offTheEnd = RouteSteps.applying([.pause(atTheRide...ride.lengthMeters), redrawn, cut], to: ride)
         let fromTheStart = RouteSteps.applying([.pause(0...atTheRide), redrawn, cut], to: ride)
@@ -217,14 +217,14 @@ extension RouteStepsTests {
 
         let cutAtTheEnd = RouteSteps.applying(
             [
-                .trim(0...end, endPauses: 0),
+                .trim(0...end, endPauses: []),
                 .closeLoop(RoutePath([spot(at: end + droppedEnd), around, spot(at: 0)])),
             ],
             to: Self.line
         ).route
         let cutAtTheStart = RouteSteps.applying(
             [
-                .trim(start...Self.total, endPauses: 0),
+                .trim(start...Self.total, endPauses: []),
                 .closeLoop(RoutePath([spot(at: Self.total), around, spot(at: start - droppedEnd)])),
             ],
             to: Self.line
@@ -265,7 +265,7 @@ extension RouteStepsTests {
         let inside = distances[4] + 20
 
         let taken = RouteSteps.applying(.pause(inside...(inside + 20)), to: detoured)
-        let cut = RouteSteps.applying(.trim(0...inside, endPauses: 0), to: detoured)
+        let cut = RouteSteps.applying(.trim(0...inside, endPauses: []), to: detoured)
 
         let share = 180 * 20 / crossing
         #expect(RouteTrim.recordedSeconds(of: taken).isApproximatelyEqual(to: 600 - share, absoluteTolerance: 0.01))
@@ -288,7 +288,7 @@ extension RouteStepsTests {
 
     @Test("the line a workout is written from is the one before its clock was taken away")
     func theClockedLine() {
-        let cut = RouteStep.trim(0...(Self.step * 6), endPauses: 0)
+        let cut = RouteStep.trim(0...(Self.step * 6), endPauses: [])
 
         let cutThenTurned = RouteSteps.applying([cut, .reverse], to: Self.line)
 

@@ -58,7 +58,10 @@ nonisolated public enum RouteTrim {
     /// The ends of a line at which a cut standing on the end itself takes
     /// off the pause there, as a cut anywhere else does — see *A pause at a
     /// cut* in the file header.
-    public struct EndPauses: OptionSet, Hashable, Sendable {
+    ///
+    /// Coded as its raw number, which hikes keep on devices and in iCloud, so
+    /// a bit never changes its meaning.
+    public struct EndPauses: OptionSet, Codable, Hashable, Sendable {
         public let rawValue: Int
 
         public init(rawValue: Int) {

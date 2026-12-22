@@ -82,7 +82,7 @@ struct RouteEditForeignLineTests {
         let sources = await RouteEditSources.reading(hike, drawn: hike.route, in: context.container)
 
         #expect(sources.saved == redrawn)
-        #expect(sources.whole.route == redrawn, "not the first line, trimmed")
+        #expect(try await sources.openedLine().route == redrawn, "not the first line, trimmed")
         #expect(sources.edit?.original == nil, "no original to revert to")
         #expect(sources.edit?.trim == nil)
     }
