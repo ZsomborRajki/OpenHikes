@@ -3,7 +3,8 @@
 //  OpenHikesUITests
 //
 //  The share form's two new gestures, which did not fit in the class they
-//  belong to: correcting the hike's name, and leaving a photograph out.
+//  belong to: correcting the hike's name, and leaving a photograph out. And
+//  the form a hike that cannot be shared opens on, which has neither.
 //
 //  Not a second test class — SwiftLint's `single_test_class` forbids that, and
 //  a new class would also have to be added to the list of functional classes
@@ -11,7 +12,7 @@
 //  these are `CommunityUITests` methods, and `--suite CommunityUITests` still
 //  selects them.
 //
-//  Both drive the form and then assert somewhere else — the detail screen's
+//  The gestures drive the form and then assert somewhere else — the detail screen's
 //  title, the hike's own gallery — because what #389 asked for is that these
 //  edits belong to the *hike* rather than to the copy that goes public. An
 //  assertion read back out of the field it was typed into would prove only
@@ -188,5 +189,125 @@ extension CommunityUITests {
             waitUntil(timeout: UITestTimeout.trace) { count.value as? String == "2" },
             "the picture struck off in the gallery should be off the form too"
         )
+    }
+
+    /// A walk too short to share is told so, and asked for nothing.
+    @MainActor
+    func testAHikeTooShortToShareIsToldSoAndAskedNothing() {
+        // Without the location `launchCommunity` turns on: a permission prompt
+        // would stand over the notice this import raises, that not every one
+        // of the fixture's places was kept.
+        let app = launchApp(
+            arguments: [
+                "--ui-test-expanded-sheet",
+                "--ui-test-community=\(SeededCommunityScenario.seeded.rawValue)",
+                "--ui-test-import-gpx=ThumseeCrowdedPlaces",
+            ]
+        )
+        tapWhenReady(app.alerts["Not Every Place Was Imported"].buttons["OK"])
+        openHikeDetail(in: app, titled: "Thumsee Crowded Places")
+
+        tapWhenReady(element("community-share-button", in: app))
+        assertTheFormIsRefused(in: app)
+        XCTAssertFalse(
+            element("community-share-contribute", in: app).exists,
+            "a short walk has no listed trail for its photographs to go on"
+        )
+    }
+
+    /// A walk of a trail already sent keeps the offer to add its photographs,
+    /// and the notes it had.
+    ///
+    /// This refusal needs the other hikes' lines, so it can arrive after the
+    /// form has been drawn.
+    @MainActor
+    func testARetracedTrailOffersOnlyItsPhotographs() {
+        let shared = "Seeded Trail 1"
+        let notes = "Boggy after the second bridge."
+        let app = launchCommunity(
+            scenario: .published,
+            extraArguments: [
+                "--ui-test-import-gpx=\(UITestFixture.gpxName)",
+                "--ui-test-seed-hikes=1",
+                "--ui-test-seed-photos=2",
+            ]
+        )
+
+        // Nothing has been shared yet, so the form is still there to write on.
+        openHikeDetail(in: app)
+        tapWhenReady(element("community-share-button", in: app))
+        let field = element("community-share-notes", in: app)
+        tapWhenReady(field)
+        field.typeText(notes)
+        app.buttons["community-send-dismiss"].tap()
+        popScreen(in: app)
+
+        openHikeDetail(in: app, titled: shared)
+        tapWhenReady(element("community-share-button", in: app))
+        tapWhenReady(element("community-share-confirm", in: app))
+        XCTAssertTrue(
+            element("community-share-sent", in: app).waitForExistence(timeout: UITestTimeout.existence)
+        )
+        app.buttons["community-send-dismiss"].tap()
+        // Opening the hike again is what asks whether it has been published.
+        popScreen(in: app)
+        openHikeDetail(in: app, titled: shared)
+        let shareButton = element("community-share-button", in: app)
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.existence) { shareButton.label == "Published to the community" },
+            "the first hike should be published before the second can retrace it"
+        )
+        popScreen(in: app)
+
+        openHikeDetail(in: app)
+        tapWhenReady(element("community-share-button", in: app))
+        assertTheFormIsRefused(in: app)
+
+        tapWhenReady(element("community-share-contribute", in: app))
+        let target = element("community-photos-target", in: app)
+        XCTAssertTrue(
+            target.waitForExistence(timeout: UITestTimeout.existence),
+            "the offer should open the form that sends only photographs"
+        )
+        app.buttons["community-send-dismiss"].firstMatch.tap()
+        XCTAssertTrue(waitUntil(timeout: UITestTimeout.navigation) { !target.exists })
+        assertTheFormIsRefused(in: app)
+
+        app.buttons["community-send-dismiss"].tap()
+        let description = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", notes, notes))
+            .firstMatch
+        XCTAssertTrue(
+            scrollIntoView(description, in: app),
+            "closing a refused form should leave the hike's notes as they were"
+        )
+    }
+
+    /// The refusal is up, and nothing of the form it replaces is.
+    @MainActor
+    private func assertTheFormIsRefused(
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertTrue(
+            element("community-share-refusal", in: app).waitForExistence(timeout: UITestTimeout.existence),
+            "the form should say why this hike cannot be shared",
+            file: file,
+            line: line
+        )
+        for identifier in [
+            "community-share-title",
+            "community-share-notes",
+            "community-share-photo-count",
+            "community-share-confirm",
+        ] {
+            XCTAssertFalse(
+                element(identifier, in: app).exists,
+                "a refused form should not draw \(identifier)",
+                file: file,
+                line: line
+            )
+        }
     }
 }
