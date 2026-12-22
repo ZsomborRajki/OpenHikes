@@ -225,6 +225,10 @@ struct MapView: MapViewRepresentable, Equatable {
         // Every point of interest is shown — but by the configuration that
         // `applyTileSource(to:_:)` installs, not here: a new configuration
         // replaces the filter rather than keeping it. See ``SystemMapStyle``.
+        //
+        // Every `observe…` below re-arms itself, and is started from here
+        // alone: none can be cancelled, so starting one again would do each
+        // change's work twice.
         coordinator.observeHighlight(highlight, on: mapView)
         coordinator.observeWalkHighlight(walkHighlight, on: mapView)
         coordinator.observeRecordingTrace(recordingTrace, on: mapView)

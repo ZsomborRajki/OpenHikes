@@ -112,18 +112,7 @@ extension MapView.Coordinator {
     /// pill, then re-registers — the same imperative arrangement
     /// ``observeSheetMetrics(_:on:)`` uses, so navigating between screens never
     /// re-renders the map.
-    ///
-    /// Idempotent, like ``observeLocation(_:on:)``: a second registration
-    /// would leave two observers running two overlapping fade animations
-    /// against the same view, and `withObservationTracking` offers no way to
-    /// cancel the first.
     func observePhotoControls(_ controller: PhotoCaptureController) {
-        guard !isObservingPhotoControls else { return }
-        isObservingPhotoControls = true
-        trackPhotoControls(controller)
-    }
-
-    private func trackPhotoControls(_ controller: PhotoCaptureController) {
         photoCaptureController = controller
         applyPhotoControlsVisibility(animated: false)
         reobserving(self, controller) {
@@ -131,7 +120,7 @@ extension MapView.Coordinator {
             _ = controller.canAddPlace
         } onChange: { coordinator, model in
             coordinator.applyPhotoControlsVisibility(animated: true)
-            coordinator.trackPhotoControls(model)
+            coordinator.observePhotoControls(model)
         }
     }
 

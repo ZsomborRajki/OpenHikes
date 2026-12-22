@@ -328,23 +328,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// `withObservationTracking` has no way to cancel a registration, so a
-    /// second one is permanent: two observers rebuilding the same annotations
-    /// for the life of the map.
-    @Test("observing the pins twice registers nothing the second time")
-    func pinObservationIsIdempotent() {
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(), coordinator)
-        defer { detach(map) }
-        #expect(coordinator.isObservingPhotoPins)
-
-        let second = PhotoMapPinController()
-        coordinator.observePhotoPins(second, on: map)
-
-        #expect(coordinator.photoPinController === photoPins)
-        #expect(coordinator.photoPinController !== second)
-    }
-
     /// The callout keeps what a decode found out about the photo, because
     /// MapKit re-enters `show(_:store:onTap:)` for a pin that is reselected
     /// and that path deliberately does not decode again. The glyph survives it

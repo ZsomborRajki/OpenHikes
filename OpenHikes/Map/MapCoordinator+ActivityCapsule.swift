@@ -37,7 +37,6 @@ struct ActivityCapsuleParts {
     var clearance: CreditLineClearance?
     /// Whether it is offered, which is what the column stands on.
     var isUp = false
-    var isObserving = false
 }
 
 extension MapView {
@@ -78,21 +77,13 @@ extension MapView.Coordinator {
     /// Observes what the capsule stands for and fades it in or out, then
     /// re-registers — the arrangement every observation on this map uses, so
     /// a recording starting or a screen being pushed re-renders nothing here.
-    ///
-    /// Idempotent, as every registration here is.
     func observeActivityCapsule(_ capsule: MapActivityCapsule) {
-        guard !activityCapsule.isObserving else { return }
-        activityCapsule.isObserving = true
-        trackActivityCapsule(capsule)
-    }
-
-    private func trackActivityCapsule(_ capsule: MapActivityCapsule) {
         activityCapsule.host?.apply(capsule.controls)
         applyActivityCapsuleVisibility(capsule, animated: activityCapsule.host?.window != nil)
         reobserving(self, capsule) {
             _ = capsule.controls
         } onChange: { coordinator, model in
-            coordinator.trackActivityCapsule(model)
+            coordinator.observeActivityCapsule(model)
         }
     }
 

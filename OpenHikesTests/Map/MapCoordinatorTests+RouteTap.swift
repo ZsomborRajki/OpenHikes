@@ -83,13 +83,6 @@ extension MapCoordinatorTests {
 
         let installed = map.gestureRecognizers?.filter { $0 === coordinator.routeTapRecognizer }
         #expect(installed?.count == 1)
-
-        coordinator.installRouteTap(on: map)
-
-        let afterSecondCall = map.gestureRecognizers?.filter { recognizer in
-            recognizer === coordinator.routeTapRecognizer
-        }
-        #expect(afterSecondCall?.count == 1, "a second recognizer would open one screen twice")
         #endif
     }
 

@@ -323,17 +323,7 @@ struct HikePlacePinClaim: View {
 
 extension MapView.Coordinator {
     /// Observes a saved hike's places and draws them, then re-registers.
-    ///
-    /// Idempotent, like every registration here: `withObservationTracking`
-    /// offers no way to cancel one, so a second would leave two observers
-    /// rebuilding the same annotations for ever.
     func observeHikePlaces(_ controller: TrailPlacePinController, on mapView: MKMapView) {
-        guard !isObservingHikePlaces else { return }
-        isObservingHikePlaces = true
-        trackHikePlaces(controller, on: mapView)
-    }
-
-    private func trackHikePlaces(_ controller: TrailPlacePinController, on mapView: MKMapView) {
         hikePlaceController = controller
         // The placeholder is not a pin among the others: it stands still in
         // the middle of the map while the map moves under it — see
@@ -350,7 +340,7 @@ extension MapView.Coordinator {
             _ = controller.rows
             _ = controller.placeholderID
         } onChange: { coordinator, map, model in
-            coordinator.trackHikePlaces(model, on: map)
+            coordinator.observeHikePlaces(model, on: map)
         }
     }
 

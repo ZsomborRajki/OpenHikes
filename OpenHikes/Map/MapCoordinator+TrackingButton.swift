@@ -400,17 +400,11 @@ extension MapView.Coordinator {
     /// matters less here than it does for a drag, but a second way of doing
     /// the same thing on the same button is its own cost.
     func observeLocationAccess(_ locationManager: LocationManager, on mapView: MKMapView) {
-        guard !isObservingLocationAccess else { return }
-        isObservingLocationAccess = true
-        trackLocationAccess(locationManager, on: mapView)
-    }
-
-    private func trackLocationAccess(_ locationManager: LocationManager, on mapView: MKMapView) {
         applyLocationAccess(denied: locationManager.isAccessDenied)
         reobserving(self, mapView, locationManager) {
             _ = locationManager.isAccessDenied
         } onChange: { coordinator, map, model in
-            coordinator.trackLocationAccess(model, on: map)
+            coordinator.observeLocationAccess(model, on: map)
         }
     }
 

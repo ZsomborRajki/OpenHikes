@@ -177,17 +177,7 @@ extension MapView.Coordinator {
     /// imperatively, then re-registers — the arrangement every other layer on
     /// this map uses, so a preview's photographs landing moves MapKit's
     /// annotations and no SwiftUI view.
-    ///
-    /// Idempotent, like every other registration here: `withObservationTracking`
-    /// offers no way to cancel one, so a second would leave two observers
-    /// rebuilding the same annotations forever.
     func observeCommunityPhotoPins(_ browser: CommunityBrowser, on mapView: MKMapView) {
-        guard !isObservingCommunityPhotoPins else { return }
-        isObservingCommunityPhotoPins = true
-        trackCommunityPhotoPins(browser, on: mapView)
-    }
-
-    private func trackCommunityPhotoPins(_ browser: CommunityBrowser, on mapView: MKMapView) {
         applyCommunityPhotoPins(browser.photoPins, on: mapView)
         // After the pins, always — see `applyPhotoPinSelection(_:on:)`, which
         // this mirrors and for the same reason.
@@ -196,7 +186,7 @@ extension MapView.Coordinator {
             _ = browser.photoPins
             _ = browser.photoPinSelection
         } onChange: { coordinator, map, model in
-            coordinator.trackCommunityPhotoPins(model, on: map)
+            coordinator.observeCommunityPhotoPins(model, on: map)
         }
     }
 

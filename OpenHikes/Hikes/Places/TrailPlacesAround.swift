@@ -134,9 +134,6 @@ final class TrailPlacesAround {
 struct PlacesAroundMapState {
     /// The pale pins, as the map has drawn them.
     var annotations: [TrailPlaceAnnotation] = []
-    /// Guards the observation, as every flag of its kind does: a second
-    /// registration can never be cancelled.
-    var isObserving = false
     /// Whether the screen has the strip at the top of the map, which the
     /// Community tab's pill gives way to — see
     /// ``MapView/Coordinator/withdrawAreaSearchForPlacesAround(_:)``.
@@ -150,16 +147,9 @@ struct PlacesAroundMapState {
 }
 
 extension MapView.Coordinator {
-    /// Observes the pale pins and the pill, then re-registers. Idempotent, like
-    /// every registration here.
-    func observePlacesAround(_ around: TrailPlacesAround, on mapView: MKMapView) {
-        guard !placesAroundMap.isObserving else { return }
-        placesAroundMap.isObserving = true
+    /// Observes the pale pins and the pill, then re-registers.
+    func observePlacesAround(_ around: TrailPlacesAround, on mapView: MKMapView, animated: Bool = false) {
         placesAroundMap.around = around
-        trackPlacesAround(around, on: mapView, animated: false)
-    }
-
-    private func trackPlacesAround(_ around: TrailPlacesAround, on mapView: MKMapView, animated: Bool) {
         applyPlaceCandidates(around.candidates, on: mapView)
         applyPlacesAroundSearchVisibility(animated: animated)
         reobserving(self, mapView, around) {
@@ -170,7 +160,7 @@ extension MapView.Coordinator {
             _ = around.finder.notice
             _ = around.finder.filter.hidden
         } onChange: { coordinator, map, model in
-            coordinator.trackPlacesAround(model, on: map, animated: true)
+            coordinator.observePlacesAround(model, on: map, animated: true)
         }
     }
 

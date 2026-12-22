@@ -59,14 +59,11 @@ struct CountryOutlineMapState {
     /// How each area was last drawn, so a change draws again only those whose
     /// look it changed.
     var looks: [String: Look] = [:]
-    var isObserving = false
     weak var outlines: OfflineCountryOutlines?
 }
 
 extension MapView.Coordinator {
     func observeCountryOutlines(_ outlines: OfflineCountryOutlines, on mapView: MKMapView) {
-        guard !countryOutlineMap.isObserving else { return }
-        countryOutlineMap.isObserving = true
         countryOutlineMap.outlines = outlines
         trackCountryOutlines(outlines, on: mapView)
         #if os(iOS)

@@ -167,17 +167,7 @@ extension MapView.Coordinator {
     /// then re-registers — the same arrangement ``observeHighlight(_:on:)``
     /// uses, so taking a photo redraws MapKit's annotations and no SwiftUI
     /// view.
-    ///
-    /// Idempotent, like ``observePhotoControls(_:)``: `withObservationTracking`
-    /// offers no way to cancel a registration, so a second one would leave two
-    /// observers rebuilding the same annotations forever.
     func observePhotoPins(_ controller: PhotoMapPinController, on mapView: MKMapView) {
-        guard !isObservingPhotoPins else { return }
-        isObservingPhotoPins = true
-        trackPhotoPins(controller, on: mapView)
-    }
-
-    private func trackPhotoPins(_ controller: PhotoMapPinController, on mapView: MKMapView) {
         photoPinController = controller
         applyPhotoPins(controller.pins, on: mapView)
         // After the pins, always: a selection asked for while they were off the
@@ -187,7 +177,7 @@ extension MapView.Coordinator {
             _ = controller.pins
             _ = controller.selection
         } onChange: { coordinator, map, model in
-            coordinator.trackPhotoPins(model, on: map)
+            coordinator.observePhotoPins(model, on: map)
         }
     }
 

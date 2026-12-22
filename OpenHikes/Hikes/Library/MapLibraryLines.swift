@@ -91,7 +91,6 @@ struct LibraryLinesMapState {
     /// Whether a recording is under way, which takes the lines' taps away —
     /// see the file header.
     weak var recording: RecordingEntry?
-    var isObserving = false
     /// One per hike drawn, newest first.
     var drawings: [LibraryLineDrawing] = []
     var overlay: LibraryLinesOverlay?
@@ -108,11 +107,7 @@ extension MapView.Coordinator {
     /// re-registers — the same arrangement ``observeCommunityRoutes(_:on:)``
     /// uses, and for the same reason: a line landing redraws MapKit and no
     /// SwiftUI view.
-    ///
-    /// Idempotent, like every other registration here.
     func observeLibraryLines(_ library: LibraryLines, recording: RecordingEntry, on mapView: MKMapView) {
-        guard !libraryMap.isObserving else { return }
-        libraryMap.isObserving = true
         libraryMap.library = library
         libraryMap.recording = recording
         trackLibraryLines(library, on: mapView)

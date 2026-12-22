@@ -44,16 +44,12 @@ struct JunctionButtonParts {
     /// The opacity the sheet's position alone calls for, as the camera
     /// pill's ``MapView/Coordinator/photoControlsSheetAlpha`` is.
     var sheetAlpha: CGFloat = 1
-    var isObserving = false
 }
 
 extension MapView.Coordinator {
     /// Starts drawing what `guide` says: whether there is a walk to offer the
-    /// button for, and whether the warnings are on. Idempotent, as every
-    /// observation here is.
+    /// button for, and whether the warnings are on.
     func observeJunctionGuide(_ guide: JunctionGuide) {
-        guard !junctionButton.isObserving else { return }
-        junctionButton.isObserving = true
         junctionButton.guide = guide
         applyJunctionButton(animated: false)
         trackJunctionGuide(guide)

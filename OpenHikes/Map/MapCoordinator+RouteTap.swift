@@ -98,12 +98,7 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     static let lineTapTolerancePoints: CGFloat = 22
 
     /// Adds the recognizer that answers a tap on any of the lines drawn here.
-    ///
-    /// Idempotent for the reason the observations are: `makeMapView` runs once
-    /// per map, but nothing here should depend on that, and a second
-    /// recognizer would open the same screen twice.
     func installRouteTap(on mapView: MKMapView) {
-        guard routeTapRecognizer == nil else { return }
         let recognizer = UITapGestureRecognizer(
             target: self,
             action: #selector(handleRouteTap(_:))
