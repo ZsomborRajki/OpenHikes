@@ -2,16 +2,9 @@
 //  TrailListRow.swift
 //  OpenHikes
 //
-//  The row shape every list in this app uses: a small mark on the left, a
-//  title with an optional badge and a subtitle beside it, and a chevron at the
-//  end.
-//
-//  Three lists draw it — the library, a trail's history, and the community
-//  search results — and they drew it three times. The measurements agreed by
-//  hand: a 38-point leading mark, twelve points to the text, two between the
-//  two lines, six between a badge and the subtitle, a capsule at 0.22 of the
-//  tint, and a subheadline semibold chevron in tertiary. Any one of those
-//  drifting is a list that looks like two lists.
+//  The one row shape the lists of trails and walks share, so that none of
+//  them drifts from the others: a small mark on the left, a title with an
+//  optional badge and a subtitle beside it, and a chevron at the end.
 //
 //  ## One accessibility element, spoken from the row's own words
 //
@@ -24,8 +17,7 @@
 //  text is words and wrong where it is abbreviations — "50% hiked · 4m 12s"
 //  is a line to read, not a sentence to hear. So a row whose subtitle is
 //  shorthand passes `spokenSubtitle`, and the combined label is built from
-//  that instead. It is the same treatment for all three rows and not a fourth
-//  exception: what differs is the words, which is what a label is for.
+//  that instead.
 //
 //  The leading view is the caller's, because it is the one genuinely
 //  different part — a hike's own line on its tint, a shared hike's on its

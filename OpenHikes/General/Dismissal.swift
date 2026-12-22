@@ -88,9 +88,7 @@ struct DismissOnAppear: View {
 
 /// Closes the presentation the moment `condition` becomes true.
 ///
-/// The non-button half of the same rule, for the two screens that dismiss
-/// themselves rather than being dismissed: the photo viewer when its last
-/// photograph is deleted, and the paywall when the purchase lands.
+/// The same rule as ``DismissButton``, for a screen that closes itself.
 private struct DismissWhen: ViewModifier {
     let condition: Bool
 

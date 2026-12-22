@@ -82,22 +82,14 @@ nonisolated enum MapEntitlementState: Sendable, Equatable {
 
 /// What tapping something behind the Pro unlock should do.
 ///
-/// Switched over exhaustively in ``MapEntitlementState/tapAction(for:)``, so a
-/// fourth entitlement state cannot be added without deciding what a tap on a
-/// paid control does while the app is in it.
-///
-/// Not named for the map, though the map is its only caller: what is behind
-/// the subscription is a question about the *feature*, and a name that said
-/// `map` would have to be renamed rather than reused the next time something
-/// else goes behind it. Publishing a hike was behind it once and is not any
-/// more — see ``CommunityPublisher/share(_:authorName:transport:excludingPhotos:store:line:save:)``.
+/// Not named for the map, because map styles are not all the subscription
+/// unlocks.
 nonisolated enum PaidFeatureTap: Equatable {
-    /// Do the thing: persist the tapped provider.
+    /// Do the thing.
     case allow
     /// Open the paywall: the feature is real and available, just not bought.
     case unlock
-    /// Nothing, yet. StoreKit has not answered, so the control is disabled
-    /// until it does rather than swallowing the tap and looking broken.
+    /// Nothing, yet: StoreKit has not answered.
     case wait
 }
 

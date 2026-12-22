@@ -179,10 +179,7 @@ enum MapPurchaseLinks {
         }
     }
 
-    /// Apple's standard EULA, which is what governs the subscription unless
-    /// OpenHikes publishes its own. Linking it is explicitly allowed, and is
-    /// the right answer for an app whose only purchase unlocks a map style —
-    /// a bespoke licence agreement would say nothing Apple's does not.
+    /// Apple's standard EULA, which governs the subscription.
     ///
     /// Replace this only alongside a custom EULA uploaded in App Store
     /// Connect; the two have to describe the same terms.

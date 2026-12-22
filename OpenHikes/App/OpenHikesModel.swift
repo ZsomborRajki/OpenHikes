@@ -64,10 +64,8 @@ final class OpenHikesModel {
     /// The OSM trail graph, shared with ``hikeRecorder`` rather than built
     /// per consumer: it owns a durable cache and an in-flight request table,
     /// and a second instance would keep its own copy of both and double the
-    /// requests. The trail maker has the one other provider, for the roads
-    /// the squares leave out, and the two share the retry deadline Overpass
-    /// hands back when it rate-limits us — see
-    /// ``makeTrailGraphProviders(retryDeadline:)``.
+    /// requests. The trail maker has the one other provider — see
+    /// ``TrailGraphProviders`` for why.
     let trailGraphProvider: (any TrailGraphProviding)?
     /// Reports on the CloudKit mirroring SwiftData does for the store built
     /// above, and remembers whether the user wants it at all.
@@ -76,10 +74,9 @@ final class OpenHikesModel {
     /// device's disk: see ``HikeLocalState``, which lives in the second,
     /// unmirrored store for exactly that reason.
     let cloudSync: CloudSyncCoordinator
-    /// Whether the two commercial map sources are unlocked, and the paywall's
-    /// backing store. Built here rather than per-view because the answer has to
-    /// outlive Settings: ``MapEntitlement`` is read on every provider
-    /// resolution, including from off-main auto-save.
+    /// Whether OpenHikes Pro is active, and the paywall's backing store.
+    /// Built here rather than per-view because the answer has to outlive any
+    /// screen: it is what ``MapEntitlement`` hands to code with no view.
     let entitlement: MapEntitlementStore
     /// The published hikes the sheet is showing, and the thresholds that
     /// decide when to ask for more — see ``CommunityBrowser``.
@@ -207,8 +204,8 @@ final class OpenHikesModel {
     /// — see ``makeHikeLinkPublisher()``.
     let hikeLinks: HikeLinkSharing? = OpenHikesModel.makeHikeLinkPublisher().map { HikeLinkSharing(publisher: $0) }
     /// Where the hiking-routes layer's squares come from, or `nil` for a
-    /// launch that must not reach CloudKit — a suite's, a UI test's or a
-    /// preview's; see ``HikingRouteSquares/forThisLaunch()``.
+    /// launch that must not reach the tile server — see
+    /// ``HikingRouteSquares/forThisLaunch()``.
     let hikingRouteSquares: HikingRouteSquares?
     /// The link to a paired Apple Watch, or `nil` for a launch that must not
     /// open one — see ``makeWatchLink(container:recorder:defaults:storageIsDurable:)``.
@@ -292,9 +289,8 @@ final class OpenHikesModel {
         self.communityTransport = communityTransport
         self.hikingRouteSquares = hikingRouteSquares
         entitlement = Self.makeEntitlement(defaults: defaults)
-        // The maker routes over roads as well as trails, so it reads a graph
-        // of its own where a launch has one: see
-        // ``makeDependencies(container:defaults:)``.
+        // The maker's own provider, where a launch has two: see
+        // ``TrailGraphProviders``.
         let makerGraph = routingGraphProvider ?? trailGraphProvider
         trailMaker = Self.makeTrailMaker(container, makerGraph, overpassDeadline, defaults, entitlement)
         placePins = Self.makePlacePins(defaults: defaults, maker: trailMaker)
