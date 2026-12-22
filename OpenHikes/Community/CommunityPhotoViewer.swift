@@ -83,11 +83,6 @@ struct CommunityPhotoViewer: View {
     /// offer something it cannot do. See ``CommunityPhotoActions``.
     var actions: Context?
 
-    /// No bigger than the file: ``CommunityPublisher/photoMaxPixelSize``
-    /// re-encodes every published photograph to 1600 pixels on its long edge,
-    /// so asking for more would be asking `ImageIO` to upscale.
-    private static let pageMaxPixelSize = 1600
-
     /// The page on screen, by its file and not its position, which moves when
     /// photographs land ahead of it. See ``PhotoPagePosition`` for why the
     /// bars do not always describe the page the scroll view reports.
@@ -140,7 +135,9 @@ struct CommunityPhotoViewer: View {
                 ForEach(gallery, id: \.fileURL) { photo in
                     CommunityPhotoPage(
                         photo: photo,
-                        maxPixelSize: Self.pageMaxPixelSize,
+                        // No bigger than the file: asking for more would be
+                        // asking `ImageIO` to upscale.
+                        maxPixelSize: CommunityPublisher.photoMaxPixelSize,
                         label: Self.label(for: photo, of: gallery.count)
                     )
                     .containerRelativeFrame(.horizontal)

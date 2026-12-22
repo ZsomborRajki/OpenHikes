@@ -464,8 +464,8 @@ private extension CommunityShareSheet {
     /// Why this hike is not going anywhere, in place of the form.
     ///
     /// Warning-shaped rather than error-shaped: nothing has gone wrong, and
-    /// none of the three reasons is the hiker having done something careless.
-    /// Saving somebody else's walk, walking a short loop and walking a trail
+    /// none of the reasons is the hiker having done something careless. Saving
+    /// a trail somebody else put up, walking a short loop and walking a trail
     /// twice are all ordinary things; what the screen has to say is only that
     /// none of them is a thing to publish, and what they can do instead.
     func refusalSection(_ reason: CommunityPublishingEligibility.Reason) -> some View {
@@ -492,10 +492,11 @@ private extension CommunityShareSheet {
     /// The refusal above says the route is not going anywhere; this is the
     /// half that is. A hike saved from OpenStreetMap or from another hiker
     /// reaches the contribution form straight from the toolbar, because the
-    /// cheap half of the eligibility can answer from the hike alone. A hike that **retraces one this hiker already published**
-    /// cannot: that answer needs every other hike they have sent and a pass
-    /// over the routes, which is this screen's fetch and nobody else's. So
-    /// this is where that case is offered, and it is the only place it can be.
+    /// cheap half of the eligibility can answer from the hike alone. A hike
+    /// that **retraces one this hiker already published** cannot: that answer
+    /// needs every other hike they have sent and a pass over the routes, which
+    /// is this screen's fetch and nobody else's. So this is where that case is
+    /// offered, and it is the only place it can be.
     ///
     /// Drawn whenever there is a target rather than only for the retread — one
     /// rule is easier to hold than an exception, and a second door to the same
@@ -587,6 +588,7 @@ private extension CommunityShareSheet {
                 authorName: boundedAuthorName,
                 transport: transport,
                 excludingPhotos: excludedPhotoIDs,
+                store: store,
                 line: line.current
             )
             phase = CommunitySendPhase(outcome)
