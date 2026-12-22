@@ -588,8 +588,7 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
 
 nonisolated enum LibraryTotalsSweep {
     /// The two fetches the sweep makes. The app only ever makes ``store``'s;
-    /// the seam is there so a test can make either one fail, and so *Totals*
-    /// can note the rows they returned (`ShownTotals.sum`).
+    /// the seam is there so a test can make either one fail.
     ///
     /// The intents' read of the finished hikes makes the first of them through
     /// here too — see `HikeIntentCoordinator.finishedHikes()` — so a failing
@@ -613,15 +612,20 @@ nonisolated enum LibraryTotalsSweep {
     /// returned: a library that could not be read is not an empty one, and a
     /// walk read without its hikes loses the clocks that keep an afternoon
     /// from counting twice.
+    ///
+    /// `rows` are the rows the facts were made from, named as
+    /// ``listRows(in:)`` names them.
     @concurrent
     static func read(
         from container: ModelContainer,
         using reads: Reads = .store
-    ) async throws -> (hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) {
+    ) async throws -> (hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts], rows: Set<PersistentIdentifier>) {
         assertOffMainThread("Summing the library walks every route, and must stay off the main thread")
         let context = ModelContext(container)
         let hikes = try reads.hikes(context)
         let walks = try reads.walks(context)
+        let rows = Set(hikes.lazy.filter { !$0.isRecording }.map(\.persistentModelID))
+            .union(walks.lazy.map(\.persistentModelID))
         // The line each walked trail draws now, to tell a walk along it from
         // one along a line the trail has been redrawn from since. Hashed from
         // the route its figures are measured from, so a route is read once.
@@ -665,7 +669,20 @@ nonisolated enum LibraryTotalsSweep {
                 footprint: isFromCommunity ? nil : walked?.footprint(along: route)
             )
         }
-        return (hikeFacts, walkFacts(walks, revisions: revisions, routes: routes))
+        return (hikeFacts, walkFacts(walks, revisions: revisions, routes: routes), rows)
+    }
+
+    /// Every row ``read(from:using:)`` makes facts of: every finished hike,
+    /// and every walk. Identifiers alone, so no route is read: a recording's
+    /// draft is left out, as the read leaves it out, and comes in as it is
+    /// finished.
+    @concurrent
+    static func listRows(in container: ModelContainer) async throws -> Set<PersistentIdentifier> {
+        assertOffMainThread("Listing the library must stay off the main thread")
+        let context = ModelContext(container)
+        let hikes = try context.fetchIdentifiers(FetchDescriptor<Hike>(predicate: #Predicate { !$0.isRecording }))
+        let walks = try context.fetchIdentifiers(FetchDescriptor<HikeWalk>())
+        return Set(hikes).union(walks)
     }
 
     /// What a recording's own walk says of when it was walked, read off the
@@ -722,10 +739,11 @@ nonisolated enum LibraryTotalsSweep {
         asOf date: Date,
         calendar: Calendar,
         using reads: Reads = .store
-    ) async throws -> LibraryTotals {
+    ) async throws -> ShownLibrary<LibraryTotals>.Read {
         let library = try await read(from: container, using: reads)
         assertOffMainThread("Counting the library weighs every walk against the clocks over its hours")
-        return LibraryTotals(hikes: library.hikes, walks: library.walks, asOf: date, calendar: calendar)
+        let totals = LibraryTotals(hikes: library.hikes, walks: library.walks, asOf: date, calendar: calendar)
+        return (totals, library.rows)
     }
 
     /// Every outing walked by `date` (``LibraryTotals/outings(hikes:walks:asOf:)``),

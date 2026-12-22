@@ -339,7 +339,7 @@
 # of it (`LibraryHistoryRow`), all body code. What they show stays measured:
 # which activities are listed, in what order and under which month is
 # `LibraryHistory`'s (`LibraryHistoryTests`), when the library is read again
-# is `ShownHistory`'s and `LibraryFollow`'s (`ShownHistoryTests`,
+# is `ShownLibrary`'s (`ShownHistoryTests`,
 # `ShownTotalsTests`), and what a row says, drawn and spoken, is
 # `LibraryHistoryRowFigures`' (`LibraryHistoryRowFiguresTests`).
 #

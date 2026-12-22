@@ -516,8 +516,8 @@ is promoted, and stamps the version at build time: the tags, not
   times. History is a switch on the library's list, by the owner's decision,
   off at every launch (`MapSheetHistorySection.swift`). It is kept on
   `SheetPresentation`, never in the list, and only the follow that began last
-  shows what it reads (`ShownHistory`). Both screens follow the library
-  through one loop (`LibraryFollow`).
+  shows what it reads. Both screens follow the library through one class
+  (`ShownLibrary`).
 - **A drawn trail is an ordinary `Hike`.** `TrailDraftSave` writes the row a
   GPX import does: no stops, no chosen ways and no travel mode, by the
   owner's decision. So a saved trail is edited in *Edit Route* like every

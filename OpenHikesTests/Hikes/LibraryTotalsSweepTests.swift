@@ -113,8 +113,8 @@ struct LibraryTotalsSweepTests {
         let totals = try await LibraryTotalsSweep.totals(from: container, asOf: date, calendar: .current)
         let outings = try await LibraryTotalsSweep.outings(from: container, asOf: date)
 
-        #expect(totals == LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: date, calendar: .current))
-        #expect(totals.allTime.outings == 1)
+        #expect(totals.value == LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: date, calendar: .current))
+        #expect(totals.value.allTime.outings == 1)
         #expect(outings.hikes == read.hikes)
         #expect(outings.outings == LibraryTotals.outings(hikes: read.hikes, walks: read.walks, asOf: date))
     }

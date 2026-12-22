@@ -6,8 +6,8 @@
 //  the store's history leaves out until it holds a token (see
 //  `StoreSaves.swift`). Each such save wakes the task, as a save by any other
 //  context does. Two tasks ask: the library's lines on the map, about hikes
-//  (`LibraryLines.swift`), and *Totals*, about hikes and their walks
-//  (`ShownTotals.swift`). Only the models a task names are kept, so a save
+//  (`LibraryLines.swift`), and *Totals* and *History*, about hikes and their
+//  walks (`ShownLibrary.swift`). Only the models a task names are kept, so a save
 //  of anything else neither wakes it nor names a row.
 //
 
