@@ -150,6 +150,53 @@ struct DirectionsTrailLegRouterTests {
         #expect(await calls.count == 3)
     }
 
+    @Test("no route is kept, so the same leg is not asked about twice")
+    func noRouteIsKept() async {
+        for code in [MKError.Code.directionsNotFound, .placemarkNotFound] {
+            let calls = Failures(MKError(code))
+            let router = DirectionsTrailLegRouter(mode: .driving) { _, _ in try await calls.calculate() }
+            #expect(await router.route(Self.ends)?.snap == .unmapped(.noDirections))
+            #expect(await router.route(Self.ends)?.snap == .unmapped(.noDirections))
+            #expect(await calls.count == 1, "\(code)")
+        }
+    }
+
+    /// What MapKit calls *no route* is one only when the network is not the
+    /// reason: a kept answer leaves the leg with no *Try Again*.
+    @Test("a failure that can pass is asked about again, whatever MapKit calls it")
+    func passingFailuresAreNotKept() async {
+        let failures: [any Error] = [
+            MKError(.unknown),
+            MKError(.serverFailure),
+            MKError(.loadingThrottled),
+            MKError(.decodingFailed),
+            MKError(.directionsNotFound, userInfo: [NSUnderlyingErrorKey: URLError(.notConnectedToInternet)]),
+            MKError(.directionsNotFound, userInfo: [NSUnderlyingErrorKey: URLError(.timedOut)]),
+            MKError(.placemarkNotFound, userInfo: [NSUnderlyingErrorKey: URLError(.cannotFindHost)]),
+            URLError(.timedOut),
+            CocoaError(.featureUnsupported),
+        ]
+        for failure in failures {
+            let calls = Failures(failure)
+            let router = DirectionsTrailLegRouter(mode: .walking) { _, _ in try await calls.calculate() }
+            #expect(await router.route(Self.ends)?.snap.isRetryable == true, "\(failure)")
+            #expect(await router.route(Self.ends)?.snap.isRetryable == true, "\(failure)")
+            #expect(await calls.count == 2, "\(failure)")
+        }
+    }
+
+    @Test("a cancelled question is not kept as no route")
+    func cancelledNoRouteIsNotKept() async {
+        let calls = Failures(MKError(.directionsNotFound))
+        let router = DirectionsTrailLegRouter(mode: .walking) { _, _ in
+            if await calls.count == 0 { withUnsafeCurrentTask { $0?.cancel() } }
+            return try await calls.calculate()
+        }
+        #expect(await Task { await router.route(Self.ends) }.value == nil)
+        #expect(await router.route(Self.ends)?.snap == .unmapped(.noDirections))
+        #expect(await calls.count == 2)
+    }
+
     @Test("invalid geometry cannot become a snapped route")
     func invalidGeometry() async {
         let router = DirectionsTrailLegRouter(mode: .walking) { ends, _ in
@@ -204,6 +251,21 @@ struct DirectionsTrailLegRouterTests {
         func release() {
             waiting?.resume()
             waiting = nil
+        }
+    }
+
+    /// A transport that fails the same way every time, counting how often.
+    private actor Failures {
+        private(set) var count = 0
+        private let failure: any Error
+
+        init(_ failure: any Error) {
+            self.failure = failure
+        }
+
+        func calculate() throws -> [DirectionsTrailLegRouter.Answer] {
+            count += 1
+            throw failure
         }
     }
 

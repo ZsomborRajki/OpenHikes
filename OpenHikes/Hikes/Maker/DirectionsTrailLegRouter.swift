@@ -38,14 +38,16 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
         } catch {
             if Task.isCancelled || error is CancellationError
                 || (error as? URLError)?.code == .cancelled { return nil }
-            // *No route* is an answer and is cached; a phone with no signal
-            // can be told the same thing by MapKit, and caching that would
-            // leave the leg saying so after the signal came back, with no
-            // *Try Again* to offer. So the network is asked about first.
+            // *No route* is an answer and is cached; a request the network
+            // failed can be told the same thing by MapKit, and caching that
+            // would leave the leg saying so after the signal came back, with
+            // no *Try Again* to offer. So the network is asked about first.
             if let mapError = error as? MKError,
                mapError.code == .directionsNotFound || mapError.code == .placemarkNotFound,
-               !TrailDirectionsFailure.isOffline(error) {
-                return .straight(along: ends, .unmapped(.noDirections))
+               !TrailDirectionsFailure.hasNetworkCause(error) {
+                let result = TrailLegRoute.straight(along: ends, .unmapped(.noDirections))
+                cache.store(result, for: ends)
+                return result
             }
             return .straight(along: ends, .directionsUnavailable(TrailDirectionsFailure(error)))
         }
@@ -164,17 +166,26 @@ nonisolated enum TrailDirectionsFailure: Equatable, Sendable {
     }
 
     /// Whether the phone could not reach the network at all.
+    static func isOffline(_ error: any Error) -> Bool {
+        let offline: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed]
+        return hasNetworkCause(error) { offline.contains($0.code) }
+    }
+
+    /// Whether a network error that `matches` is behind `error`: any at all,
+    /// unless told which.
     ///
     /// Through the underlying error as well as the error itself: MapKit
     /// rarely hands a `URLError` over bare, and reports a lost connection as
     /// one of its own errors with the network's reason underneath.
-    static func isOffline(_ error: any Error) -> Bool {
-        let offline: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed]
-        if let network = error as? URLError, offline.contains(network.code) { return true }
+    static func hasNetworkCause(
+        _ error: any Error,
+        where matches: (URLError) -> Bool = { _ in true }
+    ) -> Bool {
+        if let network = error as? URLError, matches(network) { return true }
         guard let underlying = (error as NSError).userInfo[NSUnderlyingErrorKey] as? any Error else {
             return false
         }
-        return isOffline(underlying)
+        return hasNetworkCause(underlying, where: matches)
     }
 
     var text: String {
