@@ -376,15 +376,6 @@ final class WatchModel {
         await recorder.start(trailHikeID: along?.hikeID, title: along?.title)
     }
 
-    /// Pauses the recording.
-    ///
-    /// Through the model rather than straight to the recorder so the *walk*
-    /// and the *trail* stay one gesture: see ``resumeRecording()`` for the
-    /// half that matters.
-    func pauseRecording() {
-        recorder.pause()
-    }
-
     /// Resumes, and releases the trail matcher's continuity anchor.
     ///
     /// The stretch between a pause and a resume is unobserved by construction,
@@ -399,21 +390,13 @@ final class WatchModel {
         forgetPosition()
     }
 
-    /// Stops. The walk, if there was one, goes through
-    /// ``walkQueued(_:queued:)``, and the receiver through
-    /// ``recordingEnded(whilePaused:)``.
-    func stopRecording() async {
-        await recorder.stop()
-    }
-
     /// A recording ended and took the receiver down with it, whether the
     /// hiker pressed Stop or a workout session failed under them.
     ///
-    /// The hook rather than the tail of ``stopRecording()``, for the reason
-    /// ``walkQueued(_:queued:)`` is one: a failed session stops the recorder
-    /// without passing through ``stopRecording()``, and a trail map open
-    /// behind it went on showing the reading from the moment it failed
-    /// (issue #1021).
+    /// The recorder's hook, for the reason ``walkQueued(_:queued:)`` is one:
+    /// a failed session stops the recorder with no Stop pressed, and a trail
+    /// map open behind it went on showing the reading from the moment it
+    /// failed (issue #1021).
     private func recordingEnded(whilePaused: Bool) {
         // A walk along a trail leaves the hiker where they finished it, which
         // is where they are, so nothing is cleared. A walk that ended paused
@@ -430,18 +413,6 @@ final class WatchModel {
         )
     }
 
-    /// Tries again to write a walk that Stop could not. A success goes
-    /// through ``walkQueued(_:queued:)`` like any other.
-    func retrySavingWalk() async {
-        await recorder.retrySave()
-    }
-
-    /// Throws away a walk that could not be written, and answers whether it
-    /// went — see ``WatchRecorder/discardUnsaved()``.
-    func discardUnsavedWalk() -> Bool {
-        recorder.discardUnsaved()
-    }
-
     /// Carries on recording a walk the last process never finished.
     ///
     /// Refused while the phone is recording, for the reason
@@ -451,27 +422,9 @@ final class WatchModel {
         await recorder.continueInterrupted()
     }
 
-    /// Keeps a walk the last process never finished, as it stood. A walk kept
-    /// goes through ``walkQueued(_:queued:)`` like any other.
-    func saveInterruptedRecording() async {
-        await recorder.saveInterrupted()
-    }
-
-    /// Throws away a walk the last process never finished, and answers
-    /// whether it went — see ``WatchRecorder/discardInterrupted()``.
-    func discardInterruptedRecording() -> Bool {
-        recorder.discardInterrupted()
-    }
-
-    /// Reads the journal of a walk the last process never finished again,
-    /// after it could not be read.
-    func checkInterruptedRecordingAgain() {
-        recorder.checkJournalAgain()
-    }
-
     /// Offers a walk the recorder has just put on the disk queue.
     ///
-    /// The hook rather than ``stopRecording()``'s own return value, because a
+    /// The hook rather than ``WatchRecorder/stop()``'s return value, because a
     /// recording does not always end with the hiker's Stop: a workout session
     /// that fails takes it down, and the walk it leaves behind would otherwise
     /// sit on disk until the next launch or the next reachability change.

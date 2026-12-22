@@ -381,7 +381,7 @@ final class WatchRecorder: NSObject {
             trailHikeID: trailHikeID,
             title: trailTitle
         )
-        return await settle { await WatchStoppedWalk.settle(walk, writing: $0) }
+        return await settle(walk)
     }
 
     /// Clears a finished or failed recording once the hiker has seen it.
@@ -688,7 +688,7 @@ extension WatchRecorder {
         guard case .unsaved(let walk) = phase else { return nil }
         sessionID = walk.sessionID
         phase = .saving
-        return await settle { await WatchStoppedWalk.settle(walk, writing: $0) }
+        return await settle(walk)
     }
 
     /// Throws away a walk that could not be written, which only the hiker
@@ -701,22 +701,15 @@ extension WatchRecorder {
         return true
     }
 
-    /// The phase a stopped walk leaves behind, and what becomes of its journal.
+    /// Puts a stopped walk on the disk queue, and leaves the phase and the
+    /// journal as that went.
     ///
     /// On disk before anything is told it exists — the ordering ``WatchStore``
     /// exists for — so ``onWalkQueued`` is called for a walk this wrote and
-    /// never for an unsaved one. A walk the queue already held, which
-    /// ``saveInterrupted()`` can keep, goes with the drain that letting go of
-    /// its hold runs — see ``onQueueReleased``.
-    ///
-    /// - Parameter attempt: the decision, handed the write to make — which
-    ///   is the queue's, awaited, so the queue it leaves can travel with the
-    ///   walk to ``onWalkQueued``.
-    private func settle(
-        _ attempt: ((WatchRecordedWalk) async -> Bool) async -> WatchStoppedWalk
-    ) async -> WatchRecordedWalk? {
+    /// never for an unsaved one.
+    private func settle(_ walk: WatchRecordedWalk?) async -> WatchRecordedWalk? {
         var queued: WatchQueuedWalks?
-        let stopped = await attempt { walk in
+        let stopped = await WatchStoppedWalk.settle(walk) { walk in
             queued = await self.store.walks.enqueue(walk)
             return queued != nil
         }
@@ -814,18 +807,19 @@ extension WatchRecorder {
     /// The copy the last Stop queued, when it reads now and holds every fix
     /// the journal does: Stop wrote it from fixes the journal may not have
     /// had yet, and the journal's replay written over it would drop them
-    /// (#1572). It is left where it is, and goes once the hold lets go of
-    /// it. The replay otherwise.
+    /// (#1572). It is left where it is, and goes with the drain that letting
+    /// go of its hold runs — see ``onQueueReleased`` — so ``onWalkQueued`` is
+    /// not called for it. The replay otherwise.
     func saveInterrupted() async {
         guard case .interrupted(let recovered, _) = phase else { return }
         sessionID = recovered.sessionID
         phase = .saving
-        _ = await settle { write in
-            if let queued = await self.store.walks.walk(recovered.sessionID), recovered.tail(in: queued) != nil {
-                return .saved(queued)
-            }
-            return await WatchStoppedWalk.settle(recovered.finishedWalk(), writing: write)
+        if let queued = await store.walks.walk(recovered.sessionID), recovered.tail(in: queued) != nil {
+            closeJournal()
+            phase = .saved(queued)
+            return
         }
+        _ = await settle(recovered.finishedWalk())
     }
 
     /// Throws an interrupted walk away, which only the hiker decides — one

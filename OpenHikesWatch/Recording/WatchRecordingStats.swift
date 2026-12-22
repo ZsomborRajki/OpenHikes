@@ -26,12 +26,9 @@ import Observation
 @MainActor
 @Observable
 final class WatchRecordingStats {
-    private(set) var distanceMeters: Double = 0
-    private(set) var activeSeconds: TimeInterval = 0
-    /// `nil` until two fixes have carried a trusted height, so the screen
-    /// draws a dash rather than a climb of zero nobody has measured.
-    private(set) var elevationGainMeters: Double?
-    private(set) var averageSpeedMetersPerSecond: Double?
+    /// The walk as of the last kept fix. One property, because the one view
+    /// that reads any of it reads all of it.
+    private(set) var walk = WatchWalkAccumulatorSnapshot()
     /// Beats per minute, from the workout session's own live samples, and
     /// when that sample was taken. `nil` until the first one arrives. After
     /// that it is the last reading, not a live one: the builder never goes
@@ -41,16 +38,9 @@ final class WatchRecordingStats {
     /// from the sample time.
     private(set) var heartRateBPM: Double?
     private(set) var heartRateSampledAt: Date?
-    /// How many fixes the recording has kept, which is the honest answer to
-    /// "is this working?" before there is enough distance to show one.
-    private(set) var fixCount = 0
 
-    func update(from accumulator: WatchWalkAccumulatorSnapshot) {
-        distanceMeters = accumulator.distanceMeters
-        activeSeconds = accumulator.activeSeconds
-        elevationGainMeters = accumulator.elevationGainMeters
-        averageSpeedMetersPerSecond = accumulator.averageSpeedMetersPerSecond
-        fixCount = accumulator.fixCount
+    func update(from snapshot: WatchWalkAccumulatorSnapshot) {
+        walk = snapshot
     }
 
     func update(heartRateBPM: Double?, sampledAt: Date?) {
@@ -59,13 +49,9 @@ final class WatchRecordingStats {
     }
 
     func reset() {
-        distanceMeters = 0
-        activeSeconds = 0
-        elevationGainMeters = nil
-        averageSpeedMetersPerSecond = nil
+        walk = WatchWalkAccumulatorSnapshot()
         heartRateBPM = nil
         heartRateSampledAt = nil
-        fixCount = 0
     }
 }
 
@@ -75,9 +61,13 @@ final class WatchRecordingStats {
 /// can reach the whole fix array — which grows to thousands of points on a
 /// long walk and has no business crossing into a view.
 struct WatchWalkAccumulatorSnapshot: Sendable, Equatable {
-    var distanceMeters: Double
-    var activeSeconds: TimeInterval
+    var distanceMeters: Double = 0
+    var activeSeconds: TimeInterval = 0
+    /// `nil` until two fixes have carried a trusted height, so the screen
+    /// draws a dash rather than a climb of zero nobody has measured.
     var elevationGainMeters: Double?
     var averageSpeedMetersPerSecond: Double?
-    var fixCount: Int
+    /// How many fixes the recording has kept, which is the honest answer to
+    /// "is this working?" before there is enough distance to show one.
+    var fixCount = 0
 }

@@ -204,14 +204,13 @@ struct WatchStore: Sendable {
         }
     }
 
-    @discardableResult private func write(_ value: some Encodable, to url: URL) -> Bool {
+    private func write(_ value: some Encodable, to url: URL) {
         do {
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
             try JSONEncoder().encode(value).write(to: url, options: .atomic)
-            return true
         } catch {
             Self.logger.error(
                 """
@@ -219,7 +218,6 @@ struct WatchStore: Sendable {
                 \(error.localizedDescription, privacy: .public)
                 """
             )
-            return false
         }
     }
 }
