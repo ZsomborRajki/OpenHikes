@@ -50,7 +50,7 @@
 //
 //  Off the main actor, from the values the *Totals* sweep reads
 //  (``LibraryTotalsSweep/read(from:using:)``), and it comes back as values:
-//  see ``ShownHistory``, which keeps it true to the library.
+//  see ``ShownLibrary``, which keeps it true to the library.
 //
 
 import Foundation

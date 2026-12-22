@@ -81,7 +81,7 @@ extension MapSheetHikes {
     /// thing happening, and no activity yet.
     var historyList: some View {
         LibraryHistoryList(
-            shown: history,
+            shown: history.library,
             hikes: hikes,
             onOpenHike: onOpen,
             onOpenWalk: onOpenWalk

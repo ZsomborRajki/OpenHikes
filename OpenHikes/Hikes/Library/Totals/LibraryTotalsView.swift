@@ -9,7 +9,7 @@
 //  kept: a library changes by a hike at a time and re-summing one on open is
 //  cheaper than keeping a second copy of every figure in step with it. While
 //  the screen is up they are worked out again whenever a hike or a walk they
-//  read is added, removed or saved, and for nothing else (``ShownTotals``).
+//  read is added, removed or saved, and for nothing else (``ShownLibrary``).
 //
 //  A library that could not be read says so, with *Try Again*, rather than
 //  showing the zeroes an empty one would: nothing is summed from half a read.
@@ -39,29 +39,17 @@ struct LibraryTotalsView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
     /// The figures, kept true to the library while the screen is up.
-    @State private var shown = ShownTotals()
+    @State private var shown = ShownLibrary<LibraryTotals>()
     /// Bumped by *Try Again*, which starts the follow, and its sum, again.
     @State private var attempt = 0
 
-    private struct SumRequest: Hashable {
-        let attempt: Int
-        let calendar: Calendar
-
-        init(attempt: Int, calendar: Calendar, timeZone: TimeZone) {
-            self.attempt = attempt
-            var calendar = calendar
-            calendar.timeZone = timeZone
-            self.calendar = calendar
-        }
-    }
-
     var body: some View {
-        let request = SumRequest(attempt: attempt, calendar: calendar, timeZone: timeZone)
+        let request = LibraryReadRequest(attempt: attempt, calendar: calendar, timeZone: timeZone)
         ScrollView {
-            if let totals = shown.totals, totals.allTime.outings > 0 {
+            if let totals = shown.value, totals.allTime.outings > 0 {
                 LibraryTotalsContent(totals: totals, onOpenHike: open)
                     .padding()
-            } else if shown.totals != nil {
+            } else if shown.value != nil {
                 LibraryTotalsEmpty()
                     .padding(.top, Self.noticeTopPadding)
             } else if shown.couldNotRead {
@@ -87,7 +75,9 @@ struct LibraryTotalsView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .task(id: request) { await shown.follow(in: modelContext.container, calendar: request.calendar) }
+        .task(id: request) {
+            await shown.follow(in: modelContext.container, calendar: request.calendar, reading: LibraryTotals.read)
+        }
     }
 
     /// The record's hike, fetched here where the context is, or nothing for

@@ -4,7 +4,7 @@
 //
 //  The library's list while *History* is on: the hiker's activities, newest
 //  first, under a header a month — see `LibraryHistory.swift` for what is
-//  listed and `ShownHistory.swift` for when it is read.
+//  listed and `ShownLibrary.swift` for when it is read.
 //
 //  A view of its own, and not more of ``MapSheetHikes``, so that the history
 //  landing, its failure and the hiker's calendar are read here: the library's
@@ -43,7 +43,7 @@ struct LibraryHistoryList<Pinned: View>: View {
     /// a library nothing counts in yet.
     private static var noticeTopPadding: CGFloat { 8 }
 
-    let shown: ShownHistory
+    let shown: ShownLibrary<LibraryHistory>
     /// The library as the list above read it, for each row's hike as it is
     /// now: its name, its colour and its line.
     let hikes: [Hike]
@@ -62,20 +62,8 @@ struct LibraryHistoryList<Pinned: View>: View {
     /// Bumped by *Try Again*, which starts the follow, and its read, again.
     @State private var attempt = 0
 
-    private struct ReadRequest: Hashable {
-        let attempt: Int
-        let calendar: Calendar
-
-        init(attempt: Int, calendar: Calendar, timeZone: TimeZone) {
-            self.attempt = attempt
-            var calendar = calendar
-            calendar.timeZone = timeZone
-            self.calendar = calendar
-        }
-    }
-
     init(
-        shown: ShownHistory,
+        shown: ShownLibrary<LibraryHistory>,
         hikes: [Hike],
         onOpenHike: @escaping (Hike) -> Void,
         onOpenWalk: @escaping (HikeWalk, Hike?) -> Void,
@@ -89,10 +77,10 @@ struct LibraryHistoryList<Pinned: View>: View {
     }
 
     var body: some View {
-        let request = ReadRequest(attempt: attempt, calendar: calendar, timeZone: timeZone)
+        let request = LibraryReadRequest(attempt: attempt, calendar: calendar, timeZone: timeZone)
         List {
             pinned
-            if let history = shown.history {
+            if let history = shown.value {
                 months(of: history)
             } else if shown.couldNotRead {
                 notice { LibraryHistoryFailure { attempt += 1 } }
@@ -108,7 +96,9 @@ struct LibraryHistoryList<Pinned: View>: View {
         .scrollContentBackground(.hidden)
         // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel(clearance: MapSidePanelLayout.listClearance)
-        .task(id: request) { await shown.follow(in: modelContext.container, calendar: request.calendar) }
+        .task(id: request) {
+            await shown.follow(in: modelContext.container, calendar: request.calendar, reading: LibraryHistory.read)
+        }
     }
 
     /// A month a section, of the rows the list can draw, or what an empty
