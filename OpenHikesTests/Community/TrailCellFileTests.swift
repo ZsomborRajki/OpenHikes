@@ -87,7 +87,7 @@ struct TrailCellFileTests {
 
     private static func expectRefusal(
         of data: Data,
-        as expected: TrailCellFileError,
+        as expected: PackedFileError,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         #expect(throws: expected, sourceLocation: sourceLocation) {
@@ -168,7 +168,7 @@ struct TrailCellFileTests {
         var file = Self.bytes(hex: Self.toolBuiltSquare)
         file[0] = UInt8(ascii: "X")
 
-        Self.expectRefusal(of: file, as: .notACell)
+        Self.expectRefusal(of: file, as: .wrongFormat)
     }
 
     @Test("a version this build does not read is refused, and named")
@@ -191,7 +191,7 @@ struct TrailCellFileTests {
     func truncated(length: Int) {
         let file = Self.bytes(hex: Self.toolBuiltSquare).prefix(length)
 
-        #expect(throws: TrailCellFileError.self) {
+        #expect(throws: PackedFileError.self) {
             try TrailCellFile(decoding: Data(file))
         }
     }
@@ -200,7 +200,7 @@ struct TrailCellFileTests {
     func aPackedFileCutShort() {
         let file = Self.busySquare.encoded()
 
-        #expect(throws: TrailCellFileError.self) {
+        #expect(throws: PackedFileError.self) {
             try TrailCellFile(decoding: Data(file.prefix(file.count / 2)))
         }
     }

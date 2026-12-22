@@ -107,20 +107,6 @@ nonisolated struct TrailCellFile: Equatable, Sendable {
     }
 }
 
-/// Why some bytes are not a square this build can read.
-nonisolated enum TrailCellFileError: Error, Equatable {
-    /// The body says something no writer of this format would: an index past
-    /// the end of the strings, a count larger than what is left, a coordinate
-    /// off the Earth.
-    case corrupt
-    /// The first four bytes are not this format's.
-    case notACell
-    /// The bytes stop before the file does.
-    case truncated
-    case unsupportedCompression(UInt8)
-    case unsupportedVersion(UInt8)
-}
-
 // MARK: - Writing
 
 nonisolated extension TrailCellFile {
@@ -183,99 +169,43 @@ nonisolated extension TrailCellFile {
     /// a map: bytes that are not a square have to be an error, never a route
     /// across an ocean.
     init(decoding file: Data) throws {
-        do {
-            self = try Self(body: PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion))
-        } catch let error as PackedFileError {
-            throw TrailCellFileError(error)
-        }
-    }
-
-    private init(body: [UInt8]) throws {
-        var reader = PackedReader(bytes: body)
-        let scale = try reader.readVarint()
-        guard scale > 0, scale <= UInt64(Int32.max) else { throw TrailCellFileError.corrupt }
-        let strings = try reader.readStrings()
+        var reader = PackedReader(
+            bytes: try PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion)
+        )
+        let (scale, strings) = try reader.readScaleAndStrings()
         var relations: [Relation] = []
-        var cursor = Cursor(unitsPerDegree: Int64(scale))
+        var relationID: Int64 = 0
+        var position = PackedPosition(unitsPerDegree: scale)
         for _ in try 0..<reader.readCount() {
-            relations.append(try reader.readRelation(strings: strings, cursor: &cursor))
+            relations.append(try reader.readRelation(id: &relationID, position: &position, strings: strings))
         }
-        guard reader.isAtEnd else { throw TrailCellFileError.corrupt }
-        self.init(relations: relations, coordinateScale: Int32(scale))
+        guard reader.isAtEnd else { throw PackedFileError.corrupt }
+        self.init(relations: relations, coordinateScale: scale)
     }
 
     /// The four letters a square's file starts with.
     private static let magic: [UInt8] = Array("OHTC".utf8)
 }
 
-nonisolated private extension TrailCellFileError {
-    /// The shared reader's reason, in this file's words.
-    init(_ error: PackedFileError) {
-        switch error {
-        case .corrupt: self = .corrupt
-        case .wrongFormat: self = .notACell
-        case .truncated: self = .truncated
-        case .unsupportedCompression(let method): self = .unsupportedCompression(method)
-        case .unsupportedVersion(let version): self = .unsupportedVersion(version)
-        }
-    }
-}
-
-/// Where the last relation and the last point left off, which the next ones
-/// step from — and how far a point may be from the equator and from Greenwich
-/// before it is not one.
-nonisolated private struct Cursor {
-    private static let poleDegrees: Int64 = 90
-    private static let antimeridianDegrees: Int64 = 180
-
-    var relationID: Int64 = 0
-    var latitude: Int64 = 0
-    var longitude: Int64 = 0
-    let unitsPerDegree: Int64
-
-    init(unitsPerDegree: Int64) {
-        self.unitsPerDegree = unitsPerDegree
-    }
-
-    /// The point the cursor stands on, or `nil` when that is off the Earth.
-    ///
-    /// Held between two bounds rather than measured with `abs`: a step is any
-    /// 64-bit number a file cares to spell, so the cursor can stand on
-    /// `Int64.min`, which has no absolute value and would stop the app where
-    /// this is meant to refuse the file.
-    var point: TrailCellFile.Point? {
-        let pole = Self.poleDegrees * unitsPerDegree
-        let antimeridian = Self.antimeridianDegrees * unitsPerDegree
-        guard (-pole...pole).contains(latitude),
-              (-antimeridian...antimeridian).contains(longitude),
-              let north = Int32(exactly: latitude),
-              let east = Int32(exactly: longitude)
-        else { return nil }
-        return TrailCellFile.Point(latitude: north, longitude: east)
-    }
-}
-
 nonisolated private extension PackedReader {
-    mutating func readRelation(strings: [String], cursor: inout Cursor) throws -> TrailCellFile.Relation {
-        cursor.relationID &+= try readStep()
-        var tags: [String: String] = [:]
-        for _ in try 0..<readCount() {
-            let key = try readIndexedString(strings)
-            tags[key] = try readIndexedString(strings)
-        }
+    /// The next relation, which steps from the `id` and the `position` the one
+    /// before it left.
+    mutating func readRelation(
+        id: inout Int64,
+        position: inout PackedPosition,
+        strings: [String]
+    ) throws -> TrailCellFile.Relation {
+        id &+= try readStep()
+        let tags = try readTags(strings)
         var ways: [TrailCellFile.Way] = []
         for _ in try 0..<readCount() {
             let role = try readIndexedString(strings)
-            let points = try (0..<readCount()).map { _ in try readPoint(cursor: &cursor) }
+            let points = try (0..<readCount()).map { _ in
+                let point = try position.step(&self)
+                return TrailCellFile.Point(latitude: point.latitude, longitude: point.longitude)
+            }
             ways.append(TrailCellFile.Way(role: role, points: points))
         }
-        return TrailCellFile.Relation(id: cursor.relationID, tags: tags, ways: ways)
-    }
-
-    private mutating func readPoint(cursor: inout Cursor) throws -> TrailCellFile.Point {
-        cursor.latitude &+= try readStep()
-        cursor.longitude &+= try readStep()
-        guard let point = cursor.point else { throw TrailCellFileError.corrupt }
-        return point
+        return TrailCellFile.Relation(id: id, tags: tags, ways: ways)
     }
 }

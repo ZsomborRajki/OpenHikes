@@ -92,19 +92,40 @@ struct PlaceSquareFileTests {
             ),
         ])
 
-        #expect(throws: PlaceSquareFileError.notASquare) {
+        #expect(throws: PackedFileError.wrongFormat) {
             try PlaceSquareFile(decoding: TrailCellFile(relations: []).encoded())
         }
         // Cut inside the envelope: a body cut short is a packed stream that
         // does not unpack, which is `corrupt`.
-        #expect(throws: PlaceSquareFileError.truncated) {
+        #expect(throws: PackedFileError.truncated) {
             try PlaceSquareFile(decoding: encoded.prefix(5))
         }
-        #expect(throws: PlaceSquareFileError.corrupt) {
+        #expect(throws: PackedFileError.corrupt) {
             try PlaceSquareFile(decoding: offTheEarth.encoded())
         }
-        #expect(throws: PlaceSquareFileError.corrupt) {
+        #expect(throws: PackedFileError.corrupt) {
             try PlaceSquareFile(decoding: reachingOff.encoded())
+        }
+    }
+
+    /// The reach is added to the corner, so one near the largest number there
+    /// is would stop the app if it were added before it was checked.
+    @Test("a box reaching further than any number can is refused, not a crash", arguments: [
+        UInt64(Int64.max), UInt64(Int64.max) + 1, UInt64.max,
+    ])
+    func aReachPastTheLargestNumber(reach: UInt64) {
+        for (height, width) in [(reach, 0), (0, reach)] {
+            var body = PackedWriter()
+            // One degree to the unit, no strings, and one way, whose corner is
+            // a step north and a step east.
+            for value in [1, 0, 1, 1, 0, 2, 2, height, width, 0] { body.write(value) }
+            let file = PackedEnvelope.file(
+                magic: Array("OHPS".utf8),
+                version: PlaceSquareFile.formatVersion,
+                body: Data(body.bytes)
+            )
+
+            #expect(throws: PackedFileError.corrupt) { try PlaceSquareFile(decoding: file) }
         }
     }
 
@@ -119,7 +140,7 @@ struct PlaceSquareFileTests {
             body: PlaceSquareFile(places: [Self.peak]).encodedBody()
         )
 
-        #expect(throws: PlaceSquareFileError.unsupportedVersion(1)) {
+        #expect(throws: PackedFileError.unsupportedVersion(1)) {
             try PlaceSquareFile(decoding: firstVersion)
         }
     }

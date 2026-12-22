@@ -63,23 +63,14 @@ nonisolated enum PackedSquareFormat: CaseIterable, CustomTestStringConvertible {
         }
     }
 
-    /// Expects this format's decoder to refuse `file` as corrupt, in the
-    /// file's own words.
+    /// Expects this format's decoder to refuse `file` as corrupt.
     func expectCorrupt(
         _ file: Data,
         _ comment: Comment? = nil,
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
-        switch self {
-        case .dayHikes:
-            #expect(throws: TrailCellFileError.corrupt, comment, sourceLocation: sourceLocation) {
-                try TrailCellFile(decoding: file)
-            }
-
-        case .hikingRoutes:
-            #expect(throws: PackedFileError.corrupt, comment, sourceLocation: sourceLocation) {
-                try RouteSquareFile(decoding: file)
-            }
+        #expect(throws: PackedFileError.corrupt, comment, sourceLocation: sourceLocation) {
+            try coordinateScale(of: file)
         }
     }
 

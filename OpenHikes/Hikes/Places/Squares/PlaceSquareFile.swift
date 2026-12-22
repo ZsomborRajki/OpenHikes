@@ -173,18 +173,6 @@ nonisolated struct PlaceSquareFile: Equatable, Sendable {
     }
 }
 
-/// Why some bytes are not a square this build can read.
-nonisolated enum PlaceSquareFileError: Error, Equatable {
-    /// The body says something no writer of this format would.
-    case corrupt
-    /// The first four bytes are not this format's.
-    case notASquare
-    /// The bytes stop before the file does.
-    case truncated
-    case unsupportedCompression(UInt8)
-    case unsupportedVersion(UInt8)
-}
-
 // MARK: - Boxes
 
 nonisolated extension PlaceSquareFile.Box {
@@ -281,111 +269,56 @@ nonisolated extension PlaceSquareFile {
     /// ``TrailCellFile/init(decoding:)`` is: bytes that are not a square have
     /// to be an error, never a pin in an ocean.
     init(decoding file: Data) throws {
-        do {
-            self = try Self(body: PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion))
-        } catch let error as PackedFileError {
-            throw PlaceSquareFileError(error)
-        }
-    }
-
-    private init(body: [UInt8]) throws {
-        var reader = PackedReader(bytes: body)
-        let scale = try reader.readVarint()
-        guard scale > 0, scale <= UInt64(Int32.max) else { throw PlaceSquareFileError.corrupt }
-        let strings = try reader.readStrings()
+        var reader = PackedReader(
+            bytes: try PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion)
+        )
+        let (scale, strings) = try reader.readScaleAndStrings()
         var places: [Place] = []
-        var cursor = PlaceCursor(unitsPerDegree: Int64(scale))
+        var id: Int64 = 0
+        var position = PackedPosition(unitsPerDegree: scale)
         for _ in try 0..<reader.readCount() {
-            places.append(try reader.readPlace(strings: strings, cursor: &cursor))
+            places.append(try reader.readPlace(id: &id, position: &position, strings: strings))
         }
-        guard reader.isAtEnd else { throw PlaceSquareFileError.corrupt }
-        self.init(places: places, coordinateScale: Int32(scale))
+        guard reader.isAtEnd else { throw PackedFileError.corrupt }
+        self.init(places: places, coordinateScale: scale)
     }
 
     /// The four letters a square's file starts with.
     private static let magic: [UInt8] = Array("OHPS".utf8)
 }
 
-nonisolated private extension PlaceSquareFileError {
-    /// The shared reader's reason, in this file's words.
-    init(_ error: PackedFileError) {
-        switch error {
-        case .corrupt: self = .corrupt
-        case .wrongFormat: self = .notASquare
-        case .truncated: self = .truncated
-        case .unsupportedCompression(let method): self = .unsupportedCompression(method)
-        case .unsupportedVersion(let version): self = .unsupportedVersion(version)
-        }
-    }
-}
-
-/// Where the last place's box began, which the next one steps from — and how
-/// far a point may be from the equator and from Greenwich before it is not one.
-nonisolated private struct PlaceCursor {
-    private static let poleDegrees: Int64 = 90
-    private static let antimeridianDegrees: Int64 = 180
-
-    var id: Int64 = 0
-    var latitude: Int64 = 0
-    var longitude: Int64 = 0
-    let unitsPerDegree: Int64
-
-    init(unitsPerDegree: Int64) {
-        self.unitsPerDegree = unitsPerDegree
+nonisolated private extension PackedReader {
+    /// The next place, which steps from the `id` and the `position` the one
+    /// before it left.
+    mutating func readPlace(
+        id: inout Int64,
+        position: inout PackedPosition,
+        strings: [String]
+    ) throws -> PlaceSquareFile.Place {
+        let elementCode = try readVarint()
+        guard elementCode <= UInt64(UInt8.max),
+              let element = PlaceSquareFile.Element(rawValue: UInt8(elementCode))
+        else { throw PackedFileError.corrupt }
+        id &+= try readStep()
+        let box = try readBox(position: &position)
+        return PlaceSquareFile.Place(element: element, id: id, box: box, tags: try readTags(strings))
     }
 
-    /// The box whose south-west corner the cursor stands on, reaching
-    /// `height` north and `width` east of it, or `nil` when any of it is off
-    /// the Earth.
-    ///
-    /// The corner is checked before anything is added to it, so a cursor
-    /// that a corrupt step left anywhere at all cannot overflow.
-    func box(height: UInt64, width: UInt64) -> PlaceSquareFile.Box? {
-        let span = UInt64(2 * Self.antimeridianDegrees * unitsPerDegree)
-        guard height <= span, width <= span,
-              let southWest = point(latitude: latitude, longitude: longitude),
-              let northEast = point(latitude: latitude + Int64(height), longitude: longitude + Int64(width))
-        else { return nil }
+    /// A box, from the step to its south-west corner, which is where
+    /// `position` is left, and its height and width.
+    private mutating func readBox(position: inout PackedPosition) throws -> PlaceSquareFile.Box {
+        let southWest = try position.step(&self)
+        let height = try readVarint()
+        let width = try readVarint()
+        // No two points of `Int32`s are further apart, and past it the sums
+        // below could overflow.
+        guard height <= UInt64(UInt32.max), width <= UInt64(UInt32.max) else { throw PackedFileError.corrupt }
+        let northEast = try position.checked(position.latitude + Int64(height), position.longitude + Int64(width))
         return PlaceSquareFile.Box(
             south: southWest.latitude,
             west: southWest.longitude,
             north: northEast.latitude,
             east: northEast.longitude
         )
-    }
-
-    /// The point at `latitude` and `longitude`, or `nil` when that is off the
-    /// Earth. Held between two bounds rather than measured with `abs`, for
-    /// the reason the day hikes' cursor is: see `TrailCellFile.swift`.
-    private func point(latitude: Int64, longitude: Int64) -> PlaceSquareFile.Point? {
-        let pole = Self.poleDegrees * unitsPerDegree
-        let antimeridian = Self.antimeridianDegrees * unitsPerDegree
-        guard (-pole...pole).contains(latitude),
-              (-antimeridian...antimeridian).contains(longitude),
-              let north = Int32(exactly: latitude),
-              let east = Int32(exactly: longitude)
-        else { return nil }
-        return PlaceSquareFile.Point(latitude: north, longitude: east)
-    }
-}
-
-nonisolated private extension PackedReader {
-    mutating func readPlace(strings: [String], cursor: inout PlaceCursor) throws -> PlaceSquareFile.Place {
-        let elementCode = try readVarint()
-        guard elementCode <= UInt64(UInt8.max),
-              let element = PlaceSquareFile.Element(rawValue: UInt8(elementCode))
-        else { throw PlaceSquareFileError.corrupt }
-        cursor.id &+= try readStep()
-        cursor.latitude &+= try readStep()
-        cursor.longitude &+= try readStep()
-        guard let box = try cursor.box(height: readVarint(), width: readVarint()) else {
-            throw PlaceSquareFileError.corrupt
-        }
-        var tags: [String: String] = [:]
-        for _ in try 0..<readCount() {
-            let key = try readIndexedString(strings)
-            tags[key] = try readIndexedString(strings)
-        }
-        return PlaceSquareFile.Place(element: element, id: cursor.id, box: box, tags: tags)
     }
 }

@@ -154,24 +154,17 @@ nonisolated extension RouteSquareFile {
         var reader = PackedReader(
             bytes: try PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion)
         )
-        let scale = try reader.readVarint()
-        guard scale > 0, scale <= UInt64(Int32.max) else { throw PackedFileError.corrupt }
-        let strings = try reader.readStrings()
+        let (scale, strings) = try reader.readScaleAndStrings()
 
         var routes: [Route] = []
         var routeID: Int64 = 0
         for _ in try 0..<reader.readCount() {
             routeID &+= try reader.readStep()
-            var tags: [String: String] = [:]
-            for _ in try 0..<reader.readCount() {
-                let key = try reader.readIndexedString(strings)
-                tags[key] = try reader.readIndexedString(strings)
-            }
-            routes.append(Route(id: routeID, tags: tags))
+            routes.append(Route(id: routeID, tags: try reader.readTags(strings)))
         }
 
         var lines: [Line] = []
-        var cursor = PointCursor(unitsPerDegree: Int64(scale))
+        var position = PackedPosition(unitsPerDegree: scale)
         for _ in try 0..<reader.readCount() {
             guard let network = RouteNetwork(rawValue: UInt8(clamping: try reader.readVarint())) else {
                 throw PackedFileError.corrupt
@@ -181,39 +174,13 @@ nonisolated extension RouteSquareFile {
                 guard index < UInt64(routes.count) else { throw PackedFileError.corrupt }
                 return Int(index)
             }
-            let points = try (0..<reader.readCount()).map { _ in try cursor.step(&reader) }
+            let points = try (0..<reader.readCount()).map { _ in
+                let point = try position.step(&reader)
+                return Point(latitude: point.latitude, longitude: point.longitude)
+            }
             lines.append(Line(network: network, routes: indices, points: points))
         }
         guard reader.isAtEnd else { throw PackedFileError.corrupt }
-        self.init(routes: routes, lines: lines, coordinateScale: Int32(scale))
-    }
-}
-
-/// Where the last point left off, which the next one steps from, and how far
-/// a point may be from the equator and from Greenwich before it is not one.
-nonisolated private struct PointCursor {
-    private static let poleDegrees: Int64 = 90
-    private static let antimeridianDegrees: Int64 = 180
-
-    private var latitude: Int64 = 0
-    private var longitude: Int64 = 0
-    private let pole: Int64
-    private let antimeridian: Int64
-
-    init(unitsPerDegree: Int64) {
-        pole = Self.poleDegrees * unitsPerDegree
-        antimeridian = Self.antimeridianDegrees * unitsPerDegree
-    }
-
-    /// The next point, or an error when it is off the Earth. Held between
-    /// two bounds rather than measured with `abs`, for the reason the day
-    /// hikes' cursor gives.
-    mutating func step(_ reader: inout PackedReader) throws -> RouteSquareFile.Point {
-        latitude &+= try reader.readStep()
-        longitude &+= try reader.readStep()
-        guard (-pole...pole).contains(latitude), (-antimeridian...antimeridian).contains(longitude),
-              let north = Int32(exactly: latitude), let east = Int32(exactly: longitude)
-        else { throw PackedFileError.corrupt }
-        return RouteSquareFile.Point(latitude: north, longitude: east)
+        self.init(routes: routes, lines: lines, coordinateScale: scale)
     }
 }
