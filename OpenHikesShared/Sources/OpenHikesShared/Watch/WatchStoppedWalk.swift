@@ -34,10 +34,11 @@ public enum WatchStoppedWalk: Equatable, Sendable {
     /// Nothing worth keeping — see ``WatchRecordedWalk/isWorthKeeping``.
     case tooShort
     /// Stopped, and not on the disk queue. The only copy of the walk, held
-    /// until ``retried(writing:)`` puts it there or the hiker discards it.
+    /// until another ``settle(_:writing:)`` puts it there or the hiker discards it.
     case unsaved(WatchRecordedWalk)
 
-    /// The first attempt to keep a walk, made the moment it stops.
+    /// An attempt to keep a walk: the first, made the moment it stops, or a
+    /// retry of one that is ``unsaved(_:)``.
     ///
     /// - Parameter write: puts a walk on the disk queue and says whether it
     ///   is there — ``WatchWalkQueue/enqueue(_:)`` on a watch, awaited off
@@ -48,20 +49,5 @@ public enum WatchStoppedWalk: Equatable, Sendable {
     ) async -> Self {
         guard let walk else { return .tooShort }
         return await write(walk) ? .saved(walk) : .unsaved(walk)
-    }
-
-    /// Another attempt at an unsaved walk.
-    ///
-    /// Anything else is returned unchanged **without writing**: a walk that is
-    /// already queued is queued once, however many times a retry is pressed.
-    public func retried(writing write: (WatchRecordedWalk) async -> Bool) async -> Self {
-        guard case .unsaved(let walk) = self else { return self }
-        return await Self.settle(walk, writing: write)
-    }
-
-    /// Whether this still holds the only copy of a walk, which is what must
-    /// keep a new recording from starting over it.
-    public var holdsUnsavedWalk: Bool {
-        if case .unsaved = self { true } else { false }
     }
 }

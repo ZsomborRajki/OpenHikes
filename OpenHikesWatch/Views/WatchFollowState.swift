@@ -10,7 +10,6 @@
 //  how far along, how far is left, whether the hiker is still on it.
 //
 
-import Foundation
 import Observation
 import OpenHikesShared
 
@@ -20,17 +19,12 @@ final class WatchFollowState {
     /// The last match, or `nil` before the first fix has arrived — which is a
     /// state to say ("finding you") rather than a set of zeroes to draw.
     private(set) var position: WatchRouteTracker.Position?
-    /// When the last fix landed, so a screen can say a reading is old rather
-    /// than presenting a stale one as current.
-    private(set) var updatedAt: Date?
 
-    func update(_ position: WatchRouteTracker.Position, at date: Date = .now) {
+    func update(_ position: WatchRouteTracker.Position) {
         self.position = position
-        updatedAt = date
     }
 
     func clear() {
         position = nil
-        updatedAt = nil
     }
 }

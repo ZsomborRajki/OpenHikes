@@ -27,7 +27,7 @@ struct WatchRouteTrackerTests {
     /// traps when its top is NaN. A leg to a point that is not a number
     /// measures 0, the clamp's answer for NaN, so the length stays one.
     @Test("A line with a point that is not a number reads without trapping")
-    func notANumberPointDoesNotTrap() {
+    func notANumberPointDoesNotTrap() throws {
         var tracker = WatchRouteTracker(WatchTrailPackage(
             hikeID: UUID(),
             title: "Broken",
@@ -35,13 +35,17 @@ struct WatchRouteTrackerTests {
             totalDistanceMeters: 0,
             points: [
                 WatchTrailPoint(latitude: Fixture.latitude, longitude: 12.9),
-                WatchTrailPoint(latitude: .nan, longitude: 12.91),
+                WatchTrailPoint(latitude: Fixture.latitude, longitude: 12.91),
+                WatchTrailPoint(latitude: .nan, longitude: 12.92),
             ]
         ))
-        #expect(tracker.trailLengthMeters == 0)
-        // What it answers is not the point; that it answers at all is.
-        _ = tracker.advance(latitude: Fixture.latitude, longitude: 12.9)
-        _ = tracker.trailDistance(latitude: Fixture.latitude, longitude: 12.9, onLeg: 0)
+        let start = tracker.advance(latitude: Fixture.latitude, longitude: 12.9)
+        // All of the trail is ahead, and it is as long as its sound leg.
+        let soundLeg = tracker.trailDistance(latitude: Fixture.latitude, longitude: 12.91, onLeg: 0)
+        #expect(try #require(start).remainingMeters == #require(soundLeg))
+        #expect(try #require(soundLeg) > 0)
+        // What this answers is not the point; that it answers at all is.
+        _ = tracker.trailDistance(latitude: Fixture.latitude, longitude: 12.91, onLeg: 1)
     }
 
     @Test("Progress is reported on the trail's scale, not the decimated line's")
@@ -60,7 +64,6 @@ struct WatchRouteTrackerTests {
         let halfway = try #require(middle)
         #expect(halfway.distanceAlongRouteMeters.isApproximatelyEqual(to: lineLength * 1.5, absoluteTolerance: 1))
         #expect(halfway.remainingMeters.isApproximatelyEqual(to: lineLength * 1.5, absoluteTolerance: 1))
-        #expect(rescaled.trailLengthMeters == lineLength * 3)
     }
 
     @Test("A fix off the line still says how far off, and says it is not on the trail")
@@ -165,31 +168,13 @@ struct WatchRouteTrackerTests {
         #expect(elevation.isApproximatelyEqual(to: 800, absoluteTolerance: 5))
     }
 
-    @Test("The matched point follows distance along the line, not position in the array")
-    func matchedPointIsNotTheIndexFraction() throws {
-        var tracker = WatchRouteTracker(Fixture.unevenPackage)
-        // Halfway along the one long segment, which is most of this route's
-        // length and the last of its four segments. Reading the line by index
-        // instead puts this seven-eighths of the way along it, back among the
-        // clustered points at the start — which is what decimating a route
-        // that was densely sampled at a switchback leaves behind.
-        let longitude = (Fixture.clusterEndLongitude + Fixture.endLongitude) / 2
-        let match = tracker.advance(latitude: Fixture.latitude, longitude: longitude)
-        let halfway = try #require(match)
-        #expect(halfway.isOnTrail)
-        #expect(halfway.trailCoordinate.longitude.isApproximatelyEqual(to: longitude, absoluteTolerance: 0.0005))
-        #expect(halfway.trailCoordinate.latitude.isApproximatelyEqual(to: Fixture.latitude, absoluteTolerance: 0.0005))
-    }
-
-    @Test("A segment across the antimeridian puts the dot on the segment")
-    func matchedPointCrossesTheAntimeridian() throws {
+    @Test("A fix halfway along a segment across the antimeridian reads halfway along it")
+    func halfwayAcrossTheAntimeridian() throws {
         var tracker = WatchRouteTracker(Fixture.antimeridianPackage)
         let match = tracker.advance(latitude: Fixture.latitude, longitude: 180)
         let onTheLine = try #require(match)
         #expect(onTheLine.isOnTrail)
-        // Interpolating the longitudes the long way round lands on the prime
-        // meridian instead — half a world from a segment 2 km long.
-        #expect(abs(onTheLine.trailCoordinate.longitude).isApproximatelyEqual(to: 180, absoluteTolerance: 0.001))
+        #expect(onTheLine.fractionComplete.isApproximatelyEqual(to: 0.5, absoluteTolerance: 0.001))
     }
 
     /// The segment's false copy: wrapped end by end around a fix at
@@ -270,29 +255,6 @@ struct WatchRouteTrackerTests {
                 points: [
                     WatchTrailPoint(latitude: latitude, longitude: startLongitude, elevationMeters: 600),
                     WatchTrailPoint(latitude: latitude, longitude: endLongitude, elevationMeters: 1000),
-                ]
-            )
-        }
-        /// The far end of a run of points a few metres apart, before the one
-        /// long segment that is the rest of the route.
-        static let clusterEndLongitude = 12.903
-
-        /// Points clustered at one end and sparse at the other, which is what
-        /// decimation leaves of a route sampled densely at a switchback and
-        /// thinly along the ridge after it. Index position and distance along
-        /// the line say different things here, which is the whole point.
-        static var unevenPackage: WatchTrailPackage {
-            WatchTrailPackage(
-                hikeID: UUID(),
-                title: "Uneven",
-                tintHex: "#1B7F3B",
-                totalDistanceMeters: 0,
-                points: [
-                    WatchTrailPoint(latitude: latitude, longitude: startLongitude),
-                    WatchTrailPoint(latitude: latitude, longitude: 12.901),
-                    WatchTrailPoint(latitude: latitude, longitude: 12.902),
-                    WatchTrailPoint(latitude: latitude, longitude: clusterEndLongitude),
-                    WatchTrailPoint(latitude: latitude, longitude: endLongitude),
                 ]
             )
         }

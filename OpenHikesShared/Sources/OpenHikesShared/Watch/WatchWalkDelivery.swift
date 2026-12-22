@@ -71,7 +71,7 @@ public struct WatchWalkDelivery: Sendable {
     }
 
     /// Whether a drain at `now` should hand this walk to `WCSession`.
-    public func shouldOffer(_ sessionID: UUID, at now: Date) -> Bool {
+    func shouldOffer(_ sessionID: UUID, at now: Date) -> Bool {
         switch attempts[sessionID]?.stage {
         case nil: true
         case .crossing: false
@@ -81,7 +81,7 @@ public struct WatchWalkDelivery: Sendable {
 
     /// Whether this process has never offered the walk. The one moment worth
     /// asking `WCSession` whether a previous process left it crossing.
-    public func hasNeverOffered(_ sessionID: UUID) -> Bool {
+    func hasNeverOffered(_ sessionID: UUID) -> Bool {
         attempts[sessionID] == nil
     }
 
@@ -133,7 +133,7 @@ public struct WatchWalkDelivery: Sendable {
 
     /// Records that `WCSession` took the walk, whether from this process's
     /// offer or found still queued from an earlier one.
-    public mutating func handedOver(_ sessionID: UUID) {
+    mutating func handedOver(_ sessionID: UUID) {
         attempts[sessionID, default: Attempt(stage: .crossing, unanswered: 0)].stage = .crossing
     }
 
