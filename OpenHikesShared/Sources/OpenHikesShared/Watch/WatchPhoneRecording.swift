@@ -56,9 +56,11 @@ public struct WatchPhoneRecording: SharedPayload, Equatable {
     ///
     /// The Live Activity's 20-second floor, and the same argument: the hiker's
     /// movement is what changes these figures, and nothing on a walk changes
-    /// them faster than that in a way anybody reads. A state change — pausing,
-    /// resuming, stopping — bypasses it, because that is the one thing a hiker
-    /// has just pressed a button for and is waiting to see.
+    /// them faster than that in a way anybody reads.
+    ///
+    /// A state change made on the phone, by hand or by Auto-Pause, waits for
+    /// the next update too, so it can reach the wrist this much later. One made
+    /// from the watch does not: the reply to its command carries it.
     public static let updateFloorSeconds: TimeInterval = 20
 
     /// What the phone's recorder is doing. A `String` raw value for the reason

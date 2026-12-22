@@ -183,9 +183,8 @@ public struct WatchWalkAccumulator: Sendable, Equatable {
 
     /// Marks the recording paused, so the next fix opens a new leg.
     ///
-    /// Idempotent, because a pause can arrive from the watch's own button, the
-    /// workout session's state and a resumed app all at once, and none of them
-    /// knows about the others.
+    /// Idempotent, because a recovery marks the outage as a pause whether or
+    /// not the recording it takes up was already paused.
     public mutating func pause() { isResuming = true }
 
     /// Marks the recording paused from `date`, a moment already behind it,

@@ -18,7 +18,7 @@
 //  arithmetic rather than a picture of somebody else's. At 180 points a 20 km
 //  trail has a 110 m stride between them, and an off-route reading taken
 //  against that line is noise next to the 75 m threshold it would be compared
-//  with. Hence ``pointBudget``, which is an order of magnitude larger, and
+//  with. Hence ``pointBudget``, which is 800 to the widget's 180, and
 //  hence the elevation per point: the watch says what height the *trail* is at
 //  the hiker's position, the same figure `SharedTrailSnapshot.LiveFix` carries
 //  and for the same reason — GPS vertical noise is not a trail's elevation.
