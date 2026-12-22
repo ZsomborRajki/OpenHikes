@@ -70,7 +70,7 @@ struct TrailDraftPhotoCopyTests {
     @Test("a copy that misses nothing holds nothing and deletes the files")
     func nothingMissed() async throws {
         let sandbox = PhotoStoreSandbox()
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter())
+        let copy = TrailDraftPhotoCopy(store: sandbox.store)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let handOff = try Self.handOff(of: 2)
@@ -87,7 +87,7 @@ struct TrailDraftPhotoCopyTests {
     @Test("photographs the saved line does not pass are not copied, and their files go")
     func offTheLineIsLeftOut() async throws {
         let sandbox = PhotoStoreSandbox()
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter())
+        let copy = TrailDraftPhotoCopy(store: sandbox.store)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: Fixture.loopRoute)
         let handOff = try Self.handOff(of: 2)
@@ -104,7 +104,7 @@ struct TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let saves = Saves()
         saves.refused = [2]
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter(), save: saves.save)
+        let copy = TrailDraftPhotoCopy(store: sandbox.store, save: saves.save)
         defer { copy.skip() }
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, title: "Ridge Loop")
@@ -126,7 +126,7 @@ struct TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let saves = Saves()
         saves.refused = [2]
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter(), save: saves.save)
+        let copy = TrailDraftPhotoCopy(store: sandbox.store, save: saves.save)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let handOff = try Self.handOff(of: 2)
@@ -147,7 +147,7 @@ struct TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let saves = Saves()
         saves.refused = [1, 2]
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter(), save: saves.save)
+        let copy = TrailDraftPhotoCopy(store: sandbox.store, save: saves.save)
         defer { copy.skip() }
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
@@ -164,7 +164,7 @@ struct TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let saves = Saves()
         saves.refused = [1]
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter(), save: saves.save)
+        let copy = TrailDraftPhotoCopy(store: sandbox.store, save: saves.save)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let handOff = try Self.handOff(of: 1)
@@ -183,7 +183,7 @@ struct TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let saves = Saves()
         saves.refused = [1]
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter(), save: saves.save)
+        let copy = TrailDraftPhotoCopy(store: sandbox.store, save: saves.save)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let handOff = try Self.handOff(of: 1)
@@ -204,7 +204,7 @@ struct TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let saves = Saves()
         saves.refused = [1, 2, 3]
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter(), save: saves.save)
+        let copy = TrailDraftPhotoCopy(store: sandbox.store, save: saves.save)
         let context = try Fixture.modelContext()
         let titles = ["First", "Second", "Third"]
         var handOffs: [TrailDraftPhotoHandOff] = []
@@ -229,7 +229,7 @@ struct TrailDraftPhotoCopyTests {
     @Test("a source that cannot be read is reported and can be restored for a retry")
     func unreadableSourceIsReported() async throws {
         let sandbox = PhotoStoreSandbox()
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter())
+        let copy = TrailDraftPhotoCopy(store: sandbox.store)
         defer { copy.skip() }
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
@@ -255,7 +255,7 @@ struct TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let saves = Saves()
         saves.refused = [1]
-        let copy = TrailDraftPhotoCopy(store: sandbox.store, libraryWriter: StubPhotoLibraryWriter(), save: saves.save)
+        let copy = TrailDraftPhotoCopy(store: sandbox.store, save: saves.save)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let first = try Self.handOff(of: 1)

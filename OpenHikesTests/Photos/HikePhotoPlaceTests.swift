@@ -123,7 +123,6 @@ struct HikePhotoPlaceTests {
             Self.jpeg(),
             to: hike,
             coordinate: Self.spring.clCoordinate,
-            savesToPhotoLibrary: false,
             placeID: Self.spring.id,
             store: store,
             save: { _ in /* in memory */ }
@@ -142,7 +141,6 @@ struct HikePhotoPlaceTests {
             Self.jpeg(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             placeID: UUID(),
             store: store,
             save: { _ in /* in memory */ }
@@ -161,7 +159,6 @@ struct HikePhotoPlaceTests {
             data,
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             assetLocalIdentifier: "asset-1",
             store: store,
             save: { _ in /* in memory */ }
@@ -171,7 +168,6 @@ struct HikePhotoPlaceTests {
             data,
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             assetLocalIdentifier: "asset-1",
             placeID: Self.spring.id,
             store: store,

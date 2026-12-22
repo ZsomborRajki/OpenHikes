@@ -614,9 +614,6 @@ final class PhotoDiscoveryController {
             data,
             to: hike,
             coordinate: match.coordinate,
-            // Never mirrored: the picture is already in the library — that is
-            // where it came from — and a copy would leave the user with two.
-            savesToPhotoLibrary: false,
             // The moment it was taken, not the moment it was found. This is
             // what puts an imported photo in its place in the gallery strip,
             // which is ordered by ``HikePhoto/capturedAt``.

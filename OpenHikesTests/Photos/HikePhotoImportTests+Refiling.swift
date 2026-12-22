@@ -48,7 +48,6 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 assetLocalIdentifier: Refiling.asset,
                 store: sandbox.store
             )
@@ -58,7 +57,6 @@ extension HikePhotoImportTests {
             Self.sampleImageData(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             assetLocalIdentifier: Refiling.asset,
             placeID: Refiling.spring.id,
             store: sandbox.store,
@@ -107,7 +105,6 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 assetLocalIdentifier: Refiling.asset,
                 placeID: Refiling.spring.id,
                 store: sandbox.store,
@@ -167,7 +164,6 @@ extension HikePhotoImportTests {
                     Self.sampleImageData(),
                     to: hike,
                     coordinate: nil,
-                    savesToPhotoLibrary: false,
                     assetLocalIdentifier: Refiling.asset,
                     store: sandbox.store
                 )
@@ -176,7 +172,6 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 assetLocalIdentifier: Refiling.asset,
                 placeID: Refiling.spring.id,
                 store: sandbox.store,

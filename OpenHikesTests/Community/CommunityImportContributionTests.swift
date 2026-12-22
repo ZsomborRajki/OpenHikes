@@ -137,8 +137,7 @@ struct CommunityImportContributionTests {
         let outcome = await CommunityImport.importHike(
             detail,
             into: context,
-            store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter()
+            store: sandbox.store
         )
         return try #require(outcome.hike)
     }

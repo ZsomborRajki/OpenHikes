@@ -177,8 +177,7 @@ struct CommunityImportTests {
                 pins: [CommunityPhotoPin(capturedAt: .now, coordinate: pinned)],
                 photoURLs: [url]
             ),
-            into: context,
-            libraryWriter: StubPhotoLibraryWriter()
+            into: context
         )
 
         let hike = try #require(outcome.hike)
@@ -208,8 +207,7 @@ struct CommunityImportTests {
                 pins: [CommunityPhotoPin(capturedAt: .now, coordinate: nil)],
                 photoURLs: [url]
             ),
-            into: context,
-            libraryWriter: StubPhotoLibraryWriter()
+            into: context
         )
 
         let hike = try #require(outcome.hike)
@@ -217,32 +215,6 @@ struct CommunityImportTests {
         #expect(photo.importedFromListingID == hike.importedFromListingID)
         #expect(!photo.isOwn)
         #expect(CommunityPublisher.ownPhotos(of: hike).isEmpty)
-    }
-
-    /// Somebody else's photographs must never be filed into the hiker's own
-    /// photo library — the opt-in is for pictures they took.
-    @Test("imported photos never reach the hiker's photo library")
-    func importedPhotosSkipTheLibrary() async throws {
-        let context = try Fixture.modelContext()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityImportTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let url = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
-        try Self.sampleJPEG().write(to: url)
-
-        let writer = StubPhotoLibraryWriter()
-        _ = await CommunityImport.importHike(
-            Self.detail(
-                pins: [CommunityPhotoPin(capturedAt: .now, coordinate: nil)],
-                photoURLs: [url]
-            ),
-            into: context,
-            libraryWriter: writer
-        )
-
-        #expect(writer.saves.isEmpty)
     }
 
     /// The pins and the files describe each other by index, and `zip` pairs
@@ -272,8 +244,7 @@ struct CommunityImportTests {
                 pins: [CommunityPhotoPin(capturedAt: .now, coordinate: nil)],
                 photoURLs: [first, second]
             ),
-            into: context,
-            libraryWriter: StubPhotoLibraryWriter()
+            into: context
         )
 
         let hike = try #require(outcome.hike)
@@ -320,8 +291,7 @@ struct CommunityImportTests {
 
         let outcome = await CommunityImport.importHike(
             Self.detail(pins: [], photoURLs: [url]),
-            into: context,
-            libraryWriter: StubPhotoLibraryWriter()
+            into: context
         )
 
         // `hike` is `nil` only for a refusal, so requiring it is the assertion

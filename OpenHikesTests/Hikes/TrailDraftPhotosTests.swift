@@ -232,8 +232,8 @@ struct TrailDraftPhotosTests {
         let hike = Fixture.hike(in: context)
         let handOff = try #require(await photos.handOff()?.placed(along: hike.route))
 
-        let missed = await handOff.attach(to: hike, store: sandbox.store, libraryWriter: StubPhotoLibraryWriter())
-        let again = await handOff.attach(to: hike, store: sandbox.store, libraryWriter: StubPhotoLibraryWriter())
+        let missed = await handOff.attach(to: hike, store: sandbox.store)
+        let again = await handOff.attach(to: hike, store: sandbox.store)
 
         #expect(missed == nil)
         #expect(again == nil)

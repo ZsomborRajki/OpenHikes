@@ -41,9 +41,8 @@ extension HikePhotoImportTests {
                 Self.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: true,
+                mirroredBy: writer,
                 store: sandbox.store,
-                libraryWriter: writer,
                 save: { modelContext in
                     // The first commit is the attach; the one after the
                     // mirror only links the photo to the copy it made.
@@ -76,9 +75,8 @@ extension HikePhotoImportTests {
             Self.sampleImageData(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: true,
+            mirroredBy: writer,
             store: sandbox.store,
-            libraryWriter: writer,
             save: { _ in throw CocoaError(.fileWriteUnknown) }
         )
 
@@ -110,7 +108,6 @@ extension HikePhotoImportTests {
             Self.sampleImageData(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             pinStillHolds: {
                 photosOnDiskWhenAsked = Self.fileCount(in: sandbox.store.directory)
                 return false
@@ -163,7 +160,6 @@ extension HikePhotoImportTests {
                     Self.sampleImageData(),
                     to: hike,
                     coordinate: nil,
-                    savesToPhotoLibrary: false,
                     store: sandbox.store
                 )
             )

@@ -243,8 +243,6 @@ extension HikePhotoImport {
                 data,
                 to: hike,
                 coordinate: placement.coordinate,
-                // Never mirrored: the picture is already in the library.
-                savesToPhotoLibrary: false,
                 capturedAt: placement.capturedAt,
                 assetLocalIdentifier: assetLocalIdentifier,
                 matchEvidence: placement.evidence,

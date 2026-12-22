@@ -147,7 +147,6 @@ final class HikeCommonsOpening {
             source: { source },
             root: root,
             store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter(),
             save: save
         )
     }

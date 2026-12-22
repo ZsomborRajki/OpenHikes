@@ -44,9 +44,11 @@ import SwiftData
 nonisolated enum HikePhotoImport {
     /// Stores image bytes and attaches them to `hike`.
     ///
-    /// - Parameter savesToPhotoLibrary: The user's opt-in — see
-    ///   ``SettingsSwitch/savePhotosToLibrary``. Off by default, and the reason
-    ///   the library permission prompt appears here rather than at launch.
+    /// - Parameter writer: Files a second copy in the hiker's photo library,
+    ///   and the reason the permission prompt appears here rather than at
+    ///   launch. Passed only for a frame from the camera, and only while
+    ///   ``SettingsSwitch/savePhotosToLibrary`` is on: a photograph from the
+    ///   library is there already, and somebody else's is never filed there.
     /// - Parameter assetLocalIdentifier: The library asset these bytes were
     ///   copied out of, for a photo that came out of the user's photo library
     ///   — found by ``LibraryPhotoMatcher``, or handed over by the picker.
@@ -63,9 +65,6 @@ nonisolated enum HikePhotoImport {
     ///   can land in (#1280). `false` takes the attempt back, file and all, as
     ///   a hike that went during the write does. A pin that was not worked out
     ///   from the line holds whatever happens to it.
-    /// - Parameter libraryWriter: The seam the mirrored copy goes through, so
-    ///   a test can watch what it was handed without a photo library to write
-    ///   into.
     /// - Parameter save: The seam the commit goes through, the same one
     ///   ``remove(_:from:store:save:)`` takes, so a test can watch what is on
     ///   disk at the moment the attach lands, or refuse it.
@@ -86,7 +85,7 @@ nonisolated enum HikePhotoImport {
         _ data: Data,
         to hike: Hike,
         coordinate: CLLocationCoordinate2D?,
-        savesToPhotoLibrary: Bool,
+        mirroredBy writer: (any PhotoLibraryWriting)? = nil,
         capturedAt: Date = .now,
         assetLocalIdentifier: String? = nil,
         matchEvidence: PhotoMatchEvidence? = nil,
@@ -96,7 +95,6 @@ nonisolated enum HikePhotoImport {
         placeID: UUID? = nil,
         pinStillHolds: @MainActor () async -> Bool = { true },
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> HikePhoto? {
         // Asked before the bytes are written rather than after, so a repeat
@@ -167,13 +165,13 @@ nonisolated enum HikePhotoImport {
             discardFiles([photo], from: store)
             return nil
         }
-        if savesToPhotoLibrary {
+        if let writer {
             // Read back off the stored photo rather than from the arguments,
             // so the copy in the user's library and the copy in the app carry
             // the same claims about when and where it was taken. `coordinate`
             // is genuinely absent for a photo the app could not place, and an
             // absent location is written as an absent one.
-            let asset = await libraryWriter.save(
+            let asset = await writer.save(
                 data,
                 fileExtension: photo.pathExtension,
                 capturedAt: photo.capturedAt,
@@ -289,11 +287,10 @@ nonisolated enum HikePhotoImport {
         captured frame: CapturedFrame,
         to hike: Hike,
         coordinate: CLLocationCoordinate2D?,
-        savesToPhotoLibrary: Bool,
+        mirroredBy writer: (any PhotoLibraryWriting)?,
         capturedAt: Date = .now,
         placeID: UUID? = nil,
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> HikePhoto? {
         guard let data = await encoded(frame, in: store) else { return nil }
@@ -301,11 +298,10 @@ nonisolated enum HikePhotoImport {
             data,
             to: hike,
             coordinate: coordinate,
-            savesToPhotoLibrary: savesToPhotoLibrary,
+            mirroredBy: writer,
             capturedAt: frame.capturedAt ?? capturedAt,
             placeID: placeID,
             store: store,
-            libraryWriter: libraryWriter,
             save: save
         )
     }

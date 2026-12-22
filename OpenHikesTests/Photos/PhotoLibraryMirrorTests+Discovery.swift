@@ -32,10 +32,9 @@ extension PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: coordinate,
-                savesToPhotoLibrary: true,
+                mirroredBy: writer,
                 capturedAt: PhotoDiscoveryFixture.date(atStep: 2),
-                store: sandbox.store,
-                libraryWriter: writer
+                store: sandbox.store
             )
         )
         let mirrored = try #require(writer.saves.last?.createdAsset)
@@ -58,10 +57,8 @@ extension PhotoLibraryMirrorTests {
             PhotoDiscoveryFixture.sampleImageData(),
             to: hike,
             coordinate: coordinate,
-            savesToPhotoLibrary: false,
             assetLocalIdentifier: mirrored,
-            store: sandbox.store,
-            libraryWriter: writer
+            store: sandbox.store
         )
         #expect(picked?.id == photo.id)
         #expect(hike.photos.count == 1)
@@ -89,9 +86,8 @@ extension PhotoLibraryMirrorTests {
                     PhotoDiscoveryFixture.sampleImageData(),
                     to: hike,
                     coordinate: nil,
-                    savesToPhotoLibrary: true,
-                    store: sandbox.store,
-                    libraryWriter: writer
+                    mirroredBy: writer,
+                    store: sandbox.store
                 )
             )
             hikeID = hike.id
@@ -125,10 +121,9 @@ extension PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: true,
+                mirroredBy: writer,
                 capturedAt: Self.capturedAt,
-                store: sandbox.store,
-                libraryWriter: writer
+                store: sandbox.store
             )
         )
 
@@ -154,10 +149,9 @@ extension PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: true,
+                mirroredBy: writer,
                 capturedAt: Self.capturedAt,
                 store: sandbox.store,
-                libraryWriter: writer,
                 save: { modelContext in
                     commits += 1
                     guard commits == 1 else { throw CocoaError(.fileWriteUnknown) }

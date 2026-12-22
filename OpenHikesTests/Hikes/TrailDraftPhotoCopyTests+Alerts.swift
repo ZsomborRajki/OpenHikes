@@ -18,7 +18,6 @@ extension TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let copy = TrailDraftPhotoCopy(
             store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter(),
             save: { _ in throw CocoaError(.fileWriteUnknown) }
         )
         let context = try Fixture.modelContext()
@@ -62,7 +61,6 @@ extension TrailDraftPhotoCopyTests {
         let sandbox = PhotoStoreSandbox()
         let copy = TrailDraftPhotoCopy(
             store: sandbox.store,
-            libraryWriter: StubPhotoLibraryWriter(),
             save: { _ in throw CocoaError(.fileWriteUnknown) }
         )
         let context = try Fixture.modelContext()

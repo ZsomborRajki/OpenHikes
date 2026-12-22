@@ -284,7 +284,6 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
     func attach(
         to hike: Hike,
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Self? {
         var missed: [CommonsPhoto] = []
@@ -295,7 +294,6 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
                 photo,
                 to: hike,
                 store: store,
-                libraryWriter: libraryWriter,
                 save: save
             )
             if !copied { missed.append(photo) }

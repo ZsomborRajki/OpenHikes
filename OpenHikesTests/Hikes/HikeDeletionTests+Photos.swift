@@ -41,7 +41,6 @@ extension HikeDeletionTests {
                 Photos.sampleImageData(),
                 to: hike,
                 coordinate: nil,
-                savesToPhotoLibrary: false,
                 store: store
             )
         }

@@ -78,7 +78,6 @@ nonisolated enum SeededPhotoFixture {
                 data,
                 to: hike,
                 coordinate: coordinates[index],
-                savesToPhotoLibrary: false,
                 placeID: index < request.placeCount ? place : nil,
                 store: store
             ) else { continue }

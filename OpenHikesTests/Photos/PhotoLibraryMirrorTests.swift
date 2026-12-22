@@ -22,8 +22,12 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import SwiftData
 import Synchronization
 import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
 
 @Suite("Photo library mirror")
 struct PhotoLibraryMirrorTests {
@@ -46,10 +50,9 @@ struct PhotoLibraryMirrorTests {
             data,
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: true,
+            mirroredBy: writer,
             capturedAt: Self.capturedAt,
-            store: sandbox.store,
-            libraryWriter: writer
+            store: sandbox.store
         )
 
         let saved = try #require(writer.saves.last)
@@ -76,10 +79,9 @@ struct PhotoLibraryMirrorTests {
             PhotoDiscoveryFixture.sampleImageData(),
             to: hike,
             coordinate: coordinate,
-            savesToPhotoLibrary: true,
+            mirroredBy: writer,
             capturedAt: Self.capturedAt,
-            store: sandbox.store,
-            libraryWriter: writer
+            store: sandbox.store
         )
 
         let saved = try #require(writer.saves.last)
@@ -101,10 +103,9 @@ struct PhotoLibraryMirrorTests {
             PhotoDiscoveryFixture.sampleImageData(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: true,
+            mirroredBy: writer,
             capturedAt: Self.capturedAt,
-            store: sandbox.store,
-            libraryWriter: writer
+            store: sandbox.store
         )
 
         let saved = try #require(writer.saves.last)
@@ -113,28 +114,57 @@ struct PhotoLibraryMirrorTests {
         #expect(saved.capturedAt == Self.capturedAt)
     }
 
-    /// The setting is off by default and is the only thing that puts a copy in
-    /// somebody's library. A mirror that happened anyway would be the app
-    /// writing to the photo library uninvited.
-    @Test("nothing is mirrored unless the setting asked for it")
-    func mirrorIsSkippedWhenNotOptedIn() async throws {
+    /// What the camera hands over goes through an overload of its own, which
+    /// has to pass the writer on.
+    @Test("a frame from the camera is mirrored, dated by its shutter")
+    func cameraFrameIsMirrored() async throws {
         let sandbox = PhotoStoreSandbox()
         let writer = StubPhotoLibraryWriter()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
+        let image = try #require(PhotoImage(data: PhotoDiscoveryFixture.sampleImageData()))
 
+        let photo = try #require(
+            await HikePhotoImport.add(
+                captured: CapturedFrame(image: image, capturedAt: Self.capturedAt),
+                to: hike,
+                coordinate: nil,
+                mirroredBy: writer,
+                store: sandbox.store
+            )
+        )
+
+        #expect(writer.saves.count == 1)
+        #expect(writer.saves.last?.capturedAt == Self.capturedAt)
+        #expect(photo.assetLocalIdentifier == writer.saves.last?.createdAsset)
+    }
+
+    /// The setting is off by default and is the only thing that puts a copy in
+    /// somebody's library. A mirror that happened anyway would be the app
+    /// writing to the photo library uninvited, and would show here as a second
+    /// commit, the one that links the photograph to its copy.
+    @Test("nothing is mirrored without a writer")
+    func mirrorIsSkippedWithoutAWriter() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+
+        var commits = 0
         let photo = await HikePhotoImport.add(
             PhotoDiscoveryFixture.sampleImageData(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: false,
             capturedAt: Self.capturedAt,
             store: sandbox.store,
-            libraryWriter: writer
+            save: { modelContext in
+                commits += 1
+                try modelContext.save()
+            }
         )
 
         #expect(photo != nil, "the app's own copy is written either way")
-        #expect(writer.saves.isEmpty)
+        #expect(photo?.assetLocalIdentifier == nil)
+        #expect(commits == 1)
     }
 
     /// The ordering ``HikePhotoImport`` exists to guarantee, seen from the
@@ -151,10 +181,9 @@ struct PhotoLibraryMirrorTests {
             Data("not a picture".utf8),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: true,
+            mirroredBy: writer,
             capturedAt: Self.capturedAt,
-            store: sandbox.store,
-            libraryWriter: writer
+            store: sandbox.store
         )
 
         #expect(photo == nil)
@@ -181,10 +210,9 @@ struct PhotoLibraryMirrorTests {
                 PhotoDiscoveryFixture.sampleImageData(),
                 to: hike,
                 coordinate: coordinate,
-                savesToPhotoLibrary: true,
+                mirroredBy: writer,
                 capturedAt: Self.capturedAt,
-                store: sandbox.store,
-                libraryWriter: writer
+                store: sandbox.store
             )
         )
 
@@ -201,7 +229,7 @@ struct PhotoLibraryMirrorTests {
     /// Where the mirror *runs*, which is the one thing about it that was a
     /// crash rather than a hitch.
     ///
-    /// ``HikePhotoImport/add(_:to:coordinate:savesToPhotoLibrary:)`` is
+    /// ``HikePhotoImport/add(_:to:coordinate:mirroredBy:)`` is
     /// `@MainActor`, and under approachable concurrency a bare
     /// `nonisolated async` callee runs on its caller's executor — so a `save`
     /// that does not say otherwise is a main-thread function wearing an
@@ -230,10 +258,9 @@ struct PhotoLibraryMirrorTests {
             PhotoDiscoveryFixture.sampleImageData(),
             to: hike,
             coordinate: nil,
-            savesToPhotoLibrary: true,
+            mirroredBy: writer,
             capturedAt: Self.capturedAt,
-            store: sandbox.store,
-            libraryWriter: writer
+            store: sandbox.store
         )
 
         let saved = try #require(writer.saves.last)

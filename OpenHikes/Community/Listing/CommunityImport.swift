@@ -17,8 +17,8 @@
 //  mirror is an opt-in for photographs the hiker *took*
 //  (``SettingsSwitch/savePhotosToLibrary``), and honouring it here would quietly
 //  file a stranger's pictures into a library somebody curates by hand — a
-//  thing they did not ask for and would have to undo one at a time. So the
-//  writer is passed `false` unconditionally rather than read from defaults.
+//  thing they did not ask for and would have to undo one at a time. So
+//  nothing here takes a library writer or hands one to ``HikePhotoImport``.
 //
 //  The pictures other hikers contributed come too, and they are the reason the
 //  paragraph above has to be said twice. A contribution is a *different
@@ -100,7 +100,6 @@ nonisolated enum CommunityImport {
         _ detail: CommunityHikeDetail,
         into context: ModelContext,
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         saveDate: Date = .now,
         alreadyImported: (String, ModelContext) throws -> Hike? = { try existingImport(of: $0, in: $1) },
         save: (ModelContext) throws -> Void = { try $0.save() }
@@ -203,7 +202,6 @@ nonisolated enum CommunityImport {
             onto: hike,
             after: CommunityPhotoCopy(places: placeIDs),
             store: store,
-            libraryWriter: libraryWriter,
             save: save
         )
         return .imported(hike, photos: photos)
@@ -240,7 +238,7 @@ nonisolated enum CommunityImport {
     /// same fact rather than two readings of it.
     ///
     /// Two hikes carrying one listing id is a state the import refuses to
-    /// create — see ``importHike(_:into:store:libraryWriter:saveDate:alreadyImported:save:)`` — but a
+    /// create — see ``importHike(_:into:store:saveDate:alreadyImported:save:)`` — but a
     /// mirrored store can deliver one from another device, so the first wins
     /// rather than the last. The lists are sorted newest first, which makes
     /// that the copy the hiker made most recently.
@@ -289,7 +287,6 @@ nonisolated enum CommunityImport {
         onto hike: Hike,
         after previous: CommunityPhotoCopy,
         store: HikePhotoStore = .shared,
-        libraryWriter: any PhotoLibraryWriting = PhotoLibraryWriter(),
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> CommunityPhotoCopy {
         var copy = previous.retrying()
@@ -304,8 +301,6 @@ nonisolated enum CommunityImport {
                 data,
                 to: hike,
                 coordinate: photo.pin.coordinate,
-                // Never the hiker's setting — see this file's header.
-                savesToPhotoLibrary: false,
                 capturedAt: photo.pin.capturedAt,
                 matchEvidence: stamp.evidence,
                 // On every copy, whichever set it is from: it is what keeps
@@ -316,7 +311,6 @@ nonisolated enum CommunityImport {
                 license: stamp.license,
                 placeID: stamp.placeID,
                 store: store,
-                libraryWriter: libraryWriter,
                 save: save
             )
             if added != nil {

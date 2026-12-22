@@ -51,7 +51,7 @@ struct HikePlaceStagedPhoto: Identifiable {
                 captured: frame,
                 to: hike,
                 coordinate: place.clCoordinate,
-                savesToPhotoLibrary: savesCapturesToPhotoLibrary,
+                mirroredBy: savesCapturesToPhotoLibrary ? PhotoLibraryWriter() : nil,
                 placeID: place.id,
                 store: store,
                 save: save
