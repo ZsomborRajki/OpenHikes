@@ -252,10 +252,11 @@ nonisolated final class OrientationUITests: XCTestCase {
         XCTAssertTrue(waitForLandscape(app))
         openHikeDetail(in: app)
         scrollToTap(element("community-share-button", in: app), in: app)
-        // Dragged by coordinate rather than through ``scrollIntoView``, whose
-        // container is the first scroll view in the app — in landscape the
-        // side panel's, under the form — and rather than through a query for
-        // the form's list, which matches on rows that scroll out of it.
+        // Dragged by coordinate rather than through ``scrollIntoView``, which
+        // picks its container by height and not by what is in front, while in
+        // landscape the side panel stands under the form — and rather than
+        // through a query for the form's list, which matches on rows that
+        // scroll out of it.
         XCTAssertTrue(app.navigationBars["Share Hike"].waitForExistence(timeout: UITestTimeout.navigation))
         let viewPhotos = element("community-share-view-photos", in: app)
         for _ in 0..<Self.formSwipes where !isReachable(viewPhotos, in: app) {

@@ -19,7 +19,7 @@
 //  asked and how often, `TrailDraftSaveTests` the row that comes out,
 //  `TrailDraftControllerTests` the two pills' exclusion and the guards, and
 //  `MapCoordinatorTests+TrailDraft` the map's half with a real `MKMapView` and
-//  a synthesised point. Phase 3's editing adds three more —
+//  a synthesised point. Editing a drawing has three more —
 //  `TrailDraftEditingTests` for what each operation does to the list,
 //  `TrailLegMemoTests` for the shapes it restores, and
 //  `MapCoordinatorTests+TrailDraftEditing` for the leg press and the drag
@@ -304,7 +304,7 @@ nonisolated final class TrailMakerUITests: XCTestCase {
 
 // MARK: - Editing what is already drawn
 
-/// The Phase 3 gestures, which are the ones a suite below this cannot reach at
+/// The editing gestures, which are the ones a suite below this cannot reach at
 /// all.
 ///
 /// Every operation's arithmetic is asserted next door, in

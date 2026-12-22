@@ -182,11 +182,9 @@ extension XCTestCase {
         // behind, the monitor below grants the prompt if one appears and
         // nothing asks for one if it does not.
         //
-        // Dropping it from the other three classes was tried and put back:
-        // see #362. None of them asserts on the prompt, but the recording
-        // scenarios do depend on the state the reset produces, and
-        // `startRecording`'s opening `app.tap()` depends on there being an
-        // alert for it to be spent on.
+        // The recording suites keep it, and dropping it there was tried: see
+        // #362. None of them asserts on the prompt, but the prompt the reset
+        // brings back is what grants them a precise location.
         addLocationPermissionMonitor()
         setSimulatedLocation(UITestFixture.trailheadCoordinate)
         addTeardownBlock { @MainActor in XCUIDevice.shared.location = nil }
@@ -207,10 +205,9 @@ extension XCTestCase {
         // The launch-scale wait rather than the existence one. This is the
         // first element a community scenario asks for after `launch()` returns,
         // and the app reaching the foreground is not the same event as the
-        // sheet having drawn its picker — on a machine running three simulator
-        // clones at once the gap between them is seconds. Every later wait in
-        // these scenarios is about the app doing something; this one is about
-        // it having started.
+        // sheet having drawn its picker — on a busy machine the gap between
+        // them is seconds. Every later wait in these scenarios is about the
+        // app doing something; this one is about it having started.
         XCTAssertTrue(
             community.waitForExistence(timeout: UITestTimeout.trace),
             "a launch with a community transport should offer the Community segment"
@@ -247,10 +244,10 @@ extension XCTestCase {
     /// is tapped; a row, which means the search already ran; or the state row,
     /// which is what an area with nothing in it draws. Budgeted at launch
     /// scale for the reason ``selectCommunityTab(in:)`` gives — this happens
-    /// within a second or two of `launch()` returning, and on a machine
-    /// running three clones the gap between the app being foregrounded and the
-    /// sheet having settled is seconds. It costs that budget only when nothing
-    /// at all happens, and then it fails here rather than at the caller's row.
+    /// within a second or two of `launch()` returning, and on a busy machine
+    /// the gap between the app being foregrounded and the sheet having settled
+    /// is seconds. It costs that budget only when nothing at all happens, and
+    /// then it fails here rather than at the caller's row.
     @MainActor
     func searchThisAreaIfOffered(in app: XCUIApplication) {
         let pill = element("community-search-this-area", in: app)
@@ -290,7 +287,7 @@ extension XCTestCase {
     /// for through that is waited for in vain: the browser is not going to
     /// answer a question nobody asked. A bare `waitForExistence` therefore
     /// fails on exactly the machine where the second settle is slow, which is
-    /// a machine running three simulator clones.
+    /// a busy one.
     ///
     /// Both halves matter, and the second is the one that gets left out.
     /// Raising the timeout alone was tried in ``openCommunityHike(titled:in:)``

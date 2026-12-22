@@ -50,9 +50,9 @@ extension AccessibilityUITests {
         try audit(app)
     }
 
-    /// The photograph screen a *Community* pin opens. Its row of three
-    /// buttons shares the width with the longest word here, *Plan a Trail
-    /// Here*, which is what the clipped-text check has something to say about.
+    /// The photograph screen a *Community* pin opens: the picture with
+    /// its credit, and a row of three buttons. Whether *Plan a Trail Here*
+    /// fits its button is not checked: the audit leaves clipped text out.
     @MainActor
     func testCommonsPhotoScreenPassesAccessibilityAudit() throws {
         let app = launchCommunity(scenario: .commons)

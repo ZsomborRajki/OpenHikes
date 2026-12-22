@@ -419,8 +419,8 @@ extension ScreenshotUITests {
         )
     }
 
-    /// Pulls the map back until at least `atLeast` community pins are standing
-    /// in the open map — see ``openMapArea(in:)``.
+    /// Pans the map until at least `atLeast` community pins are standing in
+    /// the open map — see ``openMapArea(in:)``.
     ///
     /// A loop, because one pan does not settle it: each pass moves the map,
     /// which changes which annotations MapKit has views for, which changes the
@@ -644,12 +644,8 @@ extension ScreenshotUITests {
         return real.dropFirst().reduce(first) { $0.union($1) }
     }
 
-    /// The map itself, for the gestures that frame it.
-    ///
-    /// `MKMapView` is exposed as an `.map` element; taking it by type rather
-    /// than by identifier because the pinches below need the map's own centre,
-    /// and pinching the application element would pivot around a point the
-    /// sheet is sitting on.
+    /// The map itself, for the gestures that frame it and for reading its
+    /// frame and camera. `MKMapView` is exposed as a `.map` element.
     @MainActor
     func mapElement(in app: XCUIApplication) -> XCUIElement {
         let map = app.maps.firstMatch
@@ -772,14 +768,8 @@ extension ScreenshotUITests {
         panMap(map, from: anchor, to: landing)
     }
 
-    /// Drags the sheet down to its compact detent and waits for it to land.
-    ///
-    /// A detent is not something XCUITest can read, so the wait is a frame:
-    /// the compact height is a small fraction of the screen, and a sheet whose
-    /// top edge is down in the bottom fifth is at it. The same test
-    /// `PhotoUITests` makes, which cannot be borrowed — its helpers are an
-    /// `extension PhotoUITests`, deliberately, so `--suite PhotoUITests` still
-    /// selects the whole class.
+    /// Drags the sheet by its grabber to `target`, a fraction of the way down
+    /// the app's frame, and does not wait for it to settle.
     @MainActor
     func dragSheet(in app: XCUIApplication, to target: CGFloat) {
         let grabber = screenshotSheetGrabber(in: app)
@@ -796,9 +786,17 @@ extension ScreenshotUITests {
             )
     }
 
-    /// Collapses the sheet — and does nothing beside the map, where the
-    /// sheet's contents are a panel with no detents and no grabber, standing
-    /// at the window's full height beside a map that is already all open.
+    /// Drags the sheet down to its compact detent and waits for it to land —
+    /// and does nothing beside the map, where the sheet's contents are a panel
+    /// with no detents and no grabber, standing at the window's full height
+    /// beside a map that is already all open.
+    ///
+    /// A detent is not something XCUITest can read, so the wait is a frame:
+    /// the compact height is a small fraction of the screen, and a sheet whose
+    /// top edge is down in the bottom fifth is at it. The same test
+    /// `PhotoUITests` makes, which cannot be borrowed — its helpers are an
+    /// `extension PhotoUITests`, deliberately, so `--suite PhotoUITests` still
+    /// selects the whole class.
     @MainActor
     func collapseSheet(in app: XCUIApplication) {
         if isPanelBesideTheMap(in: app) { return }

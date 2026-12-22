@@ -2,9 +2,9 @@
 //  CommunityUITests+ShareForm.swift
 //  OpenHikesUITests
 //
-//  The share form's two new gestures, which did not fit in the class they
-//  belong to: correcting the hike's name, and leaving a photograph out. And
-//  the form a hike that cannot be shared opens on, which has neither.
+//  The share form, which did not fit in the class it belongs to: correcting
+//  the hike's name, leaving a photograph out, on the form or in its gallery,
+//  and the refusal a hike that cannot be shared gets in place of both.
 //
 //  Not a second test class — SwiftLint's `single_test_class` forbids that, and
 //  a new class would also have to be added to the list of functional classes
@@ -12,11 +12,11 @@
 //  these are `CommunityUITests` methods, and `--suite CommunityUITests` still
 //  selects them.
 //
-//  The gestures drive the form and then assert somewhere else — the detail screen's
-//  title, the hike's own gallery — because what #389 asked for is that these
-//  edits belong to the *hike* rather than to the copy that goes public. An
-//  assertion read back out of the field it was typed into would prove only
-//  that the keyboard works.
+//  Renaming the hike and striking a photograph off the form are asserted
+//  somewhere else — the detail screen's title, the hike's own gallery —
+//  because what #389 asked for is that these edits belong to the *hike* rather
+//  than to the copy that goes public. An assertion read back out of the field
+//  it was typed into would prove only that the keyboard works.
 //
 
 import XCTest
