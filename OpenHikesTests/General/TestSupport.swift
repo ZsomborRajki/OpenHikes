@@ -311,9 +311,10 @@ nonisolated final class TileSandbox: Sendable {
     ///   - reachable: seeds the cache's connectivity flag. The cache never
     ///     watches `NWPathMonitor`, so a test isn't at the mercy of the
     ///     machine's own connection.
-    ///   - sessionConfiguration: `nil` leaves the standard transport, which is
-    ///     enough for the suites that place files by hand; pass
-    ///     `StubTileProtocol.sessionConfiguration()` to script the responses.
+    ///   - scripted: answers every request through ``StubTileProtocol``, whose
+    ///     script is cleared here: write it after making the sandbox, and end
+    ///     the test with ``tearDown()``. Off leaves the standard transport,
+    ///     which is enough for the suites that place files by hand.
     ///   - mutationKeyLimit: how many per-key deletion versions the cache
     ///     holds before compacting them into its epoch. Lower it to reach
     ///     compaction without sixteen thousand deletions.
@@ -334,7 +335,7 @@ nonisolated final class TileSandbox: Sendable {
     ///     their relief. None by default, which draws them without it.
     init(
         reachable: Bool = true,
-        sessionConfiguration: URLSessionConfiguration? = nil,
+        scripted: Bool = false,
         mutationKeyLimit: Int = TileCache.mutationKeyVersionLimit,
         vectorSources: [String: VectorTileSource] = [:],
         vectorArchives: VectorTileArchives? = nil,
@@ -343,11 +344,12 @@ nonisolated final class TileSandbox: Sendable {
         countryArchives: OfflineCountryArchives? = nil,
         relief: ReliefSquares? = nil
     ) {
+        if scripted { StubTileProtocol.reset() }
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("tilesandbox-\(UUID().uuidString)", isDirectory: true)
         cache = TileCache(
             storageRoot: root,
-            sessionConfiguration: sessionConfiguration,
+            sessionConfiguration: scripted ? StubTileProtocol.sessionConfiguration() : nil,
             monitorsNetwork: false,
             mutationKeyLimit: mutationKeyLimit,
             vectorArchives: vectorArchives
@@ -362,6 +364,12 @@ nonisolated final class TileSandbox: Sendable {
 
     deinit {
         try? FileManager.default.removeItem(at: root)
+    }
+
+    /// Clears the process-wide response script of a `scripted` sandbox. The
+    /// directories go with the sandbox when it falls out of scope.
+    func tearDown() {
+        StubTileProtocol.reset()
     }
 
     private func fileName(for key: String) -> String {

@@ -79,6 +79,11 @@ struct HikePhotoDisplayTests {
         return false
     }
 
+    private static func isLoading(_ display: PhotoDisplay) -> Bool {
+        if case .loading = display { return true }
+        return false
+    }
+
     /// Bytes under the name a photo claims, without asking the store to write
     /// them: the only way to put a file the decoder will refuse where a photo
     /// says its picture is. ``HikePhotoStore/store(_:capturedAt:coordinate:)``
@@ -190,10 +195,7 @@ struct HikePhotoDisplayTests {
         }
         task.cancel()
 
-        let display = await task.value
-        if case .unavailable = display {
-            Issue.record("a cancelled load must not be reported as a missing file")
-        }
+        #expect(Self.isLoading(await task.value))
     }
 
     // MARK: - The strip's read
@@ -248,8 +250,6 @@ struct HikePhotoDisplayTests {
         }
         task.cancel()
 
-        if case .unavailable = await task.value {
-            Issue.record("a cancelled load must not be reported as a missing file")
-        }
+        #expect(Self.isLoading(await task.value))
     }
 }

@@ -69,8 +69,8 @@ struct TileDurableCoverageTests {
     private static func sandboxWithStaleCoverage(
         _ index: Int = 0,
         reachable: Bool = true
-    ) throws -> StubbedTileCache {
-        let stub = StubbedTileCache(reachable: reachable)
+    ) throws -> TileSandbox {
+        let stub = TileSandbox(reachable: reachable, scripted: true)
         try stub.place(in: stub.savedFile(for: key(index)), agedByDays: staleByDays)
         return stub
     }
@@ -352,7 +352,7 @@ struct TileDurableCoverageTests {
     /// anything reconciled the tiers, and the hiker was drawn the older one.
     @Test("a load past the TTL keeps the newer of two stale duplicates")
     func loadKeepsTheNewerStaleDuplicate() async throws {
-        let stub = StubbedTileCache(reachable: false)
+        let stub = TileSandbox(reachable: false, scripted: true)
         defer { stub.tearDown() }
         let key = Self.key(0)
         try stub.place(in: stub.savedFile(for: key), agedByDays: Self.staleByDays * 4)

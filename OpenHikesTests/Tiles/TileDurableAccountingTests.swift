@@ -59,16 +59,11 @@ struct TileDurableAccountingTests {
         return url
     }
 
-    /// A sandbox whose transport is the scripted `URLProtocol` the tile suites
-    /// share. `StubbedTileCache` covers the same ground, but it cannot shrink
-    /// the durable ceiling, and the refusal case has to reach one.
+    /// A sandbox whose tile server has every tile.
     private static func stubbedSandbox(durableByteLimitScale: Double = 1) -> TileSandbox {
-        StubTileProtocol.reset()
+        let sandbox = TileSandbox(scripted: true, durableByteLimitScale: durableByteLimitScale)
         StubTileProtocol.alwaysRespond(with: .tile())
-        return TileSandbox(
-            sessionConfiguration: StubTileProtocol.sessionConfiguration(),
-            durableByteLimitScale: durableByteLimitScale
-        )
+        return sandbox
     }
 
     /// The maintained total, read without measuring — `durableSpace` would
@@ -182,7 +177,7 @@ struct TileDurableAccountingTests {
     @Test("an uncapped provider is not given a total by a durable re-fetch")
     func uncappedProviderStaysUnmeasured() async throws {
         let sandbox = Self.stubbedSandbox()
-        defer { StubTileProtocol.reset() }
+        defer { sandbox.tearDown() }
         let stale = Self.key(0, provider: Self.osm)
         try sandbox.place(in: sandbox.savedFile(for: stale), agedByDays: 8)
 
@@ -204,7 +199,7 @@ struct TileDurableAccountingTests {
     @Test("a re-fetched durable tile is counted by what it changes")
     func refetchedDurableTileIsCounted() async throws {
         let sandbox = Self.stubbedSandbox()
-        defer { StubTileProtocol.reset() }
+        defer { sandbox.tearDown() }
         let key = Self.key(0)
         let placeholderBytes: Int64 = 10
         try Self.placeUndecodable(at: sandbox.savedFile(for: key), byteCount: placeholderBytes)
@@ -233,7 +228,7 @@ struct TileDurableAccountingTests {
     @Test("a re-fetched durable tile is never refused at the ceiling")
     func refetchAtTheCeilingIsNotRefused() async throws {
         let sandbox = Self.stubbedSandbox(durableByteLimitScale: Self.scaleForTwoTiles)
-        defer { StubTileProtocol.reset() }
+        defer { sandbox.tearDown() }
         let key = Self.key(0)
         try Self.placeUndecodable(at: sandbox.savedFile(for: key), byteCount: TileStore.tileByteCount)
         try sandbox.save(key: Self.key(1))

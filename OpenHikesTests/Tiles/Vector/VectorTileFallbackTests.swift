@@ -72,7 +72,7 @@ struct VectorTileFallbackTests {
 
     @Test("a tile the server answers is drawn, filed, and costs no raster request")
     func servedTileIsDrawn() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .init(data: landTile))
 
@@ -85,7 +85,7 @@ struct VectorTileFallbackTests {
 
     @Test("a server that fails hands the tile to the raster template, and the next one too")
     func failingServerFallsBack() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .status(503))
 
@@ -105,7 +105,7 @@ struct VectorTileFallbackTests {
     /// draw it again, and stays due until then.
     @Test("a saved tile past its age stays the tile while the server fails, and the raster template is not asked")
     func savedTileOutlastsAFailingServer() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .status(503))
         let file = stub.savedFile(for: key)
@@ -125,7 +125,7 @@ struct VectorTileFallbackTests {
         0.0, 8.0,
     ])
     func unreadableSavedTileFallsBack(agedByDays days: Double) async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .status(503))
         let file = stub.savedFile(for: key)
@@ -145,7 +145,7 @@ struct VectorTileFallbackTests {
     /// week among drawn ones.
     @Test("a device without a connection does not ask the raster template")
     func offlineDeviceDoesNotFallBack() async {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .init(failure: URLError(.notConnectedToInternet)))
 
@@ -158,7 +158,7 @@ struct VectorTileFallbackTests {
     /// connection is failing, and the raster template draws its tile.
     @Test("a connection lost twice hands the tile to the raster template")
     func lostConnectionFallsBack() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .init(failure: URLError(.networkConnectionLost)))
 
@@ -171,7 +171,7 @@ struct VectorTileFallbackTests {
 
     @Test("a tile the archive does not have falls back to the raster template")
     func missingTileFallsBack() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .status(404))
 
@@ -182,7 +182,7 @@ struct VectorTileFallbackTests {
 
     @Test("a provider without a vector source fetches its raster tile alone")
     func rasterProviderIsUnchanged() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .init(data: landTile))
 
@@ -203,7 +203,7 @@ extension VectorTileFallbackTests {
         StubTileProtocol.Response.undecodable(),
     ])
     func provisionalTileIsNotFiled(extras: StubTileProtocol.Response) async throws {
-        let stub = StubbedTileCache(vectorSources: sourcesWithExtras)
+        let stub = TileSandbox(scripted: true, vectorSources: sourcesWithExtras)
         defer { stub.tearDown() }
         let land = StubTileProtocol.Response(data: landTile)
         respond(vector: { land }, extras: { extras })
@@ -222,7 +222,7 @@ extension VectorTileFallbackTests {
 
     @Test("a tile drawn without its extras is drawn again, with them, once its memory entry lapses")
     func provisionalTileIsDrawnAgain() async throws {
-        let stub = StubbedTileCache(vectorSources: sourcesWithExtras)
+        let stub = TileSandbox(scripted: true, vectorSources: sourcesWithExtras)
         defer { stub.tearDown() }
         let land = StubTileProtocol.Response(data: landTile)
         let recovered = Flag()
@@ -258,7 +258,7 @@ extension VectorTileFallbackTests {
     /// minutes. The map backs off on its own delays meanwhile.
     @Test("a raster server's Retry-After holds back the raster server, and not the tile server")
     func rasterRetryAfterLeavesTheTileServerAsked() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         let land = StubTileProtocol.Response(data: landTile)
         let recovered = Flag()
@@ -284,7 +284,7 @@ extension VectorTileFallbackTests {
     /// holds for both.
     @Test("the comparison style waits out a deadline the fallback was given")
     func comparisonStyleHonorsTheFallbacksDeadline() async {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         let comparisonKey = "osm_raster/14/8800/5700"
         respond(vector: { .status(503) }, raster: rateLimited)

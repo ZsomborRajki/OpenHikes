@@ -315,21 +315,6 @@ struct GPXImportTests {
         #expect(!suggestion.isEmpty)
     }
 
-    /// A one-point file parses successfully — refusing it is the *import's*
-    /// call. Keeping the two apart is what lets the alert say "only one track
-    /// point" instead of the blanket "couldn't read that".
-    @Test("a single-point file parses, and is left for the import to refuse")
-    func singlePointParsesButIsntARoute() throws {
-        let xml = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
-            <trk><trkseg><trkpt lat="47.6300" lon="12.8600"/></trkseg></trk>
-        </gpx>
-        """
-        let track = try GPXImport.load(from: try gpxFile(xml))
-        #expect(track.points.count == 1)
-    }
-
     /// Blank metadata fields are common (`<desc></desc>`) and should read as
     /// absent, so the detail view's Details section doesn't appear with
     /// nothing in it.

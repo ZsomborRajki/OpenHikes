@@ -63,7 +63,7 @@ extension TileRendererSavedTileTests {
         )
     }
 
-    private func overzoomedRenderer(on stub: StubbedTileCache) throws -> CachingTileOverlayRenderer {
+    private func overzoomedRenderer(on stub: TileSandbox) throws -> CachingTileOverlayRenderer {
         try stub.place(in: stub.savedFile(for: Self.key(for: Self.source)), agedByDays: Self.staleByDays)
         let overlay = TileOverlay(
             providerID: Self.providerID,
@@ -125,7 +125,7 @@ extension TileRendererSavedTileTests {
     /// own zoom it is the tile, zoomed back out to.
     @Test("a refresh redraws what was drawn from its copy after the copy reached memory", arguments: [19, 20, 21, 22])
     func refreshReachesEveryCrop(drawnAtZoom zoom: Int) async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
         let asker = Self.mapRect(of: Self.firstCrop(atZoom: 21))
@@ -145,7 +145,7 @@ extension TileRendererSavedTileTests {
     /// the tile would draw ground nothing changed.
     @Test("a refresh asks for its tile's ground, once")
     func refreshAsksForTheTileAlone() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
         try await drawCopyAheadOfItsRefresh(from: Self.mapRect(of: Self.firstCrop(atZoom: 21)), on: renderer)
@@ -162,7 +162,7 @@ extension TileRendererSavedTileTests {
     /// only its own redraw reaches it there.
     @Test("a refresh still redraws a rect drawn past the edge of the world")
     func refreshKeepsARectPastTheWorldsEdge() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
         let tile = Self.mapRect(of: Self.source)
@@ -182,7 +182,7 @@ extension TileRendererSavedTileTests {
     /// so the crops of one tile cost one request however many there are.
     @Test("the crops of a refreshed tile cost one request and draw again from memory")
     func cropsCostNothingMore() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let renderer = try overzoomedRenderer(on: stub)
         let first = Self.mapRect(of: Self.firstCrop(atZoom: 21))

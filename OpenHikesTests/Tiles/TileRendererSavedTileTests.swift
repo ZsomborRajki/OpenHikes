@@ -68,7 +68,7 @@ struct TileRendererSavedTileTests {
         return cache.memoryImage(forKey: key, referenceDate: pastRecheck) != nil
     }
 
-    func renderer(on stub: StubbedTileCache, gate: TileLoadGate) -> CachingTileOverlayRenderer {
+    func renderer(on stub: TileSandbox, gate: TileLoadGate) -> CachingTileOverlayRenderer {
         let overlay = TileOverlay(
             providerID: Self.providerID,
             urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
@@ -118,7 +118,7 @@ struct TileRendererSavedTileTests {
     /// there while the requests ahead of it are still waiting on the server.
     @Test("a tile on disk is drawn while slow requests hold every slot", arguments: [Placement.saved, .browsed])
     func storedTileSkipsTheQueue(placement: Placement) async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let gate = TileLoadGate()
         let renderer = renderer(on: stub, gate: gate)
@@ -127,8 +127,8 @@ struct TileRendererSavedTileTests {
         let stored = Self.path(slots)
         let key = Self.key(for: stored)
         switch placement {
-        case .saved: try stub.sandbox.save(key: key)
-        case .browsed: try stub.sandbox.browse(key: key)
+        case .saved: try stub.save(key: key)
+        case .browsed: try stub.browse(key: key)
         }
         renderer.loadTileForTesting(at: stored)
 
@@ -149,7 +149,7 @@ struct TileRendererSavedTileTests {
     /// outside the gate must still offer it.
     @Test("a tile drawn from the browsing cache is still kept for the auto-saved hike")
     func storedTileIsOfferedToAutoSave() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let gate = TileLoadGate()
         let renderer = renderer(on: stub, gate: gate)
@@ -163,7 +163,7 @@ struct TileRendererSavedTileTests {
             contentScaleFactor: 2
         )
         let key = Self.key(for: onTrail)
-        try stub.sandbox.browse(key: key)
+        try stub.browse(key: key)
         let hikeID = UUID()
         stub.store.setActiveHike(id: hikeID, route: route, knownKeys: [])
         renderer.loadTileForTesting(at: onTrail)
@@ -180,7 +180,7 @@ struct TileRendererSavedTileTests {
     /// map's requests at once than the budget allows.
     @Test("a tile on no disk still waits for a slot before asking a server")
     func unstoredTileWaitsForASlot() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let gate = TileLoadGate()
         let renderer = renderer(on: stub, gate: gate)
@@ -205,7 +205,7 @@ struct TileRendererSavedTileTests {
     /// request before any of it appeared.
     @Test("saved coverage past its age is drawn while slow requests hold every slot, then refreshed")
     func staleCoverageIsDrawnAheadOfItsRefresh() async throws {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         let gate = TileLoadGate()
         let renderer = renderer(on: stub, gate: gate)

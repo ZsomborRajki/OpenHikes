@@ -222,7 +222,7 @@ struct VectorTileTerrainDarkMapTests {
     func tileIsShaded() async throws {
         let ground = ReliefFixture.squares(under: Self.wide, height: ReliefFixture.hillside)
         let (library, database) = ReliefFixture.library(holding: ground)
-        let stub = StubbedTileCache(vectorSources: sources, relief: ReliefSquares(library: library))
+        let stub = TileSandbox(scripted: true, vectorSources: sources, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         let host = vectorHost
         let tileBytes = VectorTileFixture.data([Self.earth])

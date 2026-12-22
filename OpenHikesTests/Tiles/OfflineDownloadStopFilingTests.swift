@@ -62,11 +62,10 @@ struct OfflineDownloadStopFilingTests {
 
     @Test("a tile on the wire when the download stops is not filed", .timeLimit(.minutes(1)))
     func stoppedDownloadDoesNotFileItsInFlightTile() async {
-        StubTileProtocol.reset()
-        defer { StubTileProtocol.reset() }
+        let sandbox = TileSandbox(scripted: true)
+        defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
-        let sandbox = TileSandbox(sessionConfiguration: StubTileProtocol.sessionConfiguration())
         let cache = sandbox.cache
         let before = await Self.measuredBytes(cache)
         let maintainedBefore = Self.maintainedBytes(cache)
@@ -114,11 +113,10 @@ struct OfflineDownloadStopFilingTests {
 
     @Test("a save stopped while it waits for the cache's file lock files nothing", .timeLimit(.minutes(1)))
     func saveStoppedWhileWaitingForTheFileLockFilesNothing() async throws {
-        StubTileProtocol.reset()
-        defer { StubTileProtocol.reset() }
+        let sandbox = TileSandbox(scripted: true)
+        defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
-        let sandbox = TileSandbox(sessionConfiguration: StubTileProtocol.sessionConfiguration())
         let cache = sandbox.cache
         _ = await Self.measuredBytes(cache)
         let maintainedBefore = Self.maintainedBytes(cache)

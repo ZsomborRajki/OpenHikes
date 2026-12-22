@@ -78,7 +78,7 @@ struct VectorTileDarkMapTests {
 
     @Test("one archive tile is the light map's picture under one key and the dark map's under the other")
     func oneTileTwoPictures() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .init(data: landTile))
 
@@ -96,7 +96,7 @@ struct VectorTileDarkMapTests {
         503, 404, 403,
     ])
     func noRasterBehindTheDarkMap(status: Int) async {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .status(status))
 
@@ -111,7 +111,7 @@ struct VectorTileDarkMapTests {
     /// as they always did: the template draws that map.
     @Test("the same failing server still hands the light map's tile to the raster template")
     func lightMapStillFallsBack() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .status(503))
 
@@ -126,7 +126,7 @@ struct VectorTileDarkMapTests {
     /// map has none to draw.
     @Test("a cache with no tile server asks nobody for the dark map's tile")
     func noTileServerAtAll() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.respond { _ in .tile() }
 
@@ -136,7 +136,7 @@ struct VectorTileDarkMapTests {
 
     @Test("a dark tile saved on the device stays the tile while the server fails")
     func savedDarkTileOutlastsAFailingServer() async throws {
-        let stub = StubbedTileCache(vectorSources: sources)
+        let stub = TileSandbox(scripted: true, vectorSources: sources)
         defer { stub.tearDown() }
         script(vector: .status(503))
         try stub.place(in: stub.savedFile(for: Self.key(Self.dark)), agedByDays: 8)

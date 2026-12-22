@@ -27,7 +27,7 @@ extension TileTransportTests {
     /// over a metered radio.
     @Test("on cellular, browsing still fetches but prefetching does not")
     func cellularAllowsBrowsingAndStopsPrefetching() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         stub.cache.setNetworkConditions(
@@ -54,7 +54,7 @@ extension TileTransportTests {
     /// hands-free app possible without a switch to remember to flip back.
     @Test("leaving cellular restores prefetching with no relaunch")
     func prefetchingResumesOffCellular() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         stub.cache.setNetworkConditions(
@@ -74,7 +74,7 @@ extension TileTransportTests {
     /// not the exception to that.
     @Test("in Low Data Mode nothing speculative leaves the device")
     func lowDataModeSuppressesEverything() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         stub.cache.setNetworkConditions(
@@ -91,7 +91,7 @@ extension TileTransportTests {
     /// doing exactly what the user asked it to do.
     @Test("Low Data Mode suppression is not reported as a failed load")
     func lowDataModeSuppressionIsNotAFailure() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         stub.cache.setNetworkConditions(
             TileNetworkConditions(isOnline: true, isConstrained: true)
@@ -115,7 +115,7 @@ extension TileTransportTests {
     /// redraw immediately instead of waiting for their existing backoff.
     @Test("leaving Low Data Mode notifies renderers to retry")
     func leavingLowDataModeNotifiesObservers() async {
-        let stub = StubbedTileCache()
+        let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         stub.cache.setNetworkConditions(
             TileNetworkConditions(isOnline: true, isConstrained: true)
@@ -141,7 +141,7 @@ extension TileTransportTests {
     /// prefetch and leaves the map the hiker is reading alone.
     @Test("in Low Power Mode the map still draws and the prefetch stops")
     func lowPowerModeStopsPrefetchOnly() async {
-        let stub = StubbedTileCache(power: PowerState(isLowPowerModeEnabled: true))
+        let stub = TileSandbox(scripted: true, power: PowerState(isLowPowerModeEnabled: true))
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 

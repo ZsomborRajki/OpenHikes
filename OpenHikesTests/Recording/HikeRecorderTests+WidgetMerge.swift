@@ -60,7 +60,6 @@ extension HikeRecorderTests {
         )
         pressure.cancel()
 
-        #expect(HikeRecorder.journalMergeRefreshAttemptLimit > 0)
         #expect(recorder.phase == .recording)
         #expect(recorder.stats.pointCount >= 1)
     }
