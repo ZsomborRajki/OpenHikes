@@ -40,19 +40,12 @@
 //
 //  ## What a tap costs
 //
-//  Every hit-test projects its points through the map, because the tolerance
-//  is a fingertip and a fingertip is a distance on the glass — see
-//  ``RouteHitTest``. A page of shared lines is bounded by an outline's point
-//  budget, and so is each line of the library, which asks each run's bounding
-//  rectangle first for the reason below. The hiker's own route is not bounded
-//  by anything: a six-hour recording is twenty thousand points, measured at
-//  2.2 ms to project and 0.05 ms to then measure against.
-//
-//  Which is why the drawn route is asked for its bounding rectangle first.
-//  MapKit converts that rectangle in one call, whatever the camera is doing to
-//  it, and a tap outside it cannot be within a fingertip of the line inside —
-//  so the ordinary miss, which is most taps on a map, costs one conversion
-//  rather than twenty thousand.
+//  Every kind of line is asked through ``nearestLine(to:among:in:)``, which
+//  projects a line's points through the map only when its bounding rectangle
+//  meets the ground under the tap. The hiker's own route and an open preview's are bounded
+//  by nothing: a six-hour recording is twenty thousand points, measured at 2.2
+//  ms to project and 0.05 ms to then measure against. Most taps are nowhere
+//  near one, and those cost a handful of conversions.
 //
 
 import MapKit
@@ -320,31 +313,62 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     /// are the same list one observation pass apart, and the lines are what
     /// the hiker aimed at.
     ///
-    /// Each leg's bounding rectangle is asked first, exactly as
-    /// ``isTapOnDrawnRoute(at:in:)`` asks the whole route's — a snapped leg
-    /// through a valley is hundreds of points, and there is one of these per
-    /// leg rather than one per trail, so the guard matters more here than
-    /// there. Nearest wins, not first: a tap where a trail doubles back on
-    /// itself is aimed at the pixels under the thumb.
+    /// Nearest wins, not first: a tap where a trail doubles back on itself is
+    /// aimed at the pixels under the thumb.
     func trailDraftLegIndex(at point: CGPoint, in mapView: MKMapView) -> Int? {
-        guard trailDraftController?.isEditing == true,
-              !trailDraftOverlays.isEmpty else { return nil }
-        let tolerance = Self.lineTapTolerancePoints
-        var projected: [[CGPoint]] = []
-        projected.reserveCapacity(trailDraftOverlays.count)
-        for line in trailDraftOverlays {
-            let bounds = mapView
-                .convert(MKCoordinateRegion(line.boundingMapRect), toRectTo: mapView)
-                .insetBy(dx: -tolerance, dy: -tolerance)
-            guard bounds.contains(point) else {
-                // Kept in the list rather than skipped, so an index here is an
-                // index into the legs. An empty line is never the nearest.
-                projected.append([])
-                continue
-            }
-            projected.append(Self.points(of: line, in: mapView))
+        guard trailDraftController?.isEditing == true else { return nil }
+        return nearestLine(to: point, among: trailDraftOverlays, in: mapView)
+    }
+
+    /// The index of the line a tap at `point` landed on, the nearest within
+    /// ``lineTapTolerancePoints`` and the earlier of two as near, or `nil`.
+    ///
+    /// A line's points are projected only when its bounding rectangle meets
+    /// the ground under the tap, for the reason this file's header gives.
+    func nearestLine(to point: CGPoint, among lines: [MKPolyline], in mapView: MKMapView) -> Int? {
+        guard !lines.isEmpty else { return nil }
+        let ground = Self.groundUnderTap(at: point, in: mapView)
+        let projected = lines.map { line in
+            // A line left out is kept as an empty one, which is never the
+            // nearest, so an index here is an index into `lines`.
+            Self.mayMeet(line.boundingMapRect, ground) ? Self.points(of: line, in: mapView) : []
         }
-        return RouteHitTest.nearest(to: point, among: projected, tolerance: tolerance)
+        return RouteHitTest.nearest(to: point, among: projected, tolerance: Self.lineTapTolerancePoints)
+    }
+
+    /// A map rectangle holding all the ground within the tolerance of a tap.
+    ///
+    /// The tap is taken to the ground rather than the line's rectangle to the
+    /// glass. `convert(_:toRectTo:)` loses a line longer than a tilted map
+    /// shows, whose rectangle has corners behind the camera, and one across
+    /// the date line; the fingertip is always in front of it.
+    private static func groundUnderTap(at point: CGPoint, in mapView: MKMapView) -> MKMapRect {
+        let reach = CGRect(origin: point, size: .zero)
+            .insetBy(dx: -lineTapTolerancePoints, dy: -lineTapTolerancePoints)
+        let center = MKMapPoint(mapView.convert(point, toCoordinateFrom: mapView))
+        var ground = MKMapRect(origin: center, size: MKMapSize(width: 0, height: 0))
+        for x in [reach.minX, reach.maxX] {
+            for y in [reach.minY, reach.maxY] {
+                var corner = MKMapPoint(mapView.convert(CGPoint(x: x, y: y), toCoordinateFrom: mapView))
+                // The way round the world that is near the tap, for a
+                // fingertip on the date line.
+                corner.x = center.x + (corner.x - center.x).remainder(dividingBy: MKMapSize.world.width)
+                let far = MKMapPoint(x: max(ground.maxX, corner.x), y: max(ground.maxY, corner.y))
+                ground.origin = MKMapPoint(x: min(ground.minX, corner.x), y: min(ground.minY, corner.y))
+                ground.size = MKMapSize(width: far.x - ground.minX, height: far.y - ground.minY)
+            }
+        }
+        return ground
+    }
+
+    /// Whether two map rectangles touch, either way round the world.
+    ///
+    /// Not `MKMapRect.intersects(_:)`: a line due north has no width, and one
+    /// across the date line runs past the edge of the world.
+    private static func mayMeet(_ line: MKMapRect, _ ground: MKMapRect) -> Bool {
+        let across = (line.midX - ground.midX).remainder(dividingBy: MKMapSize.world.width)
+        return abs(across) <= (line.width + ground.width) / 2
+            && abs(line.midY - ground.midY) <= (line.height + ground.height) / 2
     }
 
     /// One polyline's points, projected into the map's own screen space — the
@@ -379,33 +403,12 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
 
     /// Whether a tap at `point` landed on the hiker's own drawn route.
     ///
-    /// The line only, and deliberately not the inferred or paused stretches
-    /// drawn over it: those are the same geometry drawn differently, so every
-    /// point of them is already a point of this.
-    ///
-    /// The bounding rectangle first, for the reason this file's header gives —
-    /// a route is unbounded in length and a tap that missed it by the width of
-    /// the screen must not pay for twenty thousand projections to find that
-    /// out. Grown by the tolerance, because a tap just outside the rectangle
-    /// can still be within a fingertip of the line that touches its edge.
-    ///
-    /// MapKit converts the rectangle, rather than this deciding what a map
-    /// rectangle is worth in screen points, and that is what makes the guard
-    /// safe to put in front of an exact answer: a camera can be rotated and
-    /// pitched, and both change where a map rectangle lands. Checked against
-    /// every point of a drawn line at heading 37°, at 34° of pitch, and at
-    /// both together — the returned rectangle contained all of them each time,
-    /// so a line that would be hit is never rejected here.
+    /// The whole line, a pause's gap included, and deliberately not the
+    /// inferred or paused stretches drawn over it: those are the same geometry
+    /// drawn differently, so every point of them is already a point of this.
     func isTapOnDrawnRoute(at point: CGPoint, in mapView: MKMapView) -> Bool {
-        guard routeCoordinates.count > 1, let polyline = routeOverlay else { return false }
-        let tolerance = Self.lineTapTolerancePoints
-        let bounds = mapView
-            .convert(MKCoordinateRegion(polyline.boundingMapRect), toRectTo: mapView)
-            .insetBy(dx: -tolerance, dy: -tolerance)
-        guard bounds.contains(point) else { return false }
-        let projected = routeCoordinates.map { mapView.convert($0, toPointTo: mapView) }
-        guard let distance = RouteHitTest.distance(from: point, to: projected) else { return false }
-        return distance <= tolerance
+        guard let routeOverlay else { return false }
+        return nearestLine(to: point, among: [routeOverlay], in: mapView) != nil
     }
 
     /// Whether something on top of the map has a better claim to this tap.

@@ -80,20 +80,13 @@ import UIKit
 #endif
 
 /// One shared hike's line, and what a tap on it opens.
-///
-/// The polyline and the coordinates are both kept because they are asked two
-/// different questions: MapKit owns the first and draws it, and the hit-test
-/// projects the second through the map to find out what a thumb landed on.
-/// Reading the points back out of an `MKPolyline` means a `getCoordinates`
-/// call into a buffer on every tap, for points this already had.
 struct CommunityRouteDrawing {
     let line: CommunityRouteLine
     let polyline: MKPolyline
-    let coordinates: [CLLocationCoordinate2D]
 
     init(line: CommunityRouteLine) {
         self.line = line
-        coordinates = line.coordinates.map(\.clCoordinate)
+        let coordinates = line.coordinates.map(\.clCoordinate)
         polyline = MKPolyline(coordinates: coordinates, count: coordinates.count)
     }
 }
@@ -304,19 +297,7 @@ extension MapView.Coordinator {
         among isAsked: (CommunityRouteDrawing) -> Bool = { _ in true }
     ) -> CommunityListing? {
         let asked = communityRoutes.filter(isAsked)
-        guard !asked.isEmpty else { return nil }
-        // At most a page of lines, each at most an outline's point budget —
-        // see ``RouteHitTest``, which is sized against exactly that.
-        // The previewed line is the one that can be longer, and it is one.
-        let projected = asked.map { drawing in
-            drawing.coordinates.map { mapView.convert($0, toPointTo: mapView) }
-        }
-        guard let index = RouteHitTest.nearest(
-            to: point,
-            among: projected,
-            tolerance: Self.lineTapTolerancePoints
-        ) else { return nil }
-        return asked[index].line.listing
+        return nearestLine(to: point, among: asked.map(\.polyline), in: mapView).map { asked[$0].line.listing }
     }
 }
 #endif

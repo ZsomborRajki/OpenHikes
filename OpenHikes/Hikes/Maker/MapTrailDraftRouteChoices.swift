@@ -189,20 +189,11 @@ extension MapView.Coordinator {
     func trailDraftAlternative(at point: CGPoint, in mapView: MKMapView) -> TrailDraftRouteChoice? {
         let lines = trailDraftRouteChoices.lines
         guard !lines.isEmpty else { return nil }
-        let tolerance = Self.lineTapTolerancePoints
-        let projected = lines.map { Self.points(of: $0, in: mapView) }
-        guard let hit = RouteHitTest.nearest(to: point, among: projected, tolerance: tolerance),
-              let distance = RouteHitTest.distance(from: point, to: projected[hit]) else { return nil }
-        if let leg = trailDraftLegIndex(at: point, in: mapView),
-           trailDraftOverlays.indices.contains(leg),
-           let legDistance = RouteHitTest.distance(
-               from: point,
-               to: Self.points(of: trailDraftOverlays[leg], in: mapView)
-           ),
-           legDistance <= distance {
-            return nil
-        }
-        return trailDraftRouteChoices.choices[ObjectIdentifier(lines[hit])]
+        // The drawn legs first, because the earlier of two lines as near wins.
+        let drawn = trailDraftOverlays
+        guard let hit = nearestLine(to: point, among: drawn + lines, in: mapView), hit >= drawn.count
+        else { return nil }
+        return trailDraftRouteChoices.choices[ObjectIdentifier(lines[hit - drawn.count])]
     }
 
     func trailDraftAlternativeRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {

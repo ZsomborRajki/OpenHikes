@@ -179,8 +179,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Deselecting is what takes the line off the map, and the points a tap is
-    /// measured against have to go with it — otherwise the hike stays tappable
+    /// Deselecting is what takes the line off the map, and the one a tap is
+    /// measured against has to go with it — otherwise the hike stays tappable
     /// along a line nobody can see.
     @Test("a deselected route stops being tappable")
     func aDeselectedRouteIsNotTappable() {
@@ -193,7 +193,7 @@ extension MapCoordinatorTests {
 
         mapView(route: nil).update(map, coordinator)
 
-        #expect(coordinator.routeCoordinates.isEmpty)
+        #expect(coordinator.routeOverlay == nil)
         #expect(coordinator.routeTapTarget(at: onTheLine, in: map) == nil)
         #endif
     }

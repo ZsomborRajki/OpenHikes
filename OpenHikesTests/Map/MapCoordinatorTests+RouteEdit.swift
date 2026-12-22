@@ -52,13 +52,14 @@ extension MapCoordinatorTests {
         #expect(!map.overlays.contains { $0 === oldLine }, "the old line is no longer drawn")
         #expect(map.overlays.contains { $0 === newLine })
         #expect(newLine.coordinate.latitude.isApproximatelyEqual(to: 48.5, absoluteTolerance: 1e-6))
-        #expect(coordinator.routeCoordinates.first?.latitude == 48.5, "a tap is tested against the new line")
+        let start = newLine.points()[0].coordinate.latitude
+        #expect(start.isApproximatelyEqual(to: 48.5, absoluteTolerance: 1e-9), "a tap is tested against the new line")
     }
 
     /// The edit can arrive from another device while the hiker is panning,
     /// and a line whose heights were filled in has not moved at all.
     @Test("a new line for the drawn hike leaves the camera where it is")
-    func replacedLineIsNotFittedTo() {
+    func replacedLineIsNotFittedTo() throws {
         let coordinator = MapView.Coordinator()
         let id = UUID()
         let old = DisplayedRoute(id: id, coordinates: Fixture.coordinates(Self.eastward(from: 47.63)), revision: 1)
@@ -76,7 +77,8 @@ extension MapCoordinatorTests {
         let new = DisplayedRoute(id: id, coordinates: Fixture.coordinates(Self.eastward(from: 47.64)), revision: 2)
         mapView(route: new).update(map, coordinator)
 
-        #expect(coordinator.routeCoordinates.first?.latitude == 47.64, "precondition: the new line was drawn")
+        let start = try #require(coordinator.routeOverlay).points()[0].coordinate.latitude
+        #expect(start.isApproximatelyEqual(to: 47.64, absoluteTolerance: 1e-9), "precondition: the new line was drawn")
         #expect(map.region.center.latitude == center.latitude)
         #expect(map.region.center.longitude == center.longitude)
     }
