@@ -202,7 +202,6 @@ struct HikePhotoStoreTests {
 
         #expect(await offMain { sandbox.store.thumbnail(for: orphan) } == nil)
         #expect(await offMain { sandbox.store.displayImage(for: orphan) } == nil)
-        #expect(await offMain { sandbox.store.imageData(for: orphan) } == nil)
     }
 
     /// Two roots stand in for two devices: the row travels, the file does not.

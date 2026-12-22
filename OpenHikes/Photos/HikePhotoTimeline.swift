@@ -243,32 +243,14 @@ nonisolated struct HikePhotoTimeline: Sendable {
 }
 
 extension Hike {
-    /// This hike's time-to-place index, or `nil` when its route carries no
-    /// timestamps.
-    ///
-    /// Built on demand rather than stored: it is derived entirely from
-    /// ``route``. Only tests read it: Find Photos and the picker build their
-    /// timeline off the main actor, as part of a ``HikePhotoSearchPlan``.
-    var photoTimeline: HikePhotoTimeline? { HikePhotoTimeline(route: route) }
-
     /// Whether it is worth offering to look through the photo library for
-    /// pictures of this walk.
+    /// pictures of this walk: `route` is stamped, or a finished walk goes
+    /// along it.
     ///
-    /// A stamped route is one way to be able to answer and a finished walk
-    /// along the trail as it is drawn now is the other — see
-    /// ``HikePhotoSearchPlan``; a walk along a line the hike has since changed
-    /// no longer counts, see ``walkPhotoTimelines``. An imported GPX has
-    /// neither until somebody walks it, which is what the caption under the
-    /// button says.
-    ///
-    /// Not a field, however it reads: an untimed route is walked end to end
-    /// for a timestamp, and one with walks is hashed for its revision. The
-    /// caption asks through ``PhotoMatchAvailability``, which keeps the answer
-    /// until the route or the walks change.
-    var canMatchLibraryPhotos: Bool { canMatchLibraryPhotos(along: route) }
-
-    /// The same, of `route`, the line the hike has now as its screen read it
-    /// off the main actor — see ``ShownLine``.
+    /// `route` is the line the hike has now, as its screen read it off the
+    /// main actor (``ShownLine``). An untimed one is walked end to end for a
+    /// timestamp and, with walks, hashed for its revision, so a body asks
+    /// through ``PhotoMatchAvailability``.
     func canMatchLibraryPhotos(along route: [RouteCoordinate]) -> Bool {
         route.contains { $0.timestamp != nil } || hasWalkPhotoTimeline(along: route)
     }

@@ -198,19 +198,8 @@ nonisolated extension HikePhotoSearchPlan {
 }
 
 extension Hike {
-    /// What a library scan of this hike has to work with.
-    ///
-    /// Built on demand rather than stored, for the reason
-    /// ``Hike/photoTimeline`` is: it is derived entirely from the route and
-    /// the walks. Only `HikeWalkPhotoRouteRevisionTests` reads it: Find
-    /// Photos and the picker each take ``photoSearchSource`` and build the
-    /// plan off the main actor.
-    var photoSearchPlan: HikePhotoSearchPlan {
-        HikePhotoSearchPlan(source: photoSearchSource)
-    }
-
-    /// The values ``photoSearchPlan`` is built from, read on whichever thread
-    /// owns this row's context.
+    /// The values this hike's ``HikePhotoSearchPlan`` is built from, read on
+    /// whichever thread owns this row's context.
     ///
     /// The route is decoded and the walks narrowed to the ones along it here;
     /// the indexes are left to whoever builds the plan. A library scan and

@@ -316,9 +316,9 @@ struct HikePhotoTimelineTests {
             ]
         )
 
-        #expect(stamped.canMatchLibraryPhotos)
-        #expect(!bare.canMatchLibraryPhotos)
-        #expect(bare.photoTimeline == nil)
+        #expect(stamped.canMatchLibraryPhotos(along: stamped.route))
+        #expect(!bare.canMatchLibraryPhotos(along: bare.route))
+        #expect(HikePhotoTimeline(route: bare.route) == nil)
     }
 
     @Test("a hike reports the library assets it has already taken")
