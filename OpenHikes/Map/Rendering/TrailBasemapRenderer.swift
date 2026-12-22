@@ -636,19 +636,6 @@ extension TrailBasemapRenderer {
         )
     }
 
-    /// Whether every image `set` names was written at the scale
-    /// ``renderScale`` asks for.
-    ///
-    /// A manifest written before the resample existed records the device's
-    /// own scale, and the short-circuit in ``refreshIfNeeded(hikeID:polyline:)``
-    /// would otherwise serve it for as long as the trail stays selected —
-    /// which for someone with one favourite trail is forever. Treating it as
-    /// stale costs one render pass, once.
-    ///
-    /// This cannot re-render in a loop: ``encode(_:)`` reports the dimensions
-    /// of a context it *constructed* at that scale rather than ones it
-    /// measured, so a pass that publishes anything publishes something this
-    /// accepts.
     /// Whether every shape-and-appearance combination the widget can ask for
     /// is in this manifest.
     ///
@@ -672,6 +659,19 @@ extension TrailBasemapRenderer {
         return true
     }
 
+    /// Whether every image `set` names was written at the scale
+    /// ``renderScale`` asks for.
+    ///
+    /// A manifest written before the resample existed records the device's
+    /// own scale, and the short-circuit in ``refreshIfNeeded(hikeID:polyline:)``
+    /// would otherwise serve it for as long as the trail stays selected —
+    /// which for someone with one favourite trail is forever. Treating it as
+    /// stale costs one render pass, once.
+    ///
+    /// This cannot re-render in a loop: ``encode(_:)`` reports the dimensions
+    /// of a context it *constructed* at that scale rather than ones it
+    /// measured, so a pass that publishes anything publishes something this
+    /// accepts.
     static func isAtIntendedScale(_ set: TrailBasemapSet) -> Bool {
         set.images.allSatisfy { image in
             let intended = intendedPixelSize(for: image.variant)

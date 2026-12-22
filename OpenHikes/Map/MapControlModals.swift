@@ -4,11 +4,12 @@
 //
 //  What the map's own controls open, and which sheet puts each of them up.
 //
-//  Three things: *Map Modes* from the pill's upper half, the refused "my
-//  location" button's alert from its lower half, and the forecast from the
-//  weather badge. Each is raised on the map and presented from inside the map
-//  sheet's contents, for the reason ``MapScreenAlerts`` gives: a modal
-//  attached beside a sheet that is never dismissed is never presented.
+//  *Map Modes* comes from the pill's upper half, the refused "my location"
+//  button's alert from its lower half, the forecast from the weather badge,
+//  and the paywall from the trail maker's draw button
+//  (``ProPaywallPresentation``). Each is raised on the map and presented from
+//  inside the map sheet's contents, for the reason ``MapScreenAlerts`` gives:
+//  a modal attached beside a sheet that is never dismissed is never presented.
 //
 //  A place card breaks that. *Places Around Trail*'s card and the trail
 //  maker's leave the map live behind them, the pill and the badge included,
@@ -21,24 +22,20 @@
 //    closed, over a map the hiker had moved on from.
 //  - The alert came up at once, and took the card down with it.
 //
-//  So a card says when it is up, and while it is, it presents all three over
-//  itself. The counter lives here rather than on any one of them so that a
-//  fourth thing a map control opens has one place to join.
+//  So a card says when it is up, and while it is, it presents them over
+//  itself. The counter lives here rather than on any one of them so that
+//  anything else a map control opens has one place to join.
 //
-//  One thing has joined that no control opens: the question a walk asks once
-//  its hiker has left the trail (``OffTrailQuestion``). A fix raises it, at
-//  any moment, a card's included, so it is put up by whichever of the two is
-//  in front, for the reason the alert above is.
+//  The question a walk asks once its hiker has left the trail
+//  (``OffTrailQuestion``) is here too, though no control opens it. A fix
+//  raises it, at any moment, a card's included, so it is put up by whichever
+//  of the two is in front, for the reason the alert above is.
 //
-//  And two that a control on the map opens and a screen's bar opens too:
-//  the question a recording's Stop asks (``RecordingStopQuestion``) and the
+//  And so is what a control on the map and a screen's bar both open: the
+//  question a recording's Stop asks (``RecordingStopQuestion``) and the
 //  one a walk's End asks (``WalkEndQuestion``). The activity's capsule on the
 //  map asks them, and so does the bar of its own screen, and one copy of
 //  each is presented from whichever is in front.
-//
-//  And the paywall, from the trail maker's draw button: the first thing
-//  behind OpenHikes Pro whose control is on the map
-//  (``ProPaywallPresentation``).
 //
 //  And one thing *Map Modes* opens goes the other way: *Offline Maps* is
 //  pushed onto the map sheet, and a push under a card lands behind it. So
@@ -49,10 +46,9 @@ import SwiftUI
 
 /// What the map's own controls open, and which sheet puts each up.
 ///
-/// A reference type the root view holds and both sides reach, as each of the
-/// three was before they were gathered here: the map raises them, and the
-/// sheets present them. The three never change, so reading one off this
-/// object is no dependency of the body that does.
+/// A reference type the root view holds and both sides reach: the map raises
+/// the presentations, and the sheets put them up. Each is a constant here, so
+/// reading one off this object is no dependency of the body that does.
 @Observable
 final class MapControlModals {
     /// A sheet that can present what a map control opens.
@@ -150,8 +146,8 @@ extension View {
 }
 
 private extension View {
-    /// The three, attached to `presenter`, with the walk's off-trail
-    /// question and the two questions a Stop and an End ask.
+    /// What the map's controls open, attached to `presenter`, with the walk's
+    /// off-trail question and the questions a Stop and an End ask.
     func presentingMapControls(
         _ modals: MapControlModals,
         from presenter: MapControlModals.Presenter,

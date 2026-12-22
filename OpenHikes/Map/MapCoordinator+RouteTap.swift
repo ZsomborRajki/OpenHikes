@@ -25,10 +25,10 @@
 //  ## While the trail maker is up
 //
 //  A tap on the map chooses one of the grey alternative routes or closes the
-//  maker's place card; it opens no hike. That is answered before the two kinds
-//  above, by ``handleTrailDraftTap(at:in:)``. A press and hold is what drops a
-//  pin — see `MapTrailDraftSelection.swift`, and `MapTrailDraftDrag.swift` for
-//  the press that moves a stop.
+//  maker's place card; it opens no hike. That is answered before any of the
+//  lines above, by ``handleTrailDraftTap(at:in:)``. A press and hold is what
+//  drops a pin — see `MapTrailDraftSelection.swift`, and
+//  `MapTrailDraftDrag.swift` for the press that moves a stop.
 //
 //  ## The hiker's own line wins
 //
@@ -89,11 +89,11 @@ enum RouteTapTarget: Equatable {
 extension MapView.Coordinator: UIGestureRecognizerDelegate {
     /// How far from a line a tap may land and still count, in screen points.
     ///
-    /// About a fingertip, and deliberately more than either line is wide: a
+    /// About a fingertip, and deliberately more than any line is wide: a
     /// three-point line nobody could hit is a line that is not tappable, and
     /// the hit-tests resolve the overlap this creates by taking the nearest.
     ///
-    /// One number for both kinds, because it is a number about thumbs rather
+    /// One number for every line, because it is a number about thumbs rather
     /// than about what the line underneath one happens to be.
     static let lineTapTolerancePoints: CGFloat = 22
 

@@ -301,8 +301,7 @@ struct MapView: MapViewRepresentable, Equatable {
         // way and its own screen is not in front.
         if let activityCapsule { coordinator.observeActivityCapsule(activityCapsule) }
         // The line and its numbered pins, which are drawn only while the
-        // maker's screen is up — including on a map rebuilt underneath one, as
-        // a rotation rebuilds it.
+        // maker's screen is up — including on a map built while it already is.
         coordinator.observeTrailDraft(trailMaker, on: mapView)
         // And the button that draws it with a finger, with the strokes still
         // being worked out — see `MapTrailDraftTracing.swift`.
@@ -324,10 +323,9 @@ struct MapView: MapViewRepresentable, Equatable {
         // *Community* tab is up has to draw its pill on this first pass rather
         // than waiting for the next settle.
         coordinator.observeAreaSearch(community)
-        // And the maker's own pill, for the same reason: a map rebuilt while
-        // the maker is open — a rotation does exactly that — has to draw it on
-        // this first pass rather than waiting for a navigation that will not
-        // come.
+        // And the maker's own pill, for the same reason: a map built while the
+        // maker is open has to draw it on this first pass rather than waiting
+        // for a navigation that may not come.
         coordinator.observeTrailPointSearch(trailMaker)
         // And *Places Around Trail*'s pale pins and pill, for the same reason.
         coordinator.observePlacesAround(placePins.around, on: mapView)
@@ -337,8 +335,8 @@ struct MapView: MapViewRepresentable, Equatable {
         if let junctionGuide { coordinator.observeJunctionGuide(junctionGuide) }
         if let countryOutlines { coordinator.observeCountryOutlines(countryOutlines, on: mapView) }
         #endif
-        // And a trim's handles, for the same reason: a turn of the phone
-        // rebuilds the map under *Edit Route*.
+        // And a trim's handles, for the same reason: a map built with a trim
+        // under way has to draw them on this first pass.
         if let routeTrim { coordinator.observeRouteTrim(routeTrim, on: mapView) }
 
         return mapView
