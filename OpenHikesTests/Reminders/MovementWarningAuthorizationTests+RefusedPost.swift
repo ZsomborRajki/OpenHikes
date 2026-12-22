@@ -3,13 +3,11 @@
 //  OpenHikesTests
 //
 //  A once-only warning the notification centre refuses after permission was
-//  given (#1682). The watch is committed before the post, which is what keeps
-//  overlapping attempts to one banner, so a refusal has to take that back:
-//  nobody heard the banner, and the departure, the late finish or the stop
-//  it was about is still under way, so the warning is pending again, for the
-//  next observation that qualifies and for the way back into the app. A
-//  refusal that lands after its condition ended leaves the next one's warning
-//  to it.
+//  given. The watch is committed only once the banner is posted. Nobody heard
+//  this one, and the departure, the late finish or the stop it was about is
+//  still under way, so the warning stays pending, for the next observation
+//  that qualifies and for the way back into the app. A refusal that lands
+//  after its condition ended leaves the next one's warning to it.
 //
 
 import Foundation
@@ -168,7 +166,7 @@ extension MovementWarningAuthorizationTests {
     }
 
     /// Between the distance that rejoins the line and the one that leaves it.
-    private var inBandMeters: Double {
+    var inBandMeters: Double {
         (MovementReminderPolicy.onTrailAgainMeters + MovementReminderPolicy.offTrailMeters) / 2
     }
 
@@ -178,7 +176,7 @@ extension MovementWarningAuthorizationTests {
 
     /// Another observation of the condition ``makeEligible(_:in:after:trailTitle:)``
     /// set up, `seconds` after the moment it first became worth saying.
-    private func observeAgain(
+    func observeAgain(
         _ warning: Warning,
         in harness: MovementReminderHarness.Harness,
         after seconds: TimeInterval

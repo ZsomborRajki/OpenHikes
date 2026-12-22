@@ -21,8 +21,6 @@ import OpenHikesData
 import Testing
 
 extension ResumeReminderAuthorizationTests {
-    private typealias Harness = MovementReminderHarness.Harness
-
     /// Just past the quiet period, so every step below is a fresh attempt.
     private var apart: TimeInterval { MovementReminderPolicy.quietFor + 1 }
     /// Past the distance rule, so every step below is new ground as well.

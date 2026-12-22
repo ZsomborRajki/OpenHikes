@@ -64,7 +64,7 @@ final class MovementReminderController {
         let id = UUID()
         let anchor: CLLocationCoordinate2D
         let pausedAt: Date
-        var watch = MovementWatch()
+        var watch = PausedMovement()
     }
 
     /// A paused walk. The anchor is a distance along the trail rather than a
@@ -82,7 +82,7 @@ final class MovementReminderController {
         /// fix has to fall on to say anything about it — the walk's half of
         /// ``isMeasurable(_:since:)``.
         let pausedAt: Date
-        var watch = MovementWatch()
+        var watch = PausedMovement()
     }
 
     /// A Resume reminder one pause has earned, on its way to the notification
@@ -132,12 +132,10 @@ final class MovementReminderController {
     /// Eligibility and delivery are separate: permission can be refused, or
     /// arrive after the condition has changed. See ``MovementWarningState``.
     private var warnings = MovementWarningState()
-    /// The warning and the Resume reminder whose banners are with the
-    /// notification centre, spent and not yet answered. A refusal makes
-    /// either owed again after the way back into the app has looked, so that
-    /// looks at these too — see ``reconcileWithAuthorization(prompting:)``.
-    private var postingWarning: (kind: MovementReminderKind, id: UUID)?
-    private var postingResume: ResumeAttempt?
+    /// The warning whose banner is with the notification centre. Its condition
+    /// still reads as unsaid, so without this every fix would queue another
+    /// attempt behind the answer.
+    private var warningBeingPosted: UUID?
 
     /// What to do when a pause stops being watched for a reason the recorder
     /// has not heard about — today, the hiker turning the switch off with a
@@ -304,11 +302,11 @@ extension MovementReminderController {
     /// delivers none, and that is the recording this is for. Whatever ends
     /// the pause takes it back down, shown or not.
     ///
-    /// Not posted again when the notification centre refuses it (#1682),
-    /// unlike every reminder that a fix decides. The stop is the one moment it
-    /// can be scheduled from: the phone it is for hears nothing more until the
-    /// hiker walks on, which takes it down, or opens the app, which shows the
-    /// paused recording itself.
+    /// Not posted again when the notification centre refuses it, unlike every
+    /// reminder that a fix decides. The stop is the one moment it can be
+    /// scheduled from: the phone it is for hears nothing more until the hiker
+    /// walks on, which takes it down, or opens the app, which shows the paused
+    /// recording itself.
     ///
     /// - Parameter stoppedAt: when the stop began, which the pause is counted
     ///   from.
@@ -590,12 +588,13 @@ extension MovementReminderController {
     /// outranked while it waited. Both run on the queue, so the withdrawal
     /// that ended the pause still lands after this attempt.
     ///
-    /// Nothing is spent until both have passed. An attempt that was refused
-    /// or dropped was heard by nobody, so its pause keeps the allowance and
-    /// the reminder stays owed, for ``reconcileWithAuthorization(prompting:)``
-    /// or for the next attempt ``MovementWatch`` allows. So does one the
-    /// notification centre refuses after it was spent: see
-    /// ``refund(_:to:)``.
+    /// Nothing is counted until the banner is posted. An attempt that was
+    /// refused or dropped, by the hiker or by the notification centre, was
+    /// heard by nobody, so its pause keeps the allowance and the reminder
+    /// stays owed, for ``reconcileWithAuthorization(prompting:)`` or for the
+    /// next attempt ``PausedMovement`` allows. The queue runs one attempt at a
+    /// time, answer included, which is what keeps two from both finding the
+    /// reminder owed.
     private func postResume(_ attempt: ResumeAttempt) {
         enqueue { [weak self] in
             guard let self, mayPostResume(attempt), await notifier.authorize() else { return }
@@ -604,33 +603,12 @@ extension MovementReminderController {
     }
 
     private func postAuthorizedResume(_ attempt: ResumeAttempt) async {
-        guard mayPostResume(attempt), let taken = takeResume(attempt.kind) else { return }
-        postingResume = attempt
-        defer { postingResume = nil }
-        if await notifier.post(taken.reminder) { return }
-        refund(taken.spending, to: attempt)
-    }
-
-    /// Gives a pause back the reminder a refused banner spent (#1682), as a
-    /// refused permission would have left it — see
-    /// ``MovementWatch/refund(_:)``. The spend came before the post, which
-    /// keeps overlapping attempts to one banner, and the refusal can land
-    /// after the pause it was spent for has ended or been replaced: then
-    /// there is nothing of this one's to give back, and a newer pause is not
-    /// touched.
-    private func refund(_ spending: MovementWatch.Spending, to attempt: ResumeAttempt) {
-        switch attempt.kind {
-        case .resumeRecording:
-            guard var paused = pausedRecording, paused.id == attempt.pauseID else { return }
-            paused.watch.refund(spending)
-            pausedRecording = paused
-        case .resumeWalk:
-            guard var paused = pausedWalk, paused.id == attempt.pauseID else { return }
-            paused.watch.refund(spending)
-            pausedWalk = paused
-        default:
-            return
-        }
+        guard mayPostResume(attempt), let reminder = startResume(attempt.kind) else { return }
+        let posted = await notifier.post(reminder)
+        // The pause can have ended or been replaced since, and the banner
+        // counts against no other.
+        if pausedRecording?.id == attempt.pauseID { pausedRecording?.watch.bannerWasAnswered(posted: posted) }
+        if pausedWalk?.id == attempt.pauseID { pausedWalk?.watch.bannerWasAnswered(posted: posted) }
     }
 
     private func mayPostResume(_ attempt: ResumeAttempt) -> Bool {
@@ -650,45 +628,32 @@ extension MovementReminderController {
         return owed
     }
 
-    /// Spends the allowance and words the reminder, with no suspension between
-    /// the check before it and the post after it, so a second attempt finds
-    /// nothing left to send. Answers what was spent as well, for a refusal
-    /// to give back.
-    private func takeResume(
-        _ kind: MovementReminderKind
-    ) -> (reminder: MovementReminder, spending: MovementWatch.Spending)? {
+    /// Words the reminder a pause owes, as it is about to be posted.
+    private func startResume(_ kind: MovementReminderKind) -> MovementReminder? {
         let now = clock()
         switch kind {
         case .resumeRecording:
-            guard var paused = pausedRecording, let spending = paused.watch.spend(at: now) else { return nil }
-            pausedRecording = paused
-            let reminder = MovementReminderWording.resumeRecording(
-                movedMeters: spending.meters,
-                pausedFor: now.timeIntervalSince(paused.pausedAt)
+            guard let pausedAt = pausedRecording?.pausedAt,
+                  let meters = pausedRecording?.watch.startPosting(at: now) else { return nil }
+            return MovementReminderWording.resumeRecording(
+                movedMeters: meters,
+                pausedFor: now.timeIntervalSince(pausedAt)
             )
-            return (reminder, spending)
         case .resumeWalk:
-            guard var paused = pausedWalk, let spending = paused.watch.spend(at: now) else { return nil }
-            pausedWalk = paused
-            let reminder = MovementReminderWording.resumeWalk(
-                trailTitle: paused.trailTitle,
-                movedMeters: spending.meters
-            )
-            return (reminder, spending)
+            guard let trailTitle = pausedWalk?.trailTitle,
+                  let meters = pausedWalk?.watch.startPosting(at: now) else { return nil }
+            return MovementReminderWording.resumeWalk(trailTitle: trailTitle, movedMeters: meters)
         default:
             return nil
         }
     }
 
-    /// Permission does not spend a once-only warning. Revalidate its current
-    /// condition and subject after the ask, then commit immediately before
-    /// posting so another queued attempt finds no allowance left to spend.
-    /// A banner the notification centre refuses takes its commitment back,
-    /// while the departure, walk or stop it was about lasts, so the next
-    /// observation that qualifies says it (#1682) — see
-    /// ``MovementWarningState/retract(_:id:)``.
+    /// Revalidates a once-only warning's current condition and subject after
+    /// the ask, and counts it only once its banner is posted. A refusal leaves
+    /// it waiting, for the next observation that qualifies or for
+    /// ``reconcileWithAuthorization(prompting:)``.
     private func postWarning(_ kind: MovementReminderKind) {
-        guard let id = warnings.pendingID(for: kind) else { return }
+        guard let id = warnings.pendingID(for: kind), id != warningBeingPosted else { return }
         enqueue { [weak self] in
             guard let self, mayPostWarning(kind), warnings.pendingID(for: kind) == id,
                   await notifier.authorize() else { return }
@@ -697,11 +662,11 @@ extension MovementReminderController {
     }
 
     private func postAuthorizedWarning(_ kind: MovementReminderKind, id: UUID) async {
-        guard mayPostWarning(kind), let reminder = warnings.take(kind, id: id, at: clock()) else { return }
-        postingWarning = (kind, id)
-        defer { postingWarning = nil }
-        if await notifier.post(reminder) { return }
-        warnings.retract(kind, id: id)
+        guard mayPostWarning(kind), let reminder = warnings.reminder(kind, id: id, at: clock()) else { return }
+        warningBeingPosted = id
+        defer { warningBeingPosted = nil }
+        guard await notifier.post(reminder) else { return }
+        warnings.reminderPosted(kind, id: id)
     }
 
     private func mayPostWarning(_ kind: MovementReminderKind) -> Bool {
@@ -742,10 +707,10 @@ extension MovementReminderController {
     /// reminder a refusal held back gets the same retry and the same checks.
     /// It does not wait out the quiet period, which paces asking again: this
     /// is a check rather than a question, and the reminder was already owed.
-    /// A banner still on its way is included, because the queue runs this
-    /// after its answer and a refusal makes it owed again (#1682). Posting it
-    /// then checks what it is owed afresh, so one the system took, or a
-    /// repeat of one already listed, finds nothing left to send.
+    /// A banner still on its way is included, because it is not counted yet
+    /// and the queue runs this after its answer. Posting it then checks what
+    /// is owed afresh, so one the system took, or a repeat of one already
+    /// listed, finds nothing left to send.
     ///
     /// - Parameter prompting: whether the hiker may be asked. True at a
     ///   pause, which is a question about something they are doing right now;
@@ -772,8 +737,8 @@ extension MovementReminderController {
     /// nobody refused.
     func reconcileWithAuthorization(prompting: Bool) {
         let watched = pausedRecording?.id
-        let pendingWarnings = warnings.pending + (postingWarning.map { [$0] } ?? [])
-        let heldBack = owedResumes + (postingResume.map { [$0] } ?? [])
+        let pendingWarnings = warnings.pending
+        let heldBack = owedResumes
         guard prompting || watched != nil || !pendingWarnings.isEmpty || !heldBack.isEmpty else { return }
         enqueue { [weak self] in
             guard let self else { return }
