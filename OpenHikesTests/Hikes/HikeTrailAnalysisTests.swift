@@ -7,8 +7,8 @@
 //  `TrailTagFixtureTests` asks `TrailBreakdownAnalyzer` about a graph handed
 //  to it directly, which is the arithmetic. This asks ``HikeTrailAnalysis``,
 //  which is what both screens actually call: it resolves the graph through a
-//  provider first, and it is where the decision to trust a cache — or to
-//  refuse a partial one — lives.
+//  provider first, and it is where the decision to download what the cache
+//  lacks, or to measure what it holds, lives.
 //
 //  That path matters more than it did. The hike detail screen runs it once and
 //  writes the answer onto the `Hike`, so a wrong `nil` there is a section that
@@ -92,11 +92,10 @@ struct HikeTrailAnalysisTests {
     /// with a footnote saying how little of the route was described.
     ///
     /// Worth pinning because the alternative is indistinguishable on screen
-    /// from a working analysis, and because the guard in
-    /// ``HikeTrailAnalysis`` that produces it — refusing a cache that does not
-    /// cover the whole route — exists precisely so this answer is never given
-    /// about regions nobody has downloaded. A provider claiming completeness
-    /// is what makes it honest here; ``OverpassTrailGraphProvider`` answers
+    /// from a working analysis, and because ``HikeTrailAnalysis`` has a
+    /// breakdown's missing regions downloaded precisely so this answer is not
+    /// given about regions nobody has downloaded. A provider claiming
+    /// completeness is what makes it honest here; ``OverpassTrailGraphProvider`` answers
     /// per region, which is why the same route through an undownloaded valley
     /// gets nothing instead.
     @Test("a route the graph does not cover is reported as unmapped")

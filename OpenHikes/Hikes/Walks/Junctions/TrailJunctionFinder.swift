@@ -146,30 +146,17 @@ nonisolated enum TrailJunctionFinder {
         guard let provider, profile.coordinates.count > 1 else {
             return Found(junctions: [], isPartial: false, awaitsNetwork: false)
         }
-        let coordinates = corridor(along: profile, for: provider)
-        let graph: TrailGraph?
-        var missing: Set<TrailGraphRegion> = []
-        var isPartial = false
-        var awaitsNetwork = false
-        if await provider.hasCompleteCachedGraph(covering: coordinates) {
-            graph = try await provider.cachedGraph(covering: coordinates)
-        } else {
-            let assembled = try await provider.assembledGraph(covering: coordinates)
-            graph = try assembled.graphUnlessNothingCouldBeRead()
-            missing = assembled.missingRegions
-            isPartial = assembled.isPartial
-            awaitsNetwork = assembled.failure != nil
-        }
-        let found = graph.map { junctions(along: profile, in: $0) } ?? []
+        let assembled = try await provider.assembledGraph(covering: corridor(along: profile, for: provider))
+        let found = try assembled.graphUnlessNothingCouldBeRead().map { junctions(along: profile, in: $0) } ?? []
         let kept = earlier.filter { junction in
             !found.contains { abs($0.distanceMeters - junction.distanceMeters) <= JunctionAnnouncer.sameJunctionMeters }
-                && !ground(of: junction, along: profile, in: provider).isDisjoint(with: missing)
+                && !ground(of: junction, along: profile, in: provider).isDisjoint(with: assembled.missingRegions)
         }
         let merged = (found + kept).sorted { $0.distanceMeters < $1.distanceMeters }
         return Found(
             junctions: Array(merged.prefix(junctionBudget)),
-            isPartial: isPartial,
-            awaitsNetwork: awaitsNetwork
+            isPartial: assembled.isPartial,
+            awaitsNetwork: assembled.failure != nil
         )
     }
 
@@ -187,12 +174,7 @@ nonisolated enum TrailJunctionFinder {
         from provider: (any TrailGraphProviding)?
     ) async throws -> [Double] {
         guard let provider, profile.coordinates.count > 1 else { return [] }
-        let coordinates = corridor(along: profile, for: provider)
-        let graph = if await provider.hasCompleteCachedGraph(covering: coordinates) {
-            try await provider.cachedGraph(covering: coordinates)
-        } else {
-            try await provider.graph(covering: coordinates)
-        }
+        let graph = try await provider.graph(covering: corridor(along: profile, for: provider))
         guard let graph, !graph.isEmpty else { return [] }
         let network = Network(graph)
         guard !network.junctionNodes.isEmpty else { return [] }

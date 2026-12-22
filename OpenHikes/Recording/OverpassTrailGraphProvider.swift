@@ -153,14 +153,22 @@ nonisolated extension TrailGraphProviding {
             }
         }
 
-        var graphs: [TrailGraph] = []
-        if let cached = try await cachedGraph(covering: coordinates) { graphs.append(cached) }
         // Past the network's budget, a region a download holds is read off
         // the device and merged here rather than kept, so a long route does
         // not push the regions kept for a recording out of the cache. One
-        // kept anyway, as a recording through it keeps it, is in the graph
-        // already, and missing only once it has expired.
-        for coordinate in regions.dropFirst(Self.maximumPrefetchRegions) {
+        // kept anyway, as a recording through it keeps it, is in the cached
+        // graph, and a download is not read over it: where the area it came
+        // from is gone, another may hold an earlier build. Asked before the
+        // cache is read, or a region that lands in between is in neither.
+        var unkept: [CLLocationCoordinate2D] = []
+        for coordinate in regions.dropFirst(Self.maximumPrefetchRegions)
+            where await !hasCompleteCachedGraph(covering: [coordinate]) {
+            unkept.append(coordinate)
+        }
+
+        var graphs: [TrailGraph] = []
+        if let cached = try await cachedGraph(covering: coordinates) { graphs.append(cached) }
+        for coordinate in unkept {
             try Task.checkCancellation()
             guard let downloaded = await downloadedGraph(around: coordinate) else {
                 if await !hasCompleteCachedGraph(covering: [coordinate]),
