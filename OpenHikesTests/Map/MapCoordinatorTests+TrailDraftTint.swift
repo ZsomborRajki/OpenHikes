@@ -213,6 +213,41 @@ extension MapCoordinatorTests {
         bubble.layoutIfNeeded()
 
         #expect(bubble.layer.backgroundColor?.components == Self.accent(style))
+        #expect(try Self.textContrast(of: bubble) >= Contrast.forText, "text needs four and a half to one")
+    }
+
+    /// The contrast between a bubble's text and its capsule, each as it is
+    /// drawn where the bubble stands.
+    private static func textContrast(of bubble: TravelTimeBubbleView) throws -> Double {
+        let label = try #require(bubble.subviews.compactMap { $0 as? UILabel }.first)
+        let ink = try #require(label.textColor).resolvedColor(with: label.traitCollection)
+        return contrast(ink.cgColor, try #require(bubble.layer.backgroundColor))
+    }
+
+    /// The hiker can change the map's style with a walk's bubble up, and
+    /// nothing fills the bubble again for that.
+    @Test(
+        "a bubble already up stays readable when the map's appearance changes",
+        arguments: [UIUserInterfaceStyle.light, .dark]
+    )
+    func timeBubbleFollowsTheMap(style: UIUserInterfaceStyle) throws {
+        let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+        let window = UIWindow(frame: map.frame)
+        window.addSubview(map)
+        defer { map.removeFromSuperview() }
+        map.overrideUserInterfaceStyle = style == .dark ? .light : .dark
+        let place = CLLocationCoordinate2D(latitude: Slope.south, longitude: Slope.longitude)
+        let bubble = WalkTimeLeftView(annotation: nil, reuseIdentifier: nil)
+        map.addSubview(bubble)
+        bubble.show(WalkTimeLeftAnnotation(WalkTimeLeftMark(hikeID: UUID(), coordinate: place, seconds: 3600)))
+        map.updateTraitsIfNeeded()
+        #expect(try Self.textContrast(of: bubble) >= Contrast.forText)
+
+        map.overrideUserInterfaceStyle = style
+        map.updateTraitsIfNeeded()
+
+        #expect(bubble.layer.backgroundColor?.components == Self.accent(style))
+        #expect(try Self.textContrast(of: bubble) >= Contrast.forText)
     }
     #endif
 }
