@@ -58,17 +58,21 @@ nonisolated enum PhotoMetadataStamp {
     /// `data` with EXIF capture times, and a GPS block when there is a place
     /// to record, or `nil` when the bytes are not an image ImageIO can rewrite.
     ///
-    /// - Parameter coordinate: `nil` for a photograph the app has no position
-    ///   for — location refused, or a hike with no route point to stand on.
-    ///   The date is still written; an invented coordinate would be worse than
-    ///   an absent one, since a wrong pin on a map reads as a fact.
+    /// - Parameters:
+    ///   - coordinate: `nil` for a photograph the app has no position for —
+    ///     location refused, or a hike with no route point to stand on. The
+    ///     date is still written; an invented coordinate would be worse than
+    ///     an absent one, since a wrong pin on a map reads as a fact.
+    ///   - timeZone: The zone the capture time is written in, and whose
+    ///     offset is written beside it.
     static func stamped(
         _ data: Data,
         capturedAt: Date,
-        coordinate: CLLocationCoordinate2D?
+        coordinate: CLLocationCoordinate2D?,
+        timeZone: TimeZone = .current
     ) -> Data? {
         copy(data) { source in
-            metadata(mergedInto: source, capturedAt: capturedAt, coordinate: coordinate)
+            metadata(mergedInto: source, capturedAt: capturedAt, coordinate: coordinate, timeZone: timeZone)
         }
     }
 
@@ -205,15 +209,20 @@ nonisolated enum PhotoMetadataStamp {
     private static func metadata(
         mergedInto source: CGImageSource,
         capturedAt: Date,
-        coordinate: CLLocationCoordinate2D?
+        coordinate: CLLocationCoordinate2D?,
+        timeZone: TimeZone
     ) -> CGMutableImageMetadata {
         let metadata = mutableMetadata(of: source)
 
-        // EXIF timestamps are local wall-clock with no zone, which is what
-        // every camera writes and what every reader expects.
-        let local = timestamp(of: capturedAt)
+        // An EXIF timestamp is a local wall clock that cannot name its zone,
+        // so each has its UTC offset in a tag of its own. Both come from one
+        // zone, or a reader elsewhere is told the wrong moment.
+        let local = timestamp(of: capturedAt, in: timeZone)
+        let offset = utcOffset(of: timeZone, at: capturedAt) as CFString
         set(kCGImagePropertyExifDateTimeOriginal, to: local, in: metadata)
+        set(kCGImagePropertyExifDictionary, kCGImagePropertyExifOffsetTimeOriginal, offset, in: metadata)
         set(kCGImagePropertyExifDateTimeDigitized, to: local, in: metadata)
+        set(kCGImagePropertyExifDictionary, kCGImagePropertyExifOffsetTimeDigitized, offset, in: metadata)
 
         guard let coordinate, CLLocationCoordinate2DIsValid(coordinate) else {
             return metadata
@@ -340,8 +349,8 @@ nonisolated enum PhotoMetadataStamp {
         )
     }
 
-    /// `yyyy:MM:dd` and `HH:mm:ss` in the device's time zone, the two halves
-    /// of an EXIF timestamp.
+    /// `yyyy:MM:dd` and `HH:mm:ss` in `timeZone`, the two halves of an EXIF
+    /// timestamp.
     ///
     /// A comment here used to say this was built from components because
     /// `DateFormatter` is not `Sendable` and so could not be a `static let`.
@@ -355,8 +364,7 @@ nonisolated enum PhotoMetadataStamp {
     /// localized rendering would write Arabic-Indic digits into
     /// `DateTimeOriginal` on an Arabic device, which no reader of EXIF
     /// expects.
-    private static func timestamp(of date: Date) -> (date: String, time: String) {
-        let timeZone = TimeZone.current
+    private static func timestamp(of date: Date, in timeZone: TimeZone) -> (date: String, time: String) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         func rendered(_ format: Date.FormatString) -> String {
@@ -376,5 +384,13 @@ nonisolated enum PhotoMetadataStamp {
             \(minute: .twoDigits):\(second: .twoDigits)
             """)
         )
+    }
+
+    /// `±HH:MM`, the one spelling EXIF has for an offset. Formatted with no
+    /// locale, so the digits are ASCII whatever the device's language.
+    private static func utcOffset(of timeZone: TimeZone, at date: Date) -> String {
+        let minutes = timeZone.secondsFromGMT(for: date) / 60
+        let (hours, remainder) = abs(minutes).quotientAndRemainder(dividingBy: 60)
+        return String(format: "%@%02d:%02d", minutes < 0 ? "-" : "+", hours, remainder)
     }
 }

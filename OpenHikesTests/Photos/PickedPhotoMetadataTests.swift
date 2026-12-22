@@ -34,6 +34,30 @@ struct PickedPhotoMetadataTests {
     nonisolated private static let coordinateTolerance = 0.0001
     nonisolated private static let side = 8
 
+    /// Written in one zone and read in another, as a photo that reached a
+    /// second device is: with both in one zone, a missing offset cannot show.
+    @Test(
+        "a stamped time is the same moment in any zone",
+        arguments: ["Asia/Kathmandu", "America/Santiago", "America/St_Johns", "UTC"]
+    )
+    func readsTimeInAnotherZone(writtenIn identifier: String) async throws {
+        let writer = try #require(TimeZone(identifier: identifier))
+        let reader = try #require(TimeZone(identifier: "Pacific/Kiritimati"))
+        let metadata = try await offMain {
+            let stamped = try #require(
+                PhotoMetadataStamp.stamped(
+                    Self.sampleJPEG(),
+                    capturedAt: Self.capturedAt,
+                    coordinate: nil,
+                    timeZone: writer
+                )
+            )
+            return PickedPhotoMetadata.read(stamped, timeZone: reader)
+        }
+
+        #expect(metadata.capturedAt == Self.capturedAt)
+    }
+
     @Test("a stamped time and place are read back as written")
     func readsTimeAndPlace() async throws {
         let metadata = try await offMain {

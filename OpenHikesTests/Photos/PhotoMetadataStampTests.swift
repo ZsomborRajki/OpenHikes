@@ -40,6 +40,8 @@ struct PhotoMetadataStampTests {
     nonisolated private static let westernLongitude: Double = -70.6500
     /// Fixed, so nothing here depends on when it is run.
     nonisolated private static let capturedAt = Date(timeIntervalSince1970: 1_750_000_000)
+    /// 2025-01-15 12:00:00 UTC, when Newfoundland is not on summer time.
+    nonisolated private static let capturedInWinter = Date(timeIntervalSince1970: 1_736_942_400)
     nonisolated private static let side = 24
     nonisolated private static let quality = 0.9
     /// EXIF stores a coordinate as degrees, minutes and seconds in rationals,
@@ -99,6 +101,36 @@ struct PhotoMetadataStampTests {
         #expect(gps[kCGImagePropertyGPSLongitudeRef] as? String == "E")
         #expect(gps[kCGImagePropertyGPSDateStamp] as? String == "2025:06:15")
         #expect(gps[kCGImagePropertyGPSTimeStamp] as? String == "15:06:40")
+    }
+
+    /// Read from the EXIF block itself too, for the reason the GPS clock is.
+    /// No TIFF: ImageIO's copy keeps no offset in one. The app stamps only the
+    /// JPEG it encodes from its own camera.
+    @Test("the UTC offset is written beside both capture times", arguments: [UTType.jpeg, .png])
+    func stampWritesTheUTCOffset(type: UTType) async throws {
+        let newfoundland = try #require(TimeZone(identifier: "America/St_Johns"))
+        let original = try Self.sampleImage(type: type)
+        let stamped = try #require(
+            await offMain {
+                PhotoMetadataStamp.stamped(
+                    original,
+                    capturedAt: Self.capturedInWinter,
+                    coordinate: nil,
+                    timeZone: newfoundland
+                )
+            }
+        )
+
+        let exif = try #require(
+            Self.properties(of: stamped)[kCGImagePropertyExifDictionary]
+                as? [CFString: Any]
+        )
+        #expect(exif[kCGImagePropertyExifDateTimeOriginal] as? String == "2025:01:15 08:30:00")
+        #expect(exif[kCGImagePropertyExifOffsetTimeOriginal] as? String == "-03:30")
+        #expect(exif[kCGImagePropertyExifDateTimeDigitized] as? String == "2025:01:15 08:30:00")
+        #expect(exif[kCGImagePropertyExifOffsetTimeDigitized] as? String == "-03:30")
+        // EXIF ends a string with a NUL, which XMP does not.
+        #expect(stamped.ranges(of: Data("-03:30\0".utf8)).count == 2)
     }
 
     /// Read from the EXIF block itself, because ImageIO's own properties can
@@ -221,9 +253,9 @@ struct PhotoMetadataStampTests {
 
     // MARK: - Fixtures
 
-    /// The same wall-clock string a camera writes: EXIF has no time zone, so
-    /// the moment is expressed in whatever zone the device is in, and the
-    /// expectation has to be derived the same way rather than hard-coded — a
+    /// The same wall-clock string a camera writes: the timestamp names no
+    /// zone, so the moment is expressed in whatever zone the device is in, and
+    /// the expectation has to be derived the same way rather than hard-coded — a
     /// literal would pass only in the zone it was written in.
     private static var expectedLocalTimestamp: String {
         var calendar = Calendar(identifier: .gregorian)
