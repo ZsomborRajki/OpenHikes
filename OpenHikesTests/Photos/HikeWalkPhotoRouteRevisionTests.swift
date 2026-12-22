@@ -95,8 +95,8 @@ struct HikeWalkPhotoRouteRevisionTests {
         Self.addWalk(to: hike, in: context)
 
         #expect(hike.walkPhotoTimelines.count == 1)
-        #expect(hike.canMatchLibraryPhotos)
-        #expect(!hike.photoSearchPlan.isEmpty)
+        #expect(hike.canMatchLibraryPhotos(along: hike.route))
+        #expect(!HikePhotoSearchPlan(source: hike.photoSearchSource).isEmpty)
 
         let withHeights = hike.route.map { point in
             var filled = point
@@ -120,8 +120,8 @@ struct HikeWalkPhotoRouteRevisionTests {
         hike.replaceRoute(with: edit.apply(to: hike.route))
 
         #expect(hike.walkPhotoTimelines.isEmpty)
-        #expect(!hike.canMatchLibraryPhotos)
-        #expect(hike.photoSearchPlan.isEmpty)
+        #expect(!hike.canMatchLibraryPhotos(along: hike.route))
+        #expect(HikePhotoSearchPlan(source: hike.photoSearchSource).isEmpty)
     }
 
     /// Strict, as the walk summary's test is: a walk that records no line is
@@ -133,7 +133,7 @@ struct HikeWalkPhotoRouteRevisionTests {
         Self.addWalk(to: hike, in: context, along: nil)
 
         #expect(hike.walkPhotoTimelines.isEmpty)
-        #expect(hike.photoSearchPlan.isEmpty)
+        #expect(HikePhotoSearchPlan(source: hike.photoSearchSource).isEmpty)
     }
 
     /// *Edit Route*, then walked again: the ordinary way a drawn trail comes to
@@ -176,6 +176,6 @@ struct HikeWalkPhotoRouteRevisionTests {
         )
         let unlocated = PhotoDiscoveryFixture.asset("unlocated", atStep: 5)
 
-        #expect(hike.photoSearchPlan.matches(assets: [located, unlocated]).isEmpty)
+        #expect(HikePhotoSearchPlan(source: hike.photoSearchSource).matches(assets: [located, unlocated]).isEmpty)
     }
 }

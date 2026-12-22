@@ -126,7 +126,7 @@ struct PhotoDiscoveryControllerTests {
 
         await controller.search(in: hike)
 
-        let timeline = try #require(hike.photoTimeline)
+        let timeline = try #require(HikePhotoTimeline(route: hike.route))
         #expect(library.calls.withLock(\.lastWindow) == timeline.searchWindow)
     }
 

@@ -304,13 +304,6 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         return Self.decode(url(for: photo), maxPixelSize: Self.displayMaxPixelSize)
     }
 
-    /// The original bytes, for the photo library and for sharing — neither of
-    /// which should be handed a re-encoded copy of a picture we already have.
-    func imageData(for photo: HikePhoto) -> Data? {
-        assertOffMainThread("Photo reads must stay off the main thread")
-        return try? Data(contentsOf: url(for: photo), options: .mappedIfSafe)
-    }
-
     /// A bounded JPEG copy of `photo`, written into `directory`, for a
     /// destination that is not this device.
     ///
@@ -318,8 +311,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// one that reads or writes photo pixels, and that rule is what keeps the
     /// paths on disk in one place. Only the *destination* is new.
     ///
-    /// A re-encoded copy rather than the original, which is the opposite of
-    /// what ``imageData(for:)`` is for, and the reason is that the original is
+    /// A re-encoded copy rather than the original, because the original is
     /// wrong for publication in two ways. It is several megabytes, and the
     /// public database's asset storage is a shared quota this app pays for
     /// rather than the hiker's own — up to

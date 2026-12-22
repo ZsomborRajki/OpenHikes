@@ -51,7 +51,6 @@ struct PhotoGalleryCaptionTests {
     func commonsCredit() {
         let caption = PhotoGalleryCaption.commons(author: "Lukas Moser", license: Self.license())
 
-        #expect(caption.kind == .commons)
         #expect(caption.headline == "From Wikimedia Commons")
         #expect(caption.sourceLink == .init(words: "Wikimedia Commons", url: Self.page))
         #expect(caption.detail == "Photo by Lukas Moser")
@@ -81,10 +80,10 @@ struct PhotoGalleryCaptionTests {
     func ownPhotograph() {
         let caption = PhotoGalleryCaption.photo(HikePhoto(capturedAt: Self.takenOn), of: "Ridge Loop")
 
-        #expect(caption.kind == .own)
         #expect(caption.headline == HikeFormat.timestamp(Self.takenOn))
         #expect(caption.detail == "Ridge Loop")
         #expect(caption.sourceLink == nil)
+        #expect(caption.licenseLink == nil)
     }
 
     @Test("a photograph saved from a shared trail names who took it")
@@ -96,9 +95,10 @@ struct PhotoGalleryCaptionTests {
         )
         let caption = PhotoGalleryCaption.photo(photo, of: "Ridge Loop")
 
-        #expect(caption.kind == .credited)
         #expect(caption.headline == "Photo by Anna")
         #expect(caption.detail == "Ridge Loop")
+        #expect(caption.sourceLink == nil)
+        #expect(caption.licenseLink == nil)
     }
 
     @Test("a Commons photograph kept on a hike is credited as it is everywhere else")

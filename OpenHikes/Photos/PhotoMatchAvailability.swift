@@ -5,7 +5,7 @@
 //  Whether the photo section's caption can promise a library scan, kept from
 //  one body pass to the next.
 //
-//  ``Hike/canMatchLibraryPhotos`` reads like a field and is not one. On a
+//  ``Hike/canMatchLibraryPhotos(along:)`` is not a cheap question. On a
 //  route with no clock it walks every point looking for a timestamp, and on a
 //  hike with walks it hashes every point for the route's revision as well —
 //  six milliseconds a read on a 20,000-point trail. ``HikePhotoSection`` asks
@@ -36,8 +36,8 @@
 import Foundation
 import OpenHikesData
 
-/// The last answer to ``Hike/canMatchLibraryPhotos``, and what it was the
-/// answer for. Held in the section's `@State` and never observed: nothing
+/// The last answer to ``Hike/canMatchLibraryPhotos(along:)``, and what it was
+/// the answer for. Held in the section's `@State` and never observed: nothing
 /// draws from it except the body that asks, which already depends on the
 /// route and the walks it reads to ask.
 final class PhotoMatchAvailability {

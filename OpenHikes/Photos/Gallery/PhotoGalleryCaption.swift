@@ -23,16 +23,6 @@ nonisolated struct PhotoGalleryCaption: Equatable, Sendable {
         let url: URL
     }
 
-    /// Whose photograph the caption is about.
-    enum Kind: Equatable, Sendable {
-        case commons
-        /// Somebody else's, named.
-        case credited
-        /// The hiker's own, by when it was taken.
-        case own
-    }
-
-    var kind: Kind
     var headline: String
     /// Where a photograph that is somebody else's came from, and the words of
     /// the headline that name it.
@@ -48,7 +38,6 @@ nonisolated struct PhotoGalleryCaption: Equatable, Sendable {
         let source = String(localized: "From Wikimedia Commons")
         let name = word(String(localized: "Wikimedia Commons"), in: source)
         return Self(
-            kind: .commons,
             headline: source,
             sourceLink: Link(words: name, url: license.sourceURL),
             detail: license.url == nil
@@ -70,7 +59,7 @@ nonisolated struct PhotoGalleryCaption: Equatable, Sendable {
         if let name = photo.importedAuthorName, !name.isEmpty {
             return credited(to: name, under: hikeTitle)
         }
-        return Self(kind: .own, headline: HikeFormat.timestamp(photo.capturedAt), detail: hikeTitle)
+        return Self(headline: HikeFormat.timestamp(photo.capturedAt), detail: hikeTitle)
     }
 
     /// One of a shared hike's photographs, credited to whoever contributed it,
@@ -87,12 +76,11 @@ nonisolated struct PhotoGalleryCaption: Equatable, Sendable {
         // their picture credited to the hike's author, who did not take it.
         let name = photo.contribution.map { $0.credit ?? "" } ?? listing?.authorName ?? ""
         if !name.isEmpty { return credited(to: name, under: title) }
-        return title.isEmpty ? nil : Self(kind: .credited, headline: title)
+        return title.isEmpty ? nil : Self(headline: title)
     }
 
     private static func credited(to name: String, under title: String) -> Self {
         Self(
-            kind: .credited,
             headline: String(localized: "Photo by \(name)"),
             detail: title.isEmpty ? nil : title
         )
