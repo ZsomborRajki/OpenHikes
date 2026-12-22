@@ -105,8 +105,8 @@ nonisolated struct CommunityPhotoCopy: Equatable, Sendable {
         }
     }
 
-    /// Records one set's attempt: what `landed` is on the hike, and every
-    /// other photograph that was tried failed.
+    /// Records an attempt at `photos`: what `landed` is on the hike, and every
+    /// other one failed.
     mutating func attempted(_ photos: [Pending], landed: Set<Source>) {
         for (source, _, _) in photos {
             if landed.contains(source) {
