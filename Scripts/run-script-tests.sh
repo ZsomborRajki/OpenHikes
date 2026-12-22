@@ -23,9 +23,10 @@
 # identifier that resolves to nothing without a warning and still exits 0.
 # Scripts/check-resolved-pins.sh is the only thing that notices a package
 # suite testing a dependency version the app no longer ships.
-# Scripts/ci-changed-code.sh decides whether such a pull request is docs-only,
+# Scripts/ci-changed-code.sh decides which jobs such a pull request needs,
 # and every job it skips reports success, so a pattern too wide is a code
-# change that is green without having run. Scripts/run-sanitized-tests.sh
+# change that is green without having run. Scripts/sanitized-sources.sh leaves
+# files out of the TSan build, and Scripts/run-sanitized-tests.sh
 # decides which failed TSan run is the machine and may run again, and
 # Scripts/check-archive.sh is all that stands between a release and a product
 # shipped without one of its languages.
@@ -936,6 +937,57 @@ if expect_status 0 \
     pass
 fi
 
+echo "Products already built"
+
+# CI builds once and tests in other jobs, from the products alone. Such a run
+# must not need the project, or it would resolve the packages and could build.
+built_products="$work/Products/OpenHikes.xctestrun"
+mkdir -p "$work/Products"
+: > "$built_products"
+run_script "run-ui-tests --xctestrun tests the products and builds nothing" \
+    "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --retry \
+    --xctestrun "$built_products" --result-bundle "$work/built.xcresult"
+if expect_status 0 \
+    && expect_contains "$calls" "xcodebuild test-without-building -xctestrun $built_products -destination platform=iOS Simulator,id=$pro_udid" "the invocation" \
+    && expect_contains "$calls" "-only-testing:$ui_bundle/AccessibilityUITests" "the invocation" \
+    && expect_contains "$calls" "-retry-tests-on-failure -test-iterations 2" "the invocation" \
+    && expect_contains "$calls" "-resultBundlePath $work/built.xcresult" "the invocation" \
+    && expect_contains "$calls" "-parallel-testing-enabled NO" "the invocation" \
+    && expect_absent "$calls" "-project" "the invocation" \
+    && expect_absent "$calls" "-scheme" "the invocation"; then
+    pass
+fi
+
+run_script "run-ui-tests --xctestrun reaches both passes of a parallel --all" \
+    "$ui_tests" --device "iPhone 17 Pro" --all --xctestrun "$built_products" --dry-run
+if expect_status 0 \
+    && expect_contains "$output" "-parallel-testing-enabled YES" "the printed invocation" \
+    && expect_absent "$output" "-parallel-testing-enabled NO" "the printed invocation"; then
+    if [[ "$(grep -c -- "test-without-building -xctestrun $built_products" <<< "$output")" == 2 ]]; then
+        pass
+    else
+        fail "only one of the two passes was given the products" "$output"
+    fi
+fi
+
+run_script "run-ui-tests refuses an .xctestrun that is not there" \
+    "$ui_tests" --device "iPhone 17 Pro" --xctestrun "$work/Products/none.xctestrun"
+if expect_status 2 \
+    && expect_contains "$output" "No .xctestrun file at" "the error" \
+    && expect_absent "$calls" "xcodebuild" "the calls"; then
+    pass
+fi
+
+run_script "run-ui-tests builds what it tests when nobody says otherwise" \
+    "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --dry-run
+if expect_status 0 \
+    && expect_contains "$output" "xcodebuild test -project" "the printed invocation" \
+    && expect_contains "$output" "-scheme OpenHikesUI" "the printed invocation" \
+    && expect_absent "$output" "-xctestrun" "the printed invocation" \
+    && expect_absent "$output" "-enableCodeCoverage" "the printed invocation"; then
+    pass
+fi
+
 echo "Device locking"
 
 # A run claims the simulator it resolved and gives it back, so the next run on
@@ -1515,12 +1567,13 @@ fi
 
 echo "CI change filter"
 
-# Every build and test job skips on `code=false`, and a skipped job reports
-# success, so a pattern one character too wide is a code pull request that is
-# green without having run anything. The allow-list has to fail towards code.
+# A job skipped on `false` reports success, so a pattern one character too wide
+# is a pull request that is green without having run anything. Every path nobody
+# thought about has to start everything.
 changed_code="$repository_root/Scripts/ci-changed-code.sh"
 filter_work="$work/change-filter"
 mkdir -p "$filter_work"
+all_jobs="quality debug-build unit-tests accessibility-ui-tests release-build archive thread-sanitizer"
 
 run_filter() {
     local description="$1" paths="$2"
@@ -1530,41 +1583,285 @@ run_filter() {
         "$changed_code" < "$filter_work/paths.txt"
 }
 
-run_filter "ci-changed-code reads prose and the published site as documentation" \
+# Takes the jobs that have to start, and holds every other one to `false`.
+expect_jobs() {
+    local expected=" $* " job answer
+    for job in $all_jobs; do
+        answer=false
+        [[ "$expected" != *" $job "* ]] || answer=true
+        if ! grep -qxF -- "$job=$answer" <<< "$output"; then
+            fail "$job is not $answer" "$output"
+            return 1
+        fi
+    done
+}
+
+run_filter "ci-changed-code starts nothing for prose and the published site" \
     $'README.md\ndocs/x.html\nLICENSE\n'
-if expect_status 0 \
-    && expect_contains "$output" "code=false" "the answer" \
-    && expect_contains "$(cat "$filter_work/summary.md")" "Documentation only" "the job summary"; then
+if expect_status 0 && expect_jobs \
+    && expect_contains "$(cat "$filter_work/summary.md")" "\`archive\`" "the job summary"; then
     pass
 fi
 
-run_filter "ci-changed-code reads a script beside prose as code, and names it" \
-    $'README.md\nScripts/a.sh\ndocs/x.html\n'
-if expect_status 0 \
-    && expect_contains "$output" "code=true" "the answer" \
-    && expect_contains "$output" "code: Scripts/a.sh" "the log" \
-    && expect_absent "$output" "code: README.md" "the log" \
-    && expect_absent "$(cat "$filter_work/summary.md")" "Documentation only" "the job summary"; then
+run_filter "ci-changed-code starts everything for one app file among prose, and names it" \
+    $'README.md\nOpenHikes/App/OpenHikesApp.swift\ndocs/x.html\n'
+if expect_status 0 && expect_jobs $all_jobs \
+    && expect_contains "$output" "OpenHikes/App/OpenHikesApp.swift: quality" "the log" \
+    && expect_absent "$output" "README.md:" "the log" \
+    && [[ ! -s "$filter_work/summary.md" ]]; then
     pass
 fi
 
-# A pattern that matched by prefix would let these through.
-run_filter "ci-changed-code reads a path that only starts like documentation as code" \
-    $'docs.swift\ndocsite/a.swift\nLICENSE.swift\nREADME.md.orig'
-if expect_status 0 \
-    && expect_contains "$output" "code=true" "the answer" \
-    && expect_contains "$output" "code: docs.swift" "the log" \
-    && expect_contains "$output" "code: docsite/a.swift" "the log" \
-    && expect_contains "$output" "code: LICENSE.swift" "the log" \
-    && expect_contains "$output" "code: README.md.orig" "the log"; then
+# Each of these alone, because one that was wrongly spared would hide behind
+# another that was not.
+while IFS= read -r unspared; do
+    run_filter "ci-changed-code starts everything for $unspared" "$unspared"
+    if expect_status 0 && expect_jobs $all_jobs; then
+        pass
+    fi
+done <<'PATHS'
+docs.swift
+docsite/a.swift
+LICENSE.swift
+README.md.orig
+a-path/nobody.thought-about
+.github/workflows/ci.yml
+.github/actions/verify-xcode/action.yml
+.swiftlint.yml
+OpenHikes.xctestplan
+OpenHikes.xcodeproj/project.pbxproj
+OpenHikes.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+OpenHikesData/Package.swift
+OpenHikesShared/Package.resolved
+OpenHikesShared/Sources/OpenHikesShared/A.swift
+OpenHikesTestsSupport/A.swift
+OpenWidget/A.swift
+Scripts/ci-changed-code.sh
+Scripts/a-new-script.sh
+Scripts/lib/args.sh
+Scripts/lib/simulator.sh
+Scripts/lib/vector-extras.yml
+PATHS
+
+# What each path that is spared something starts, whole.
+while IFS='|' read -r spared expected; do
+    run_filter "ci-changed-code starts only what $spared can affect" "$spared"
+    # shellcheck disable=SC2086
+    if expect_status 0 && expect_jobs $expected; then
+        pass
+    fi
+done <<'PATHS'
+OpenHikesShared/Tests/OpenHikesSharedTests/A.swift|quality
+OpenHikesData/Tests/OpenHikesDataTests/A.swift|quality
+OpenHikesTests/Tiles/A.swift|quality debug-build unit-tests thread-sanitizer
+OpenWidgetTests/A.swift|quality debug-build unit-tests
+OpenHikesUITests/A.swift|quality debug-build accessibility-ui-tests
+OpenHikesWatch/A.swift|quality debug-build unit-tests release-build archive
+OpenHikesWatchWidgets/A.swift|quality debug-build unit-tests release-build archive
+Scripts/check-coverage-floor.sh|quality debug-build unit-tests
+Scripts/run-ui-tests.sh|quality debug-build accessibility-ui-tests
+Scripts/sync-string-catalogs.sh|quality debug-build
+Scripts/check-archive.sh|quality archive
+Scripts/sanitized-sources.sh|quality thread-sanitizer
+Scripts/run-script-tests.sh|quality
+Scripts/lib/offline-countries/Tool.swift|quality
+PATHS
+
+run_filter "ci-changed-code adds up what several files start" \
+    $'Scripts/check-archive.sh\nREADME.md\nOpenHikesUITests/A.swift'
+if expect_status 0 && expect_jobs quality debug-build accessibility-ui-tests archive; then
     pass
 fi
 
 # An answer with no files in it is a fetch that went wrong.
-run_filter "ci-changed-code builds everything when no file is listed" $'\n'
-if expect_status 0 \
-    && expect_contains "$output" "code=true" "the answer" \
+run_filter "ci-changed-code starts everything when no file is listed" $'\n'
+if expect_status 0 && expect_jobs $all_jobs \
     && expect_contains "$output" "No changed files reported" "the warning"; then
+    pass
+fi
+
+# GitHub stops listing there, so what it left out is unknown.
+run_filter "ci-changed-code starts everything for a list that may have been cut short" \
+    "$(yes README.md | head -n 3000)"
+if expect_status 0 && expect_jobs $all_jobs \
+    && expect_contains "$output" "GitHub lists no more than 3000" "the warning"; then
+    pass
+fi
+
+run_script "ci-changed-code --everything starts every job without a list" \
+    "$changed_code" --everything < /dev/null
+if expect_status 0 && expect_jobs $all_jobs \
+    && expect_absent "$output" "No changed files" "the output"; then
+    pass
+fi
+
+# The filter against the workflow and the tests it speaks for, so that neither
+# can move away from it: every job has an answer, every script a job runs
+# starts that job, and so does every file under Scripts that a hosted test
+# reads. Each line is `<job>|<path>`.
+workflow="$repository_root/.github/workflows/ci.yml"
+wanted="$(
+    awk '
+        /^jobs:/ { jobs = 1; next }
+        jobs && /^  [a-z][a-z-]*:$/ { job = $1; sub(/:/, "", job); next }
+        job == "" || job == "changes" || /^ *#/ { next }
+        {
+            line = $0
+            while (match(line, /Scripts\/[A-Za-z0-9_\/.-]+/)) {
+                print job "|" substr(line, RSTART, RLENGTH)
+                line = substr(line, RSTART + RLENGTH)
+            }
+        }
+    ' "$workflow"
+    grep -rhoE '"Scripts/[^"]+\.[a-z]+"' "$repository_root/OpenHikesTests" "$repository_root/OpenWidgetTests" \
+        | tr -d '"' | sed 's/^/unit-tests|/'
+)"
+current="ci-changed-code starts a job for every script it runs and every file its tests read"
+unanswered=""
+while IFS='|' read -r job path; do
+    answers="$(printf '%s\n' "$path" | "$changed_code" 2> /dev/null)"
+    grep -qxF -- "$job=true" <<< "$answers" || unanswered+="$job is not started by $path"$'\n'
+done < <(sort -u <<< "$wanted")
+if [[ "$(sort -u <<< "$wanted" | wc -l)" -lt 10 ]]; then
+    fail "found hardly any script in the workflow" "$wanted"
+elif [[ -n "$unanswered" ]]; then
+    fail "a job can be skipped by a change to what it runs" "$unanswered"
+else
+    pass
+fi
+
+current="ci-changed-code answers for every job of the workflow"
+workflow_jobs="$(awk '/^jobs:/ { jobs = 1; next } jobs && /^  [a-z][a-z-]*:$/ { sub(/:/, "", $1); print $1 }' "$workflow" \
+    | grep -vx changes | sort)"
+answered_jobs="$("$changed_code" --everything | sed 's/=.*//' | sort)"
+unread_jobs=""
+for job in $workflow_jobs; do
+    grep -qF -- "if: needs.changes.outputs.$job == 'true'" "$workflow" \
+        && grep -qF -- "$job: \${{ steps.filter.outputs.$job }}" "$workflow" \
+        || unread_jobs+=" $job"
+done
+if [[ "$workflow_jobs" != "$answered_jobs" ]]; then
+    fail "the workflow's jobs and the answers differ" "$(diff <(echo "$workflow_jobs") <(echo "$answered_jobs") || true)"
+elif [[ -n "$unread_jobs" ]]; then
+    fail "the workflow does not read the answer for$unread_jobs"
+else
+    pass
+fi
+
+echo "Thread sanitizer sources"
+
+# What is left out of the sanitized build has to be a suite the job does not
+# run and nothing else: a helper left out stops the build, but a suite left
+# out is a test that did not run.
+sanitized_sources="$repository_root/Scripts/sanitized-sources.sh"
+sources_tests="$work/sanitized/SomeTests"
+sources_config="$work/sanitized/out/sanitized.xcconfig"
+mkdir -p "$sources_tests/Deep"
+cat > "$sources_tests/KeptTests.swift" <<'FIXTURE'
+@Suite("the class of a kept suite")
+struct KeptTests {
+    @Test func one() {}
+}
+FIXTURE
+cat > "$sources_tests/KeptTests+More.swift" <<'FIXTURE'
+extension KeptTests {
+    @Test func two() {}
+}
+FIXTURE
+cat > "$sources_tests/Deep/OtherTests.swift" <<'FIXTURE'
+// struct KeptTests, named in a comment
+@Suite(
+    "Another",
+    .serialized
+)
+@MainActor
+final class OtherTests {
+    @Test func one() {}
+}
+
+private struct Stub {}
+FIXTURE
+cat > "$sources_tests/Deep/OtherTests+Helpers.swift" <<'FIXTURE'
+extension OtherTests {
+    func helper() {}
+}
+FIXTURE
+# A suite by its @Test alone, as Swift Testing lets one be.
+cat > "$sources_tests/PlainTests.swift" <<'FIXTURE'
+struct PlainTests {
+    @Test func one() {}
+}
+FIXTURE
+echo 'enum Umbrella {}' > "$sources_tests/Umbrella.swift"
+cat > "$sources_tests/NestedTests.swift" <<'FIXTURE'
+extension Umbrella {
+    @Suite struct NestedTests {
+        @Test func one() {}
+    }
+}
+FIXTURE
+cat > "$sources_tests/NestedTests+More.swift" <<'FIXTURE'
+extension Umbrella.NestedTests {
+    @Test func two() {}
+}
+FIXTURE
+# Helpers, one of which only talks about a suite.
+cat > "$sources_tests/Helper.swift" <<'FIXTURE'
+/// Shared by `OtherTests`, whose every @Test uses it.
+struct Helper {}
+extension String { var shouted: String { uppercased() } }
+FIXTURE
+cat > "$sources_tests/BothTests.swift" <<'FIXTURE'
+extension OtherTests {
+    @Test func three() {}
+}
+
+extension KeptTests {
+    @Test func three() {}
+}
+FIXTURE
+
+left_out() {
+    sed -n 's/^SANITIZED_LEAVES_OUT_SomeTests = *//p' "$sources_config" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' '
+}
+
+run_script "sanitized-sources leaves out the files of the suites not named, and nothing else" \
+    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests Umbrella
+if expect_status 0 \
+    && expect_contains "$(cat "$sources_config")" \
+        'EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(SANITIZED_LEAVES_OUT_$(TARGET_NAME))' "the settings" \
+    && expect_contains "$output" "Compiling 7 of the 10 files" "the summary"; then
+    if [[ "$(left_out)" == "*/SomeTests/Deep/OtherTests+Helpers.swift */SomeTests/Deep/OtherTests.swift */SomeTests/PlainTests.swift " ]]; then
+        pass
+    else
+        fail "left out something else" "$(left_out)"
+    fi
+fi
+
+run_script "sanitized-sources leaves an enclosing type's nested suites out whole" \
+    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests OtherTests PlainTests
+if expect_status 0; then
+    if [[ "$(left_out)" == "*/SomeTests/NestedTests+More.swift */SomeTests/NestedTests.swift */SomeTests/Umbrella.swift " ]]; then
+        pass
+    else
+        fail "left out something else" "$(left_out)"
+    fi
+fi
+
+rm -f "$sources_config"
+run_script "sanitized-sources refuses a suite no file declares" \
+    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests NestedTests Helper
+if expect_status 1 \
+    && expect_contains "$output" "NestedTests is on the sanitized list" "the error" \
+    && expect_contains "$output" "Helper is on the sanitized list" "the error" \
+    && expect_absent "$output" "KeptTests" "the error" \
+    && [[ ! -e "$sources_config" ]]; then
+    pass
+fi
+
+run_script "sanitized-sources refuses a call with no suite" \
+    "$sanitized_sources" --xcconfig "$sources_config"
+if expect_status 2; then
     pass
 fi
 

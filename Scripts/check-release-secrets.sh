@@ -22,7 +22,7 @@
 # `Secrets.plist` is the one thing it cannot, because in that job it is
 # correct. Not a Run Script build phase either: conditioning one on
 # `$(CONFIGURATION)` == Release would fail the Release *simulator* build the
-# `builds` job runs on every pull request.
+# `release-build` job runs on pull requests.
 #
 # So it is a thing a person runs before pressing Archive, and it is named in
 # *Build and test* beside the tag convention for the same reason — the archive

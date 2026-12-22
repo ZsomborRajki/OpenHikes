@@ -119,6 +119,9 @@ device="${OPENHIKES_SIMULATOR_NAME:-iPhone 18 Pro}"
 # this is it for the build, and the pair is what makes a second session on
 # this machine possible at all.
 derived_data="${OPENHIKES_DERIVED_DATA:-}"
+# The products to test, when they are already built. Empty means the run builds
+# them itself.
+xctestrun=""
 test_name="$default_test"
 suite=""
 run_all=false
@@ -180,6 +183,9 @@ Options:
                           --all writes its pinned pass beside it, as
                           <name>-serial.xcresult
   --derived-data <path>   Build here instead of Xcode's shared derived data
+  --xctestrun <path>      Build nothing, and test the products beside this
+                          .xctestrun file, which \`xcodebuild
+                          build-for-testing\` left in Build/Products
   --no-device-lock        Start even when another run holds this simulator
   --verbose               Show the full xcodebuild output
   --list                  List the available test methods
@@ -346,6 +352,11 @@ while [[ $# -gt 0 ]]; do
             derived_data="$2"
             shift 2
             ;;
+        --xctestrun)
+            require_value "$1" "${2:-}"
+            xctestrun="$2"
+            shift 2
+            ;;
         --no-device-lock)
             device_lock=false
             shift
@@ -377,6 +388,11 @@ done
 if [[ -n "$suite" ]] && ! printf '%s\n' "${suites[@]}" | grep -qx "$suite"; then
     echo "Unknown suite: $suite" >&2
     echo "Available suites: ${suites[*]}" >&2
+    exit 2
+fi
+
+if [[ -n "$xctestrun" && ! -f "$xctestrun" ]]; then
+    echo "No .xctestrun file at $xctestrun." >&2
     exit 2
 fi
 
@@ -529,15 +545,31 @@ fi
 # Everything both passes share. The scoping flags and the fan-out are added
 # per pass below, because that is the entirety of what makes them different
 # runs: same project, same scheme, same device.
-base_command=(
-    xcodebuild test
-    -project "$project"
-    -scheme "$scheme"
-    -destination "platform=iOS Simulator,id=$device_udid"
-    # A machine that has not trusted SwiftLintPlugins' fingerprint — any fresh
-    # CI runner — cannot build the app target without this.
-    -skipPackagePluginValidation
-)
+destination="platform=iOS Simulator,id=$device_udid"
+if [[ -n "$xctestrun" ]]; then
+    # The file carries the settings of the scheme it was built with, which need
+    # not be this one's: coverage is nobody's here, and `--parallel` below is
+    # what asks for clones.
+    base_command=(
+        xcodebuild test-without-building
+        -xctestrun "$xctestrun"
+        -destination "$destination"
+        -enableCodeCoverage NO
+    )
+    if [[ -z "$parallel_workers" ]]; then
+        base_command+=(-parallel-testing-enabled NO)
+    fi
+else
+    base_command=(
+        xcodebuild test
+        -project "$project"
+        -scheme "$scheme"
+        -destination "$destination"
+        # A machine that has not trusted SwiftLintPlugins' fingerprint — any
+        # fresh CI runner — cannot build the app target without this.
+        -skipPackagePluginValidation
+    )
+fi
 if [[ -n "$derived_data" ]]; then
     base_command+=(-derivedDataPath "$derived_data")
 fi
@@ -603,7 +635,11 @@ if [[ -n "$result_bundle" ]] && (( ${#pinned_testing[@]} > 0 )); then
     pinned_command+=(-resultBundlePath "$pinned_result_bundle")
 fi
 
-echo "Scheme: $scheme"
+if [[ -n "$xctestrun" ]]; then
+    echo "Already built: $xctestrun"
+else
+    echo "Scheme: $scheme"
+fi
 echo "Simulator: $device ($device_udid)"
 if [[ -n "$derived_data" ]]; then
     echo "Derived data: $derived_data"
