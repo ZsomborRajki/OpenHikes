@@ -26,6 +26,7 @@
 
 import Foundation
 import OpenHikesData
+import SwiftData
 
 /// The wording of the confirmation shown before a hike is deleted.
 struct HikeDeletionPrompt: Equatable {
@@ -43,11 +44,14 @@ struct HikeDeletionPrompt: Equatable {
     ///   - title: ``Hike/displayTitle``.
     ///   - photoCount: How many photographs the hike carries.
     ///   - walkCount: How many walks are attached, which cascade with it.
+    ///   - hasSharedLink: Whether a link to it was handed out, which the
+    ///     deletion stops.
     ///   - publication: Whether a copy of this hike is already public.
     init(
         title: String,
         photoCount: Int,
         walkCount: Int,
+        hasSharedLink: Bool,
         publication: CommunityPublicationState
     ) {
         self.title = String(localized: "Delete “\(title)”?")
@@ -55,15 +59,19 @@ struct HikeDeletionPrompt: Equatable {
         message = Self.message(
             photoCount: photoCount,
             walkCount: walkCount,
+            hasSharedLink: hasSharedLink,
             publication: publication
         )
     }
 
+    /// Fetches the hike's links, so it is built once the question is asked
+    /// and never while no question is up.
     init(hike: Hike) {
         self.init(
             title: hike.displayTitle,
             photoCount: hike.photos.count,
             walkCount: hike.walks?.count ?? 0,
+            hasSharedLink: Self.hasSharedLink(hike),
             publication: CommunityPublicationState(
                 submissionID: hike.communitySubmissionID,
                 listingID: hike.communityListingID
@@ -71,7 +79,16 @@ struct HikeDeletionPrompt: Equatable {
         )
     }
 
-    /// Three sentences at most, and each one earns its place.
+    /// Whether `hike` has a link somebody can hold, made on any of the hiker's
+    /// devices. A link not yet confirmed was never handed out, so it is not
+    /// one the hiker is about to lose.
+    private static func hasSharedLink(_ hike: Hike) -> Bool {
+        guard let context = hike.modelContext,
+              let links = try? HikeShareLink.links(of: hike.id, in: context) else { return false }
+        return links.contains(where: \.isConfirmed)
+    }
+
+    /// Four sentences at most, and each one earns its place.
     ///
     /// The route is always named, because it is always what goes. The
     /// photographs and the walks are named only when there are some — a hike
@@ -81,12 +98,18 @@ struct HikeDeletionPrompt: Equatable {
     private static func message(
         photoCount: Int,
         walkCount: Int,
+        hasSharedLink: Bool,
         publication: CommunityPublicationState
     ) -> String {
         var sentences = [loss(photoCount: photoCount, walkCount: walkCount)]
         sentences.append(
             String(localized: "This also removes it from your other devices.")
         )
+        // Worded for one link or several: a hike changed since it was shared
+        // is given another, and the deletion stops them all.
+        if hasSharedLink {
+            sentences.append(String(localized: "Any shared link to it stops working."))
+        }
         // Said only when there is a copy the deletion cannot reach, and
         // phrased the way the share sheet and the report sheet already
         // distinguish *sent* from *published*: nothing here claims a takedown
