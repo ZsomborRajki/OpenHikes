@@ -190,13 +190,11 @@ extension WeatherForecastDayTests {
         let reading = try instant("2026-10-23T10:00:00Z")
         let week = week(try midnights(7, in: "Asia/Tokyo", from: reading))
 
-        let upcoming = WeatherDaySummary.upcoming(
-            in: week,
-            asOf: reading,
-            calendar: try gregorian("Europe/Berlin")
-        )
+        let berlin = try gregorian("Europe/Berlin")
+        let upcoming = WeatherDaySummary.upcoming(in: week, asOf: reading, calendar: berlin)
         #expect(upcoming.count == 7)
-        #expect(upcoming.map { $0.isInProgress(asOf: reading) } == [true] + Array(repeating: false, count: 6))
+        let today = WeatherToday(week: upcoming, asOf: reading, readingTakenAt: reading, calendar: berlin)
+        #expect(upcoming.map { $0.id == today?.day.id } == [true] + Array(repeating: false, count: 6))
     }
 
     /// Once Tokyo's Friday has ended — 15:00Z, which is the middle of
@@ -207,13 +205,11 @@ extension WeatherForecastDayTests {
         let reading = try instant("2026-10-23T15:30:00Z")
         let starts = try midnights(7, in: "Asia/Tokyo", from: try instant("2026-10-23T10:00:00Z"))
 
-        let upcoming = WeatherDaySummary.upcoming(
-            in: week(starts),
-            asOf: reading,
-            calendar: try gregorian("Europe/Berlin")
-        )
+        let berlin = try gregorian("Europe/Berlin")
+        let upcoming = WeatherDaySummary.upcoming(in: week(starts), asOf: reading, calendar: berlin)
         #expect(upcoming.first?.date == starts[1])
-        #expect(upcoming.first?.isInProgress(asOf: reading) == true)
+        let today = WeatherToday(week: upcoming, asOf: reading, readingTakenAt: reading, calendar: berlin)
+        #expect(today?.day.date == starts[1])
     }
 
     /// Named in the forecast's zone. Tokyo's Friday starts on a Thursday

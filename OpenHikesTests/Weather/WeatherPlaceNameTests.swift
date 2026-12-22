@@ -116,6 +116,23 @@ extension WeatherPlaceNameTests {
         #expect(names.asked.count == 1, "the second open is answered from memory")
     }
 
+    /// What the open sheet draws from is written once for an answer, and not
+    /// at all for one it already has.
+    @Test("an answer redraws the sheet once, and reopening it not at all")
+    func anAnswerIsDrawnOnce() async {
+        let manager = manager(StubPlaceNames())
+        focused(manager, on: trail())
+        let draws = ObservationCounter { _ = (manager.cityName, manager.forecastTimeZone) }
+
+        await manager.resolvePlace()
+        await draws.settle()
+        #expect(draws.count == 1)
+
+        await manager.resolvePlace()
+        await draws.settle()
+        #expect(draws.count == 1)
+    }
+
     /// Going back to a trail gets its title back with its reading, which is
     /// the same bargain the snapshot cache strikes.
     @Test("returning to a trail keeps the city it already had")
@@ -289,5 +306,26 @@ extension WeatherPlaceNameTests {
 
         #expect(manager.cityName == nil, "the badge has moved on, so there is no city to draw")
         #expect(manager.forecastTimeZone == nil, "nor a zone to name its days in")
+    }
+
+    /// The answer for the trail left behind lands while the badge is on one
+    /// whose city is known already, and that one keeps its title.
+    @Test("a city arriving late does not take the title off another trail")
+    func aLateAnswerLeavesAKnownCityAlone() async {
+        let names = StubPlaceNames()
+        let manager = manager(names)
+        let known = trail(named: "Saturday loop")
+        focused(manager, on: known)
+        await manager.resolvePlace()
+
+        names.answer = "Salzburg"
+        focused(manager, on: trail(named: "Sunday loop"))
+        names.beforeReturning = { @Sendable in
+            await MainActor.run { manager.focus(on: known, willRequest: false) }
+        }
+        await manager.resolvePlace()
+
+        #expect(manager.cityName == "Berchtesgaden")
+        #expect(manager.forecastTimeZone?.identifier == "Europe/Berlin")
     }
 }

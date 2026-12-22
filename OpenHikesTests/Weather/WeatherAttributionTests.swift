@@ -14,21 +14,8 @@ import Testing
 struct WeatherAttributionTests {
     // swiftlint:disable force_unwrapping
     private let legal = URL(string: "https://example.invalid/legal")!
-    private let light = URL(string: "https://example.invalid/light.png")!
-    private let dark = URL(string: "https://example.invalid/dark.png")!
+    private let mark = URL(string: "https://example.invalid/mark.png")!
     // swiftlint:enable force_unwrapping
-
-    @Test("the mark follows the colour scheme it is drawn on")
-    func marksFollowColorScheme() {
-        let marks = WeatherAttributionMarks(
-            legalPageURL: legal,
-            lightMarkURL: light,
-            darkMarkURL: dark
-        )
-
-        #expect(marks.markURL(inDarkMode: false) == light)
-        #expect(marks.markURL(inDarkMode: true) == dark)
-    }
 
     /// `legalAttributionText` is a non-optional `String` on the framework
     /// type, so "no wording" arrives as an empty one — which would render as a
@@ -37,14 +24,12 @@ struct WeatherAttributionTests {
     func emptyLinkTitleFallsBack() {
         let named = WeatherAttributionMarks(
             legalPageURL: legal,
-            lightMarkURL: light,
-            darkMarkURL: dark,
+            markURL: mark,
             linkTitle: "Other data sources for this forecast"
         )
         let unnamed = WeatherAttributionMarks(
             legalPageURL: legal,
-            lightMarkURL: light,
-            darkMarkURL: dark,
+            markURL: mark,
             linkTitle: ""
         )
 

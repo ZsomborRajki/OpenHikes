@@ -84,13 +84,11 @@ struct WeatherAlertStateTests {
             Self.summary(id: "severe-1", severity: .severe),
         ])
 
-        #expect(alerts.mostSevere?.id == "extreme-1")
+        #expect(WeatherAlertSummary.worstFirst(alerts.summaries).first?.id == "extreme-1")
     }
 
-    @Test("neither empty has a most severe alert")
-    func theEmptiesHaveNoWorstCase() {
-        #expect(WeatherAlerts.clear.mostSevere == nil)
-        #expect(WeatherAlerts.unavailable.mostSevere == nil)
+    @Test("neither empty has an alert to draw")
+    func theEmptiesHaveNothingToDraw() {
         #expect(WeatherAlerts.clear.summaries.isEmpty)
         #expect(WeatherAlerts.unavailable.summaries.isEmpty)
     }
@@ -138,7 +136,7 @@ struct WeatherAlertStateTests {
         #expect(restored.snapshot.alerts == alerts)
         // The link is the obligation, so it is asserted rather than assumed to
         // have come along with the rest.
-        #expect(restored.snapshot.alerts.mostSevere?.detailsURL.absoluteString
+        #expect(restored.snapshot.alerts.summaries.first?.detailsURL.absoluteString
             == "https://weather.example/storm-1")
     }
 

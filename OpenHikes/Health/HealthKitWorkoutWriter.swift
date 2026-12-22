@@ -150,16 +150,14 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
         return store.authorizationStatus(for: HKQuantityType.workoutType()) != .notDetermined
     }
 
-    private func requestAuthorization() async -> Bool {
-        guard store.isHealthDataAvailable else { return false }
+    /// What came of asking is read from the store afterwards, type by type.
+    private func requestAuthorization() async {
         do {
             try await store.requestAuthorization(toShare: shareTypes)
-            return store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized
         } catch {
             Self.logger.error(
                 "Health authorization failed: \(error.localizedDescription, privacy: .public)"
             )
-            return false
         }
     }
 
@@ -172,7 +170,7 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
         // that is not remembered is a prompt that never appears and a write
         // that silently fails forever.
         if !isAuthorizationDetermined {
-            _ = await requestAuthorization()
+            await requestAuthorization()
         }
 
         // Asked type by type — see *Sharing type by type* in this file's
@@ -202,7 +200,7 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
             }
             try await builder.addMetadata(Self.metadata(for: request))
             try await builder.endCollection(at: request.endedAt)
-            guard try await builder.finishWorkout() != nil else {
+            guard try await builder.finishWorkout() else {
                 // Saved, and not handed back, which is a locked phone's
                 // answer. A write all the same, and one its hike's
                 // deletion finds by the tag.
@@ -469,12 +467,12 @@ protocol HealthWorkoutBuilding {
     func addSamples(_ samples: [HKSample]) async throws
     func addMetadata(_ metadata: [String: Any]) async throws
     func endCollection(at date: Date) async throws
-    /// The identifier of the workout Health saved and handed back, or `nil`
-    /// when it saved one and handed nothing back. That is not a failure:
+    /// Whether Health handed back the workout it saved. `false` is not a
+    /// failure:
     /// `HKWorkoutBuilder.h` says a nil workout with a nil error means
     /// "finishing the workout succeeded but the workout sample is not
     /// available because the device is locked".
-    func finishWorkout() async throws -> UUID?
+    func finishWorkout() async throws -> Bool
     /// Saves `locations` as the route of the workout ``finishWorkout()``
     /// handed back. A route needs the workout itself to belong to, so there is
     /// none after a finish that handed nothing back.
@@ -541,9 +539,9 @@ private final class HealthKitBuilder: HealthWorkoutBuilding {
         try await builder.endCollection(at: date)
     }
 
-    func finishWorkout() async throws -> UUID? {
+    func finishWorkout() async throws -> Bool {
         workout = try await builder.finishWorkout()
-        return workout?.uuid
+        return workout != nil
     }
 
     func finishRoute(_ locations: [CLLocation], metadata: [String: Any]) async throws {

@@ -139,14 +139,6 @@ nonisolated enum WeatherAlerts: Codable, Equatable, Sendable {
         guard case .active(let summaries) = self else { return [] }
         return summaries
     }
-
-    /// The worst thing standing, or `nil` when nothing is.
-    ///
-    /// What the badge would ask if it ever draws one, and what the watch asks
-    /// to decide whether an interruption is warranted.
-    var mostSevere: WeatherAlertSummary? {
-        summaries.max { $0.severity < $1.severity }
-    }
 }
 
 extension WeatherAlerts {

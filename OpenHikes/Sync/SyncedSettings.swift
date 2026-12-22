@@ -36,6 +36,14 @@ import os
 nonisolated enum SyncedSettingValue: Equatable, Sendable {
     case boolean(Bool)
     case text(String)
+
+    /// What either store is handed.
+    var stored: Any {
+        switch self {
+        case .boolean(let flag): flag
+        case .text(let text): text
+        }
+    }
 }
 
 /// One key that travels, and what shape its value is.
@@ -310,6 +318,10 @@ final class SyncedSettingsMirror {
             // `object(forKey:)` rather than the typed accessors, because those
             // cannot tell "false" from "never set" — and the difference decides
             // whether this device has an opinion to push.
+            //
+            // The values themselves are read typed, unlike iCloud's below: a
+            // launch argument is a string, and `bool(forKey:)` reads its
+            // "YES" where a cast to `Bool` would not.
             guard defaults.object(forKey: setting.key) != nil else { continue }
             switch setting.kind {
             case .boolean:
@@ -352,10 +364,7 @@ final class SyncedSettingsMirror {
         isApplying = true
         defer { isApplying = false }
         for (key, value) in values where current[key] != value {
-            switch value {
-            case .boolean(let flag): defaults.set(flag, forKey: key)
-            case .text(let text): defaults.set(text, forKey: key)
-            }
+            defaults.set(value.stored, forKey: key)
         }
     }
 
@@ -365,10 +374,7 @@ final class SyncedSettingsMirror {
     ) {
         let current = remoteValues()
         for (key, value) in values where current[key] != value {
-            switch value {
-            case .boolean(let flag): store.set(flag, forKey: key)
-            case .text(let text): store.set(text, forKey: key)
-            }
+            store.set(value.stored, forKey: key)
         }
     }
 }

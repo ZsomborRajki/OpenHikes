@@ -235,12 +235,7 @@ private struct WeatherDayRow: View {
     /// — a reader hearing "zero percent" on every dry day learns nothing
     /// seven times.
     private static func spoken(_ day: WeatherDaySummary) -> String {
-        let high = WeatherReadingFormat.temperature(day.highTemperature, width: .wide)
-        let low = WeatherReadingFormat.temperature(day.lowTemperature, width: .wide)
-        let reach = String(
-            localized: "High \(high), low \(low)",
-            comment: "A day's forecast range, spoken"
-        )
+        let reach = WeatherReadingFormat.spokenRange(of: day)
         guard let chance = WeatherReadingFormat.precipitationChance(day.precipitationChance) else {
             return reach
         }

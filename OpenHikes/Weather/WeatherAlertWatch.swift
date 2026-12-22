@@ -130,8 +130,8 @@ nonisolated struct WeatherAlertWatch: Equatable {
     /// **Only that pass's marks**, never the alerts by identifier. A refusal
     /// can arrive long after the pass marked them, and by then the same
     /// alert may be marked by a newer pass whose banner went up, the old mark
-    /// having gone with ``reset()`` or the bound, or with the whole watch,
-    /// which the manager keeps only for so many subjects. Taking that one
+    /// having gone with the bound, or with the whole watch, which the
+    /// manager keeps only for so many subjects. Taking that one
     /// back would say the warning twice.
     mutating func retract(markedBy pass: UUID) {
         announced.removeAll { $0.pass == pass }
@@ -139,24 +139,12 @@ nonisolated struct WeatherAlertWatch: Equatable {
 
     /// What ``observed(_:by:)`` would answer, without recording any of it.
     func unannounced(in alerts: WeatherAlerts) -> [WeatherAlertSummary] {
-        alerts.summaries
-            .filter { $0.severity >= WeatherAlertPolicy.interruptionThreshold }
-            .filter { alert in !announced.contains { $0.alertID == alert.id } }
-            .sorted { $0.severity > $1.severity }
+        WeatherAlertSummary.worstFirst(
+            alerts.summaries
+                .filter { $0.severity >= WeatherAlertPolicy.interruptionThreshold }
+                .filter { alert in !announced.contains { $0.alertID == alert.id } }
+        )
     }
-
-    /// Forgets everything, so the next reading announces whatever stands.
-    ///
-    /// What a hiker switching to a different trail does: an alert already
-    /// announced over one ridge is news again over another, because it is a
-    /// different place they are being warned about.
-    mutating func reset() {
-        announced.removeAll()
-    }
-
-    /// Whether anything has been announced yet, for a caller deciding whether
-    /// a standing banner is still this watch's.
-    var hasAnnounced: Bool { !announced.isEmpty }
 }
 
 /// What the hiker is doing, for deciding whether an alert is theirs to hear.

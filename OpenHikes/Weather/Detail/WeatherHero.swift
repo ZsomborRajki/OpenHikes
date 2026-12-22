@@ -50,12 +50,7 @@ struct WeatherHero: View {
                     .textCase(.uppercase)
                     .lineLimit(1)
             }
-            // `Text` rather than `placeName ?? "My Location"`, which types
-            // the whole expression as `String` and so takes the
-            // non-localized overload: the fallback would lose its
-            // `LocalizedStringKey` to offer a town's name a translation it
-            // was never going to be given.
-            (placeName.map { Text(verbatim: $0) } ?? Text("My Location"))
+            Self.title(for: placeName)
                 .font(.title)
                 .lineLimit(Self.titleLines)
                 .multilineTextAlignment(.center)
@@ -81,9 +76,19 @@ struct WeatherHero: View {
         .accessibilityIdentifier("weather-detail-conditions")
     }
 
+    /// What the sheet calls the place, here and in its bar.
+    ///
+    /// `Text` rather than `placeName ?? "My Location"`, which types the whole
+    /// expression as `String` and so takes the non-localized overload: the
+    /// fallback would lose its `LocalizedStringKey` to offer a town's name a
+    /// translation it was never going to be given.
+    static func title(for placeName: String?) -> Text {
+        placeName.map { Text(verbatim: $0) } ?? Text("My Location")
+    }
+
     private var spoken: String {
         let reading = "\(snapshot.spokenTemperature()), \(snapshot.conditionDescription)"
-        guard let range = today.map(Self.spokenRange) else { return reading }
+        guard let range = today.map(WeatherReadingFormat.spokenRange) else { return reading }
         return "\(reading), \(range)"
     }
 
@@ -95,12 +100,6 @@ struct WeatherHero: View {
             localized: "H:\(highest) L:\(lowest)",
             comment: "The day's high and low temperature under the current one, abbreviated as Apple Weather does"
         )
-    }
-
-    private static func spokenRange(of day: WeatherDaySummary) -> String {
-        let highest = WeatherReadingFormat.temperature(day.highTemperature, width: .wide)
-        let lowest = WeatherReadingFormat.temperature(day.lowTemperature, width: .wide)
-        return String(localized: "High \(highest), low \(lowest)", comment: "A day's forecast range, spoken")
     }
 }
 

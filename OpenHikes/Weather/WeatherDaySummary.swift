@@ -142,20 +142,6 @@ extension WeatherDaySummary {
             }
             .map { week[$0] }
     }
-
-    /// Whether this is the day in progress as of `date`, which the sheet
-    /// names *Today*.
-    ///
-    /// Asked only of a day ``upcoming(in:asOf:calendar:)`` kept, which is what
-    /// makes a start alone enough: every day kept is still to end, and the
-    /// only one of them already begun is the one `date` falls in. That is the
-    /// forecast's own today rather than the reader's — Tokyo's Saturday is
-    /// already under way on a Friday evening in Berlin, and is the row to
-    /// name — which a calendar-day test in the reader's zone gets wrong for
-    /// every forecast more than a few hours away.
-    nonisolated func isInProgress(asOf date: Date) -> Bool {
-        self.date <= date
-    }
 }
 
 /// Which forecast day an instant falls in, decided by the days' own starts.

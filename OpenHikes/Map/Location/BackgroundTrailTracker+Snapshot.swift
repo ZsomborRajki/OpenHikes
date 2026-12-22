@@ -147,20 +147,17 @@ extension BackgroundTrailTracker {
         /// Carried so a rebuild of the stored trail doesn't walk the route a
         /// second time to recompute what this pass already has.
         let elevation: SnapshotElevation
-        /// The published position, or `nil` when the fix did not land on the
-        /// trail.
+        /// The published position, whose distance is where matching continues
+        /// from next time, or `nil` when the fix did not land on the trail,
+        /// which leaves the existing reference as it is.
         let fix: SharedTrailSnapshot.LiveFix?
-        /// Where matching should continue from next time, or `nil` to keep the
-        /// existing reference.
-        let matchedDistance: Double?
         /// How far the fix fell from the line, whether or not that was close
         /// enough to count as a match.
         ///
         /// **Kept for the unmatched case, which is the whole reason it is
-        /// here.** ``matchedDistance`` and ``fix`` are both `nil` past the
-        /// follow threshold, which used to throw the measurement away — and
-        /// this is the feed that works while the phone is in a pocket, so it
-        /// is the one that knows how far off the trail a hiker has walked.
+        /// here.** ``fix`` is `nil` past the follow threshold, and this is the
+        /// feed that works while the phone is in a pocket, so it is the one
+        /// that knows how far off the trail a hiker has walked.
         /// `nil` only when there was no nearest point at all, which is a
         /// route with nothing to measure against rather than a hiker who has
         /// left it.
@@ -237,31 +234,32 @@ extension BackgroundTrailTracker {
             near: referenceDistance,
             heading: heading
         )
-        guard let match = nearest,
-              match.offRouteMeters <= RouteProfile.followMatchThresholdMeters else {
-            return BackgroundMatch(
-                input: input,
-                walkRevision: walkRevision,
-                elevation: elevation,
-                fix: nil,
-                matchedDistance: nil,
-                // The one thing this branch does know, and now says.
-                offRouteMeters: nearest?.offRouteMeters
-            )
+        let fix = nearest.flatMap { match in
+            match.offRouteMeters <= RouteProfile.followMatchThresholdMeters
+                ? liveFix(at: match, on: profile, timestamp: timestamp)
+                : nil
         }
         return BackgroundMatch(
             input: input,
             walkRevision: walkRevision,
             elevation: elevation,
-            fix: SharedTrailSnapshot.LiveFix(
-                coordinate: .init(latitude: match.coordinate.latitude, longitude: match.coordinate.longitude),
-                distanceAlongRouteMeters: match.distanceAlongRoute,
-                offRouteMeters: match.offRouteMeters,
-                timestamp: timestamp,
-                elevationMeters: profile.sample(atDistance: match.distanceAlongRoute)?.elevation
-            ),
-            matchedDistance: match.distanceAlongRoute,
-            offRouteMeters: match.offRouteMeters
+            fix: fix,
+            offRouteMeters: nearest?.offRouteMeters
+        )
+    }
+
+    /// What either feed publishes for a point matched on `profile`.
+    nonisolated static func liveFix(
+        at match: (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D),
+        on profile: RouteProfile,
+        timestamp: Date
+    ) -> SharedTrailSnapshot.LiveFix {
+        SharedTrailSnapshot.LiveFix(
+            coordinate: .init(latitude: match.coordinate.latitude, longitude: match.coordinate.longitude),
+            distanceAlongRouteMeters: match.distanceAlongRoute,
+            offRouteMeters: match.offRouteMeters,
+            timestamp: timestamp,
+            elevationMeters: profile.sample(atDistance: match.distanceAlongRoute)?.elevation
         )
     }
 
