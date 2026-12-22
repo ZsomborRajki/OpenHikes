@@ -16,16 +16,7 @@ extension OfflineCountries {
     /// scenario names a stand-in list (``SeededOfflineCountryServer``); even
     /// then it has no session, so nothing downloads.
     static func forThisLaunch() -> OfflineCountries {
-        guard !AppLaunchEnvironment.isRunningTests else {
-            let countries = OfflineCountries(
-                store: OfflineCountryStore(directory: FileManager.default.temporaryDirectory),
-                server: seededServer(),
-                downloader: nil,
-                archives: nil
-            )
-            seedDownloads(in: countries)
-            return countries
-        }
+        guard !AppLaunchEnvironment.isRunningTests else { return forSuiteLaunch() }
         return OfflineCountries(
             store: .applicationSupport(),
             server: OfflineCountryServer.openHikes,
@@ -37,27 +28,27 @@ extension OfflineCountries {
         )
     }
 
-    /// The stand-in list a UI scenario asked for, or `nil` for every launch
-    /// that did not — which is every launch a person could make.
-    private static func seededServer() -> (any OfflineCountryServing)? {
+    /// A suite's: the stand-in list a UI scenario asked for, with what that
+    /// scenario holds as downloaded, which is nothing for every one but
+    /// `downloaded`; and no server for a launch that named none.
+    private static func forSuiteLaunch() -> OfflineCountries {
         #if DEBUG
-        SeededOfflineCountryServer.Scenario(argument: AppLaunchEnvironment.offlineCountriesScenarioName)
+        let server = SeededOfflineCountryServer.Scenario(argument: AppLaunchEnvironment.offlineCountriesScenarioName)
             .map { SeededOfflineCountryServer(scenario: $0) }
         #else
-        nil
+        let server: (any OfflineCountryServing)? = nil
         #endif
-    }
-
-    /// Holds as downloaded what the UI scenario this launch named says it
-    /// holds, which is nothing for every one but `downloaded`.
-    private static func seedDownloads(in countries: OfflineCountries) {
+        let countries = OfflineCountries(
+            store: OfflineCountryStore(directory: FileManager.default.temporaryDirectory),
+            server: server,
+            downloader: nil,
+            archives: nil
+        )
         #if DEBUG
-        guard let scenario = SeededOfflineCountryServer.Scenario(
-            argument: AppLaunchEnvironment.offlineCountriesScenarioName
-        ), scenario == .downloaded,
-            let listed = try? SeededOfflineCountryServer(scenario: scenario).listed()
-        else { return }
-        countries.seed(installed: scenario.downloads(from: listed))
+        if let server, server.scenario == .downloaded, let listed = try? server.listed() {
+            countries.seed(installed: server.scenario.downloads(from: listed))
+        }
         #endif
+        return countries
     }
 }

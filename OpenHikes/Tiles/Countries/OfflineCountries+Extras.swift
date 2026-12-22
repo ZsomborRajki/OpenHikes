@@ -24,22 +24,6 @@
 
 import Foundation
 
-/// The parts of an area a switch decides: its zoom 15, which is *Extra
-/// Detail*'s, and its heights, which are *Elevation Data*'s.
-nonisolated struct OfflineCountryExtras: OptionSet, Hashable, Sendable {
-    let rawValue: Int
-
-    static let detail = Self(rawValue: 1 << 0)
-    static let elevation = Self(rawValue: 1 << 1)
-
-    /// The part a file of `role` belongs to: none, for a file every
-    /// download takes.
-    static func part(of role: OfflineCountryManifest.Role) -> Self {
-        if role.isDetail { return .detail }
-        return role.isElevation ? .elevation : []
-    }
-}
-
 /// What a downloaded area's row offers to add to it, or to delete from it.
 nonisolated struct OfflineCountryOffer: Equatable, Sendable {
     /// The parts it adds or deletes.
@@ -73,7 +57,7 @@ extension OfflineCountries {
               let listed = offeredBuild(of: record)
         else { return nil }
         let held = Set(record.files.map(\.fileName))
-        let asked = listed.files.filter { $0.role.isOptional && wants($0.role) && !held.contains($0.fileName) }
+        let asked = listed.files(with: wantedExtras).filter { $0.role.isOptional && !held.contains($0.fileName) }
         guard !asked.isEmpty else { return nil }
         // With what the build gained that every download takes, should it
         // not be down yet: see ``begin(_:bringing:)``.
@@ -88,7 +72,7 @@ extension OfflineCountries {
     /// since deleting needs no server.
     func removal(from id: String) -> OfflineCountryOffer? {
         guard let record = installed[id], isSettled(id) else { return nil }
-        let unasked = record.files.filter { !wants($0.role) }
+        let unasked = record.files.filter { !wantedExtras.includes($0.role) }
         guard !unasked.isEmpty else { return nil }
         return OfflineCountryOffer(extras: Self.extras(of: unasked), files: unasked)
     }

@@ -66,7 +66,7 @@ struct OfflineCountriesDetailTests {
 
             harness.countries.download(slovenia)
             #expect(Set(harness.downloader.requests.map(\.key.role)) == Set(slovenia.files.map(\.role)))
-            let everything = slovenia.byteCount(withDetail: true, withElevation: true)
+            let everything = slovenia.byteCount(with: [.detail, .elevation])
             #expect(harness.countries.downloads["SI"]?.byteCount == everything)
             try harness.land(allFiles)
             await settleDelegateHop(until: "the map has the area") { !harness.archives.isEmpty }

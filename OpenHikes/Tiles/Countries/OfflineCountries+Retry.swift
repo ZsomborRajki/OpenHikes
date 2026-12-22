@@ -62,7 +62,7 @@ extension OfflineCountries {
         let unopened = unopenable[country.id] ?? []
         let held = Set(record.files.map(\.fileName))
         return failed.files.filter { file in
-            held.contains(file.fileName) ? unopened.contains(file.role) : wants(file.role)
+            held.contains(file.fileName) ? unopened.contains(file.role) : wantedExtras.includes(file.role)
         }
     }
 

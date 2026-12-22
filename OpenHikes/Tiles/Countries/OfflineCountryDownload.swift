@@ -32,20 +32,27 @@ final class OfflineCountryDownload {
     private(set) var phase: Phase
     private(set) var writtenBytes: Int64 = 0
 
-    @ObservationIgnored private var written: [OfflineCountryManifest.Role: Int64] = [:]
-    /// The files that are whole in the staging directory, waiting to be
-    /// checked.
-    @ObservationIgnored private(set) var staged: Set<OfflineCountryManifest.Role> = []
-    /// What the session kept of a file that stopped part of the way.
-    @ObservationIgnored private(set) var resumeData: [OfflineCountryManifest.Role: Data] = [:]
-    /// The files a transfer is still out for, which trying again after
-    /// another file failed leaves to it rather than asking for twice.
-    @ObservationIgnored private(set) var inFlight: Set<OfflineCountryManifest.Role> = []
-    /// The session task this launch started for each file, whose events are
-    /// the file's. Another task's are a transfer it replaced, after a cancel
-    /// and a new download of the same build. A file with none, picked up
-    /// from an earlier launch, takes its transfer's events as they come.
-    @ObservationIgnored private var transfers: [OfflineCountryManifest.Role: Int] = [:]
+    /// What has come of each file, by its role.
+    @ObservationIgnored private var filesProgress: [OfflineCountryManifest.Role: Progress] = [:]
+
+    /// How far one file has come.
+    struct Progress {
+        var writtenBytes: Int64 = 0
+        /// Whether it is whole in the staging directory, waiting to be
+        /// checked.
+        var isStaged = false
+        /// What the session kept of it when it stopped part of the way.
+        var resumeData: Data?
+        /// Whether a transfer is still out for it, which trying again after
+        /// another file failed leaves to it rather than asking for twice.
+        var isInFlight = false
+        /// The session task this launch started for it, whose events are
+        /// the file's. Another task's are a transfer it replaced, after a
+        /// cancel and a new download of the same build. A file with none,
+        /// picked up from an earlier launch, takes its transfer's events as
+        /// they come.
+        var transfer: Int?
+    }
 
     init(country: OfflineCountryManifest.Country, files: [OfflineCountryManifest.File], phase: Phase) {
         self.country = country
@@ -68,7 +75,8 @@ final class OfflineCountryDownload {
     var owedBytes: Int64 {
         guard hasFailed else { return remainingBytes }
         return files.reduce(0) { owed, file in
-            inFlight.contains(file.role) ? owed + max(file.byteCount - (written[file.role] ?? 0), 0) : owed
+            let come = progress(of: file.role)
+            return come.isInFlight ? owed + max(file.byteCount - come.writtenBytes, 0) : owed
         }
     }
 
@@ -89,7 +97,12 @@ final class OfflineCountryDownload {
     }
 
     /// Whether every one of its files is down.
-    var isStaged: Bool { files.allSatisfy { staged.contains($0.role) } }
+    var isStaged: Bool { files.allSatisfy { progress(of: $0.role).isStaged } }
+
+    /// How far the file in `role` has come.
+    func progress(of role: OfflineCountryManifest.Role) -> Progress {
+        filesProgress[role] ?? Progress()
+    }
 
     func set(_ phase: Phase) {
         self.phase = phase
@@ -100,55 +113,52 @@ final class OfflineCountryDownload {
     func resume(from previous: OfflineCountryDownload) {
         guard previous.country == country else { return }
         let roles = Set(files.map(\.role))
-        resumeData = previous.resumeData.filter { roles.contains($0.key) }
-        staged = previous.staged.intersection(roles)
-        written = previous.written.filter { roles.contains($0.key) }
-        inFlight = previous.inFlight.intersection(roles)
-        transfers = previous.transfers.filter { roles.contains($0.key) }
+        filesProgress = previous.filesProgress.filter { roles.contains($0.key) }
         sumWritten()
     }
 
     /// A transfer is out for the file in `role`: the session task `task`,
     /// or one an earlier launch started, when `nil`.
     func began(_ role: OfflineCountryManifest.Role, transfer task: Int? = nil) {
-        inFlight.insert(role)
-        transfers[role] = task
+        change(role) { file in
+            file.isInFlight = true
+            file.transfer = task
+        }
     }
 
     /// Whether an event from the session task `task` is about this
     /// download's transfer of the file in `role`.
     func isCurrent(_ task: Int, for role: OfflineCountryManifest.Role) -> Bool {
-        transfers[role].map { $0 == task } ?? true
+        progress(of: role).transfer.map { $0 == task } ?? true
     }
 
     /// Whether this launch started a transfer for any of its files, which
     /// only this download knows the task of.
-    var hasStartedTransfers: Bool { !transfers.isEmpty }
+    var hasStartedTransfers: Bool { filesProgress.values.contains { $0.transfer != nil } }
 
     /// `bytes` of the file in `role` have come down so far.
     func wrote(_ bytes: Int64, of role: OfflineCountryManifest.Role) {
-        written[role] = bytes
-        sumWritten()
+        change(role) { $0.writtenBytes = bytes }
         if phase == .waitingForWiFi { phase = .downloading }
     }
 
     /// `file` is whole in the staging directory.
     func landed(_ file: OfflineCountryManifest.File) {
-        inFlight.remove(file.role)
-        staged.insert(file.role)
-        written[file.role] = file.byteCount
-        sumWritten()
+        change(file.role) { landed in
+            landed.isInFlight = false
+            landed.isStaged = true
+            landed.writtenBytes = file.byteCount
+        }
     }
 
     /// The file in `role` stopped, with what to resume it from where the
     /// session kept any. Where it kept none, nothing of the file is left,
     /// and the next try brings all of it again.
     func stopped(_ role: OfflineCountryManifest.Role, resumeData data: Data?) {
-        inFlight.remove(role)
-        resumeData[role] = data
-        if data == nil {
-            written[role] = 0
-            sumWritten()
+        change(role) { file in
+            file.isInFlight = false
+            file.resumeData = data
+            if data == nil { file.writtenBytes = 0 }
         }
         phase = .failed(.connection)
     }
@@ -162,15 +172,17 @@ final class OfflineCountryDownload {
 
     /// Nothing of the file in `role` is left where it was staged, so the
     /// next try asks for all of it, rather than checking a path with no
-    /// file at it.
+    /// file at it. Its transfer stays the one its events are taken from.
     func forget(_ role: OfflineCountryManifest.Role) {
-        staged.remove(role)
-        written[role] = 0
-        resumeData[role] = nil
+        change(role) { $0 = Progress(transfer: $0.transfer) }
+    }
+
+    private func change(_ role: OfflineCountryManifest.Role, by change: (inout Progress) -> Void) {
+        change(&filesProgress[role, default: Progress()])
         sumWritten()
     }
 
     private func sumWritten() {
-        writtenBytes = written.values.reduce(0, +)
+        writtenBytes = filesProgress.values.reduce(0) { $0 + $1.writtenBytes }
     }
 }

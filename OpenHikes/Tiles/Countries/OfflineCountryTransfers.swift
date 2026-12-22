@@ -39,42 +39,40 @@ nonisolated struct OfflineCountryTransfers: Sendable {
         case stopped
     }
 
-    /// The task this launch last started for each file.
-    private var owners: [OfflineCountryDownloadKey: Int] = [:]
+    /// What this launch knows of one file's transfer.
+    private struct FileTransfer {
+        /// The task this launch last started for it.
+        var owner: Int?
+        var lastProgress: ContinuousClock.Instant?
+        /// Whether its transfer landed and has yet to end.
+        var hasLanded = false
+    }
+
+    private var files: [OfflineCountryDownloadKey: FileTransfer] = [:]
     /// The areas a cancel ended in this launch.
     private var cancelled: Set<String> = []
     /// The files a cancel ended on their own, their areas' others left
     /// running.
     private var cancelledFiles: Set<OfflineCountryDownloadKey> = []
-    private var lastProgress: [OfflineCountryDownloadKey: ContinuousClock.Instant] = [:]
-    /// The files whose transfer landed and has yet to end.
-    private var landed: Set<OfflineCountryDownloadKey> = []
 
     /// Whether `transfer`'s callbacks are its file's.
     func takes(_ transfer: OfflineCountryTransfer) -> Bool {
-        if let owner = owners[transfer.key] { return owner == transfer.task }
+        if let owner = files[transfer.key]?.owner { return owner == transfer.task }
         return !cancelled.contains(transfer.key.country) && !cancelledFiles.contains(transfer.key)
     }
 
     /// `transfer` is starting, and whichever task its file had before is no
     /// longer taken.
     mutating func start(_ transfer: OfflineCountryTransfer) {
-        let key = transfer.key
-        owners[key] = transfer.task
-        lastProgress[key] = nil
-        landed.remove(key)
-        cancelledFiles.remove(key)
+        files[transfer.key] = FileTransfer(owner: transfer.task)
+        cancelledFiles.remove(transfer.key)
     }
 
     /// The area `country` was cancelled: no task of it is taken, an earlier
     /// launch's included, until one is started for a file of it again.
     mutating func cancel(country: String) {
         cancelled.insert(country)
-        for key in owners.keys where key.country == country {
-            owners[key] = nil
-            lastProgress[key] = nil
-            landed.remove(key)
-        }
+        files = files.filter { $0.key.country != country }
     }
 
     /// The one file `key` names was cancelled, and its area's others were
@@ -82,9 +80,7 @@ nonisolated struct OfflineCountryTransfers: Sendable {
     /// until one is started for it again.
     mutating func cancel(_ key: OfflineCountryDownloadKey) {
         cancelledFiles.insert(key)
-        owners[key] = nil
-        lastProgress[key] = nil
-        landed.remove(key)
+        files[key] = nil
     }
 
     /// Whether progress `transfer` reports `now` is passed on: it is its
@@ -95,8 +91,8 @@ nonisolated struct OfflineCountryTransfers: Sendable {
         every interval: Duration
     ) -> Bool {
         guard takes(transfer) else { return false }
-        if let last = lastProgress[transfer.key], now - last < interval { return false }
-        lastProgress[transfer.key] = now
+        if let last = files[transfer.key]?.lastProgress, now - last < interval { return false }
+        files[transfer.key, default: FileTransfer()].lastProgress = now
         return true
     }
 
@@ -105,7 +101,7 @@ nonisolated struct OfflineCountryTransfers: Sendable {
     mutating func land(_ transfer: OfflineCountryTransfer, by move: () throws -> Void) rethrows -> Bool {
         guard takes(transfer) else { return false }
         try move()
-        landed.insert(transfer.key)
+        files[transfer.key, default: FileTransfer()].hasLanded = true
         return true
     }
 
@@ -113,8 +109,8 @@ nonisolated struct OfflineCountryTransfers: Sendable {
     /// replaced is still refused after it.
     mutating func end(_ transfer: OfflineCountryTransfer) -> Ending {
         guard takes(transfer) else { return .refused }
-        let key = transfer.key
-        lastProgress[key] = nil
-        return landed.remove(key) != nil ? .landed : .stopped
+        let ended = files[transfer.key]
+        files[transfer.key] = FileTransfer(owner: ended?.owner)
+        return ended?.hasLanded == true ? .landed : .stopped
     }
 }

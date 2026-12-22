@@ -46,7 +46,7 @@ nonisolated struct OfflineCountryStore: Sendable {
 
         /// The files on the device.
         var files: [OfflineCountryManifest.File] {
-            country.files(withDetail: hasDetail, withElevation: hasElevation)
+            country.files(with: OfflineCountryExtras(detail: hasDetail, elevation: hasElevation))
         }
         var byteCount: Int64 { files.reduce(0) { $0 + $1.byteCount } }
     }

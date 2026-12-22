@@ -170,18 +170,18 @@ struct OfflineCountryManifestTests {
             places: Data(count: 6)
         )
         let base: [OfflineCountryManifest.Role] = [.basemap, .extras, .trails, .elevation, .routing, .places]
-        #expect(country.files(withDetail: false, withElevation: true).map(\.role) == base)
+        #expect(country.files(with: .elevation).map(\.role) == base)
         let noHeights: [OfflineCountryManifest.Role] = [
             .basemap, .extras, .detail, .detailExtras, .trails, .routing, .places,
         ]
-        #expect(country.files(withDetail: true, withElevation: false).map(\.role) == noHeights)
-        #expect(country.byteCount(withDetail: false, withElevation: false) == 25)
+        #expect(country.files(with: .detail).map(\.role) == noHeights)
+        #expect(country.byteCount(with: []) == 25)
         let everything: [OfflineCountryManifest.Role] = [
             .basemap, .extras, .detail, .detailExtras, .trails, .elevation, .routing, .places,
         ]
-        #expect(country.files(withDetail: true, withElevation: true).map(\.role) == everything)
-        #expect(country.byteCount(withDetail: false, withElevation: true) == 29)
-        #expect(country.byteCount(withDetail: true, withElevation: true) == 51)
+        #expect(country.files(with: [.detail, .elevation]).map(\.role) == everything)
+        #expect(country.byteCount(with: .elevation) == 29)
+        #expect(country.byteCount(with: [.detail, .elevation]) == 51)
     }
 
     @Test("a country listing a file under an unsafe name is left off whole")
@@ -238,7 +238,7 @@ struct OfflineCountryManifestTests {
         )
         let manifest = try JSONDecoder().decode(OfflineCountryManifest.self, from: json)
         let country = try #require(manifest.readableCountries.first)
-        #expect(country.byteCount(withDetail: true, withElevation: true) == 460_284_649)
+        #expect(country.byteCount(with: [.detail, .elevation]) == 460_284_649)
         #expect(country.files.first?.fileName == "SI-20261117.pmtiles")
     }
 
