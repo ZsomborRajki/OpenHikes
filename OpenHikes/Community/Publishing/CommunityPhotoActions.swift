@@ -231,18 +231,7 @@ private extension CommunityPhotoActions {
         Task {
             let outcome: CommunityTakedownOutcome
             do {
-                outcome = try await review.takeDown(
-                    CommunityPhotoContribution(
-                        id: contribution.contributionID,
-                        photoSubmissionID: contribution.photoSubmissionID,
-                        authorName: contribution.credit ?? "",
-                        authorID: contribution.authorID,
-                        publishedAt: .now,
-                        photoPins: [],
-                        photoFileURLs: []
-                    ),
-                    through: transport
-                )
+                outcome = try await review.takeDown(contribution, through: transport)
             } catch {
                 isTakingDown = false
                 takeDownFailure = CommunityFailure(error)

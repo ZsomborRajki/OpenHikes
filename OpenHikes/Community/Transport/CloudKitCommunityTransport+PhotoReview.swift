@@ -226,7 +226,7 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome {
+    func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
         // One database for both deletes, taken here so the closure below
         // captures a value rather than this struct.
         let publicDatabase = database
@@ -235,63 +235,18 @@ nonisolated extension CloudKitCommunityTransport {
         })
     }
 
-    /// The two deletes behind ``takeDownPhotos(_:)``, with the delete itself
-    /// passed in.
-    ///
-    /// Split out so a suite can make either delete fail, or find its record
-    /// already gone, without a database to do it against — and a suite must
-    /// never reach the real one. The call order is part of the contract: the
-    /// contribution's id, then its submission's.
-    ///
-    /// Safe to repeat, which is the point of the shape. What a retry meets
-    /// after a failure past the first delete is a published record that no
-    /// longer exists, and that is where the first delete was headed rather
-    /// than a reason to stop before the submission.
+    /// ``takeDownPhotos(_:)`` with the delete passed in, which is what a suite
+    /// calls.
     static func takeDownPhotos(
-        _ contribution: CommunityPhotoContribution,
+        _ contribution: CommunityPhotoAttribution,
         deleting delete: (CKRecord.ID) async throws -> Void
     ) async throws -> CommunityTakedownOutcome {
-        // The published record first. A failure between the two leaves a
-        // submission nobody can reach — unlisted, unenumerable, effectively
-        // gone — where the other order would leave photographs on a hike
-        // pointing at nothing.
-        do {
-            try await delete(CKRecord.ID(recordName: contribution.id))
-        } catch let error where Self.isAlreadyGone(error) {
-            Self.logger.info(
-                """
-                Contributed photos \(contribution.id, privacy: .public) were already \
-                unlisted; deleting their submission
-                """
-            )
-        } catch {
-            // Nothing has been removed, so this is the whole operation failing.
-            throw Self.thrown(from: error, while: "taking contributed photos down")
-        }
-        do {
-            try await delete(CKRecord.ID(recordName: contribution.photoSubmissionID))
-        } catch let error where Self.isAlreadyGone(error) {
-            Self.logger.info(
-                """
-                Contributed photo submission \(contribution.photoSubmissionID, privacy: .public) \
-                was already deleted
-                """
-            )
-        } catch {
-            Self.logger.error(
-                """
-                Unlisted contributed photos but could not delete the submission \
-                \(contribution.photoSubmissionID, privacy: .public): \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
-            // Reported rather than thrown: the photographs are off the hike
-            // for everybody, and a throw would say they are not.
-            return .unlisted(
-                cleanupFailure: Self.failure(from: error, while: "deleting a contributed photo submission")
-            )
-        }
-        return .complete
+        try await takeDown(
+            published: contribution.contributionID,
+            submission: contribution.photoSubmissionID,
+            describing: "contributed photos",
+            deleting: delete
+        )
     }
 
     /// Whether `error` says the record it was deleting was not there.
@@ -300,9 +255,6 @@ nonisolated extension CloudKitCommunityTransport {
     /// record raises has not been observed here: the direct `unknownItem`,
     /// and a `partialFailure` in which every item is one. A partial failure
     /// with any other reason in it is a real failure and is not this.
-    ///
-    /// Shared with ``takeDown(_:deleting:)``, a hike's takedown, which
-    /// tolerates the same two spellings for the same reason.
     static func isAlreadyGone(_ error: any Error) -> Bool {
         guard let cloudKitError = error as? CKError else { return false }
         if cloudKitError.code == .unknownItem { return true }

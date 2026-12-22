@@ -374,11 +374,11 @@ final class CommunityReviewQueue {
     /// published record already being gone, and recording an id twice changes
     /// nothing.
     func takeDown(
-        _ contribution: CommunityPhotoContribution,
+        _ contribution: CommunityPhotoAttribution,
         through transport: any CommunityTransporting
     ) async throws -> CommunityTakedownOutcome {
         let outcome = try await transport.takeDownPhotos(contribution)
-        tookDown(contribution: contribution.id)
+        tookDown(contribution: contribution.contributionID)
         return outcome
     }
 

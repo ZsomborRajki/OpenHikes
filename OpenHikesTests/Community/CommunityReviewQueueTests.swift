@@ -21,14 +21,11 @@ import Testing
 @Suite("Community review queue")
 struct CommunityReviewQueueTests {
     /// A published set of photographs a reviewer may take down.
-    private static let photos = CommunityPhotoContribution(
-        id: "contribution-1",
+    private static let photos = CommunityPhotoAttribution(
+        contributionID: "contribution-1",
         photoSubmissionID: "submission-1",
-        authorName: "Aino",
-        authorID: "author-1",
-        publishedAt: Date(timeIntervalSince1970: 0),
-        photoPins: [],
-        photoFileURLs: []
+        credit: "Aino",
+        authorID: "author-1"
     )
 
     /// Waits on the effect rather than a duration, the way the browser suites
@@ -322,7 +319,7 @@ struct CommunityReviewQueueTests {
         let outcome = try await queue.takeDown(Self.photos, through: transport)
 
         #expect(outcome == .unlisted(cleanupFailure: .unreachable))
-        #expect(queue.takenDownContributions == [Self.photos.id])
+        #expect(queue.takenDownContributions == [Self.photos.contributionID])
     }
 
     /// Nothing was removed, so nothing may be hidden: a recorded id here would
@@ -353,8 +350,8 @@ struct CommunityReviewQueueTests {
         let retried = try await queue.takeDown(Self.photos, through: transport)
 
         #expect(retried == .complete)
-        #expect(queue.takenDownContributions == [Self.photos.id])
-        #expect(transport.recording.takenDownPhotos == [Self.photos.id, Self.photos.id])
+        #expect(queue.takenDownContributions == [Self.photos.contributionID])
+        #expect(transport.recording.takenDownPhotos == [Self.photos, Self.photos])
     }
 
     /// The guard that keeps two requests from overlapping has to survive a
