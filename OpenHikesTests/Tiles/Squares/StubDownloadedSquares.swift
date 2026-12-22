@@ -31,6 +31,13 @@ nonisolated final class StubDownloadedSquares: DownloadedSquares {
         state = Mutex(State(squares: squares, arrivals: squares.mapValues { _ in .distantPast }))
     }
 
+    /// The heights' squares, by where they are.
+    convenience init(_ squares: [ElevationSquare: Data]) {
+        self.init(Dictionary(uniqueKeysWithValues: squares.map { square, bytes in
+            (ElevationSquareGrid.recordName(for: square), bytes)
+        }))
+    }
+
     /// How many squares were read out of the downloads.
     var reads: Int { state.withLock { $0.reads } }
 
@@ -41,6 +48,10 @@ nonisolated final class StubDownloadedSquares: DownloadedSquares {
             state.squares[name] = bytes
             state.arrivals[name] = bytes.map { _ in .distantPast }
         }
+    }
+
+    func hold(_ bytes: Data?, as square: ElevationSquare) {
+        hold(bytes, as: ElevationSquareGrid.recordName(for: square))
     }
 
     func squares(named names: [String], of set: SquareArchive) -> [String: Data] {

@@ -5,7 +5,7 @@
 //  Heights for the points of a line that has none, read from the elevation
 //  squares on the OpenHikes tile server: which squares the points need, the
 //  ones this device already holds — those a downloaded area brought
-//  (``DownloadedElevationSquares``), then those kept from earlier answers —
+//  (``DownloadedSquares``), then those kept from earlier answers —
 //  one request for the rest, and the height at each point read off the four
 //  posts around it. See
 //  ``ElevationSquareGrid`` for the squares, and ``CuratedElevationSourcing``
@@ -41,9 +41,9 @@
 //  A downloaded area's squares are the server's own, kept for as long as the
 //  download, so they answer ahead of a kept copy and of the server: a line on
 //  ground the hiker downloaded asks nothing of the network, and is given its
-//  heights with no signal. A line that reaches past the download asks for the
-//  rest, and with no signal has no answer, as any line whose squares would
-//  not come.
+//  heights with no signal. Sea is a square of the download too, every post at
+//  0 m. A line that reaches past the download asks for the rest, and with no
+//  signal has no answer, as any line whose squares would not come.
 //
 //  ## What arrived is kept
 //
@@ -114,29 +114,34 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
         downloads: OfflineCountryArchives.shared
     )
 
-    private let database: any TrailCellFetching
-    /// The squares the downloaded areas brought, read first. `nil` for a
-    /// launch with none to read, every suite's unless it passes some.
-    private let downloads: (any DownloadedElevationSquares)?
-    /// `nil` for a launch with nowhere to keep squares, which costs a fetch
-    /// per answer and breaks nothing.
-    private let store: TrailCellStore?
+    /// The squares, `nil` for sea, asked for in one request. A launch with
+    /// nowhere to keep them fetches them for every answer, and breaks
+    /// nothing.
+    private let reader: SquareReader<ElevationSquareFile?>
 
     /// - Parameter downloads: The squares downloaded areas hold, which the
-    ///   live library reads out of ``OfflineCountryArchives/shared``.
+    ///   live library reads out of ``OfflineCountryArchives/shared``: an
+    ///   area's own and those a few kilometres round it. `nil` for a launch
+    ///   with none to read, every suite's unless it passes some.
     /// - Parameter directory: Where fetched squares are kept between
     ///   launches. A suite passes one of its own, and must: the default is
     ///   the app's `Caches`. See *Deliberate test seams* in the repository
     ///   instructions.
     init(
         database: any TrailCellFetching,
-        downloads: (any DownloadedElevationSquares)? = nil,
+        downloads: (any DownloadedSquares)? = nil,
         directory: URL? = Self.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
-        self.database = database
-        self.downloads = downloads
-        store = directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) }
+        reader = SquareReader(
+            set: .elevation,
+            database: database,
+            downloads: downloads,
+            store: directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
+            empty: (file: nil, bytes: Data()),
+            logger: Self.logger,
+            decode: Self.file(named:decoding:)
+        )
     }
 
     @concurrent
@@ -177,99 +182,41 @@ nonisolated extension ElevationSquareLibrary {
     /// `nil` for sea. Throws when any of them cannot be had. What a line's
     /// heights are read from, and a map tile's relief (``ReliefSquares``).
     func files(of squares: [ElevationSquare]) async throws -> [ElevationSquare: ElevationSquareFile?] {
-        var read = held(squares)
-        let missing = squares.filter { read[$0] == nil }
-        guard !missing.isEmpty else { return read }
-
-        let names = missing.map(ElevationSquareGrid.recordName(for:))
-        let fetch: TrailCellFetch
-        do {
-            fetch = try await database.fetch(cellsNamed: names)
-        } catch {
-            try Task.checkCancellation()
-            Self.logger.error(
-                "The elevation squares could not be reached: \(error.localizedDescription, privacy: .public)"
-            )
-            throw CuratedElevationFailure.unreachable
+        let names = squares.map(ElevationSquareGrid.recordName(for:))
+        let reading = try await reader.read(names)
+        switch reading.shortfall {
+        case nil: return Self.files(of: squares, named: names, in: reading)
+        case .uncovered: throw CuratedElevationFailure.uncovered
+        case .unreachable, .unreadable: throw CuratedElevationFailure.unreachable
         }
-        switch fetch.manifest {
-        case .complete: break
-        case .absent: throw CuratedElevationFailure.uncovered
-        case .unread: throw CuratedElevationFailure.unreachable
-        }
-
-        var fresh: [(name: String, bytes: Data)] = []
-        var unread = 0
-        for (square, name) in zip(missing, names) {
-            switch fetch.cells[name] ?? .failed {
-            case .found(let bytes):
-                // Read before it is kept, so bytes that are not a square are
-                // never what the next answer finds on disk.
-                guard let file = Self.file(decoding: bytes, as: square) else {
-                    Self.logger.error("Elevation square \(name, privacy: .public) is not one this build reads.")
-                    unread += 1
-                    continue
-                }
-                read[square] = .some(file)
-                fresh.append((name, bytes))
-
-            case .absent:
-                // No tile, in an archive that is the whole world: sea.
-                read[square] = .some(nil)
-                fresh.append((name, Data()))
-
-            case .failed:
-                unread += 1
-            }
-        }
-        // Kept whether or not the rest arrived — see this file's header.
-        store?.save(fresh)
-        guard unread == 0 else {
-            Self.logger.notice(
-                """
-                \(unread, privacy: .public) of \(names.count, privacy: .public) elevation squares \
-                could not be read; the rest are kept.
-                """
-            )
-            throw CuratedElevationFailure.unreachable
-        }
-        return read
     }
 
     /// The squares of `squares` this device holds: those a download brought,
     /// then those kept from earlier answers. A square missing from the
     /// answer is one to fetch. Reads the disk and asks nobody.
     func held(_ squares: [ElevationSquare]) -> [ElevationSquare: ElevationSquareFile?] {
-        var read: [ElevationSquare: ElevationSquareFile?] = [:]
-        for (square, bytes) in downloads?.elevationSquares(squares) ?? [:] {
-            // One that does not read is fetched instead, as a kept one is.
-            guard let file = Self.file(decoding: bytes, as: square) else {
-                Self.logger.error("A downloaded elevation square is not one this build reads.")
-                continue
-            }
-            read[square] = .some(file)
-        }
-        for square in squares where read[square] == nil {
-            if let kept = kept(square) { read[square] = .some(kept) }
-        }
-        return read
+        let names = squares.map(ElevationSquareGrid.recordName(for:))
+        return Self.files(of: squares, named: names, in: reader.held(names))
     }
 
-    /// The square as this device keeps it: `.some(nil)` for sea, `nil` for
-    /// one not kept, expired, or no longer readable, which is one to fetch.
-    private func kept(_ square: ElevationSquare) -> ElevationSquareFile?? {
-        guard let bytes = store?.bytes(ofCellNamed: ElevationSquareGrid.recordName(for: square)) else { return nil }
-        guard !bytes.isEmpty else { return .some(nil) }
-        return Self.file(decoding: bytes, as: square).map { .some($0) }
+    private static func files(
+        of squares: [ElevationSquare],
+        named names: [String],
+        in reading: SquareReader<ElevationSquareFile?>.Reading
+    ) -> [ElevationSquare: ElevationSquareFile?] {
+        zip(squares, names).reduce(into: [:]) { read, square in
+            if let file = reading.files[square.1] { read[square.0] = .some(file) }
+        }
     }
 
-    /// `bytes` as a square of `square`'s size, or `nil`: a file of another
+    /// `bytes` as the square named `name`, of its size: a file of another
     /// size would put its heights on the wrong posts.
-    static func file(decoding bytes: Data, as square: ElevationSquare) -> ElevationSquareFile? {
-        guard let file = try? ElevationSquareFile(decoding: bytes),
+    private static func file(named name: String, decoding bytes: Data) throws -> ElevationSquareFile? {
+        let file = try ElevationSquareFile(decoding: bytes)
+        guard let square = ElevationSquareGrid.square(named: name),
               file.rows == ElevationSquareGrid.rowsPerSquare,
               file.columns == ElevationSquareGrid.columnsPerSquare(row: square.row)
-        else { return nil }
+        else { throw PackedFileError.corrupt }
         return file
     }
 }

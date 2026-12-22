@@ -96,7 +96,7 @@ struct OfflineCountryTerrainMapTests {
 
     @Test("a country downloaded with its heights draws the terrain map shaded, with no request at all")
     func downloadedHeightsShadeTheCountry() async throws {
-        let downloaded = StubDownloadedElevationSquares(
+        let downloaded = StubDownloadedSquares(
             Self.ground.compactMapValues { $0?.encoded() }
         )
         let database = StubTrailCellDatabase()
@@ -193,7 +193,7 @@ struct OfflineCountryTerrainMapTests {
             #expect(await stub.cache.loadStoredTileResult(forKey: Self.key) == nil)
         }
 
-        let held = StubDownloadedElevationSquares(Self.ground.compactMapValues { $0?.encoded() })
+        let held = StubDownloadedSquares(Self.ground.compactMapValues { $0?.encoded() })
         let downloaded = ElevationSquareLibrary(database: StubTrailCellDatabase(), downloads: held, directory: nil)
         try await withSlovenia(relief: ReliefSquares(library: downloaded)) { stub in
             // And this one whole, at once.
@@ -243,7 +243,7 @@ struct OfflineCountryTerrainMapTests {
         let database = StubTrailCellDatabase()
         let library = ElevationSquareLibrary(
             database: database,
-            downloads: StubDownloadedElevationSquares(brought),
+            downloads: StubDownloadedSquares(brought),
             directory: nil
         )
 
