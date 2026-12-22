@@ -121,7 +121,6 @@ private struct WeatherDetailSheetModifier: ViewModifier {
 
 struct WeatherDetailView: View {
     private static let titleFade = 0.2
-    private static let bottomPadding: CGFloat = 24
 
     let weather: WeatherManager
 
@@ -142,15 +141,13 @@ struct WeatherDetailView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                column
-                    .frame(maxWidth: WeatherCardMetrics.readableWidth)
-                    .padding(.horizontal, WeatherCardMetrics.margin)
-                    .padding(.bottom, Self.bottomPadding)
-                    .frame(maxWidth: .infinity)
-            }
-            .background { WeatherSkyBackdrop(sky: sky) }
-            .environment(\.weatherSky, sky)
+            WeatherDetailPage(
+                weather: weather,
+                placeName: placeName,
+                eyebrow: eyebrow,
+                clock: forecastClock(locale: locale),
+                marks: marks
+            )
             .onScrollGeometryChange(for: Bool.self) { [titleFold] geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top > titleFold
             } action: { _, isPast in
@@ -193,31 +190,6 @@ struct WeatherDetailView: View {
         .weatherPlaceLookup(weather)
     }
 
-    /// The sheet's one column: the reading, or why there is none, and
-    /// Apple Weather's credits under either.
-    ///
-    /// A plain stack, not a lazy one. It is a few dozen views, and a panel
-    /// below the fold of a lazy container is absent from the element tree
-    /// rather than merely off screen: while this sheet was a `List`, a
-    /// section put in above the wind took the wind out of the reach of the
-    /// test that asks for it.
-    private var column: some View {
-        VStack(spacing: WeatherCardMetrics.spacing) {
-            if let snapshot = weather.current {
-                WeatherReading(
-                    snapshot: snapshot,
-                    placeName: placeName,
-                    eyebrow: eyebrow,
-                    clock: forecastClock(locale: locale),
-                    marks: marks
-                )
-            } else if case .unavailable = weather.state {
-                WeatherUnavailableNotice(placeName: placeName)
-            }
-            WeatherDataSource(marks: marks)
-        }
-    }
-
     /// Which place the reading is for, or `nil` when it is simply here.
     ///
     /// The badge can be pointed at a searched city or a selected trail, so
@@ -254,11 +226,89 @@ struct WeatherDetailView: View {
     private var barTitle: Text {
         placeName.map { Text(verbatim: $0) } ?? Text("My Location")
     }
+}
 
-    /// The sky the sheet is drawn on: the reading's, or none in particular
-    /// while there is no reading.
-    private var sky: WeatherSky {
-        weather.current.map { WeatherSky($0) } ?? .unknown
+/// The sheet under its bar: the sky, and the panels on it.
+///
+/// **One moment and one day for both.** The sky asks whether the sun is up
+/// and the *Daylight* card draws where it is, so each is handed the same
+/// `now` and the same ``WeatherToday``, worked out here once. Read apart,
+/// they gave a night sky over a card with the sun up (#2167).
+///
+/// A view of its own, so that a title moving into the bar does not draw the
+/// sky at a later moment than the panels.
+private struct WeatherDetailPage: View {
+    private static let bottomPadding: CGFloat = 24
+
+    let weather: WeatherManager
+    let placeName: String?
+    let eyebrow: String?
+    let clock: WeatherForecastClock
+    let marks: WeatherAttributionMarks?
+
+    var body: some View {
+        let now = Date.now
+        let calendar = WeatherForecastDay.calendar(in: clock.zone)
+        let snapshot = weather.current
+        let days = snapshot.map { upcomingDays(of: $0, asOf: now, calendar: calendar) } ?? []
+        let today = snapshot.flatMap { reading in
+            WeatherToday(week: days, asOf: now, readingTakenAt: reading.capturedAt, calendar: calendar)
+        }
+        // The reading's sky, or none in particular while there is no reading.
+        let sky = snapshot.map { WeatherSky($0, today: today, asOf: now) } ?? .unknown
+        ScrollView {
+            // A plain stack, not a lazy one. It is a few dozen views, and a
+            // panel below the fold of a lazy container is absent from the
+            // element tree rather than merely off screen: while this sheet
+            // was a `List`, a section put in above the wind took the wind
+            // out of the reach of the test that asks for it.
+            VStack(spacing: WeatherCardMetrics.spacing) {
+                // The reading, or why there is none, and Apple Weather's
+                // credits under either.
+                if let snapshot {
+                    WeatherReading(
+                        snapshot: snapshot,
+                        placeName: placeName,
+                        eyebrow: eyebrow,
+                        now: now,
+                        days: days,
+                        today: today,
+                        clock: clock,
+                        marks: marks
+                    )
+                } else if case .unavailable = weather.state {
+                    WeatherUnavailableNotice(placeName: placeName)
+                }
+                WeatherDataSource(marks: marks)
+            }
+            .frame(maxWidth: WeatherCardMetrics.readableWidth)
+            .padding(.horizontal, WeatherCardMetrics.margin)
+            .padding(.bottom, Self.bottomPadding)
+            .frame(maxWidth: .infinity)
+        }
+        .background { WeatherSkyBackdrop(sky: sky) }
+        .environment(\.weatherSky, sky)
+    }
+
+    /// The days still to come, today among them.
+    ///
+    /// Trimmed again here, and not because the mapping forgot to. That one
+    /// trims the *response*; ``WeatherManager`` then expires nothing, so the
+    /// reading restored from last night's blob — or the one the cache
+    /// carried across midnight with the app in a rucksack — still begins on
+    /// a day that has gone. Drawn as-is it opens on yesterday's weekday,
+    /// with no row saying *Today* under it.
+    ///
+    /// Counted in the forecast's own zone where the geocoder has said what
+    /// it is, because each day starts at midnight *there* — see
+    /// ``WeatherPlaceNaming``. Which row is today needs the zone only for
+    /// the last day's end, and is right even before that answer lands.
+    private func upcomingDays(
+        of snapshot: WeatherSnapshot,
+        asOf now: Date,
+        calendar: Calendar
+    ) -> [WeatherDaySummary] {
+        WeatherDaySummary.upcoming(in: snapshot.days, asOf: now, calendar: calendar)
     }
 }
 
@@ -277,14 +327,16 @@ private struct WeatherReading: View {
     let snapshot: WeatherSnapshot
     let placeName: String?
     let eyebrow: String?
+    /// The moment the sheet is drawn at, the sky's as well as the panels'.
+    let now: Date
+    /// The days still to come, today among them.
+    let days: [WeatherDaySummary]
+    /// The day in progress, whose light the sky is drawn by too.
+    let today: WeatherToday?
     let clock: WeatherForecastClock
     let marks: WeatherAttributionMarks?
 
     var body: some View {
-        let now = Date.now
-        let calendar = WeatherForecastDay.calendar(in: clock.zone)
-        let days = upcomingDays(asOf: now, calendar: calendar)
-        let today = WeatherToday(week: days, asOf: now, readingTakenAt: snapshot.capturedAt, calendar: calendar)
         let hours = WeatherHourSummary.upcoming(in: snapshot.hourly, asOf: now)
         // First of all, above the head, where a hiker — and App Review —
         // sees it the moment the sheet opens, at either height and at any
@@ -323,23 +375,6 @@ private struct WeatherReading: View {
         }
         WeatherContextTiles(conditions: snapshot.conditions)
         WeatherStandingCard(snapshot: snapshot, now: now)
-    }
-
-    /// The days still to come, today among them.
-    ///
-    /// Trimmed again here, and not because the mapping forgot to. That one
-    /// trims the *response*; ``WeatherManager`` then expires nothing, so the
-    /// reading restored from last night's blob — or the one the cache
-    /// carried across midnight with the app in a rucksack — still begins on
-    /// a day that has gone. Drawn as-is it opens on yesterday's weekday,
-    /// with no row saying *Today* under it.
-    ///
-    /// Counted in the forecast's own zone where the geocoder has said what
-    /// it is, because each day starts at midnight *there* — see
-    /// ``WeatherPlaceNaming``. Which row is today needs the zone only for
-    /// the last day's end, and is right even before that answer lands.
-    private func upcomingDays(asOf now: Date, calendar: Calendar) -> [WeatherDaySummary] {
-        WeatherDaySummary.upcoming(in: snapshot.days, asOf: now, calendar: calendar)
     }
 }
 

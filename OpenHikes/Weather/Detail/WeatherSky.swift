@@ -28,8 +28,11 @@
 //
 //  WeatherKit names the sun or the moon in the symbol wherever either can be
 //  seen, and that word wins. Under cloud the symbol says neither, so the
-//  reading's own sunrise and sunset decide, and with no daylight at all it is
-//  day. The instants are compared as instants, so no time zone is asked.
+//  sunrise and sunset of the day in progress decide (``WeatherToday``, which
+//  the *Daylight* card draws), never those of the day the reading was taken
+//  on: the morning after, that day's sunset has always passed. With no day in
+//  progress, or no sunrise or sunset in it, it is day. The instants are
+//  compared as instants, so no time zone is asked.
 //
 
 import Foundation
@@ -55,9 +58,10 @@ nonisolated extension WeatherSky {
     /// no sky is claimed.
     static let unknown = Self(cover: .overcast, isDaylight: true)
 
-    /// The sky over a reading.
-    init(_ snapshot: WeatherSnapshot, asOf date: Date = .now) {
-        self.init(symbolName: snapshot.symbolName, daylight: snapshot.daylight, asOf: date)
+    /// The sky over a reading, by the light of `today`, the day in progress
+    /// at `date`.
+    init(_ snapshot: WeatherSnapshot, today: WeatherToday?, asOf date: Date) {
+        self.init(symbolName: snapshot.symbolName, daylight: today?.daylight, asOf: date)
     }
 
     init(symbolName: String, daylight: WeatherDaylight?, asOf date: Date) {
