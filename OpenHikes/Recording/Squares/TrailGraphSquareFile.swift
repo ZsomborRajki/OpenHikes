@@ -139,15 +139,6 @@ nonisolated extension TrailGraphSquareFile {
     }
 }
 
-/// Why some bytes are not a square this build can read.
-nonisolated enum TrailGraphSquareFileError: Error, Equatable {
-    case corrupt
-    case notASquare
-    case truncated
-    case unsupportedCompression(UInt8)
-    case unsupportedVersion(UInt8)
-}
-
 // MARK: - Writing
 
 nonisolated extension TrailGraphSquareFile {
@@ -198,70 +189,28 @@ nonisolated extension TrailGraphSquareFile {
     /// Reads a file ``encoded()`` wrote, checking everything on the way in,
     /// for the reason ``TrailCellFile/init(decoding:)`` does.
     init(decoding file: Data) throws {
-        do {
-            self = try Self(body: PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion))
-        } catch let error as PackedFileError {
-            throw TrailGraphSquareFileError(error)
-        }
-    }
-
-    private init(body: [UInt8]) throws {
-        var reader = PackedReader(bytes: body)
-        let scale = try reader.readVarint()
-        guard scale > 0, scale <= UInt64(Int32.max) else { throw TrailGraphSquareFileError.corrupt }
-        let strings = try reader.readStrings()
+        var reader = PackedReader(
+            bytes: try PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion)
+        )
+        let (scale, strings) = try reader.readScaleAndStrings()
         var ways: [Way] = []
-        var cursor = GraphCursor(unitsPerDegree: Int64(scale))
+        var cursor = GraphCursor(position: PackedPosition(unitsPerDegree: scale))
         for _ in try 0..<reader.readCount() {
             ways.append(try reader.readGraphWay(strings: strings, cursor: &cursor))
         }
-        guard reader.isAtEnd else { throw TrailGraphSquareFileError.corrupt }
-        self.init(ways: ways, coordinateScale: Int32(scale))
+        guard reader.isAtEnd else { throw PackedFileError.corrupt }
+        self.init(ways: ways, coordinateScale: scale)
     }
 
     private static let magic: [UInt8] = Array("OHGS".utf8)
 }
 
-nonisolated private extension TrailGraphSquareFileError {
-    init(_ error: PackedFileError) {
-        switch error {
-        case .corrupt: self = .corrupt
-        case .wrongFormat: self = .notASquare
-        case .truncated: self = .truncated
-        case .unsupportedCompression(let method): self = .unsupportedCompression(method)
-        case .unsupportedVersion(let version): self = .unsupportedVersion(version)
-        }
-    }
-}
-
 /// Where the last way and the last node left off, which the next ones step
-/// from — and how far a point may be from the equator and from Greenwich
-/// before it is not one, held between two bounds for the reason
-/// `TrailCellFile.swift`'s cursor is.
+/// from.
 nonisolated private struct GraphCursor {
-    private static let poleDegrees: Int64 = 90
-    private static let antimeridianDegrees: Int64 = 180
-
     var way: Int64 = 0
     var node: Int64 = 0
-    var latitude: Int64 = 0
-    var longitude: Int64 = 0
-    let unitsPerDegree: Int64
-
-    init(unitsPerDegree: Int64) {
-        self.unitsPerDegree = unitsPerDegree
-    }
-
-    var current: TrailGraphSquareFile.Node? {
-        let pole = Self.poleDegrees * unitsPerDegree
-        let antimeridian = Self.antimeridianDegrees * unitsPerDegree
-        guard (-pole...pole).contains(latitude),
-              (-antimeridian...antimeridian).contains(longitude),
-              let north = Int32(exactly: latitude),
-              let east = Int32(exactly: longitude)
-        else { return nil }
-        return TrailGraphSquareFile.Node(id: node, latitude: north, longitude: east)
-    }
+    var position: PackedPosition
 }
 
 nonisolated private extension PackedReader {
@@ -272,7 +221,7 @@ nonisolated private extension PackedReader {
         cursor.way &+= try readStep()
         let highway = try readIndexedString(strings)
         let bits = try readVarint()
-        guard bits & ~Self.tagMask == 0 else { throw TrailGraphSquareFileError.corrupt }
+        guard bits & ~Self.tagMask == 0 else { throw PackedFileError.corrupt }
         var tags: [TrailGraphSquareFile.Tag: String] = [:]
         for tag in TrailGraphSquareFile.Tag.allCases where bits & (1 << UInt64(tag.rawValue)) != 0 {
             tags[tag] = try readIndexedString(strings)
@@ -280,10 +229,12 @@ nonisolated private extension PackedReader {
         var nodes: [TrailGraphSquareFile.Node] = []
         for _ in try 0..<readCount() {
             cursor.node &+= try readStep()
-            cursor.latitude &+= try readStep()
-            cursor.longitude &+= try readStep()
-            guard let node = cursor.current else { throw TrailGraphSquareFileError.corrupt }
-            nodes.append(node)
+            let point = try cursor.position.step(&self)
+            nodes.append(TrailGraphSquareFile.Node(
+                id: cursor.node,
+                latitude: point.latitude,
+                longitude: point.longitude
+            ))
         }
         return TrailGraphSquareFile.Way(id: cursor.way, highway: highway, tags: tags, nodes: nodes)
     }

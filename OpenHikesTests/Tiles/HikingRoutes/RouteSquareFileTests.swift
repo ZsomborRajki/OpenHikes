@@ -67,7 +67,7 @@ struct RouteSquareFileTests {
     func dayHikeSquaresAreRefused() {
         let dayHikes = TrailCellFile(relations: []).encoded()
         #expect(throws: PackedFileError.wrongFormat) { try RouteSquareFile(decoding: dayHikes) }
-        #expect(throws: TrailCellFileError.notACell) { try TrailCellFile(decoding: Self.file.encoded()) }
+        #expect(throws: PackedFileError.wrongFormat) { try TrailCellFile(decoding: Self.file.encoded()) }
     }
 
     @Test("a square cut short is refused")

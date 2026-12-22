@@ -6,15 +6,17 @@
 //  file it is and how its body is packed, and a body of unsigned LEB128
 //  integers, zigzag steps and numbered strings.
 //
-//  Two files are written in it — ``TrailCellFile``, OpenStreetMap's day hikes
-//  by square, and ``RouteSquareFile``, the hiking-routes layer by square — and
-//  both are compiled into the tool that writes them as well as into the app
-//  that reads them. So this file imports Foundation and Compression and
-//  nothing of the app's, and says `nonisolated` on every declaration.
+//  Every set of squares is written in it — ``TrailCellFile``,
+//  ``RouteSquareFile``, ``PlaceSquareFile``, ``TrailGraphSquareFile`` and
+//  ``ElevationSquareFile`` — and all five are compiled into the tool that
+//  writes them as well as into the app that reads them. So this file imports
+//  Foundation and Compression and nothing of the app's, and says
+//  `nonisolated` on every declaration.
 //
 //  Everything a reader takes is checked on the way in — a count against the
-//  bytes that are left, an index against the strings — because what arrives
-//  here came over a network and is drawn on a map.
+//  bytes that are left, an index against the strings, a coordinate against
+//  the Earth — because what arrives here came over a network and is drawn on
+//  a map.
 //
 
 import Compression
@@ -247,6 +249,65 @@ nonisolated struct PackedReader {
         let index = try readVarint()
         guard index < UInt64(strings.count) else { throw PackedFileError.corrupt }
         return strings[Int(index)]
+    }
+
+    /// What the body of every square that holds coordinates starts with: how
+    /// many units make one degree, and the strings the rest of it numbers.
+    mutating func readScaleAndStrings() throws -> (scale: Int32, strings: [String]) {
+        guard let scale = Int32(exactly: try readVarint()), scale > 0 else { throw PackedFileError.corrupt }
+        return (scale, try readStrings())
+    }
+
+    /// A count, then each tag as the indices of its key and its value.
+    mutating func readTags(_ strings: [String]) throws -> [String: String] {
+        var tags: [String: String] = [:]
+        for _ in try 0..<readCount() {
+            let key = try readIndexedString(strings)
+            tags[key] = try readIndexedString(strings)
+        }
+        return tags
+    }
+}
+
+// MARK: - Coordinates
+
+/// Where the last point of a body left off, which the next one steps from,
+/// and how far a point may be from the equator and from Greenwich before it
+/// is not one.
+nonisolated struct PackedPosition {
+    private static let poleDegrees: Int64 = 90
+    private static let antimeridianDegrees: Int64 = 180
+
+    private(set) var latitude: Int64 = 0
+    private(set) var longitude: Int64 = 0
+    private let pole: Int64
+    private let antimeridian: Int64
+
+    init(unitsPerDegree: Int32) {
+        pole = Self.poleDegrees * Int64(unitsPerDegree)
+        antimeridian = Self.antimeridianDegrees * Int64(unitsPerDegree)
+    }
+
+    /// The next point, or an error when it is off the Earth. The steps are
+    /// added with wraparound because one is any 64-bit number a file cares to
+    /// spell; the check after them is what refuses it.
+    mutating func step(_ reader: inout PackedReader) throws -> (latitude: Int32, longitude: Int32) {
+        latitude &+= try reader.readStep()
+        longitude &+= try reader.readStep()
+        return try checked(latitude, longitude)
+    }
+
+    /// The point at `latitude` and `longitude`, or an error when that is off
+    /// the Earth.
+    ///
+    /// Held between two bounds rather than measured with `abs`: the position
+    /// can stand on `Int64.min`, which has no absolute value and would stop
+    /// the app where this is meant to refuse the file.
+    func checked(_ latitude: Int64, _ longitude: Int64) throws -> (latitude: Int32, longitude: Int32) {
+        guard (-pole...pole).contains(latitude), (-antimeridian...antimeridian).contains(longitude),
+              let north = Int32(exactly: latitude), let east = Int32(exactly: longitude)
+        else { throw PackedFileError.corrupt }
+        return (north, east)
     }
 }
 

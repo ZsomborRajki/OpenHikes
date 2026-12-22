@@ -53,13 +53,13 @@ struct TrailGraphSquareFileTests {
             ),
         ])
 
-        #expect(throws: TrailGraphSquareFileError.notASquare) {
+        #expect(throws: PackedFileError.wrongFormat) {
             try TrailGraphSquareFile(decoding: TrailCellFile(relations: []).encoded())
         }
-        #expect(throws: TrailGraphSquareFileError.truncated) {
+        #expect(throws: PackedFileError.truncated) {
             try TrailGraphSquareFile(decoding: TrailGraphSquareFile(ways: [Self.path]).encoded().prefix(5))
         }
-        #expect(throws: TrailGraphSquareFileError.corrupt) {
+        #expect(throws: PackedFileError.corrupt) {
             try TrailGraphSquareFile(decoding: offTheEarth.encoded())
         }
     }
