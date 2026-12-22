@@ -188,21 +188,9 @@ struct TrailPlaceFactRow: View {
     let fact: TrailPlaceFact
 
     var body: some View {
-        switch fact.kind {
-        case .website:
-            if let url = URL(string: fact.value), url.scheme?.hasPrefix("http") == true {
-                TrailPlaceLinkRow(label: fact.kind.label, title: fact.value, destination: url)
-            } else {
-                StatRow(verbatim: fact.kind.label, value: fact.value)
-            }
-        case .phone:
-            let digits = fact.value.filter { $0.isNumber || $0 == "+" }
-            if let url = URL(string: "tel:\(digits)"), !digits.isEmpty {
-                TrailPlaceLinkRow(label: fact.kind.label, title: fact.value, destination: url)
-            } else {
-                StatRow(verbatim: fact.kind.label, value: fact.value)
-            }
-        default:
+        if let destination = fact.link {
+            TrailPlaceLinkRow(label: fact.kind.label, title: fact.value, destination: destination)
+        } else {
             StatRow(verbatim: fact.kind.label, value: fact.displayValue)
         }
     }
