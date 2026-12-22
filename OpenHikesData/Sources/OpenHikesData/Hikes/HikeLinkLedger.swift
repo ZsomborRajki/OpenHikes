@@ -19,19 +19,24 @@
 import Foundation
 import SwiftData
 
-/// A hike deleted on this device whose links are still to be stopped.
+/// A hike deleted on this device, whose links are to be stopped.
 ///
 /// Written by `HikeDeletion` in the same save that takes the hike out, so a
-/// refused save takes it back with the rest, and deleted once no link of
-/// the hike is left.
+/// refused save takes it back with the rest. Every deleted hike leaves one,
+/// linked or not, because a link made on another device can have its row
+/// arrive here after the deletion; `HikeLinkSharing` decides when it goes.
 @Model
 public final class DeletedHikeLinks {
     #Index<DeletedHikeLinks>([\.hikeID])
 
     public var hikeID: UUID
+    /// When the hike was deleted, by this device's clock. `nil` in a note an
+    /// earlier build wrote, until `HikeLinkSharing` dates it.
+    public var deletedAt: Date?
 
-    public init(hikeID: UUID) {
+    public init(hikeID: UUID, deletedAt: Date) {
         self.hikeID = hikeID
+        self.deletedAt = deletedAt
     }
 }
 
