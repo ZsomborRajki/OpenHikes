@@ -583,21 +583,11 @@ nonisolated extension RouteProfile {
             course: heading,
             scope: .wholeRoute
         ) else { return nil }
-        if Self.runs(windowed, with: heading) { return match(of: windowed) }
+        guard !Self.runs(windowed, with: heading) else { return match(of: windowed) }
 
-        let fullRange = 0..<(coordinates.count - 1)
-        var candidates: [NearestCandidate] = []
-        candidates.reserveCapacity(fullRange.count)
-        var best: NearestCandidate?
-        appendCandidates(to: coordinate, in: fullRange, candidates: &candidates, best: &best)
-        guard let best else { return match(of: windowed) }
-        let routeWide = breakTie(
-            among: candidates,
-            best: best,
-            anchor: referenceDistance,
-            course: heading,
-            matchRadius: Self.followMatchThresholdMeters
-        )
+        let candidates = candidates(for: coordinate, in: segments)
+        guard let closest = Self.closest(candidates) else { return match(of: windowed) }
+        let routeWide = Self.breakTie(among: candidates, closest: closest, anchor: referenceDistance, course: heading)
         guard Self.runs(routeWide, with: heading),
               routeWide.offRouteMeters <= Self.followMatchThresholdMeters else {
             return match(of: windowed)
@@ -636,21 +626,16 @@ nonisolated extension RouteProfile {
         preferring isPreferred: (Double) -> Bool
     ) -> (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D)? {
         guard coordinates.count > 1 else { return nearestPoint(to: coordinate) }
-        var candidates: [NearestCandidate] = []
-        candidates.reserveCapacity(coordinates.count - 1)
-        var best: NearestCandidate?
-        appendCandidates(to: coordinate, in: 0..<(coordinates.count - 1), candidates: &candidates, best: &best)
-        guard let best else { return nil }
-        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters, matchRadius: matchRadius)
-        let preferred = candidates
-            .filter { $0.offRouteMeters <= bar }
-            .filter { isPreferred($0.distanceAlongRoute) }
-            .min { $0.offRouteMeters < $1.offRouteMeters }
-        return match(of: preferred ?? breakTie(
+        let candidates = candidates(for: coordinate, in: segments)
+        guard let closest = Self.closest(candidates) else { return nil }
+        let preferred = Self.closest(
+            Self.tied(with: closest, among: candidates, matchRadius: matchRadius)
+                .filter { isPreferred($0.distanceAlongRoute) }
+        )
+        return match(of: preferred ?? Self.breakTie(
             among: candidates,
-            best: best,
+            closest: closest,
             anchor: 0,
-            course: nil,
             matchRadius: matchRadius
         ))
     }
@@ -680,82 +665,36 @@ nonisolated extension RouteProfile {
         course: CLLocationDirection?,
         scope: SearchScope
     ) -> NearestCandidate? {
-        let fullRange = 0..<(coordinates.count - 1)
-        let initialRange = referenceDistance.map { reference in
-            candidateSegmentRange(near: reference)
-        } ?? fullRange
-        var candidates: [NearestCandidate] = []
-        candidates.reserveCapacity(initialRange.count)
-        var best: NearestCandidate?
-        appendCandidates(
-            to: coordinate,
-            in: initialRange,
-            candidates: &candidates,
-            best: &best
-        )
+        let range = referenceDistance.map(candidateSegmentRange(near:)) ?? segments
+        var candidates = candidates(for: coordinate, in: range)
+        var closest = Self.closest(candidates)
 
-        // An established match normally needs only the nearby route-distance
-        // window. If that window no longer contains an on-route candidate, the
-        // user may have reopened the app or moved farther than the continuity
-        // window, so fall back to the rest of the route once.
-        //
-        // `scope` is how the caller stops paying for that fallback on every
-        // fix: a hiker who has simply stepped off the trail produces an
-        // unmatched fix a second, and each one would otherwise re-scan the
-        // whole route.
-        var window: (best: NearestCandidate, candidates: [NearestCandidate])?
-        if scope == .wholeRoute,
-           referenceDistance != nil,
-           initialRange != fullRange,
-           (best?.offRouteMeters ?? .greatestFiniteMagnitude)
-               > Self.followMatchThresholdMeters {
-            window = best.map { ($0, candidates) }
-            appendCandidates(
-                to: coordinate,
-                in: fullRange.lowerBound..<initialRange.lowerBound,
-                candidates: &candidates,
-                best: &best
-            )
-            appendCandidates(
-                to: coordinate,
-                in: initialRange.upperBound..<fullRange.upperBound,
-                candidates: &candidates,
-                best: &best
-            )
-            candidates.sort { left, right in
-                left.distanceAlongRoute < right.distanceAlongRoute
+        // Nothing on the trail near the last match: the hiker may have
+        // reopened the app somewhere else, so the rest of the route is asked,
+        // once. `scope` is how a caller stops paying for that on every fix.
+        let windowClosest = closest?.offRouteMeters ?? .infinity
+        if scope == .wholeRoute, range != segments, windowClosest > Self.followMatchThresholdMeters {
+            // The window leads, so that it keeps a draw with the rest of the
+            // route, both for the closest and between two at one distance.
+            // The sort is not segment order: just past a pause the two part.
+            let whole = candidates
+                + self.candidates(for: coordinate, in: segments.lowerBound..<range.lowerBound)
+                + self.candidates(for: coordinate, in: range.upperBound..<segments.upperBound)
+            guard let routeClosest = Self.closest(whole) else { return nil }
+            if !Self.keepsWindowReading(
+                windowClosestOffRouteMeters: windowClosest,
+                routeClosestOffRouteMeters: routeClosest.offRouteMeters
+            ) {
+                closest = routeClosest
+                candidates = whole.sorted { $0.distanceAlongRoute < $1.distanceAlongRoute }
             }
         }
-        guard let best else { return nil }
-
-        // A twin the whole route found is no reason to leave the window while
-        // the window's own closest is tied with it: see
-        // `keepsWindowReading(windowClosestOffRouteMeters:routeClosestOffRouteMeters:)`.
-        if let window, Self.keepsWindowReading(
-            windowClosestOffRouteMeters: window.best.offRouteMeters,
-            routeClosestOffRouteMeters: best.offRouteMeters
-        ) {
-            return breakTie(
-                among: window.candidates,
-                best: window.best,
-                anchor: referenceDistance ?? 0,
-                course: course,
-                matchRadius: Self.followMatchThresholdMeters
-            )
-        }
-
-        // Among every segment projection tied with the closest one — within
-        // `tieBreakBar(closestOffRouteMeters:matchRadius:)` — prefer whichever
-        // the hiker is actually heading along; failing that (or between two
-        // that both qualify), whichever is nearest the anchor.
-        return breakTie(
-            among: candidates,
-            best: best,
-            anchor: referenceDistance ?? 0,
-            course: course,
-            matchRadius: Self.followMatchThresholdMeters
-        )
+        guard let closest else { return nil }
+        return Self.breakTie(among: candidates, closest: closest, anchor: referenceDistance ?? 0, course: course)
     }
+
+    /// Every segment of the route, by the index of the point it leaves.
+    private var segments: Range<Int> { 0..<max(0, coordinates.count - 1) }
 
     /// The segments within ``continuitySearchRadiusMeters`` of
     /// `referenceDistance`, as a half-open segment index range.
@@ -803,20 +742,18 @@ nonisolated extension RouteProfile {
         var bearingDegrees: Double { projection.bearingDegrees }
     }
 
-    private func appendCandidates(
-        to coordinate: CLLocationCoordinate2D,
-        in range: Range<Int>,
-        candidates: inout [NearestCandidate],
-        best: inout NearestCandidate?
-    ) {
-        // A paused leg is not trail: the two pieces either side of it are
-        // matched, the drive between them never is. See ``RouteBoundary``.
-        for index in range where !pausedSegments.contains(index) {
+    /// `coordinate` projected onto each segment of `range`, in route order. A
+    /// paused leg is not trail and has none (``RouteBoundary``), and neither
+    /// has a coordinate that is not a place.
+    private func candidates(for coordinate: CLLocationCoordinate2D, in range: Range<Int>) -> [NearestCandidate] {
+        range.compactMap { index in
+            guard !pausedSegments.contains(index) else { return nil }
             let projection = RouteGeometry.project(
                 coordinate,
                 onSegmentFrom: coordinates[index],
                 to: coordinates[index + 1]
             )
+            guard projection.offRouteMeters.isFinite else { return nil }
             var along = distances[index]
                 + projection.fraction * (distances[index + 1] - distances[index])
             // The join's own distance reads as the fix *before* the pause —
@@ -828,17 +765,13 @@ nonisolated extension RouteProfile {
             if along == distances[index], index > 0, pausedSegments.contains(index - 1) {
                 along = along.nextUp
             }
-            let candidate = NearestCandidate(
-                distanceAlongRoute: along,
-                segmentIndex: index,
-                projection: projection
-            )
-            candidates.append(candidate)
-            if candidate.offRouteMeters
-                < (best?.offRouteMeters ?? .greatestFiniteMagnitude) {
-                best = candidate
-            }
+            return NearestCandidate(distanceAlongRoute: along, segmentIndex: index, projection: projection)
         }
+    }
+
+    /// The candidate least far off the route, and the first of several.
+    private static func closest(_ candidates: [NearestCandidate]) -> NearestCandidate? {
+        candidates.min { $0.offRouteMeters < $1.offRouteMeters }
     }
 
     /// How far off the route a projection may fall and still be tied with the
@@ -900,34 +833,31 @@ nonisolated extension RouteProfile {
             && windowClosest <= routeClosest + tieBreakToleranceMeters
     }
 
-    private func breakTie(
+    /// The candidates tied with `closest`, itself among them.
+    private static func tied(
+        with closest: NearestCandidate,
         among candidates: [NearestCandidate],
-        best: NearestCandidate,
-        anchor: Double,
-        course: CLLocationDirection?,
         matchRadius: Double
+    ) -> [NearestCandidate] {
+        let bar = tieBreakBar(closestOffRouteMeters: closest.offRouteMeters, matchRadius: matchRadius)
+        return candidates.filter { $0.offRouteMeters <= bar }
+    }
+
+    /// Of the candidates tied with `closest`, those that run the hiker's way
+    /// if any does, and of them the one nearest `anchor` along the route.
+    /// `closest` wins a draw, and then the first in `candidates`.
+    private static func breakTie(
+        among candidates: [NearestCandidate],
+        closest: NearestCandidate,
+        anchor: Double,
+        course: CLLocationDirection? = nil,
+        matchRadius: Double = followMatchThresholdMeters
     ) -> NearestCandidate {
-        var tied = best
-        var tiedRunsWith = Self.runs(best, with: course)
-        var bestContinuity = abs(best.distanceAlongRoute - anchor)
-        let bar = Self.tieBreakBar(closestOffRouteMeters: best.offRouteMeters, matchRadius: matchRadius)
-        for contender in candidates {
-            guard contender.offRouteMeters <= bar else { continue }
-            let contenderRunsWith = Self.runs(contender, with: course)
-            if contenderRunsWith != tiedRunsWith {
-                guard contenderRunsWith else { continue }
-                tied = contender
-                tiedRunsWith = true
-                bestContinuity = abs(contender.distanceAlongRoute - anchor)
-                continue
-            }
-            let continuity = abs(contender.distanceAlongRoute - anchor)
-            if continuity < bestContinuity {
-                bestContinuity = continuity
-                tied = contender
-            }
-        }
-        return tied
+        let tied = [closest] + tied(with: closest, among: candidates, matchRadius: matchRadius)
+        let withCourse = tied.filter { runs($0, with: course) }
+        return (withCourse.isEmpty ? tied : withCourse).min { left, right in
+            abs(left.distanceAlongRoute - anchor) < abs(right.distanceAlongRoute - anchor)
+        } ?? closest
     }
 
     /// Whether `candidate`'s segment runs the way the hiker is going — never,
