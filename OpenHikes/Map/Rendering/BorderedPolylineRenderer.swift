@@ -115,9 +115,8 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
     /// line only crosses a corner of pays for that corner.
     private func isolationBounds(in mapRect: MKMapRect, zoomScale: MKZoomScale) -> CGRect? {
         guard (strokeColor?.cgColor.alpha ?? 0) < 1 else { return nil }
-        let width = Double(lineWidth)
-        let stroke = (width + RouteBorder.width(forLineWidth: width) * 2) * Double(contentScaleFactor / zoomScale)
-        let bounds = overlay.boundingMapRect.insetBy(dx: -stroke, dy: -stroke).intersection(mapRect)
+        let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
+        let bounds = overlay.boundingMapRect.insetBy(dx: -reach, dy: -reach).intersection(mapRect)
         guard !bounds.isNull, !bounds.isEmpty else { return nil }
         return rect(for: bounds)
     }

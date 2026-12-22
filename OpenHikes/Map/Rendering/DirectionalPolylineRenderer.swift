@@ -197,11 +197,6 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
             retraceClearance = metrics.retraceClearance / zoomScale
             overlapClearance = metrics.overlapClearance / zoomScale
         }
-
-        /// The bucket size for the pass's field: the widest clearance it will
-        /// ask about, so a conflicting chevron is always in one of the nine
-        /// cells around the candidate.
-        var cellSize: Double { max(retraceClearance, overlapClearance) }
     }
 
     /// What one chevron pass carries from segment to segment: how far along
@@ -220,7 +215,7 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
             self.mapRect = mapRect
             self.tint = tint
             carry = plan.spacing
-            placed = RouteChevronField(cellSize: plan.cellSize)
+            placed = RouteChevronField(retrace: plan.retraceClearance, crossing: plan.overlapClearance)
         }
     }
 
@@ -400,12 +395,7 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
             let chevron = RouteChevron(x: a.x + ux * d, y: a.y + uy * d, ux: ux, uy: uy)
             // Ground an earlier chevron already covers: the way home over the
             // way out, a second lap, a switchback tighter than the spacing.
-            let clear = pass.placed.claim(
-                chevron,
-                retrace: plan.retraceClearance,
-                crossing: plan.overlapClearance
-            )
-            if clear {
+            if pass.placed.claim(chevron) {
                 if !pass.tint.stretches.isEmpty {
                     context.setStrokeColor(pass.tint.color(at: MKMapPoint(x: chevron.x, y: chevron.y)))
                 }
@@ -709,10 +699,8 @@ nonisolated extension DirectionalPolylineRenderer {
             || shading?.isTranslucent == true))
             || (bordered && pattern.drawsLine && lineIsTranslucent)
         guard leavesHoles else { return nil }
-        let width = Double(lineWidth)
-        let stroke = (bordered ? width + RouteBorder.width(forLineWidth: width) * 2 : width)
-            * Double(contentScaleFactor / zoomScale)
-        let chevrons = pattern.chevronMetrics(forWidth: width).map { metrics in
+        let stroke = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale, outlined: bordered)
+        let chevrons = pattern.chevronMetrics(forWidth: Double(lineWidth)).map { metrics in
             (metrics.halfLength + metrics.halfWidth + metrics.strokeWidth) * 2 / Double(zoomScale)
         } ?? 0
         let reach = stroke + chevrons
@@ -735,17 +723,6 @@ nonisolated extension DirectionalPolylineRenderer {
     /// cleared out of the map beside the line, and a solid stretch, which
     /// covers its whole hole again, has no gap for the rim to show in.
     static let holeOverreach: CGFloat = 2
-
-    /// Runs `draw` with the context moved from this line's corner to
-    /// `polyline`'s, which is where a renderer of `polyline` measures from.
-    func drawInPlace(of polyline: MKPolyline, context: CGContext, _ draw: () -> Void) {
-        let origin = overlay.boundingMapRect.origin
-        let own = polyline.boundingMapRect.origin
-        context.saveGState()
-        context.translateBy(x: own.x - origin.x, y: own.y - origin.y)
-        draw()
-        context.restoreGState()
-    }
 
     private func invalidateShadeLines() {
         shadeState.withLockUnchecked { $0.built = nil }
@@ -778,9 +755,7 @@ nonisolated extension DirectionalPolylineRenderer {
                     clear: clear,
                     border: bordered ? makeBorderLine(for: shade.polyline, scale: scale) : nil,
                     fill: fill,
-                    points: Array(
-                        UnsafeBufferPointer(start: shade.polyline.points(), count: shade.polyline.pointCount)
-                    ),
+                    points: shade.polyline.mapPoints,
                     chevronColor: arrowColor(on: fill.strokeColor)
                 )
             }

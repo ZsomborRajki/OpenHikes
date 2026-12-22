@@ -34,7 +34,7 @@ nonisolated enum RouteSteepness {
     /// over before any grade is measured — see the file header.
     static let smoothingRadiusMeters = 50.0
     /// The shortest stretch drawn in a colour of its own. Anything shorter
-    /// takes the colour of a neighbour — see ``absorbingShort(_:)``.
+    /// takes the colour of a neighbour — see ``absorbingShort(_:along:)``.
     static let minimumStretchMeters = 300.0
 
     /// One unbroken stretch at a single step of the scale.
@@ -65,8 +65,7 @@ nonisolated enum RouteSteepness {
 
     /// The least grade, in percent, drawn in `shade`.
     static func lowerBoundPercent(of shade: RouteShade) -> Double {
-        let step = RouteShade.scale.firstIndex(of: shade) ?? 0
-        return step == 0 ? 0 : thresholdsPercent[step - 1]
+        shade == .easiest ? 0 : thresholdsPercent[shade.rawValue - 1]
     }
 
     /// ``runs(route:)`` off the main actor, for the map to colour the
@@ -95,33 +94,25 @@ nonisolated enum RouteSteepness {
     /// never join, whatever their shades, and a lone fix has no slope.
     static func runs(route: [RouteCoordinate]) -> [Run] {
         let heights = smoothedHeights(of: route)
-        var builder = Builder(route: route, heights: heights, along: RouteTrim.distances(along: route))
+        let along = RouteTrim.distances(along: route)
+        var builder = Builder(route: route, heights: heights, along: along)
         for piece in route.trailRuns.pieces {
             var windowStart: Int?
-            var windowLength = 0.0
             for index in piece {
                 guard heights[index] != nil else {
-                    if let start = windowStart { builder.closeTail(from: start, to: index - 1, length: windowLength) }
+                    if let start = windowStart { builder.closeTail(from: start, to: index - 1) }
                     windowStart = nil
                     continue
                 }
                 guard let start = windowStart else {
                     windowStart = index
-                    windowLength = 0
                     continue
                 }
-                windowLength += RouteGeometry.distanceMeters(
-                    from: route[index - 1].clCoordinate,
-                    to: route[index].clCoordinate
-                )
-                guard windowLength >= windowMeters else { continue }
-                builder.add(from: start, to: index, length: windowLength)
+                guard along[index] - along[start] >= windowMeters else { continue }
+                builder.add(from: start, to: index)
                 windowStart = index
-                windowLength = 0
             }
-            if let start = windowStart {
-                builder.closeTail(from: start, to: piece.upperBound - 1, length: windowLength)
-            }
+            if let start = windowStart { builder.closeTail(from: start, to: piece.upperBound - 1) }
         }
         return builder.runs
     }
@@ -194,7 +185,6 @@ nonisolated enum RouteSteepness {
         var shade: RouteShade
         var start: Int
         var end: Int
-        var length: Double
         /// Whether it begins where the piece before it ends, rather than
         /// after a gap in the heights or a pause.
         var joinsPrevious: Bool
@@ -218,7 +208,7 @@ nonisolated enum RouteSteepness {
 
         /// The pieces with every short one given to its neighbour, as runs.
         var runs: [Run] {
-            RouteSteepness.absorbingShort(pieces).map { piece in
+            RouteSteepness.absorbingShort(pieces, along: along).map { piece in
                 Run(
                     shade: piece.shade,
                     coordinates: route[piece.start...piece.end].map(\.clCoordinate),
@@ -227,60 +217,61 @@ nonisolated enum RouteSteepness {
             }
         }
 
-        mutating func add(from start: Int, to end: Int, length: Double) {
+        mutating func add(from start: Int, to end: Int) {
+            let length = along[end] - along[start]
             guard end > start, length > 0, let from = heights[start], let to = heights[end] else { return }
             let shade = RouteSteepness.shade(forGradePercent: (to - from) / length * 100)
-            append(shade, from: start, to: end, length: length)
+            append(shade, from: start, to: end)
         }
 
         /// The window a stretch ends in, which is short of a full one.
-        mutating func closeTail(from start: Int, to end: Int, length: Double) {
+        mutating func closeTail(from start: Int, to end: Int) {
             guard end > start else { return }
-            if length < RouteSteepness.windowMeters / 2, let previous = pieces.last, previous.end == start {
-                append(previous.shade, from: start, to: end, length: length)
+            if along[end] - along[start] < RouteSteepness.windowMeters / 2,
+               let previous = pieces.last, previous.end == start {
+                append(previous.shade, from: start, to: end)
             } else {
-                add(from: start, to: end, length: length)
+                add(from: start, to: end)
             }
         }
 
-        private mutating func append(_ shade: RouteShade, from start: Int, to end: Int, length: Double) {
+        private mutating func append(_ shade: RouteShade, from start: Int, to end: Int) {
             let joins = pieces.last?.end == start
             if joins, pieces[pieces.count - 1].shade == shade {
                 pieces[pieces.count - 1].end = end
-                pieces[pieces.count - 1].length += length
             } else {
-                pieces.append(Piece(shade: shade, start: start, end: end, length: length, joinsPrevious: joins))
+                pieces.append(Piece(shade: shade, start: start, end: end, joinsPrevious: joins))
             }
         }
     }
 
-    /// `pieces` with each one shorter than ``minimumStretchMeters`` merged
-    /// into the piece it touches whose shade is nearest its own, the longer
-    /// on a tie, shortest first, so a blip is never what decides the colour of
-    /// the stretch around it. Nearest rather than longest, because a steady
+    /// `pieces`, measured by `along`, with each one shorter than
+    /// ``minimumStretchMeters`` merged into the piece it touches whose shade
+    /// is nearest its own, the longer on a tie, shortest first, so a blip is
+    /// never what decides the colour of the stretch around it. Nearest rather than longest, because a steady
     /// climb whose windows fall either side of a threshold is two short
     /// pieces a step apart, and handing each to the level ground around it
     /// would draw the climb as no climb at all. A piece with nothing beside
     /// it — a stretch between two gaps in the heights, or two pauses — keeps
     /// its own colour however short it is.
-    private static func absorbingShort(_ pieces: [Piece]) -> [Piece] {
+    private static func absorbingShort(_ pieces: [Piece], along: [Double]) -> [Piece] {
         var pieces = pieces
+        func length(_ index: Int) -> Double { along[pieces[index].end] - along[pieces[index].start] }
         func neighbors(of index: Int) -> [Int] {
             [index - 1, index + 1].filter { other in
                 pieces.indices.contains(other) && pieces[max(index, other)].joinsPrevious
             }
         }
-        func step(_ index: Int) -> Int { RouteShade.scale.firstIndex(of: pieces[index].shade) ?? 0 }
+        func step(_ index: Int) -> Int { pieces[index].shade.rawValue }
         while let short = pieces.indices
-            .filter({ pieces[$0].length < minimumStretchMeters && !neighbors(of: $0).isEmpty })
-            .min(by: { pieces[$0].length < pieces[$1].length }),
+            .filter({ length($0) < minimumStretchMeters && !neighbors(of: $0).isEmpty })
+            .min(by: { length($0) < length($1) }),
             let into = neighbors(of: short).min(by: { first, second in
                 let apart = (abs(step(first) - step(short)), abs(step(second) - step(short)))
-                return apart.0 != apart.1 ? apart.0 < apart.1 : pieces[first].length > pieces[second].length
+                return apart.0 != apart.1 ? apart.0 < apart.1 : length(first) > length(second)
             }) {
             let absorbed = pieces.remove(at: short)
             let kept = into < short ? into : into - 1
-            pieces[kept].length += absorbed.length
             if into < short {
                 pieces[kept].end = absorbed.end
             } else {
@@ -291,12 +282,10 @@ nonisolated enum RouteSteepness {
             // two may be the same shade.
             let after = kept + 1
             if pieces.indices.contains(after), pieces[after].joinsPrevious, pieces[after].shade == pieces[kept].shade {
-                pieces[kept].end = pieces[after].end
-                pieces[kept].length += pieces.remove(at: after).length
+                pieces[kept].end = pieces.remove(at: after).end
             }
             if kept > 0, pieces[kept].joinsPrevious, pieces[kept - 1].shade == pieces[kept].shade {
-                pieces[kept - 1].end = pieces[kept].end
-                pieces[kept - 1].length += pieces.remove(at: kept).length
+                pieces[kept - 1].end = pieces.remove(at: kept).end
             }
         }
         return pieces

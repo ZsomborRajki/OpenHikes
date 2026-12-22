@@ -29,8 +29,8 @@ struct RouteChevronFieldTests {
     static let retrace: Double = 75
     static let crossing: Double = 20
 
-    static func field(cellSize: Double = max(retrace, crossing)) -> RouteChevronField {
-        RouteChevronField(cellSize: cellSize)
+    static func field() -> RouteChevronField {
+        RouteChevronField(retrace: retrace, crossing: crossing)
     }
 
     /// Heading east unless told otherwise.
@@ -42,7 +42,7 @@ struct RouteChevronFieldTests {
         _ chevron: RouteChevron,
         in field: inout RouteChevronField
     ) -> Bool {
-        field.claim(chevron, retrace: retrace, crossing: crossing)
+        field.claim(chevron)
     }
 
     // MARK: The stretch walked twice
@@ -120,14 +120,5 @@ struct RouteChevronFieldTests {
         #expect(Self.claim(Self.chevron(x: 60, ux: -1), in: &field) == false)
         // Conflicts with the dropped one at 60, but not with the drawn one at 0.
         #expect(Self.claim(Self.chevron(x: 110, ux: -1), in: &field))
-    }
-
-    /// The grid is a speed-up, not the rule: a field bucketed finer than the
-    /// clearance it is asked about still has to look far enough out.
-    @Test("a conflict beyond one bucket is still found")
-    func searchReachesPastOneCell() {
-        var field = Self.field(cellSize: 10)
-        Self.claim(Self.chevron(x: 0), in: &field)
-        #expect(Self.claim(Self.chevron(x: 60, ux: -1), in: &field) == false)
     }
 }
