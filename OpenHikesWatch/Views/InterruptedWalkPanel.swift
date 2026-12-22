@@ -9,9 +9,9 @@
 //  Views of their own rather than parts of ``WatchRecordingView``, so that a
 //  Discard the disk refused can be said on the panel it was pressed on. The
 //  recorder keeps the walk when the journal will not go (#1573), and a button
-//  that did nothing, silently, would read as a button that is broken. The
-//  line lasts as long as the panel: a phase that leaves and comes back draws
-//  a new one, with nothing to say.
+//  that did nothing, silently, would read as a button that is broken. A
+//  Continue that could not start is said here too, for the same reason. Only
+//  the last press is answered: each of the two takes the other's line away.
 //
 
 import OpenHikesShared
@@ -25,6 +25,9 @@ import SwiftUI
 /// where the hiker is now rather than drawing a line across the gap.
 struct InterruptedWalkPanel: View {
     let recovered: WatchRecoveredRecording
+    /// Why the last Continue could not start — see
+    /// ``WatchRecorder/Phase/interrupted(_:continueRefusal:)``.
+    let continueRefusal: String?
 
     @Environment(WatchModel.self) private var model
     @State private var isDiscardRefused = false
@@ -33,6 +36,14 @@ struct InterruptedWalkPanel: View {
         VStack(spacing: 6) {
             Label("Hike Interrupted", systemImage: "exclamationmark.arrow.circlepath")
                 .foregroundStyle(.orange)
+            // At the top rather than under the buttons, which on a small
+            // watch are below the fold of a panel drawn afresh.
+            if let continueRefusal {
+                Text(continueRefusal)
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+            }
             Text(WidgetFormat.length(meters: recovered.accumulator.distanceMeters))
                 .font(.title3.monospacedDigit())
             Text("Recording stopped at \(recovered.lastRecordedAt, style: .time). Everything before then is kept.")
@@ -40,7 +51,8 @@ struct InterruptedWalkPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                Task { await model.continueInterruptedRecording() }
+                isDiscardRefused = false
+                Task { await continueRecording() }
             } label: {
                 Label("Continue", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
@@ -53,6 +65,14 @@ struct InterruptedWalkPanel: View {
             }
             if isDiscardRefused { DiscardRefusedNote() }
         }
+    }
+
+    /// Continues, and tells VoiceOver why when it could not: the reason comes
+    /// up above the button that was pressed, where nothing would read it out.
+    private func continueRecording() async {
+        await model.continueInterruptedRecording()
+        guard case .interrupted(_, let refusal?) = model.recorder.phase else { return }
+        AccessibilityNotification.Announcement(refusal).post()
     }
 }
 

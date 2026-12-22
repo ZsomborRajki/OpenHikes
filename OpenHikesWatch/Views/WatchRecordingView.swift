@@ -110,8 +110,8 @@ struct WatchRecordingView: View {
                 saved(walk)
             case .unsaved(let walk):
                 UnsavedWalkPanel(walk: walk)
-            case .interrupted(let recovered):
-                InterruptedWalkPanel(recovered: recovered)
+            case let .interrupted(recovered, continueRefusal):
+                InterruptedWalkPanel(recovered: recovered, continueRefusal: continueRefusal)
             case .unreadableJournal:
                 UnreadableJournalPanel()
             case .failed(let message):

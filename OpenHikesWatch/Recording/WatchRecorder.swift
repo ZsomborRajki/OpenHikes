@@ -110,7 +110,11 @@ final class WatchRecorder: NSObject {
         case unsaved(WatchRecordedWalk)
         /// A recording the last process never finished, found in its journal
         /// at launch and waiting for the hiker to say what becomes of it.
-        case interrupted(WatchRecoveredRecording)
+        ///
+        /// `continueRefusal` is why the last Continue could not start, worded
+        /// as `.failed`'s is. In the phase, so that leaving it drops the
+        /// reason with it.
+        case interrupted(WatchRecoveredRecording, continueRefusal: String? = nil)
         /// A journal the last process left that could not be read at launch
         /// — see ``WatchRecordingRecovery/unreadable``. It may be the only
         /// copy of a walk, so Start waits until it reads, which is asked
@@ -295,10 +299,20 @@ final class WatchRecorder: NSObject {
         // Read once the prompts are answered, which the first time is
         // minutes after the tap: the walk, the window and the workout all
         // start then, and none of them counts the wait (#1715).
-        guard let clock = await WatchRecordingClock.starting(after: requestPermissions) else { return }
-        startedAt = clock.startedAt
-        window = clock.window
-        guard startWorkoutSession(at: clock.startedAt) else { return }
+        var refusal: String?
+        let clock = await WatchRecordingClock.starting {
+            refusal = await requestPermissions()
+            return refusal == nil
+        }
+        if let clock {
+            startedAt = clock.startedAt
+            window = clock.window
+            refusal = startWorkoutSession(at: clock.startedAt)
+        }
+        if let refusal {
+            phase = .failed(refusal)
+            return
+        }
         beginJournal()
         locations.startUpdatingLocation()
         phase = .recording
@@ -386,7 +400,13 @@ final class WatchRecorder: NSObject {
 
     // MARK: Permissions
 
-    private func requestPermissions() async -> Bool {
+    /// Asks for what a recording needs, and answers why it cannot begin, or
+    /// `nil` when it can.
+    ///
+    /// Handed back rather than written into ``phase``, because the caller
+    /// decides the phase: `.failed` for a Start, and never for a Continue,
+    /// whose walk is still only in the journal.
+    private func requestPermissions() async -> String? {
         switch await locationAuthorization() {
         case .authorizedWhenInUse, .authorizedAlways:
             break
@@ -396,17 +416,13 @@ final class WatchRecorder: NSObject {
             // location feed nothing was ever delivered to, "Finding your
             // position…" for as long as the hiker left it, and "that walk was
             // too short to keep" at the end of it.
-            phase = .failed(String(localized: "OpenHikes needs location access to record a hike."))
-            return false
+            return String(localized: "OpenHikes needs location access to record a hike.")
         @unknown default:
             break
         }
 
         guard HKHealthStore.isHealthDataAvailable() else {
-            phase = .failed(String(
-                localized: "This watch can’t start a workout, so a recording couldn’t stay running."
-            ))
-            return false
+            return String(localized: "This watch can’t start a workout, so a recording couldn’t stay running.")
         }
         do {
             // Share is what a session needs; heart rate is the one thing read,
@@ -416,14 +432,13 @@ final class WatchRecorder: NSObject {
                 toShare: [HKQuantityType.workoutType()],
                 read: [HKQuantityType(.heartRate)]
             )
-            return true
+            return nil
         } catch {
             Self.logger.error("Health authorization failed: \(error.localizedDescription, privacy: .public)")
-            phase = .failed(String(localized: """
+            return String(localized: """
                 OpenHikes needs permission to start a workout, \
                 which is what keeps a recording running.
-                """))
-            return false
+                """)
         }
     }
 
@@ -469,8 +484,9 @@ final class WatchRecorder: NSObject {
 
     /// Starts a session whose activity begins at `startDate`: a new
     /// recording's own start, so heart rate is collected from the moment the
-    /// walk is timed from, or now for one carried on.
-    private func startWorkoutSession(at startDate: Date = .now) -> Bool {
+    /// walk is timed from, or now for one carried on. Answers why it could
+    /// not, or `nil` once it has, as ``requestPermissions()`` does.
+    private func startWorkoutSession(at startDate: Date = .now) -> String? {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .hiking
         configuration.locationType = .outdoor
@@ -488,14 +504,13 @@ final class WatchRecorder: NSObject {
                     )
                 }
             }
-            return true
+            return nil
         } catch {
             Self.logger.error("Workout session failed to start: \(error.localizedDescription, privacy: .public)")
-            phase = .failed(String(localized: """
+            return String(localized: """
                 A workout couldn’t be started, \
                 so a recording wouldn’t survive the screen going dark.
-                """))
-            return false
+                """)
         }
     }
 
@@ -513,26 +528,6 @@ final class WatchRecorder: NSObject {
         attached.delegate = self
         workout.attach(attached, builder: collector)
     }
-
-    #if DEBUG
-    /// Puts a recording on the screen without starting one.
-    ///
-    /// For `Scripts/watch-screenshots.sh`, which needs a walk that is already
-    /// four kilometres in. A real recording cannot be asked for one: an
-    /// `HKWorkoutSession` started now reads zero, and the only way to a
-    /// non-zero figure is to walk a simulator for an hour. So the phase and
-    /// the figures are set and neither the session nor the location feed is
-    /// touched — which also means **nothing here can be stopped**, because
-    /// there is nothing running to stop. ``stop()`` on a seeded phase would
-    /// write a walk with no fixes in it; the frames never press it.
-    ///
-    /// Compiled out of a shipping build with everything else behind
-    /// ``WatchLaunchEnvironment``.
-    func applySeededRecording(_ phase: Phase, stats snapshot: WatchWalkAccumulatorSnapshot) {
-        self.phase = phase
-        stats.update(from: snapshot)
-    }
-    #endif
 
     /// Ends the session and throws the builder's workout away.
     ///
@@ -789,7 +784,7 @@ extension WatchRecorder {
     /// the one Stop writes over any copy the last Stop queued, which no
     /// drain sends while this recording holds it (#1572).
     func continueInterrupted() async {
-        guard case .interrupted(var recovered) = phase else { return }
+        guard case .interrupted(var recovered, _) = phase else { return }
         sessionID = recovered.sessionID
         phase = .preparing
         // That copy can be a batch of fixes ahead of the journal, and Stop's
@@ -803,12 +798,12 @@ extension WatchRecorder {
                 journaling { try $0.record(.fix(fix), at: fix.timestamp) }
             }
         }
-        guard await requestPermissions(), startWorkoutSession() else {
+        if let refusal = await requestPermissions() ?? startWorkoutSession() {
             // Back to the choice rather than on to the failure: the walk is
             // still only in the journal, and a `.failed` phase would let the
             // next Start write a fresh journal over it. Saving it as it stood
             // is still on offer.
-            phase = .interrupted(recovered)
+            phase = .interrupted(recovered, continueRefusal: refusal)
             return
         }
         resume(recovered, paused: false)
@@ -822,7 +817,7 @@ extension WatchRecorder {
     /// (#1572). It is left where it is, and goes once the hold lets go of
     /// it. The replay otherwise.
     func saveInterrupted() async {
-        guard case .interrupted(let recovered) = phase else { return }
+        guard case .interrupted(let recovered, _) = phase else { return }
         sessionID = recovered.sessionID
         phase = .saving
         _ = await settle { write in
@@ -845,7 +840,12 @@ extension WatchRecorder {
     @discardableResult func discardInterrupted() -> Bool {
         switch phase {
         case .interrupted, .unreadableJournal:
-            guard closeJournal() else { return false }
+            guard closeJournal() else {
+                // The refused Discard is the news now, so why an earlier
+                // Continue was refused makes way for it.
+                if case .interrupted(let recovered, _?) = phase { phase = .interrupted(recovered) }
+                return false
+            }
             phase = .idle
             return true
         case .idle, .preparing, .recording, .paused, .saving, .checkingJournal, .saved, .unsaved, .failed:
@@ -874,7 +874,7 @@ extension WatchRecorder {
     /// Carries on under the session HealthKit handed back, or leaves the
     /// choice with the hiker when there was none.
     private func adopt(_ recoveredSession: HKWorkoutSession?) {
-        guard case .interrupted(let recovered) = phase else {
+        guard case .interrupted(let recovered, _) = phase else {
             // The hiker answered before HealthKit did, and their answer
             // stands. A session nothing records into would only hold the app
             // awake.
