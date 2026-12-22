@@ -27,7 +27,7 @@ struct TileURLRedactionTests {
     /// The issue itself: a resolved URL for a key-gated provider must not carry
     /// the key into the log, whatever that provider calls the query item —
     /// Stadia says `api_key`, Thunderforest says `apikey`.
-    @Test("no provider's key survives into the log", arguments: TileProvider.rasterSources)
+    @Test("no provider's key survives into the log", arguments: Fixture.rasterProviders)
     func keysAreRedacted(provider: TileProvider) throws {
         let logged = try Self.resolvedURL(for: provider).redactedForLogging
         #expect(!logged.contains(Self.apiKey))
@@ -35,7 +35,7 @@ struct TileURLRedactionTests {
 
     /// Redaction that also destroyed the tile coordinates would be a fix
     /// nobody keeps: the whole point of the line is which tile was requested.
-    @Test("the tile is still identifiable", arguments: TileProvider.rasterSources)
+    @Test("the tile is still identifiable", arguments: Fixture.rasterProviders)
     func coordinatesAndHostSurvive(provider: TileProvider) throws {
         let url = try Self.resolvedURL(for: provider)
         let logged = url.redactedForLogging

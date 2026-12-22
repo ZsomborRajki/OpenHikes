@@ -49,7 +49,7 @@ struct OfflineCountriesElevationSwitchTests {
             await settleDelegateHop(until: "the area is down") { harness.countries.isInstalled("SI") }
 
             #expect(harness.countries.installed["SI"]?.hasElevation == false)
-            #expect(harness.store.installed().first?.hasElevation == false)
+            #expect(try harness.store.indexedRecords().first?.hasElevation == false)
             #expect(harness.archives.elevationSquares([Heights.square]).isEmpty)
         }
     }
@@ -91,7 +91,7 @@ struct OfflineCountriesElevationSwitchTests {
                     && !harness.archives.elevationSquares([Heights.square]).isEmpty
             }
             #expect(harness.countries.installed["SI"]?.hasElevation == true)
-            #expect(harness.store.installed().first?.hasElevation == true)
+            #expect(try harness.store.indexedRecords().first?.hasElevation == true)
             #expect(harness.fileExists(heights))
             #expect(harness.countries.addition(to: "SI") == nil)
             let database = StubTrailCellDatabase()
@@ -117,7 +117,7 @@ struct OfflineCountriesElevationSwitchTests {
 
             harness.countries.setIncludesElevation(false)
             #expect(harness.countries.installed["SI"]?.hasElevation == true)
-            #expect(harness.store.installed().first?.hasElevation == true)
+            #expect(try harness.store.indexedRecords().first?.hasElevation == true)
             #expect(harness.fileExists(heights), "the switch deletes nothing")
             let offer = try #require(harness.countries.removal(from: "SI"))
             #expect(offer.extras == .elevation)
@@ -128,7 +128,7 @@ struct OfflineCountriesElevationSwitchTests {
                 harness.archives.elevationSquares([Heights.square]).isEmpty
             }
             #expect(harness.countries.installed["SI"]?.hasElevation == false)
-            #expect(harness.store.installed().first?.hasElevation == false)
+            #expect(try harness.store.indexedRecords().first?.hasElevation == false)
             #expect(!harness.fileExists(heights))
             #expect(harness.countries.isDrawn("SI"), "the area stays")
             #expect(harness.countries.removal(from: "SI") == nil)
@@ -207,7 +207,7 @@ struct OfflineCountriesElevationSwitchTests {
             await settleDelegateHop(until: "both are in") { harness.countries.downloads["SI"] == nil }
 
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .detail, .elevation])
-            #expect(harness.store.installed().first?.country == withAll)
+            #expect(try harness.store.indexedRecords().first?.country == withAll)
             #expect(harness.countries.addition(to: "SI") == nil)
 
             harness.countries.setIncludesDetail(false)
@@ -277,7 +277,7 @@ struct OfflineCountriesElevationSwitchTests {
             await settleDelegateHop(until: "both are in") { harness.countries.downloads["SI"] == nil }
 
             #expect(gained.files.allSatisfy(harness.fileExists))
-            #expect(harness.store.installed().first?.country == gained)
+            #expect(try harness.store.indexedRecords().first?.country == gained)
         }
     }
 

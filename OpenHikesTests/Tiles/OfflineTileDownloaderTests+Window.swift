@@ -65,7 +65,7 @@ extension OfflineDownloadStateTests {
 
     private static func plannedKeys() -> [String] {
         OfflineTileDownloader.tileKeys(
-            for: Fixture.coordinates(Fixture.ridgeRoute),
+            in: TileBoundingBox(route: Fixture.coordinates(Fixture.ridgeRoute)),
             providerID: deepSource.providerID,
             providerMaxZoom: deepSource.maximumZ,
             maxZoom: deepSource.maximumZ

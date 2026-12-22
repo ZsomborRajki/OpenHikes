@@ -94,8 +94,8 @@ nonisolated extension TileCache {
     /// The ceiling for `providerID`, or `nil` where its terms set none.
     ///
     /// The provider catalog's own figure — the licensed one. Instances use
-    /// ``durableByteLimit(forProviderID:)`` below, which applies the test
-    /// scale; this static form is for the pure provider facts, like
+    /// ``durableByteLimit(for:)`` below, which applies the test scale; this
+    /// static form is for the pure provider facts, like
     /// ``OfflineTileDownloader/tileBudget(forProviderID:)``.
     static func durableByteLimit(forProviderID providerID: String?) -> Int64? {
         durableQuota(forProviderID: providerID)?.byteLimit
@@ -105,11 +105,6 @@ nonisolated extension TileCache {
     func durableByteLimit(for quota: DurableTileQuota) -> Int64 {
         guard durableByteLimitScale != 1 else { return quota.byteLimit }
         return max(1, Int64(Double(quota.byteLimit) * durableByteLimitScale))
-    }
-
-    /// This cache's effective ceiling for `providerID`'s quota.
-    func durableByteLimit(forProviderID providerID: String?) -> Int64? {
-        Self.durableQuota(forProviderID: providerID).map(durableByteLimit(for:))
     }
 
     // MARK: Measurement

@@ -45,7 +45,7 @@ struct TileDurableAccountingTests {
     /// ceiling that rounded a byte the *other* way would leave room for the
     /// write these tests need to see go through unreserved.
     private static var scaleForTwoTiles: Double {
-        Double(TileStore.tileByteCount * 2 - 1) / Double(TileProvider.stadiaDurableByteLimit)
+        Double(TileStore.tileByteCount * 2 - 1) / Double(DurableTileQuota.stadia.byteLimit)
     }
 
     private static func key(_ index: Int, provider providerID: String = stadia) -> String {

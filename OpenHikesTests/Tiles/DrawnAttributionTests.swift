@@ -61,7 +61,7 @@ struct DrawnAttributionTests {
         #expect(drawn.hasLinks, "a line with links is a line that is shown")
     }
 
-    @Test("every map keeps all of its own credits under the layer", arguments: TileProvider.rasterSources)
+    @Test("every map keeps all of its own credits under the layer", arguments: Fixture.rasterProviders)
     func noProviderCreditIsDropped(provider: TileProvider) throws {
         let drawn = try #require(TileAttribution.drawn(base: provider.attribution, layer: layer))
         #expect(Array(drawn.credits.prefix(provider.attribution.credits.count)) == provider.attribution.credits)

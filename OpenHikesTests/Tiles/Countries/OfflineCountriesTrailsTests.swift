@@ -103,7 +103,7 @@ struct OfflineCountriesTrailsTests {
             let roles: [OfflineCountryManifest.Role] = withDetail ? [.basemap, .detail, .trails] : [.basemap, .trails]
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == roles)
             #expect(harness.countries.installed["SI"]?.hasDetail == withDetail)
-            #expect(harness.store.installed().first?.country == withTrails)
+            #expect(try harness.store.indexedRecords().first?.country == withTrails)
             let extras = OfflineCountryExtras(detail: withDetail, elevation: true)
             #expect(withTrails.files(with: extras).allSatisfy(harness.fileExists))
         }
@@ -134,7 +134,7 @@ struct OfflineCountriesTrailsTests {
                 harness.countries.downloads["SI"] == nil
                     && !harness.archives.trailCells(named: [Self.ljubljana]).isEmpty
             }
-            #expect(harness.store.installed().first?.country == withTrails)
+            #expect(try harness.store.indexedRecords().first?.country == withTrails)
             #expect(harness.store.pending().isEmpty)
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .trails])
             #expect(harness.downloader.requests.count == 2, "the zoom 15 is not asked for")

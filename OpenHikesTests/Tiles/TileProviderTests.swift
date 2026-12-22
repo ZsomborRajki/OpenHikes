@@ -54,7 +54,7 @@ struct TileProviderTests {
     /// they are what ``MapAttributionView`` draws on the map. Projected rather
     /// than stored — a source built before a catalog change must not go on
     /// crediting the wrong party.
-    @Test("an active source carries its provider's credits", arguments: TileProvider.rasterSources)
+    @Test("an active source carries its provider's credits", arguments: Fixture.rasterProviders)
     func sourceAttributionMatchesProvider(provider: TileProvider) {
         let source = ActiveTileSource(
             providerID: provider.id,
@@ -81,7 +81,7 @@ struct TileProviderTests {
     /// the words — "Absolutely no bulk-downloading" is not the only clause in
     /// those terms with teeth. Apple's is the exception: MapKit draws its own
     /// Legal link and the app must not duplicate it.
-    @Test("every raster source's attribution links out", arguments: TileProvider.rasterSources)
+    @Test("every raster source's attribution links out", arguments: Fixture.rasterProviders)
     func attributionLinksOut(provider: TileProvider) {
         #expect(provider.attribution.hasLinks)
         for credit in provider.attribution.credits {
@@ -151,7 +151,7 @@ struct TileProviderTests {
         // inferred separately from the `Int64?` on the left — which made this
         // fail while printing two identical numbers.
         let hundredMegabytes: Int64 = 100 * 1024 * 1024
-        #expect(TileProvider.stadiaDurableByteLimit == hundredMegabytes)
+        #expect(DurableTileQuota.stadia.byteLimit == hundredMegabytes)
         #expect(DurableTileQuota.all == [.stadia])
         let stadiaStyles = TileProvider.all.filter { $0.apiKeyPlistKey == "StadiaAPIKey" }
         #expect(stadiaStyles.count >= 2)
@@ -185,7 +185,7 @@ struct TileProviderTests {
 
     /// A capped provider's download budget has to fit under its ceiling, or
     /// every full download would plan more tiles than it could ever save.
-    @Test("a capped provider's tile budget fits its ceiling", arguments: TileProvider.rasterSources)
+    @Test("a capped provider's tile budget fits its ceiling", arguments: Fixture.rasterProviders)
     func budgetFitsCeiling(provider: TileProvider) {
         let budget = OfflineTileDownloader.tileBudget(forProviderID: provider.id)
         #expect(budget > 0)
@@ -200,7 +200,7 @@ struct TileProviderTests {
     /// The half of the description only a real tile source has. Split from the
     /// check above because the system base map has no template to fill and no
     /// zoom ceiling to respect — it installs no overlay at all.
-    @Test("every raster source has a usable template", arguments: TileProvider.rasterSources)
+    @Test("every raster source has a usable template", arguments: Fixture.rasterProviders)
     func rasterCatalogIsComplete(provider: TileProvider) {
         #expect(provider.maximumZ >= OfflineTileDownloader.minZoom)
         #expect(provider.urlTemplate.contains("{z}"))
@@ -223,11 +223,11 @@ struct TileProviderTests {
         #expect(apple.apiKeyPlistKey == nil)
         #expect(!apple.supportsBulkDownload)
         #expect(apple.durableByteLimit == nil)
-        #expect(apple.renderedSource == nil)
+        #expect(apple.renderedBase.tileSource == nil)
         let style = try #require(apple.systemStyle)
         #expect(apple.renderedBase == .system(style))
         #expect(apple.renderedBase.chrome == .system)
-        #expect(!TileProvider.rasterSources.contains(apple))
+        #expect(!Fixture.rasterProviders.contains(apple))
     }
 
     /// Each of Apple's entries draws its own map: two entries that asked for
@@ -241,12 +241,12 @@ struct TileProviderTests {
 
     /// Every real tile source still resolves to something the map can draw —
     /// the `nil` above has exactly one origin.
-    @Test("only the system base maps have no rendered source", arguments: TileProvider.rasterSources)
+    @Test("only the system base maps have no rendered source", arguments: Fixture.rasterProviders)
     func rasterSourcesRender(provider: TileProvider) {
         #expect(provider.systemStyle == nil)
-        #expect(provider.renderedSource != nil)
-        #expect(provider.renderedSource?.providerID == provider.id)
-        #expect(provider.renderedBase.tileSource == provider.renderedSource)
+        #expect(provider.renderedBase.tileSource != nil)
+        #expect(provider.renderedBase.tileSource?.providerID == provider.id)
+        #expect(provider.renderedBase.tileSource == ActiveTileSource(provider))
         #expect(provider.renderedBase.chrome != .system, "a tile map's controls never follow the phone")
     }
 
@@ -447,7 +447,7 @@ struct TileProviderTests {
     /// downloader silently skips any tile whose URL doesn't — and leave no
     /// placeholder behind, since one ``TileProvider/url(template:z:x:y:)``
     /// was never taught would ask the host for a tile the map never draws.
-    @Test("a filled template produces a usable tile URL", arguments: TileProvider.rasterSources)
+    @Test("a filled template produces a usable tile URL", arguments: Fixture.rasterProviders)
     func tileURLs(provider: TileProvider) throws {
         let template = provider.resolvedTemplate(apiKey: "K")
         let url = try #require(TileProvider.url(template: template, z: 14, x: 8723, y: 5685))

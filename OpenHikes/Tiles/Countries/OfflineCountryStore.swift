@@ -103,12 +103,6 @@ nonisolated struct OfflineCountryStore: Sendable {
         list(Record.self, at: indexURL)
     }
 
-    /// The areas downloaded, as far as can be read.
-    func installed() -> [Record] {
-        guard case let .holding(records) = index() else { return [] }
-        return records
-    }
-
     func write(installed records: [Record]) throws {
         try write(records, to: indexURL)
     }

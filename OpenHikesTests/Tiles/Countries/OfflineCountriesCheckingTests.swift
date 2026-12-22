@@ -91,7 +91,7 @@ struct OfflineCountriesCheckingTests {
             try await replaceWhileChecking(country, in: harness)
 
             #expect(harness.countries.isInstalled("SI"), "the new try kept its basemap, and installed")
-            #expect(harness.store.installed().map(\.country) == [country])
+            #expect(try harness.store.indexedRecords().map(\.country) == [country])
         }
     }
 
@@ -116,7 +116,7 @@ struct OfflineCountriesCheckingTests {
             try await replaceWhileChecking(new, in: harness)
 
             #expect(harness.countries.isInstalled("SI"))
-            #expect(harness.store.installed().map(\.country) == [new])
+            #expect(try harness.store.indexedRecords().map(\.country) == [new])
         }
     }
 }

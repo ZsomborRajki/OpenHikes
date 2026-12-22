@@ -92,7 +92,7 @@ struct OfflineCountriesPlacesTests {
             }
 
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .places])
-            #expect(harness.store.installed().first?.country == withPlaces)
+            #expect(try harness.store.indexedRecords().first?.country == withPlaces)
             #expect(harness.countries.addition(to: "SI") == nil, "nothing is left to offer")
         }
     }

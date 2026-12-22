@@ -249,14 +249,6 @@ final class AutoSaveController {
         store.isCapReached(for: hike.id)
     }
 
-    /// The hike auto-save is currently running for, if any.
-    ///
-    /// A caller that has to stop it while it empties the manifests and then
-    /// put it back — Settings' delete-all — brackets the work with
-    /// ``beginStorageAction()`` and ``endStorageAction()`` instead, which
-    /// arm whatever ``selectedHike`` is by then.
-    var currentHike: Hike? { activeHike }
-
     /// Stops background tile work from creating new ownership after the final
     /// lifecycle flush. Pending keys are acknowledged only after SwiftData
     /// confirms the manifest was persisted.

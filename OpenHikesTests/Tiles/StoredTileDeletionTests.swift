@@ -215,7 +215,7 @@ struct StoredTileDeletionTests {
             by nobody, and deleted at the next launch trim — for a hike the hiker still has.
             """
         )
-        #expect(controller.currentHike?.id == hike.id, "nothing else re-arms it: the selection never changed")
+        #expect(controller.isSaving(for: hike), "nothing else re-arms it: the selection never changed")
         #expect(sandbox.isSaved(Self.corridorKey))
     }
 
@@ -455,7 +455,7 @@ struct StoredTileDeletionTests {
         #expect(Set(deleting.autoSavedTileKeys) == [Self.sharedKey, Self.exclusiveKey])
         #expect(deleting.offlineDownloads.count == 1)
         #expect(
-            controller.currentHike?.id == deleting.id,
+            controller.isSaving(for: deleting),
             "auto-save is stood down by a deletion, not by an attempt at one"
         )
         #expect(sandbox.isSaved(Self.sharedKey))

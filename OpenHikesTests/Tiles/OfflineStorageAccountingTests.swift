@@ -126,7 +126,7 @@ struct StorageAccountingTests {
         )
         let fullKeys = Set(
             OfflineTileDownloader.tileKeys(
-                for: route,
+                in: TileBoundingBox(route: route),
                 providerID: provider.id,
                 providerMaxZoom: provider.maximumZ,
                 maxZoom: 12

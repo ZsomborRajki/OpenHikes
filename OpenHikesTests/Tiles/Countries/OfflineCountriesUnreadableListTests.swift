@@ -44,6 +44,7 @@ struct OfflineCountriesUnreadableListTests {
             try basemap.write(to: store.fileURL(for: file))
             let index = directory.appending(path: "index.json")
             try unreadable.write(to: index)
+            #expect(throws: OfflineCountryStore.UnreadableIndex.self) { try store.indexedRecords() }
             let archives = OfflineCountryArchives()
             let countries = countries(store, archives: archives)
 

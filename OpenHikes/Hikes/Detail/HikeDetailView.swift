@@ -537,7 +537,7 @@ private extension HikeDetailView {
 
     /// `nil` when the selected map draws no raster tiles, which is also when
     /// there is nothing a download could fetch.
-    private var activeTileSource: ActiveTileSource? { activeProvider.renderedSource }
+    private var activeTileSource: ActiveTileSource? { activeProvider.renderedBase.tileSource }
 
     /// Whether the selected map is fetched as tiles, which is what auto-save
     /// keeps. The hiking-route layer over it is not: it is drawn from squares

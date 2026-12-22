@@ -163,7 +163,8 @@ struct AutoSaveRouteEditTests {
         controller.sceneDidBecomeActive()
         await controller.waitForActivation()
 
-        #expect(controller.currentHike?.id == (deselecting ? nil : next.id))
+        #expect(controller.isSaving(for: next) == !deselecting)
+        #expect(!controller.isSaving(for: left), "the hike being left is not put back, whatever was selected")
     }
 
     /// A second edit landing before the first one's corridor is ready: only
@@ -221,7 +222,7 @@ struct AutoSaveRouteEditTests {
         held.open()
         await superseded.value
 
-        #expect(controller.currentHike?.id == hike.id)
+        #expect(controller.isSaving(for: hike))
         let key = "autosave-route-edit/17/late@2.0"
         try await persist(key: key, on: Self.movedRoute[2])
         controller.flushPendingKeys()

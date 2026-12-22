@@ -109,7 +109,7 @@ struct OfflineCountriesElevationTests {
             }
 
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .elevation])
-            #expect(harness.store.installed().first?.country == withHeights)
+            #expect(try harness.store.indexedRecords().first?.country == withHeights)
             #expect(withHeights.files(with: .elevation).allSatisfy(harness.fileExists))
         }
     }

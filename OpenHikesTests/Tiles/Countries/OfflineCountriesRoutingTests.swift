@@ -110,7 +110,7 @@ struct OfflineCountriesRoutingTests {
             }
 
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .routing])
-            #expect(harness.store.installed().first?.country == withRouting)
+            #expect(try harness.store.indexedRecords().first?.country == withRouting)
             #expect(harness.countries.addition(to: "SI") == nil, "nothing is left to offer")
         }
     }

@@ -93,7 +93,7 @@ struct OfflineDownloadFootprintTests {
     private func currentGrid(of hike: Hike) -> Set<String> {
         Set(
             OfflineTileDownloader.tileKeys(
-                for: hike.route.map(\.clCoordinate),
+                in: TileBoundingBox(route: hike.route.map(\.clCoordinate)),
                 providerID: Self.source.providerID,
                 providerMaxZoom: TileProvider.stadiaOutdoors.maximumZ,
                 maxZoom: Self.source.maximumZ

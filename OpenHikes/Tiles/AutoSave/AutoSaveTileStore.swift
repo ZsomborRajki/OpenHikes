@@ -114,31 +114,6 @@ nonisolated final class AutoSaveTileStore: Sendable {
         self.tileCache = tileCache
     }
 
-    /// Makes `hikeID` the active auto-save target. Replaces any previously
-    /// active hike.
-    ///
-    /// **Test seam.** No production path calls this, and none should: it
-    /// builds the corridor synchronously on the caller's thread, which is the
-    /// work the two-phase ``beginActiveHike(id:knownKeys:acceptsNewClaims:)``
-    /// / ``updateCorridor(_:for:)`` split exists to keep off the main actor —
-    /// see `AutoSaveController.activate(_:)`. It survives because a test
-    /// that only needs a store pointed at a route should not have to
-    /// reproduce that sequence.
-    func setActiveHike(
-        id: UUID,
-        route: [CLLocationCoordinate2D],
-        knownKeys: Set<String>,
-        acceptsNewClaims: Bool = true
-    ) {
-        let corridor = TileCorridor(route: route, bufferMeters: Self.corridorBufferMeters)
-        beginActiveHike(
-            id: id,
-            knownKeys: knownKeys,
-            acceptsNewClaims: acceptsNewClaims
-        )
-        updateCorridor(corridor, for: id)
-    }
-
     /// Installs the inexpensive ownership state immediately while the route
     /// corridor is prepared off-main. The empty corridor rejects every tile,
     /// so no claim can be attached to the hike before its real bounds arrive.
