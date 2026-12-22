@@ -69,7 +69,8 @@ struct OpenHikesApp: App {
             let coordinator = HikeIntentCoordinator(
                 recorder: appModel.hikeRecorder,
                 container: appModel.container,
-                walkUnderWay: { [weak walkSession = appModel.walkSession] in walkSession?.walkUnderWayTitle }
+                walkUnderWay: { [weak walkSession = appModel.walkSession] in walkSession?.walkUnderWayTitle },
+                storageIsDurable: appModel.startupIssue == nil
             )
             AppDependencyManager.shared.add(dependency: coordinator)
             let recordingControl: any HikeRecordingControlHandling = coordinator

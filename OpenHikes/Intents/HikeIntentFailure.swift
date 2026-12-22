@@ -25,6 +25,9 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     /// underlying text is logged where it is caught rather than carried here:
     /// every string this enum holds is read out loud.
     case couldNotSave
+    /// Asked about one hike that is not in the library. Not ``noHikesYet``,
+    /// which is about the library and not about a hike in it.
+    case hikeNotFound
     /// A start that is waiting on location the hiker has not given. Asked
     /// for from somewhere that cannot put the prompt up — the watch — while
     /// the phone has never been asked, or holds only approximate location;
@@ -93,6 +96,7 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
                 """
         )
         case .recording(let failure): failure.errorDescription
+        case .hikeNotFound: String(localized: "That hike isn’t in OpenHikes any more.")
         case .noHikesYet: String(localized: "There aren’t any hikes in OpenHikes yet.")
         case .nothingWalkedYet: String(localized: "You haven’t walked any of your hikes yet.")
         case .storage: String(localized: "Your hikes couldn’t be read.")
@@ -101,7 +105,7 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
 
     var recoverySuggestion: String? {
         switch self {
-        case .alreadyRecording, .noActiveRecording, .notPaused, .noHikesYet, .nothingWalkedYet,
+        case .alreadyRecording, .hikeNotFound, .noActiveRecording, .notPaused, .noHikesYet, .nothingWalkedYet,
             .needsLocationPermission, .recordingNeedsDiscardChoice, .unknownDay, .walking:
             nil
         case .busyFinishing: String(localized: "Try again in a moment.")
