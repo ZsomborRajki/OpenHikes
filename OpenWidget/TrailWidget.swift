@@ -161,25 +161,6 @@ nonisolated enum WidgetRecordingFixPolicy {
     }
 }
 
-@MainActor
-final class WidgetRecordingRequest {
-    typealias Completion = () -> Void
-
-    let sessionID: UUID
-    private var completion: Completion?
-
-    init(sessionID: UUID, completion: @escaping Completion) {
-        self.sessionID = sessionID
-        self.completion = completion
-    }
-
-    func consume() -> (sessionID: UUID, completion: Completion)? {
-        guard let completion else { return nil }
-        self.completion = nil
-        return (sessionID, completion)
-    }
-}
-
 struct TrailWidgetProvider: AppIntentTimelineProvider {
     /// How far ahead the timeline schedules its self-healing reload.
     ///
@@ -459,7 +440,7 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         private static let minimumSamplingInterval: TimeInterval = 15 * 60
 
         private let manager = CLLocationManager()
-        private var request: WidgetRecordingRequest?
+        private var waiting: (sessionID: UUID, continuation: CheckedContinuation<Void, Never>)?
         private var timeoutTask: Task<Void, Never>?
 
         override private init() {
@@ -468,65 +449,33 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
             manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         }
 
-        /// `requestFix` as an `await`, answering whether a location request
-        /// was issued and waited for. The callback is invoked exactly once on
-        /// every path — `WidgetRecordingRequest.consume()` is what guarantees
-        /// it for the two that race (a fix arriving and the timeout firing) —
-        /// which is the precondition a checked continuation needs.
+        /// Whether a location request was made and waited for. `false`, at
+        /// once, for one already in flight, a location the widget is not
+        /// allowed, or a sample already taken for this recording in the last
+        /// fifteen minutes.
         ///
-        /// `false` is a request declined, which resumes at once: one already
-        /// in flight, a location the widget is not allowed, or a sample
-        /// already taken for this recording in the last fifteen minutes.
-        /// Nothing was waited for then, so the timeline has nothing new to
-        /// read.
+        /// The claim comes last, because taking it spends those fifteen
+        /// minutes. Cancelling the caller does not end the wait: a fix, an
+        /// error or the timeout does.
         func fix(for sessionID: UUID) async -> Bool {
-            var issued = false
+            guard waiting == nil,
+                  manager.isAuthorizedForWidgetUpdates,
+                  [.authorizedAlways, .authorizedWhenInUse].contains(manager.authorizationStatus),
+                  (try? SharedStore.claimRecordingWidgetSample(
+                      sessionID: sessionID,
+                      minimumInterval: Self.minimumSamplingInterval
+                  )) == true
+            else { return false }
+
             await withCheckedContinuation { continuation in
-                issued = requestFix(for: sessionID) { continuation.resume() }
-            }
-            return issued
-        }
-
-        /// Whether a request went out. A declined one has called `completion`
-        /// before this returns.
-        func requestFix(for sessionID: UUID, completion: @escaping () -> Void) -> Bool {
-            guard request == nil else {
-                completion()
-                return false
-            }
-            guard manager.isAuthorizedForWidgetUpdates else {
-                completion()
-                return false
-            }
-            switch manager.authorizationStatus {
-            case .authorizedAlways, .authorizedWhenInUse: break
-            case .notDetermined, .restricted, .denied:
-                completion()
-                return false
-            @unknown default:
-                completion()
-                return false
-            }
-            guard (
-                try? SharedStore.claimRecordingWidgetSample(
-                    sessionID: sessionID,
-                    minimumInterval: Self.minimumSamplingInterval
-                )
-            ) == true else {
-                completion()
-                return false
-            }
-
-            request = WidgetRecordingRequest(
-                sessionID: sessionID,
-                completion: completion
-            )
-            manager.requestLocation()
-            timeoutTask = Task { [weak self] in
-                do {
-                    try await Task.sleep(for: .seconds(8))
-                } catch { return }
-                self?.finish()
+                waiting = (sessionID, continuation)
+                manager.requestLocation()
+                timeoutTask = Task { [weak self] in
+                    do {
+                        try await Task.sleep(for: .seconds(8))
+                    } catch { return }
+                    self?.finish()
+                }
             }
             return true
         }
@@ -557,16 +506,17 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
             with location: CLLocation? = nil,
             now: Date = Date()
         ) {
+            // Taken out before it is resumed, so a fix, an error and the
+            // timeout that race for one request resume it once between them.
+            guard let (sessionID, continuation) = waiting else { return }
+            waiting = nil
             timeoutTask?.cancel()
             timeoutTask = nil
-            let completedRequest = request?.consume()
-            request = nil
-            let requestedSessionID = completedRequest?.sessionID
+            defer { continuation.resume() }
 
             if let location,
-               let requestedSessionID,
                let recording = SharedStore.loadRecording(),
-               recording.sessionID == requestedSessionID,
+               recording.sessionID == sessionID,
                recording.isCapturingFixes,
                WidgetRecordingFixPolicy.accepts(
                    location,
@@ -574,7 +524,7 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
                ) {
                 _ = try? SharedStore.appendPendingRecordingFix(
                     SharedRecordingFix(
-                        sessionID: requestedSessionID,
+                        sessionID: sessionID,
                         latitude: location.coordinate.latitude,
                         longitude: location.coordinate.longitude,
                         timestamp: location.timestamp,
@@ -585,7 +535,6 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
                     )
                 )
             }
-            completedRequest?.completion()
         }
     }
 }

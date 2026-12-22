@@ -104,23 +104,4 @@ struct WidgetRecordingRequestTests {
         // A NaN height made the encoder throw, which lost the position too.
         #expect(height(.nan, at: 5) == nil)
     }
-
-    @MainActor
-    @Test("a timeout completion cannot fire again for a late fix")
-    func completionIsOneShot() {
-        let sessionID = UUID()
-        var completionCount = 0
-        let request = WidgetRecordingRequest(sessionID: sessionID) {
-            completionCount += 1
-        }
-
-        let timeout = request.consume()
-        timeout?.completion()
-        let lateFix = request.consume()
-        lateFix?.completion()
-
-        #expect(timeout?.sessionID == sessionID)
-        #expect(lateFix == nil)
-        #expect(completionCount == 1)
-    }
 }
