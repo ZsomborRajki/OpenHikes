@@ -43,7 +43,7 @@ struct OfflineCountriesElevationSwitchTests {
 
             harness.countries.download(slovenia)
             #expect(harness.downloader.requests.map(\.key.role) == [.basemap])
-            let mapOnly = slovenia.byteCount(withDetail: true, withElevation: false)
+            let mapOnly = slovenia.byteCount(with: .detail)
             #expect(harness.countries.byteCount(of: slovenia) == mapOnly)
             try harness.land([.basemap: basemap])
             await settleDelegateHop(until: "the area is down") { harness.countries.isInstalled("SI") }

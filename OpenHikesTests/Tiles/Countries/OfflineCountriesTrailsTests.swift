@@ -104,7 +104,8 @@ struct OfflineCountriesTrailsTests {
             #expect(harness.countries.installed["SI"]?.files.map(\.role) == roles)
             #expect(harness.countries.installed["SI"]?.hasDetail == withDetail)
             #expect(harness.store.installed().first?.country == withTrails)
-            #expect(withTrails.files(withDetail: withDetail, withElevation: true).allSatisfy(harness.fileExists))
+            let extras = OfflineCountryExtras(detail: withDetail, elevation: true)
+            #expect(withTrails.files(with: extras).allSatisfy(harness.fileExists))
         }
     }
 

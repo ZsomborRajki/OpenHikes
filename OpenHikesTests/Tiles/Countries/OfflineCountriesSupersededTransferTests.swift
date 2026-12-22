@@ -52,14 +52,14 @@ struct OfflineCountriesSupersededTransferTests {
             try harness.downloader.land(firstBasemap, as: basemap)
             harness.downloader.fail(firstExtras, resumeData: nil)
 
-            #expect(!replacement.staged.contains(.basemap), "the old file is not the new download's")
+            #expect(!replacement.progress(of: .basemap).isStaged, "the old file is not the new download's")
             #expect(replacement.writtenBytes == 0)
             #expect(!replacement.hasFailed, "the old failure is not the new download's")
             #expect(harness.countries.downloads["SI"] === replacement)
 
             // The replacement's own come through.
             try harness.downloader.land(.basemap, as: basemap)
-            #expect(replacement.staged.contains(.basemap))
+            #expect(replacement.progress(of: .basemap).isStaged)
         }
     }
 
@@ -78,8 +78,8 @@ struct OfflineCountriesSupersededTransferTests {
 
             let replacement = try #require(harness.countries.downloads["SI"])
             #expect(!replacement.hasFailed)
-            #expect(replacement.resumeData[.basemap] == nil, "nothing of the old transfer is resumed from")
-            #expect(replacement.inFlight.contains(.basemap))
+            #expect(replacement.progress(of: .basemap).resumeData == nil, "nothing of the old transfer is resumed from")
+            #expect(replacement.progress(of: .basemap).isInFlight)
         }
     }
 

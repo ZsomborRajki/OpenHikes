@@ -35,16 +35,16 @@ struct OfflineCountryRow: View {
     @State private var isRetrying = false
 
     var body: some View {
-        let download = countries.downloads[country.id]
+        let state = countries.rowState(of: country)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Button(action: onSelect) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(namesCountry ? OfflineCountries.fullName(of: country) : OfflineCountries.name(of: country))
                             .foregroundStyle(.primary)
-                        status(download)
+                        Text(state.status)
                             .font(.footnote)
-                            .foregroundStyle(download?.hasFailed == true || isDamaged(download) ? .red : .secondary)
+                            .foregroundStyle(state.isFailure ? .red : .secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
@@ -53,13 +53,13 @@ struct OfflineCountryRow: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("offline-country-\(country.id)")
-                action(download)
+                action(state)
             }
             offers
         }
         .listRowBackground(background.map { Rectangle().fill($0) })
-        .swipeActions { deletion(of: download) }
-        .contextMenu { deletion(of: download) }
+        .swipeActions { deletion(in: state) }
+        .contextMenu { deletion(in: state) }
     }
 
     /// What the switches at the head of the list ask of this area that it
@@ -126,8 +126,8 @@ struct OfflineCountryRow: View {
     /// offered while it ran. Without the second a download that can never
     /// finish stayed on its row for good.
     @ViewBuilder
-    private func deletion(of download: OfflineCountryDownload?) -> some View {
-        if download?.hasFailed == true {
+    private func deletion(in state: OfflineCountryRowState) -> some View {
+        if case .failed = state {
             Button("Cancel Download", systemImage: "xmark", role: .destructive) {
                 countries.cancel(country.id)
             }
@@ -139,60 +139,24 @@ struct OfflineCountryRow: View {
         }
     }
 
-    /// Whether the row says that a file on the device would not open, and
-    /// offers it again: with no download under way, and no update, which
-    /// replaces every file.
-    private func isDamaged(_ download: OfflineCountryDownload?) -> Bool {
-        download == nil && countries.update(for: country.id) == nil && countries.needsRepair(country.id)
-    }
-
     @ViewBuilder
-    private func status(_ download: OfflineCountryDownload?) -> some View {
-        if let download {
-            switch download.phase {
-            case .waitingForWiFi: Text("Waiting for Wi-Fi")
-            case .downloading:
-                Text("\(Self.bytes(download.writtenBytes)) of \(Self.bytes(download.byteCount))")
-            case .checking: Text("Checking…")
-            case let .failed(failure): Text(Self.message(for: failure))
-            }
-        } else if let update = countries.update(for: country.id) {
-            Text("Update available · \(Self.bytes(countries.byteCount(of: update)))")
-        } else if isDamaged(download) {
-            Text(Self.message(for: .damaged))
-        } else if let record = countries.installed[country.id] {
-            // Whether it has its heights, which the size alone would not
-            // say, and which *Elevation Data* no longer says either: the
-            // switch is what the hiker means to keep, not what is here.
-            if record.hasElevation {
-                Text("Downloaded with elevation · \(Self.bytes(record.byteCount))")
-            } else {
-                Text("Downloaded without elevation · \(Self.bytes(record.byteCount))")
-            }
-        } else {
-            Text(Self.bytes(countries.byteCount(of: country)))
-        }
-    }
-
-    @ViewBuilder
-    private func action(_ download: OfflineCountryDownload?) -> some View {
+    private func action(_ state: OfflineCountryRowState) -> some View {
         let name = OfflineCountries.name(of: country)
-        if let download, !download.hasFailed {
-            if download.phase == .checking {
-                ProgressView()
-                    .minimumTapTarget()
-            } else {
-                Button {
-                    countries.cancel(country.id)
-                } label: {
-                    OfflineCountryProgressRing(fraction: download.fraction)
-                }
-                .buttonStyle(.plain)
-                .minimumTapTarget()
-                .accessibilityLabel("Cancel Download")
-                .accessibilityValue(download.fraction.formatted(.percent.precision(.fractionLength(0))))
+        switch state {
+        case .waitingForWiFi(let download), .downloading(let download):
+            Button {
+                countries.cancel(country.id)
+            } label: {
+                OfflineCountryProgressRing(fraction: download.fraction)
             }
-        } else if download?.hasFailed == true {
+            .buttonStyle(.plain)
+            .minimumTapTarget()
+            .accessibilityLabel("Cancel Download")
+            .accessibilityValue(download.fraction.formatted(.percent.precision(.fractionLength(0))))
+        case .checking:
+            ProgressView()
+                .minimumTapTarget()
+        case .failed:
             if isRetrying {
                 ProgressView()
                     .minimumTapTarget()
@@ -205,21 +169,21 @@ struct OfflineCountryRow: View {
                     }
                 }
             }
-        } else if let update = countries.update(for: country.id) {
+        case let .update(update, _):
             Button("Update") { countries.download(update) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityLabel("Update \(name)")
-        } else if isDamaged(download) {
+        case .damaged:
             glyphButton("Try Again", systemImage: "arrow.clockwise") {
                 countries.repair(country.id)
             }
-        } else if countries.isInstalled(country.id) {
+        case .downloaded:
             Image(systemName: "checkmark.circle.fill")
                 .font(.title3)
                 .foregroundStyle(.green)
                 .accessibilityHidden(true)
-        } else {
+        case .offered:
             glyphButton("Download \(name)", systemImage: "arrow.down.circle") {
                 // As the list off the server has it now: the row can be the
                 // directory's before a refresh, which the list draws until

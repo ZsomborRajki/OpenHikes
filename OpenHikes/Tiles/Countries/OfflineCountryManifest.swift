@@ -106,16 +106,15 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         var outline: [[[Double]]]
         var files: [File]
 
-        /// The files a download takes, with *Extra Detail* or without, and
-        /// with *Elevation Data* or without.
-        func files(withDetail: Bool, withElevation: Bool) -> [File] {
-            files.filter { (withDetail || !$0.role.isDetail) && (withElevation || !$0.role.isElevation) }
+        /// The files a download takes, with `extras` and no other part a
+        /// switch decides.
+        func files(with extras: OfflineCountryExtras) -> [File] {
+            files.filter { extras.includes($0.role) }
         }
 
-        /// What downloading it costs, in bytes, with *Extra Detail* or
-        /// without, and with *Elevation Data* or without.
-        func byteCount(withDetail: Bool, withElevation: Bool) -> Int64 {
-            files(withDetail: withDetail, withElevation: withElevation).reduce(0) { $0 + $1.byteCount }
+        /// What downloading it costs, in bytes, with `extras`.
+        func byteCount(with extras: OfflineCountryExtras) -> Int64 {
+            files(with: extras).reduce(0) { $0 + $1.byteCount }
         }
     }
 
@@ -212,6 +211,36 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         var isOrdered: Bool {
             [west, south, east, north].allSatisfy(\.isFinite) && west <= east && south <= north
         }
+    }
+}
+
+/// The parts of an area a switch decides: its zoom 15, which is *Extra
+/// Detail*'s, and its heights, which are *Elevation Data*'s.
+nonisolated struct OfflineCountryExtras: OptionSet, Hashable, Sendable {
+    let rawValue: Int
+
+    static let detail = Self(rawValue: 1 << 0)
+    static let elevation = Self(rawValue: 1 << 1)
+
+    /// The part a file of `role` belongs to: none, for a file every
+    /// download takes.
+    static func part(of role: OfflineCountryManifest.Role) -> Self {
+        if role.isDetail { return .detail }
+        return role.isElevation ? .elevation : []
+    }
+
+    /// Whether an area with these parts has a file of `role`, as it always
+    /// has one every download takes.
+    func includes(_ role: OfflineCountryManifest.Role) -> Bool {
+        isSuperset(of: .part(of: role))
+    }
+}
+
+nonisolated extension OfflineCountryExtras {
+    init(detail: Bool, elevation: Bool) {
+        self = []
+        if detail { insert(.detail) }
+        if elevation { insert(.elevation) }
     }
 }
 

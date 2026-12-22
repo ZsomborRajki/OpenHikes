@@ -45,7 +45,7 @@ struct OfflineCountriesCancelTests {
         let harness = await OfflineCountryHarness.make(in: directory, offering: [country])
         harness.countries.download(country)
         try harness.downloader.land(.basemap, as: basemap)
-        try #require(harness.countries.downloads["SI"]?.staged.contains(.basemap) == true)
+        try #require(harness.countries.downloads["SI"]?.progress(of: .basemap).isStaged == true)
         return (harness, country)
     }
 
@@ -91,7 +91,7 @@ struct OfflineCountriesCancelTests {
             try Self.lockTheList(false, in: directory)
             let next = await OfflineCountryHarness.make(in: directory, offering: [country])
             let picked = try #require(next.countries.downloads["SI"])
-            #expect(picked.staged.contains(.basemap), "the staged basemap is still the download's")
+            #expect(picked.progress(of: .basemap).isStaged, "the staged basemap is still the download's")
 
             await next.countries.retry("SI")
             #expect(next.downloader.requests.map(\.key.role) == [.extras], "only what was not down is asked for")

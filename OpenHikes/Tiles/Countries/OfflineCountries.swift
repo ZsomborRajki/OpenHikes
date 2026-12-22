@@ -247,10 +247,9 @@ final class OfflineCountries {
         }
     }
 
-    /// Whether the switches ask for a file of `role`, as one every download
-    /// takes always is.
-    func wants(_ role: OfflineCountryManifest.Role) -> Bool {
-        (includesDetail || !role.isDetail) && (includesElevation || !role.isElevation)
+    /// The parts of an area the switches ask for.
+    var wantedExtras: OfflineCountryExtras {
+        OfflineCountryExtras(detail: includesDetail, elevation: includesElevation)
     }
 
     /// The area `record` is of, as the list offers it now, where the list
@@ -366,11 +365,13 @@ final class OfflineCountries {
         if let previous { abandon(previous, besides: download) }
         // A file a transfer is still out for is left to it: a sibling's
         // failure is what this retries.
-        for file in files where !download.staged.contains(file.role) && !download.inFlight.contains(file.role) {
+        for file in files {
+            let progress = download.progress(of: file.role)
+            guard !progress.isStaged, !progress.isInFlight else { continue }
             let task = downloader.start(
                 Self.key(country, file),
                 from: server.url(of: file),
-                resumeData: download.resumeData[file.role]
+                resumeData: progress.resumeData
             )
             download.began(file.role, transfer: task)
         }
@@ -387,7 +388,7 @@ final class OfflineCountries {
     /// down by ``extend(_:)`` alone.
     func filesToFetch(for country: Country) -> [OfflineCountryManifest.File] {
         guard let record = installed[country.id], record.country.build == country.build else {
-            return country.files(withDetail: includesDetail, withElevation: includesElevation)
+            return country.files(with: wantedExtras)
         }
         let failed = unopenable[country.id] ?? []
         return record.files.filter { failed.contains($0.role) } + Self.gained(by: country, since: record)
@@ -671,19 +672,24 @@ extension OfflineCountries {
 extension OfflineCountries {
     /// Opens the archives of what is installed now, off the main actor, and
     /// hands them to the map. Two changes in a row open twice at once, and
-    /// only the later opening is handed over, whichever finishes first.
-    private func reopenArchives() {
-        guard let archives else { return }
+    /// only the later opening is handed over, whichever finishes first: it
+    /// is counted here and not in the task, so that an earlier one finishing
+    /// before the task runs is dropped already. The map and the other
+    /// readers are told of it unless `tellsReaders` is off.
+    @discardableResult private func reopenArchives(tellsReaders: Bool = true) -> Task<Void, Never>? {
+        guard let archives else { return nil }
         archiveGeneration += 1
         let generation = archiveGeneration
         let records = Array(installed.values)
-        Task {
+        return Task {
             let opened = await Self.open(records, in: store)
             guard generation == archiveGeneration else { return }
             unopenable = opened.unopenable
             archives.replace(with: opened.countries)
-            archivesDidChange()
-            downloadsDidOpen()
+            if tellsReaders {
+                archivesDidChange()
+                downloadsDidOpen()
+            }
             launchOpened.open()
         }
     }
@@ -710,7 +716,7 @@ extension OfflineCountries {
     /// the archives again where one would not open, since the device may
     /// have refused a read that it allows now.
     func start() async {
-        guard let archives else { return }
+        guard archives != nil else { return }
         // Read and marked before the first suspension, so a second call
         // meanwhile finds them read.
         guard holdings != .read else {
@@ -740,18 +746,8 @@ extension OfflineCountries {
         if let cached = await Self.cachedManifest(in: store), listPhase != .loaded {
             offered = cached.readableCountries
         }
-        archiveGeneration += 1
-        let generation = archiveGeneration
-        let opened = await Self.open(records, in: store)
-        if generation == archiveGeneration {
-            unopenable = opened.unopenable
-            archives.replace(with: opened.countries)
-            if !records.isEmpty {
-                archivesDidChange()
-                downloadsDidOpen()
-            }
-            launchOpened.open()
-        }
+        // A launch with nothing downloaded changed nothing for the readers.
+        await reopenArchives(tellsReaders: !records.isEmpty)?.value
         await resumePending(waiting)
         recovering = []
         // After the recovery, which may have installed what landed while the
