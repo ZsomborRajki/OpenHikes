@@ -13,24 +13,21 @@
 //  queue, so the trails are built ahead of time: `Scripts/trail-cells.sh
 //  build-graph` reads a planet file and files every trail under the squares
 //  of this grid it reaches, kept in the public database one record a square.
-//  See ``TrailGraphSquareLibrary`` for the reading and ``TrailGraphSquareFile``
-//  for what one square holds.
+//  See ``TrailGraphSquareFile`` for what one square holds.
 //
 //  Those squares are for the builds that read them, v1.5-1 to v1.7-1. Later
 //  builds read the graph out of an archive on the tile server, trails and
 //  roads together, a tile a region (``RoutingGraphArchive``), whose regions
-//  this grid still names.
+//  this grid still names. See ``TrailGraphSquareLibrary`` for the reading.
 //
 //  ## Trails, and not the roads that join them
 //
-//  The graph Overpass answers with holds roads as well as trails, because the
-//  trail maker routes over both (see ``TrailGraphHighway``). Those roads were
+//  The graph holds roads as well as trails (see ``TrailGraphHighway``), and
+//  the public database's squares hold the trails alone, because the roads are
 //  most of the planet: measured on planet-261109, the ways the graph keeps
 //  were 263.5 million, holding 2.5 billion nodes and 19.7 GB of OpenStreetMap
 //  data, and the trails among them 85.5 million ways, 1.0 billion nodes and
-//  6.9 GB. Everything but the maker reads trails alone, so the squares hold
-//  trails alone, and the maker keeps asking Overpass for the graph it routes
-//  over — see `OpenHikesModel.makeTrailGraphProviders(retryDeadline:)`.
+//  6.9 GB.
 //
 //  ## Slippy-map squares, so a region is in exactly one
 //
@@ -75,16 +72,17 @@
 //
 //  ## Compiled twice
 //
-//  By the app, which reads the squares, and by `Scripts/trail-cells.sh` into
-//  the tool that writes them, for the reason ``TrailCellGrid`` gives: this
-//  file imports Foundation and nothing of the app's, and says `nonisolated` on
-//  every declaration.
+//  By the app, which finds its regions by it, and by `Scripts/trail-cells.sh`
+//  into the tool that writes the squares and the archive, for the reason
+//  ``TrailCellGrid`` gives: this file imports Foundation and nothing of the
+//  app's, and says `nonisolated` on every declaration.
 //
 
 import Foundation
 
 /// One square of the trail graph's grid: a slippy-map tile at
-/// ``TrailGraphSquareGrid/squareZoom``.
+/// ``TrailGraphSquareGrid/squareZoom``, or in ``RoutingGraphArchive`` at
+/// ``TrailGraphSquareGrid/regionZoom``.
 nonisolated struct TrailGraphSquare: Hashable, Sendable {
     var x: Int
     var y: Int
@@ -117,9 +115,8 @@ nonisolated enum TrailGraphSquareGrid {
 
 nonisolated extension TrailGraphSquareGrid {
     /// The square at `squareZoom` a region of the provider's grid lies in,
-    /// or `nil` for one that is not a z12 tile. Every square here is
-    /// ``squareZoom``'s but the trail maker's, which is a region itself:
-    /// see ``RoutingGraphArchive``.
+    /// or `nil` for one that is not a z12 tile. The app asks at
+    /// ``RoutingGraphArchive/zoom``, where the square is the region itself.
     static func square(forRegionX x: Int, y: Int, zoom: Int, squareZoom: Int = squareZoom) -> TrailGraphSquare? {
         guard zoom == regionZoom, (0...regionZoom).contains(squareZoom) else { return nil }
         let shift = regionZoom - squareZoom

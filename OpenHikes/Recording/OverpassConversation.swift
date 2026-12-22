@@ -51,9 +51,9 @@ import os
 /// The rate-limit gate and the one busy retry, in front of one Overpass
 /// endpoint.
 ///
-/// An actor for the reason its two owners are: the deadline a `429` sets is
-/// mutable state that arrives from concurrent requests, and two of them
-/// refused at once must not be able to disagree about which deadline holds.
+/// An actor so that ``fetch(_:awaiting:decoding:)`` runs its caller's decode
+/// off the main actor. It holds no mutable state: the deadline a `429` sets is
+/// ``OverpassRetryDeadline``'s, which has a lock of its own.
 actor OverpassConversation {
     typealias Transport = @Sendable (URLRequest) async throws -> OverpassHTTPResponse
 

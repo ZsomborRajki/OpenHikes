@@ -58,11 +58,12 @@
 //
 //  ## The same graph as Overpass's
 //
-//  A region's graph is read from a square as `OverpassTrailGraphDecoding`
-//  reads an Overpass answer for the region's box: every way that crosses the
-//  box, whole, an edge for each segment between two different nodes, joined
-//  at the nodes' ids. The one difference is a segment with no length, which
-//  a square keeps and the decoder leaves out — see
+//  A region's graph is read from a square as
+//  ``OverpassTrailGraphProvider/decodeGraph(from:)`` reads an Overpass answer
+//  for the region's box: every way that crosses the box, whole, an edge for
+//  each segment between two different nodes, joined at the nodes' ids. The
+//  one difference is a segment with no length, which a square keeps and the
+//  decoder leaves out — see
 //  ``graph(of:crossing:)``.
 //
 
@@ -239,8 +240,9 @@ nonisolated extension TrailGraphSquareLibrary {
     }
 
     /// The graph of every way of `square` that crosses `bounds`, whole, read
-    /// as `OverpassTrailGraphDecoding` reads an Overpass answer: an edge for
-    /// each segment between two nodes, numbered by its place in the way.
+    /// as ``OverpassTrailGraphProvider/decodeGraph(from:)`` reads an Overpass
+    /// answer: an edge for each segment between two nodes, numbered by its
+    /// place in the way.
     ///
     /// Except that a segment with no length is kept. A square holds positions
     /// to a millionth of a degree (``TrailGraphSquareFile/standardCoordinateScale``),

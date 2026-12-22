@@ -4,10 +4,9 @@
 //
 //  How long Overpass has asked this app to leave it alone.
 //
-//  A launch asks Overpass from four places: two trail graph providers (one
-//  that asks the pre-built squares first, and the trail maker's, which routes
-//  over roads no square holds, see `OpenHikesModel.makeTrailGraphProviders(retryDeadline:)`),
-//  the Community search (`CuratedTrailSource`) and the place search
+//  A launch asks Overpass from four places: the two trail graph providers
+//  (`OpenHikesModel.makeTrailGraphProviders(retryDeadline:)`), the Community
+//  search (`CuratedTrailSource`) and the place search
 //  (`TrailPointSource`). Overpass sees one address behind all of them. A `429`
 //  any of them earns has to stop the others too, or *Search this area* asked
 //  a moment after a refused Community search asks again at once, doubling the

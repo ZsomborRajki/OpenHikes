@@ -2,8 +2,8 @@
 //  RecordingStatsSection.swift
 //  OpenHikes
 //
-//  The live numbers, in the strip and the list a saved hike's detail draws
-//  its own in, so a walk looks the same while it is recorded as after.
+//  The live numbers: the strip a saved hike's detail heads its own with, and
+//  the rest in a list, where the detail draws a grid.
 //
 
 import OpenHikesData
