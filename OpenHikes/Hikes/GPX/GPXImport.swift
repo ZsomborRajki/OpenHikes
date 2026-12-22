@@ -370,9 +370,9 @@ nonisolated enum GPXImport {
         // on a ticked track its slot (#1037).
         let places = document.waypoints.compactMap(place)
         let photographs = document.waypoints.compactMap(photograph)
-        let (placesByTrack, photographsByTrack) = GPXTrackSplit.assign(
-            Array(places.enumerated()), at: \.element.clCoordinate, and: photographs, at: \.coordinate, to: routes
-        )
+        let split = GPXTrackSplit(routes)
+        let placesByTrack = split.assign(Array(places.enumerated()), at: \.element.clCoordinate)
+        let photographsByTrack = split.assign(photographs, at: \.coordinate)
         let placed = placesByTrack.joined().count + photographsByTrack.joined().count
         let tracks = containers.enumerated().map { offset, container in
             let own = words.of(container.container)

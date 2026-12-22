@@ -65,31 +65,27 @@ struct PausedLegEdgeReadingTests {
 
     // MARK: - A waypoint's track
 
+    /// Which of `steps` land on `route`. The touching distance is about 0.45
+    /// of a step, so 0.44 from a fix lies on it and 0.46 does not.
+    private static func touching(_ steps: [Double], _ route: [RouteCoordinate]) -> [Double] {
+        GPXTrackSplit([route]).assign(steps, at: at)[0]
+    }
+
     @Test("a waypoint's track measures a lone fix, and the fix a first or last pause leaves, as points")
-    func trackMeasuresLoneFixesAsPoints() throws {
+    func trackMeasuresLoneFixesAsPoints() {
         let ends = Self.route([0, 5, 6, 7, 12], resumingAt: [1, 4])
 
-        let first = try #require(GPXTrackSplit.offRouteMeters(of: Self.at(0), along: ends))
-        let last = try #require(GPXTrackSplit.offRouteMeters(of: Self.at(12), along: ends))
-        let acrossFirstPause = try #require(GPXTrackSplit.offRouteMeters(of: Self.at(2), along: ends))
-        let lone = try #require(GPXTrackSplit.offRouteMeters(of: Self.at(6), along: Self.loneFix))
-
-        #expect(first.isApproximatelyEqual(to: 0, absoluteTolerance: 0.01))
-        #expect(last.isApproximatelyEqual(to: 0, absoluteTolerance: 0.01))
-        #expect(acrossFirstPause.isApproximatelyEqual(to: 2 * Self.step, absoluteTolerance: 0.5))
-        #expect(lone.isApproximatelyEqual(to: 0, absoluteTolerance: 0.01))
+        #expect(Self.touching([0, 0.44, 0.46, 2, 4.54, 4.56], ends) == [0, 0.44, 4.56])
+        #expect(Self.touching([7.44, 7.46, 9, 11.54, 11.56, 12], ends) == [7.44, 11.56, 12])
+        #expect(Self.touching([5.54, 5.56, 6, 6.44, 6.46], Self.loneFix) == [5.56, 6, 6.44])
     }
 
     @Test("a track of lone fixes still has its fixes, and a track of one point has none")
-    func trackOfLoneFixesKeepsItsFixes() throws {
+    func trackOfLoneFixesKeepsItsFixes() {
         let lonely = Self.route([0, 10, 20], resumingAt: [1, 2])
 
-        let onTheMiddle = try #require(GPXTrackSplit.offRouteMeters(of: Self.at(10), along: lonely))
-        let between = try #require(GPXTrackSplit.offRouteMeters(of: Self.at(5), along: lonely))
-
-        #expect(onTheMiddle.isApproximatelyEqual(to: 0, absoluteTolerance: 0.01))
-        #expect(between.isApproximatelyEqual(to: 5 * Self.step, absoluteTolerance: 0.5))
-        #expect(GPXTrackSplit.offRouteMeters(of: Self.at(0), along: Self.route([0])) == nil)
+        #expect(Self.touching([5, 9.54, 9.56, 10, 10.44, 10.46, 15], lonely) == [9.56, 10, 10.44])
+        #expect(Self.touching([0], Self.route([0])).isEmpty)
     }
 
     // MARK: - A photograph's place

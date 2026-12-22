@@ -1,16 +1,12 @@
 //
-//  GPXTrackSplitGridTests.swift
+//  GPXTrackSplitTests.swift
 //  OpenHikesTests
 //
-//  The split measures a waypoint against the pieces of a route filed near it
-//  rather than against every piece of every route it might lie on, which
-//  took seconds for ten thousand waypoints along a day's track (#1037). These
-//  hold the grid to the answers measuring every piece gives — the nearer
-//  route wins, and a waypoint goes to one route or to none — on the routes it
-//  files and on the ones it still measures whole.
+//  The split measures a waypoint only against the blocks of a track it could
+//  touch. These hold it to the answers measuring every piece of every track
+//  gives: the nearer track wins, and a waypoint goes to one track or to none.
 //
-//  Nothing here is timed. A clock in a hosted suite measures the machine;
-//  the answers are what the grid must not move.
+//  Nothing here is timed. A clock in a hosted suite measures the machine.
 //
 
 import CoreLocation
@@ -19,8 +15,8 @@ import Foundation
 import OpenHikesData
 import Testing
 
-@Suite("GPX track split grid")
-struct GPXTrackSplitGridTests {
+@Suite("GPX track split")
+struct GPXTrackSplitTests {
     /// A seeded generator, so a failure is the same inputs on every run.
     private struct SplitMix: RandomNumberGenerator {
         var state: UInt64
@@ -34,14 +30,31 @@ struct GPXTrackSplitGridTests {
         }
     }
 
+    /// How far `item` is from the nearest walked leg of `route`, or from a fix
+    /// with a pause on both sides, measuring every one of them.
+    private static func offRouteMeters(of item: CLLocationCoordinate2D, along route: [RouteCoordinate]) -> Double? {
+        guard route.count > 1 else { return nil }
+        let distances = route.indices.map { index in
+            let here = route[index].clCoordinate
+            let startsRun = index == 0 || route[index].isPauseBoundary
+            let endsRun = index == route.count - 1 || route[index + 1].isPauseBoundary
+            guard startsRun else {
+                let start = route[index - 1].clCoordinate
+                return RouteGeometry.project(item, onSegmentFrom: start, to: here).offRouteMeters
+            }
+            return endsRun ? RouteGeometry.distanceMeters(from: item, to: here) : .infinity
+        }
+        return distances.min()
+    }
+
     /// The items each route takes, by index, measuring every piece of every
-    /// route: the answer the split gave before it had a grid.
+    /// route.
     private static func measuredWhole(_ items: [CLLocationCoordinate2D], to routes: [[RouteCoordinate]]) -> [[Int]] {
         var assigned = Array(repeating: [Int](), count: routes.count)
         for (index, item) in items.enumerated() {
             let nearest = routes.indices
                 .compactMap { route in
-                    GPXTrackSplit.offRouteMeters(of: item, along: routes[route]).map { (route, $0) }
+                    offRouteMeters(of: item, along: routes[route]).map { (route, $0) }
                 }
                 .min { $0.1 < $1.1 }
             if let nearest, nearest.1 <= TrailPlaceAnchor.touchedOffRouteMeters {
@@ -52,7 +65,7 @@ struct GPXTrackSplitGridTests {
     }
 
     private static func split(_ items: [CLLocationCoordinate2D], to routes: [[RouteCoordinate]]) -> [[Int]] {
-        GPXTrackSplit.assign(Array(items.indices), at: { items[$0] }, to: routes)
+        GPXTrackSplit(routes).assign(Array(items.indices)) { items[$0] }
     }
 
     /// `east` and `north` metres from `origin`, across ±180° if it comes to it.
@@ -71,7 +84,7 @@ struct GPXTrackSplitGridTests {
     }
 
     /// A route that wanders off from `start`: mostly short legs, one in ten
-    /// of up to most of a kilometre — too long to file — a pause now and then,
+    /// of up to most of a kilometre, a pause now and then,
     /// and one fix with a pause on both sides of it.
     private static func wander(
         from start: CLLocationCoordinate2D,
@@ -122,7 +135,7 @@ struct GPXTrackSplitGridTests {
 
     /// Three routes wandering from one start, so many waypoints lie near two
     /// or three of them: far north, where a degree of longitude is a few
-    /// kilometres; across the antimeridian; and on the cell boundaries at 0°.
+    /// kilometres; across the antimeridian; and at 0°.
     @Test(
         "wandering routes with pauses and long legs are shared out as measuring every piece shares them",
         arguments: [(46.5, 11.5), (84.0, 30.0), (-84.0, -60.0), (10.0, 179.995), (0.0, 0.0)]
@@ -147,11 +160,16 @@ struct GPXTrackSplitGridTests {
     }
 
     /// At the touching distance itself, east and west of a line running north,
-    /// where the grid's margin is narrowest against what it must hold.
-    @Test("at the touching distance the grid agrees with measuring every piece", arguments: [0.0, 45.0, 70.0, 84.0])
-    func atTheTouchingDistance(latitude: Double) {
-        let line = (0..<20).map { RouteCoordinate(latitude: latitude + 0.0005 * Double($0), longitude: 7) }
-        let beside = CLLocationCoordinate2D(latitude: latitude + 0.0042, longitude: 7)
+    /// where a block's margin is narrowest against what it must hold: up to
+    /// right beside either pole, and with the antimeridian between the line
+    /// and the waypoints on one side of it.
+    @Test(
+        "at the touching distance the split agrees with measuring every piece",
+        arguments: [0.0, 45.0, 70.0, 84.0, 89.9, -84.0, -89.9], [7.0, 180.0, -179.9999]
+    )
+    func atTheTouchingDistance(latitude: Double, longitude: Double) {
+        let line = (0..<20).map { RouteCoordinate(latitude: latitude + 0.0005 * Double($0), longitude: longitude) }
+        let beside = CLLocationCoordinate2D(latitude: latitude + 0.0042, longitude: longitude)
         let items = stride(from: 49.0, through: 51.0, by: 0.05).flatMap { meters in
             [Self.moved(beside, east: meters, north: 0), Self.moved(beside, east: -meters, north: 0)]
         }
@@ -162,10 +180,10 @@ struct GPXTrackSplitGridTests {
         #expect(!split[0].isEmpty && split[0].count < items.count, "the touching distance falls among them")
     }
 
-    /// Two kinds the grid leaves to measuring whole: a route reaching half
-    /// way round the world, and one whose every leg is a degree long.
-    @Test("routes the grid does not file are measured whole, with the same answers")
-    func unfiledRoutesAreMeasuredWhole() {
+    /// A route reaching more than half way round the world, and one whose
+    /// every leg is a degree long.
+    @Test("routes with very long legs are shared out as measuring every leg shares them")
+    func routesWithVeryLongLegs() {
         let alongTheEquator = { (longitudes: StrideThrough<Double>) in
             longitudes.map { RouteCoordinate(latitude: 0, longitude: $0) }
         }
@@ -183,6 +201,17 @@ struct GPXTrackSplitGridTests {
         }
     }
 
+    /// A block a hair short of half a turn wide: the waypoint is metres past
+    /// its east end, and from its first fix the short way there is west.
+    @Test("a waypoint just past the end of a track half way round the world lies on it")
+    func pastTheEndOfHalfATurn() {
+        let route = [0, 90, 179.9999].map { RouteCoordinate(latitude: 0, longitude: $0) }
+        let item = CLLocationCoordinate2D(latitude: 0, longitude: -179.9998)
+
+        #expect(Self.split([item], to: [route]) == [[0]])
+        #expect(Self.measuredWhole([item], to: [route]) == [[0]])
+    }
+
     /// A file with the same track twice: a waypoint on it is as near to both,
     /// and goes to the first.
     @Test("a waypoint as near to two tracks goes to the first")
@@ -196,16 +225,16 @@ struct GPXTrackSplitGridTests {
         #expect(split == Self.measuredWhole(items, to: [track, track]))
     }
 
-    /// A file's places and photographs are shared out at once, along one
-    /// measuring of its routes (#1710). Each kind goes where measuring every
+    /// A file's places and photographs are shared out along one split of its
+    /// routes. Each kind goes where measuring every
     /// piece sends it, in its own order: across pauses and long legs, in the
     /// far north and across the antimeridian, and to the first of a track the
     /// file holds twice.
     @Test(
-        "two kinds shared out at once go where each would go alone",
+        "two kinds shared out along one split go where each would go alone",
         arguments: [(46.5, 11.5), (84.0, 30.0), (10.0, 179.995)]
     )
-    func twoKindsAtOnce(latitude: Double, longitude: Double) {
+    func twoKindsAlongOneSplit(latitude: Double, longitude: Double) {
         var generator = SplitMix(state: 1710)
         let start = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         let wandering = (0..<3).map { _ in Self.wander(from: start, using: &generator) }
@@ -222,16 +251,16 @@ struct GPXTrackSplitGridTests {
         let places = items.indices.filter(isPlace)
         let photographs = items.indices.filter { !isPlace($0) }
 
-        let atOnce = GPXTrackSplit.assign(
-            places, at: { items[$0] }, and: photographs, at: { items[$0] }, to: routes
-        )
+        let split = GPXTrackSplit(routes)
+        let placed = split.assign(places) { items[$0] }
+        let photographed = split.assign(photographs) { items[$0] }
 
         let whole = Self.measuredWhole(items, to: routes)
-        #expect(atOnce.first == whole.map { $0.filter(isPlace) })
-        #expect(atOnce.second == whole.map { $0.filter { !isPlace($0) } })
-        #expect(atOnce.first == GPXTrackSplit.assign(places, at: { items[$0] }, to: routes))
-        #expect(atOnce.first[3].isEmpty && atOnce.second[3].isEmpty, "the track held twice goes to its first")
-        #expect(atOnce.second.joined().count > photographs.count / 4, "enough lie on a route to mean much")
+        #expect(placed == whole.map { $0.filter(isPlace) })
+        #expect(photographed == whole.map { $0.filter { !isPlace($0) } })
+        #expect(placed == GPXTrackSplit(routes).assign(places) { items[$0] })
+        #expect(placed[3].isEmpty && photographed[3].isEmpty, "the track held twice goes to its first")
+        #expect(photographed.joined().count > photographs.count / 4, "enough lie on a route to mean much")
     }
 
     /// One kind alone is the answer it gets alone, and neither is a list of
@@ -242,12 +271,11 @@ struct GPXTrackSplitGridTests {
         let onIt = (0..<10).map { CLLocationCoordinate2D(latitude: 47 + 0.001 * Double($0), longitude: 7) }
         let indices = Array(onIt.indices)
 
-        let placesOnly = GPXTrackSplit.assign(indices, at: { onIt[$0] }, and: [Int](), at: { onIt[$0] }, to: [line])
-        let neither = GPXTrackSplit.assign([Int](), at: { onIt[$0] }, and: [Int](), at: { onIt[$0] }, to: [line, line])
+        let one = GPXTrackSplit([line])
+        let two = GPXTrackSplit([line, line])
 
-        #expect(placesOnly.first == [indices])
-        #expect(placesOnly.second == [[]])
-        #expect(neither.first == [[], []])
-        #expect(neither.second == [[], []])
+        #expect(one.assign(indices) { onIt[$0] } == [indices])
+        #expect(one.assign([Int]()) { onIt[$0] } == [[]])
+        #expect(two.assign([Int]()) { onIt[$0] } == [[], []])
     }
 }
