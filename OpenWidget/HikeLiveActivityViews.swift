@@ -39,20 +39,13 @@ enum HikeActivityLayout {
     static let figureScaleFloor: Double = 0.7
 }
 
-/// The elapsed clock.
+/// The running clock, which the *system* ticks once a second without the app
+/// spending an update from ActivityKit's budget on it.
 ///
-/// Two shapes rather than one, and the difference is the whole reason
-/// ``HikeActivityPresentation/showsElapsedTimer`` exists: a running recording
-/// gets `Text(timerInterval:)`, which the *system* ticks once a second without
-/// the app spending an update from ActivityKit's budget on it, and a paused
-/// one gets plain text, because a `Text(timerInterval:)` cannot be told to
-/// stop.
-///
-/// `.monospacedDigit()` on both so the width doesn't jitter as the seconds
-/// turn over, which on a Lock Screen reads as the whole row twitching.
+/// `.monospacedDigit()` so the width doesn't jitter as the seconds turn over,
+/// which on a Lock Screen reads as the whole row twitching.
 struct HikeActivityElapsed: View {
-    let presentation: HikeActivityPresentation
-    var font: Font = .title2.weight(.semibold)
+    let start: Date
 
     /// Far enough ahead that no walk reaches it. `Text(timerInterval:)` needs
     /// a bounded range, and counting *up* means the upper bound is only there
@@ -61,18 +54,11 @@ struct HikeActivityElapsed: View {
     private static let openEnded: TimeInterval = 60 * 60 * 24 * 7
 
     var body: some View {
-        Group {
-            if presentation.showsElapsedTimer {
-                Text(
-                    timerInterval: presentation.timerStart...presentation
-                        .timerStart.addingTimeInterval(Self.openEnded),
-                    countsDown: false
-                )
-            } else {
-                Text(presentation.elapsedText)
-            }
-        }
-        .font(font)
+        Text(
+            timerInterval: start...start.addingTimeInterval(Self.openEnded),
+            countsDown: false
+        )
+        .font(.title2.weight(.semibold))
         .monospacedDigit()
         // VoiceOver reads a live `Text(timerInterval:)` as a number that keeps
         // changing under it. The whole activity is one element and speaks
@@ -137,10 +123,8 @@ struct HikeActivityFigure: View {
 /// all when there is nothing to put there, since a hiker off the trail has no
 /// "remaining" that means anything.
 ///
-/// Every surface asks ``HikeActivityPresentation/secondaryFigure`` the same
-/// question and each used to draw the answer with a switch of its own. What
-/// they differ in is only whether the clock is captioned, so that is the one
-/// thing a caller says.
+/// The surfaces differ only in whether the clock is captioned, so that is the
+/// one thing a caller says.
 struct HikeActivitySecondaryFigure: View {
     let presentation: HikeActivityPresentation
     /// Whether the clock carries an *Elapsed* caption, as the banner draws it.
@@ -150,18 +134,18 @@ struct HikeActivitySecondaryFigure: View {
     var captionsClock = false
 
     var body: some View {
-        switch presentation.secondaryFigure {
-        case .elapsed:
+        switch presentation.secondary {
+        case .clock(let start):
             if captionsClock {
                 VStack(alignment: .trailing, spacing: 0) {
-                    HikeActivityElapsed(presentation: presentation)
+                    HikeActivityElapsed(start: start)
                     Text("Elapsed")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityHidden(true)
             } else {
-                HikeActivityElapsed(presentation: presentation)
+                HikeActivityElapsed(start: start)
             }
         case let .figure(value, caption):
             HikeActivityFigure(
