@@ -37,6 +37,9 @@ final class HikeIntentCoordinator {
     /// suite hands in a failing read, because a `ModelContext` cannot be made
     /// to throw on demand, or one that notes which thread it ran on.
     private let libraryReads: LibraryTotalsSweep.Reads
+    /// `false` for a launch on the in-memory fallback, whose store holds none
+    /// of the saved hikes: one missing from it is unread, not gone.
+    private let storageIsDurable: Bool
 
     /// Where a store failure's own words go. They are logged rather than
     /// spoken: the underlying text is a SwiftData message written for a
@@ -49,7 +52,8 @@ final class HikeIntentCoordinator {
         calendar: Calendar = .autoupdatingCurrent,
         clock: @escaping @Sendable () -> Date = { Date() },
         walkUnderWay: @escaping @MainActor () -> String? = { nil },
-        libraryReads: LibraryTotalsSweep.Reads = .store
+        libraryReads: LibraryTotalsSweep.Reads = .store,
+        storageIsDurable: Bool = true
     ) {
         self.recorder = recorder
         self.container = container
@@ -57,6 +61,7 @@ final class HikeIntentCoordinator {
         self.clock = clock
         self.walkUnderWay = walkUnderWay
         self.libraryReads = libraryReads
+        self.storageIsDurable = storageIsDurable
     }
 }
 
@@ -605,12 +610,15 @@ extension HikeIntentCoordinator {
         return ids.compactMap { byID[$0] }
     }
 
-    /// One named hike, or the failure that says it is gone.
+    /// One named hike, or the failure that says it is gone — or, where the
+    /// store could not be opened, that the hikes could not be read.
     ///
     /// Unlike ``finishedHikes(withIDs:)`` this is answering a hiker who asked
     /// about a specific walk, and silence would be the wrong answer.
     func finishedHike(withID id: UUID) throws(HikeIntentFailure) -> FinishedHikeReport {
-        guard let report = try finishedHikes(withIDs: [id]).first else { throw .noHikesYet }
+        guard let report = try finishedHikes(withIDs: [id]).first else {
+            throw storageIsDurable ? .hikeNotFound : .storage
+        }
         return report
     }
 

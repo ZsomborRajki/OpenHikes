@@ -15,6 +15,8 @@
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import Testing
 
@@ -73,6 +75,25 @@ final class HikeIntentPerformTests {
         try await withCoordinator {
             await #expect(throws: HikeIntentFailure.noHikesYet) {
                 _ = try await LastHikeIntent().perform()
+            }
+        }
+    }
+
+    @Test("the hike-summary intent says its hike is gone, not that the library is empty")
+    func hikeSummaryIntentReportsADeletedHike() async throws {
+        let context = ModelContext(container)
+        let deleted = Hike(title: "Deleted since", distanceMeters: 4000)
+        context.insert(deleted)
+        context.insert(Hike(title: "Still here", distanceMeters: 8000))
+        try context.save()
+        let intent = HikeDurationIntent()
+        intent.hike = HikeEntity(HikeIntentCoordinator.report(for: deleted))
+        context.delete(deleted)
+        try context.save()
+
+        try await withCoordinator {
+            await #expect(throws: HikeIntentFailure.hikeNotFound) {
+                _ = try await intent.perform()
             }
         }
     }

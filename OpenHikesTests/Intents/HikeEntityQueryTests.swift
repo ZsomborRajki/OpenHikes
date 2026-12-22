@@ -100,11 +100,21 @@ final class HikeEntityQueryTests {
     }
 
     /// Asking about *one* named hike is the opposite case: the hiker asked
-    /// about a specific walk, and silence would be the wrong answer.
+    /// about a specific walk, and silence would be the wrong answer. So would
+    /// a sentence about an empty library, which another hike contradicts.
     @Test("asking about one hike that is gone says so")
-    func oneMissingHikeIsReported() {
-        #expect(throws: HikeIntentFailure.noHikesYet) {
+    func oneMissingHikeIsReported() throws {
+        try insert(title: "Still here")
+
+        #expect(throws: HikeIntentFailure.hikeNotFound) {
             try coordinator().finishedHike(withID: UUID())
+        }
+    }
+
+    @Test("a hike missing from the in-memory fallback is unread, not gone")
+    func aMissingHikeOnTemporaryStorageIsNotGone() {
+        #expect(throws: HikeIntentFailure.storage) {
+            try coordinator(storageIsDurable: false).finishedHike(withID: UUID())
         }
     }
 
@@ -143,7 +153,7 @@ final class HikeEntityQueryTests {
         SharedHikeCatalogPublisher.catalog(from: try await coordinator().finishedHikes())
     }
 
-    private func coordinator() -> HikeIntentCoordinator {
+    private func coordinator(storageIsDurable: Bool = true) -> HikeIntentCoordinator {
         let instance = HikeRecorder(
             container: container,
             source: StubRecordingLocationSource(),
@@ -161,7 +171,8 @@ final class HikeEntityQueryTests {
         return HikeIntentCoordinator(
             recorder: instance,
             container: container,
-            clock: { [now] in now }
+            clock: { [now] in now },
+            storageIsDurable: storageIsDurable
         )
     }
 
