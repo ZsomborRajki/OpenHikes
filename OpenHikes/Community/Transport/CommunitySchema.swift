@@ -554,6 +554,13 @@ nonisolated enum CommunitySchema {
         /// When the reviewer published it — SORTABLE, so a hike's contributed
         /// photographs are in the same order on everybody's screen.
         static let publishedAt = "publishedAt"
+
+        /// The record name the photographs of `photoSubmissionID` are
+        /// published under, for ``Listing/recordName(forSubmission:)``'s
+        /// reason and on its terms.
+        static func recordName(forSubmission photoSubmissionID: String) -> String {
+            "contribution-\(photoSubmissionID)"
+        }
     }
 
     /// Fields on ``listingType``.
@@ -606,5 +613,17 @@ nonisolated enum CommunitySchema {
         /// ``CommunityListing/init(record:)`` for why an unblockable listing
         /// is worse than a missing one.
         static let authorID = "authorID"
+
+        /// The record name `submissionID` is published under, so that
+        /// publishing it again after a lost answer collides with the listing
+        /// that is there instead of making a second. Changing it lets a retry
+        /// across the update make two.
+        ///
+        /// A listing published by hand or by an earlier build has another
+        /// name, so finding nothing under this one does not mean a submission
+        /// is unpublished: ``submission`` is what answers that.
+        static func recordName(forSubmission submissionID: String) -> String {
+            "listing-\(submissionID)"
+        }
     }
 }

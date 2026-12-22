@@ -41,8 +41,8 @@ nonisolated struct CommunityPhotoCopy: Equatable, Sendable {
     }
 
     /// The set a curated route's Wikimedia Commons photographs are recorded
-    /// under. Not a record name, and cannot collide with one: CloudKit names
-    /// the records this app creates by UUID, and this is not one.
+    /// under. Not a record name, and cannot collide with one: every published
+    /// set's name ends in a UUID, and this does not.
     static let commonsSet = "wikimedia-commons"
 
     /// On the saved hike, from this attempt or an earlier one.

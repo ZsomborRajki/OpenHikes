@@ -249,9 +249,9 @@ nonisolated extension CloudKitCommunityTransport {
     /// for a sharper version of their reason. A contribution whose notice
     /// outlived its publication — see ``publishPhotos(_:)``, where the delete
     /// is allowed to fail — has no right answer if it is offered again:
-    /// publishing it puts a second copy of the same set on the hike, and
-    /// declining it deletes the submission the published set reads its
-    /// photographs from. The check costs a reviewer one query for a page that
+    /// publishing one from an earlier build, under its random name, puts a
+    /// second copy of the same set on the hike, and declining it deletes the
+    /// submission the published set reads its photographs from. The check costs a reviewer one query for a page that
     /// holds a contribution, and costs everybody else nothing, because their
     /// read of the queue is refused before any of this runs.
     private static func pendingPhotos(
@@ -505,7 +505,12 @@ nonisolated extension CloudKitCommunityTransport {
         _ pending: CommunityPendingSubmission,
         in database: some CommunityReviewDatabase
     ) async throws -> CommunityListing {
-        let record = CKRecord(recordType: CommunitySchema.listingType)
+        let record = CKRecord(
+            recordType: CommunitySchema.listingType,
+            recordID: CKRecord.ID(
+                recordName: CommunitySchema.Listing.recordName(forSubmission: pending.submissionID)
+            )
+        )
         record[CommunitySchema.Listing.submission] = CKRecord.Reference(
             recordID: CKRecord.ID(recordName: pending.submissionID),
             // `.none`, unlike the notice's back-reference: a listing must not
@@ -530,7 +535,13 @@ nonisolated extension CloudKitCommunityTransport {
 
         let saved: CKRecord
         do {
-            saved = try await database.save(record)
+            saved = try await savePublication(
+                record,
+                of: pending.submissionID,
+                through: CommunitySchema.Listing.submission,
+                corrections: [CommunitySchema.Listing.title, CommunitySchema.Listing.photoCount],
+                in: database
+            )
         } catch {
             throw Self.thrown(from: error, while: "publishing a hike")
         }
@@ -566,14 +577,23 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func decline(_ pending: CommunityPendingSubmission) async throws {
-        // One delete for both records. The notice holds a `.deleteSelf`
-        // reference to the submission — see ``submit(_:)`` — so removing the
-        // submission removes the queue entry with it, server-side. A second
-        // request would be a second thing to fail and would leave, on failing,
-        // exactly the orphan this ordering cannot produce.
+        try await Self.decline(pending, in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier))
+    }
+
+    /// ``decline(_:)`` against `database`: the public one in the app, a script
+    /// in a suite. See ``CommunityReviewDatabase``.
+    @concurrent
+    static func decline(
+        _ pending: CommunityPendingSubmission,
+        in database: some CommunityReviewDatabase
+    ) async throws {
         do {
-            _ = try await database.deleteRecord(
-                withID: CKRecord.ID(recordName: pending.submissionID)
+            try await deleteDeclined(
+                pending.submissionID,
+                publishedAs: CommunitySchema.Listing.recordName(forSubmission: pending.submissionID),
+                ofType: CommunitySchema.listingType,
+                through: CommunitySchema.Listing.submission,
+                in: database
             )
         } catch {
             throw Self.thrown(from: error, while: "declining a submission")

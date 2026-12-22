@@ -1575,13 +1575,18 @@ is world-readable, because browsing needs no account.
   - *Finish Sending* saves the notice and nothing else; it never re-uploads.
     The notice is named `notice-<submissionID>`, so a retry saves the same
     record.
-  - `.serverRecordChanged` reads as *already queued*. A permission failure is
-    never read as success.
+  - A published record is named after its submission too
+    (`CloudKitCommunityTransport+Publishing.swift`), so *Publish* repeated
+    after a lost answer makes one listing. Older ones have random names, so only
+    the back-reference says whether a submission is published.
+  - `.serverRecordChanged` reads as *already queued*, and as *already
+    published* once the record there names the submission. A permission
+    failure is never read as success.
   - Two server answers are assumed and not yet observed: `.serverRecordChanged`
     for a re-save without a change tag, and `.referenceViolation` for a notice
     about a deleted submission. Check both against the development container
-    before a promote, never from a test (`CommunityRecordWriting` is the seam
-    the suites script).
+    before a promote, never from a test (`CommunityRecordWriting` and
+    `CommunityReviewDatabase` are the seams the suites script).
 - **Photos can be added to an already-listed trail** as a second pair of record
   types, not as an edit. Contributions load when a hike opens, never for a
   list.

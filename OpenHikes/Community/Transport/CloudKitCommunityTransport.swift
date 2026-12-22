@@ -562,9 +562,9 @@ nonisolated extension CommunityListing {
               // the same reason a missing author is, and it is the same kind
               // of reason: one column carries both sources' identities — see
               // ``CommunityIdentity`` — and ``Hike/importedFromListingID``,
-              // the *Saved* badge and the block list all key on it. CloudKit
-              // mints record names itself and cannot produce this shape, but a
-              // reviewer typing one into the Console can, and a listing able
+              // the *Saved* badge and the block list all key on it. No name
+              // this app publishes under has this shape, but a reviewer
+              // typing one into the Console can produce it, and a listing able
               // to impersonate the other source is worse than a missing row.
               !CommunityIdentity.isCurated(record.recordID.recordName)
         else { return nil }

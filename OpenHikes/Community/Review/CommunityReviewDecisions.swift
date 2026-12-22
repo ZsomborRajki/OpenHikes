@@ -337,7 +337,9 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
     /// A throw is a decision that did not land: it says so and leaves
     /// everything as it was, with every removal still struck off, because
     /// trying again is the whole of the recovery and is safe to — the kept set
-    /// is the same set and the files behind it are the same files.
+    /// is the same set, the files behind it are the same files, and a decision
+    /// whose answer was lost is found rather than made twice (see
+    /// ``CommunityTransporting/publish(_:)``).
     func decide(
         _ work: @escaping @MainActor () async throws -> Void,
         thenFinishing finish: @escaping () -> Void

@@ -2,8 +2,7 @@
 //  CommunityReviewDatabase.swift
 //  OpenHikes
 //
-//  What a reviewer's look at the queue, and the two publications made from
-//  it, ask the public database for — as a seam a suite can script.
+//  What a reviewer's look at the queue, and the decisions made from it, ask the public database for — as a seam a suite can script.
 //
 //  What the queue gets right or wrong is spread over several requests rather
 //  than held in any one of them: a page of notices, the submissions behind
@@ -20,11 +19,11 @@
 //
 //  Narrow for the reason ``CommunityRecordWriting`` is narrow: the five calls
 //  the reviewer's path makes, spelled as CloudKit spells them, and nothing a
-//  suite would have to guess at. The queue read and the two publications go
+//  suite would have to guess at. The queue read, publishing and declining go
 //  through it, and so does every paged browse query, the contributed
 //  photographs' included (`CloudKitCommunityTransport+Paging.swift`).
-//  Declining, taking down and editing a submission's photographs still reach
-//  the database directly, so a suite that calls one of those calls the real
+//  Taking down and editing a submission's photographs still reach the
+//  database directly, so a suite that calls one of those calls the real
 //  public database.
 //
 //  The cursor is the one thing that is not CloudKit's own type, because a
