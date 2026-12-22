@@ -35,13 +35,17 @@ extension MapSheet {
             // `HikeDetailView+Equatable.swift`.
             .equatable()
         case let .commonsPhotos(photos):
-            CommonsPhotoGroupView(photos, among: found, map: mapController) { photo in
+            CommonsPhotoGroupView(
+                photos,
+                among: found,
+                map: mapController,
+                claimsFirstFraming: { presentation.claimsFirstFraming(of: route) },
                 // Over the grid rather than in place of it, so Back comes back
                 // to the group.
-                presentation.path.append(.commonsPhoto(photo))
-            }
-            // A push over the grid runs this builder again, and the closure
-            // above makes every copy a new view — see
+                onOpen: { photo in presentation.path.append(.commonsPhoto(photo)) }
+            )
+            // A push over the grid runs this builder again, and the closures
+            // above make every copy a new view — see
             // `HikeDetailView+Equatable.swift`.
             .equatable()
         case .communityHike, .hike, .newPlace, .pendingPhotos, .pendingSubmission, .place, .offlineCountries,
