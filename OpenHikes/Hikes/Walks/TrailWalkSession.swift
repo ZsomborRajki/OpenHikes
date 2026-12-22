@@ -270,14 +270,12 @@ final class TrailWalkSession {
     ///   matching, and stamping one of those with the delivery time is what
     ///   makes half-minute-old evidence look newer than a fix that really is
     ///   — which is the whole of what orders this feed against the background
-    ///   one. `nil` for a caller with no fix time to hand, where the clock is
-    ///   the honest answer.
+    ///   one.
     /// - Parameter revision: the line `profile` was built from, as a walk
     ///   names it — ``TrailWalkRecord/routeRevision(of:)`` — which the hike's
     ///   screen works out off the main actor. Asking it of `hike` instead
     ///   reads the line on the main actor, which decodes all of it once any
     ///   save has refreshed the hike, and hashes it on every fix (#1252).
-    ///   `nil` asks the hike, for a caller that has no screen's line.
     /// - Parameter accuracy: the fix's horizontal accuracy, which the walk
     ///   weighs a turn against — see ``TrailWalkCoverage/direction``. No
     ///   default, so that every feed has to say. A proposal does without it:
@@ -289,23 +287,21 @@ final class TrailWalkSession {
         profile: RouteProfile,
         distance: Double,
         accuracy: Double,
-        revision: String? = nil,
-        at timestamp: Date? = nil
+        revision: String,
+        at timestamp: Date
     ) -> Bool {
-        let now = clock()
-        let matchedAt = timestamp ?? now
         let settled = settleOwedLaunchRestore()
         discardWalkIfHikeGone()
-        endIfRouteChanged(knowing: revision.map { (hike.id, $0) })
+        endIfRouteChanged(knowing: (hike.id, revision))
         // Asked of the clock rather than of the fix: whether anything has been
         // seen for six hours is a question about now, and a walk must not
         // outlive its bound because the fix that closed it was taken early.
-        endIfAbandoned(at: now)
+        endIfAbandoned(at: clock())
         if settled, record == nil {
-            proposeOrConfirmStart(hike: hike, profile: profile, revision: revision, distance: distance, at: matchedAt)
+            proposeOrConfirmStart(hike: hike, profile: profile, revision: revision, distance: distance, at: timestamp)
         }
         if record?.hikeID == hike.id { walkedProfile = profile }
-        return recordMatch(hikeID: hike.id, distance: distance, accuracy: accuracy, at: matchedAt)
+        return recordMatch(hikeID: hike.id, distance: distance, accuracy: accuracy, at: timestamp)
     }
 
     /// A fix matched on-route by the background feed, or by the map's
@@ -320,13 +316,13 @@ final class TrailWalkSession {
     /// - Parameter revision: the line the fix was matched against, as a walk
     ///   names it, which the feed read off the main actor to match it: the
     ///   reason ``recordForegroundMatch(hike:profile:distance:accuracy:revision:at:)``
-    ///   takes one, on every fix of a walk in a pocket. `nil` asks the hike.
+    ///   takes one, on every fix of a walk in a pocket.
     @discardableResult func recordBackgroundMatch(
-        hikeID: UUID, distance: Double, accuracy: Double, at timestamp: Date, revision: String? = nil
+        hikeID: UUID, distance: Double, accuracy: Double, at timestamp: Date, revision: String
     ) -> Bool {
         let settled = settleOwedLaunchRestore()
         discardWalkIfHikeGone()
-        endIfRouteChanged(knowing: revision.map { (hikeID, $0) })
+        endIfRouteChanged(knowing: (hikeID, revision))
         endIfAbandoned(at: clock())
         if settled, record == nil {
             advancePendingStart(hikeID: hikeID, distance: distance, at: timestamp, along: revision)
@@ -782,15 +778,20 @@ extension TrailWalkSession {
     /// - Parameter revision: the line `profile` was built from, as a walk
     ///   names it, for the reason
     ///   ``recordForegroundMatch(hike:profile:distance:accuracy:revision:at:)``
-    ///   takes it. `nil` asks the hike.
-    @discardableResult func start(hike: Hike, profile: RouteProfile, revision: String? = nil) -> Bool {
+    ///   takes it.
+    @discardableResult func start(hike: Hike, profile: RouteProfile, revision: String) -> Bool {
         let now = clock()
         guard settleOwedLaunchRestore() else { return false }
         discardWalkIfHikeGone()
         endIfAbandoned(at: now)
-        endIfRouteChanged(knowing: revision.map { (hike.id, $0) })
+        endIfRouteChanged(knowing: (hike.id, revision))
         guard canStartByHand(hike), profile.totalDistanceMeters > 0 else { return false }
-        let started = Self.record(starting: hike, profile: profile, revision: revision, at: now)
+        let started = TrailWalkRecord(
+            hikeID: hike.id,
+            routeDistanceMeters: profile.totalDistanceMeters,
+            startedAt: now,
+            routeRevision: revision
+        )
         adopt(started, hike: hike)
         walkedProfile = profile
         persist(started, at: now)
@@ -827,7 +828,7 @@ private extension TrailWalkSession {
     func proposeOrConfirmStart(
         hike: Hike,
         profile: RouteProfile,
-        revision known: String?,
+        revision: String,
         distance: Double,
         at now: Date
     ) {
@@ -835,7 +836,6 @@ private extension TrailWalkSession {
             if pendingStart?.walk.hikeID == hike.id { pendingStart = nil }
             return
         }
-        let revision = known ?? TrailWalkRecord.routeRevision(of: hike.route)
         if var proposed = pendingStart,
            proposed.walk.hikeID == hike.id,
            proposed.walk.record.routeRevision == revision,
@@ -853,12 +853,12 @@ private extension TrailWalkSession {
             )
             pendingStart = ProposedWalk(walk: walk, hike: hike, profile: profile)
         }
-        confirmPendingStartIfDue(at: now, along: known)
+        confirmPendingStartIfDue(at: now, along: revision)
     }
 
     /// Carries a proposal forward on a background match. Never makes one:
     /// only a match in the trail's own detail, with following on, can.
-    func advancePendingStart(hikeID: UUID, distance: Double, at date: Date, along revision: String?) {
+    func advancePendingStart(hikeID: UUID, distance: Double, at date: Date, along revision: String) {
         guard var proposed = pendingStart, proposed.walk.hikeID == hikeID else { return }
         guard !proposed.walk.isExpired(at: date) else {
             pendingStart = nil
@@ -878,14 +878,11 @@ private extension TrailWalkSession {
     /// - Parameter revision: the line the proposed hike has now, as either
     ///   feed read it off the main actor — see
     ///   ``recordForegroundMatch(hike:profile:distance:accuracy:revision:at:)``.
-    ///   `nil` asks the hike.
-    func confirmPendingStartIfDue(at now: Date, along revision: String? = nil) {
+    func confirmPendingStartIfDue(at now: Date, along revision: String) {
         guard let proposed = pendingStart, proposed.walk.isConfirmed else { return }
         pendingStart = nil
         let hike = proposed.hike
-        let isAlong = revision.map { proposed.walk.record.isAlong(revision: $0) }
-            ?? proposed.walk.record.isAlong(hike.route)
-        guard canStart(hike), isAlong else { return }
+        guard canStart(hike), proposed.walk.record.isAlong(revision: revision) else { return }
         let started = proposed.walk.confirmedRecord
         adopt(started, hike: hike)
         walkedProfile = proposed.profile
@@ -914,26 +911,6 @@ extension TrailWalkSession {
     /// stays available, since a tap says the hiker means it.
     func recordingDidSave(hikeID: UUID) {
         endedHikeIDs.insert(hikeID)
-    }
-}
-
-// MARK: - A walk's line
-
-private extension TrailWalkSession {
-    /// A walk beginning now along `hike`, measured along the line it has now
-    /// — `revision`, as its screen read it, or the hike's own.
-    static func record(
-        starting hike: Hike,
-        profile: RouteProfile,
-        revision: String?,
-        at now: Date
-    ) -> TrailWalkRecord {
-        TrailWalkRecord(
-            hikeID: hike.id,
-            routeDistanceMeters: profile.totalDistanceMeters,
-            startedAt: now,
-            routeRevision: revision ?? TrailWalkRecord.routeRevision(of: hike.route)
-        )
     }
 }
 

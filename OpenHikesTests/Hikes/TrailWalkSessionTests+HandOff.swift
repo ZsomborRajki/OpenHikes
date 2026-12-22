@@ -66,7 +66,7 @@ extension TrailWalkSessionTests {
 
         clock.advance(by: 60)
         let matchedAt = clock.now
-        session.recordBackgroundMatch(hikeID: walked.id, distance: profile.distances[7], at: matchedAt)
+        session.recordBackgroundMatch(hike: walked, distance: profile.distances[7], at: matchedAt)
         fetch.open()
         let ended = try #require(await handOff.value.ended)
 

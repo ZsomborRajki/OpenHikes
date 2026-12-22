@@ -168,7 +168,7 @@ extension TrailWalkSessionTests {
 
         // The background feed finally delivers the older fix.
         session.recordBackgroundMatch(
-            hikeID: walked.id,
+            hike: walked,
             distance: profile.distances[14],
             at: overtaken
         )
