@@ -221,10 +221,8 @@ struct WeatherDetailView: View {
 
     /// What the bar calls the sheet: what the head of the sheet calls the
     /// place, so the name that scrolls away is the name that arrives.
-    /// `Text` rather than `placeName ?? "My Location"`, which types the
-    /// whole expression as `String` and so takes the non-localized overload.
     private var barTitle: Text {
-        placeName.map { Text(verbatim: $0) } ?? Text("My Location")
+        WeatherHero.title(for: placeName)
     }
 }
 

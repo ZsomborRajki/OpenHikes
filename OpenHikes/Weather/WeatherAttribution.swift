@@ -41,19 +41,20 @@ nonisolated struct WeatherAttributionMarks: Equatable, Sendable {
     /// because the combined marks carry the words "Apple Weather" beside the
     /// glyph — which is the attribution — while the square mark is the glyph
     /// alone and needs the wording supplied separately.
-    let lightMarkURL: URL
-    let darkMarkURL: URL
+    ///
+    /// The one for dark backgrounds, because the weather sheet, the only
+    /// screen that draws it, is dark whatever the device is set to. A screen
+    /// that can be light needs `combinedMarkLightURL` as well.
+    let markURL: URL
     let linkTitle: String
 
     init(
         legalPageURL: URL,
-        lightMarkURL: URL,
-        darkMarkURL: URL,
+        markURL: URL,
         linkTitle: String = Self.defaultLinkTitle
     ) {
         self.legalPageURL = legalPageURL
-        self.lightMarkURL = lightMarkURL
-        self.darkMarkURL = darkMarkURL
+        self.markURL = markURL
         // An empty string is a real answer from the framework here, and it
         // would render as a link with no text at all — worse than a generic
         // label, because there is nothing left to tap.
@@ -63,17 +64,9 @@ nonisolated struct WeatherAttributionMarks: Equatable, Sendable {
     init(_ attribution: WeatherAttribution) {
         self.init(
             legalPageURL: attribution.legalPageURL,
-            lightMarkURL: attribution.combinedMarkLightURL,
-            darkMarkURL: attribution.combinedMarkDarkURL,
+            markURL: attribution.combinedMarkDarkURL,
             linkTitle: attribution.legalAttributionText
         )
-    }
-
-    /// The mark drawn for the scheme it will sit on. Apple ships two because
-    /// the wordmark is dark ink on the light one, and picking by hand is the
-    /// only way to keep it legible in both.
-    func markURL(inDarkMode isDark: Bool) -> URL {
-        isDark ? darkMarkURL : lightMarkURL
     }
 }
 

@@ -57,7 +57,7 @@ actor CoreLocationTrailRegionMonitor: TrailRegionMonitor {
     /// leave the previous trail's condition registered behind it.
     private static let conditionIdentifier = "trackedTrail"
 
-    private static let log = Logger(subsystem: "com.tappium.OpenHikes", category: "TrailRegion")
+    private static let log = Logger(subsystem: "OpenHikes", category: "TrailRegion")
 
     /// The one open monitor, opened on first use.
     ///

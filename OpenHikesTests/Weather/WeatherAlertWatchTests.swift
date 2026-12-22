@@ -173,7 +173,7 @@ struct WeatherAlertWatchTests {
         ])
 
         #expect(watch.unannounced(in: standing).map(\.id) == ["storm-2", "storm-1"])
-        #expect(!watch.hasAnnounced)
+        #expect(watch == WeatherAlertWatch())
         #expect(watch.observed(standing).map(\.id) == ["storm-2", "storm-1"])
         #expect(watch.unannounced(in: standing).isEmpty)
     }
@@ -184,22 +184,22 @@ struct WeatherAlertWatchTests {
 
         #expect(watch.observed(.clear).isEmpty)
         #expect(watch.observed(.unavailable).isEmpty)
-        #expect(!watch.hasAnnounced)
+        #expect(watch == WeatherAlertWatch())
     }
 
     // MARK: Moving on
 
     /// An alert already announced over one ridge is news again over another:
-    /// it is a different place the hiker is being warned about.
-    @Test("resetting makes a standing alert news again")
-    func resetMakesAnAlertNewsAgain() {
-        var watch = WeatherAlertWatch()
+    /// it is a different place the hiker is being warned about, with a watch
+    /// of its own.
+    @Test("an alert said over one place is news over another")
+    func anotherPlacesWatchSaysItAgain() {
+        var ridge = WeatherAlertWatch()
+        var valley = WeatherAlertWatch()
         let standing = WeatherAlerts.active([Self.alert()])
-        _ = watch.observed(standing)
+        _ = ridge.observed(standing)
 
-        watch.reset()
-
-        #expect(watch.observed(standing).count == 1)
+        #expect(valley.observed(standing).count == 1)
     }
 
     /// A banner the system refused takes back what its pass recorded, and
@@ -232,7 +232,7 @@ struct WeatherAlertWatchTests {
         let standing = WeatherAlerts.active([Self.alert()])
         let refused = UUID()
         let refusedSaid = watch.observed(standing, by: refused)
-        watch.reset()
+        watch = WeatherAlertWatch()
         let takenSaid = watch.observed(standing, by: UUID())
         #expect(refusedSaid.count == 1)
         #expect(takenSaid.count == 1)

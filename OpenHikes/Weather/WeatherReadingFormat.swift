@@ -83,6 +83,14 @@ nonisolated enum WeatherReadingFormat {
         WidgetFormat.temperature(measurement, width: width, locale: locale)
     }
 
+    /// A day's high and low as a sentence, for the sheet's head and its rows
+    /// of days to be called aloud by.
+    static func spokenRange(of day: WeatherDaySummary) -> String {
+        let highest = temperature(day.highTemperature, width: .wide)
+        let lowest = temperature(day.lowTemperature, width: .wide)
+        return String(localized: "High \(highest), low \(lowest)", comment: "A day's forecast range, spoken")
+    }
+
     /// A fraction of one, as a percentage.
     ///
     /// Whole percent: humidity and cloud cover are both reported to far more

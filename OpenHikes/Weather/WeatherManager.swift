@@ -395,22 +395,14 @@ final class WeatherManager {
     /// begin at another zone's midnight across a border. So an answer stands
     /// only while the reading on the badge is the one it was asked about —
     /// see ``readingSource(of:)``.
-    @ObservationIgnored private var places: OrderedDictionary<String, KnownPlace> = [:]
+    ///
+    /// Observed, because the sheet's title is drawn before the geocode lands
+    /// and has to be redrawn when it does.
+    private var places: OrderedDictionary<String, KnownPlace> = [:]
 
     /// What the geocoder said, and the subject of the reading it was asked
     /// about.
     private typealias KnownPlace = (source: WeatherSubject, place: WeatherPlaceDescription)
-
-    /// What the detail sheet heads itself with and names its days and clock times in, and
-    /// which reading it belongs to.
-    ///
-    /// Observed, because the title is drawn before the geocode lands and has
-    /// to be redrawn when it does. Carries the reading's subject rather than
-    /// only the name so that an answer arriving after the hiker has moved on
-    /// is discarded by ``cityName`` rather than published over a different
-    /// trail — the same rule ``CommunityBrowser``'s `areaName` follows, and
-    /// for the same reason.
-    private var resolvedPlace: KnownPlace?
 
     /// What to call the place the current reading is for, or `nil` to fall
     /// back to whatever the subject calls itself.
@@ -430,9 +422,7 @@ final class WeatherManager {
     }
 
     private var currentPlace: WeatherPlaceDescription? {
-        guard let resolvedPlace, let subject = state.subject,
-              resolvedPlace.source == readingSource(of: subject) else { return nil }
-        return resolvedPlace.place
+        state.subject.flatMap { knownPlace(for: $0)?.place }
     }
 
     /// What ``resolvePlace()`` would be asked about now, for the detail sheet
@@ -508,7 +498,7 @@ final class WeatherManager {
     /// calls this as it opens, and again whenever ``placeQuestion`` moves
     /// under it — see ``WeatherPlaceQuestion``.
     ///
-    /// Idempotent and cheap on the second call: a cached city is published
+    /// Idempotent and cheap on the second call: a city already known is drawn
     /// without a round trip, so reopening the sheet costs nothing, and a call
     /// made while the same place is being asked about waits for that answer
     /// (``placeLookup``). The exception is a trail whose reading has since
@@ -523,10 +513,7 @@ final class WeatherManager {
         // "Weather", and whose days begin at the reader's own midnight.
         if case .me = subject { return }
         let key = subject.key
-        if let known = knownPlace(for: subject) {
-            resolvedPlace = known
-            return
-        }
+        guard knownPlace(for: subject) == nil else { return }
         // Where the reading was fetched rather than where the badge is: the
         // days on the sheet begin at midnight there.
         let source = readingSource(of: subject)
@@ -540,7 +527,6 @@ final class WeatherManager {
         }
         places[key] = (source, place)
         places.touch(key, keepingInFront: nil, limit: WeatherRequestState.trackedSubjectLimit)
-        resolvedPlace = (source, place)
     }
 
     /// The geocode out now, and the subject of the reading it is about.

@@ -454,12 +454,11 @@ final class ScriptedHealthStore: HealthWorkoutStore {
 
         /// Saved whether or not it is handed back: a locked phone's answer is a
         /// workout in Health all the same.
-        func finishWorkout() async throws -> UUID? {
+        func finishWorkout() async throws -> Bool {
             try await store.answer(.finish)
-            let workoutID = UUID()
-            store.hold(HKObjectType.workoutType(), uuid: workoutID, metadata: metadata)
+            store.hold(HKObjectType.workoutType(), uuid: UUID(), metadata: metadata)
             handedBack = store.handsWorkoutBack
-            return handedBack ? workoutID : nil
+            return handedBack
         }
 
         func finishRoute(_ locations: [CLLocation], metadata: [String: Any]) async throws {

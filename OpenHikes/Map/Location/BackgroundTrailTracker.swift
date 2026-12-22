@@ -451,13 +451,7 @@ final class BackgroundTrailTracker: NSObject {
         }
         lastMatchedDistance = match.distanceAlongRoute
         updateStoredLiveFix(
-            SharedTrailSnapshot.LiveFix(
-                coordinate: .init(latitude: match.coordinate.latitude, longitude: match.coordinate.longitude),
-                distanceAlongRouteMeters: match.distanceAlongRoute,
-                offRouteMeters: match.offRouteMeters,
-                timestamp: .now,
-                elevationMeters: profile.sample(atDistance: match.distanceAlongRoute)?.elevation
-            ),
+            Self.liveFix(at: match, on: profile, timestamp: .now),
             input: input,
             elevation: SnapshotElevation(profile),
             walk: walk
@@ -532,7 +526,7 @@ final class BackgroundTrailTracker: NSObject {
             guard !leavesToScreen(source, hikeID: hikeID) else { return }
             // An unmatched fix leaves the reference alone: it says nothing
             // about where along the route the hiker is.
-            if let distance = matched.matchedDistance {
+            if let distance = matched.fix?.distanceAlongRouteMeters {
                 lastMatchedDistance = distance
                 // Coverage accrues from here too — this is the feed that
                 // keeps a walk honest while the phone is in a pocket.
@@ -1228,7 +1222,7 @@ extension BackgroundTrailTracker {
     /// `CLMonitor` not at all.
     func syncTrailRegion() {
         guard wantsTrailRegion else {
-            clearTrailRegionIfNotAlreadyCleared()
+            clearTrailRegion()
             return
         }
         startWatchingTrailRegion()
@@ -1246,19 +1240,14 @@ extension BackgroundTrailTracker {
         regionState = .unknown
         queueRegionWork { [weak self] in
             guard let self else { return }
-            // Re-read rather than trusted from the call site: a launch queues
-            // this twice and the flag is only written at the end of the first,
-            // so the caller's answer is stale by the time this runs. Without
-            // the re-read the second removal is a wasted round trip against a
-            // condition that is already gone.
+            // Asked here rather than at the call site: a launch queues this
+            // twice and the flag is only written at the end of the first, so
+            // an answer read before queueing is stale by the time this runs,
+            // and the second removal a wasted round trip against a condition
+            // that is already gone.
             guard !defaults.bool(forKey: SettingsKey.trailRegionCleared) else { return }
             await regionMonitor.setRegion(nil)
             defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         }
-    }
-
-    private func clearTrailRegionIfNotAlreadyCleared() {
-        guard !defaults.bool(forKey: SettingsKey.trailRegionCleared) else { return }
-        clearTrailRegion()
     }
 }

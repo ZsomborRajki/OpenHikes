@@ -19,8 +19,8 @@
 //  foot, where the wording and Apple's own link title have room.
 //
 //  Both are drawn light on the sheet's sky at every hour, so both take
-//  Apple's mark for dark backgrounds: the sheet's own color scheme says so —
-//  see ``WeatherSky``.
+//  Apple's mark for dark backgrounds — see ``WeatherAttributionMarks/markURL``
+//  and ``WeatherSky``.
 //
 
 import SwiftUI
@@ -132,11 +132,9 @@ private struct WeatherAttributionMark: View {
     /// line, so there they do.
     let showsTextUntilLoaded: Bool
 
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
         if let marks {
-            AsyncImage(url: marks.markURL(inDarkMode: colorScheme == .dark)) { phase in
+            AsyncImage(url: marks.markURL) { phase in
                 if let image = phase.image {
                     image
                         .resizable()

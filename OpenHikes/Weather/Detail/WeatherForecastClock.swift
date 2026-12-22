@@ -76,7 +76,7 @@ nonisolated extension WeatherForecastClock {
     }
 
     /// The one word both spellings of a weekday share, for the day in
-    /// progress — see ``WeatherDaySummary/isInProgress(asOf:)``.
+    /// progress — see ``WeatherToday``.
     private static var today: String {
         String(localized: "Today", comment: "The first row of the daily forecast")
     }
