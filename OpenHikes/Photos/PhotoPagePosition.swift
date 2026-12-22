@@ -3,7 +3,7 @@
 //  OpenHikes
 //
 //  Which page of a photo gallery the bars are about: its title, its caption,
-//  the buttons over the pages and where the step buttons go from.
+//  the buttons over the pages and where a step to the next one goes from.
 //
 //  The page is the paged scroll view's `scrollPosition`, and a scroll view
 //  does not always name one. The full-screen gallery's reports `nil` for a

@@ -166,7 +166,7 @@ struct PhotoDiscoverySheet: View {
         .foregroundStyle(.secondary)
     }
 
-    // MARK: - The other six states
+    // MARK: - The other states
 
     private var searchingView: some View {
         ProgressView("Looking through your photo library\u{2026}")

@@ -21,13 +21,12 @@
 //  and a viewer that renders a spinner for both turns a missing photo into a
 //  screen that never resolves; ``PhotoDisplay`` is what separates them.
 //
-//  The two failures are not the same news either. A file that is here and
-//  unreadable may be readable in a moment, so that page offers to ask again or
-//  to take the row that claims the file out of the hike. A file that is not
-//  here has nothing to wait for: photo pixels stay on the device the photo was
-//  added on — see *Settled decisions* in the repository instructions — so that
-//  page explains itself and offers nothing, because both of the other page's
-//  buttons would be lies about what pressing them does.
+//  Why it cannot be drawn decides whether the page offers to ask again, to
+//  take the row out of the hike, both or neither — see ``HikePhotoNotice``. A
+//  file on another device has nothing to wait for: photo pixels stay on the
+//  device the photo was added on — see *Settled decisions* in the repository
+//  instructions — so that page explains itself and offers nothing, because
+//  either button would be a lie about what pressing it does.
 //
 //  The toolbar is held to that same rule, which it is easy not to be: it is
 //  drawn once for the screen rather than per page, so a button that suits the
@@ -323,8 +322,7 @@ private struct SharePhotoButton: View {
     /// The licence it came under asks for the author, the licence and a link
     /// to the source wherever the picture is passed on. The file carries them
     /// in its own metadata — see ``HikePhotoFile`` — and they go as the
-    /// message beside it too, where a receiver shows a message: the same line
-    /// the viewer draws over it, and the links.
+    /// message beside it too, where a receiver shows a message.
     private var attribution: Text? {
         CommonsPhotoCredit(photo).map { Text(verbatim: $0.notice) }
     }

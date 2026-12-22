@@ -287,9 +287,8 @@ struct HikePhotoSection: View {
 
     /// The line under the strip and the button.
     ///
-    /// Four things to say, and which one is true is the fastest way for
-    /// somebody to tell whether the button in front of them is going to be
-    /// able to do anything.
+    /// What it says is the fastest way for somebody to tell whether the button
+    /// in front of them is going to be able to do anything.
     ///
     /// Told whether the route can be matched rather than asking: the question
     /// walks the whole route, and this runs on every pass a photo write
@@ -321,11 +320,11 @@ struct HikePhotoSection: View {
     /// A tile draws a picture and nothing else, so its position in the walk is
     /// the only thing there is to say about it here.
     ///
-    /// The *rest* of what there is to say — that this device has no file for
-    /// it — is added by the tile, which is the only thing that knows: the
-    /// answer costs a disk read and arrives after this body has run. Composed
-    /// there rather than reported back up, because a tile telling its parent
-    /// what it found would redraw the whole strip once per tile.
+    /// The *rest* of what there is to say — why there is no picture, where
+    /// there is none — is added by the tile, which is the only thing that
+    /// knows: the answer costs a disk read and arrives after this body has
+    /// run. Composed there rather than reported back up, because a tile telling
+    /// its parent what it found would redraw the whole strip once per tile.
     ///
     /// **Takes the position rather than finding it.** It used to take the
     /// array and ask `firstIndex(of:)`, which is a linear scan comparing
@@ -369,11 +368,10 @@ struct HikePhotoSection: View {
 /// cancelled either way writes nothing here, however far its decode had got;
 /// see ``HikePhotoLoader/thumbnail(for:in:show:)``.
 ///
-/// It draws three things rather than two, because there are three: the
-/// picture, a placeholder for a decode that hasn't landed, and a photo this
-/// device has no file for — the ordinary state of every photo on a hike that
-/// was walked with another phone. That last one used to be the placeholder,
-/// permanently, which is a broken tile rather than an answer.
+/// A photo that cannot be drawn is told apart from a decode that hasn't
+/// landed, because having no file for it is the ordinary state of every photo
+/// on a hike that was walked with another phone, and the plain placeholder
+/// there, permanently, is a broken tile rather than an answer.
 struct HikePhotoThumbnail: View {
     let photo: HikePhoto
     let store: HikePhotoStore
@@ -417,8 +415,8 @@ struct HikePhotoThumbnail: View {
     /// A glyph on a flat fill, never a spinner: a thumbnail that is already on
     /// disk arrives within a frame or two, and a spinner that appears and
     /// vanishes reads as a glitch. Which glyph is the whole message — the
-    /// generic one means "in a moment", and the other two mean this tile is
-    /// never going to become a picture.
+    /// generic one means "in a moment", and any other says why there is no
+    /// picture.
     private var placeholder: some View {
         Rectangle()
             .fill(.quaternary)

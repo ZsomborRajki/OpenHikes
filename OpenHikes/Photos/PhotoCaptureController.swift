@@ -2,7 +2,7 @@
 //  PhotoCaptureController.swift
 //  OpenHikes
 //
-//  What a photo taken right now would be attached to, and the two requests the
+//  What a photo taken right now would be attached to, and the requests the
 //  map's camera pill raises.
 //
 //  A reference type for the reason every other controller in this app is one:

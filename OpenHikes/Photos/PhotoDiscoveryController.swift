@@ -32,7 +32,7 @@
 //  builds again is the same presentation, and goes on with what it had —
 //  see ``searchUnlessAnswered(in:)``.
 //
-//  Three things are worth stating about the order it does its work in.
+//  Some things are worth stating about the order it does its work in.
 //
 //  Permission is asked for after the plan is built, not before. A hike with
 //  neither a stamped route nor a walk along it has nothing to match against,

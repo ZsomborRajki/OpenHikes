@@ -37,7 +37,7 @@ typealias PhotoImage = NSImage
 
 /// Reads and writes the photo files behind ``HikePhoto``, and keeps the
 /// gallery's thumbnails so a strip of ten pictures doesn't decode ten
-/// full-size images to draw ten 64pt squares.
+/// full-size images to draw ten small squares.
 ///
 /// `@unchecked Sendable` for the same reason ``TileCache`` is: `NSCache` is
 /// thread-safe but not declared `Sendable` by the SDK. Every other stored
@@ -221,12 +221,11 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// ``Hike/photos`` — a column of metadata — and carries no files, and
     /// keeping it that way is a decision rather than a gap: see *Settled
     /// decisions* in the repository instructions. So a photo row can be
-    /// perfectly good and have nothing behind it here, forever.
+    /// perfectly good and have nothing behind it here.
     ///
     /// Asked by ``HikePhotoLoader`` once a decode has already come back
-    /// empty, which is what separates that from the other empty answer — a
-    /// file that is here and cannot be read. The two are different things to
-    /// say and only one of them is worth offering a retry for.
+    /// empty, to tell a file that is not here from one that is and cannot be
+    /// read. See ``PhotoUnavailability`` for what each comes to.
     func hasImage(for photo: HikePhoto) -> Bool {
         assertOffMainThread("Photo file checks must stay off the main thread")
         return FileManager.default.fileExists(atPath: url(for: photo).path)

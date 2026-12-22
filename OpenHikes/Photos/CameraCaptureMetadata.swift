@@ -59,10 +59,11 @@ nonisolated enum CameraCaptureMetadata {
     /// When the picture was taken, or `nil` when the camera reported no
     /// timestamp this can read.
     ///
-    /// - Parameter timeZone: The zone the wall-clock reading is in. EXIF
-    ///   stores no offset, so a timestamp is only ever the local time of the
-    ///   device that wrote it — and that device is this one, seconds ago, so
-    ///   its current zone is the right one to read it in.
+    /// - Parameter timeZone: The zone the wall-clock reading is in. A camera
+    ///   frame was dated by this device, seconds ago, so its current zone is
+    ///   the right one. A file from anywhere else may name its own in
+    ///   `OffsetTimeOriginal`, which is not read here: the caller reads it and
+    ///   passes the zone in, as ``PickedPhotoMetadata`` does.
     static func capturedAt(
         in properties: [String: Any],
         timeZone: TimeZone = .current

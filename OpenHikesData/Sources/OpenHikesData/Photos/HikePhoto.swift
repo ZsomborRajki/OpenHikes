@@ -237,12 +237,11 @@ nonisolated public struct HikePhoto: Codable, Hashable, Identifiable, Sendable {
     /// The open licence this photograph was copied under, for a copy of a
     /// Wikimedia Commons photograph — `nil` for every other row.
     ///
-    /// Saved with an OpenStreetMap trail, whose preview draws the Commons
-    /// photographs taken along it; see ``HikePhotoLicense``. What the licence
-    /// asks of anybody showing the picture is a credit, a link to the licence
-    /// and a link to the source, and the copy has to keep being able to give
-    /// all three for as long as the hiker keeps it. The author is
-    /// ``importedAuthorName``, as for any photograph somebody else took.
+    /// What the licence asks of anybody showing the picture is a credit, a
+    /// link to the licence and a link to the source, and the copy has to keep
+    /// being able to give all three for as long as the hiker keeps it; see
+    /// ``HikePhotoLicense``. The author is ``importedAuthorName``, as for any
+    /// photograph somebody else took.
     ///
     /// A new key in the `CD_photos` blob, so no mirrored column — the shape
     /// ``placeID`` took — and optional for the reason ``sentToCommunityAt``
@@ -323,9 +322,9 @@ nonisolated public struct HikePhoto: Codable, Hashable, Identifiable, Sendable {
     ///
     /// And ``license``, which answers it on its own: a photograph somebody
     /// shared on Wikimedia Commons is theirs under a licence, whichever hike
-    /// it was saved onto and however it got there. The listing stamp already
-    /// keeps today's copies out — they arrive with an OpenStreetMap trail —
-    /// and this is what keeps a copy out that ever arrives some other way.
+    /// it was saved onto and however it got there. The listing stamp such a
+    /// copy carries as well is for builds that predate the licence — see
+    /// ``legacyOwnershipStamp(for:)`` — and is not what this build relies on.
     public var isOwn: Bool { importedFromListingID == nil && license == nil }
 
     /// Whether this row is a place on the trail rather than a picture.
