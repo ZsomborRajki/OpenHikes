@@ -185,7 +185,9 @@ Options:
   --derived-data <path>   Build here instead of Xcode's shared derived data
   --xctestrun <path>      Build nothing, and test the products beside this
                           .xctestrun file, which \`xcodebuild
-                          build-for-testing\` left in Build/Products
+                          build-for-testing\` left in Build/Products. Fails
+                          when a class or test asked for ran nothing there,
+                          and a skipped test counts as nothing
   --no-device-lock        Start even when another run holds this simulator
   --verbose               Show the full xcodebuild output
   --list                  List the available test methods
@@ -703,9 +705,36 @@ xcrun simctl terminate "$device_udid" tappium.com.OpenHikes >/dev/null 2>&1 || t
 # Created once and reused by both passes: what it is for is the output of the
 # invocation that just ran, and the second pass has already had the first one's
 # read out of it.
-if [[ "$verbose" != true ]]; then
+if [[ "$verbose" != true || -n "$xctestrun" ]]; then
     raw_log="$(mktemp -t openhikes-ui-tests)"
 fi
+
+# Every verdict in a raw log, one a line: `RecordingUITests/testSomething passed`.
+#
+# xcodebuild has two spellings for this, and they share nothing but the
+# words:
+#
+#   Test Case '-[OpenHikesUITests.RecordingUITests testSomething]' passed (12.0 seconds).
+#   Test case 'RecordingUITests.testSomething()' passed on 'Clone 1 of X' (12.0 seconds).
+#
+# The first is what a serial run prints; the second is what a parallel one
+# does, in different case, with no bundle, no brackets and the method
+# carrying its own parentheses. Both are reduced to
+# `RecordingUITests/testSomething passed`.
+#
+# Measured rather than assumed, and the measurement is the reason this
+# reads both: one serial run of this bundle printed six of the first form
+# and none of the second, and a parallel one fifteen of the second and none
+# of the first. A summary that knew only the serial spelling would be
+# silent in exactly the run it exists for — which is also why the fallback
+# output filter in lib/xcodebuild-output.sh shows no test lines at all in a
+# parallel run: its pattern is the capitalised one.
+test_verdicts() {
+    sed -nE \
+        -e "s/.*Test Case '-\\[[A-Za-z0-9_]+\\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\\]' (passed|failed).*/\\1\\/\\2 \\3/p" \
+        -e "s/.*Test case '([A-Za-z0-9_]+)\\.([A-Za-z0-9_]+)\\(\\)' (passed|failed).*/\\1\\/\\2 \\3/p" \
+        "$1"
+}
 
 # The tests a pass ended up failing, and the ones that only passed on a second
 # attempt, named together underneath it.
@@ -726,31 +755,8 @@ print_test_outcomes() {
 
     [[ -f "$raw_log" ]] || return 0
 
-    # xcodebuild has two spellings for this, and they share nothing but the
-    # words:
-    #
-    #   Test Case '-[OpenHikesUITests.RecordingUITests testSomething]' passed (12.0 seconds).
-    #   Test case 'RecordingUITests.testSomething()' passed on 'Clone 1 of X' (12.0 seconds).
-    #
-    # The first is what a serial run prints; the second is what a parallel one
-    # does, in different case, with no bundle, no brackets and the method
-    # carrying its own parentheses. Both are reduced to
-    # `RecordingUITests/testSomething passed`.
-    #
-    # Measured rather than assumed, and the measurement is the reason this
-    # reads both: one serial run of this bundle printed six of the first form
-    # and none of the second, and a parallel one fifteen of the second and none
-    # of the first. A summary that knew only the serial spelling would be
-    # silent in exactly the run it exists for — which is also why the fallback
-    # output filter in lib/xcodebuild-output.sh shows no test lines at all in a
-    # parallel run: its pattern is the capitalised one.
     local outcomes
-    outcomes="$(
-        sed -nE \
-            -e "s/.*Test Case '-\\[[A-Za-z0-9_]+\\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\\]' (passed|failed).*/\\1\\/\\2 \\3/p" \
-            -e "s/.*Test case '([A-Za-z0-9_]+)\\.([A-Za-z0-9_]+)\\(\\)' (passed|failed).*/\\1\\/\\2 \\3/p" \
-            "$raw_log"
-    )"
+    outcomes="$(test_verdicts "$raw_log")"
     [[ -n "$outcomes" ]] || return 0
 
     # Every verdict a test got, gathered under its name: one with no `passed`
@@ -776,6 +782,27 @@ print_test_outcomes() {
     [[ -z "$retried" ]] || printf '\nPassed on a retry:\n%s\n' "$retried"
 }
 
+# The classes and tests a pass on built products was asked for that ran nothing,
+# given as its `-only-testing:` flags.
+#
+# The names were checked against this checkout and the products came from
+# elsewhere, and xcodebuild ignores a name they lack and passes. A skipped test
+# is not a test that ran: it asserted nothing either.
+print_unrun_selections() {
+    local raw_log="$1"
+    shift
+    local verdicts selection
+    verdicts="$(test_verdicts "$raw_log")"
+    for selection in "$@"; do
+        selection="${selection#-only-testing:"$bundle"/}"
+        if [[ "$selection" == */* ]]; then
+            grep -qE "^$selection (passed|failed)$" <<< "$verdicts" || printf '  %s\n' "$selection"
+        else
+            grep -qE "^$selection/[A-Za-z0-9_]+ (passed|failed)$" <<< "$verdicts" || printf '  %s\n' "$selection"
+        fi
+    done
+}
+
 # One xcodebuild, formatted or raw.
 #
 # Sets `status` and `raw_log_status` rather than returning them, because they
@@ -785,8 +812,17 @@ run_xcodebuild() {
     local -a invocation=("$@")
     status=0
     raw_log_status=0
-    if [[ "$verbose" == true ]]; then
+    if [[ "$verbose" == true && -z "$raw_log" ]]; then
         "${invocation[@]}" || status=$?
+        return 0
+    fi
+    if [[ "$verbose" == true ]]; then
+        set +e
+        "${invocation[@]}" 2>&1 | tee "$raw_log"
+        local -a verbose_statuses=("${PIPESTATUS[@]}")
+        set -e
+        status="${verbose_statuses[0]}"
+        raw_log_status="${verbose_statuses[1]}"
         return 0
     fi
 
@@ -803,7 +839,11 @@ run_xcodebuild() {
 
 status=0
 raw_log_status=0
+unrun=""
 run_xcodebuild "${command[@]}"
+if [[ -n "$xctestrun" ]]; then
+    unrun="$(print_unrun_selections "$raw_log" "${only_testing[@]}")"
+fi
 
 # The pinned tests, on this one simulator, after the clones have gone — see
 # `serial_tests`. Run even when the pass above failed, and its failure kept:
@@ -815,6 +855,10 @@ if (( ${#pinned_testing[@]} > 0 )); then
     parallel_raw_log_status="$raw_log_status"
     echo "Pinned to one simulator: ${pinned_testing[*]#-only-testing:}"
     run_xcodebuild "${pinned_command[@]}"
+    if [[ -n "$xctestrun" ]]; then
+        pinned_unrun="$(print_unrun_selections "$raw_log" "${pinned_testing[@]}")"
+        unrun+="${unrun:+${pinned_unrun:+$'\n'}}$pinned_unrun"
+    fi
     # Both statuses keep the worse of the two passes. A green second pass must
     # not report over a red first one, and a log that landed the second time
     # does not bring back the output of the first.
@@ -839,6 +883,11 @@ fi
 if (( raw_log_status != 0 )); then
     echo "The raw xcodebuild log could not be written, so this run kept no full output." >&2
     echo "Re-run with --verbose to see it." >&2
+    exit 1
+fi
+
+if [[ -n "$unrun" ]]; then
+    printf 'No test ran for these, so the products at %s may not hold them:\n%s\n' "$xctestrun" "$unrun" >&2
     exit 1
 fi
 
