@@ -246,14 +246,14 @@ nonisolated enum RouteSteepness {
     }
 
     /// `pieces`, measured by `along`, with each one shorter than
-    /// ``minimumStretchMeters`` merged into the piece it touches whose shade
-    /// is nearest its own, the longer on a tie, shortest first, so a blip is
-    /// never what decides the colour of the stretch around it. Nearest rather than longest, because a steady
-    /// climb whose windows fall either side of a threshold is two short
-    /// pieces a step apart, and handing each to the level ground around it
-    /// would draw the climb as no climb at all. A piece with nothing beside
-    /// it — a stretch between two gaps in the heights, or two pauses — keeps
-    /// its own colour however short it is.
+    /// ``minimumStretchMeters`` merged into the piece it touches whose shade is
+    /// nearest its own, the longer on a tie, shortest first, so a blip is never
+    /// what decides the colour of the stretch around it. Nearest rather than
+    /// longest, because a steady climb whose windows fall either side of a
+    /// threshold is two short pieces a step apart, and handing each to the level
+    /// ground around it would draw the climb as no climb at all. A piece with
+    /// nothing beside it — a stretch between two gaps in the heights, or two
+    /// pauses — keeps its own colour however short it is.
     private static func absorbingShort(_ pieces: [Piece], along: [Double]) -> [Piece] {
         var pieces = pieces
         func length(_ index: Int) -> Double { along[pieces[index].end] - along[pieces[index].start] }
