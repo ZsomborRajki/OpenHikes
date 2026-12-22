@@ -68,31 +68,6 @@ nonisolated enum HikeListMetrics {
         }
     }
 
-    struct RouteInput {
-        let hikeID: UUID
-        let route: [RouteCoordinate]
-    }
-
-    /// Validates climb and descent against the current route for `hikeIDs`.
-    ///
-    /// Returns whether anything was written, so a caller knows whether a
-    /// redraw is worth asking for. Silent on failure: a library that cannot be
-    /// measured is a library sorted with those hikes last, which is what a
-    /// missing figure already means.
-    ///
-    /// Matching complete caches are reused. A route with no usable change
-    /// stays missing rather than being called flat; if it replaced a measured
-    /// route, the old figures are cleared without touching other local state.
-    @MainActor
-    @discardableResult static func fillElevation(
-        for hikeIDs: [UUID],
-        in container: ModelContainer
-    ) async -> Bool {
-        let measurements = await measureElevation(for: hikeIDs, in: container)
-        guard !Task.isCancelled else { return false }
-        return cacheElevation(measurements.figures, in: container)
-    }
-
     /// Reads and walks routes away from the UI, without creating or writing
     /// any sidecar. Only the figures travel back, and the hikes a fetch
     /// failed for: publication must not read a route on the main actor. A
@@ -109,7 +84,7 @@ nonisolated enum HikeListMetrics {
             guard !Task.isCancelled else { break }
             measured.record(hikeID) {
                 guard let hike = try hike(hikeID, in: context) else { return nil }
-                return try measurement(for: RouteInput(hikeID: hikeID, route: hike.route)) {
+                return try measurement(for: hikeID, route: hike.route) {
                     try HikeLocalState.fetchExisting(for: hikeID, in: context)
                 }
             }
@@ -117,23 +92,25 @@ nonisolated enum HikeListMetrics {
         return measured
     }
 
-    /// What `input`'s line measures, against the figures `cached` fetches
-    /// beside it. A line with usable heights is measured even when that
-    /// fetch fails, since publication compares the figures with its own
-    /// copy; only a line without them throws the failure, because only the
-    /// cached figures say whether old ones must be cleared. Apart from the
-    /// fetch so that a suite can fail it.
+    /// What `route`, the line of `hikeID`, measures, against the figures
+    /// `cached` fetches beside it: `nil` when those are already its own. A
+    /// line with usable heights is measured even when that fetch fails, since
+    /// publication compares the figures with its own copy; only a line without
+    /// them throws the failure, because only the cached figures say whether
+    /// old ones must be cleared. Apart from the fetch so that a suite can fail
+    /// it.
     static func measurement(
-        for input: RouteInput,
+        for hikeID: UUID,
+        route: [RouteCoordinate],
         cached: () throws -> HikeLocalState?
     ) throws -> ElevationMeasurement? {
-        let revision = elevationRevision(of: input.route)
+        let revision = elevationRevision(of: route)
         let fetched = Result(catching: cached)
         let state = try? fetched.get()
         if state?.elevationRouteRevision == revision, state?.climbMeters != nil, state?.descentMeters != nil {
             return nil
         }
-        let totals = elevationTotals(of: input.route)
+        let totals = elevationTotals(of: route)
         if !totals.hasChange {
             // A missing height is not a flat route. An existing obsolete
             // figure must still be cleared; an unmeasured route needs no new
@@ -142,7 +119,7 @@ nonisolated enum HikeListMetrics {
             guard cachedState?.climbMeters != nil || cachedState?.descentMeters != nil else { return nil }
         }
         return ElevationMeasurement(
-            hikeID: input.hikeID,
+            hikeID: hikeID,
             climbMeters: totals.hasChange ? totals.gainMeters : nil,
             descentMeters: totals.hasChange ? totals.lossMeters : nil,
             revision: revision
@@ -168,7 +145,8 @@ nonisolated enum HikeListMetrics {
     }
 
     /// The one publication boundary, on the same context as pending tile
-    /// claims and the rest of the UI's local state.
+    /// claims and the rest of the UI's local state. Answers whether anything
+    /// was written, so a caller knows whether a redraw is worth asking for.
     ///
     /// It reads no route. Comparing each measured line with this context's
     /// copy would decode the library on the main actor, and a decoded route

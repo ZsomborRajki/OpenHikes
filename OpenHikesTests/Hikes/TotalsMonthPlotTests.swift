@@ -33,7 +33,6 @@ struct TotalsMonthPlotTests {
         LibraryHikeFacts(
             hikeID: UUID(),
             title: "Walk",
-            date: date,
             distanceMeters: meters,
             climbMeters: 0,
             highestMeters: nil,

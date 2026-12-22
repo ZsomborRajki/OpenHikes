@@ -16,7 +16,7 @@ struct HikeLinkIDTests {
     func shape() throws {
         let id = HikeLink.makeID()
         #expect(id.count == HikeLink.idLength)
-        #expect(HikeLink.isID(id))
+        #expect(HikeLinkIDShape.matches(id))
         #expect(try #require(HikeLink.url(for: id)).absoluteString == "https://openhikes.app/\(id)")
     }
 
@@ -36,8 +36,8 @@ struct HikeLinkIDTests {
 
     @Test("the reader's check refuses what is not an id")
     func check() {
-        #expect(!HikeLink.isID("short"))
-        #expect(!HikeLink.isID(String(repeating: "a", count: 21) + "-"))
-        #expect(!HikeLink.isID(String(repeating: "é", count: 22)))
+        #expect(!HikeLinkIDShape.matches("short"))
+        #expect(!HikeLinkIDShape.matches(String(repeating: "a", count: 21) + "-"))
+        #expect(!HikeLinkIDShape.matches(String(repeating: "é", count: 22)))
     }
 }

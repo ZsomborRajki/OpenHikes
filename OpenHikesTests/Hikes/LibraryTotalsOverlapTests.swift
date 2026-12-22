@@ -32,7 +32,6 @@ struct LibraryTotalsOverlapTests {
         LibraryHikeFacts(
             hikeID: UUID(),
             title: "Recording",
-            date: at(start),
             distanceMeters: 1000,
             climbMeters: 50,
             highestMeters: 900,
@@ -61,7 +60,6 @@ struct LibraryTotalsOverlapTests {
     private static let savedTrail = LibraryHikeFacts(
         hikeID: trail,
         title: "Trail",
-        date: at(-100_000),
         distanceMeters: 6000,
         climbMeters: 400,
         highestMeters: 1200,
@@ -191,12 +189,13 @@ struct LibraryTotalsOverlapTests {
     /// `LibraryTotals.outings(hikes:walks:)` as it was before #1118: every
     /// walk scans every counted clock and merges what overlaps it.
     private static func scanned(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
-        let counted = hikes.filter { $0.hasClock && !$0.isFromCommunity }
+        let counted = hikes.filter { !$0.isFromCommunity }
         let clocks = counted.compactMap(\.clock)
-        let clocked = counted.map { hike in
-            LibraryOuting(
+        let clocked = counted.compactMap { hike -> LibraryOuting? in
+            guard let clock = hike.clock else { return nil }
+            return LibraryOuting(
                 hikeID: hike.hikeID,
-                date: hike.date,
+                date: clock.start,
                 distanceMeters: hike.distanceMeters,
                 walkedMeters: hike.distanceMeters,
                 climbMeters: hike.climbMeters ?? 0,

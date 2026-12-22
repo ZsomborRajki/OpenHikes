@@ -39,7 +39,6 @@ struct LibraryTotalsSameGroundTests {
     private static let trail = LibraryHikeFacts(
         hikeID: trailID,
         title: "Trail",
-        date: at(-100_000),
         distanceMeters: 6000,
         climbMeters: 400,
         highestMeters: 1200,
@@ -52,7 +51,6 @@ struct LibraryTotalsSameGroundTests {
         LibraryHikeFacts(
             hikeID: UUID(),
             title: "Clocked",
-            date: at(start),
             distanceMeters: 1000,
             climbMeters: 50,
             highestMeters: 900,
@@ -240,8 +238,8 @@ struct LibraryTotalsSameGroundTests {
         let walked = try #require(read.walks.first?.footprint)
         #expect(walked.southLat == 47.55)
         #expect(walked.northLat.isApproximatelyEqual(to: 47.5599, absoluteTolerance: 1e-4))
-        let clocked = read.hikes.filter(\.hasClock)
-        let unclocked = read.hikes.filter { !$0.hasClock }
+        let clocked = read.hikes.filter { $0.clock != nil }
+        let unclocked = read.hikes.filter { $0.clock == nil }
         #expect(clocked.map(\.footprint) == [LibraryFootprint(clockedPartOf: Self.track(from: 47.551, over: 0...5))])
         #expect(unclocked.map(\.footprint) == [nil], "a trail with no clock is never weighed")
     }

@@ -202,47 +202,13 @@ nonisolated enum CommunityRouteOutline {
 // nonisolated decode. Not private: a line drawn with a finger in the trail
 // maker is reduced by the same rule (``TrailStrokeGeometry``).
 nonisolated extension CommunityRouteOutline {
-    /// The classic algorithm, with two departures: each point is measured
-    /// against the segment it would be replaced by rather than the line
-    /// through it (see ``segmentDistanceMeters(of:from:to:)``), and the spans
-    /// wait on an explicit stack rather than in recursion.
-    ///
-    /// A recorded day is tens of thousands of points and the worst case for
-    /// this split is one point per level, so recursion here is a stack
-    /// overflow waiting for a route that happens to be nearly straight in the
-    /// wrong way.
+    /// `points` thinned by ``LineThinning``, each measured by
+    /// ``segmentDistanceMeters(of:from:to:)``.
     static func simplify(
         _ points: [CLLocationCoordinate2D],
         toleranceMeters: Double
     ) -> [CLLocationCoordinate2D] {
-        guard points.count > 2 else { return points }
-        var keep = [Bool](repeating: false, count: points.count)
-        keep[0] = true
-        keep[points.count - 1] = true
-
-        var pending = [(first: 0, last: points.count - 1)]
-        while let span = pending.popLast() {
-            guard span.last > span.first + 1 else { continue }
-            var farthest = span.first
-            var farthestDistance = 0.0
-            for index in (span.first + 1)..<span.last {
-                let distance = segmentDistanceMeters(
-                    of: points[index],
-                    from: points[span.first],
-                    to: points[span.last]
-                )
-                if distance > farthestDistance {
-                    farthestDistance = distance
-                    farthest = index
-                }
-            }
-            guard farthestDistance > toleranceMeters else { continue }
-            keep[farthest] = true
-            pending.append((first: span.first, last: farthest))
-            pending.append((first: farthest, last: span.last))
-        }
-
-        return points.enumerated().compactMap { index, point in keep[index] ? point : nil }
+        LineThinning.thinned(points, tolerance: toleranceMeters) { segmentDistanceMeters(of: $0, from: $1, to: $2) }
     }
 
     /// How far `point` lies from the segment between `start` and `end`, in

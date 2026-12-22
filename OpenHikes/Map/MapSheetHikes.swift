@@ -551,9 +551,7 @@ private extension MapSheetHikes {
         // compete with the hiker's taps. The observation and all route work
         // stay outside this body.
         .task(id: TaskKey(sort: sort, hikeIDs: hikes.map(\.id)), priority: .utility) {
-            let candidates = HikeListOrder.hikesForElevationValidation(in: hikes, for: sort)
-            guard !candidates.isEmpty else { return }
-            await HikeListMetrics.observeElevation(in: hikes, container: modelContext.container) {
+            await HikeListMetrics.observeElevation(in: hikes, sortedBy: sort, container: modelContext.container) {
                 orderRevision += 1
             }
         }

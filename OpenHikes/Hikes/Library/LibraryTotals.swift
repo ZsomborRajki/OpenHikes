@@ -207,16 +207,14 @@ nonisolated struct LibraryRecordCandidate: Equatable, Sendable {
 nonisolated struct LibraryHikeFacts: Equatable, Sendable {
     let hikeID: UUID
     let title: String
-    /// The row's own date, which a counted hike is not placed by: its
-    /// ``clock`` begins where it was walked — see the file header.
-    let date: Date
     let distanceMeters: Double
     let climbMeters: Double?
     let highestMeters: Double?
     let movingSeconds: TimeInterval?
     /// First stamp to last, or, for a recording whose line has lost its
     /// stamps to an edit, the clock its own walk keeps; `nil` for a hike
-    /// with no clock.
+    /// with no clock. What places a counted hike: the row's own date never
+    /// does, so it is not here to be read — see the file header.
     let clock: DateInterval?
     let isFromCommunity: Bool
     /// Where its line lay over its clock, from its first stamped point to its
@@ -225,8 +223,6 @@ nonisolated struct LibraryHikeFacts: Equatable, Sendable {
     /// with no clock, a copy saved from the community, which is never
     /// weighed, and one whose line says nowhere.
     var footprint: LibraryFootprint?
-
-    var hasClock: Bool { clock != nil }
 }
 
 /// One walk along a saved trail, as the sweep read it.
@@ -493,15 +489,17 @@ nonisolated struct LibraryTotals: Equatable, Sendable {
     /// Every outing in the library, by the rules the file header gives,
     /// whenever it is dated.
     static func outings(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
-        let counted = hikes.filter { $0.hasClock && !$0.isFromCommunity }
-        let clocks = RecordedClocks(counted.compactMap { hike in
-            hike.clock.map { RecordedClocks.Clock(interval: $0, footprint: hike.footprint) }
+        let counted = hikes.compactMap { hike -> (hike: LibraryHikeFacts, clock: DateInterval)? in
+            guard let clock = hike.clock, !hike.isFromCommunity else { return nil }
+            return (hike, clock)
+        }
+        let clocks = RecordedClocks(counted.map { hike, clock in
+            RecordedClocks.Clock(interval: clock, footprint: hike.footprint)
         })
-        let clocked = counted.map { hike in
+        let clocked = counted.map { hike, clock in
             LibraryOuting(
                 hikeID: hike.hikeID,
-                // Every counted hike has a clock: `date` is never reached.
-                date: hike.clock?.start ?? hike.date,
+                date: clock.start,
                 distanceMeters: hike.distanceMeters,
                 walkedMeters: hike.distanceMeters,
                 climbMeters: hike.climbMeters ?? 0,
@@ -658,7 +656,6 @@ nonisolated enum LibraryTotalsSweep {
             return LibraryHikeFacts(
                 hikeID: hike.id,
                 title: hike.displayTitle,
-                date: hike.date,
                 distanceMeters: hike.distanceMeters,
                 climbMeters: statistics.elevation.gainMeters,
                 highestMeters: statistics.elevation.highMeters,

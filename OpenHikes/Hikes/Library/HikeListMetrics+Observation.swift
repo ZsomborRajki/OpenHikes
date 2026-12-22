@@ -88,18 +88,25 @@ nonisolated extension HikeListMetrics {
     /// one first, then each whose line may have changed or whose last fetch
     /// failed. See the file header.
     ///
+    /// Returns at once under every order but Hilliest, the only one that reads
+    /// these figures. A hike that has figures is validated too: they can
+    /// describe an older line, one another device has since replaced.
+    ///
     /// - Parameters:
+    ///   - sort: The order the list is in.
     ///   - measuring: How lines are read and measured. A seam.
     ///   - checking: How the store's history is read. A seam.
     ///   - didChange: Called after a publication that changed a figure.
     @MainActor
     static func observeElevation(
         in hikes: [Hike],
+        sortedBy sort: HikeListSort,
         container: ModelContainer,
         measuring: Measuring = HikeListMetrics.measureElevation,
         checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer,
         didChange: @MainActor () -> Void
     ) async {
+        guard sort == .hilliest, !hikes.isEmpty else { return }
         let lines = ListedLines(hikes, container: container, checking: checking)
         let listed = hikes.map(\.id)
         var due = listed

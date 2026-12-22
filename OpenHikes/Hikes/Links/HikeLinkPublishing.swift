@@ -177,9 +177,4 @@ nonisolated enum HikeLink {
         }
         return symbols.reduce(into: "") { id, symbol in id.unicodeScalars.append(UnicodeScalar(symbol)) }
     }
-
-    /// Whether `text` is shaped as an id is: the reader's own check.
-    static func isID(_ text: String) -> Bool {
-        text.utf8.count == idLength && text.utf8.allSatisfy(alphabet.contains)
-    }
 }

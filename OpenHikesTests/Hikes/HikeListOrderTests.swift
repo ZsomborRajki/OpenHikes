@@ -23,7 +23,7 @@ struct HikeListOrderTests {
         let context = try Fixture.modelContext()
         let hikes = try makeHikes(in: context)
 
-        let arranged = HikeListOrder.arrange(hikes, activeHikeID: nil)
+        let arranged = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil)
 
         #expect(arranged.map(\.title) == ["Newest", "Middle", "Oldest"])
         #expect(!HikeListOrder.isCustom(hikes))
@@ -33,12 +33,12 @@ struct HikeListOrderTests {
     func aDragIsRemembered() throws {
         let context = try Fixture.modelContext()
         let hikes = try makeHikes(in: context)
-        let arranged = HikeListOrder.arrange(hikes, activeHikeID: nil)
+        let arranged = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil)
 
         // The oldest walk, dragged to the top.
         HikeListOrder.move(arranged, from: IndexSet(integer: 2), to: 0)
 
-        let after = HikeListOrder.arrange(hikes, activeHikeID: nil)
+        let after = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil)
         #expect(after.map(\.title) == ["Oldest", "Newest", "Middle"])
         #expect(HikeListOrder.isCustom(hikes))
     }
@@ -47,7 +47,7 @@ struct HikeListOrderTests {
     func everyRowIsNumbered() throws {
         let context = try Fixture.modelContext()
         let hikes = try makeHikes(in: context)
-        let arranged = HikeListOrder.arrange(hikes, activeHikeID: nil)
+        let arranged = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil)
 
         HikeListOrder.move(arranged, from: IndexSet(integer: 2), to: 0)
 
@@ -61,14 +61,14 @@ struct HikeListOrderTests {
     func aNewHikeArrivesAtTheTop() throws {
         let context = try Fixture.modelContext()
         var hikes = try makeHikes(in: context)
-        HikeListOrder.move(HikeListOrder.arrange(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
+        HikeListOrder.move(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
 
         let fresh = Fixture.hike(in: context, title: "Just Walked") { $0.date = .now }
         hikes.append(fresh)
 
         // The alternative is a walk finishing into the far end of a long list,
         // which is where `nil` would land it if it sorted as "no position".
-        let arranged = HikeListOrder.arrange(hikes, activeHikeID: nil)
+        let arranged = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil)
         #expect(arranged.first?.title == "Just Walked")
     }
 
@@ -76,29 +76,29 @@ struct HikeListOrderTests {
     func theActiveHikeIsPinned() throws {
         let context = try Fixture.modelContext()
         let hikes = try makeHikes(in: context)
-        let arranged = HikeListOrder.arrange(hikes, activeHikeID: nil)
+        let arranged = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil)
         HikeListOrder.move(arranged, from: IndexSet(integer: 2), to: 0)
         let last = try #require(hikes.first { $0.title == "Middle" })
 
-        let pinned = HikeListOrder.arrange(hikes, activeHikeID: last.id)
+        let pinned = HikeListOrder.arrangeAsStored(hikes, activeHikeID: last.id)
 
         #expect(pinned.first?.title == "Middle")
         // Pinned rather than renumbered: the position it holds is the one it
         // goes back to when the walk ends.
         #expect(last.listOrder == 2)
-        #expect(HikeListOrder.arrange(hikes, activeHikeID: nil).last?.title == "Middle")
+        #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).last?.title == "Middle")
     }
 
     @Test("resetting gives the list back to the date it was walked")
     func resetRestoresDateOrder() throws {
         let context = try Fixture.modelContext()
         let hikes = try makeHikes(in: context)
-        HikeListOrder.move(HikeListOrder.arrange(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
+        HikeListOrder.move(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
 
         HikeListOrder.reset(hikes)
 
         #expect(!HikeListOrder.isCustom(hikes))
-        #expect(HikeListOrder.arrange(hikes, activeHikeID: nil).map(\.title) == ["Newest", "Middle", "Oldest"])
+        #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).map(\.title) == ["Newest", "Middle", "Oldest"])
     }
 
     @Test("a position left by a hike that is not in the list does not take it over")
@@ -114,7 +114,7 @@ struct HikeListOrderTests {
         try context.save()
 
         #expect(!HikeListOrder.isCustom(hikes))
-        #expect(HikeListOrder.arrange(hikes, activeHikeID: nil).map(\.title) == ["Newest", "Middle", "Oldest"])
+        #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).map(\.title) == ["Newest", "Middle", "Oldest"])
     }
 
     @Test("positions read once for a pass arrange the list as a fresh read does")
@@ -125,6 +125,7 @@ struct HikeListOrderTests {
         // The list reads the positions once and hands them to both the sort
         // bar and the rows, so that reading has to answer what each of them
         // used to ask the store for: under a sort, then in a hand-made order.
+        // `Middle` is the hike under way, so it leads both times.
         func readOnce() -> [String] {
             let positions = HikeListOrder.positions(of: hikes)
             #expect(positions.isEmpty == !HikeListOrder.isCustom(hikes))
@@ -132,13 +133,15 @@ struct HikeListOrderTests {
                 .map(\.title)
         }
         func readFresh() -> [String] {
-            HikeListOrder.arrange(hikes, activeHikeID: middle.id, sort: .alphabetical).map(\.title)
+            HikeListOrder.arrangeAsStored(hikes, activeHikeID: middle.id, sort: .alphabetical).map(\.title)
         }
 
+        #expect(readOnce() == ["Middle", "Newest", "Oldest"])
         #expect(readOnce() == readFresh())
 
-        HikeListOrder.move(HikeListOrder.arrange(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
+        HikeListOrder.move(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
         #expect(HikeListOrder.isCustom(hikes))
+        #expect(readOnce() == ["Middle", "Oldest", "Newest"])
         #expect(readOnce() == readFresh())
     }
 

@@ -117,34 +117,9 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
     }
 
     /// `points` without those that stand within `tolerance` of the line that
-    /// replaces them, both ends kept: Ramer–Douglas–Peucker.
-    ///
-    /// Measured against the segment between two kept points, not the line
-    /// through them, for the reason ``CommunityRouteOutline`` gives: a walk
-    /// there and back turns round on the line through its two ends, and a
-    /// loop's two ends are one point with no line through it at all.
+    /// replaces them: see ``LineThinning``.
     static func simplified(_ points: [CGPoint], tolerance: CGFloat = Self.tolerance) -> [CGPoint] {
-        guard points.count > 2 else { return points }
-        var isKept = [Bool](repeating: false, count: points.count)
-        isKept[0] = true
-        isKept[points.count - 1] = true
-        var spans = [(first: 0, last: points.count - 1)]
-        while let span = spans.popLast() {
-            var farthest = span.first
-            var largest: CGFloat = 0
-            for index in points.indices[span.first...span.last].dropFirst().dropLast() {
-                let distance = Self.distance(of: points[index], from: points[span.first], to: points[span.last])
-                if distance > largest {
-                    largest = distance
-                    farthest = index
-                }
-            }
-            guard largest > tolerance else { continue }
-            isKept[farthest] = true
-            spans.append((first: span.first, last: farthest))
-            spans.append((first: farthest, last: span.last))
-        }
-        return zip(points, isKept).compactMap { point, kept in kept ? point : nil }
+        LineThinning.thinned(points, tolerance: tolerance) { distance(of: $0, from: $1, to: $2) }
     }
 
     /// How far `point` is from the segment between `start` and `end`: from

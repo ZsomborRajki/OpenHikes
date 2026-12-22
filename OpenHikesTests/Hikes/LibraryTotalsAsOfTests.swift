@@ -43,7 +43,6 @@ struct LibraryTotalsAsOfTests {
         LibraryHikeFacts(
             hikeID: id,
             title: title,
-            date: date,
             distanceMeters: meters,
             climbMeters: climb,
             highestMeters: highest,

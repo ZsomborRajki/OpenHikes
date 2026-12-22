@@ -42,13 +42,6 @@ extension Hike {
         return RouteTint.random().hexRGBA
     }
 
-    /// The same tint, from a caller-supplied source of randomness — so a test
-    /// that sweeps generated tints can seed it and reproduce a failure on
-    /// exactly the hue that caused it.
-    nonisolated static func randomTintHex<G: RandomNumberGenerator>(using generator: inout G) -> String {
-        RouteTint.random(using: &generator).hexRGBA
-    }
-
     /// Tint forced fully opaque — used everywhere except the map line (graph,
     /// list-row tile, header dot, highlight dot), so transparency reads only
     /// on the route itself.

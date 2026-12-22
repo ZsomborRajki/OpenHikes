@@ -43,6 +43,7 @@ struct HikeListElevationFailedFetchTests {
         let task = Task {
             await HikeListMetrics.observeElevation(
                 in: stage.hikes,
+                sortedBy: .hilliest,
                 container: stage.container,
                 measuring: fetches.measure,
                 checking: looks.look
@@ -140,19 +141,18 @@ struct HikeListElevationFailedFetchTests {
     @Test("a failed fetch of the cached figures holds back only a line without heights")
     func aFailedFigureFetchHoldsBackOnlyALineWithoutHeights() throws {
         let line = HikeListElevationStage.line(0, climb: 200)
-        let measured = HikeListMetrics.RouteInput(hikeID: UUID(), route: line)
-        let figures = try HikeListMetrics.measurement(for: measured) { throw FetchFailure() }
+        let figures = try HikeListMetrics.measurement(for: UUID(), route: line) { throw FetchFailure() }
         let climb = try #require(figures?.climbMeters)
         #expect(climb.isApproximatelyEqual(to: 200, absoluteTolerance: 0.001))
 
-        let unmeasured = HikeListMetrics.RouteInput(
-            hikeID: UUID(),
-            route: line.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
-        )
+        let heightless = line.map { RouteCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
         #expect(throws: FetchFailure.self) {
-            try HikeListMetrics.measurement(for: unmeasured) { throw FetchFailure() }
+            try HikeListMetrics.measurement(for: UUID(), route: heightless) { throw FetchFailure() }
         }
-        #expect(try HikeListMetrics.measurement(for: unmeasured) { nil } == nil, "nor does it need new figures")
+        #expect(
+            try HikeListMetrics.measurement(for: UUID(), route: heightless) { nil } == nil,
+            "nor does it need new figures"
+        )
     }
 }
 

@@ -44,7 +44,7 @@ struct CommunityHikeRow: View {
             // The listing's colour, which is what ``HikeRow`` does with its own
             // status capsule: the badge belongs to the row it is in, and a row
             // whose tile and capsule disagree reads as two things.
-            badge: isImported ? TrailListRow.Badge(title: String(localized: "Saved"), tint: listing.tint) : nil,
+            badge: isImported ? TrailListBadge(title: String(localized: "Saved"), tint: listing.tint) : nil,
             subtitle: subtitle,
             identifier: "community-hike-row"
         ) {
