@@ -124,7 +124,7 @@ struct GPXMultiTrackTests {
         // is about 55.8 km.
         let near = CLLocationCoordinate2D(latitude: 60.005, longitude: 10 + 45 / 55_800)
         let far = CLLocationCoordinate2D(latitude: 60.005, longitude: 10 + 80 / 55_800)
-        let assigned = GPXTrackSplit.assign([near, far], at: { $0 }, to: [route])
+        let assigned = GPXTrackSplit([route]).assign([near, far]) { $0 }
         #expect(assigned[0].map(\.longitude) == [near.longitude])
     }
 
@@ -146,7 +146,7 @@ struct GPXMultiTrackTests {
         // 80 m past each end, where a degree of longitude is about 111.3 km.
         let beyond = [179.99 - 80 / 111_300, -179.99 + 80 / 111_300]
             .map { CLLocationCoordinate2D(latitude: 0, longitude: $0) }
-        let assigned = GPXTrackSplit.assign(onTheLine + beyond, at: { $0 }, to: [route])
+        let assigned = GPXTrackSplit([route]).assign(onTheLine + beyond) { $0 }
         #expect(assigned[0].map(\.longitude) == onTheLine.map(\.longitude))
     }
 
@@ -160,7 +160,7 @@ struct GPXMultiTrackTests {
         ]
         // 30 m east of the end, past -180°.
         let across = CLLocationCoordinate2D(latitude: 0, longitude: -180 + 30 / 111_300 - 0.0002)
-        let assigned = GPXTrackSplit.assign([across], at: { $0 }, to: [route])
+        let assigned = GPXTrackSplit([route]).assign([across]) { $0 }
         #expect(assigned[0].count == 1)
     }
 
@@ -179,9 +179,7 @@ struct GPXMultiTrackTests {
         ]
         let onCrossing = CLLocationCoordinate2D(latitude: 10, longitude: 180)
         let onElsewhere = CLLocationCoordinate2D(latitude: 10.01, longitude: -180)
-        let assigned = GPXTrackSplit.assign(
-            [onCrossing, onElsewhere], at: { $0 }, to: [crossing, elsewhere]
-        )
+        let assigned = GPXTrackSplit([crossing, elsewhere]).assign([onCrossing, onElsewhere]) { $0 }
         #expect(assigned[0].map(\.latitude) == [10])
         #expect(assigned[1].map(\.latitude) == [10.01])
     }

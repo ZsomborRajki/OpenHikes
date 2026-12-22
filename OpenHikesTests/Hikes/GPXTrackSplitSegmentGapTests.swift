@@ -18,7 +18,6 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import RealModule
 import Testing
 
 @Suite("GPX track split across segment gaps")
@@ -150,23 +149,30 @@ struct GPXTrackSplitSegmentGapTests {
     /// The rule on its own: a route's paused legs are not measured, their
     /// ends are, and a single point is no route.
     @Test("a paused leg is never measured, and the fixes either side of it are")
-    func pausedLegIsNotMeasured() throws {
+    func pausedLegIsNotMeasured() {
         let route = [
             RouteCoordinate(latitude: 47, longitude: 12),
             RouteCoordinate(latitude: 47.001, longitude: 12),
             RouteCoordinate(latitude: 47.1, longitude: 12, boundary: .paused),
             RouteCoordinate(latitude: 47.101, longitude: 12),
         ]
-        let halfway = CLLocationCoordinate2D(latitude: 47.05, longitude: 12)
-
-        let offRoute = try #require(GPXTrackSplit.offRouteMeters(of: halfway, along: route))
-        #expect(offRoute > 5000)
         // Nothing but a pause: no line, and still two fixes to be near.
         let pauseOnly = [route[1], route[2]]
-        let acrossThePause = try #require(GPXTrackSplit.offRouteMeters(of: halfway, along: pauseOnly))
-        #expect(acrossThePause > 5000)
-        let onAFix = try #require(GPXTrackSplit.offRouteMeters(of: route[2].clCoordinate, along: pauseOnly))
-        #expect(onAFix.isApproximatelyEqual(to: 0, absoluteTolerance: 0.001))
-        #expect(GPXTrackSplit.offRouteMeters(of: route[0].clCoordinate, along: [route[0]]) == nil)
+        // Along the pause: on the fix it left, 49 m and 51 m on from it,
+        // halfway, 51 m and 49 m short of the fix it reached, and on that.
+        let metersPerDegree = 111_195.0
+        let latitudes = [
+            47.001, 47.001 + 49 / metersPerDegree, 47.001 + 51 / metersPerDegree, 47.05,
+            47.1 - 51 / metersPerDegree, 47.1 - 49 / metersPerDegree, 47.1,
+        ]
+        let nearAFix = [0, 1, 5, 6]
+
+        for line in [route, pauseOnly] {
+            let assigned = GPXTrackSplit([line]).assign(Array(latitudes.indices)) { index in
+                CLLocationCoordinate2D(latitude: latitudes[index], longitude: 12)
+            }
+            #expect(assigned == [nearAFix])
+        }
+        #expect(GPXTrackSplit([[route[0]]]).assign([route[0]], at: \.clCoordinate) == [[]])
     }
 }
