@@ -12,7 +12,7 @@
 //  **A pause that began minutes ago.** A stop is decided five minutes into
 //  it and counted from when it began. By then the stop's first minutes are in
 //  the journal, on the map's trace and in the clock. The journal is cut back
-//  to the fix the stop began at (``TrackJournal/pause(at:discardingPointsAfter:)``),
+//  to the fix the stop began at (``TrackJournal/pause(backdatedTo:)``),
 //  which leaves it as a pause by hand at that moment would have, and the live
 //  figures are rebuilt from it, the way they are after the widget's fixes
 //  are merged. So a replay after a crash and the preparation at Stop reach
@@ -188,7 +188,7 @@ extension HikeRecorder {
         journalFlushTask = nil
         source.apply(resolvedEnergyProfile())
         enqueueJournalOperation { journal in
-            try await journal.pause(at: stoppedAt, discardingPointsAfter: stoppedAt)
+            try await journal.pause(backdatedTo: stoppedAt)
         }
         // A recording forgotten after the hike is paused here too, and its
         // feed runs on: the hiker hears of it if the pause lasts.

@@ -29,8 +29,7 @@ struct RecordedWalkTests {
             startedAt: startedAt,
             endedAt: endedAt,
             lastUpdatedAt: endedAt ?? startedAt,
-            pausedIntervals: [],
-            title: nil
+            pausedIntervals: []
         )
     }
 

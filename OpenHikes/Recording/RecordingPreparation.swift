@@ -258,6 +258,7 @@ nonisolated enum RecordingPreparation {
     /// How near a fix of the phone's a widget fix is taken for the same
     /// moment, and dropped in its favour by ``normalizedPoints(_:)``: the
     /// phone's is the better fix of the two. Either side, ends included.
+    /// ``TrackJournal/mergeWidgetFixes(_:)`` keeps no fix this near another.
     static let widgetDuplicateSeconds: TimeInterval = 5
 
     static func normalizedPoints(

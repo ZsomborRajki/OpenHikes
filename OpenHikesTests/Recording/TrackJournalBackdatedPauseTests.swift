@@ -55,7 +55,7 @@ struct TrackJournalBackdatedPauseTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = try await journal(in: directory, points: 12)
 
-        try await journal.pause(at: time(7), discardingPointsAfter: time(7))
+        try await journal.pause(backdatedTo: time(7))
 
         let session = try #require(try await journal.loadSession())
         #expect(session.points.map(\.timestamp) == (0...7).map(time))
@@ -71,7 +71,7 @@ struct TrackJournalBackdatedPauseTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = try await journal(in: directory, points: 12)
 
-        try await journal.pause(at: time(7), discardingPointsAfter: time(7))
+        try await journal.pause(backdatedTo: time(7))
         try await journal.resume(at: time(40))
         try await journal.append(point(40, flags: .resumed))
         try await journal.append(point(41))
@@ -90,7 +90,7 @@ struct TrackJournalBackdatedPauseTests {
         let directory = try sandbox()
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = try await journal(in: directory, points: 12)
-        try await journal.pause(at: time(7), discardingPointsAfter: time(7))
+        try await journal.pause(backdatedTo: time(7))
         try await journal.close()
 
         let relaunched = TrackJournal(directory: directory, clock: TestClock(start).read)
@@ -119,7 +119,7 @@ struct TrackJournalBackdatedPauseTests {
         try await journal.append(late)
         try await journal.append(point(10))
 
-        try await journal.pause(at: time(6), discardingPointsAfter: time(6))
+        try await journal.pause(backdatedTo: time(6))
 
         let session = try #require(try await journal.loadSession())
         #expect(session.points.map(\.timestamp) == (0...6).map(time) + [late.timestamp])
@@ -131,7 +131,7 @@ struct TrackJournalBackdatedPauseTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = try await journal(in: directory, points: 5)
 
-        try await journal.pause(at: time(9), discardingPointsAfter: time(9))
+        try await journal.pause(backdatedTo: time(9))
 
         let session = try #require(try await journal.loadSession())
         #expect(session.points.count == 5)
@@ -146,7 +146,7 @@ struct TrackJournalBackdatedPauseTests {
         let directory = try sandbox()
         defer { try? FileManager.default.removeItem(at: directory) }
         let journal = try await journal(in: directory, points: 12)
-        try await journal.pause(at: time(7), discardingPointsAfter: time(7))
+        try await journal.pause(backdatedTo: time(7))
         func widgetFix(at date: Date) -> RecordingPoint {
             RecordingPoint(
                 latitude: 47.6307,

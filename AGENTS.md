@@ -644,7 +644,7 @@ is promoted, and stamps the version at build time: the tags, not
   (`AutoPauseWatch` in `OpenHikesShared` decides; `HikeRecorder+AutoPause.swift`
   acts). The switch is *Auto-Pause*, on unless the hiker turns it off.
   - The journal is cut back to the fix the stop began at
-    (`TrackJournal.pause(at:discardingPointsAfter:)`), so an auto-pause reads
+    (`TrackJournal.pause(backdatedTo:)`), so an auto-pause reads
     on every surface as a pause by hand: the same `RouteBoundary`, no record
     of a new kind and no new journal version.
   - Change a threshold (`AutoPausePolicy`) only from recorded stops, which a

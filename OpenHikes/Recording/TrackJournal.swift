@@ -28,11 +28,7 @@ actor TrackJournal {
     nonisolated let journalURL: URL
     nonisolated let metadataURL: URL
 
-    private static let magicByte0: UInt8 = 0x4F // O
-    private static let magicByte1: UInt8 = 0x54 // T
-    private static let magicByte2: UInt8 = 0x52 // R
-    private static let magicByte3: UInt8 = 0x4B // K
-    private static let magic = Data([magicByte0, magicByte1, magicByte2, magicByte3])
+    private static let magic = Data("OTRK".utf8)
     private static let version: UInt16 = 1
     private static let batchSize = 10
     private static let maximumFlushInterval: TimeInterval = 5
@@ -83,7 +79,6 @@ actor TrackJournal {
     func start(
         sessionID: UUID,
         startedAt: Date,
-        title: String? = nil,
         carrying points: [RecordingPoint] = []
     ) throws {
         assertOffMainThread("Track journal creation must stay off the main thread")
@@ -93,10 +88,7 @@ actor TrackJournal {
                 at: directory,
                 withIntermediateDirectories: true
             )
-            for url in [journalURL, metadataURL]
-            where FileManager.default.fileExists(atPath: url.path) {
-                try FileManager.default.removeItem(at: url)
-            }
+            try removeFiles()
 
             try Self.header(sessionID: sessionID, startedAt: startedAt)
                 .write(to: journalURL, options: .atomic)
@@ -109,8 +101,7 @@ actor TrackJournal {
                 startedAt: startedAt,
                 endedAt: nil,
                 lastUpdatedAt: clock(),
-                pausedIntervals: [],
-                title: title
+                pausedIntervals: []
             )
             metadata = newMetadata
             pending = points
@@ -133,10 +124,7 @@ actor TrackJournal {
         }
     }
 
-    @discardableResult func mergeWidgetFixes(
-        _ points: [RecordingPoint],
-        duplicateInterval: TimeInterval = 5
-    ) throws -> Int {
+    @discardableResult func mergeWidgetFixes(_ points: [RecordingPoint]) throws -> Int {
         assertOffMainThread(
             "Widget fix journal merges must stay off the main thread"
         )
@@ -156,7 +144,9 @@ actor TrackJournal {
             Self.decodeRecords(data).map(\.timestamp)
         )
         var accepted: [RecordingPoint] = []
-        let tolerance = max(0, duplicateInterval)
+        // Normalization's own window: a fix kept here and dropped there would
+        // take the mark of a run it opens with it.
+        let tolerance = RecordingPreparation.widgetDuplicateSeconds
         var lastAcceptedTimestamp: Date?
         // A fix taken inside a pause is not part of the track. The widget
         // samples only while a recording is taking fixes, but an auto-pause
@@ -224,19 +214,17 @@ actor TrackJournal {
 
     func pause(at date: Date) throws {
         try flush()
-        guard var metadata else { throw TrackJournalError.io(String(localized: "No recording session is open.")) }
-        if metadata.pausedIntervals.last?.endedAt != nil || metadata.pausedIntervals.isEmpty {
-            metadata.pausedIntervals.append(
-                RecordingPauseInterval(startedAt: date, endedAt: nil)
-            )
+        try updateMetadata { metadata in
+            if metadata.pausedIntervals.last?.endedAt != nil || metadata.pausedIntervals.isEmpty {
+                metadata.pausedIntervals.append(
+                    RecordingPauseInterval(startedAt: date, endedAt: nil)
+                )
+            }
         }
-        metadata.lastUpdatedAt = clock()
-        self.metadata = metadata
-        try writeMetadata(metadata)
     }
 
     /// Pauses the session from `date`, a moment already behind it, and takes
-    /// back every point recorded after `cutoff`.
+    /// back every point recorded after it.
     ///
     /// An auto-pause is decided minutes into a stop and counted from when the
     /// stop began (``AutoPauseWatch``), so the fixes accepted since are the
@@ -250,36 +238,26 @@ actor TrackJournal {
     /// ends between the two leaves a recording that was never paused and is
     /// short the stop's wander, which a relaunch recovers as it would any
     /// other.
-    func pause(at date: Date, discardingPointsAfter cutoff: Date) throws {
+    func pause(backdatedTo date: Date) throws {
         try flush()
-        try discardRecords(after: cutoff)
+        try discardRecords(after: date)
         try pause(at: date)
     }
 
     func resume(at date: Date) throws {
         try flush()
-        guard var metadata else { throw TrackJournalError.io(String(localized: "No recording session is open.")) }
-        if let index = metadata.pausedIntervals.indices.last,
-           metadata.pausedIntervals[index].endedAt == nil {
-            metadata.pausedIntervals[index].endedAt = date
+        try updateMetadata { metadata in
+            metadata.closeOpenPause(at: date)
+            metadata.endedAt = nil
         }
-        metadata.endedAt = nil
-        metadata.lastUpdatedAt = clock()
-        self.metadata = metadata
-        try writeMetadata(metadata)
     }
 
     func finish(at date: Date) throws {
         try flush()
-        guard var metadata else { throw TrackJournalError.io(String(localized: "No recording session is open.")) }
-        if let index = metadata.pausedIntervals.indices.last,
-           metadata.pausedIntervals[index].endedAt == nil {
-            metadata.pausedIntervals[index].endedAt = date
+        try updateMetadata { metadata in
+            metadata.closeOpenPause(at: date)
+            metadata.endedAt = date
         }
-        metadata.endedAt = date
-        metadata.lastUpdatedAt = clock()
-        self.metadata = metadata
-        try writeMetadata(metadata)
         try closeHandle()
     }
 
@@ -296,9 +274,10 @@ actor TrackJournal {
             }
             try appendRecords(bytes, to: fileHandle)
             pending.removeAll(keepingCapacity: true)
-            lastFlushAt = clock()
+            let now = clock()
+            lastFlushAt = now
             if var updatedMetadata = metadata {
-                updatedMetadata.lastUpdatedAt = lastFlushAt ?? clock()
+                updatedMetadata.lastUpdatedAt = now
                 metadata = updatedMetadata
                 try writeMetadata(updatedMetadata)
             }
@@ -368,12 +347,7 @@ actor TrackJournal {
         assertOffMainThread("Track journal deletion must stay off the main thread")
         try closeHandle()
         do {
-            if FileManager.default.fileExists(atPath: journalURL.path) {
-                try FileManager.default.removeItem(at: journalURL)
-            }
-            if FileManager.default.fileExists(atPath: metadataURL.path) {
-                try FileManager.default.removeItem(at: metadataURL)
-            }
+            try removeFiles()
             pending = []
             metadata = nil
             lastFlushAt = nil
@@ -384,7 +358,7 @@ actor TrackJournal {
 
     /// Discards the journal only while it still holds `sessionID`.
     ///
-    /// For a Start abandoned while its ``start(sessionID:startedAt:title:)``
+    /// For a Start abandoned while its ``start(sessionID:startedAt:carrying:)``
     /// was in flight: by the time it can clean up, the Discard that abandoned
     /// it may already have removed these files, and a newer Start may have
     /// written its own. Only the abandoned session's files are its to remove.
@@ -418,6 +392,14 @@ private extension TrackJournal {
             fileHandle = nil
         } catch {
             throw TrackJournalError.io(error.localizedDescription)
+        }
+    }
+
+    /// Removes the journal and its metadata, whichever of them exist.
+    func removeFiles() throws {
+        for url in [journalURL, metadataURL]
+        where FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
         }
     }
 
@@ -503,6 +485,17 @@ private extension TrackJournal {
               )
         else { throw TrackJournalError.invalidHeader }
         return metadata
+    }
+
+    /// Changes the open session's metadata, stamps it and writes it. The
+    /// change stands in memory even when the write fails, so the next write
+    /// that succeeds carries it to the disk.
+    func updateMetadata(_ change: (inout TrackJournalMetadata) -> Void) throws {
+        guard var metadata else { throw TrackJournalError.io(String(localized: "No recording session is open.")) }
+        change(&metadata)
+        metadata.lastUpdatedAt = clock()
+        self.metadata = metadata
+        try writeMetadata(metadata)
     }
 
     func writeMetadata(_ metadata: TrackJournalMetadata) throws {
