@@ -18,13 +18,10 @@ struct WatchStoppedWalkTests {
         #expect(stopped == .unsaved(walk))
         #expect(queue.walks.isEmpty)
 
-        // Storage recovers; the hiker presses Retry, then presses it again
-        // before the screen has caught up.
-        let retried = await stopped.retried(writing: queue.enqueue)
-        let again = await retried.retried(writing: queue.enqueue)
+        // Storage recovers, and the hiker presses Retry.
+        let retried = await WatchStoppedWalk.settle(walk, writing: queue.enqueue)
 
         #expect(retried == .saved(walk))
-        #expect(again == .saved(walk))
         #expect(queue.walks.map(\.sessionID) == [Fixture.sessionID])
         #expect(queue.walks.first?.fixes == walk.fixes)
         #expect(queue.attempts == 2)
@@ -33,34 +30,24 @@ struct WatchStoppedWalkTests {
     @Test("A retry that is refused again still holds the walk")
     func refusedRetryStillHolds() async {
         let queue = Queue(refusing: 2)
-        let stopped = await WatchStoppedWalk.settle(Fixture.walk(), writing: queue.enqueue)
-            .retried(writing: queue.enqueue)
+        _ = await WatchStoppedWalk.settle(Fixture.walk(), writing: queue.enqueue)
+        let retried = await WatchStoppedWalk.settle(Fixture.walk(), writing: queue.enqueue)
 
-        #expect(stopped == .unsaved(Fixture.walk()))
-        #expect(stopped.holdsUnsavedWalk)
+        #expect(retried == .unsaved(Fixture.walk()))
+        #expect(queue.attempts == 2)
         #expect(queue.walks.isEmpty)
     }
 
-    @Test("Only an unsaved walk holds off a new recording")
-    func onlyUnsavedHolds() async {
+    @Test("A written walk is saved, and a recording with no walk writes nothing")
+    func onlyAWalkIsWritten() async {
         let queue = Queue(refusing: 0)
         let saved = await WatchStoppedWalk.settle(Fixture.walk(), writing: queue.enqueue)
         let tooShort = await WatchStoppedWalk.settle(nil, writing: queue.enqueue)
 
         #expect(saved == .saved(Fixture.walk()))
-        #expect(!saved.holdsUnsavedWalk)
         #expect(tooShort == .tooShort)
-        #expect(!tooShort.holdsUnsavedWalk)
         // Nothing to write is not a write.
         #expect(queue.attempts == 1)
-    }
-
-    @Test("Retrying something that is not unsaved writes nothing")
-    func retryWithoutUnsavedWalkWritesNothing() async {
-        let queue = Queue(refusing: 0)
-        #expect(await WatchStoppedWalk.tooShort.retried(writing: queue.enqueue) == .tooShort)
-        #expect(await WatchStoppedWalk.saved(Fixture.walk()).retried(writing: queue.enqueue) == .saved(Fixture.walk()))
-        #expect(queue.attempts == 0)
     }
 
     /// A disk queue that refuses its first `refusing` writes, keyed by session

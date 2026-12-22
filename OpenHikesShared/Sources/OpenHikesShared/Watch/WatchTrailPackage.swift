@@ -55,12 +55,6 @@ public struct WatchTrailPoint: Codable, Sendable, Equatable {
         self.longitude = longitude
         self.elevationMeters = elevationMeters
     }
-
-    /// The drawing-side spelling of the same place, so a package can be handed
-    /// straight to ``TrailGlyphView`` without a second coordinate type.
-    public var coordinate: SharedTrailSnapshot.CodableCoordinate {
-        SharedTrailSnapshot.CodableCoordinate(latitude: latitude, longitude: longitude)
-    }
 }
 
 /// A trail the phone has sent to the watch.
@@ -160,11 +154,6 @@ public struct WatchTrailPackage: SharedPayload, Equatable {
     /// of one point, whose map draws the waiting view and whose tracker has
     /// nothing to match, starts no feed (issue #1022).
     public var followableHikeID: UUID? { isDrawable ? hikeID : nil }
-
-    /// The line, in the coordinate type the shared drawing code takes.
-    public var polyline: [SharedTrailSnapshot.CodableCoordinate] {
-        points.map(\.coordinate)
-    }
 
     /// Which version of the trail this is, as a short opaque string.
     ///

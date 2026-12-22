@@ -121,18 +121,18 @@ public struct WatchFollowClaim: Equatable, Sendable {
     /// trail a watch is ever sent is asked for by a screen that opened with
     /// nothing to match against, and a recording that ends under an open map
     /// has taken the feed that map was drawing from.
-    public private(set) var claimant: UUID?
+    private(set) var claimant: UUID?
 
     /// The trail ``claimant`` asked for, which is the only one whose fixes it
     /// can show.
-    public private(set) var claimedHikeID: UUID?
+    private(set) var claimedHikeID: UUID?
 
     /// Whether the app is on screen. A claim kept while it is not starts
     /// nothing until it is again.
-    public private(set) var isAppOnScreen: Bool
+    private(set) var isAppOnScreen: Bool
 
     /// Whether a trail screen is asking for live position right now.
-    public var isClaimed: Bool { claimant != nil }
+    var isClaimed: Bool { claimant != nil }
 
     public init() {
         claimant = nil

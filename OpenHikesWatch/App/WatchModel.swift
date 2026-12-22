@@ -304,7 +304,7 @@ final class WatchModel {
                   courseDegrees: location.course >= 0 ? location.course : nil
               )
         else { return }
-        follow.update(position, at: location.timestamp)
+        follow.update(position)
         // The phone's switch, as the library last carried it, and only for a
         // trail the hiker is following rather than the last one opened.
         let recordingAlong = recorder.phase.isActive ? recorder.trailHikeID : nil

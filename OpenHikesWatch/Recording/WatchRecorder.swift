@@ -688,7 +688,7 @@ extension WatchRecorder {
         guard case .unsaved(let walk) = phase else { return nil }
         sessionID = walk.sessionID
         phase = .saving
-        return await settle { await WatchStoppedWalk.unsaved(walk).retried(writing: $0) }
+        return await settle { await WatchStoppedWalk.settle(walk, writing: $0) }
     }
 
     /// Throws away a walk that could not be written, which only the hiker
