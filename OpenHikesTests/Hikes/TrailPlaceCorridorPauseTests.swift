@@ -106,12 +106,11 @@ struct TrailPlaceCorridorPauseTests {
     func resumedWalkIsSearched() async throws {
         let outcome = try await TrailPlaceCorridorSearch.search(
             along: Walk.route,
-            excluding: [],
             from: AreaAnsweringSource(standing: [Walk.hut]),
             showing: Set(TrailPlaceSymbol.allCases)
         )
 
-        #expect(outcome.places.map(\.osm?.elementID) == [42])
+        #expect(outcome.rows.map(\.place.osm?.elementID) == [42])
         #expect(outcome.outage == nil)
     }
 

@@ -194,7 +194,7 @@ struct TrailPlaceCorridorSearchTests {
         let first = Self.place(2, latitude: 47.605, offEast: 20)
         let far = Self.place(3, latitude: 47.61, offEast: 400)
 
-        let kept = TrailPlaceCorridorSearch.kept([near, far, first, near], along: Line.short, excluding: [])
+        let kept = TrailPlaceCorridorSearch.kept([near, far, first, near], along: Line.short)
 
         #expect(kept.map(\.place.osm?.elementID) == [2, 1])
     }
@@ -206,13 +206,9 @@ struct TrailPlaceCorridorSearchTests {
         let samePlace = Self.place(9, latitude: 47.61501)
         let fresh = Self.place(4, latitude: 47.608)
 
-        let kept = TrailPlaceCorridorSearch.kept(
-            [sameElement, samePlace, fresh],
-            along: Line.short,
-            excluding: [held]
-        )
+        let unheld = TrailPlaceHolding.unheld([sameElement, samePlace, fresh], by: [held])
 
-        #expect(kept.map(\.place.osm?.elementID) == [4])
+        #expect(unheld.map(\.osm?.elementID) == [4])
     }
 
     // MARK: Asking
@@ -224,12 +220,11 @@ struct TrailPlaceCorridorSearchTests {
 
         let outcome = try await TrailPlaceCorridorSearch.search(
             along: Line.short,
-            excluding: [],
             from: source,
             showing: Set(TrailPlaceSymbol.allCases)
         )
 
-        #expect(outcome.places.map(\.osm?.elementID) == [5])
+        #expect(outcome.rows.map(\.place.osm?.elementID) == [5])
         #expect(outcome.outage != nil)
     }
 
@@ -242,7 +237,7 @@ struct TrailPlaceCorridorSearchTests {
         var shown = Set(TrailPlaceSymbol.allCases)
         shown.remove(.parking)
 
-        _ = try await TrailPlaceCorridorSearch.search(along: Line.short, excluding: [], from: source, showing: shown)
+        _ = try await TrailPlaceCorridorSearch.search(along: Line.short, from: source, showing: shown)
 
         let asked = source.asked
         #expect(!asked.isEmpty)
@@ -257,12 +252,11 @@ struct TrailPlaceCorridorSearchTests {
 
         let outcome = try await TrailPlaceCorridorSearch.search(
             along: Line.short,
-            excluding: [],
             from: source,
             showing: [.water]
         )
 
-        #expect(outcome.places.map(\.osm?.elementID) == [1])
+        #expect(outcome.rows.map(\.place.osm?.elementID) == [1])
         #expect(outcome.outage == nil)
     }
 
@@ -277,7 +271,6 @@ struct TrailPlaceCorridorSearchTests {
         let kept = TrailPlaceCorridorSearch.kept(
             [acrossTheValley, upTheSidePath, onTheLine],
             along: Line.short,
-            excluding: [],
             reaching: 500
         )
 
@@ -310,20 +303,18 @@ struct TrailPlaceCorridorSearchTests {
 
         let narrow = try await TrailPlaceCorridorSearch.search(
             along: Line.short,
-            excluding: [],
             from: source,
             showing: Set(TrailPlaceSymbol.allCases)
         )
         let wide = try await TrailPlaceCorridorSearch.search(
             along: Line.short,
-            excluding: [],
             from: source,
             showing: Set(TrailPlaceSymbol.allCases),
             reaching: 1000
         )
 
-        #expect(narrow.places.map(\.osm?.elementID) == [1])
-        #expect(wide.places.map(\.osm?.elementID) == [1, 2])
+        #expect(narrow.rows.map(\.place.osm?.elementID) == [1])
+        #expect(wide.rows.map(\.place.osm?.elementID) == [1, 2])
     }
 }
 

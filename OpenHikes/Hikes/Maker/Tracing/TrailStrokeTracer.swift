@@ -157,6 +157,6 @@ nonisolated extension TrailStopGround: TrailLinePlaceReading {
             ) else { continue }
             found.append(contentsOf: here)
         }
-        return TrailPlaceCorridorSearch.kept(found, along: line, excluding: [])
+        return TrailPlaceCorridorSearch.kept(found, along: line)
     }
 }
