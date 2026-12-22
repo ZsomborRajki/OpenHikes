@@ -11,10 +11,8 @@ import Foundation
 /// and the climb and descent between them, counted in runs rather than in
 /// single steps so that sensor noise is not read as terrain.
 ///
-/// Separate from the statistics that use it because three callers want exactly
-/// this and nothing else — a hike's detail stats, the widget snapshot's summary
-/// of a saved trail, and a recording's live gain — and "climbed" has to mean the
-/// same thing in all three. That is also why the deadband lives here and not at
+/// Separate from the statistics that use it because "climbed" has to mean the
+/// same thing everywhere. That is also why the deadband lives here and not at
 /// a call site: a recorded hike arrives barometrically smoothed and an imported
 /// GPX arrives raw, and the two must still produce comparable numbers.
 public struct ElevationAccumulator: Sendable, Equatable {

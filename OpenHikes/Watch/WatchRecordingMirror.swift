@@ -10,8 +10,8 @@
 //  Because that is already the whole of what a surface outside the view tree
 //  may do to a recording. The Control Center toggle goes through it, every
 //  Siri phrase goes through it, and the Live Activity's controls go through
-//  it; a watch reaching past it to `HikeRecorder` would be a fifth spelling of
-//  four rules that are written down once — settling automatic recovery before
+//  it; a watch reaching past it to `HikeRecorder` would be another spelling of
+//  rules that are written down once — settling automatic recovery before
 //  reading a phase, reporting a refusal as a sentence rather than as a phase
 //  nobody reads, and hedging a trail match that newer fixes have overtaken.
 //

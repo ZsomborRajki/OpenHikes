@@ -10,8 +10,7 @@
 //  ``WatchTrailPackage``'s header. A snapshot is a picture of a match the
 //  *phone* already made, decimated to 180 points because a widget draws it and
 //  nothing measures against it. A package is the input to the watch's own
-//  arithmetic, so it carries an order of magnitude more points and the trail's
-//  own elevations.
+//  arithmetic, so it carries up to 800 points and the trail's own elevations.
 //
 //  What they must agree on is the trail's *length* and its *climb*, and they
 //  do: both read `Hike.distanceMeters` rather than measuring the line they

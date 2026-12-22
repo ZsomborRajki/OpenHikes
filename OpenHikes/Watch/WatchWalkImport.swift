@@ -141,7 +141,7 @@ nonisolated enum WatchWalkImport {
     ///   its own. There is no sequence of taps that makes a store say no, and
     ///   this is the one failure whose whole point is what it does *not* leave
     ///   behind: an unsaved walk must keep its place on the watch's queue.
-    /// - Parameter ledger: the two reads that decide whether this walk is
+    /// - Parameter ledger: the reads that decide whether this walk is
     ///   already here, as a seam for the same reason — see ``Ledger``.
     /// - Parameter owingHealth: whether the walk is to be written to Health,
     ///   so its line is filed as owed in the save that keeps it. The receipt

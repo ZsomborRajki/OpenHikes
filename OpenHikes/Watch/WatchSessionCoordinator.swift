@@ -180,11 +180,10 @@ final class WatchSessionCoordinator: NSObject {
     /// has to go.
     ///
     /// `updateApplicationContext` is refused until activation has completed,
-    /// and the one sweep that publishes runs from `OpenHikesApp.init` — before
-    /// `activate()` has even been called, let alone finished. Without holding
-    /// it the watch's list would miss the launch that produced it, and there
-    /// is no second sweep behind it. A context the session refuses waits the
-    /// same way.
+    /// and the launch's sweep starts from `OpenHikesApp.init`, before
+    /// `activate()` has finished. Without holding it the watch would go
+    /// without that list until something else swept the library. A context
+    /// the session refuses waits the same way.
     @ObservationIgnored private var library: WatchLibraryPublication
     /// Whether the session can take a transfer, and the packages and receipts
     /// that finished while it could not. See ``WatchSessionActivation``.
@@ -351,17 +350,14 @@ final class WatchSessionCoordinator: NSObject {
     /// Republishes the catalogue after this coordinator changed the library.
     ///
     /// A fresh *sweep* rather than a re-read of the App Group's copy, which is
-    /// the difference between this working and this being a no-op:
-    /// `SharedHikeCatalogPublisher` has exactly one caller, at launch, so
-    /// the file on disk is by construction the library as it stood *before*
-    /// the walk that just arrived. Sending it again would send the same list
-    /// without the new hike in it, and the watch would not see the walk it
-    /// had recorded until the phone was launched again.
+    /// the difference between this working and this being a no-op: the file on
+    /// disk is the library as the last sweep read it, *before* the walk that
+    /// just arrived. Sending it again would send the same list without the
+    /// new hike in it.
     ///
-    /// Still one reading feeding both consumers, which is the property that
-    /// argument was really about: the sweep writes the App Group's copy and
-    /// hands the watch the same list, so the widget's picker and the watch
-    /// cannot disagree.
+    /// Still one reading feeding both consumers: the sweep writes the App
+    /// Group's copy and hands the watch the same list, so the widget's picker
+    /// and the watch cannot disagree.
     ///
     /// Silent when nothing has registered an intent coordinator — a launch
     /// that cannot read the library is one where nothing was saved either.
@@ -754,11 +750,6 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
         }
     }
 
-    /// Required on iOS, where a session can be handed to a different watch.
-    ///
-    /// Reactivated rather than left dormant: the paired watch is a new device
-    /// with none of this hiker's trails on it, and a session nobody
-    /// reactivated is a watch that stays empty forever.
     func sessionDidBecomeInactive(_ session: WCSession) {
         // The session takes no new transfer from here until the switch has
         // activated it again. A package or a receipt that finishes in between
@@ -767,6 +758,11 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
         onMainActor { [weak self] in self?.activation.becameInactive() }
     }
 
+    /// Required on iOS, where a session can be handed to a different watch.
+    ///
+    /// Reactivated rather than left dormant: the paired watch is a new device
+    /// with none of this hiker's trails on it, and a session nobody
+    /// reactivated is a watch that stays empty forever.
     func sessionDidDeactivate(_ session: WCSession) {
         session.activate()
     }

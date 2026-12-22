@@ -24,10 +24,9 @@
 //
 //  Because `no_magic_numbers` is on, and it flags every element of a numeric
 //  array literal whether or not the array is a named constant — so a table of
-//  384 doubles is 384 lint errors, and this repository carries no rule
-//  suppressions anywhere to answer them with. A table of numbers the linter
-//  cannot object to is a table of numbers in a string, which is also the
-//  format the regeneration command below already emits.
+//  384 doubles is 384 lint errors. A table of numbers the linter cannot object
+//  to is a table of numbers in a string, which is also the format the
+//  regeneration command below already emits.
 //
 //  Regenerate with, from the repository root:
 //
