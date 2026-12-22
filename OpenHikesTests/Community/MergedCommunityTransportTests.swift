@@ -654,6 +654,13 @@ extension MergedCommunityTransportTests {
         try await merged.transport.keepOnlyPhotos([], of: pending, staging: Self.downloads)
         _ = try await merged.transport.publish(pending)
         try await merged.transport.decline(pending)
+        let photos = CommunityPhotoAttribution(
+            contributionID: "contribution-1",
+            photoSubmissionID: "photo-submission-1",
+            credit: nil,
+            authorID: "author-1"
+        )
+        _ = try await merged.transport.takeDownPhotos(photos)
 
         #expect(queue.hikes == [pending])
         #expect(merged.cloudKit.recording.queueRequests == 1)
@@ -661,6 +668,7 @@ extension MergedCommunityTransportTests {
         #expect(merged.cloudKit.recording.photoEdits.map(\.submissionID) == [pending.submissionID])
         #expect(merged.cloudKit.recording.published == [pending])
         #expect(merged.cloudKit.recording.declined == [pending])
+        #expect(merged.cloudKit.recording.takenDownPhotos == [photos])
         #expect(merged.overpass.recording.isQuiet)
     }
 

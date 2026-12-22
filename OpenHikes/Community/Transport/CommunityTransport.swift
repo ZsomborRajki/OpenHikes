@@ -590,14 +590,10 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// ``CommunityWithdrawal`` composes the mail that asks for it, carrying
     /// both record names precisely because deleting needs them.
     ///
-    /// Both records, and in that order: the listing first, so a failure
-    /// partway leaves a hike nobody can find rather than a listing pointing at
-    /// a submission that is gone. A reader might expect the submission to be
-    /// kept as evidence — it is not, for the reason ``decline(_:)`` gives.
-    ///
-    /// **Safe to repeat**, as ``takeDownPhotos(_:)`` is: a listing that is
-    /// already gone is not a reason to leave its submission behind, so a
-    /// failure after the unlisting is finished by asking again.
+    /// Both records, the listing first, and **safe to repeat**: see
+    /// ``CloudKitCommunityTransport/takeDown(published:submission:describing:deleting:)``.
+    /// A reader might expect the submission to be kept as evidence — it is
+    /// not, for the reason ``decline(_:)`` gives.
     ///
     /// - Returns: ``CommunityTakedownOutcome/complete`` when both records are
     ///   gone, and ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` when
@@ -762,16 +758,8 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// Unlists a published set of photographs and deletes the submission
     /// behind it.
     ///
-    /// Both records, and in that order, for the reason ``takeDown(_:)`` does
-    /// it in that order: a failure partway leaves photographs nobody can find
-    /// rather than a published record pointing at a submission that is gone.
-    /// The order is not the thing to change when the second delete fails.
-    ///
-    /// **Safe to repeat.** A published record that is already gone is not a
-    /// reason to leave its submission behind, so taking the same set down a
-    /// second time carries on to the submission rather than stopping at the
-    /// first delete — which is what lets a failure after the unlisting be
-    /// finished by asking again.
+    /// Both records, the published one first, and **safe to repeat**, as
+    /// ``takeDown(_:)`` is.
     ///
     /// - Returns: ``CommunityTakedownOutcome/complete`` when both records
     ///   are gone, and ``CommunityTakedownOutcome/unlisted(cleanupFailure:)``
@@ -785,7 +773,7 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// that can be done at all — and the reason the hike's own photographs are
     /// never at risk from it.
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome
+    func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome
 
     /// Openly licensed photographs from Wikimedia Commons taken along
     /// `route`, downloaded into `directory`, for a curated route — and none

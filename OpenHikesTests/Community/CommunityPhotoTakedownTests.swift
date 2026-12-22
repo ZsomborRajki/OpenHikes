@@ -25,19 +25,34 @@ import Testing
 @Suite("Community photo takedown")
 struct CommunityPhotoTakedownTests {
     /// The two records behind one published set of photographs.
-    private static let photos = CommunityPhotoContribution(
-        id: "contribution-1",
+    private static let photos = CommunityPhotoAttribution(
+        contributionID: "contribution-1",
         photoSubmissionID: "submission-1",
-        authorName: "Aino",
-        authorID: "author-1",
-        publishedAt: Date(timeIntervalSince1970: 0),
-        photoPins: [],
-        photoFileURLs: []
+        credit: "Aino",
+        authorID: "author-1"
     )
 
-    /// What the transport answered, and which records it was asked to delete,
-    /// in the order it asked.
-    private typealias Run = (answer: Result<CommunityTakedownOutcome, CommunityFailure>, deleted: [String])
+    /// What the transport answered, `nil` for a thrown `CancellationError`, and
+    /// which records it was asked to delete, in the order it asked.
+    private typealias Run = (answer: Result<CommunityTakedownOutcome, CommunityFailure>?, deleted: [String])
+
+    /// Every spelling a cancelled delete can arrive with.
+    nonisolated private static let cancellations: [any Error] = [
+        CancellationError(), URLError(.cancelled), CKError(.operationCancelled),
+    ]
+
+    /// Failures that are not a missing record, and what each reads as. A
+    /// reference violation is here because it maps to the same failure as a
+    /// missing record and is still not one.
+    nonisolated private static let failures: [(any Error, CommunityFailure)] = [
+        (CKError(.networkFailure), .unreachable),
+        (CKError(.notAuthenticated), .notSignedIn),
+        (CKError(.permissionFailure), .notPermitted),
+        (CKError(.referenceViolation), .noLongerAvailable),
+        (CKError(.quotaExceeded), .unavailable(CKError(.quotaExceeded).localizedDescription)),
+        (URLError(.badURL), .unavailable(URLError(.badURL).localizedDescription)),
+        (CommunityFailure.unreachable, .unreachable),
+    ]
 
     /// Takes ``photos`` down against deletes that succeed unless told
     /// otherwise.
@@ -47,10 +62,11 @@ struct CommunityPhotoTakedownTests {
     ///     anything.
     ///   - submission: What deleting the submission raises, if anything.
     private static func takeDown(
-        contribution: CKError? = nil,
-        submission: CKError? = nil
+        contribution: (any Error)? = nil,
+        submission: (any Error)? = nil
     ) async throws -> Run {
-        let refusals = [photos.id: contribution, photos.photoSubmissionID: submission].compactMapValues { $0 }
+        let refusals = [photos.contributionID: contribution, photos.photoSubmissionID: submission]
+            .compactMapValues { $0 }
         var deleted: [String] = []
         do {
             let outcome = try await CloudKitCommunityTransport.takeDownPhotos(photos, deleting: { id in
@@ -60,6 +76,8 @@ struct CommunityPhotoTakedownTests {
             return (.success(outcome), deleted)
         } catch let failure as CommunityFailure {
             return (.failure(failure), deleted)
+        } catch is CancellationError {
+            return (nil, deleted)
         }
     }
 
@@ -71,7 +89,7 @@ struct CommunityPhotoTakedownTests {
         let run = try await Self.takeDown()
 
         #expect(run.answer == .success(.complete))
-        #expect(run.deleted == [Self.photos.id, Self.photos.photoSubmissionID])
+        #expect(run.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
     }
 
     /// Nothing has been removed, so this is the whole takedown failing: a
@@ -79,36 +97,43 @@ struct CommunityPhotoTakedownTests {
     /// submission is not touched either — deleting the record behind
     /// photographs that are still on the hike is the half-state the order
     /// exists to prevent.
-    @Test(
-        "a failure before the first delete fails the whole takedown",
-        arguments: [
-            (CKError.Code.networkFailure, CommunityFailure.unreachable),
-            (.notAuthenticated, .notSignedIn),
-            (.permissionFailure, .notPermitted),
-        ]
-    )
-    func failureBeforeAnythingIsRemoved(code: CKError.Code, expected: CommunityFailure) async throws {
-        let run = try await Self.takeDown(contribution: CKError(code))
+    @Test("a failure before the first delete fails the whole takedown", arguments: failures)
+    func failureBeforeAnythingIsRemoved(error: any Error, expected: CommunityFailure) async throws {
+        let run = try await Self.takeDown(contribution: error)
 
         #expect(run.answer == .failure(expected))
-        #expect(run.deleted == [Self.photos.id], "the submission is left alone")
+        #expect(run.deleted == [Self.photos.contributionID], "the submission is left alone")
+    }
+
+    /// Nothing was removed and nothing went wrong, so it is not a failure to
+    /// report either.
+    @Test("a cancelled first delete is a cancellation, and stops there", arguments: cancellations)
+    func cancelledBeforeAnythingIsRemoved(error: any Error) async throws {
+        let run = try await Self.takeDown(contribution: error)
+
+        #expect(run.answer == nil, "thrown as a CancellationError")
+        #expect(run.deleted == [Self.photos.contributionID], "the submission is left alone")
     }
 
     /// The published record is gone, so the photographs are off the hike for
     /// everybody. A throw here would say they are not, and the gallery would
     /// go on drawing pictures the next open of the trail will not return.
-    @Test(
-        "a failure after the photographs are unlisted says so instead of throwing",
-        arguments: [
-            (CKError.Code.networkFailure, CommunityFailure.unreachable),
-            (.permissionFailure, .notPermitted),
-        ]
-    )
-    func failureAfterUnlisting(code: CKError.Code, expected: CommunityFailure) async throws {
-        let run = try await Self.takeDown(submission: CKError(code))
+    @Test("a failure after the photographs are unlisted says so instead of throwing", arguments: failures)
+    func failureAfterUnlisting(error: any Error, expected: CommunityFailure) async throws {
+        let run = try await Self.takeDown(submission: error)
 
         #expect(run.answer == .success(.unlisted(cleanupFailure: expected)))
-        #expect(run.deleted == [Self.photos.id, Self.photos.photoSubmissionID])
+        #expect(run.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
+    }
+
+    /// Thrown, it would say the photographs are still on the hike.
+    @Test("a cancelled second delete is still an unlisting", arguments: cancellations)
+    func cancelledAfterUnlisting(error: any Error) async throws {
+        let run = try await Self.takeDown(submission: error)
+
+        let expected = CommunityFailure.unavailable(error.localizedDescription)
+        #expect(run.answer == .success(.unlisted(cleanupFailure: expected)))
+        #expect(run.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
     }
 
     /// What a retry meets once the first attempt got as far as unlisting: the
@@ -119,7 +144,7 @@ struct CommunityPhotoTakedownTests {
         let run = try await Self.takeDown(contribution: CKError(.unknownItem))
 
         #expect(run.answer == .success(.complete))
-        #expect(run.deleted == [Self.photos.id, Self.photos.photoSubmissionID])
+        #expect(run.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
     }
 
     /// A retry is allowed to fail on the same thing again, and says the same
@@ -129,7 +154,7 @@ struct CommunityPhotoTakedownTests {
         let run = try await Self.takeDown(contribution: CKError(.unknownItem), submission: CKError(.networkFailure))
 
         #expect(run.answer == .success(.unlisted(cleanupFailure: .unreachable)))
-        #expect(run.deleted == [Self.photos.id, Self.photos.photoSubmissionID])
+        #expect(run.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
     }
 
     /// Two reviewers on one set, or the same takedown run twice: the records
@@ -142,7 +167,7 @@ struct CommunityPhotoTakedownTests {
 
         #expect(submissionOnly.answer == .success(.complete))
         #expect(both.answer == .success(.complete))
-        #expect(both.deleted == [Self.photos.id, Self.photos.photoSubmissionID])
+        #expect(both.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
     }
 
     /// CloudKit may spell a missing record as the error itself or as a partial
@@ -153,7 +178,7 @@ struct CommunityPhotoTakedownTests {
         let run = try await Self.takeDown(contribution: CKError(.partialFailure, partial: [CKError(.unknownItem)]))
 
         #expect(run.answer == .success(.complete))
-        #expect(run.deleted == [Self.photos.id, Self.photos.photoSubmissionID])
+        #expect(run.deleted == [Self.photos.contributionID, Self.photos.photoSubmissionID])
     }
 
     /// The other direction, so the tolerance cannot be written as "a partial
@@ -176,11 +201,11 @@ struct CommunityPhotoTakedownTests {
             Issue.record("A partial failure that is not only missing records should not be read as already gone.")
             return
         }
-        #expect(run.deleted == [Self.photos.id], "the submission is left alone")
+        #expect(run.deleted == [Self.photos.contributionID], "the submission is left alone")
     }
 }
 
-private extension CKError {
+nonisolated private extension CKError {
     /// `CKError` has no public initializer, and a real one needs the service —
     /// the same shape ``CommunityFailureMappingTests`` builds.
     init(_ code: Code) {

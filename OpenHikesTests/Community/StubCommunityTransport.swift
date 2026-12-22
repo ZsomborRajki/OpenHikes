@@ -97,7 +97,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         /// Contributed sets published, declined and taken down, in order.
         var publishedPhotos: [CommunityPendingPhotos] = []
         var declinedPhotos: [CommunityPendingPhotos] = []
-        var takenDownPhotos: [String] = []
+        var takenDownPhotos: [CommunityPhotoAttribution] = []
         /// Each photo edit a reviewer made to a *contribution*, in order.
         var contributionPhotoEdits: [(submissionID: String, kept: [CommunityKeptPhoto])] = []
         /// The hike submissions a queue write was made for, in order. The
@@ -515,8 +515,8 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     }
 
     @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoContribution) async throws -> CommunityTakedownOutcome {
-        state.withLock { $0.takenDownPhotos.append(contribution.id) }
+    func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
+        state.withLock { $0.takenDownPhotos.append(contribution) }
         return try takeDownPhotosResult.get()
     }
 }

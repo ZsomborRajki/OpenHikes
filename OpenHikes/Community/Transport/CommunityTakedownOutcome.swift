@@ -24,9 +24,8 @@
 //  A failure *before* the first delete is still a throw, for the opposite
 //  reason: nothing changed, and nothing about the screen should.
 //
-//  See ``CommunityTransporting/takeDown(_:)`` and
-//  ``CommunityTransporting/takeDownPhotos(_:)`` for the order the two deletes
-//  are done in and why it is not up for change.
+//  See ``CloudKitCommunityTransport/takeDown(published:submission:describing:deleting:)``
+//  for the order the two deletes are done in and why it is not up for change.
 //
 
 import Foundation
