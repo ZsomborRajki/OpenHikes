@@ -32,7 +32,7 @@
 //  ``CommunityBrowser/previewLoaded(_:of:)``. So the sketch is gone, and what
 //  replaces it is the thing the sketch could never show: the hike detail
 //  screen's own page, off the same route and out of the same types.
-//  ``ElevationChartView`` at the top, ``StatSummary`` under it, then the
+//  ``ElevationChartView`` at the top, the figures under it, then the
 //  photographs, then ``TrailSurfaceSection`` and ``TrailDifficultySection`` —
 //  the order ``HikeDetailView`` puts them in, because what somebody deciding
 //  whether to keep a stranger's trail compares is *their* hike against *this*
@@ -846,14 +846,13 @@ private extension CommunityHikeView {
         }
     }
 
-    /// The hike's numbers, in the same place card the hiker's own hikes use.
+    /// The hike's numbers: the strip the hiker's own hikes have, and every
+    /// other figure in one list under it.
     ///
-    /// Literally the same: ``StatSummary`` rather than a card built for this
-    /// screen, so the strip, the list, the column an accessibility text size
-    /// turns them into and the one-label-one-value reading all come along
-    /// without being decided a second time. What is compared when somebody is
-    /// deciding whether to keep a stranger's trail is *their* hike against
-    /// *this* one, and two layouts would make that comparison work.
+    /// Drawn by ``StatStrip`` and ``StatList`` rather than by views built for
+    /// this screen, so the column an accessibility text size turns them into
+    /// and the one-label-one-value reading come along without being decided a
+    /// second time.
     ///
     /// Empty until the walk of the route finishes, which is a beat after the
     /// route lands — see ``prepare(_:)``. Nothing is drawn in the meantime
@@ -861,8 +860,19 @@ private extension CommunityHikeView {
     /// are already up, and a card of dashes that fills itself in is a worse
     /// thing to look at than a card that appears.
     @ViewBuilder var statsSummary: some View {
-        if let stats = session.prepared?.stats, !stats.isEmpty {
-            StatSummary(stats: stats)
+        if let figures = session.prepared?.figures {
+            VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
+                StatStrip {
+                    ForEach(figures.headline) { stat in
+                        StatFigure(stat)
+                    }
+                }
+                StatList {
+                    ForEach(figures.details) { stat in
+                        StatRow(stat)
+                    }
+                }
+            }
         }
     }
 

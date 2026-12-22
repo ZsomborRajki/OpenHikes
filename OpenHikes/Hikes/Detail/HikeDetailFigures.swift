@@ -20,8 +20,8 @@
 //  among the statistics; a track with one moment has no hours to run
 //  between, so the line under its name says the moment.
 //
-//  Every other screen that lists a line's figures still takes the list
-//  (``all``), in the order it always had.
+//  The community preview draws every one of them: the same strip, and all the
+//  rest (``details``) in one list under it.
 //
 
 import Foundation
@@ -55,16 +55,18 @@ nonisolated struct HikeDetailFigures: Sendable {
     /// lowest point are read — see ``ElevationChartView/draws(_:)``.
     let hasGraph: Bool
 
-    /// Every figure, in the order a list reads them.
-    var all: [Stat] {
+    /// How big the hike is: the strip beside the graph. Never empty, because
+    /// every line has a distance.
+    var headline: [Stat] { [distance, time, gain].compactMap(\.self) }
+
+    /// Every figure ``headline`` leaves out, in the order a list reads them.
+    /// Never empty, because every line has its track points.
+    var details: [Stat] {
         [
-            distance, time, gain, loss, highest, lowest, overallSpeed, movingSpeed, maxSpeed,
+            loss, highest, lowest, overallSpeed, movingSpeed, maxSpeed,
             trackPoints, inferredPath, start, end,
         ].compactMap(\.self)
     }
-
-    /// How big the hike is: the strip beside the graph.
-    var headline: [Stat] { [distance, time, gain].compactMap(\.self) }
 
     /// The figures drawn nowhere else on the hike's screen, two to a row.
     ///

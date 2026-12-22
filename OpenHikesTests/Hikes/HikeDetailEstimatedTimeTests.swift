@@ -31,17 +31,20 @@ struct HikeDetailEstimatedTimeTests {
     }
 
     private func stats(for route: [RouteCoordinate]) async throws -> [String: String] {
-        let prepared = try await HikeDetailPreparation.prepare(route: route, distanceMeters: Self.distanceMeters)
-        return Dictionary(prepared.stats.map { ($0.label, $0.value) }) { first, _ in first }
+        let figures = try await HikeDetailPreparation.prepare(
+            route: route,
+            distanceMeters: Self.distanceMeters
+        ).figures
+        return Dictionary((figures.headline + figures.details).map { ($0.label, $0.value) }) { first, _ in first }
     }
 
     @Test("a clockless route with heights shows an estimate, as a headline")
     func aClocklessRouteIsEstimated() async throws {
-        let prepared = try await HikeDetailPreparation.prepare(
+        let figures = try await HikeDetailPreparation.prepare(
             route: Self.route(clocked: false),
             distanceMeters: Self.distanceMeters
-        )
-        let estimate = try #require(prepared.stats.first { $0.label == "Estimated Time" })
+        ).figures
+        let estimate = try #require(figures.headline.first { $0.label == "Estimated Time" })
         let expected = WalkingTimeEstimate.seconds(
             distanceMeters: Self.distanceMeters,
             ascentMeters: 1000,
@@ -49,8 +52,7 @@ struct HikeDetailEstimatedTimeTests {
         )
 
         #expect(estimate.value == HikeFormat.travelTime(expected))
-        #expect(estimate.isHeadline)
-        #expect(!prepared.stats.contains { $0.label == "Duration" })
+        #expect(!(figures.headline + figures.details).contains { $0.label == "Duration" })
     }
 
     /// A measurement and an estimate are never drawn together.

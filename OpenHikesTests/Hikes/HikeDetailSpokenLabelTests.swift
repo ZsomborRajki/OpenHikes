@@ -31,7 +31,11 @@ struct HikeDetailSpokenLabelTests {
     }
 
     private func stats() async throws -> [Stat] {
-        try await HikeDetailPreparation.prepare(route: Self.route, distanceMeters: Self.distanceMeters).stats
+        let figures = try await HikeDetailPreparation.prepare(
+            route: Self.route,
+            distanceMeters: Self.distanceMeters
+        ).figures
+        return figures.headline + figures.details
     }
 
     @Test("both averages are spoken in full under the captions that shorten them")

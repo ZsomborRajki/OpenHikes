@@ -429,7 +429,7 @@ struct TrailDraftSaveTests {
 
         #expect(prepared.profile.samples.count > 1, "a chart is drawn from more than one sample")
         #expect(prepared.profile.elevation.gainMeters == Heights.gained)
-        #expect(prepared.stats.contains { $0.label == "Elevation Gain" })
+        #expect(prepared.figures.headline.contains { $0.label == "Elevation Gain" })
     }
 
     /// The drawing itself is untouched by a save, refused or not: clearing it

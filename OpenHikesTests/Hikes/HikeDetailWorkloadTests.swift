@@ -33,22 +33,10 @@ struct HikeDetailWorkloadTests {
                 <= RouteProfile.plottedSampleBudget
         )
 
-        let trackPoints = try #require(
-            content.stats.first { stat in
-                stat.label == "Track Points"
-            }
-        )
-        #expect(trackPoints.value == pointCount.formatted())
-        #expect(
-            content.stats.contains { stat in
-                stat.label == "Elevation Gain"
-            }
-        )
-        #expect(
-            content.stats.contains { stat in
-                stat.label == "Max Speed"
-            }
-        )
+        #expect(content.figures.trackPoints.label == "Track Points")
+        #expect(content.figures.trackPoints.value == pointCount.formatted())
+        #expect(content.figures.gain?.label == "Elevation Gain")
+        #expect(content.figures.maxSpeed?.label == "Max Speed")
     }
 
     /// The profile and the statistics used to be built by two independent
@@ -118,8 +106,9 @@ struct HikeDetailWorkloadTests {
             "Moving Avg Speed": standalone.movingAverageMetersPerSecond.map { HikeFormat.speed($0) },
             "Max Speed": standalone.maxMetersPerSecond.map { HikeFormat.speed($0) },
         ]
+        let figures = prepared.figures.headline + prepared.figures.details
         for (label, value) in expected {
-            let stat = prepared.stats.first { stat in stat.label == label }
+            let stat = figures.first { stat in stat.label == label }
             #expect(
                 stat?.value == value,
                 "\(label) differs between the shared walk and a standalone one"
