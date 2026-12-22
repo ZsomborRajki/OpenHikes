@@ -29,19 +29,6 @@ nonisolated struct HikeDetailPreparedContent: Sendable {
     let walkRevision: String
 }
 
-extension HikeDetailView {
-    /// The line the detail screen's profile was built from, as its follow
-    /// loop hands it on.
-    struct PreparedLine {
-        /// ``ShownLine/revision`` when the line was read.
-        let revision: Int
-        let line: SelectedLine.Line
-        /// The line as a walk names it — see
-        /// ``HikeDetailPreparedContent/walkRevision``.
-        let walkRevision: String
-    }
-}
-
 nonisolated enum HikeDetailPreparation {
     /// `@concurrent` rather than a detached task: this stays part of the
     /// caller's task, so `.task(id:)` tearing down the view cancels the
