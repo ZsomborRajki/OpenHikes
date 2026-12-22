@@ -48,7 +48,7 @@
 //  ## Unless the hiker turns it off
 //
 //  *Add Photos from Wikimedia Commons*, on the Photos settings page, is on
-//  until the hiker turns it off (``SettingsKey/commonsPhotosEnabled``).
+//  until the hiker turns it off (``SettingsSwitch/commonsPhotos``).
 //  Off, nothing is asked, and a question already out is withdrawn. The
 //  question watches the switch itself for as long as it is out, rather than
 //  leaving that to the photo section: the section may be covered by a screen
@@ -93,7 +93,7 @@ final class HikeCommonsPhotos {
         /// The ``ShownLine/revision`` of the line on screen.
         let lineRevision: Int
         /// Whether the hiker's switch is on — see
-        /// ``SettingsKey/commonsPhotosEnabled``.
+        /// ``SettingsSwitch/commonsPhotos``.
         let isEnabled: Bool
         /// Whether that line's hike is owed the question, with the switch on.
         /// False until the line has landed.
@@ -205,7 +205,7 @@ final class HikeCommonsPhotos {
     ///
     /// - Parameter isOn: The hiker's switch, read when the question is asked,
     ///   watched while it is out, and read again before each photograph is
-    ///   kept — see ``SettingsKey/commonsPhotosEnabled``. It is watched as
+    ///   kept — see ``SettingsSwitch/commonsPhotos``. It is watched as
     ///   `@Observable` state, so it reads one. A suite about something else
     ///   leaves it out.
     /// - Returns: The question, for a suite to wait on, or `nil` when none

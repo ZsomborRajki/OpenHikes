@@ -370,7 +370,7 @@ extension HikeRecorderTests {
     func switchingOffHandsThePauseOver() async {
         let hikeRecorder = await autoPausedRecorder()
 
-        hikeRecorder.defaults.set(false, forKey: SettingsKey.autoPauseEnabled)
+        hikeRecorder.defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         walk(from: Self.stopMeters + 20, fixes: 4)
 
         #expect(hikeRecorder.phase == .paused)

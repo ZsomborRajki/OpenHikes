@@ -19,7 +19,7 @@ import Testing
 struct WatchAutoPauseParityTests {
     @Test("a watch told nothing has Auto-Pause on, as the phone's switch starts")
     func defaultsAgree() {
-        #expect(WatchLibraryDigest.empty.isAutoPauseOn == SettingsDefault.autoPauseEnabled)
+        #expect(WatchLibraryDigest.empty.isAutoPauseOn == SettingsSwitch.autoPause.initial)
     }
 
     @Test("the library the watch is sent carries the phone's switch")
@@ -28,7 +28,7 @@ struct WatchAutoPauseParityTests {
         let catalog = SharedHikeCatalog(hikes: [])
         #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).autoPauseEnabled == true)
 
-        defaults.set(false, forKey: SettingsKey.autoPauseEnabled)
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).autoPauseEnabled == false)
     }
 
@@ -41,7 +41,7 @@ struct WatchAutoPauseParityTests {
             WatchSessionCoordinator.catalogToResend(
                 latest,
                 sentAutoPause: sent,
-                sentJunctionWarnings: SettingsDefault.junctionWarningsEnabled,
+                sentJunctionWarnings: SettingsSwitch.junctionWarnings.initial,
                 defaults: defaults
             )
         }
@@ -49,7 +49,7 @@ struct WatchAutoPauseParityTests {
         #expect(resend(catalog, nil) == nil, "the first library carries the switch")
         #expect(resend(catalog, true) == nil, "a switch never set is on, as it was sent")
 
-        defaults.set(false, forKey: SettingsKey.autoPauseEnabled)
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
         #expect(resend(catalog, true) == catalog)
         #expect(resend(catalog, false) == nil, "another key of the suite changed")
     }

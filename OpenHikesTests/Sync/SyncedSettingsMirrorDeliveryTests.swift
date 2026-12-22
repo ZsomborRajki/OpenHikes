@@ -27,15 +27,15 @@ struct SyncedSettingsMirrorDeliveryTests {
     /// This device's values, which iCloud's must replace.
     private static let local: [String: Any] = [
         SettingsKey.tileProviderID: Constants.osm,
-        SettingsKey.showsHikingRoutes: false,
-        SettingsKey.savePhotosToLibrary: false,
+        SettingsSwitch.hikingRoutes.key: false,
+        SettingsSwitch.savePhotosToLibrary.key: false,
     ]
 
     /// The person's choices, made on another device.
     private static let remote: [String: Any] = [
         SettingsKey.tileProviderID: Constants.stadia,
-        SettingsKey.showsHikingRoutes: true,
-        SettingsKey.savePhotosToLibrary: true,
+        SettingsSwitch.hikingRoutes.key: true,
+        SettingsSwitch.savePhotosToLibrary.key: true,
     ]
 
     private static func defaults(holding values: [String: Any]) throws -> UserDefaults {
@@ -47,8 +47,8 @@ struct SyncedSettingsMirrorDeliveryTests {
 
     private static func expectRemoteAdopted(in defaults: UserDefaults) {
         #expect(defaults.string(forKey: SettingsKey.tileProviderID) == Constants.stadia)
-        #expect(defaults.bool(forKey: SettingsKey.showsHikingRoutes))
-        #expect(defaults.bool(forKey: SettingsKey.savePhotosToLibrary))
+        #expect(defaults.bool(forKey: SettingsSwitch.hikingRoutes.key))
+        #expect(defaults.bool(forKey: SettingsSwitch.savePhotosToLibrary.key))
     }
 
     /// The restored device. Adopting iCloud's values writes three keys into
@@ -77,8 +77,8 @@ struct SyncedSettingsMirrorDeliveryTests {
     func restartSendsNothingStale() throws {
         let agreed: [String: Any] = [
             SettingsKey.tileProviderID: Constants.osm,
-            SettingsKey.showsHikingRoutes: true,
-            SettingsKey.savePhotosToLibrary: true,
+            SettingsSwitch.hikingRoutes.key: true,
+            SettingsSwitch.savePhotosToLibrary.key: true,
         ]
         let defaults = try Self.defaults(holding: agreed)
         let store = InMemoryCloudSettingsStore(agreed)
@@ -88,8 +88,8 @@ struct SyncedSettingsMirrorDeliveryTests {
 
         mirror.stop()
         defaults.set(Constants.thunderforest, forKey: SettingsKey.tileProviderID)
-        defaults.set(false, forKey: SettingsKey.showsHikingRoutes)
-        defaults.set(false, forKey: SettingsKey.savePhotosToLibrary)
+        defaults.set(false, forKey: SettingsSwitch.hikingRoutes.key)
+        defaults.set(false, forKey: SettingsSwitch.savePhotosToLibrary.key)
         store.receive(Constants.stadia, forKey: SettingsKey.tileProviderID)
         mirror.start()
 

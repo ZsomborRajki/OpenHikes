@@ -44,6 +44,15 @@ nonisolated enum RouteColoring: String, CaseIterable, Sendable {
     case elevation = "elevation"
     /// The hike's own colour, everywhere — *None* on the control.
     case off = "off"
+
+    /// What the line is coloured by until the hiker chooses.
+    ///
+    /// Elevation. Every hike with heights has an answer — recorded, imported
+    /// or drawn in the maker — where a difficulty grade needs OpenStreetMap to
+    /// have tagged the way and the trail graph to have downloaded, and it is
+    /// measured from the route alone, offline and at once. Where the route has
+    /// no heights the line keeps the hike's own colour.
+    static let initial = Self.elevation
 }
 
 @Observable
@@ -135,7 +144,7 @@ final class RouteShading {
         if defaults.object(forKey: SettingsKey.legacyRouteDifficultyColors) as? Bool == false {
             return .off
         }
-        return SettingsDefault.routeColoring
+        return .initial
     }
 
     /// Measures `hike`'s route, or clears the map with `nil`.

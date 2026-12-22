@@ -18,7 +18,7 @@ import UIKit
 /// Split from the suite above because the trigger is the subject rather than
 /// the sweep: `endAll()` had exactly one caller — `update(_:)`'s disabled
 /// branch — and nothing in the app observed
-/// `SettingsKey.liveActivitiesEnabled` at all. Reading the switch on the next
+/// `SettingsSwitch.liveActivities` at all. Reading the switch on the next
 /// call is enough while a walk is running, because a walk produces fixes. An
 /// orphaned panel produces nothing, so `update(_:)` was never called and the
 /// switch was unreachable: a hiker relaunching to a stale panel and going
@@ -42,7 +42,7 @@ struct LiveActivityPreferenceTests {
             .recording(sessionID: LiveActivityHarness.sessionID)
         )
 
-        harness.defaults.set(false, forKey: SettingsKey.liveActivitiesEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.liveActivities.key)
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.recording])
@@ -65,7 +65,7 @@ struct LiveActivityPreferenceTests {
             .following(hikeID: LiveActivityHarness.hikeID)
         )
 
-        harness.defaults.set(false, forKey: SettingsKey.liveActivitiesEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.liveActivities.key)
         await harness.controller.settle()
 
         #expect(harness.presenter.endUnownedKinds == [.following])
@@ -83,7 +83,7 @@ struct LiveActivityPreferenceTests {
     func switchOffWithNothingRunningCallsNothing() async {
         let harness = LiveActivityHarness.harness()
 
-        harness.defaults.set(false, forKey: SettingsKey.liveActivitiesEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.liveActivities.key)
         await harness.controller.settle()
 
         #expect(harness.presenter.calls.isEmpty)
@@ -103,7 +103,7 @@ struct LiveActivityPreferenceTests {
         await harness.controller.settle()
         #expect(harness.controller.activeSubject != nil)
 
-        harness.defaults.set(false, forKey: SettingsKey.liveActivitiesEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.liveActivities.key)
         await harness.controller.settle()
 
         #expect(harness.presenter.endCount == 1)

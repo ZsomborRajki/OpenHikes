@@ -163,7 +163,7 @@ extension MovementReminderControllerTests {
         let harness = MovementReminderHarness.harness()
         let told = listening(to: harness)
         leaveTheTrail(harness)
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.controller.reconcileWithPreferences()
         await harness.controller.settle()
 

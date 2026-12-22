@@ -423,7 +423,7 @@ struct TileProviderTests {
     @Test("persisted setting keys are stable")
     func settingsKeys() {
         #expect(SettingsKey.tileProviderID == "settings.tileProviderID")
-        #expect(SettingsKey.backgroundTrackingEnabled == "settings.backgroundTrackingEnabled")
+        #expect(SettingsSwitch.backgroundTracking.key == "settings.backgroundTrackingEnabled")
         #expect(SettingsKey.lastSelectedHikeID == "selection.lastHikeID")
     }
 

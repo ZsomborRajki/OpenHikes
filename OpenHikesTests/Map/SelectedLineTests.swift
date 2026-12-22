@@ -211,7 +211,7 @@ final class SelectedLineTests {
     /// end must not take down the region the newer selection registered.
     @Test("a read that lands after the next selection leaves that one's region alone")
     func aLateReadKeepsTheNewerRegion() async throws {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         let monitor = StubLocationMonitor()
         monitor.authorization = .always

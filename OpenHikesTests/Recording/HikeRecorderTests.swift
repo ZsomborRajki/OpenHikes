@@ -336,7 +336,7 @@ final class HikeRecorderTests {
         // the clock is moved, which is a stop to Auto-Pause, and each of
         // those tests is about what a recording does when nothing pauses it.
         // `HikeRecorderTests+AutoPause.swift` is the half with it on.
-        defaults.set(autoPause, forKey: SettingsKey.autoPauseEnabled)
+        defaults.set(autoPause, forKey: SettingsSwitch.autoPause.key)
         configureDefaults(defaults)
         let instance = HikeRecorder(
             container: container,

@@ -77,7 +77,7 @@ struct MapModesView: View {
     let onOpenOfflineMaps: () -> Void
 
     @AppStorage(SettingsKey.tileProviderID) private var tileProviderID = TileProvider.default.id
-    @AppStorage(SettingsKey.showsHikingRoutes) private var showsHikingRoutes = SettingsDefault.showsHikingRoutes
+    @AppStorage(.hikingRoutes) private var showsHikingRoutes: Bool
     @State private var showPaywall = false
     /// How tall the contents stand, which is how tall the sheet is: nothing
     /// under the credits, and as much of the map as that leaves above them.

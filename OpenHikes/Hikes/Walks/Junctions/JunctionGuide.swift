@@ -133,8 +133,7 @@ final class JunctionGuide {
         self.defaults = defaults
         self.feed = feed
         self.voice = voice
-        isOn = defaults.object(forKey: SettingsKey.junctionWarningsEnabled) as? Bool
-            ?? SettingsDefault.junctionWarningsEnabled
+        isOn = defaults.isOn(.junctionWarnings)
         watchWalk()
     }
 
@@ -173,7 +172,7 @@ final class JunctionGuide {
     /// that the volume is up before the first fork.
     func toggle() {
         isOn.toggle()
-        defaults.set(isOn, forKey: SettingsKey.junctionWarningsEnabled)
+        defaults.set(isOn, forKey: SettingsSwitch.junctionWarnings.key)
         if isOn { voice.speak(String(localized: "Junction warnings on")) }
         sync()
     }

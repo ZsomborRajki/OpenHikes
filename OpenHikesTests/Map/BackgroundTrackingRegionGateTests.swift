@@ -134,7 +134,7 @@ final class BackgroundTrackingRegionGateTests {
     /// nothing will remove.
     @Test("selecting a trail without Always registers no condition")
     func selectionWithoutAlwaysRegistersNothing() async throws {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         monitor.authorization = .whenInUse
         let regionMonitor = FakeTrailRegionMonitor()
@@ -151,7 +151,7 @@ final class BackgroundTrackingRegionGateTests {
     /// The feature working, which none of the above may break.
     @Test("selecting a trail with the feature on registers its region")
     func selectionWithTheFeatureOnRegisters() async throws {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         defaults.set(true, forKey: SettingsKey.trailRegionCleared)
         let regionMonitor = FakeTrailRegionMonitor()
         let tracker = tracker(regionMonitor: regionMonitor)
@@ -174,13 +174,13 @@ final class BackgroundTrackingRegionGateTests {
     /// turned off.
     @Test("turning the feature off removes the registered condition")
     func turningTheFeatureOffRemovesTheCondition() async {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         let regionMonitor = await inheritedCondition()
         let tracker = tracker(regionMonitor: regionMonitor)
         await tracker.waitForTrailRegionWatch()
         #expect(await regionMonitor.registeredRegion != nil, "precondition")
 
-        defaults.set(false, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(false, forKey: SettingsSwitch.backgroundTracking.key)
         tracker.setEnabled(false)
         await tracker.waitForTrailRegionWatch()
 
@@ -215,7 +215,7 @@ final class BackgroundTrackingRegionGateTests {
     @Test("a launch told its authorization twice watches the region once")
     func aSecondSyncDoesNotWatchAgain() async throws {
         try seedSelection()
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         let regionMonitor = FakeTrailRegionMonitor()
 
         let tracker = tracker(regionMonitor: regionMonitor)
@@ -230,7 +230,7 @@ final class BackgroundTrackingRegionGateTests {
     @Test("a launch with the feature on watches the region")
     func launchWithTheFeatureOnWatches() async throws {
         try seedSelection()
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         let regionMonitor = FakeTrailRegionMonitor()
 
         await tracker(regionMonitor: regionMonitor).waitForTrailRegionWatch()

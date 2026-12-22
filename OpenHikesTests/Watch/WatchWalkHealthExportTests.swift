@@ -197,7 +197,7 @@ struct WatchWalkHealthExportTests {
     struct Harness {
         enum Switch {
             /// A hiker who has never touched it — off, by
-            /// ``SettingsDefault/savesHikesToHealth``.
+            /// ``SettingsSwitch/saveHikesToHealth``.
             case neverSet
             case off
             case on
@@ -224,8 +224,8 @@ struct WatchWalkHealthExportTests {
             let defaults = UserDefaults(suiteName: "watch-health-export-\(UUID().uuidString)") ?? .standard
             switch savesToHealth {
             case .neverSet: break
-            case .off: defaults.set(false, forKey: SettingsKey.savesHikesToHealth)
-            case .on: defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+            case .off: defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
+            case .on: defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
             }
             return defaults
         }

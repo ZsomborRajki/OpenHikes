@@ -227,8 +227,7 @@ final class HikeLiveActivityController {
     /// The app's own switch, read on every call rather than captured, so
     /// turning it off in Settings takes effect on the next fix.
     var preferenceEnabled: Bool {
-        defaults.object(forKey: SettingsKey.liveActivitiesEnabled) as? Bool
-            ?? SettingsDefault.liveActivitiesEnabled
+        defaults.isOn(.liveActivities)
     }
 
     /// The walk this controller currently has on screen, if any. A test seam

@@ -136,7 +136,7 @@ struct MovementWarningAuthorizationTests {
         makeEligible(warning, in: harness)
         guard await harness.notifier.awaitPrompt() else { return }
 
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.controller.reconcileWithPreferences()
         harness.notifier.answerPrompt(allowing: true)
         await harness.controller.settle()

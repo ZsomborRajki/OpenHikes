@@ -321,9 +321,9 @@ extension ResumeReminderAuthorizationTests {
         harness.notifier.isAuthorized = false
         await move(subject, meters: leg, after: apart, in: harness)
 
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.controller.reconcileWithPreferences()
-        harness.defaults.set(true, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(true, forKey: SettingsSwitch.movementReminders.key)
         await returnFromSettings(in: harness, allowed: true)
 
         #expect(harness.notifier.posted.isEmpty)

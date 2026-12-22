@@ -70,7 +70,7 @@ struct RouteEditWorkoutRetryTests {
             container = try Fixture.modelContainer()
             hike = Fixture.hike(in: container.mainContext, route: RouteEditWorkoutRetryTests.route)
             defaults = try #require(UserDefaults(suiteName: "RouteEditWorkoutRetryTests-\(UUID().uuidString)"))
-            defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+            defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
             try HikeLocalState.forHike(hike.id, in: container.mainContext).wroteToHealth = true
             try container.mainContext.save()
         }
@@ -233,12 +233,12 @@ struct RouteEditWorkoutRetryTests {
         let harness = try Harness()
         try await harness.failedTrim()
 
-        harness.defaults.set(false, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
         await harness.retry()
         #expect(harness.writer.written.count == 1)
         #expect(harness.owed.distanceMeters == 660)
 
-        harness.defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
         await harness.retry()
         #expect(harness.writer.written.map(\.route) == [Self.trimmed, Self.trimmed])
         #expect(harness.owed.distanceMeters == nil)
@@ -252,7 +252,7 @@ struct RouteEditWorkoutRetryTests {
     func anEditWithTheSwitchOffTakesTheOwedLinesPlace() async throws {
         let harness = try Harness()
         try await harness.failedTrim()
-        harness.defaults.set(false, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
         let session = RouteTrimSession()
         await session.load(Self.route)
         session.move(.end, to: session.totalMeters * 0.8)
@@ -261,7 +261,7 @@ struct RouteEditWorkoutRetryTests {
         #expect(session.workoutReplacement == nil, "precondition: with the switch off, Health is asked nothing")
         #expect(harness.owed.route == harness.hike.route)
 
-        harness.defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+        harness.defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
         await harness.retry()
 
         #expect(harness.writer.written.map(\.route) == [Self.trimmed, harness.hike.route])

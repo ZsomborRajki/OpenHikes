@@ -88,7 +88,7 @@ struct HikePlaceAdder: View {
     let onCancel: () -> Void
 
     @Environment(\.modelContext) private var modelContext
-    @AppStorage(SettingsKey.savePhotosToLibrary) private var savePhotosToLibrary = SettingsDefault.savePhotosToLibrary
+    @AppStorage(.savePhotosToLibrary) private var savePhotosToLibrary: Bool
 
     /// The strip's identity in the form's scroll view, which a photograph
     /// arriving scrolls to — see ``HikePlaceStagedPhotoArrival``.

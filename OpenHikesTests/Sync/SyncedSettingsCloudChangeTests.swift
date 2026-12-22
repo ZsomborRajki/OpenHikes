@@ -39,11 +39,11 @@ struct SyncedSettingsCloudChangeTests {
     func unknownReason() {
         let change = SyncedSettingsCloudChange(Self.notification([
             NSUbiquitousKeyValueStoreChangeReasonKey: 99,
-            NSUbiquitousKeyValueStoreChangedKeysKey: [SettingsKey.showsHikingRoutes],
+            NSUbiquitousKeyValueStoreChangedKeysKey: [SettingsSwitch.hikingRoutes.key],
         ]))
 
         #expect(change.reason == .server)
-        #expect(change.keys == [SettingsKey.showsHikingRoutes])
+        #expect(change.keys == [SettingsSwitch.hikingRoutes.key])
     }
 
     /// A notification that does not say what moved is reconciled over every

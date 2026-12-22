@@ -25,11 +25,11 @@ struct StoredSettingsTests {
         let settings = StoredSettings(defaults: try defaults())
 
         #expect(settings.tileProviderID == TileProvider.default.id)
-        #expect(settings.showsHikingRoutes == SettingsDefault.showsHikingRoutes)
+        #expect(settings.showsHikingRoutes == SettingsSwitch.hikingRoutes.initial)
         #expect(settings.hikeListSort == HikeListSort.newest.rawValue)
-        #expect(settings.savesPhotosToLibrary == SettingsDefault.savePhotosToLibrary)
-        #expect(settings.autoSavesTiles == SettingsDefault.autoSaveTilesEnabled)
-        #expect(settings.addsCommonsPhotos == SettingsDefault.commonsPhotosEnabled)
+        #expect(settings.savesPhotosToLibrary == SettingsSwitch.savePhotosToLibrary.initial)
+        #expect(settings.autoSavesTiles == SettingsSwitch.autoSaveTiles.initial)
+        #expect(settings.addsCommonsPhotos == SettingsSwitch.commonsPhotos.initial)
     }
 
     @Test("a write made elsewhere is read back before the write returns")
@@ -40,18 +40,18 @@ struct StoredSettingsTests {
         // What the settings screen's `@AppStorage` bindings and iCloud's
         // mirror do: write the suite, not this.
         defaults.set("stamen-terrain", forKey: SettingsKey.tileProviderID)
-        defaults.set(!SettingsDefault.showsHikingRoutes, forKey: SettingsKey.showsHikingRoutes)
+        defaults.set(!SettingsSwitch.hikingRoutes.initial, forKey: SettingsSwitch.hikingRoutes.key)
         defaults.set(HikeListSort.longest.rawValue, forKey: SettingsKey.hikeListSort)
-        defaults.set(!SettingsDefault.savePhotosToLibrary, forKey: SettingsKey.savePhotosToLibrary)
-        defaults.set(!SettingsDefault.autoSaveTilesEnabled, forKey: SettingsKey.autoSaveTilesEnabled)
-        defaults.set(!SettingsDefault.commonsPhotosEnabled, forKey: SettingsKey.commonsPhotosEnabled)
+        defaults.set(!SettingsSwitch.savePhotosToLibrary.initial, forKey: SettingsSwitch.savePhotosToLibrary.key)
+        defaults.set(!SettingsSwitch.autoSaveTiles.initial, forKey: SettingsSwitch.autoSaveTiles.key)
+        defaults.set(!SettingsSwitch.commonsPhotos.initial, forKey: SettingsSwitch.commonsPhotos.key)
 
         #expect(settings.tileProviderID == "stamen-terrain")
-        #expect(settings.showsHikingRoutes == !SettingsDefault.showsHikingRoutes)
+        #expect(settings.showsHikingRoutes == !SettingsSwitch.hikingRoutes.initial)
         #expect(settings.hikeListSort == HikeListSort.longest.rawValue)
-        #expect(settings.savesPhotosToLibrary == !SettingsDefault.savePhotosToLibrary)
-        #expect(settings.autoSavesTiles == !SettingsDefault.autoSaveTilesEnabled)
-        #expect(settings.addsCommonsPhotos == !SettingsDefault.commonsPhotosEnabled)
+        #expect(settings.savesPhotosToLibrary == !SettingsSwitch.savePhotosToLibrary.initial)
+        #expect(settings.autoSavesTiles == !SettingsSwitch.autoSaveTiles.initial)
+        #expect(settings.addsCommonsPhotos == !SettingsSwitch.commonsPhotos.initial)
     }
 
     @Test("a write beside a setting wakes nobody reading it")

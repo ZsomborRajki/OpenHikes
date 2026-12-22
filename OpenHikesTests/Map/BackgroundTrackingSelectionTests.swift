@@ -45,7 +45,7 @@ final class BackgroundTrackingSelectionTests {
     /// The state a user who has turned the feature on and answered the prompt
     /// is in: everything armed except for the selection each test supplies.
     private func makeTracker(selecting hike: Hike? = nil) -> BackgroundTrailTracker {
-        defaults.set(true, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         monitor.authorization = .always
         if let hike { defaults.set(hike.id.uuidString, forKey: SettingsKey.lastSelectedHikeID) }
         let newTracker = BackgroundTrailTracker(container: container, monitor: monitor, defaults: defaults)
@@ -92,7 +92,7 @@ final class BackgroundTrackingSelectionTests {
     @Test("selecting a trail with tracking off arms nothing")
     func selectingWithTrackingOffArmsNothing() {
         let tracker = makeTracker()
-        defaults.set(false, forKey: SettingsKey.backgroundTrackingEnabled)
+        defaults.set(false, forKey: SettingsSwitch.backgroundTracking.key)
 
         tracker.hikeSelectionChanged(to: hike())
 

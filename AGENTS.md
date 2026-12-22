@@ -804,9 +804,9 @@ is promoted, and stamps the version at build time: the tags, not
   failure that can pass stays owed (`HikeWorkoutExport.Outcome`), so a new
   `HikeWorkoutFailure` case is sorted there.
 - **Persisted identifiers are stable:**
-  - provider IDs, `SettingsKey` strings, the container and App Group IDs, the
-    widget kinds (`TrailWidgetKind`), the tile-key shape and the deep-link
-    format
+  - provider IDs, `SettingsKey` strings, each `SettingsSwitch`'s key, the
+    container and App Group IDs, the widget kinds (`TrailWidgetKind`), the
+    tile-key shape and the deep-link format
   - `MovementReminderKind` raw values (they double as notification categories)
   - the Live Activity attributes type name
   - the `HikeLink` record type, its `document` field, the shape of a link's
@@ -977,7 +977,7 @@ is promoted, and stamps the version at build time: the tags, not
   openstreetmap.org card by auto-save alone. The hiking routes are a
   `TileLayer`, and stay out of `TileProvider.all`.
 - **Auto-save is one switch, off until the hiker turns it on**, by the
-  owner's decision (`SettingsKey.autoSaveTilesEnabled`, `AutoSaveController`).
+  owner's decision (`SettingsSwitch.autoSaveTiles`, `AutoSaveController`).
   It is for the maps with no download of their own: a tile a downloaded
   country draws is never kept.
 - **A tile is identified by provider plus z/x/y**, never by scale
@@ -1142,8 +1142,8 @@ for one download, any of their states or provinces, from *Offline Maps*.
     (`OfflineCountries.bringGainedFiles()`), never as an update. A file a
     switch decides is only ever offered.
 - **A switch changes no area already down**, by the owner's decision.
-  *Extra Detail* (`SettingsKey.offlineCountriesDetail`) and *Elevation Data*
-  (`SettingsKey.offlineCountriesElevation`), both on by default, say what a
+  *Extra Detail* (`SettingsSwitch.offlineCountriesDetail`) and *Elevation Data*
+  (`SettingsSwitch.offlineCountriesElevation`), both on by default, say what a
   download takes as it starts. Flipping one brings, deletes and stops
   nothing: the area's row offers the difference either way, at its size, and
   only a tap on the offer downloads or deletes, with no alert between
@@ -1428,7 +1428,7 @@ type it names has the reason. Do not weaken one without a measurement.
   (`Hikes/Walks/Junctions/JunctionLocationFeed.swift`): a feed of its own,
   only with the switch on and a walk following a line that has junctions.
 - **The screen stays awake only on a claim, and only if asked**
-  (`General/ScreenWake.swift`). `SettingsKey.keepScreenAwake` is off by default.
+  (`General/ScreenWake.swift`). `SettingsSwitch.keepScreenAwake` is off by default.
   `ScreenWakeCoordinator` counts claims and is the only writer of
   `isIdleTimerDisabled`.
 - **A backgrounded recording draws nothing and ticks nothing.**
@@ -1680,7 +1680,7 @@ stands between, and nothing lists links: the id is the gate.
     line the first time it is opened**, kept as *Add to My Hikes* keeps a
     curated route's, by the owner's decision (`HikeCommonsPhotos`), while
     *Add Photos from Wikimedia Commons* is on: on until the hiker turns it
-    off, and synced (`SettingsKey.commonsPhotosEnabled`). Once
+    off, and synced (`SettingsSwitch.commonsPhotos`). Once
     across every device, because `Hike.commonsPhotosAsked` is mirrored, and
     written only once Commons has answered: finding nothing where it could
     not ask is `CommonsRouteFailure.unanswered`, never an answer of none.

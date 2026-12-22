@@ -177,7 +177,7 @@ struct HikeLiveActivityControllerTests {
         await controller.settle()
         #expect(presenter.activeSubject != nil)
 
-        defaults.set(false, forKey: SettingsKey.liveActivitiesEnabled)
+        defaults.set(false, forKey: SettingsSwitch.liveActivities.key)
         controller.update(LiveActivityHarness.recordingRequest(distanceMeters: 2000))
         await controller.settle()
         #expect(presenter.endCount == 1)

@@ -14,7 +14,7 @@
 //  The third switch goes the other way: photographs somebody else took,
 //  from Wikimedia Commons, added to a hike that has none. It is on until the
 //  hiker turns it off, by the owner's decision — see
-//  ``SettingsKey/commonsPhotosEnabled``.
+//  ``SettingsSwitch/commonsPhotos``.
 //
 //  On a Mac the page is *Photos* and holds the photo switches alone: a Mac
 //  has no Health (*The Mac* in AGENTS.md), and its camera opens the same
@@ -24,9 +24,9 @@
 import SwiftUI
 
 struct HealthAndPhotosSettings: View {
-    @AppStorage(SettingsKey.savesHikesToHealth) private var savesHikesToHealth = SettingsDefault.savesHikesToHealth
-    @AppStorage(SettingsKey.savePhotosToLibrary) private var savePhotosToLibrary = SettingsDefault.savePhotosToLibrary
-    @AppStorage(SettingsKey.commonsPhotosEnabled) private var addsCommonsPhotos = SettingsDefault.commonsPhotosEnabled
+    @AppStorage(.saveHikesToHealth) private var savesHikesToHealth: Bool
+    @AppStorage(.savePhotosToLibrary) private var savePhotosToLibrary: Bool
+    @AppStorage(.commonsPhotos) private var addsCommonsPhotos: Bool
 
     private static var showsHealth: Bool { !ProcessInfo.processInfo.isiOSAppOnMac }
 
@@ -52,7 +52,7 @@ struct HealthAndPhotosSettings: View {
 
     /// The one switch that writes into a store belonging to another app.
     ///
-    /// Off by default — see ``SettingsDefault/savesHikesToHealth``. Health is
+    /// Off by default — see ``SettingsSwitch/saveHikesToHealth``. Health is
     /// the hiker's most sensitive store and the app has no business writing to
     /// it because they recorded a walk.
     ///
@@ -76,7 +76,7 @@ struct HealthAndPhotosSettings: View {
 
     /// The switch behind the photo-library mirror: the add-only access a
     /// camera photo's copy needs, not the read/write access *Find Photos*
-    /// asks for on its own (see ``SettingsKey/savePhotosToLibrary``).
+    /// asks for on its own (see ``SettingsSwitch/savePhotosToLibrary``).
     ///
     /// Off by default, and flipping it on asks for nothing: the prompt comes
     /// with the first photo actually saved, where the request is about
@@ -98,7 +98,7 @@ struct HealthAndPhotosSettings: View {
     /// The switch behind ``HikeCommonsPhotos``: Wikimedia Commons' photographs
     /// along a hike that has none, the first time it is opened.
     ///
-    /// On by default — see ``SettingsDefault/commonsPhotosEnabled``. The
+    /// On by default — see ``SettingsSwitch/commonsPhotos``. The
     /// footer says what it adds and when. That the line goes to Wikimedia to
     /// find them, and what Commons keeps, is the privacy policy's to say.
     private var commonsSection: some View {

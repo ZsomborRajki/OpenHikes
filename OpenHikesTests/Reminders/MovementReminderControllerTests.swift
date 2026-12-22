@@ -197,7 +197,7 @@ struct MovementReminderControllerTests {
         harness.controller.watchingDidEnd = { stopped += 1 }
         harness.controller.recordingDidPause(at: MovementReminderHarness.anchor, on: start)
 
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.controller.recordingObserved(
             MovementReminderHarness.fix(
                 northOfAnchorBy: 2000,
@@ -221,7 +221,7 @@ struct MovementReminderControllerTests {
         var unasked = 0
         harness.controller.offTrailQuestionDidChange = { isAsked in if !isAsked { unasked += 1 } }
 
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         for distance in [120.0, 140, 160] {
             harness.defaults.set(distance, forKey: "unrelated-\(distance)")
             harness.controller.reconcileWithPreferences()
@@ -241,8 +241,8 @@ struct MovementReminderControllerTests {
         await harness.controller.settle()
         #expect(harness.notifier.withdrawn.isEmpty)
 
-        harness.defaults.set(true, forKey: SettingsKey.movementRemindersEnabled)
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(true, forKey: SettingsSwitch.movementReminders.key)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         await harness.controller.settle()
 
         #expect(harness.notifier.withdrawn == MovementReminderKind.allCases)

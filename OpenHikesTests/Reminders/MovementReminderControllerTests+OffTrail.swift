@@ -175,7 +175,7 @@ extension MovementReminderControllerTests {
     @Test("the hiker's switch governs it with the rest")
     func respectsTheSwitch() async {
         let harness = MovementReminderHarness.harness()
-        harness.defaults.set(false, forKey: SettingsKey.movementRemindersEnabled)
+        harness.defaults.set(false, forKey: SettingsSwitch.movementReminders.key)
         harness.controller.reconcileWithPreferences()
 
         observe(harness, offRouteMeters: Self.wellOff, after: 0)

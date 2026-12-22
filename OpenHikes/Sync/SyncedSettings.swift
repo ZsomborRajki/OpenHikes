@@ -15,7 +15,7 @@
 //  The list is short and it is an allowlist, because the interesting decision
 //  here is what *doesn't* travel:
 //
-//  - ``SettingsKey/backgroundTrackingEnabled`` stays put. It is a claim about
+//  - ``SettingsSwitch/backgroundTracking`` stays put. It is a claim about
 //    a permission this device has been granted; syncing it on would leave a
 //    second phone with the switch showing on and no Always-location authority
 //    behind it, which is a lie the settings screen would then have to explain.
@@ -65,16 +65,17 @@ nonisolated struct SyncedSetting: Equatable, Sendable {
         self.keepsOptOut = keepsOptOut
     }
 
-    /// The allowlist. Spelled with ``SettingsKey``'s own constants rather than
-    /// with copies of their strings: these are the same storage contract, and
-    /// a second copy of a key is a second thing to get wrong.
+    /// The allowlist. Spelled with ``SettingsKey``'s and ``SettingsSwitch``'s
+    /// own constants rather than with copies of their strings: these are the
+    /// same storage contract, and a second copy of a key is a second thing to
+    /// get wrong.
     static let all: [Self] = [
         Self(key: SettingsKey.tileProviderID, kind: .text),
-        Self(key: SettingsKey.showsHikingRoutes, kind: .boolean),
-        Self(key: SettingsKey.savePhotosToLibrary, kind: .boolean),
+        Self(key: SettingsSwitch.hikingRoutes.key, kind: .boolean),
+        Self(key: SettingsSwitch.savePhotosToLibrary.key, kind: .boolean),
         // Its `true` sends a hike's line to Wikimedia — see
         // ``HikeCommonsPhotos``.
-        Self(key: SettingsKey.commonsPhotosEnabled, kind: .boolean, keepsOptOut: true),
+        Self(key: SettingsSwitch.commonsPhotos.key, kind: .boolean, keepsOptOut: true),
     ]
 }
 

@@ -106,7 +106,7 @@ struct RouteShadingTests {
 
         let on = try scratchDefaults()
         on.set(true, forKey: SettingsKey.legacyRouteDifficultyColors)
-        #expect(RouteShading(provider: nil, defaults: on).coloring == SettingsDefault.routeColoring)
+        #expect(RouteShading(provider: nil, defaults: on).coloring == RouteColoring.initial)
 
         off.set(RouteColoring.difficulty.rawValue, forKey: SettingsKey.routeColoring)
         #expect(RouteShading(provider: nil, defaults: off).coloring == .difficulty)

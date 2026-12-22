@@ -165,7 +165,7 @@ extension MovementReminderControllerTests {
         let notifier = StubMovementReminderNotifier()
         let center = NotificationCenter()
         let suite = UserDefaults(suiteName: "movement-reminders-\(UUID().uuidString)") ?? .standard
-        suite.set(true, forKey: SettingsKey.movementRemindersEnabled)
+        suite.set(true, forKey: SettingsSwitch.movementReminders.key)
         weak var released: MovementReminderController?
 
         do {

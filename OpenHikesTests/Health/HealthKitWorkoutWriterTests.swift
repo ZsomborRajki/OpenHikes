@@ -287,7 +287,7 @@ struct HealthKitWorkoutWriterTests {
         /// switch on, as a replacement needs it.
         func health() throws -> RouteEditWorkout.Health {
             let defaults = try #require(UserDefaults(suiteName: "HealthKitWorkoutWriterTests-\(UUID().uuidString)"))
-            defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+            defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
             return RouteEditWorkout.Health(
                 writer: writer,
                 queue: HikeWorkoutQueue(),

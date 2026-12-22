@@ -236,12 +236,10 @@ final class WatchSessionCoordinator: NSObject {
     /// swept, so a library leaving after a send lists it: the order
     /// ``WatchSentTrailShelf/keeps(_:sentAt:under:)`` relies on.
     static func digest(of catalog: SharedHikeCatalog, defaults: UserDefaults) -> WatchLibraryDigest {
-        let autoPause = defaults.object(forKey: SettingsKey.autoPauseEnabled) as? Bool
-        let junctionWarnings = defaults.object(forKey: SettingsKey.junctionWarningsEnabled) as? Bool
-        return WatchLibraryDigest(
+        WatchLibraryDigest(
             hikes: Array(catalog.hikes.prefix(WatchLibraryDigest.hikeBudget)),
-            autoPauseEnabled: autoPause ?? SettingsDefault.autoPauseEnabled,
-            junctionWarningsEnabled: junctionWarnings ?? SettingsDefault.junctionWarningsEnabled,
+            autoPauseEnabled: defaults.isOn(.autoPause),
+            junctionWarningsEnabled: defaults.isOn(.junctionWarnings),
             sentHikes: WatchSentHikes.stored(in: defaults).rows(in: catalog)
         )
     }
@@ -660,8 +658,7 @@ extension WatchSessionCoordinator {
 
     /// Whether the junction warnings switch is on, as the watch is sent it.
     private var isJunctionWarningsOn: Bool {
-        defaults.object(forKey: SettingsKey.junctionWarningsEnabled) as? Bool
-            ?? SettingsDefault.junctionWarningsEnabled
+        defaults.isOn(.junctionWarnings)
     }
 
     private func send(sent package: WatchTrailPackage) {

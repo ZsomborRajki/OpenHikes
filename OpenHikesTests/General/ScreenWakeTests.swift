@@ -132,10 +132,10 @@ struct ScreenWakeTests {
     /// behaviour the app has always had.
     @Test("The switch is off until it is asked for")
     func defaultIsOff() {
-        #expect(!SettingsDefault.keepScreenAwake)
+        #expect(!SettingsSwitch.keepScreenAwake.initial)
         #expect(
             !ScreenWakePolicy.holdsDisplay(
-                enabled: SettingsDefault.keepScreenAwake,
+                enabled: SettingsSwitch.keepScreenAwake.initial,
                 subjectIsLive: true,
                 isForeground: true
             )

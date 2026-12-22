@@ -37,7 +37,7 @@ extension HikeRecorderTests {
         let defaults = UserDefaults(
             suiteName: "recorder-live-activity-\(UUID().uuidString)"
         ) ?? .standard
-        defaults.set(true, forKey: SettingsKey.liveActivitiesEnabled)
+        defaults.set(true, forKey: SettingsSwitch.liveActivities.key)
         return (
             HikeLiveActivityController(
                 presenter: presenter,

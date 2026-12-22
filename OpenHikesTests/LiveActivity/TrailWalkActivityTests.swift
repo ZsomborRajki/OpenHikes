@@ -36,7 +36,7 @@ final class TrailWalkActivityTests {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
         defaults = try makeScratchDefaults()
-        defaults.set(true, forKey: SettingsKey.liveActivitiesEnabled)
+        defaults.set(true, forKey: SettingsSwitch.liveActivities.key)
         presenter = StubHikeActivityPresenter()
         controller = HikeLiveActivityController(
             presenter: presenter,

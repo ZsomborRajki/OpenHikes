@@ -593,7 +593,7 @@ private extension OpenHikesModel {
     static func makeAutoSaveController(defaults: UserDefaults, lines: SelectedLine) -> AutoSaveController {
         AutoSaveController(
             lines: lines,
-            isSwitchedOn: { AutoSaveController.isSwitchedOn(in: defaults) },
+            isSwitchedOn: { defaults.isOn(.autoSaveTiles) },
             mapRendersTiles: { !TileProvider.selected(in: defaults).usesSystemBaseMap }
         )
     }

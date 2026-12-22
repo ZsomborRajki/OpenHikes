@@ -206,7 +206,7 @@ struct HealthWorkoutRetryTests {
             container = try Fixture.modelContainer()
             writer = HealthKitWorkoutWriter(store: store)
             defaults = try #require(UserDefaults(suiteName: "HealthWorkoutRetryTests-\(UUID().uuidString)"))
-            defaults.set(true, forKey: SettingsKey.savesHikesToHealth)
+            defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
         }
 
         var export: WatchWalkHealthExport {
