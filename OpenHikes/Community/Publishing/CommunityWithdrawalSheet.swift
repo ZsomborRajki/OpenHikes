@@ -2,7 +2,9 @@
 //  CommunityWithdrawalSheet.swift
 //  OpenHikes
 //
-//  The screen a hiker asks for their own shared hike to be taken down from.
+//  The screen a hiker asks for their own shared hike, or the photographs they
+//  added to a trail, to be taken down from. What it says about either is
+//  ``CommunityWithdrawal``'s.
 //
 //  ``CommunityReportSheet``'s mirror, and deliberately the same screen in the
 //  other direction: a form that names what is being asked about, a place to
@@ -54,7 +56,7 @@ struct CommunityWithdrawalSheet: View {
             Form {
                 switch phase {
                 case .editing:
-                    hikeSection
+                    subjectSection
                     noteSection
                     whatHappensSection
                 case .handedOff:
@@ -63,7 +65,7 @@ struct CommunityWithdrawalSheet: View {
                     outcomeSections(.noMailApp)
                 }
             }
-            .navigationTitle("Ask for Removal")
+            .navigationTitle(withdrawal.formTitle)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -81,26 +83,18 @@ struct CommunityWithdrawalSheet: View {
 // MARK: - Filling it in
 
 private extension CommunityWithdrawalSheet {
-    /// Which hike, said before anything is sent — the same first section the
-    /// report sheet opens with, and for the same reason: a hiker who reached
-    /// this from the wrong row should find that out here.
-    var hikeSection: some View {
+    /// Which hike or which hike's photographs, said before anything is sent — the
+    /// same first section the report sheet opens with, and for the same
+    /// reason: a hiker who reached this from the wrong row should find that
+    /// out here.
+    var subjectSection: some View {
         Section {
-            LabeledContent("Hike", value: withdrawal.title)
-            LabeledContent(
-                "Status",
-                value: withdrawal.isPublished
-                    ? String(localized: "Published")
-                    : String(localized: "Waiting for review")
-            )
+            LabeledContent(withdrawal.titleLabel, value: withdrawal.title)
+            LabeledContent("Status", value: withdrawal.statusValue)
         } header: {
             Text("What you’re asking about")
         } footer: {
-            Text(
-                withdrawal.isPublished
-                    ? String(localized: "Other hikers can find this hike now.")
-                    : String(localized: "This was sent and has not been published yet.")
-            )
+            Text(withdrawal.statusFooter)
         }
     }
 
@@ -112,14 +106,11 @@ private extension CommunityWithdrawalSheet {
         } header: {
             Text("Anything else")
         } footer: {
-            // No reason is required and the footer says so outright: this is
-            // the hiker's own route and their own photographs.
-            Text("You don’t have to give a reason. It’s your hike.")
+            Text(withdrawal.noteFooter)
         }
     }
 
-    /// What happens next, in the words the published pages use — and what does
-    /// *not* happen, which is the half a hiker cannot see.
+    /// What happens next, in the words the published pages use.
     var whatHappensSection: some View {
         Section {
             CommunityFootnoteLabel(
@@ -128,7 +119,7 @@ private extension CommunityWithdrawalSheet {
                 tint: AnyShapeStyle(.tint)
             )
         } footer: {
-            Text("Your request opens in your mail app. Deleting this hike doesn’t take the shared copy down.")
+            Text(withdrawal.handoffFooter)
         }
     }
 }

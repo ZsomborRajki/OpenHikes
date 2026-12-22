@@ -191,7 +191,7 @@ struct CommunityWithdrawalTests {
         #expect(body.contains("\(CommunitySchema.contributionType): contribution-9"))
         #expect(body.contains("\(CommunitySchema.photoSubmissionType): photo-submission-9"))
         // Neither of the hike's two types is named anywhere, which is the
-        // half that matters: the trail is somebody else's.
+        // half that matters: the trail stays.
         #expect(!body.contains(CommunitySchema.listingType))
         #expect(!body.contains(CommunitySchema.submissionType))
     }
@@ -201,7 +201,9 @@ struct CommunityWithdrawalTests {
     @Test("a photo withdrawal says the trail is not part of the request")
     func photoWithdrawalSpareTheTrail() {
         let published = Self.withdrawal(kind: .photographs).body
-        #expect(published.contains("not part of this request"))
+        #expect(published.contains("The trail itself is not part of this request."))
+        // A hiker can add photographs to a hike they published themselves.
+        #expect(!published.contains("somebody else"))
 
         // Before review there is nothing published to unlist, and the opening
         // line has to be a different sentence: *withdraw* rather than *take
@@ -275,5 +277,43 @@ struct CommunityWithdrawalTests {
         #expect(!own.isPublished)
         #expect(photos.submissionID == "photo-submission-7")
         #expect(!photos.isPublished)
+    }
+
+    // MARK: - What the form says
+
+    @Test("the form about a hike asks about the hike", arguments: [
+        ("listing-42", "Published", "Other hikers can find this hike now."),
+        (nil, "Waiting for review", "This was sent and has not been published yet."),
+    ])
+    func hikeFormAsksAboutTheHike(listingID: String?, status: String, footer: String) {
+        let request = Self.withdrawal(listingID: listingID)
+
+        #expect(request.formTitle == "Ask for Removal")
+        #expect(request.titleLabel == "Hike")
+        #expect(request.statusValue == status)
+        #expect(request.statusFooter == footer)
+        #expect(request.noteFooter == "You don’t have to give a reason. It’s your hike.")
+        #expect(request.handoffFooter == """
+        Your request opens in your mail app. Deleting this hike doesn’t take the shared copy down.
+        """)
+    }
+
+    /// A hiker who put photographs on somebody else's trail never published a
+    /// hike, so a form that calls one theirs is false for them.
+    @Test("the form about photographs asks about the photographs", arguments: [
+        ("contribution-9", "Published", "Other hikers can see these photos now."),
+        (nil, "Waiting for review", "These photos were sent and have not been published yet."),
+    ])
+    func photoFormAsksAboutThePhotographs(listingID: String?, status: String, footer: String) {
+        let request = Self.withdrawal(listingID: listingID, kind: .photographs)
+
+        #expect(request.formTitle == "Ask for Photo Removal")
+        #expect(request.titleLabel == "Photos from")
+        #expect(request.statusValue == status)
+        #expect(request.statusFooter == footer)
+        #expect(request.noteFooter == "You don’t have to give a reason. They’re your photos.")
+        #expect(request.handoffFooter == """
+        Your request opens in your mail app. Deleting this hike doesn’t take the shared photos down.
+        """)
     }
 }
