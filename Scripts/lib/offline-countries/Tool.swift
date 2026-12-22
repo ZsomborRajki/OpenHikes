@@ -9,14 +9,9 @@
 //               hikes, with --elevation its heights, with --routing its
 //               trail graph and with --places its places, read them back
 //               against the source, and write the manifest beside them
-//    trails     cut the day hikes of the areas a manifest lists, for the
-//               builds it lists them at (Trails.swift)
-//    elevation  cut the heights of the areas a manifest lists, for the
-//               builds it lists them at (Elevation.swift)
-//    routing    cut the trail graph of the areas a manifest lists, for the
-//               builds it lists them at (Routing.swift)
-//    places     cut the places of the areas a manifest lists, for the
-//               builds it lists them at (Places.swift)
+//    trails, elevation, routing, places
+//               cut that file of the areas a manifest lists, for the builds
+//               it lists them at (SquareSet.swift)
 //    merge      put a build's manifest into the one the server has
 //    files      list a manifest's files and their sizes, for the upload
 //    inspect    print an archive's header
@@ -35,15 +30,13 @@ struct Tool {
             switch command {
             case "areas": try areas(Options(arguments))
             case "build": try await build(Options(arguments))
-            case "trails": try await trails(Options(arguments))
-            case "elevation": try await elevation(Options(arguments))
-            case "routing": try await routing(Options(arguments))
-            case "places": try await places(Options(arguments))
             case "merge": try merge(Options(arguments))
             case "files": try files(Options(arguments))
             case "inspect": try inspect(Options(arguments))
             case "selftest": try await selfTest()
-            default: fail("unknown command \(command)")
+            default:
+                guard let set = SquareSet.all.first(where: { $0.name == command }) else { fail("unknown command \(command)") }
+                try await add(set, Options(arguments))
             }
         } catch {
             fail("\(error)")
@@ -81,6 +74,20 @@ struct Options {
     }
 
     func optional(_ name: String) -> String? { values[name] }
+
+    /// The margin `--<name>` gives, or `standard` where it is not given. One
+    /// that is no number stops the run: cut at the default instead, an area
+    /// would go up listed with a margin it does not have.
+    func kilometers(_ name: String, default standard: Double) -> Double {
+        guard let text = values[name] else { return standard }
+        guard let kilometers = Self.kilometers(text) else { Tool.fail("--\(name) is \(text), not a number of kilometres") }
+        return kilometers
+    }
+
+    static func kilometers(_ text: String) -> Double? {
+        guard let kilometers = Double(text), kilometers.isFinite, kilometers >= 0 else { return nil }
+        return kilometers
+    }
 }
 
 // MARK: - build
@@ -115,18 +122,18 @@ extension Tool {
     }
 
     static func build(_ options: Options) async throws {
+        let margin = options.kilometers("margin-km", default: 3)
         let planet = try await Extractor(source: openSource(options.required("planet")))
         let extras = try await Extractor(source: openSource(options.required("extras")))
-        let trails = try await trailsSource(options)
-        let elevation = try await elevationSource(options)
-        let routing = try await routingSource(options)
-        let places = try await placesSource(options)
+        var squares: [SquareSource] = []
+        for set in SquareSet.all {
+            if let source = try await squareSource(of: set, options) { squares.append(source) }
+        }
         guard Int(planet.header.maximumZoom) == detailZoom else {
             fail("the planet goes to zoom \(planet.header.maximumZoom), and the detail files are zoom \(detailZoom)")
         }
         let build = options.required("build")
         let output = URL(fileURLWithPath: options.required("out"), isDirectory: true)
-        let margin = Double(options.optional("margin-km") ?? "3") ?? 3
         let server = options.optional("server").flatMap(URL.init(string:))
         // Which builds of the app draw the extras, where the caller knows:
         // an area says so, and a build that does not leaves it off its list.
@@ -164,8 +171,7 @@ extension Tool {
                 Cut(
                     planet: planet, extras: extras, build: build, output: output,
                     margin: margin, server: server, metadata: metadata, extrasMetadata: extrasMetadata,
-                    extrasGeneration: extrasGeneration, trails: trails, elevation: elevation,
-                    routing: routing, places: places
+                    extrasGeneration: extrasGeneration, squares: squares
                 )
             )
             manifest.countries.removeAll { $0.id == country.id && $0.build == country.build }
@@ -185,14 +191,8 @@ extension Tool {
         let metadata: [UInt8]
         let extrasMetadata: [UInt8]
         let extrasGeneration: Int?
-        /// Where the day hikes come from, or `nil` for an area without them.
-        let trails: TrailsSource?
-        /// Where the heights come from, or `nil` for an area without them.
-        let elevation: ElevationSource?
-        /// Where the trail graph comes from, or `nil` for an area without it.
-        let routing: RoutingSource?
-        /// Where the places come from, or `nil` for an area without them.
-        let places: PlacesSource?
+        /// Where the files of squares come from: none for a set not given.
+        let squares: [SquareSource]
     }
 
     /// The four map files of an area: which archive each is cut from, between
@@ -248,29 +248,11 @@ extension Tool {
                 )
             )
         }
-        if let trails = cut.trails {
+        for source in cut.squares {
             // The basemap's server is the archive's name under the server's
-            // root, where the trails archive is too.
-            files.append(try await cutTrails(
-                id: choice.id, rings: rings, build: cut.build, from: trails, into: cut.output,
-                server: cut.server?.deletingLastPathComponent()
-            ))
-        }
-        if let elevation = cut.elevation {
-            files.append(try await cutElevation(
-                id: choice.id, rings: rings, build: cut.build, from: elevation, into: cut.output,
-                server: cut.server?.deletingLastPathComponent()
-            ))
-        }
-        if let routing = cut.routing {
-            files.append(try await cutRouting(
-                id: choice.id, rings: rings, build: cut.build, from: routing, into: cut.output,
-                server: cut.server?.deletingLastPathComponent()
-            ))
-        }
-        if let places = cut.places {
-            files.append(try await cutPlaces(
-                id: choice.id, rings: rings, build: cut.build, from: places, into: cut.output,
+            // root, where the squares' archives are too.
+            files.append(try await self.cut(
+                id: choice.id, rings: rings, build: cut.build, from: source, into: cut.output,
                 server: cut.server?.deletingLastPathComponent()
             ))
         }
@@ -346,6 +328,20 @@ extension Tool {
             if let (data, response) = try? await URLSession.shared.data(from: url),
                (response as? HTTPURLResponse)?.statusCode == 200 {
                 return Array(data)
+            }
+            try? await Task.sleep(for: .seconds(attempt))
+        }
+        return nil
+    }
+
+    /// The tile server's answer for a square: its bytes for a 200, `.some(nil)`
+    /// for a 204, and `nil` where it gave neither after a few tries.
+    static func servedSquare(_ url: URL) async -> [UInt8]?? {
+        for attempt in 1...serverAttempts {
+            if let (data, response) = try? await URLSession.shared.data(from: url),
+               let status = (response as? HTTPURLResponse)?.statusCode {
+                if status == 200 { return .some(Array(data)) }
+                if status == 204 { return .some(nil) }
             }
             try? await Task.sleep(for: .seconds(attempt))
         }

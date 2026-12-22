@@ -115,183 +115,20 @@ enum RoutingRegions {
     }
 }
 
-// MARK: - Cutting
-
-/// The routing archive an area's regions are copied from.
-struct RoutingSource {
-    let extractor: Extractor
-    /// Its name on the tile server, which its regions are read back from.
-    let name: String
-    let marginKilometers: Double
-    let metadata: [UInt8]
-}
-
-extension Tool {
-    /// How many of an area's regions are read back against the source, and
-    /// how many of those are also asked of the tile server, when one is
-    /// named. A sample, as for the heights: a large country is tens of
-    /// thousands of regions.
-    static let checkedRegions = 400
-    static let serverCheckedRegions = 12
-
-    /// Cuts the regions of `rings` out of `routing` into
-    /// `<id>-routing-<build>`, reads them back through the app's reader
-    /// against the source, and returns the file as the manifest lists it.
-    static func cutRouting(
-        id: String,
-        rings: [Ring],
-        build: String,
-        from routing: RoutingSource,
-        into output: URL,
-        server: URL?
-    ) async throws -> OfflineCountryManifest.File {
-        let source = routing.extractor
-        guard source.header.tileCompression == PMTilesCompression.uncompressed.rawValue else {
-            fail("\(routing.name)'s tiles are packed (\(source.header.tileCompression)); an empty region is written as it is")
-        }
-        let regions = RoutingRegions.regions(rings: rings, marginKilometers: routing.marginKilometers)
-        guard !regions.isEmpty else { fail("\(id) covers no region of the trail graph") }
-        var tiles: [UInt64: TrailGraphSquare] = [:]
-        for region in regions {
-            guard let tile = SquareArchive.routing.tile(named: RoutingGraphArchive.squareName(for: region)) else {
-                fail("region \(region) of \(id) is no tile of the routing archive")
-            }
-            tiles[PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y)] = region
-        }
-        let ids = tiles.keys.sorted()
-        let located = try await source.locate(ids)
-        let empty = Array(TrailGraphSquareFile(ways: []).encoded())
-        let had = Set(located.map(\.id))
-        let filling = Dictionary(uniqueKeysWithValues: ids.filter { !had.contains($0) }.map { ($0, empty) })
-        let zoom = RoutingRegions.zoom
-        let bounds = RoutingRegions.bounds(of: regions)
-        var header = PMTilesHeader()
-        header.minimumZoom = UInt8(zoom)
-        header.maximumZoom = UInt8(zoom)
-        header.bounds = [bounds.west, bounds.south, bounds.east, bounds.north].map { Int32(($0 * 1e7).rounded()) }
-        header.center = [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2]
-            .map { Int32(($0 * 1e7).rounded()) }
-        header.centerZoom = UInt8(zoom)
-        let name = "\(id)-routing-\(build).pmtiles"
-        let url = output.appending(path: name)
-        let written = try await source.write(
-            located,
-            filling: filling,
-            to: url,
-            header: header,
-            metadata: labeled(routing.metadata, country: id, build: build, source: routing.name)
-        )
-        print("  \(name): \(written.addressed) regions, \(located.count) with ways, \(written.bytes) bytes")
-        try await checkRouting(
-            url,
-            regions: tiles,
-            against: source,
-            located: located,
-            empty: empty,
-            server: server.map { $0.appending(path: routing.name) }
-        )
-        return OfflineCountryManifest.File(
-            role: .routing,
-            path: "countries/\(name)",
-            byteCount: Int64(written.bytes),
-            sha256: try OfflineCountryDigest.sha256(of: url),
-            minimumZoom: zoom,
-            maximumZoom: zoom
-        )
-    }
-
-    /// Reads the written file back through the app's own reader: a tile for
-    /// every region and no other, and for a sample of them the source's
-    /// bytes, or the empty region where the source has none, each a file the
-    /// app reads. A few are held to the tile server's answer too, a 204 for
-    /// an empty one.
-    static func checkRouting(
-        _ url: URL,
-        regions: [UInt64: TrailGraphSquare],
-        against source: Extractor,
-        located: [LocatedTile],
-        empty: [UInt8],
-        server: URL?
-    ) async throws {
-        let archive = try PMTilesArchive(contentsOf: url)
-        guard archive.header.addressedTiles == UInt64(regions.count) else {
-            fail("\(url.lastPathComponent) addresses \(archive.header.addressedTiles) regions, not \(regions.count)")
-        }
-        let byID = Dictionary(located.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let sorted = regions.sorted { $0.key < $1.key }
-        let step = max(sorted.count / checkedRegions, 1)
-        let sampled = (sorted.count + step - 1) / step
-        let serverStep = max(sampled / serverCheckedRegions, 1)
-        // The empty region once, whatever the sample takes.
-        var checkedEmpty = false
-        var checked = 0
-        var asked = 0
-        for (index, (id, region)) in sorted.enumerated() {
-            guard let tile = SquareArchive.routing.tile(named: RoutingGraphArchive.squareName(for: region)),
-                  let written = try archive.tile(z: tile.zoom, x: tile.x, y: tile.y)
-            else { fail("\(url.lastPathComponent) has no tile for region \(region)") }
-            let isFirstEmpty = byID[id] == nil && !checkedEmpty
-            guard index % step == 0 || isFirstEmpty else { continue }
-            var original = empty
-            if let where_ = byID[id] {
-                let raw = try await source.source.read(offset: source.header.tileDataOffset + where_.offset, length: where_.length)
-                original = try PMTilesGzip.unpacked(raw, compression: source.header.tileCompression)
-            } else {
-                checkedEmpty = true
-            }
-            guard Array(written) == original else { fail("\(url.lastPathComponent) differs at region \(region)") }
-            guard (try? TrailGraphSquareFile(decoding: written)) != nil else {
-                fail("\(url.lastPathComponent)'s region \(region) is no file the app reads")
-            }
-            checked += 1
-            if let server, (checked - 1) % serverStep == 0, asked < serverCheckedRegions {
-                let tileURL = server.appending(path: "\(tile.zoom)/\(tile.x)/\(tile.y).\(SquareArchive.tileExtension)")
-                switch await servedSquare(tileURL) {
-                case .some(.some(let bytes)) where bytes == original: break
-                case .some(.none) where byID[id] == nil: break
-                case .some: fail("\(tileURL) differs from \(url.lastPathComponent)")
-                case .none: fail("\(tileURL) did not answer, asked \(serverAttempts) times")
-                }
-                asked += 1
-            }
-        }
-        print("  read back \(checked) of \(regions.count) regions\(server == nil ? "" : ", \(asked) of them against the server")")
-    }
-
-    /// `routing --manifest <manifest.json> --routing <archive>
-    /// --routing-name <name> --out <dir>` with the outlines `build` takes:
-    /// the trail graph of every area `manifest` lists, or those `--only`
-    /// names, cut along the outline its map was cut along and named for the
-    /// build it lists them at, into `<dir>` with a manifest of those areas,
-    /// each with the file added in place of any it had. What brings the
-    /// regions to builds already up, which `upload` then puts beside them.
-    static func routing(_ options: Options) async throws {
-        guard let source = try await routingSource(options) else { fail("routing needs --routing") }
-        let server = options.optional("server").flatMap(URL.init(string:))
-        try await addToListed(options, role: .routing) { country, rings, output in
-            try await cutRouting(id: country.id, rings: rings, build: country.build, from: source, into: output, server: server)
-        }
-    }
-
-    /// The routing archive `--routing` names, as `--routing-name` on the
-    /// tile server, with `--routing-margin-km` round each area, or `nil`
-    /// where no archive is named.
-    static func routingSource(_ options: Options) async throws -> RoutingSource? {
-        guard let path = options.optional("routing") else { return nil }
-        let extractor = try await Extractor(source: openSource(path))
-        guard Int(extractor.header.minimumZoom) == SquareArchive.routing.zoom,
-              Int(extractor.header.maximumZoom) == SquareArchive.routing.zoom
-        else {
-            fail("\(path) is zooms \(extractor.header.minimumZoom)–\(extractor.header.maximumZoom), not the routing archive's \(SquareArchive.routing.zoom)")
-        }
-        let name = options.required("routing-name")
-        guard SquareArchive.routing.isArchiveName(name) else { fail("\(name) is no name of a routing archive") }
-        let margin = Double(options.optional("routing-margin-km") ?? "") ?? RoutingRegions.defaultMarginKilometers
-        return RoutingSource(
-            extractor: extractor,
-            name: name,
-            marginKilometers: margin,
-            metadata: try await extractor.metadata()
-        )
-    }
+extension SquareSet {
+    static let routing = SquareSet(
+        archive: .routing,
+        defaultMarginKilometers: RoutingRegions.defaultMarginKilometers,
+        contents: "with ways",
+        checkedSquares: 400,
+        cover: { rings, margin in
+            let regions = RoutingRegions.regions(rings: rings, marginKilometers: margin)
+            return SquareCovering(
+                names: regions.map(RoutingGraphArchive.squareName(for:)),
+                bounds: RoutingRegions.bounds(of: regions)
+            )
+        },
+        blank: { _ in Array(TrailGraphSquareFile(ways: []).encoded()) },
+        isReadable: { bytes, _, _ in (try? TrailGraphSquareFile(decoding: bytes)) != nil }
+    )
 }
