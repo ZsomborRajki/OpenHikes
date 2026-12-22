@@ -31,17 +31,7 @@ struct TrailGraphSquareLibraryDownloadTests {
         _ database: StubTrailCellDatabase,
         downloading regions: [String: Data]
     ) -> TrailGraphSquareLibrary {
-        TrailGraphSquareLibrary(
-            database: database,
-            downloads: StubDownloadedRegions(regions),
-            layout: .routing
-        )
-    }
-
-    /// The graph `answer` gives, or `nil` for an answer that is not one.
-    private static func graph(of answer: TrailGraphSquareAnswer) -> TrailGraph? {
-        guard case let .graph(graph, _) = answer else { return nil }
-        return graph
+        TrailGraphSquareLibrary(database: database, downloads: StubDownloadedRegions(regions))
     }
 
     @Test("a region a download covers is read out of it, and the server is asked nothing")
@@ -51,7 +41,7 @@ struct TrailGraphSquareLibraryDownloadTests {
 
         let answer = await library.graph(for: Self.region)
 
-        #expect(Self.graph(of: answer)?.edges.map(\.hikingRouteName) == ["Alpine Route"])
+        #expect(answer?.edges.map(\.hikingRouteName) == ["Alpine Route"])
         #expect(database.requests.isEmpty)
     }
 
@@ -62,7 +52,7 @@ struct TrailGraphSquareLibraryDownloadTests {
 
         let answer = await library.graph(for: Self.region)
 
-        #expect(Self.graph(of: answer)?.edges.isEmpty == true)
+        #expect(answer?.edges.isEmpty == true)
         #expect(database.requests.isEmpty)
     }
 
@@ -74,7 +64,7 @@ struct TrailGraphSquareLibraryDownloadTests {
 
         let answer = await library.graph(for: Self.region)
 
-        #expect(Self.graph(of: answer)?.edges.map(\.hikingRouteName) == ["Alpine Route"])
+        #expect(answer?.edges.map(\.hikingRouteName) == ["Alpine Route"])
         #expect(database.requests == [[Self.name]])
     }
 
@@ -85,7 +75,7 @@ struct TrailGraphSquareLibraryDownloadTests {
 
         let answer = await library.graph(for: Self.region)
 
-        #expect(Self.graph(of: answer)?.edges.map(\.hikingRouteName) == ["Alpine Route"])
+        #expect(answer?.edges.map(\.hikingRouteName) == ["Alpine Route"])
         #expect(database.requests == [[Self.name]])
     }
 
@@ -103,11 +93,7 @@ struct TrailGraphSquareLibraryDownloadTests {
     @Test("a copy asked for before a download that holds its region came is superseded, and one since is not")
     func supersededByALaterDownload() {
         let downloads = StubDownloadedRegions()
-        let library = TrailGraphSquareLibrary(
-            database: StubTrailCellDatabase(),
-            downloads: downloads,
-            layout: .routing
-        )
+        let library = TrailGraphSquareLibrary(database: StubTrailCellDatabase(), downloads: downloads)
         let arrival = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(!library.downloadSupersedes(Self.region, readOver: nil), "no download yet")
 

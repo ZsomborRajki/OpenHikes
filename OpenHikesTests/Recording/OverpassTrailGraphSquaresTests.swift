@@ -46,7 +46,7 @@ struct OverpassTrailGraphSquaresTests {
         OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
-            squares: TrailGraphSquareLibrary.squares(database, directory: nil, clock: clock.read),
+            squares: TrailGraphSquareLibrary(database: database, clock: clock.read),
             transport: { _ in await overpass.respond() }
         )
     }
@@ -115,34 +115,44 @@ struct OverpassTrailGraphSquaresTests {
         #expect(try await provider.cachedGraph(covering: [Self.hut])?.edges.count == 1)
     }
 
-    /// A square fetched on one day and read for a new region thirty days
-    /// later is a month old, and the region is as old as it.
-    @Test("a region read out of a kept square expires with the square")
-    func aRegionExpiresWithItsSquare() async throws {
+    @Test(
+        "a region is kept thirty days from when it was read, off the server or out of a download",
+        arguments: [false, true]
+    )
+    func aRegionExpiresThirtyDaysAfterItWasRead(downloaded: Bool) async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let day: TimeInterval = 24 * 3600
-        let database = StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: Self.square])
+        let name = TrailGraphSquareLibraryTests.squareName
+        let bytes = TrailGraphSquareFile(ways: [TrailGraphSquareLibraryTests.localPath]).encoded()
+        let database = StubTrailCellDatabase(cells: downloaded ? [:] : [name: .found(bytes)])
         let overpass = CountingOverpass()
-        let provider = OverpassTrailGraphProvider(
-            directory: directory,
-            clock: clock.read,
-            squares: TrailGraphSquareLibrary.squares(database, directory: nil, clock: clock.read),
-            transport: { _ in await overpass.respond() }
+        let library = TrailGraphSquareLibrary(
+            database: database,
+            downloads: StubDownloadedRegions(downloaded ? [name: bytes] : [:]),
+            clock: clock.read
         )
-        // The region beside the hut's, in the same square.
-        let beside = CLLocationCoordinate2D(latitude: 47.60, longitude: 12.80)
+        func launch() -> OverpassTrailGraphProvider {
+            OverpassTrailGraphProvider(
+                directory: directory,
+                clock: clock.read,
+                squares: library,
+                transport: { _ in await overpass.respond() }
+            )
+        }
+        let provider = launch()
 
         try await provider.prefetch(around: Self.hut)
-        clock.advance(by: OverpassCache.lifetime - day)
-        try await provider.prefetch(around: beside)
-        let keptOnTheSquaresLastDay = await provider.hasCompleteCachedGraph(covering: [beside])
-        clock.advance(by: 2 * day)
+        clock.advance(by: OverpassCache.lifetime - 1)
+        let keptOnItsLastDay = await provider.hasCompleteCachedGraph(covering: [Self.hut])
+        let readBackOnItsLastDay = await launch().hasCompleteCachedGraph(covering: [Self.hut])
+        clock.advance(by: 2)
 
-        #expect(keptOnTheSquaresLastDay)
-        #expect(await !provider.hasCompleteCachedGraph(covering: [beside]), "not thirty days after it was read")
-        #expect(database.requests.count == 1, "both regions were read out of the one square")
+        #expect(keptOnItsLastDay)
+        #expect(readBackOnItsLastDay, "by the next launch, from disk")
+        #expect(await !provider.hasCompleteCachedGraph(covering: [Self.hut]))
+        #expect(await !launch().hasCompleteCachedGraph(covering: [Self.hut]))
+        #expect(database.requests.count == (downloaded ? 0 : 1))
         #expect(await overpass.requests == 0)
     }
 
@@ -163,9 +173,7 @@ struct OverpassTrailGraphSquaresTests {
         let trails = OverpassTrailGraphProvider(
             directory: directory.appendingPathComponent("trails"),
             squares: TrailGraphSquareLibrary(
-                database: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed]),
-                layout: .sixteenRegions,
-                directory: nil
+                database: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
             ),
             retryDeadline: deadline,
             transport: { _ in await answering.respond() }
@@ -205,9 +213,7 @@ struct OverpassTrailGraphSquaresTests {
                 return clock.now
             },
             squares: TrailGraphSquareLibrary(
-                database: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed]),
-                layout: .sixteenRegions,
-                directory: nil
+                database: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
             ),
             retryDeadline: deadline,
             transport: { _ in await overpass.respond() }

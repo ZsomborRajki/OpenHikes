@@ -530,7 +530,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let capturedSquares = squares
         let task = Task { [weak self] () throws -> TrailGraph in
             do {
-                let region = try await Self.fetchRegion(
+                let graph = try await Self.fetchRegion(
                     key.region,
                     squares: capturedSquares,
                     refusal: { [weak self] in await self?.overpassRefusalDelay() },
@@ -539,8 +539,8 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                     transport: capturedTransport
                 )
                 try Task.checkCancellation()
-                await self?.finishFetch(of: region, for: key, fetchID: fetchID)
-                return region.graph
+                await self?.finishFetch(with: graph, for: key, fetchID: fetchID)
+                return graph
             } catch {
                 // A `429` is recorded where Overpass sent it, in
                 // `fetchRegion`, never here: a fetch fails as rate-limited
@@ -560,23 +560,19 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// downloaded for a caller that has since gone away is still recorded once
     /// — and once only, however many waiters there were.
     ///
-    /// - Parameter region: The region's graph, and when what it was read
-    ///   from was fetched, for a region read out of a square fetched before
-    ///   it, which expires with the square — see ``TrailGraphSquareLibrary``.
-    ///   `nil` for one Overpass has just answered.
     /// - Parameter key: The region, and the download that held it as the
     ///   fetch began, read then — see ``CachedGraph/downloadArrival``. A copy
     ///   a download already supersedes as it lands is not kept, or one sent
     ///   before an area opened could land after the area's own read and take
     ///   its place.
     private func finishFetch(
-        of region: (graph: TrailGraph, fetchedAt: Date?),
+        with graph: TrailGraph,
         for key: FetchKey,
         fetchID: UUID
     ) {
         clearFetch(key, fetchID: fetchID)
         guard squares?.downloadSupersedes(key.region, readOver: key.arrival) != true else { return }
-        var cached = CachedGraph(fetchedAt: region.fetchedAt ?? clock(), graph: region.graph, format: Self.cacheFormat)
+        var cached = CachedGraph(fetchedAt: clock(), graph: graph, format: Self.cacheFormat)
         cached.downloadArrival = key.arrival
         remember(cached, for: key.region)
         write(cached, for: key.region)
@@ -755,9 +751,8 @@ extension OverpassTrailGraphProvider {
         retryDeadline.refuse(for: delay, at: clock())
     }
 
-    /// A region's graph: from the squares when they answer, with when their
-    /// square was fetched, and otherwise from Overpass, unless Overpass has
-    /// asked to be left alone.
+    /// A region's graph: from the squares when they answer, and otherwise
+    /// from Overpass, unless Overpass has asked to be left alone.
     ///
     /// - Parameters:
     ///   - refusal: how long Overpass has asked to be left alone, read before
@@ -771,11 +766,9 @@ extension OverpassTrailGraphProvider {
         refused: @Sendable (TimeInterval) async -> TimeInterval,
         endpoint: URL,
         transport: Transport
-    ) async throws -> (graph: TrailGraph, fetchedAt: Date?) {
+    ) async throws -> TrailGraph {
         try Task.checkCancellation()
-        if case let .graph(prebuilt, fetchedAt) = await squares?.graph(for: key) ?? .uncovered {
-            return (prebuilt, fetchedAt)
-        }
+        if let prebuilt = await squares?.graph(for: key) { return prebuilt }
         // A region given up on while the squares were asked would otherwise
         // go on to ask Overpass for nobody.
         try Task.checkCancellation()
@@ -783,7 +776,7 @@ extension OverpassTrailGraphProvider {
             throw TrailGraphProviderError.rateLimited(retryAfter: delay)
         }
         do {
-            return (try await fetchGraph(for: key, endpoint: endpoint, transport: transport), nil)
+            return try await fetchGraph(for: key, endpoint: endpoint, transport: transport)
         } catch TrailGraphProviderError.rateLimited(let delay) {
             throw TrailGraphProviderError.rateLimited(retryAfter: await refused(delay))
         }

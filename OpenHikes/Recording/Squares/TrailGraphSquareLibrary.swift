@@ -12,30 +12,34 @@
 //  and the roads that join them (``RoutingGraphArchive``), which is what an
 //  Overpass answer for the region holds, so a region reads the same from
 //  either; the readers that want trails alone keep the edges that are
-//  trails (``TrailGraphEdge/isTrail``), as they always did. It answers on
-//  the terms the day hikes' squares keep (see ``TrailCellLibrary``):
+//  trails (``TrailGraphEdge/isTrail``), as they always did.
 //
-//  - ``TrailGraphSquareAnswer/graph(_:fetchedAt:)`` is the region's ways,
-//    given only when the server's archive is the whole world. An empty graph
-//    means there are no trails there.
-//  - ``TrailGraphSquareAnswer/uncovered`` is the server listing no archive
-//    this build reads.
-//  - ``TrailGraphSquareAnswer/unreachable`` is a tile that should be
-//    readable and was not.
+//  An answer is the region's ways, given only when the server's archive is
+//  the whole world, so an empty graph means there are no trails there. No
+//  answer, `nil`, is the server listing no archive this build reads, or a
+//  tile that should be readable and was not. Either sends the region to
+//  Overpass exactly as it went before there were squares.
 //
-//  Either of the last two sends the region to Overpass exactly as it went
-//  before there were squares.
+//  A tile is one region, and the provider shares one fetch between the
+//  callers of a region and keeps what it read for thirty days
+//  (``OverpassTrailGraphProvider``), so nothing is shared or kept here. A
+//  request runs in its caller's task, and ends when that is cancelled.
+//
+//  A tile that could not be read is left for a minute, as the hiking-routes
+//  layer leaves one: its region goes to Overpass meanwhile, and a tile too
+//  large for the signal is not downloaded again from the start every time
+//  its region is asked for.
 //
 //  ## A downloaded area's regions first
 //
 //  Where the hiker downloaded an area for the OpenHikes map, its regions are
 //  on the device (``DownloadedTrailGraphSquares``), and a region is read out
-//  of the download before the square read last, the squares kept and the
-//  server, so ground the hiker downloaded asks nothing of the network and
-//  is answered with no signal. A downloaded region is the server's own, cut
-//  out of the archive the server lists, and kept for as long as the
-//  download, so it is as current as the moment it is read: the provider
-//  keeps it the thirty days it keeps a region fetched then.
+//  of the download before the server is asked, so ground the hiker
+//  downloaded asks nothing of the network and is answered with no signal. A
+//  downloaded region is the server's own, cut out of the archive the server
+//  lists, and kept for as long as the download, so it is as current as the
+//  moment it is read: the provider keeps it the thirty days it keeps a
+//  region fetched then.
 //
 //  The provider keeps the regions it read, and asks here only for one it
 //  does not hold. So a region it kept from before a download arrived, from
@@ -52,38 +56,6 @@
 //  arrival is stamped before its archives open, so a copy read in either
 //  gap would be dated later than the download it never read, and kept as
 //  current for a month.
-//
-//  ## A square, and the regions waiting on it
-//
-//  The library reads a square by name, and a square may hold several of the
-//  provider's regions (``Layout``). On the tile server a square is one
-//  region; the trail graph's squares in the public database, which builds
-//  before this one read, were sixteen. Either way a square is fetched once
-//  however many regions are waiting on it, and the last one read is kept
-//  decoded. Given a directory, the library keeps every square it fetched on
-//  disk too, in a store of its own; a launch gives it none, because the
-//  provider keeps every region it reads for thirty days, and a tile is a
-//  region.
-//
-//  The fetch is counted the way the provider counts a region's: it goes on
-//  while any region waits on it, and is cancelled when the last one stops
-//  waiting, so a recording's Stop ends the request rather than leaving it to
-//  run out its timeout. Awaiting a task's value does not pass a cancellation
-//  on to the task, which is why the count is kept here. A region given up on
-//  starts no request and reads nothing out of a square that arrives.
-//
-//  A square that could not be read is left for a minute, as the
-//  hiking-routes layer leaves one: its regions go to Overpass meanwhile, and
-//  a square too large for the signal is not downloaded again from the start
-//  for every region waiting on it.
-//
-//  ## As old as the square
-//
-//  A square is trusted for the thirty days ``OverpassCache`` trusts anything
-//  OpenStreetMap said, from when it was fetched. Every answer carries that
-//  moment, and the provider keeps a region read out of a square as fetched
-//  then, not when the region was read — or a square read on its last day
-//  would lend a region thirty more.
 //
 //  ## The same graph as Overpass's
 //
@@ -102,27 +74,12 @@ import OpenHikesData
 import OpenHikesShared
 import os
 
-/// What the pre-built squares had to say about a region of the trail graph.
-nonisolated enum TrailGraphSquareAnswer: Sendable {
-    /// The ways that cross the region, which may be none, and when the
-    /// square they were read out of was fetched.
-    case graph(TrailGraph, fetchedAt: Date)
-    /// The squares do not reach this region, so nothing is known from them.
-    case uncovered
-    /// The square the region needs could not be read.
-    case unreachable
-}
-
 /// The trail graph's pre-built squares.
 ///
-/// An actor, unlike the other sets' libraries, because what it holds is
-/// shared by the regions asked about at once: the fetch of a square the
-/// regions are waiting on, and the square read last.
+/// An actor for the one thing it holds, the tiles that failed, which both of
+/// a launch's providers go by.
 actor TrailGraphSquareLibrary {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailGraphSquares")
-
-    /// How many squares are kept on disk, by a library given a directory.
-    static let maximumFiles = 32
 
     /// How long a request may go quiet, and take in all, in seconds: the
     /// hiking-routes layer's, because a tile can be as large as one of its
@@ -130,7 +87,7 @@ actor TrailGraphSquareLibrary {
     /// while a recording walks on, with Overpass behind it if it fails.
     static let requestTimeout: TimeInterval = 30
     static let resourceTimeout: TimeInterval = 120
-    /// How long a square that could not be read is left before it is asked
+    /// How long a tile that could not be read is left before it is asked
     /// for again, in seconds: ``HikingRouteSquares/failedRetry``, for the
     /// same reason.
     static let failedRetry: TimeInterval = HikingRouteSquares.failedRetry
@@ -147,222 +104,74 @@ actor TrailGraphSquareLibrary {
                 requestTimeout: requestTimeout,
                 resourceTimeout: resourceTimeout
             ),
-            downloads: OfflineCountryArchives.shared,
-            layout: .routing
+            downloads: OfflineCountryArchives.shared
         )
     }
 
-    /// What reading one square came to.
-    nonisolated enum Read: Sendable {
-        case square(TrailGraphSquareFile, fetchedAt: Date)
+    /// What asking the server for one tile came to.
+    private enum Read: Sendable {
+        case square(TrailGraphSquareFile)
+        /// The server lists no archive this build reads. Not a failure: the
+        /// tile is asked for again the next time its region is.
         case uncovered
-        case unreachable
-    }
-
-    /// The square read last, and when it was fetched.
-    private struct Recent {
-        let name: String
-        let square: TrailGraphSquareFile
-        let fetchedAt: Date
-    }
-
-    /// One square's request, and the regions waiting on it.
-    private struct SquareFetch {
-        let id: UUID
-        let task: Task<Read, Never>
-        var waiters: Set<UUID>
-    }
-
-    /// Which square answers for a region, and what it is called.
-    nonisolated struct Layout: Sendable {
-        /// The zoom of the slippy-map tiles a square is.
-        var squareZoom: Int
-        var name: @Sendable (TrailGraphSquare) -> String
-
-        /// The trail graph's archive on the tile server: a square is a
-        /// region.
-        static let routing = Layout(squareZoom: RoutingGraphArchive.zoom) { tile in
-            RoutingGraphArchive.squareName(for: tile)
-        }
+        case failed
     }
 
     private let database: any TrailCellFetching
     /// The regions the downloaded areas brought, read first. `nil` for a
     /// launch with none to read, every suite's unless it passes some.
     nonisolated private let downloads: (any DownloadedTrailGraphSquares)?
-    nonisolated private let layout: Layout
-    private let store: TrailCellStore?
     private let clock: @Sendable () -> Date
-    private var fetches: [String: SquareFetch] = [:]
-    private var recent: Recent?
-    /// The squares that could not be read, and until when they are left.
+    /// The tiles that could not be read, and until when they are left.
     private var failedUntil: [String: Date] = [:]
 
     /// - Parameter downloads: The regions downloaded areas hold, which the
     ///   launch's library reads out of ``OfflineCountryArchives/shared``.
-    /// - Parameter directory: Where fetched squares are kept between
-    ///   launches, or `nil` to keep none.
     init(
         database: any TrailCellFetching,
         downloads: (any DownloadedTrailGraphSquares)? = nil,
-        layout: Layout = .routing,
-        directory: URL? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.database = database
         self.downloads = downloads
-        self.layout = layout
         self.clock = clock
-        store = directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) }
     }
 
-    /// The trails of `region`, or why the squares cannot say.
-    func graph(for region: TrailGraphRegion) async -> TrailGraphSquareAnswer {
-        guard let square = TrailGraphSquareGrid.square(
-            forRegionX: region.x,
-            y: region.y,
-            zoom: region.zoom,
-            squareZoom: layout.squareZoom
-        ) else {
-            return .uncovered
-        }
-        switch await read(layout.name(square)) {
-        case let .square(file, fetchedAt):
-            // Read for nobody otherwise, and a large square's read is the
-            // costly part of a region.
-            guard !Task.isCancelled else { return .unreachable }
-            return .graph(Self.graph(of: file, crossing: Self.bounds(of: region)), fetchedAt: fetchedAt)
+    /// The trails of `region`, out of a download or one request, or `nil`
+    /// where neither can say.
+    func graph(for region: TrailGraphRegion) async -> TrailGraph? {
+        guard !Task.isCancelled else { return nil }
+        if let downloaded = downloadedGraph(for: region) { return downloaded }
+        guard let name = Self.squareName(of: region), !hasFailedRecently(name) else { return nil }
+        let read = await Self.read(name, from: database)
+        // A request given up on did not fail, so it is not left for a minute,
+        // and a large tile's graph is not built for nobody.
+        guard !Task.isCancelled else { return nil }
+        switch read {
+        case .square(let file):
+            return Self.graph(of: file, crossing: Self.bounds(of: region))
 
         case .uncovered:
-            return .uncovered
+            return nil
 
-        case .unreachable:
-            return .unreachable
-        }
-    }
-
-    /// How many regions are waiting on the request for the square named
-    /// `name`.
-    ///
-    /// A test seam, as ``OverpassTrailGraphProvider/waiterCount(for:)`` is:
-    /// the count is what keeps one region giving up from cancelling another's
-    /// square, and nothing else shows it. Nothing in the app reads it.
-    func waiterCount(forSquareNamed name: String) -> Int {
-        fetches[name]?.waiters.count ?? 0
-    }
-
-    /// The square named `name`: a download's, the one read last, the one on
-    /// disk, or one request, shared by every region that asks for it while
-    /// it is out.
-    private func read(_ name: String) async -> Read {
-        if let downloaded = downloadedSquare(named: name) { return downloaded }
-        // Held to the same thirty days as the file it was read from, or a
-        // long launch would go on answering from it after the file expired.
-        if let recent, recent.name == name {
-            if clock().timeIntervalSince(recent.fetchedAt) <= OverpassCache.lifetime {
-                return .square(recent.square, fetchedAt: recent.fetchedAt)
-            }
-            self.recent = nil
-        }
-        if let kept = store?.cell(named: name), let square = try? TrailGraphSquareFile(decoding: kept.bytes) {
-            recent = Recent(name: name, square: square, fetchedAt: kept.fetchedAt)
-            return .square(square, fetchedAt: kept.fetchedAt)
-        }
-        let fetch: SquareFetch
-        if let running = fetches[name] {
-            fetch = running
-        } else {
-            guard !Task.isCancelled, !hasFailedRecently(name) else { return .unreachable }
-            fetch = beginFetch(name)
-        }
-        let fetchID = fetch.id
-        let waiter = UUID()
-        fetches[name]?.waiters.insert(waiter)
-        let read = await withTaskCancellationHandler {
-            await fetch.task.value
-        } onCancel: {
-            // Synchronous wherever the cancellation landed, so it hops; the
-            // claim it drops was made before this region suspended.
-            Task { await self.stopWaiting(waiter, on: name, fetchID: fetchID) }
-        }
-        // Finished, so whichever region comes back first lets it go.
-        if fetches[name]?.id == fetchID { fetches[name] = nil }
-        switch read {
-        case let .square(square, fetchedAt):
-            recent = Recent(name: name, square: square, fetchedAt: fetchedAt)
-
-        case .unreachable where !fetch.task.isCancelled:
-            // A request nobody wanted any more did not fail.
+        case .failed:
             let now = clock()
             failedUntil = failedUntil.filter { $0.value > now }
             failedUntil[name] = now.addingTimeInterval(Self.failedRetry)
-
-        case .unreachable, .uncovered:
-            break
-        }
-        return read
-    }
-
-    /// The square named `name` out of a downloaded area, read now, or `nil`
-    /// where no download covers it or its bytes are not a square this build
-    /// reads, which the rest of ``read(_:)`` then asks for as it would
-    /// without a download.
-    private func downloadedSquare(named name: String) -> Read? {
-        guard let bytes = downloads?.trailGraphSquare(named: name) else { return nil }
-        guard let square = try? TrailGraphSquareFile(decoding: bytes) else {
-            Self.logger.error("Downloaded region \(name, privacy: .public) is not a file this build reads.")
             return nil
         }
-        return .square(square, fetchedAt: clock())
     }
 
-    /// Whether the square named `name` could not be read less than
+    /// Whether the tile named `name` could not be read less than
     /// ``failedRetry`` ago.
     private func hasFailedRecently(_ name: String) -> Bool {
-        guard let until = failedUntil[name] else { return false }
-        guard until > clock() else {
-            failedUntil[name] = nil
-            return false
-        }
-        return true
+        failedUntil[name].map { $0 > clock() } ?? false
     }
 
-    private func beginFetch(_ name: String) -> SquareFetch {
-        let source = database
-        let keeping = store
-        let stamping = clock
-        let fetch = SquareFetch(
-            id: UUID(),
-            task: Task.detached { await Self.fetched(name, from: source, keepingIn: keeping, clock: stamping) },
-            waiters: []
-        )
-        fetches[name] = fetch
-        return fetch
-    }
-
-    /// One region giving up on a square: its claim goes, and the request with
-    /// it once no other region is waiting.
-    private func stopWaiting(_ waiter: UUID, on name: String, fetchID: UUID) {
-        guard var fetch = fetches[name], fetch.id == fetchID else { return }
-        fetch.waiters.remove(waiter)
-        guard fetch.waiters.isEmpty else {
-            fetches[name] = fetch
-            return
-        }
-        fetches[name] = nil
-        fetch.task.cancel()
-    }
-
-    /// One square, asked for by name with the manifest beside it, and kept
-    /// on disk when it is one the whole world's squares say is there or is
-    /// not — see ``TrailCellLibrary`` for why nothing else is kept. A request
-    /// cancelled because no region waits on it any more keeps nothing.
-    private static func fetched(
-        _ name: String,
-        from database: any TrailCellFetching,
-        keepingIn store: TrailCellStore?,
-        clock: @Sendable () -> Date
-    ) async -> Read {
+    /// One tile, asked for by name with the manifest beside it. Off the
+    /// actor, so one region's tile is not decoded while another waits.
+    @concurrent
+    private static func read(_ name: String, from database: any TrailCellFetching) async -> Read {
         let fetch: TrailCellFetch
         do {
             fetch = try await database.fetch(cellsNamed: [name])
@@ -372,9 +181,8 @@ actor TrailGraphSquareLibrary {
                     "A trail graph square could not be reached: \(error.localizedDescription, privacy: .public)"
                 )
             }
-            return .unreachable
+            return .failed
         }
-        guard !Task.isCancelled else { return .unreachable }
         switch fetch.manifest {
         case .complete:
             break
@@ -383,26 +191,23 @@ actor TrailGraphSquareLibrary {
             return .uncovered
 
         case .unread:
-            return .unreachable
+            return .failed
         }
         switch fetch.cells[name] ?? .failed {
         case .found(let bytes):
             guard let square = try? TrailGraphSquareFile(decoding: bytes) else {
                 logger.error("Square \(name, privacy: .public) is not a file this build reads.")
-                return .unreachable
+                return .failed
             }
-            store?.save([(name: name, bytes: bytes)])
-            return .square(square, fetchedAt: clock())
+            return .square(square)
 
         case .absent:
-            // No record, in a set that is the whole world: ground with no
-            // trails on it, and worth remembering as such.
-            let empty = TrailGraphSquareFile(ways: [])
-            store?.save([(name: name, bytes: empty.encoded())])
-            return .square(empty, fetchedAt: clock())
+            // No tile, in a set that is the whole world: ground with no
+            // trails on it.
+            return .square(TrailGraphSquareFile(ways: []))
 
         case .failed:
-            return .unreachable
+            return .failed
         }
     }
 }
@@ -433,36 +238,42 @@ extension TrailGraphSquareLibrary {
     /// kept copy against, and what a reader keeping answers worked out over
     /// the region compares (``OverpassTrailLegRouter``).
     nonisolated func downloadArrival(of region: TrailGraphRegion) -> Date? {
-        guard let downloads,
-              let square = TrailGraphSquareGrid.square(
-                  forRegionX: region.x,
-                  y: region.y,
-                  zoom: region.zoom,
-                  squareZoom: layout.squareZoom
-              )
-        else { return nil }
-        return downloads.trailGraphSquareArrival(named: layout.name(square))
+        guard let downloads, let name = Self.squareName(of: region) else { return nil }
+        return downloads.trailGraphSquareArrival(named: name)
     }
 
     /// The ways of `region` where a download holds it, read off the device
-    /// and asking nothing of the server; `nil` where no download holds it.
-    /// What a provider assembles a route's regions past its network budget
-    /// from (``TrailGraphProviding/assembledGraph(covering:)``).
+    /// and asking nothing of the server; `nil` where no download holds it,
+    /// or its bytes are not a file this build reads. What a provider
+    /// assembles a route's regions past its network budget from
+    /// (``TrailGraphProviding/assembledGraph(covering:)``).
     func downloadedGraph(for region: TrailGraphRegion) -> TrailGraph? {
-        guard let square = TrailGraphSquareGrid.square(
-            forRegionX: region.x,
-            y: region.y,
-            zoom: region.zoom,
-            squareZoom: layout.squareZoom
-        ), case let .square(file, _)? = downloadedSquare(named: layout.name(square))
+        guard let name = Self.squareName(of: region),
+              let bytes = downloads?.trailGraphSquare(named: name)
         else { return nil }
-        return Self.graph(of: file, crossing: Self.bounds(of: region))
+        guard let square = try? TrailGraphSquareFile(decoding: bytes) else {
+            Self.logger.error("Downloaded region \(name, privacy: .public) is not a file this build reads.")
+            return nil
+        }
+        return Self.graph(of: square, crossing: Self.bounds(of: region))
     }
 }
 
 // MARK: - Reading a region out of a square
 
 nonisolated extension TrailGraphSquareLibrary {
+    /// What the tile `region` is, is called on the server and in a download,
+    /// or `nil` for one that is not a region of the graph.
+    private static func squareName(of region: TrailGraphRegion) -> String? {
+        TrailGraphSquareGrid.square(
+            forRegionX: region.x,
+            y: region.y,
+            zoom: region.zoom,
+            squareZoom: RoutingGraphArchive.zoom
+        )
+        .map(RoutingGraphArchive.squareName(for:))
+    }
+
     /// A box in degrees.
     struct Bounds: Equatable, Sendable {
         var south: Double

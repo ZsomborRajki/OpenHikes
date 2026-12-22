@@ -151,8 +151,7 @@ struct OverpassTrailGraphReadTests {
             directory: directory,
             squares: TrailGraphSquareLibrary(
                 database: database,
-                downloads: StubDownloadedRegions(Dictionary(uniqueKeysWithValues: held)),
-                layout: .routing
+                downloads: StubDownloadedRegions(Dictionary(uniqueKeysWithValues: held))
             ),
             transport: { _ in throw URLError(.notConnectedToInternet) }
         )
