@@ -15,6 +15,7 @@ import Testing
 @Suite("Offline country manifest")
 struct OfflineCountryManifestTests {
     private let slovenia = OfflineCountryFixture.country(bytes: Data("SI".utf8), extras: Data("extras".utf8))
+    private let austria = OfflineCountryFixture.country(bytes: Data("AT".utf8), id: "AT")
 
     @Test("a country this app can draw is offered")
     func offersWhatItCanDraw() {
@@ -91,15 +92,32 @@ struct OfflineCountryManifestTests {
         ]
     )
     func safeNames(path: String, isSafe: Bool) {
-        let file = OfflineCountryManifest.File(
-            role: .basemap,
-            path: path,
-            byteCount: 1,
-            sha256: "",
-            minimumZoom: 0,
-            maximumZoom: 15
-        )
-        #expect(file.hasSafeName == isSafe)
+        // Every way the name could be read: as each role's, of an area and
+        // a build it could be named for.
+        let areas = [
+            "SI", "US-CO", "RU-MOW", "si", "SVN", "US-COLO", "US-co", "US-CO-X1", "SI-roads", "SI-routes",
+            "SI-extras", "SI-detail", "SI-trails", "SI-TRAILS", "SI-elevation", "SI-routing", "SI-places",
+        ]
+        var offered: [String] = []
+        for area in areas {
+            for build in ["20261117", "2026111"] {
+                for role in OfflineCountryManifest.Role.allCases where offers(role, at: path, of: area, build: build) {
+                    offered.append("\(role.rawValue) of \(area), \(build)")
+                }
+            }
+        }
+        #expect(offered.count == (isSafe ? 1 : 0), "read as \(offered)")
+    }
+
+    /// Whether `area` is offered with its file in `role` listed at `path`.
+    private func offers(_ role: OfflineCountryManifest.Role, at path: String, of area: String, build: String) -> Bool {
+        let group = area.contains("-") ? String(area.prefix(2)) : nil
+        var country = OfflineCountryFixture.country(bytes: Data(), id: area, build: build, group: group)
+        var file = OfflineCountryFixture.file(role, name: "", bytes: Data())
+        file.path = path
+        country.files.removeAll { $0.role == role }
+        country.files.append(file)
+        return !OfflineCountryFixture.manifest([country]).readableCountries.isEmpty
     }
 
     /// A region is listed under its country, so its code must start with
@@ -125,6 +143,18 @@ struct OfflineCountryManifestTests {
         var country = slovenia
         country.files[1].path = "countries/AT-extras-20261117.pmtiles"
         #expect(OfflineCountryFixture.manifest([country]).readableCountries.isEmpty)
+    }
+
+    /// A file that lands after a relaunch is staged by its area, build and
+    /// role alone, so one listed under another name would never be found.
+    @Test(
+        "a file named for another role or another build is left off with its area",
+        arguments: ["SI-detail-20261117.pmtiles", "SI-20261117.pmtiles", "SI-extras-20261118.pmtiles"]
+    )
+    func fileOfAnotherRoleOrBuild(name: String) {
+        var country = slovenia
+        country.files[1].path = "countries/\(name)"
+        #expect(OfflineCountryFixture.manifest([country, austria]).readableCountries == [austria])
     }
 
     @Test("an area takes zoom 15 with Extra Detail, its heights with Elevation Data, and the rest either way")
@@ -343,7 +373,6 @@ struct OfflineCountryManifestTests {
         let second = OfflineCountryFixture.country(bytes: Data("SI".utf8), build: "20261201")
         var later = OfflineCountryFixture.country(bytes: Data("SI".utf8), build: "20270115")
         later.extrasGeneration = OfflineCountryManifest.readableExtrasGeneration + 1
-        let austria = OfflineCountryFixture.country(bytes: Data("AT".utf8), id: "AT")
 
         let manifest = OfflineCountryFixture.manifest([later, first, austria, second])
 

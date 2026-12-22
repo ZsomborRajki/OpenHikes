@@ -267,16 +267,20 @@ nonisolated final class StubCountryServer: OfflineCountryServing {
 final class StubCountryDownloader: OfflineCountryDownloading {
     struct Request {
         let key: OfflineCountryDownloadKey
-        let staged: URL
         let resumeData: Data?
-        /// The task identifier ``start(_:from:stagingAt:resumeData:)``
+        /// The task identifier ``start(_:from:resumeData:)``
         /// answered, one more than the last.
         let task: Int
 
         var transfer: OfflineCountryTransfer { OfflineCountryTransfer(key: key, task: task) }
     }
 
+    /// A file came down with no store to stage it in.
+    struct NowhereToStage: Error {}
+
     var onEvent: ((OfflineCountryDownloadEvent) -> Void)?
+    /// Where a file that lands is staged: the store the model looks in.
+    private let store: OfflineCountryStore?
     private(set) var requests: [Request] = []
     private(set) var cancelled: [String] = []
     /// The files stopped on their own, their areas' others left running.
@@ -289,16 +293,15 @@ final class StubCountryDownloader: OfflineCountryDownloading {
     /// The callers ``running()`` keeps waiting.
     private(set) var waitingForListing: [CheckedContinuation<Void, Never>] = []
 
+    init(stagingIn store: OfflineCountryStore? = nil) {
+        self.store = store
+    }
+
     nonisolated deinit { /* intentionally empty */ }
 
-    @discardableResult func start(
-        _ key: OfflineCountryDownloadKey,
-        from url: URL,
-        stagingAt staged: URL,
-        resumeData: Data?
-    ) -> Int {
+    @discardableResult func start(_ key: OfflineCountryDownloadKey, from url: URL, resumeData: Data?) -> Int {
         let task = requests.count + 1
-        requests.append(Request(key: key, staged: staged, resumeData: resumeData, task: task))
+        requests.append(Request(key: key, resumeData: resumeData, task: task))
         return task
     }
 
@@ -334,12 +337,15 @@ final class StubCountryDownloader: OfflineCountryDownloading {
 
     /// `request` came down as `bytes`, whichever request is the file's last.
     func land(_ request: Request, as bytes: Data) throws {
-        try FileManager.default.createDirectory(
-            at: request.staged.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try bytes.write(to: request.staged)
-        onEvent?(.finished(request.transfer, request.staged))
+        try land(request.transfer, as: bytes)
+    }
+
+    /// `transfer` came down as `bytes`, staged as the session stages it.
+    func land(_ transfer: OfflineCountryTransfer, as bytes: Data) throws {
+        guard let staging = store?.stagingDirectory else { throw NowhereToStage() }
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        try bytes.write(to: staging.appending(path: transfer.key.fileName))
+        onEvent?(.finished(transfer))
     }
 
     func progress(_ role: OfflineCountryManifest.Role, _ bytes: Int64) {
@@ -377,7 +383,7 @@ struct OfflineCountryHarness {
     ) async -> Self {
         let madeStore = OfflineCountryStore(directory: directory)
         let madeServer = StubCountryServer(OfflineCountryFixture.manifest(offered))
-        let madeDownloader = StubCountryDownloader()
+        let madeDownloader = StubCountryDownloader(stagingIn: madeStore)
         let madeArchives = OfflineCountryArchives()
         let model = OfflineCountries(
             store: madeStore,

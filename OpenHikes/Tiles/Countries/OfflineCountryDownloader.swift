@@ -45,19 +45,7 @@ nonisolated struct OfflineCountryDownloadKey: Hashable, Sendable {
     }
 
     /// The file's name, as the manifest's path ends.
-    var fileName: String {
-        let infix = switch role {
-        case .basemap: ""
-        case .extras: "extras-"
-        case .detail: "detail-"
-        case .detailExtras: "detail-extras-"
-        case .trails: "trails-"
-        case .elevation: "elevation-"
-        case .routing: "routing-"
-        case .places: "places-"
-        }
-        return "\(country)-\(infix)\(build)" + OfflineCountryManifest.File.fileExtension
-    }
+    var fileName: String { OfflineCountryManifest.File.name(area: country, build: build, role: role) }
 }
 
 /// One transfer of one file: the file, and the session task bringing it.
@@ -79,8 +67,8 @@ nonisolated enum OfflineCountryDownloadEvent: Sendable {
     /// It stopped: with resume data where the session kept any, and
     /// `cancelled` when that was asked for.
     case failed(OfflineCountryTransfer, resumeData: Data?, cancelled: Bool)
-    /// The file is whole in the staging directory, at the URL given.
-    case finished(OfflineCountryTransfer, URL)
+    /// The file is whole in the staging directory, under its key's name.
+    case finished(OfflineCountryTransfer)
     /// How many bytes of the file have come so far.
     case wrote(OfflineCountryTransfer, Int64)
 }
@@ -92,12 +80,7 @@ protocol OfflineCountryDownloading: AnyObject {
 
     /// Starts bringing `key`'s file, and answers the task's identifier, which
     /// every event about this transfer carries.
-    @discardableResult func start(
-        _ key: OfflineCountryDownloadKey,
-        from url: URL,
-        stagingAt staged: URL,
-        resumeData: Data?
-    ) -> Int
+    @discardableResult func start(_ key: OfflineCountryDownloadKey, from url: URL, resumeData: Data?) -> Int
     func cancel(country: String)
     /// Stops the one file `key` names, and leaves its area's others
     /// running: what a try made again for fewer files no longer asks for.
@@ -143,17 +126,12 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
         }
     }
 
-    @discardableResult func start(
-        _ key: OfflineCountryDownloadKey,
-        from url: URL,
-        stagingAt staged: URL,
-        resumeData: Data?
-    ) -> Int {
+    @discardableResult func start(_ key: OfflineCountryDownloadKey, from url: URL, resumeData: Data?) -> Int {
         let task = resumeData.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: url)
         task.taskDescription = key.taskDescription
         // Before the task runs, so its first callback finds it the file's
         // current transfer, and any earlier one's finds it is not.
-        callbacks.stage(key, task: task.taskIdentifier, at: staged)
+        callbacks.start(OfflineCountryTransfer(key: key, task: task.taskIdentifier))
         started = started.filter { $0.value.state != .completed }
         started[key] = task
         task.resume()
@@ -233,8 +211,8 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
             set { state.withLock { $0.deliver = newValue } }
         }
 
-        func stage(_ key: OfflineCountryDownloadKey, task: Int, at url: URL) {
-            state.withLock { $0.transfers.start(OfflineCountryTransfer(key: key, task: task), stagingAt: url) }
+        func start(_ transfer: OfflineCountryTransfer) {
+            state.withLock { $0.transfers.start(transfer) }
         }
 
         func cancel(country: String) {
@@ -304,9 +282,8 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
                 Self.logger.error("Country file \(key.taskDescription, privacy: .public): HTTP \(status)")
                 return
             }
-            // A relaunch forgets what was staged where, and the model looks
-            // for the file under its own name there.
-            let fallback = OfflineCountryStore.applicationSupport().stagingDirectory.appending(path: key.fileName)
+            // Where the model looks for it, whichever launch started the task.
+            let staged = OfflineCountryStore.applicationSupport().stagingDirectory.appending(path: key.fileName)
             // Now or never: the system deletes `location` once this returns,
             // and that is all that becomes of a replaced task's file, or of
             // a cancelled area's. Moved under the lock, so neither a
@@ -314,10 +291,10 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
             // deletes what was staged, falls between the question and the
             // move: a rename within the app's container.
             do {
-                let staged = try state.withLock { state in
-                    try state.transfers.land(transfer, fallback: fallback) { try Self.move(location, to: $0) }
+                let landed = try state.withLock { state in
+                    try state.transfers.land(transfer) { try Self.move(location, to: staged) }
                 }
-                if let staged { send(.finished(transfer, staged)) }
+                if landed { send(.finished(transfer)) }
             } catch {
                 let reason = String(describing: error)
                 Self.logger.error("Country file \(key.taskDescription, privacy: .public): \(reason, privacy: .public)")

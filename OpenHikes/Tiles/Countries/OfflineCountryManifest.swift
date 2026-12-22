@@ -218,32 +218,24 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
 nonisolated extension OfflineCountryManifest.File {
     static let fileExtension = ".pmtiles"
 
-    /// What stands between an area's code and its build in the name of a
-    /// file of squares, one of each role that is a set of them.
-    private static let squareInfixes: Set<String> = ["trails", "elevation", "routing", "places"]
+    /// The name of the file in `role` of the area `area`, cut as `build`, on
+    /// the server and on the device alike: a download from an earlier launch
+    /// is staged under it and looked for under the manifest's.
+    static func name(area: String, build: String, role: OfflineCountryManifest.Role) -> String {
+        let infix = role == .basemap ? "" : role.rawValue + "-"
+        return "\(area)-\(infix)\(build)" + fileExtension
+    }
 
     /// The last part of the path: what the file is kept under on the device.
     var fileName: String { path.split(separator: "/").last.map(String.init) ?? "" }
 
-    /// Whether the name is one the tile server's route serves — an area's
-    /// code, then `-detail`, `-extras`, both or neither, or `-trails`,
-    /// `-elevation`, `-routing` or `-places`, then a build's eight digits —
-    /// so that no name off the network can reach outside the directory it is
-    /// kept in.
-    var hasSafeName: Bool {
-        guard fileName.hasSuffix(Self.fileExtension) else { return false }
-        let stem = String(fileName.dropLast(Self.fileExtension.count))
-        var parts = stem.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count >= 2 else { return false }
-        let build = parts.removeLast()
-        guard build.count == 8, build.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }
-        if let last = parts.last, Self.squareInfixes.contains(last) {
-            parts.removeLast()
-        } else {
-            if parts.last == "extras" { parts.removeLast() }
-            if parts.last == "detail" { parts.removeLast() }
-        }
-        return OfflineCountryManifest.isAreaCode(parts.joined(separator: "-"))
+    /// Whether the file is named for its role in `area` and `build`, whose
+    /// eight digits are checked here and whose code by
+    /// ``OfflineCountryManifest/Country/hasAreaCode``, so that no name off
+    /// the network can reach outside the directory it is kept in.
+    func hasSafeName(area: String, build: String) -> Bool {
+        build.count == 8 && build.allSatisfy { $0.isASCII && $0.isNumber }
+            && fileName == Self.name(area: area, build: build, role: role)
     }
 }
 
@@ -325,7 +317,7 @@ nonisolated extension OfflineCountryManifest.Country {
             && hasAreaCode
             && bounds.isOrdered
             && files.contains { $0.role == .basemap }
-            && files.allSatisfy { $0.hasSafeName && $0.fileName.hasPrefix(id + "-") }
+            && files.allSatisfy { $0.hasSafeName(area: id, build: build) }
     }
 
     /// Whether the id is a country's code with no group, or a region's
