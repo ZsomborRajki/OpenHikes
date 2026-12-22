@@ -44,11 +44,13 @@ class TravelTimeBubbleView: MKAnnotationView {
         fatalError("A travel time bubble is created in code only")
     }
 
-    /// Draws `time` in white on `fill`, or in the label colour on the system
-    /// background when there is no fill, and sizes the capsule to it.
+    /// Draws `time` in the page's own colour on `fill`, or in the label colour
+    /// on the system background when there is no fill, and sizes the capsule
+    /// to it. Both colours stay dynamic, so the text and the capsule turn
+    /// over together when the map's appearance does.
     func showTime(_ time: String?, fill: UIColor?) {
         label.text = time
-        label.textColor = fill == nil ? .label : .white
+        label.textColor = fill == nil ? .label : .systemBackground
         backgroundColor = fill ?? .systemBackground
         let size = label.intrinsicContentSize
         bounds = CGRect(
