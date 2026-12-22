@@ -36,10 +36,9 @@
 //  constrained, and everything the hiker is actually looking at still loads.
 //
 //  Split by purpose rather than by caller: what the policy weighs is whether
-//  anyone is waiting for the tile. ``TileCache/loadTile(forKey:url:purpose:)``
-//  takes that as a parameter, defaulting to `.interactive`, while
-//  ``TileCache/saveTileDurably(forKey:url:)`` — the bulk-download path — fixes
-//  it at `.speculative`.
+//  anyone is waiting for the tile. ``TileCache/loadTile(forKey:url:)`` always
+//  asks as `.interactive`, and ``TileCache/saveTileDurably(forKey:url:)`` —
+//  the bulk-download path — as `.speculative`.
 //
 
 import Foundation

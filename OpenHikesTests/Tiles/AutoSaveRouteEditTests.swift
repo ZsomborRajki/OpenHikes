@@ -189,4 +189,42 @@ struct AutoSaveRouteEditTests {
         controller.flushPendingKeys()
         #expect(hike.autoSavedTileKeys == [currentKey])
     }
+
+    /// The same, with the superseded line's read held until the newer
+    /// corridor is up. That line is one point long, which would stand the
+    /// hike down, so its answer has to be dropped however late it comes.
+    @Test("a superseded line read after the newer corridor is up does not stand the hike down")
+    func lateSupersededLineIsDropped() async throws {
+        let held = HeldLineFetch(holding: 2)
+        defer { held.open() }
+        let controller = AutoSaveController(
+            store: sandbox.store,
+            drainInterval: nil,
+            lines: SelectedLine(fetch: held.fetch)
+        )
+        let hike = Fixture.hike(in: context)
+        try context.save()
+        controller.hikeSelectionChanged(to: hike)
+        await controller.waitForActivation()
+
+        hike.replaceRoute(with: Array(Self.movedRoute.prefix(1)))
+        try context.save()
+        controller.hikeSelectionChanged(to: hike)
+        // Takes hold of this activation before the next one replaces it.
+        let superseded = Task { await controller.waitForActivation() }
+        await settleDelegateHop()
+
+        // Not saved, so the held fetch still finds the one-point line.
+        hike.replaceRoute(with: Self.movedRoute)
+        controller.hikeSelectionChanged(to: hike)
+        await controller.waitForActivation()
+        held.open()
+        await superseded.value
+
+        #expect(controller.currentHike?.id == hike.id)
+        let key = "autosave-route-edit/17/late@2.0"
+        try await persist(key: key, on: Self.movedRoute[2])
+        controller.flushPendingKeys()
+        #expect(hike.autoSavedTileKeys == [key], "the newer line's corridor should still be claiming")
+    }
 }

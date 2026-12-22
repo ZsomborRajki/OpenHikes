@@ -130,7 +130,7 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// blank map instead of an old one. So this expires the browsing tier
     /// outright, and for the durable tier it decides only *when to try* — see
     /// ``storedModificationDate(for:in:referenceDate:)`` and
-    /// ``loadTileResult(forKey:url:purpose:)``.
+    /// ``loadTileResult(forKey:url:)``.
     static let tileExpirationInterval: TimeInterval = 7 * 24 * 60 * 60
 
     /// The decoded bytes the memory tier holds on top of the tiles the map is
@@ -206,7 +206,7 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// Network fetches currently in flight, keyed by cache key.
     ///
     /// The map and the bulk downloader reach the network through different
-    /// entry points — ``loadTile(forKey:url:purpose:)`` and
+    /// entry points — ``loadTile(forKey:url:)`` and
     /// ``saveTileDurably(forKey:url:)`` — so downloading the area you're
     /// looking at had both asking the provider for every tile independently.
     /// That doubles the request load on servers whose usage policies are the
@@ -408,7 +408,7 @@ nonisolated extension TileCache {
     /// then the network — populating the faster tiers as it goes, and reports
     /// which of those answered.
     ///
-    /// Most callers want ``loadTile(forKey:url:purpose:)``, which keeps only
+    /// Most callers want ``loadTile(forKey:url:)``, which keeps only
     /// the image. The overlay needs the rest: whether a missing image is a
     /// request that failed or one the policy never allowed, because only the
     /// first is a tile server misbehaving and only the first earns a backoff.
@@ -451,18 +451,13 @@ nonisolated extension TileCache {
     /// for any caller that happens to be there. A render miss must not become
     /// main-thread I/O, so the hop is in the callee rather than trusted to
     /// every call site.
-    /// - Parameter purpose: whether the map is drawing this tile now, which is
-    ///   what ``TileNetworkPolicy`` weighs against the connection's cost.
-    ///   Defaults to `.interactive`, because the only caller that isn't is the
-    ///   bulk downloader, and it goes through `saveTileDurably` anyway.
+    ///
+    /// Asks ``TileNetworkPolicy`` as `.interactive`: somebody is looking.
+    /// Work ahead of need goes through ``saveTileDurably(forKey:url:)``.
     @concurrent
-    func loadTileResult(
-        forKey key: String,
-        url: URL,
-        purpose: TileFetchPurpose = .interactive
-    ) async -> TileLoadResult {
+    func loadTileResult(forKey key: String, url: URL) async -> TileLoadResult {
         assertOffMainThread(
-            "loadTileResult(forKey:url:purpose:) stats and reads tile files synchronously — call it off the main thread"
+            "loadTileResult(forKey:url:) stats and reads tile files synchronously — call it off the main thread"
         )
         let mutationToken = mutationToken(forKey: key)
         let stored = lookUpStoredTile(forKey: key, token: mutationToken)
@@ -470,14 +465,13 @@ nonisolated extension TileCache {
         return await requestTile(
             forKey: key,
             url: url,
-            purpose: purpose,
             after: stored,
             answeringWithStaleCoverage: stored.hasStaleCoverage,
             token: mutationToken
         )
     }
 
-    /// The half of ``loadTileResult(forKey:url:purpose:)`` that needs no tile
+    /// The half of ``loadTileResult(forKey:url:)`` that needs no tile
     /// server: the memory tier, then a current copy on disk, then saved
     /// coverage past its age. That last is published to the memory tier,
     /// marked as stale, and answered as ``TileLoadResult/stale(_:)``, so the
@@ -531,7 +525,6 @@ nonisolated extension TileCache {
         return await requestTile(
             forKey: key,
             url: url,
-            purpose: .interactive,
             after: stored,
             answeringWithStaleCoverage: false,
             token: mutationToken
@@ -550,7 +543,6 @@ nonisolated extension TileCache {
     private func requestTile(
         forKey key: String,
         url: URL,
-        purpose: TileFetchPurpose,
         after stored: StoredTileLookup,
         answeringWithStaleCoverage: Bool,
         token: MutationToken
@@ -560,7 +552,7 @@ nonisolated extension TileCache {
         // if a request may follow, and asked twice, the network could say
         // yes to the wait and no to the request: a tile the country holds,
         // answered with nothing.
-        let decision = networkDecision(for: purpose)
+        let decision = networkDecision(for: .interactive)
         // A downloaded country holds the tile: drawn with no connection, which
         // is the point of having downloaded it. See `TileCache+VectorDrawing.swift`.
         let held = countryTile(forKey: key, wasDurable: stored.wasDurable, token: token, mayFetch: decision.isAllowed)
@@ -632,7 +624,7 @@ nonisolated extension TileCache {
         // memory entry lapses rather than filed for a week without them. A
         // saved copy it would have replaced stays on disk as it was.
         if fetched.isProvisional {
-            return publishProvisionalTile(fetched.image, forKey: key, token: token) ? .loaded(fetched.image) : .failed
+            return publishStaleCoverage(fetched.image, forKey: key, token: token) ? .loaded(fetched.image) : .failed
         }
         // Back into the tier it came from. A tile that was durable is offline
         // coverage some hike is counting on; writing its replacement to the
@@ -651,7 +643,7 @@ nonisolated extension TileCache {
 
     /// Fetches a tile straight into durable storage — the bulk-download path.
     ///
-    /// The counterpart to ``loadTile(forKey:url:purpose:)``: same network fetch, but the
+    /// The counterpart to ``loadTile(forKey:url:)``: same network fetch, but the
     /// bytes land where the OS can't reclaim them. A download is coverage the
     /// user explicitly asked for, and `Caches` is the first thing purged under
     /// storage pressure — a tile evicted from under a saved hike is offline
@@ -659,7 +651,7 @@ nonisolated extension TileCache {
     ///
     /// Returns whether the tile is durably saved once this returns.
     ///
-    /// `@concurrent` for the same reason as ``loadTile(forKey:url:purpose:)``:
+    /// `@concurrent` for the same reason as ``loadTile(forKey:url:)``:
     /// the move and the write are synchronous, so the hop belongs here.
     @concurrent
     @discardableResult func saveTileDurably(forKey key: String, url: URL) async -> Bool {
@@ -731,7 +723,7 @@ nonisolated extension TileCache {
     /// unless the key was deleted while the fetch was in flight.
     ///
     /// A durable write here is a *refresh* of coverage that already exists —
-    /// ``loadTile(forKey:url:purpose:)`` only reaches it for a key that was
+    /// ``loadTile(forKey:url:)`` only reaches it for a key that was
     /// durable before the fetch — so the provider's total is moved by what
     /// this write actually changes rather than gated by
     /// ``reserveDurableBytes(forKey:byteCount:)``. Reserving would be the
@@ -898,7 +890,7 @@ nonisolated extension TileCache {
     /// Moves the browsing cache's copy of a tile into durable storage, keeping
     /// the bytes exactly as the tile server sent them. Used by
     /// ``AutoSaveTileStore`` for tiles the user has already viewed, and so
-    /// already fetched through ``loadTile(forKey:url:purpose:)``, which is what put that
+    /// already fetched through ``loadTile(forKey:url:)``, which is what put that
     /// cached copy there.
     ///
     /// A move, not a re-encode. Providers serve PNG, which is already both a

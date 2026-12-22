@@ -67,7 +67,6 @@ final class AutoSaveController {
     @ObservationIgnored private var activationTask: Task<Void, Never>?
     @ObservationIgnored private var isSuspended = false
     @ObservationIgnored private var hasDeferredSelectionChange = false
-    @ObservationIgnored private var activationRevision: UInt64 = 0
     private weak var deferredHike: Hike?
     /// The tile store this controller drives. Injectable so a test drives one
     /// with its own active hike and its own tile directories rather than the
@@ -456,6 +455,8 @@ final class AutoSaveController {
     /// Builds the corridor of `line` off the main actor once it is read and
     /// hands it to the store, unless a newer activation — another hike, or
     /// another edit of this one — has superseded it by the time it is ready.
+    /// Cancelling is all that stops a superseded build, so call this only
+    /// after ``cancelPendingActivation()``.
     ///
     /// A line of one point or none has no corridor worth the name, so it
     /// stands the hike down instead, and the empty corridor the store held
@@ -463,8 +464,6 @@ final class AutoSaveController {
     /// A read that failed stands nothing down. The corridor up stays up, and
     /// the watch on the line hears it when it is read.
     private func prepareCorridor(for hikeID: UUID, line: SelectedLine.Read) {
-        activationRevision &+= 1
-        let revision = activationRevision
         let installed = corridorLine
         activationTask = Task(priority: .utility) { [weak self] in
             let prepared: PreparedCorridor
@@ -475,7 +474,6 @@ final class AutoSaveController {
             }
             guard let self,
                   !Task.isCancelled,
-                  activationRevision == revision,
                   activeHike?.id == hikeID else { return }
             switch prepared {
             case .tooShort:
@@ -550,7 +548,6 @@ final class AutoSaveController {
     }
 
     private func cancelPendingActivation() {
-        activationRevision &+= 1
         activationTask?.cancel()
         activationTask = nil
     }

@@ -13,7 +13,7 @@
 //  bytes raises is which copy the OS may reclaim, and a hike is counting on the
 //  answer being "not that one". The exception is age. Durable coverage is no
 //  longer deleted for being stale — see
-//  ``TileCache/loadTileResult(forKey:url:purpose:)`` — so "durable wins" over a
+//  ``TileCache/loadTileResult(forKey:url:)`` — so "durable wins" over a
 //  duplicate can now mean deleting the only fresh tile on the device and
 //  keeping the week-old one. Where the browsing copy is the newer of the two,
 //  it is promoted rather than discarded.

@@ -173,6 +173,11 @@ nonisolated extension TileCache {
     /// Admits stale saved coverage to the memory tier, marked as such, so the
     /// draw pass that asked for it can actually paint it. See
     /// ``MemoryTile/servedStaleAt`` for why both halves of that are required.
+    ///
+    /// A tile drawn without the vector extras or the heights it should have
+    /// comes in on the same terms, and goes to no disk: once
+    /// ``staleCoverageRecheckInterval`` is up, the next draw has it drawn
+    /// again, with them if they can be had by then.
     func publishStaleCoverage(
         _ image: TileImage,
         forKey key: String,
@@ -184,18 +189,6 @@ nonisolated extension TileCache {
             cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: Date())
             return true
         }
-    }
-
-    /// Admits a tile drawn without the vector extras the server failed to
-    /// give to the memory tier on stale coverage's terms, and to no disk: it
-    /// answers for ``staleCoverageRecheckInterval``, and the next draw after
-    /// that has it drawn again, with the extras if they can be had by then.
-    func publishProvisionalTile(
-        _ image: TileImage,
-        forKey key: String,
-        token: MutationToken
-    ) -> Bool {
-        publishStaleCoverage(image, forKey: key, token: token)
     }
 
     func publishDiskTile(
