@@ -160,18 +160,8 @@ extension MapSheetHikes {
             activeHikeSection
             Group {
                 reviewSection
-                if community.nearbyListings.isEmpty {
-                    Section {
-                        communityEmptyRow
-                    } header: {
-                        communitySectionHeader
-                    } footer: {
-                        communitySectionFooter
-                    }
-                } else {
-                    sharedSection(imported: imported)
-                    curatedSection(imported: imported)
-                }
+                answerSection(imported: imported)
+                curatedSection(imported: imported)
             }
             // Clear rows, as the hiker's own list has them. A sheet draws a
             // plain list's rows on its glass without asking, but on
@@ -219,47 +209,50 @@ extension MapSheetHikes {
         )
     }
 
-    /// Hikes people published, above the ones a database knows about.
+    /// What the search has to say as a whole, and the hikes people published
+    /// under it.
     ///
-    /// Two sections rather than one ranked list, because the two are not the
-    /// same kind of answer and a hiker reading a row needs to know which they
-    /// are looking at: one is somebody's walk, with their photographs and
-    /// their description on it, and the other is a way marked on
-    /// OpenStreetMap that nobody here has been down. Ranking them together
-    /// buried the first kind under the second wherever a mapped area is
-    /// dense, which is most places worth walking.
+    /// Drawn whatever the answer holds, because the heading, the failure and
+    /// the zoom line are about the answer and not about either kind of row:
+    /// over OpenStreetMap routes alone this section is its heading, with the
+    /// routes' own section under it.
     ///
-    /// Empty sections are absent rather than empty: a heading over nothing is
-    /// a claim that there is a kind of answer here when there is not.
-    @ViewBuilder
-    func sharedSection(imported: [String: Hike]) -> some View {
+    /// Each of those is a view of its own that reads the browser itself, so a
+    /// search starting, failing or getting its place name builds neither this
+    /// list nor its rows again. See `CommunityAnswerViews.swift`.
+    ///
+    /// The published hikes and the routes are two sections rather than one
+    /// ranked list, because the two are not the same kind of answer and a
+    /// hiker reading a row needs to know which they are looking at: one is
+    /// somebody's walk, with their photographs and their description on it,
+    /// and the other is a way marked on OpenStreetMap that nobody here has
+    /// been down. Ranking them together buried the first kind under the
+    /// second wherever a mapped area is dense, which is most places worth
+    /// walking.
+    func answerSection(imported: [String: Hike]) -> some View {
         let listings = community.arranged(sharedListings)
-        if !listings.isEmpty {
-            Section {
-                // A failure over rows that are still on screen. The empty
-                // state is the only place a failure used to be reported, so a
-                // refresh that failed on top of a good list said nothing at
-                // all — and since the rows are deliberately kept, the section
-                // looked like it had simply answered. It has not: these are
-                // the previous area's hikes, and the header says so.
-                if case .failed(let failure) = community.state {
-                    communityRefreshFailureRow(failure)
-                }
-                ForEach(listings) { listing in
-                    communityRow(listing, imported: imported)
-                }
-                .onMove { offsets, destination in
-                    moveCommunity(listings, from: offsets, to: destination)
-                }
-            } header: {
-                communitySectionHeader
-            } footer: {
-                communitySectionFooter
+        return Section {
+            if community.nearbyListings.isEmpty {
+                CommunityEmptyRow(browser: community)
+            } else {
+                CommunityAnswerNotices(browser: community)
             }
+            ForEach(listings) { listing in
+                communityRow(listing, imported: imported)
+            }
+            .onMove { offsets, destination in
+                moveCommunity(listings, from: offsets, to: destination)
+            }
+        } header: {
+            CommunityAnswerHeading(browser: community)
         }
     }
 
-    /// The ways OpenStreetMap knows about, under the walks people shared.
+    /// The ways OpenStreetMap knows about, under the walks people shared, with
+    /// the credit they are owed under them.
+    ///
+    /// Absent rather than empty: a heading over nothing is a claim that there
+    /// is a kind of answer here when there is not.
     @ViewBuilder
     func curatedSection(imported: [String: Hike]) -> some View {
         let listings = community.arranged(curatedListings)
@@ -280,6 +273,8 @@ extension MapSheetHikes {
                     Spacer(minLength: 0)
                 }
                 .textCase(nil)
+            } footer: {
+                curatedCredit(for: listings)
             }
         }
     }
@@ -437,161 +432,6 @@ extension MapSheetHikes {
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("community-review-photos-row")
-    }
-
-    /// What the list is currently able to show.
-    ///
-    /// No opt-in row among them any more: reaching this list at all means the
-    /// tab was selected, and that selection is the opt-in.
-    /// The place the rows are about, and whether more are coming.
-    ///
-    /// Naming the area is the other half of taking the chip away. *Nearby*
-    /// named the query and never the answer, so a hiker who had panned — or
-    /// who opened the app somewhere they were not yesterday — had no way to
-    /// tell which "here" the rows were from. See ``CommunityAreaNaming``.
-    ///
-    /// No *Hide* button in it any more: the off switch is the other segment of
-    /// ``listPicker``, which is on screen at all times and says what it does.
-    var communitySectionHeader: some View {
-        HStack(spacing: 8) {
-            Text(headerTitle)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .accessibilityAddTraits(.isHeader)
-            if community.state == .loading || community.state == .refreshing {
-                ProgressView()
-                    .accessibilityLabel("Loading community hikes")
-            }
-            Spacer(minLength: 0)
-        }
-        .textCase(nil)
-    }
-
-    /// "Community Hikes", or "Near Esztergom" once something has answered and
-    /// MapKit has a name for where.
-    ///
-    /// Just the place, because the picker above it has already said
-    /// *Community* — the heading's whole job here is the *where*. One string
-    /// rather than two `Text`s so it is one spoken phrase: a heading read as
-    /// two elements is read as two headings.
-    var headerTitle: String {
-        guard let areaName = community.areaName else {
-            return String(localized: "Community Hikes")
-        }
-        return String(localized: "Near \(areaName)")
-    }
-
-    /// What a failed refresh says when there are still rows underneath it.
-    ///
-    /// Deliberately not the empty state's wording. Nothing here is missing —
-    /// the hikes below are real and were true when they arrived — so this
-    /// says what did not happen rather than what is not there, and the rows
-    /// keep their meaning by being described rather than disowned.
-    @ViewBuilder
-    func communityRefreshFailureRow(_ failure: CommunityFailure) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label {
-                Text(failure.localizedDescription)
-                    .font(.subheadline.weight(.medium))
-            } icon: {
-                Image(systemName: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
-            }
-            Text("These are the hikes from the last search that worked.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button("Try Again") { community.retry() }
-                .glassButtonStyle()
-                .padding(.top, 2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .listRowSeparator(.hidden)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("community-refresh-failure")
-    }
-
-    /// Says which of the three empty answers this is.
-    ///
-    /// A failure, a search that is still running and an area with nothing in
-    /// it all draw no rows, and telling them apart is the difference between
-    /// "there are none here" and "this did not work" — which is the one the
-    /// hiker can do something about.
-    @ViewBuilder var communityEmptyRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            // Before the state, deliberately. Zoomed out past the ceiling
-            // nothing was asked, so *No community hikes here* would be a claim
-            // about an area nobody looked at — and a spinner, for a hiker who
-            // opted in while looking at a country, would be a promise of an
-            // answer that is never coming.
-            if community.areaPrompt == .zoomIn {
-                Text("Zoom in to look here")
-                    .font(.subheadline.weight(.medium))
-                // Not *a whole country* any more, and deliberately not a
-                // figure either. The old sentence described the old 150 km
-                // ceiling; this one is OpenStreetMap's — see
-                // ``CommunityQueryPolicy/maximumRadiusMeters`` — which a
-                // regional view reaches long before a country does. Spelling
-                // the distance instead would put a number in a string beside
-                // a constant that owns it, and would owe the hiker their own
-                // units on top.
-                Text("This is wider than a search reaches.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                communityStateRow
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .listRowSeparator(.hidden)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("community-nearby-empty")
-    }
-
-    @ViewBuilder var communityStateRow: some View {
-        Group {
-            switch community.state {
-            case .failed(let failure):
-                Text(failure.localizedDescription)
-                    .font(.subheadline.weight(.medium))
-                if let suggestion = failure.recoverySuggestion {
-                    Text(suggestion)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Button("Try Again") { community.retry() }
-                    .glassButtonStyle()
-                    .padding(.top, 2)
-            case .loading, .refreshing:
-                Text("Looking for community hikes…")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            case .idle, .loaded:
-                Text("No community hikes here")
-                    .font(.subheadline.weight(.medium))
-                Text("Move the map and tap Search This Area to look somewhere else.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    /// Why the pill above the map has gone quiet.
-    ///
-    /// Above ``CommunityQueryPolicy/maximumRadiusMeters`` a nearby result
-    /// means "somewhere on this continent", so there is nothing worth asking
-    /// and the *Search this area* pill is disabled. The pill itself stays on
-    /// screen for the whole of this tab now, so this footer is what says
-    /// *why* it cannot be tapped rather than merely standing in for a control
-    /// that is missing — the same distinction the empty state above draws.
-    @ViewBuilder var communitySectionFooter: some View {
-        if community.areaPrompt == .zoomIn,
-           !community.nearbyListings.isEmpty {
-            Text("Zoom in to search somewhere else.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .textCase(nil)
-        }
-        curatedCredit(for: community.nearbyListings)
     }
 
     /// The ODbL credit, drawn only when `listings` actually holds a curated

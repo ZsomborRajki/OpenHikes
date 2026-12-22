@@ -70,7 +70,10 @@ extension OpenHikesModel {
                 : DormantCommonsPhotoSource()
             return MergedCommunityTransport(
                 published: seeded,
-                curated: SeededCuratedTrailSource(showcase: scenario == .showcase),
+                curated: SeededCuratedTrailSource(
+                    showcase: scenario == .showcase,
+                    answersOnce: scenario == .curatedThenUnreachable
+                ),
                 // Heights that reached no network either, so the chart a
                 // curated hike now draws is reachable from automation.
                 elevation: SeededElevationSource(),

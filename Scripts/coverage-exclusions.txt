@@ -352,11 +352,18 @@
 # `WalkSummaryView+Words.swift`'s (`WalkSummaryRemainderTests`,
 # `WalkSummaryHoursTests`).
 #
+# `CommunityAnswerViews` came out of `MapSheetCommunitySection` on 2026-12-22:
+# the *Community* list's heading, its failure and zoom lines and its empty row,
+# each a view of its own so that a search builds no row again
+# (`CommunityListIsolationTests`). Body code moved out of a listed file; what
+# it draws from is `CommunityBrowser`'s, which stays measured.
+#
 # The UI suites still exist and still run locally:
 #
 #   Scripts/run-ui-tests.sh --all
 
 OpenHikes/Community/Browse/CommonsPhotoView.swift
+OpenHikes/Community/Browse/CommunityAnswerViews.swift
 OpenHikes/Community/CommunityFailureSections.swift
 OpenHikes/Community/Browse/CommunityHikeRow.swift
 OpenHikes/Community/Listing/CommunityHikeView+CommonsPhotos.swift

@@ -59,7 +59,7 @@ struct SeededCommunityTransportTests {
     /// answers is which *screens* a scenario can reach — and a scenario that
     /// silently stopped serving rows would leave the suites that name it green
     /// against an empty list.
-    @Test("six scenarios serve rows, one serves a queue and three serve curated trails")
+    @Test("six scenarios serve rows, one serves a queue and five serve curated trails")
     func scenarioCapabilities() {
         let serving = SeededCommunityTransport.Scenario.allCases.filter(\.servesListings)
         #expect(Set(serving) == [.seeded, .published, .reviewing, .curated, .showcase, .commons])
@@ -67,12 +67,39 @@ struct SeededCommunityTransportTests {
         let queueing = SeededCommunityTransport.Scenario.allCases.filter(\.servesQueue)
         #expect(queueing == [.reviewing])
 
-        // Three, and behind the same door as the rest: a launch that names
+        // Behind the same door as the rest: a launch that names
         // none of them gets no curated source, so no suite reaches Overpass
         // by default any more than it reaches CloudKit. See
         // ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
         let curating = SeededCommunityTransport.Scenario.allCases.filter(\.servesCuratedTrails)
-        #expect(Set(curating) == [.curated, .showcase, .commons])
+        #expect(Set(curating) == [.curated, .curatedAlone, .curatedThenUnreachable, .showcase, .commons])
+    }
+
+    /// The list most of the map answers with: the routes, and no hike anybody
+    /// published.
+    @Test("the curated routes can be served with nothing published beside them")
+    func curatedAloneServesOnlyRoutes() async throws {
+        let published = try await Seed.nearby(.curatedAlone)
+        #expect(published.isEmpty)
+        #expect(!SeededCuratedTrailSource().served.isEmpty)
+    }
+
+    /// One answer and then none, so the failure lands over rows.
+    @Test("the routes answer one search, and the next finds no signal")
+    func curatedThenUnreachableFailsTheSecondSearch() async throws {
+        let transport = MergedCommunityTransport(
+            published: Seed.transport(.curatedThenUnreachable),
+            curated: SeededCuratedTrailSource(answersOnce: true)
+        )
+        let area = CommunitySearchArea(coordinate: Seed.anywhere, radiusMeters: 10_000)
+
+        let first = try await transport.listings(near: area, limit: 25, excluding: [], scope: .withCuratedTrails)
+        #expect(first.listings.count(where: { $0.isCurated }) == 2)
+        #expect(first.listings.count == 2)
+
+        await #expect(throws: CommunityFailure.unreachable) {
+            _ = try await transport.listings(near: area, limit: 25, excluding: [], scope: .withCuratedTrails)
+        }
     }
 
     /// The App Store frame's list: two walks along mapped paths, neither of
