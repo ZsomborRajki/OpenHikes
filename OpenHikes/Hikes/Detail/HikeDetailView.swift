@@ -107,6 +107,10 @@ struct HikeDetailView: View {
     /// own body already reads ``SheetPresentation/isCompact`` for its hikes
     /// list, so this screen is rebuilt on that transition either way.
     var isSheetCompact = false
+    /// Builds what this screen draws from a read of the line. A seam, so
+    /// that a suite can hold a build back.
+    var prepareContent: @concurrent @Sendable (SelectedLine.Read) async throws(CancellationError)
+        -> HikeDetailPreparedContent = HikeDetailPreparation.prepare(reading:)
 
     /// The active tile source, mirrored from *Map Modes* so offline downloads use the
     /// same provider (and API key) the map is currently drawing.
@@ -187,20 +191,18 @@ struct HikeDetailView: View {
     /// The clear space between two sections of the card.
     private static let sectionSpacing: CGFloat = 24
 
-    /// Built once per line in `.task`, never in `init`. Scrubbing then resolves
-    /// points in O(log n).
-    @State private var profile: RouteProfile?
-    /// The hike's figures, computed once per line with the route profile off
-    /// the main actor so navigation does not pay the route-sized work, each
-    /// under its own name so every section takes its own — see
-    /// ``HikeDetailFigures``.
-    @State private var figures: HikeDetailFigures?
-    /// The segments the line's pauses cut it into, built with ``figures``.
-    @State private var segments: [RouteSegment] = []
-    /// The line ``profile`` and ``figures`` were built from, so a restart
-    /// of the preparation task can tell a new line from the same one again,
-    /// and so the follow loop can hand the line on with each fix.
-    @State private var preparedLine: PreparedLine?
+    /// What was built from the line, off the main actor and once per line, and
+    /// the ``ShownLine/revision`` it was built at. The figures and the
+    /// segments are read from here whatever the revision, so they stay on
+    /// screen while a newer line's are built.
+    @State private var prepared: (revision: Int, content: HikeDetailPreparedContent)?
+    /// ``prepared`` once it is the line on screen's: none while a newer line's
+    /// is built, so that no graph is drawn of the old line and no fix is
+    /// matched against it.
+    private var current: HikeDetailPreparedContent? {
+        prepared.flatMap { $0.revision == line.revision ? $0.content : nil }
+    }
+    private var profile: RouteProfile? { current?.profile }
     /// Tracker/live-follow positions, isolated in a reference type — see
     /// ``TrackerState``. Drawn on the chart as two separate markers so a manual
     /// scrub and the live position can both be visible at once.
@@ -246,7 +248,7 @@ struct HikeDetailView: View {
         // Handed the session as a reference, like ``WalkControls`` below:
         // this closure is inlined into the body, and none dereferences it.
         .toolbar {
-            WalkBar(hike: hike, profile: profile, walkRevision: preparedLine?.walkRevision, session: walkSession)
+            WalkBar(hike: hike, profile: profile, walkRevision: current?.walkRevision, session: walkSession)
         }
         // On the container rather than on the Details face, so flipping to
         // History neither restarts the profile build nor stops the follow
@@ -280,8 +282,8 @@ struct HikeDetailView: View {
                 }
             }
             placeHighlight(autoFollowEnabled: enabled, profile: profile, trackerDistance: tracker.trackerDistance)
-            if enabled, let profile, let preparedLine {
-                updateLiveFollow(profile: profile, along: preparedLine)
+            if enabled, let current {
+                updateLiveFollow(along: current)
             }
         }
         // A scrub ends with the persistent tracker parked under the finger,
@@ -290,8 +292,8 @@ struct HikeDetailView: View {
         // stopped to drag the chart is, by definition, not producing new
         // fixes, so waiting for one could park the tracker there indefinitely.
         .onChange(of: isScrubbing) { _, scrubbing in
-            guard !scrubbing, let profile, let preparedLine else { return }
-            updateLiveFollow(profile: profile, along: preparedLine)
+            guard !scrubbing, let current else { return }
+            updateLiveFollow(along: current)
         }
         // A download records and commits its own coverage now — see
         // ``OfflineDownloadClaim`` — because this screen is gone the moment
@@ -363,8 +365,8 @@ struct HikeDetailView: View {
                     photoSection
                     placeSection
                     HikeTrailSection(hike: hike)
-                    StatGrid(stats: figures?.grid ?? [])
-                    HikeSegmentList(segments: segments)
+                    StatGrid(stats: prepared?.content.figures.grid ?? [])
+                    HikeSegmentList(segments: prepared?.content.segments ?? [])
                     mapSection
                     aboutSection
                     closingActions(scroller)
@@ -565,7 +567,10 @@ private extension HikeDetailView {
         PlaceCardHeader {
             HikeTitleEditor(hike: hike, interaction: interaction)
         } subtitle: {
-            HikeHeaderSubtitle(hike: hike, text: HikeDetailFigures.subtitle(figures, onDay: hike.date))
+            HikeHeaderSubtitle(
+                hike: hike,
+                text: HikeDetailFigures.subtitle(prepared?.content.figures, onDay: hike.date)
+            )
         }
     }
 
@@ -591,7 +596,7 @@ private extension HikeDetailView {
     /// The rest are each drawn beside what they describe: see
     /// ``HikeDetailFigures``.
     @ViewBuilder private var headlineStats: some View {
-        if let headline = figures?.headline, !headline.isEmpty {
+        if let headline = prepared?.content.figures.headline, !headline.isEmpty {
             StatStrip {
                 ForEach(headline) { stat in
                     StatFigure(stat)
@@ -693,7 +698,7 @@ private extension HikeDetailView {
     /// same grouped box as the statistics above it. Absent until there is a
     /// row for it, which the line's own point count is as soon as it is read.
     @ViewBuilder private var aboutSection: some View {
-        let made = figures?.about ?? []
+        let made = prepared?.content.figures.about ?? []
         if hasMetadata || !made.isEmpty {
             PlaceCardList(title: String(localized: "About")) {
                 if let description = hike.trackDescription { aboutRow("Description", description) }
@@ -787,31 +792,19 @@ private extension HikeDetailView {
     private func prepareLine() async {
         let read = line.show(hike, selection: selectedLine, followedBy: lineStoreWatch)
         let revision = line.revision
-        // The handlers below match fixes against whatever `profile`
-        // holds, so a profile of the old line must not outlive the edit
-        // while the new one is built. Only when the line has changed:
-        // coming back from a pushed screen restarts this task too, and
-        // blanking the chart for that would be a flicker for nothing.
-        if preparedLine?.revision != revision {
-            profile = nil
-        }
-        let prepared: HikeDetailPreparedContent
+        let content: HikeDetailPreparedContent
         do throws(CancellationError) {
-            prepared = try await HikeDetailPreparation.prepare(reading: read)
+            content = try await prepareContent(read)
         } catch {
             return
         }
-        // The build can finish just as a newer line cancels it, and must
-        // not then overwrite what the newer run is about to write.
-        guard !Task.isCancelled else { return }
-        let built = prepared.profile
-        let along = PreparedLine(revision: revision, line: prepared.line, walkRevision: prepared.walkRevision)
+        // A newer line cancels this run, and can land just before it does:
+        // either way what was built here is of an older line, and must
+        // neither be shown nor overwrite the newer run's.
+        guard !Task.isCancelled, revision == line.revision else { return }
         // With what was built from it, so the card is drawn once for both.
-        line.land(prepared.line, from: read)
-        profile = built
-        preparedLine = along
-        figures = prepared.figures
-        segments = prepared.segments
+        line.land(content.line, from: read)
+        prepared = (revision, content)
         // Place the tracker at the start of the track, on both graph and map.
         tracker.trackerDistance = 0
         tracker.clearLiveMatch()
@@ -823,12 +816,12 @@ private extension HikeDetailView {
         // A line with no points (a first read that failed, while it is
         // tried again) has nowhere for the pin, and the policy would leave
         // the last hike's where it was on a map that no longer draws it.
-        if built.coordinate(atDistance: 0) == nil {
+        if content.profile.coordinate(atDistance: 0) == nil {
             highlight.move(to: nil)
         } else {
-            placeHighlight(autoFollowEnabled: hike.autoFollowEnabled, profile: built, trackerDistance: 0)
+            placeHighlight(autoFollowEnabled: hike.autoFollowEnabled, profile: content.profile, trackerDistance: 0)
         }
-        refreshStoredBytes(along: prepared.line.route)
+        refreshStoredBytes(along: content.line.route)
         // Auto-save follows the hike the map draws. When that is no longer
         // this one — an import or a recording took the selection with this
         // screen up — announcing it would point auto-save at the wrong tiles
@@ -841,10 +834,10 @@ private extension HikeDetailView {
         // The maker's save lands here, and a hiker standing still sends
         // no fix to notice the edit by: a walk along the old line must not
         // be shown against the new one.
-        walkSession.endIfRouteChanged(knowing: (hike.id, prepared.walkRevision))
+        walkSession.endIfRouteChanged(knowing: (hike.id, content.walkRevision))
         // Keep the first live fix from racing the widget's initial trail snapshot.
         await backgroundTracker.waitForSelectionPublish()
-        await followLocation(profile: built, along: along)
+        await followLocation()
     }
 
     // MARK: Auto-follow
@@ -860,10 +853,14 @@ private extension HikeDetailView {
     /// through every rest stop. The two moments that used to depend on
     /// the next tick — a scrub ending, and auto-follow being switched on —
     /// are handled by the `onChange` handlers in `body`.
-    private func followLocation(profile: RouteProfile, along prepared: PreparedLine) async {
+    ///
+    /// Asks for ``current`` on every fix rather than keep what the run that
+    /// began it built, because a fix can arrive between a newer line and the
+    /// cancellation it brings.
+    private func followLocation() async {
         await backgroundTracker.whileScreenFollows(hike.id, isMatching: { matchesFixes }, {
             for await _ in locationManager.fixes {
-                updateLiveFollow(profile: profile, along: prepared)
+                if let current { updateLiveFollow(along: current) }
             }
         })
     }
@@ -891,7 +888,7 @@ private extension HikeDetailView {
         }
     }
 
-    /// The no-match half of ``updateLiveFollow(profile:along:)``: clears the live dot
+    /// The no-match half of ``updateLiveFollow(along:)``: clears the live dot
     /// and tells the widget feed what became of the fix, which decides with
     /// its own thresholds whether there is anything to show.
     ///
@@ -902,8 +899,7 @@ private extension HikeDetailView {
     ///   thresholds to it. `nil` for a fix too inaccurate to match, which says
     ///   nothing about where the hiker is — see ``OffTrailWatch``.
     private func clearLiveFollow(
-        profile: RouteProfile,
-        along prepared: PreparedLine,
+        along content: HikeDetailPreparedContent,
         offRoute: (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D)? = nil
     ) {
         // A run of off-route fixes clears a match that is already gone, which
@@ -914,18 +910,18 @@ private extension HikeDetailView {
         if matchesFixes, walkSession.publishes(hikeID: hike.id) {
             backgroundTracker.publishLiveFix(
                 hike: hike,
-                profile: profile,
+                profile: content.profile,
                 match: offRoute,
-                line: prepared.line,
+                line: content.line,
                 walk: walkSession.payload(for: hike.id)
             )
         }
     }
 
-    /// Matches the latest fix against `profile`, and hands the walk and the
-    /// widget the line `prepared` holds, which `profile` was built from, so
-    /// that neither reads it from the hike — see ``ShownLine``.
-    private func updateLiveFollow(profile: RouteProfile, along prepared: PreparedLine) {
+    /// Matches the latest fix against `content`'s profile, and hands the walk
+    /// and the widget the line it was built from, so that neither reads it
+    /// from the hike — see ``ShownLine``.
+    private func updateLiveFollow(along content: HikeDetailPreparedContent) {
         // Split from the match below so only a fix that actually reached the
         // matcher feeds the search policy: a fix too inaccurate to match says
         // nothing about where the hiker is relative to the route, and must
@@ -945,12 +941,12 @@ private extension HikeDetailView {
         let searchScope = follow.search.scope
         let match = FollowAnchor.advance(
             &follow.anchor,
-            on: profile,
+            on: content.profile,
             to: fix,
             scope: searchScope
         )
         guard let fix else {
-            clearLiveFollow(profile: profile, along: prepared)
+            clearLiveFollow(along: content)
             return
         }
         let onRoute = (match?.offRouteMeters ?? .greatestFiniteMagnitude)
@@ -960,7 +956,7 @@ private extension HikeDetailView {
             // Leaving the route is what rearms auto-start after an End: the
             // hiker is off this trail, so coming back to it is a new walk.
             walkSession.recordOffRoute(hikeID: hike.id)
-            clearLiveFollow(profile: profile, along: prepared, offRoute: match)
+            clearLiveFollow(along: content, offRoute: match)
             return
         }
         // The walk is proposed here, on the first matched fix with following
@@ -969,10 +965,10 @@ private extension HikeDetailView {
         // alone starts nothing.
         let completedWalk = walkSession.recordForegroundMatch(
             hike: hike,
-            profile: profile,
+            profile: content.profile,
             distance: match.distanceAlongRoute,
             accuracy: fix.horizontalAccuracy,
-            revision: prepared.walkRevision,
+            revision: content.walkRevision,
             at: fix.timestamp
         )
         if hike.autoFollowEnabled {
@@ -985,9 +981,9 @@ private extension HikeDetailView {
         guard !completedWalk, walkSession.publishes(hikeID: hike.id) else { return }
         backgroundTracker.publishLiveFix(
             hike: hike,
-            profile: profile,
+            profile: content.profile,
             match: match,
-            line: prepared.line,
+            line: content.line,
             walk: walkSession.payload(for: hike.id)
         )
     }

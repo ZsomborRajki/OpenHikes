@@ -19,8 +19,9 @@
 //  left out for the reason they give: each one appends to the sheet's path or
 //  calls a method on the sheet, so everything it reaches is storage that
 //  outlives any one copy of it, and an older closure does exactly what a newer
-//  one would. The trail graph, the community transport, the hike links and
-//  the watch link are left out too, for a plainer reason: each is a `let` of
+//  one would. `prepareContent` is one only a suite sets. The trail graph, the
+//  community transport, the hike links and the watch link are left out too, for a
+//  plainer reason: each is a `let` of
 //  the one `OpenHikesModel`, fixed when it was built, and some of what stands behind
 //  them is a struct that has no identity to compare. Everything else is the same instance on every
 //  pass, compared by identity; its contents changing is something this body

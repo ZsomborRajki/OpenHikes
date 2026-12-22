@@ -29,7 +29,7 @@ extension HikeDetailLineTests {
     private static let contrast = 20
 
     /// How many pixels of the graph's area `window` draws in the hike's color.
-    private static func tintedPixels(of window: UIWindow) throws -> Int {
+    static func tintedPixels(of window: UIWindow) throws -> Int {
         window.layoutIfNeeded()
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

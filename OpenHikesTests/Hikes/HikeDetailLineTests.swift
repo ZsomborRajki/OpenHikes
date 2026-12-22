@@ -57,7 +57,7 @@ final class HikeDetailLineTests {
     /// has read its row, until opened: the read of a new line kept out, as a
     /// long line or a busy store keeps it.
     nonisolated final class HeldFetch: Sendable {
-        private let state = Mutex((isArmed: false, isHolding: false))
+        private let state = Mutex((isArmed: false, isHolding: false, isFailing: false))
         private let release = DispatchSemaphore(value: 0)
 
         /// Whether the held call has read its row and is waiting.
@@ -65,7 +65,11 @@ final class HikeDetailLineTests {
 
         func arm() { state.withLock { $0.isArmed = true } }
 
+        /// Has every fetch from here on fail, or read its row again.
+        func fail(_ isFailing: Bool) { state.withLock { $0.isFailing = isFailing } }
+
         func fetch(_ context: ModelContext, _ id: PersistentIdentifier) throws -> Hike? {
+            if state.withLock({ $0.isFailing }) { throw CocoaError(.fileReadUnknown) }
             let hike = try SelectedLine.fetchHike(context, id)
             let holds = state.withLock { state in
                 defer { state.isArmed = false }
@@ -80,6 +84,9 @@ final class HikeDetailLineTests {
 
         func open() { release.signal() }
     }
+
+    typealias PrepareContent = @concurrent @Sendable (SelectedLine.Read) async throws(CancellationError)
+        -> HikeDetailPreparedContent
 
     let container: ModelContainer
     let model: OpenHikesModel
@@ -170,7 +177,9 @@ final class HikeDetailLineTests {
     func host(
         _ hike: Hike,
         withHikesList: Bool,
-        trailGraphProvider: (any TrailGraphProviding)? = nil
+        trailGraphProvider: (any TrailGraphProviding)? = nil,
+        photoCapture: PhotoCaptureController? = nil,
+        preparing: @escaping PrepareContent = HikeDetailPreparation.prepare(reading:)
     ) throws -> UIWindow {
         let detail = HikeDetailView(
             hike: hike,
@@ -185,8 +194,10 @@ final class HikeDetailLineTests {
             lineStoreWatch: model.selectedLineStoreWatch,
             trailGraphProvider: trailGraphProvider,
             walkSession: model.walkSession,
+            photoCapture: photoCapture,
             photoPins: PhotoMapPinController(),
-            placePins: model.placePins
+            placePins: model.placePins,
+            prepareContent: preparing
         )
         return try window(hosting: VStack {
             if withHikesList { HikesListStandIn() }
