@@ -265,8 +265,8 @@ struct VectorTileLineLabelsTests {
         #expect(stream - 256 > 10)
     }
 
-    @Test("a street's name stays off the room a point's name took")
-    func pointNamesComeFirst() {
+    @Test("a street's name stays off room already taken")
+    func takenRoomIsKept() {
         let line = VectorTileLineLabels.NamedLine(
             category: .minorRoad,
             name: "Utca",

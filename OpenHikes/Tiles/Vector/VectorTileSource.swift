@@ -6,9 +6,9 @@
 //  OpenHikes tile server (#1481), served as Mapbox Vector Tiles in Protomaps'
 //  URL scheme. The app draws them itself (`VectorTileRasterizer`) and hands
 //  the picture to the raster pipeline, so the cache, auto-save and the
-//  network policy treat it as any other tile. A provider with a vector
-//  source keeps its raster template, as the fallback for every tile the
-//  server cannot give (`VectorTileClient`).
+//  network policy treat it as any other tile. A tile the server cannot
+//  give (`VectorTileClient`) comes from the provider's raster template only
+//  where the two are the same map (`TileProvider.fallsBackToRasterTiles`).
 //
 //  A second archive, the extras, holds what OpenStreetMap Carto draws and
 //  the basemap leaves out — car parks with no name, barriers, towers and
