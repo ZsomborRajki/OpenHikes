@@ -105,7 +105,7 @@ struct OfflineCountriesNewBuildTests {
             #expect(harness.downloader.requests.map(\.key) == [
                 OfflineCountryDownloadKey(country: "SI", build: "20261201", role: .basemap),
             ])
-            #expect(harness.downloader.requests.map(\.staged.lastPathComponent) == rebuilt.files.map(\.fileName))
+            #expect(harness.downloader.requests.map(\.key.fileName) == rebuilt.files.map(\.fileName))
             #expect(harness.store.pending().map(\.country) == [rebuilt])
         }
     }

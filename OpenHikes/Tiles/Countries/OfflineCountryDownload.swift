@@ -33,8 +33,9 @@ final class OfflineCountryDownload {
     private(set) var writtenBytes: Int64 = 0
 
     @ObservationIgnored private var written: [OfflineCountryManifest.Role: Int64] = [:]
-    /// The files that are whole, where they wait to be checked.
-    @ObservationIgnored private(set) var staged: [OfflineCountryManifest.Role: URL] = [:]
+    /// The files that are whole in the staging directory, waiting to be
+    /// checked.
+    @ObservationIgnored private(set) var staged: Set<OfflineCountryManifest.Role> = []
     /// What the session kept of a file that stopped part of the way.
     @ObservationIgnored private(set) var resumeData: [OfflineCountryManifest.Role: Data] = [:]
     /// The files a transfer is still out for, which trying again after
@@ -88,7 +89,7 @@ final class OfflineCountryDownload {
     }
 
     /// Whether every one of its files is down.
-    var isStaged: Bool { files.allSatisfy { staged[$0.role] != nil } }
+    var isStaged: Bool { files.allSatisfy { staged.contains($0.role) } }
 
     func set(_ phase: Phase) {
         self.phase = phase
@@ -100,7 +101,7 @@ final class OfflineCountryDownload {
         guard previous.country == country else { return }
         let roles = Set(files.map(\.role))
         resumeData = previous.resumeData.filter { roles.contains($0.key) }
-        staged = previous.staged.filter { roles.contains($0.key) }
+        staged = previous.staged.intersection(roles)
         written = previous.written.filter { roles.contains($0.key) }
         inFlight = previous.inFlight.intersection(roles)
         transfers = previous.transfers.filter { roles.contains($0.key) }
@@ -131,10 +132,10 @@ final class OfflineCountryDownload {
         if phase == .waitingForWiFi { phase = .downloading }
     }
 
-    /// `file` is whole, at `url`.
-    func landed(_ file: OfflineCountryManifest.File, at url: URL) {
+    /// `file` is whole in the staging directory.
+    func landed(_ file: OfflineCountryManifest.File) {
         inFlight.remove(file.role)
-        staged[file.role] = url
+        staged.insert(file.role)
         written[file.role] = file.byteCount
         sumWritten()
     }
@@ -163,7 +164,7 @@ final class OfflineCountryDownload {
     /// next try asks for all of it, rather than checking a path with no
     /// file at it.
     func forget(_ role: OfflineCountryManifest.Role) {
-        staged[role] = nil
+        staged.remove(role)
         written[role] = 0
         resumeData[role] = nil
         sumWritten()

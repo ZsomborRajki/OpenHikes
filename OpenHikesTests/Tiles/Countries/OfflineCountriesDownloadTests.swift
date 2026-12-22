@@ -41,7 +41,7 @@ struct OfflineCountriesDownloadTests {
     ) async -> Setup {
         let store = OfflineCountryStore(directory: directory)
         let server = StubCountryServer(OfflineCountryFixture.manifest(offered))
-        let downloader = StubCountryDownloader()
+        let downloader = StubCountryDownloader(stagingIn: store)
         let archives = OfflineCountryArchives()
         let countries = OfflineCountries(
             store: store,
@@ -100,7 +100,7 @@ struct OfflineCountriesDownloadTests {
 
             #expect(!setup.countries.isInstalled("SI"))
             #expect(setup.countries.downloads["SI"]?.writtenBytes == 0)
-            let staged = try #require(setup.downloader.requests.last).staged
+            let staged = setup.store.stagedURL(for: try #require(country.files.first))
             #expect(!FileManager.default.fileExists(atPath: staged.path))
             #expect(setup.archives.isEmpty)
         }
@@ -203,8 +203,8 @@ struct OfflineCountriesDownloadTests {
             #expect(setup.downloader.cancelled == ["SI"])
             #expect(setup.countries.downloads["SI"] == nil)
             #expect(setup.store.pending().isEmpty)
-            for request in setup.downloader.requests {
-                #expect(!FileManager.default.fileExists(atPath: request.staged.path))
+            for file in country.files {
+                #expect(!FileManager.default.fileExists(atPath: setup.store.stagedURL(for: file).path))
             }
         }
     }

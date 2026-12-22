@@ -366,11 +366,10 @@ final class OfflineCountries {
         if let previous { abandon(previous, besides: download) }
         // A file a transfer is still out for is left to it: a sibling's
         // failure is what this retries.
-        for file in files where download.staged[file.role] == nil && !download.inFlight.contains(file.role) {
+        for file in files where !download.staged.contains(file.role) && !download.inFlight.contains(file.role) {
             let task = downloader.start(
                 Self.key(country, file),
                 from: server.url(of: file),
-                stagingAt: store.stagedURL(for: file),
                 resumeData: download.resumeData[file.role]
             )
             download.began(file.role, transfer: task)
@@ -445,11 +444,11 @@ final class OfflineCountries {
         switch event {
         case let .wrote(transfer, bytes):
             download(for: transfer)?.wrote(bytes, of: transfer.key.role)
-        case let .finished(transfer, staged):
+        case let .finished(transfer):
             guard let download = download(for: transfer),
                   let file = download.files.first(where: { $0.role == transfer.key.role })
             else { return }
-            download.landed(file, at: staged)
+            download.landed(file)
             if download.isStaged {
                 Task { await finish(download) }
             }
@@ -841,9 +840,8 @@ extension OfflineCountries {
             let download = OfflineCountryDownload(country: country, files: entry.files, phase: .downloading)
             downloads[country.id] = download
             for file in entry.files {
-                let staged = store.stagedURL(for: file)
-                if FileManager.default.fileExists(atPath: staged.path) {
-                    download.landed(file, at: staged)
+                if FileManager.default.fileExists(atPath: store.stagedURL(for: file).path) {
+                    download.landed(file)
                 } else if let written = running[Self.key(country, file)] {
                     download.began(file.role)
                     download.wrote(written, of: file.role)

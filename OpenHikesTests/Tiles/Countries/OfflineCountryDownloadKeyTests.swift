@@ -24,27 +24,26 @@ struct OfflineCountryDownloadKeyTests {
         #expect(OfflineCountryDownloadKey(taskDescription: description) == nil)
     }
 
-    /// A file that lands after a relaunch is staged under this name, and the
-    /// model looks for it under the manifest's.
-    @Test("a file is staged under the name the manifest gives it")
-    func stagedName() {
-        let basemap = OfflineCountryDownloadKey(country: "AT", build: "20261117", role: .basemap)
-        let extras = OfflineCountryDownloadKey(country: "AT", build: "20261117", role: .extras)
-        #expect(basemap.fileName == "AT-20261117.pmtiles")
-        #expect(extras.fileName == "AT-extras-20261117.pmtiles")
-        let detail = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .detail)
-        let detailExtras = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .detailExtras)
-        #expect(detail.fileName == "US-CO-detail-20261117.pmtiles")
-        #expect(detailExtras.fileName == "US-CO-detail-extras-20261117.pmtiles")
-        let trails = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .trails)
-        #expect(trails.fileName == "US-CO-trails-20261117.pmtiles")
-        let elevation = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .elevation)
-        #expect(elevation.fileName == "US-CO-elevation-20261117.pmtiles")
-        let routing = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .routing)
-        #expect(routing.fileName == "US-CO-routing-20261117.pmtiles")
-        #expect(OfflineCountryDownloadKey(taskDescription: routing.taskDescription) == routing)
-        let places = OfflineCountryDownloadKey(country: "US-CO", build: "20261117", role: .places)
-        #expect(places.fileName == "US-CO-places-20261117.pmtiles")
-        #expect(OfflineCountryDownloadKey(taskDescription: places.taskDescription) == places)
+    /// Spelled out, because an installed build staged, indexed and asked the
+    /// server for its files under these names.
+    @Test(
+        "a file is staged under the name the manifest gives it",
+        arguments: [
+            (OfflineCountryManifest.Role.basemap, ""),
+            (.extras, "extras-"),
+            (.detail, "detail-"),
+            (.detailExtras, "detail-extras-"),
+            (.trails, "trails-"),
+            (.elevation, "elevation-"),
+            (.routing, "routing-"),
+            (.places, "places-"),
+        ],
+        ["AT", "US-CA"]
+    )
+    func stagedName(file: (role: OfflineCountryManifest.Role, infix: String), area: String) {
+        for build in ["20261117", "20270103"] {
+            let key = OfflineCountryDownloadKey(country: area, build: build, role: file.role)
+            #expect(key.fileName == "\(area)-\(file.infix)\(build).pmtiles")
+        }
     }
 }

@@ -46,8 +46,6 @@ nonisolated struct OfflineCountryTransfers: Sendable {
     /// The files a cancel ended on their own, their areas' others left
     /// running.
     private var cancelledFiles: Set<OfflineCountryDownloadKey> = []
-    /// Where each owner's file goes.
-    private var staging: [OfflineCountryDownloadKey: URL] = [:]
     private var lastProgress: [OfflineCountryDownloadKey: ContinuousClock.Instant] = [:]
     /// The files whose transfer landed and has yet to end.
     private var landed: Set<OfflineCountryDownloadKey> = []
@@ -58,12 +56,11 @@ nonisolated struct OfflineCountryTransfers: Sendable {
         return !cancelled.contains(transfer.key.country) && !cancelledFiles.contains(transfer.key)
     }
 
-    /// `transfer` is starting, with its file to be staged at `url`, and
-    /// whichever task its file had before is no longer taken.
-    mutating func start(_ transfer: OfflineCountryTransfer, stagingAt url: URL) {
+    /// `transfer` is starting, and whichever task its file had before is no
+    /// longer taken.
+    mutating func start(_ transfer: OfflineCountryTransfer) {
         let key = transfer.key
         owners[key] = transfer.task
-        staging[key] = url
         lastProgress[key] = nil
         landed.remove(key)
         cancelledFiles.remove(key)
@@ -73,9 +70,8 @@ nonisolated struct OfflineCountryTransfers: Sendable {
     /// launch's included, until one is started for a file of it again.
     mutating func cancel(country: String) {
         cancelled.insert(country)
-        for key in Set(owners.keys).union(staging.keys) where key.country == country {
+        for key in owners.keys where key.country == country {
             owners[key] = nil
-            staging[key] = nil
             lastProgress[key] = nil
             landed.remove(key)
         }
@@ -87,7 +83,6 @@ nonisolated struct OfflineCountryTransfers: Sendable {
     mutating func cancel(_ key: OfflineCountryDownloadKey) {
         cancelledFiles.insert(key)
         owners[key] = nil
-        staging[key] = nil
         lastProgress[key] = nil
         landed.remove(key)
     }
@@ -105,20 +100,13 @@ nonisolated struct OfflineCountryTransfers: Sendable {
         return true
     }
 
-    /// Stages `transfer`'s file through `move`, when it is its file's, and
-    /// answers where: where its start said, or `fallback` for a task an
-    /// earlier launch started, since a relaunch forgets what was staged
-    /// where. `nil`, and nothing moved, for any other task.
-    mutating func land(
-        _ transfer: OfflineCountryTransfer,
-        fallback: URL,
-        by move: (URL) throws -> Void
-    ) rethrows -> URL? {
-        guard takes(transfer) else { return nil }
-        let staged = staging[transfer.key] ?? fallback
-        try move(staged)
+    /// Stages `transfer`'s file through `move`, and answers whether it did:
+    /// nothing is moved for a task that is not its file's.
+    mutating func land(_ transfer: OfflineCountryTransfer, by move: () throws -> Void) rethrows -> Bool {
+        guard takes(transfer) else { return false }
+        try move()
         landed.insert(transfer.key)
-        return staged
+        return true
     }
 
     /// `transfer` ended. Its file keeps it as its owner, so a task it
@@ -126,7 +114,6 @@ nonisolated struct OfflineCountryTransfers: Sendable {
     mutating func end(_ transfer: OfflineCountryTransfer) -> Ending {
         guard takes(transfer) else { return .refused }
         let key = transfer.key
-        staging[key] = nil
         lastProgress[key] = nil
         return landed.remove(key) != nil ? .landed : .stopped
     }

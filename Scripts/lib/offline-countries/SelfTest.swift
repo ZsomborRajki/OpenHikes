@@ -144,7 +144,7 @@ extension Tool {
             metadata: Array("{}".utf8)
         )
         let file = try await cutTrails(id: "SI", rings: [slovenia], build: "20261117", from: source, into: directory, server: nil)
-        guard file.role == .trails, file.path == "countries/SI-trails-20261117.pmtiles", file.hasSafeName else {
+        guard file.role == .trails, file.path == "countries/SI-trails-20261117.pmtiles", file.hasSafeName(area: "SI", build: "20261117") else {
             fail("the day hikes are listed as \(file)")
         }
         let archive = try PMTilesArchive(contentsOf: directory.appending(path: file.fileName))
@@ -247,7 +247,7 @@ extension Tool {
         var count = 0
         for (id, ring) in [("SI", slovenia), ("NO", sixty)] {
             let file = try await cutElevation(id: id, rings: [ring], build: "20261124", from: source, into: directory, server: nil)
-            guard file.role == .elevation, file.path == "countries/\(id)-elevation-20261124.pmtiles", file.hasSafeName,
+            guard file.role == .elevation, file.path == "countries/\(id)-elevation-20261124.pmtiles", file.hasSafeName(area: id, build: "20261124"),
                   file.minimumZoom == SquareArchive.elevation.zoom
             else { fail("the heights are listed as \(file)") }
             let archive = try PMTilesArchive(contentsOf: directory.appending(path: file.fileName))
@@ -338,7 +338,7 @@ extension Tool {
         )
         let slovenia: Ring = [(14.3, 45.9), (14.8, 45.9), (14.8, 46.3), (14.3, 46.3), (14.3, 45.9)]
         let file = try await cutRouting(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
-        guard file.role == .routing, file.path == "countries/SI-routing-20261201.pmtiles", file.hasSafeName,
+        guard file.role == .routing, file.path == "countries/SI-routing-20261201.pmtiles", file.hasSafeName(area: "SI", build: "20261201"),
               file.minimumZoom == SquareArchive.routing.zoom, file.maximumZoom == SquareArchive.routing.zoom
         else { fail("the trail graph is listed as \(file)") }
         let archive = try PMTilesArchive(contentsOf: directory.appending(path: file.fileName))
@@ -446,7 +446,7 @@ extension Tool {
         )
         let slovenia: Ring = [(13.4, 45.5), (16.5, 45.5), (16.5, 46.8), (13.4, 46.8), (13.4, 45.5)]
         let file = try await cutPlaces(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
-        guard file.role == .places, file.path == "countries/SI-places-20261201.pmtiles", file.hasSafeName,
+        guard file.role == .places, file.path == "countries/SI-places-20261201.pmtiles", file.hasSafeName(area: "SI", build: "20261201"),
               file.minimumZoom == SquareArchive.places.zoom, file.maximumZoom == SquareArchive.places.zoom
         else { fail("the places are listed as \(file)") }
         let archive = try PMTilesArchive(contentsOf: directory.appending(path: file.fileName))

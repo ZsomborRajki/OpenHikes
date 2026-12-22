@@ -50,7 +50,7 @@ struct OfflineCountriesRetryTests {
     private func setUp(in directory: URL, offering offered: [OfflineCountryManifest.Country]) async -> Setup {
         let store = OfflineCountryStore(directory: directory)
         let server = StubCountryServer(OfflineCountryFixture.manifest(offered))
-        let downloader = StubCountryDownloader()
+        let downloader = StubCountryDownloader(stagingIn: store)
         let room = Room()
         let countries = OfflineCountries(
             store: store,
