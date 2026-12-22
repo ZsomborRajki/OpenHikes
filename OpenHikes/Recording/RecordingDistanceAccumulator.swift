@@ -19,7 +19,9 @@ import OpenHikesShared
 /// be left behind by a reset that only half the paths know about.
 nonisolated struct RecordingDistanceAccumulator: Sendable {
     private(set) var distanceMeters = 0.0
-    private(set) var isStationary = false
+    /// Whether the hiker is standing still, by the rule that takes their GPS
+    /// wander back out of ``distanceMeters``.
+    var isStationary: Bool { stationaryAnchor != nil }
     /// Time actually spent recording: the sum of the gaps between consecutive
     /// accepted points, minus the gap a pause opened. Averaging distance over
     /// wall-clock instead would let a long lunch stop drag the average speed
@@ -27,9 +29,11 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
     private(set) var recordedDuration = 0.0
 
     private var elevation = ElevationAccumulator()
+    /// The last point handed in, whatever it was counted as.
     private var previous: RecordingPoint?
     private var movementWindowStart: RecordingPoint?
     private var movementWindowDistance = 0.0
+    /// Where the hiker came to stand still, and `nil` while they are walking.
     private var stationaryAnchor: RecordingPoint?
     private var motionStationaryStartedAt: Date?
     /// Moving time, by the same rule a *saved* route is measured with.
@@ -57,9 +61,6 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
     /// the map is joined across them, and a pause can carry a hiker a long
     /// way. One entry per pause, so a few dozen at the most.
     private(set) var pausedLegs: [RouteShape.PausedLeg] = []
-    /// Where the last point handed in was, for the leg the next pause opens.
-    /// Not ``previous``, which a stationary window holds back at its anchor.
-    private var lastCoordinate: CLLocationCoordinate2D?
     /// Whether the walk so far has a leg the save would keep — see
     /// ``hasWalkedLeg``.
     private var walkedLegs = TrailRuns.WalkedLegReading()
@@ -72,11 +73,9 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
     /// How long a hiker has to stay inside one small area before the
     /// recording stops calling it walking, and how small that area is.
     ///
-    /// Not private, because ``MovingTimeAccumulator`` answers the same
-    /// question about a saved route that this answers live, and "standing
-    /// still" has to mean one thing in both. A second copy of these two
-    /// numbers would be free to drift, and neither reading would be wrong
-    /// enough to notice.
+    /// Names for ``MovementThresholds``' figures, never figures of their own:
+    /// ``MovingTimeAccumulator`` reads the same two, and "standing still" has
+    /// to mean one thing live and on the saved hike.
     static let stationaryInterval = MovementThresholds.stationaryInterval
     static let stationaryNetDisplacement = MovementThresholds.stationaryNetDisplacement
     private static let resumeDisplacement: CLLocationDistance = 20
@@ -165,38 +164,29 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
         elevation.hasChange ? elevation.lossMeters : nil
     }
 
-    /// Feeds one accepted fix in and reports the distance total after it.
+    /// Feeds one accepted fix in.
     ///
-    /// The three measures are updated in one place because this is the one
-    /// place every accepted point passes through exactly once — on the live
-    /// path and on the replay that rebuilds state from the journal. A moving
-    /// clock or a speed window fed from either of those call sites alone
-    /// would be silently wrong after a recovery.
-    @discardableResult mutating func append(_ point: RecordingPoint) -> Double {
-        // A resume is a new segment, not a continuation. Both of these
-        // measure across the gap between consecutive points, so carrying
-        // either one over a pause would book the whole pause — an hour at
-        // lunch, on a walk that recorded none of it — as walking.
-        //
-        // The moving clock resets itself: the point below carries the pause
-        // through as a ``RouteBoundary``, and ``MovingTimeAccumulator/record(_:)``
-        // drops the leg and its window there. Replacing the accumulator
-        // outright — which is what this used to do — also discarded the
-        // seconds already walked, so the live readout fell back to zero the
-        // moment a hiker resumed.
+    /// Every measure is updated here because this is the one place every
+    /// accepted point passes through exactly once — on the live path and on
+    /// the replay that rebuilds state from the journal. A moving clock or a
+    /// speed window fed from either of those call sites alone would be
+    /// silently wrong after a recovery.
+    mutating func append(_ point: RecordingPoint) {
+        // The speed window measures across the gap between points, so one kept
+        // over a pause would count the pause as walking. ``movingTime`` is not
+        // reset with it: it drops the paused leg itself, at the point's
+        // ``RouteBoundary``, and holds the seconds walked before the pause.
         if point.flags.contains(.resumed) {
             recentWindow.removeAll(keepingCapacity: true)
-            if let lastCoordinate {
-                pausedLegs.append(RouteShape.PausedLeg(from: lastCoordinate, to: point.coordinate))
+            if let previous {
+                pausedLegs.append(RouteShape.PausedLeg(from: previous.coordinate, to: point.coordinate))
             }
         }
-        lastCoordinate = point.coordinate
         walkedLegs.read(arrivingAcrossPause: point.flags.contains(.resumed))
-        let distance = accumulate(point)
+        accumulate(point)
         movingTime.record(point.routeCoordinate)
-        appendRecentSample(at: point.timestamp, distanceMeters: distance)
-        segments.record(point, distanceMeters: distance)
-        return distance
+        appendRecentSample(at: point.timestamp, distanceMeters: distanceMeters)
+        segments.record(point, distanceMeters: distanceMeters)
     }
 
     /// Trims the trailing window and adds `point` to it.
@@ -227,128 +217,79 @@ nonisolated struct RecordingDistanceAccumulator: Sendable {
         }
     }
 
-    private mutating func accumulate(_ point: RecordingPoint) -> Double {
-        // The height a recording resumes at is an observation, but it is not
-        // a step from the one before the pause: that is the same break the
-        // watch's own accumulator makes, so the two count one walk alike.
-        // Through the route point rather than the flag, so the live figure
-        // and the saved one end their runs by one rule — `routeCoordinate`
-        // is where `.resumed` becomes the saved route's pause boundary.
+    /// Counts the leg that ends at `point`, and moves ``previous`` on to it.
+    private mutating func accumulate(_ point: RecordingPoint) {
+        // Through the route point rather than the flag, so the live climb and
+        // the saved one end their runs at a pause by one rule:
+        // `routeCoordinate` is where `.resumed` becomes the route's boundary.
         elevation.record(point.routeCoordinate)
-        guard let previous else {
-            previous = point
-            movementWindowStart = point
-            _ = updateMotionStationaryStart(for: point)
-            return distanceMeters
+        // Before any return: a point that counts no leg still starts or ends
+        // the time the motion sensors have called the hiker still.
+        let beganMotionStationary = updateMotionStationaryStart(for: point)
+        defer { previous = point }
+        guard let previous, !point.flags.contains(.resumed) else {
+            restartMovementWindow(at: point)
+            return
+        }
+        recordedDuration += max(0, point.timestamp.timeIntervalSince(previous.timestamp))
+
+        // Carried ground is never weighed for stillness, so it ends a stop
+        // too, and counts from the point before it rather than the anchor.
+        let isCarried = point.flags.contains(.carried)
+        if let stationaryAnchor, !isCarried {
+            let displacement = RouteGeometry.distanceMeters(
+                from: stationaryAnchor.coordinate,
+                to: point.coordinate
+            )
+            guard !point.flags.contains(.motionStationary),
+                  displacement > Self.resumeDisplacement else { return }
+            distanceMeters += displacement
+            restartMovementWindow(at: point)
+            return
         }
 
-        if point.flags.contains(.resumed) { return handleResumed(point) }
-
-        let beganMotionStationary = updateMotionStationaryStart(for: point)
-        recordedDuration += max(
-            0,
-            point.timestamp.timeIntervalSince(previous.timestamp)
-        )
-
-        if point.flags.contains(.carried) { return handleCarried(point, previous: previous) }
-        if let result = handleStationary(point, previous: previous) { return result }
-
-        let leg = RouteGeometry.distanceMeters(
-            from: previous.coordinate,
-            to: point.coordinate
-        )
+        let leg = RouteGeometry.distanceMeters(from: previous.coordinate, to: point.coordinate)
         distanceMeters += leg
         movementWindowDistance += leg
-        self.previous = point
-        return updateMovementWindow(point: point, beganMotionStationary: beganMotionStationary)
-    }
-
-    private mutating func handleResumed(_ point: RecordingPoint) -> Double {
-        previous = point
-        movementWindowStart = point
-        movementWindowDistance = 0
-        stationaryAnchor = nil
-        isStationary = false
-        _ = updateMotionStationaryStart(for: point)
-        return distanceMeters
-    }
-
-    /// A leg a walk along the trail had already covered — see
-    /// ``RecordingPointFlags/carried``. Counted in full, and every window
-    /// starts again from its end, so no stretch of carried ground is ever
-    /// weighed for stillness: what follows it is weighed from where it ends.
-    private mutating func handleCarried(
-        _ point: RecordingPoint,
-        previous: RecordingPoint
-    ) -> Double {
-        distanceMeters += RouteGeometry.distanceMeters(
-            from: previous.coordinate,
-            to: point.coordinate
-        )
-        self.previous = point
-        movementWindowStart = point
-        movementWindowDistance = 0
-        stationaryAnchor = nil
-        isStationary = false
-        return distanceMeters
-    }
-
-    private mutating func handleStationary(
-        _ point: RecordingPoint,
-        previous: RecordingPoint
-    ) -> Double? {
-        guard isStationary else { return nil }
-        let anchor = stationaryAnchor ?? previous
-        let displacement = RouteGeometry.distanceMeters(
-            from: anchor.coordinate,
-            to: point.coordinate
-        )
-        self.previous = point
-        if point.flags.contains(.motionStationary) { return distanceMeters }
-        guard displacement > Self.resumeDisplacement else { return distanceMeters }
-        isStationary = false
-        stationaryAnchor = nil
-        distanceMeters += displacement
-        movementWindowStart = point
-        movementWindowDistance = 0
-        return distanceMeters
-    }
-
-    private mutating func updateMovementWindow(
-        point: RecordingPoint,
-        beganMotionStationary: Bool
-    ) -> Double {
-        if beganMotionStationary {
-            movementWindowStart = point
-            movementWindowDistance = 0
-            return distanceMeters
+        if isCarried || beganMotionStationary {
+            restartMovementWindow(at: point)
+        } else {
+            closeMovementWindow(at: point)
         }
+    }
 
+    /// Weighs what follows for stillness from `point` on, with the hiker
+    /// walking.
+    private mutating func restartMovementWindow(at point: RecordingPoint) {
+        movementWindowStart = point
+        movementWindowDistance = 0
+        stationaryAnchor = nil
+    }
+
+    /// Once the window is long enough to judge, takes back the wander of one
+    /// the hiker stood still through, or starts the next.
+    private mutating func closeMovementWindow(at point: RecordingPoint) {
         guard let movementWindowStart,
               point.timestamp.timeIntervalSince(movementWindowStart.timestamp)
-                >= Self.stationaryInterval else { return distanceMeters }
+                >= Self.stationaryInterval else { return }
 
         let netDisplacement = RouteGeometry.distanceMeters(
             from: movementWindowStart.coordinate,
             to: point.coordinate
         )
         let motionConfirmsStationary = motionStationaryStartedAt.map { startedAt in
-            point.timestamp.timeIntervalSince(startedAt)
-                >= Self.stationaryInterval
+            point.timestamp.timeIntervalSince(startedAt) >= Self.stationaryInterval
         } ?? false
-        if netDisplacement < Self.stationaryNetDisplacement
-            || motionConfirmsStationary {
-            distanceMeters = max(0, distanceMeters - movementWindowDistance)
-            movementWindowDistance = 0
-            stationaryAnchor = movementWindowStart
-            isStationary = true
-        } else {
-            self.movementWindowStart = point
-            movementWindowDistance = 0
+        guard netDisplacement < Self.stationaryNetDisplacement || motionConfirmsStationary else {
+            restartMovementWindow(at: point)
+            return
         }
-        return distanceMeters
+        distanceMeters = max(0, distanceMeters - movementWindowDistance)
+        movementWindowDistance = 0
+        stationaryAnchor = movementWindowStart
     }
 
+    /// Whether `point` is the first of a run the motion sensors call still.
     private mutating func updateMotionStationaryStart(
         for point: RecordingPoint
     ) -> Bool {
