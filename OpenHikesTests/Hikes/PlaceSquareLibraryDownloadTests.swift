@@ -15,30 +15,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import Synchronization
 import Testing
-
-/// Squares a suite says a download holds, in place of
-/// ``OfflineCountryArchives``.
-nonisolated final class StubDownloadedPlaceSquares: DownloadedPlaceSquares {
-    private let held: Mutex<[String: Data]>
-
-    init(_ squares: [String: Data] = [:]) {
-        held = Mutex(squares)
-    }
-
-    /// Changes what the download holds under `name`: a download landing, or
-    /// one deleted when `bytes` is `nil`.
-    func hold(_ bytes: Data?, as name: String) {
-        held.withLock { $0[name] = bytes }
-    }
-
-    func placeSquares(named names: [String]) -> [String: Data] {
-        held.withLock { held in
-            names.reduce(into: [:]) { found, name in found[name] = held[name] }
-        }
-    }
-}
 
 @Suite("Place square library: downloaded squares")
 struct PlaceSquareLibraryDownloadTests {
@@ -50,7 +27,7 @@ struct PlaceSquareLibraryDownloadTests {
 
     private static func makeLibrary(
         _ database: StubTrailCellDatabase,
-        downloads: StubDownloadedPlaceSquares,
+        downloads: StubDownloadedSquares,
         directory: URL? = nil
     ) -> PlaceSquareLibrary {
         PlaceSquareLibrary(database: database, downloads: downloads, directory: directory, clock: TestClock().read)
@@ -64,7 +41,7 @@ struct PlaceSquareLibraryDownloadTests {
     func coveredWithNoSignal() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.spring])])
+        let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.spring])])
 
         let answer = try await Self.makeLibrary(database, downloads: downloads)
             .places(in: [Valley.valley], showing: Valley.everything)
@@ -79,7 +56,7 @@ struct PlaceSquareLibraryDownloadTests {
     func emptySquareIsAnAnswer() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes([])])
+        let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([])])
 
         let answer = try await Self.makeLibrary(database, downloads: downloads)
             .places(in: [Valley.valley], showing: Valley.everything)
@@ -91,7 +68,7 @@ struct PlaceSquareLibraryDownloadTests {
     @Test("a search that reaches past the download asks only for the squares it does not hold")
     func reachingPast() async throws {
         let database = StubTrailCellDatabase(cells: [Valley.eastSquare: Valley.found([Valley.eastViewpoint])])
-        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes([Valley.summit])])
+        let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([Valley.summit])])
 
         let answer = try await Self.makeLibrary(database, downloads: downloads)
             .places(in: [Valley.straddling], showing: Valley.everything)
@@ -107,7 +84,7 @@ struct PlaceSquareLibraryDownloadTests {
     func pastWithNoSignal() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.spring])])
+        let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.spring])])
         let library = Self.makeLibrary(database, downloads: downloads)
 
         let answer = try await library.places(in: [Valley.straddling], showing: Valley.everything)
@@ -126,7 +103,7 @@ struct PlaceSquareLibraryDownloadTests {
         let directory = Valley.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = StubTrailCellDatabase(cells: [Valley.valleySquare: Valley.found([Valley.summit])])
-        let downloads = StubDownloadedPlaceSquares()
+        let downloads = StubDownloadedSquares()
         let library = Self.makeLibrary(database, downloads: downloads, directory: directory)
         #expect(Valley.offered(try await library.places(in: [Valley.valley], showing: Valley.everything)) == [1])
 
@@ -140,7 +117,7 @@ struct PlaceSquareLibraryDownloadTests {
     @Test("a downloaded square this build cannot read is fetched instead")
     func unreadableDownload() async throws {
         let database = StubTrailCellDatabase(cells: [Valley.valleySquare: Valley.found([Valley.summit])])
-        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Data("not a square".utf8)])
+        let downloads = StubDownloadedSquares([Valley.valleySquare: Data("not a square".utf8)])
 
         let answer = try await Self.makeLibrary(database, downloads: downloads)
             .places(in: [Valley.valley], showing: Valley.everything)
@@ -154,7 +131,7 @@ struct PlaceSquareLibraryDownloadTests {
     @Test("the places a download holds are the device's own, with nothing kept and nothing asked")
     func keptPlacesReadTheDownload() async {
         let database = StubTrailCellDatabase()
-        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.farFall])])
+        let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.farFall])])
 
         let held = await Self.makeLibrary(database, downloads: downloads)
             .keptPlaces(near: Valley.valleyArea, showing: Valley.everything, limit: 10)
@@ -175,7 +152,7 @@ struct PlaceSquareLibraryDownloadTests {
         let carParks = (0..<12).map { index in
             Valley.node(100 + Int64(index), 47.62 + Double(index) * 0.0005, 12.90, ["amenity": "parking"])
         }
-        let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: Self.bytes(carParks + [Valley.summit])])
+        let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes(carParks + [Valley.summit])])
         var shown = Valley.everything
         shown.remove(.parking)
 

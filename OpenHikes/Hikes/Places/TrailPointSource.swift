@@ -26,7 +26,7 @@
 //  ahead of time into squares on the tile server — see
 //  ``PlaceSquareGrid`` — and a search asks them first, through
 //  ``PlaceSquareLibrary``, as the day hikes' search asks theirs, and a
-//  downloaded area's squares before those (``DownloadedPlaceSquares``). An
+//  downloaded area's squares before those (``DownloadedSquares``). An
 //  answer from them is the whole of the area's places, and an empty one means
 //  there are none; only where they have no answer is Overpass asked, exactly
 //  as before there were squares. What the squares hold on this device, a

@@ -20,7 +20,7 @@
 //  a line with none (``elevationSquares(_:)``), its trail graph, for a
 //  recording, a walk's junctions and the trail maker
 //  (``trailGraphSquare(named:)``), and its places, for a place search to
-//  read before the tile server and Overpass (``placeSquares(named:)``).
+//  read before the tile server and Overpass (``squares(named:of:)``).
 //
 //  The cache files a drawn tile under the provider's key, which says nothing
 //  of the build it was drawn from, so a tile drawn before a country's build
@@ -201,16 +201,6 @@ nonisolated final class OfflineCountryArchives: Sendable {
         squares(named: [name], of: .routing)[name]
     }
 
-    /// The places' squares of `names` that a downloaded area covers, by
-    /// name, each its ``PlaceSquareFile``'s bytes: an empty square's too,
-    /// which its file holds as a square with no places. A name missing from
-    /// the answer is a square no area here covers, or whose file could not
-    /// be read. Of two areas that cover a square, the newer build's answers,
-    /// as for the day hikes.
-    func placeSquares(named names: [String]) -> [String: Data] {
-        squares(named: names, of: .places)
-    }
-
     /// When the trail graph's region named `name` came onto this device in a
     /// download that holds it: the area's ``Country/arrivedAt``, which
     /// ``redraws(_:drawnAt:)`` reads too, and the latest of them where two
@@ -235,10 +225,17 @@ nonisolated final class OfflineCountryArchives: Sendable {
         return arrivals.max()
     }
 
-    /// The tiles of `set`'s squares named `names`, read out of each area's
-    /// file of them, the newest build's first. A set's file is the role of
-    /// the set's own name, and no area has one of the hiking routes.
-    private func squares(named names: [String], of set: SquareArchive) -> [String: Data] {
+    /// The squares of `set` among `names` that a downloaded area covers, by
+    /// name, each its file's bytes, an empty square's too. A name missing
+    /// from the answer is a square no area here covers, or whose file could
+    /// not be read. A set's file is the role of the set's own name, and no
+    /// area has one of the hiking routes.
+    ///
+    /// Of two areas that cover a square, the newer build's answers, so the
+    /// seam between two areas downloaded a refresh apart is read as the
+    /// newer one has it; the squares the device keeps from the tile server
+    /// mix builds the same way (``TrailCellStore``).
+    func squares(named names: [String], of set: SquareArchive) -> [String: Data] {
         guard let role = OfflineCountryManifest.Role(rawValue: set.rawValue) else { return [:] }
         let held = countries.filter { $0.archives[role] != nil }
         guard !held.isEmpty else { return [:] }

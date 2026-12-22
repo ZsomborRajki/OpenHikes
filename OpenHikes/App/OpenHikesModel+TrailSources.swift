@@ -88,7 +88,7 @@ extension OpenHikesModel {
     /// the maker's place search and its stops' ground alike, or `nil` for a
     /// launch in which neither may reach the tile server.
     ///
-    /// Read out of the downloaded areas first (``DownloadedPlaceSquares``),
+    /// Read out of the downloaded areas first (``DownloadedSquares``),
     /// so a place search over ground the hiker downloaded asks neither the
     /// tile server nor Overpass, and answers with no signal.
     ///

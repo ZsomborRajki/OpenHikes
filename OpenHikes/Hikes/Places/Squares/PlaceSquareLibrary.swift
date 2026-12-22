@@ -4,7 +4,7 @@
 //
 //  A place search answered from the pre-built squares: which squares the
 //  search's boxes touch, the ones this device already holds — those a
-//  downloaded area brought (``DownloadedPlaceSquares``), then those kept from
+//  downloaded area brought (``DownloadedSquares``), then those kept from
 //  earlier searches — one request for the rest, and the places in them that
 //  reach into the boxes. So a search over ground the hiker downloaded asks
 //  nothing of the network, Overpass included, and answers with no signal.
@@ -108,29 +108,35 @@ nonisolated struct PlaceSquareLibrary: Sendable {
             .appendingPathComponent("PlaceSquares", isDirectory: true)
     }
 
-    private let database: any TrailCellFetching
-    /// The squares the downloaded areas brought, read first. `nil` for a
-    /// launch with none to read, every suite's unless it passes some.
-    private let downloads: (any DownloadedPlaceSquares)?
-    /// `nil` for a launch with nowhere to keep squares, which costs a fetch
-    /// per search and breaks nothing.
-    private let store: TrailCellStore?
+    /// The squares, asked for in one request: a search needs at most
+    /// ``maximumSquaresPerSearch``. A launch with nowhere to keep them
+    /// fetches them for every search, and breaks nothing.
+    private let reader: SquareReader<PlaceSquareFile>
 
     /// - Parameter downloads: The squares downloaded areas hold, which the
-    ///   app's launch reads out of ``OfflineCountryArchives/shared``.
+    ///   app's launch reads out of ``OfflineCountryArchives/shared``: the
+    ///   squares that reach an area and a margin round it as wide as a place
+    ///   search reaches past the map. `nil` for a launch with none to read,
+    ///   every suite's unless it passes some.
     /// - Parameter directory: Where fetched squares are kept between
     ///   launches. A suite passes one of its own, and must: the default is
     ///   the app's `Caches`. See *Deliberate test seams* in the repository
     ///   instructions.
     init(
         database: any TrailCellFetching,
-        downloads: (any DownloadedPlaceSquares)? = nil,
+        downloads: (any DownloadedSquares)? = nil,
         directory: URL? = Self.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
-        self.database = database
-        self.downloads = downloads
-        store = directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) }
+        let empty = PlaceSquareFile(places: [])
+        reader = SquareReader(
+            set: .places,
+            database: database,
+            downloads: downloads,
+            store: directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
+            empty: (file: empty, bytes: empty.encoded()),
+            logger: Self.logger
+        ) { _, bytes in try PlaceSquareFile(decoding: bytes) }
     }
 
     /// Every place the squares hold in `boxes` that is drawn as one of
@@ -145,25 +151,20 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     ) async throws -> PlaceSquareAnswer {
         let names = Self.recordNames(covering: boxes)
         guard !names.isEmpty, names.count <= Self.maximumSquaresPerSearch else { return .uncovered }
-        let holding = heldSquares(names)
-        var held = holding.squares
-        let missing = names.filter { held[$0] == nil }
-        if !missing.isEmpty {
-            switch try await fetched(missing) {
-            case .squares(let squares):
-                held.merge(squares) { _, fresh in fresh }
+        let reading = try await reader.read(names)
+        switch reading.shortfall {
+        case nil:
+            break
 
-            case .uncovered:
-                Self.logger.notice("The place squares are not the whole world, so they give no answer.")
-                return .uncovered
+        case .uncovered:
+            Self.logger.notice("The place squares are not the whole world, so they give no answer.")
+            return .uncovered
 
-            case .unreachable:
-                Self.logger.notice("A place square could not be read, so the squares give no answer.")
-                return .unreachable
-            }
+        case .unreachable, .unreadable:
+            Self.logger.notice("A place square could not be read, so the squares give no answer.")
+            return .unreachable
         }
-        let squares = names.compactMap { held[$0] }
-        guard squares.count == names.count else { return .unreachable }
+        let squares = names.compactMap { reading.files[$0] }
         let found = Self.places(in: squares, showing: symbols) { _, ground in
             boxes.contains { $0.overlaps(ground) }
         }
@@ -171,8 +172,8 @@ nonisolated struct PlaceSquareLibrary: Sendable {
         Self.logger.notice(
             """
             A place search read \(names.count, privacy: .public) squares, \
-            \(holding.downloaded, privacy: .public) of them downloaded and \
-            \(missing.count, privacy: .public) fetched, and found \(found.count, privacy: .public) places.
+            \(reading.downloaded, privacy: .public) of them downloaded and \
+            \(reading.asked, privacy: .public) fetched, and found \(found.count, privacy: .public) places.
             """
         )
         return .places(found)
@@ -199,7 +200,7 @@ nonisolated struct PlaceSquareLibrary: Sendable {
         guard limit > 0, names.count <= Self.maximumSquaresPerSearch else { return [] }
         // By where the pin stands, as the store's places are: see
         // ``CommunitySearchArea/contains(_:)``.
-        let squares = heldSquares(names).squares.values
+        let squares = reader.held(names).files.values
         let inArea = Self.places(in: squares, showing: symbols) { pin, _ in
             area.contains(pin)
         }
@@ -273,121 +274,6 @@ nonisolated extension PlaceSquareLibrary {
             }
             .uniqued()
             .map(PlaceSquareGrid.recordName(for:))
-    }
-}
-
-// MARK: - Fetching what is not held
-
-nonisolated private extension PlaceSquareLibrary {
-    /// What a fetch of the squares this device did not hold amounts to.
-    nonisolated enum Fetched {
-        case squares([String: PlaceSquareFile])
-        case uncovered
-        case unreachable
-    }
-
-    /// The squares of a search this device holds.
-    nonisolated struct Held {
-        /// The squares it can read, by name.
-        var squares: [String: PlaceSquareFile]
-        /// How many of them a downloaded area brought.
-        var downloaded: Int
-    }
-
-    /// The squares named `names` that this device holds and can still read:
-    /// those a downloaded area brought, then those kept from earlier searches.
-    func heldSquares(_ names: [String]) -> Held {
-        var held: [String: PlaceSquareFile] = [:]
-        // What a download holds is the square the server would send, kept
-        // for as long as the download, so it answers ahead of a kept copy:
-        // the search reads one build where it can, and the copy no longer has
-        // to last.
-        for (name, bytes) in downloads?.placeSquares(named: names) ?? [:] {
-            guard let square = try? PlaceSquareFile(decoding: bytes) else {
-                Self.logger.error("Downloaded square \(name, privacy: .public) is not a file this build reads.")
-                continue
-            }
-            held[name] = square
-        }
-        let downloaded = held.count
-        for name in names where held[name] == nil {
-            // A kept square that no longer reads is one to fetch again, not a
-            // reason to fail: the file is only a cache.
-            guard let bytes = store?.bytes(ofCellNamed: name),
-                  let square = try? PlaceSquareFile(decoding: bytes)
-            else { continue }
-            held[name] = square
-        }
-        return Held(squares: held, downloaded: downloaded)
-    }
-
-    /// The squares named `names`, in one request: a search needs at most
-    /// ``maximumSquaresPerSearch``.
-    func fetched(_ names: [String]) async throws -> Fetched {
-        let fetch: TrailCellFetch
-        do {
-            fetch = try await database.fetch(cellsNamed: names)
-        } catch {
-            try Task.checkCancellation()
-            Self.logger.error(
-                "The place squares could not be reached: \(error.localizedDescription, privacy: .public)"
-            )
-            return .unreachable
-        }
-
-        // Asked before any square is looked at, the ones that arrived
-        // included, for the reason ``TrailCellLibrary`` asks it: nothing is
-        // read or kept from a set that is not the whole world.
-        switch fetch.manifest {
-        case .complete:
-            break
-
-        case .absent:
-            return .uncovered
-
-        case .unread:
-            return .unreachable
-        }
-
-        var squares: [String: PlaceSquareFile] = [:]
-        var fresh: [(name: String, bytes: Data)] = []
-        var unread = 0
-        for name in names {
-            switch fetch.cells[name] ?? .failed {
-            case .found(let bytes):
-                // Read before it is kept, so bytes that are not a square are
-                // never what the next search finds on disk.
-                guard let square = try? PlaceSquareFile(decoding: bytes) else {
-                    Self.logger.error("Square \(name, privacy: .public) is not a file this build reads.")
-                    unread += 1
-                    continue
-                }
-                squares[name] = square
-                fresh.append((name: name, bytes: bytes))
-
-            case .absent:
-                // No record, in a set that is the whole world: ground with no
-                // places on it, and worth remembering as such.
-                let empty = PlaceSquareFile(places: [])
-                squares[name] = empty
-                fresh.append((name: name, bytes: empty.encoded()))
-
-            case .failed:
-                unread += 1
-            }
-        }
-        // Kept whether or not the rest arrived — see this file's header.
-        store?.save(fresh)
-        guard unread == 0 else {
-            Self.logger.notice(
-                """
-                \(unread, privacy: .public) of \(names.count, privacy: .public) place squares \
-                could not be read; the rest are kept.
-                """
-            )
-            return .unreachable
-        }
-        return .squares(squares)
     }
 }
 
