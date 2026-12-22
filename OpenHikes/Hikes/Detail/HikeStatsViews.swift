@@ -25,70 +25,15 @@ nonisolated struct Stat: Identifiable, Sendable {
     /// "Average Speed" for "Avg Speed" (*Settled decisions* in the repository
     /// instructions). `nil` reads ``label``.
     let spokenLabel: String?
-    /// Drawn in the card's strip rather than its list — see ``StatHalves``.
-    let isHeadline: Bool
 
     init(
         _ label: LocalizedStringResource,
         _ value: String,
-        spokenAs spokenLabel: LocalizedStringResource? = nil,
-        headline: Bool = false
+        spokenAs spokenLabel: LocalizedStringResource? = nil
     ) {
         self.label = String(localized: label)
         self.value = value
         self.spokenLabel = spokenLabel.map { String(localized: $0) }
-        isHeadline = headline
-    }
-}
-
-/// A screen's ``Stat``s sorted into the place card's two halves: the headline
-/// figures for its strip and the rest for its list, each half in the order the
-/// stats were given.
-///
-/// The one place that sorts them. ``StatSummary`` draws the halves together,
-/// and the hike detail apart, with its sections between them — so a screen
-/// keeps one of these, built once per set of stats, rather than filtering the
-/// same array twice in its body.
-nonisolated struct StatHalves: Sendable {
-    let headline: [Stat]
-    let details: [Stat]
-
-    init(_ stats: [Stat]) {
-        // `partitioned(by:)` answers (does not satisfy, satisfies), and each
-        // half keeps the given order.
-        (details, headline) = stats.partitioned(by: \.isHeadline)
-    }
-}
-
-/// A screen's numbers the way an Apple Maps place card draws a place's: the
-/// few that answer "how big is it" in a strip across the top, and the rest in
-/// one grouped list under a heading.
-///
-/// The hike detail, the community preview and a walk's summary all hand it
-/// their ``Stat``s. The recording screen builds the same two halves out of
-/// ``StatStrip`` and ``StatList`` itself, because its duration is a clock
-/// rather than a value and has to tick inside the strip.
-struct StatSummary: View {
-    let stats: [Stat]
-
-    var body: some View {
-        let halves = StatHalves(stats)
-        VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
-            if !halves.headline.isEmpty {
-                StatStrip {
-                    ForEach(halves.headline) { stat in
-                        StatFigure(stat)
-                    }
-                }
-            }
-            if !halves.details.isEmpty {
-                StatList {
-                    ForEach(halves.details) { stat in
-                        StatRow(stat)
-                    }
-                }
-            }
-        }
     }
 }
 

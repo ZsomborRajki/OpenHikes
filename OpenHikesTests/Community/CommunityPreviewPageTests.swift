@@ -58,7 +58,7 @@ struct CommunityPreviewPageTests {
     private static func distanceStat(
         of page: HikeDetailPreparedContent
     ) -> String? {
-        page.stats.first { $0.label == "Distance" }?.value
+        page.figures.headline.first { $0.label == "Distance" }?.value
     }
 
     /// The two screens a hiker compares have to state the same length, and the

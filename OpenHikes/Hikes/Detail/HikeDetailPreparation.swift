@@ -11,10 +11,8 @@ import OpenHikesData
 
 nonisolated struct HikeDetailPreparedContent: Sendable {
     let profile: RouteProfile
-    /// Every figure, as a list — what a screen that lists them all draws.
-    let stats: [Stat]
-    /// The same figures by name, for the hike's own screen, which draws each
-    /// where it belongs — see ``HikeDetailFigures``.
+    /// Every figure under its own name, so each screen draws it where it
+    /// belongs — see ``HikeDetailFigures``.
     let figures: HikeDetailFigures
     /// The segments the line's pauses cut it into, or none for a hike in one
     /// piece — see ``RouteSegments``.
@@ -68,7 +66,6 @@ nonisolated enum HikeDetailPreparation {
         )
         return HikeDetailPreparedContent(
             profile: profile,
-            stats: figures.all,
             figures: figures,
             segments: segments.finish(distanceMeters: line.distanceMeters),
             line: line,
@@ -106,14 +103,13 @@ nonisolated enum HikeDetailPreparation {
             distance: Stat(
                 "Distance",
                 Measurement(value: distanceMeters, unit: UnitLength.meters)
-                    .formatted(.measurement(width: .abbreviated, usage: .road)),
-                headline: true
+                    .formatted(.measurement(width: .abbreviated, usage: .road))
             ),
             time: statistics.duration.map { duration in
-                Stat("Duration", HikeFormat.duration(duration), headline: true)
+                Stat("Duration", HikeFormat.duration(duration))
             } ?? estimatedTime(distanceMeters: distanceMeters, statistics: statistics),
             gain: statistics.elevation.gainMeters.map { meters in
-                Stat("Elevation Gain", HikeFormat.elevation(meters), headline: true)
+                Stat("Elevation Gain", HikeFormat.elevation(meters))
             },
             loss: statistics.elevation.lossMeters.map { meters in
                 Stat("Elevation Loss", HikeFormat.elevation(meters))
@@ -202,7 +198,7 @@ nonisolated enum HikeDetailPreparation {
             ascentMeters: ascentMeters,
             descentMeters: descentMeters
         )
-        return Stat("Estimated Time", HikeFormat.travelTime(seconds), headline: true)
+        return Stat("Estimated Time", HikeFormat.travelTime(seconds))
     }
 
     private static func formatted(_ date: Date) -> String {

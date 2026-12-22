@@ -4,8 +4,7 @@
 //
 //  The title row of an Apple Maps place card: a bold title over a secondary
 //  line, and the screen's own controls on the trailing edge, where Maps puts
-//  Share and Close. The hike detail and a walk's summary both open with one,
-//  over the stats ``StatSummary`` draws.
+//  Share and Close. The hike detail and a walk's summary both open with one.
 //
 //  A place's card leads with its symbol. A hike's has nothing before its
 //  name, as Maps has nothing before a place's.

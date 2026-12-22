@@ -8,8 +8,8 @@
 //  highest and the lowest on the graph's readout, and the first and the last
 //  moment as the hours under the hike's name.
 //
-//  The list every other screen draws is held here too: the same figures, in
-//  the order they always had.
+//  What the community preview draws is held here too: every figure, the
+//  strip's three first and the rest in one list.
 //
 
 import Foundation
@@ -46,9 +46,7 @@ struct HikeDetailFiguresTests {
     func theStripSaysHowBigTheHikeIs() async throws {
         let figures = try await figures()
 
-        let allHeadline = figures.headline.allSatisfy(\.isHeadline)
         #expect(figures.headline.map(\.label) == ["Distance", "Duration", "Elevation Gain"])
-        #expect(allHeadline)
     }
 
     @Test("Statistics holds what is drawn nowhere else: the descent and the three speeds")
@@ -172,20 +170,16 @@ struct HikeDetailFiguresTests {
         let figures = try await figures(clocked: false, heights: false)
 
         #expect(figures.headline.map(\.label) == ["Distance"])
+        #expect(figures.details.map(\.label) == ["Track Points"], "neither half of the preview's card is ever empty")
         #expect(figures.grid.isEmpty)
         #expect(figures.highest == nil)
     }
 
-    /// The community preview and a walk's summary draw the list.
-    @Test("the list every other screen draws is every figure, in the order it always had")
-    func theListKeepsItsOrder() async throws {
-        let prepared = try await HikeDetailPreparation.prepare(
-            route: Self.route(),
-            distanceMeters: Self.distanceMeters
-        )
+    @Test("the community preview draws every figure, the strip's three first and the rest in the list's order")
+    func thePreviewDrawsEveryFigureInOrder() async throws {
+        let figures = try await figures()
 
-        #expect(prepared.stats.map(\.id) == prepared.figures.all.map(\.id))
-        #expect(prepared.stats.map(\.label) == [
+        #expect((figures.headline + figures.details).map(\.label) == [
             "Distance", "Duration", "Elevation Gain", "Elevation Loss", "Max Elevation", "Min Elevation",
             "Overall Avg Speed", "Moving Avg Speed", "Max Speed", "Track Points", "Start", "End",
         ])
