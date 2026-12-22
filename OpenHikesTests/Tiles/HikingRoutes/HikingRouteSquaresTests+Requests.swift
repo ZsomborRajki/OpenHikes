@@ -179,15 +179,15 @@ extension HikingRouteSquaresTests {
         #expect(database.asked.count == 3, "the rest went out once the network could be asked again")
     }
 
-    /// The first of two requests learns that the squares are not the whole
-    /// world, while the rest wait their turn behind it.
+    /// The first of two requests learns that the server lists no squares,
+    /// while the rest wait their turn behind it.
     @Test(
-        "once a request finds the squares are not the whole world, nothing queued behind it is sent",
+        "once a request finds the server lists no squares, nothing queued behind it is sent",
         .timeLimit(.minutes(1))
     )
-    func nothingQueuedIsSentOnceTheSquaresAreNotTheWholeWorld() async {
+    func nothingQueuedIsSentOnceNoSquaresAreListed() async {
         let clock = TestClock()
-        let database = HeldRequests(manifest: .partial)
+        let database = HeldRequests(manifest: .absent)
         let turns = Mutex(0)
         let backOff = HeldBackPause()
         let library = HikingRouteSquares(

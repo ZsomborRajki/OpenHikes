@@ -414,7 +414,7 @@ nonisolated private extension HikingRouteSquares {
         switch answer.manifest {
         case .complete:
             break
-        case .absent, .partial:
+        case .absent:
             Self.logger.notice("The hiking route squares are not the whole world, so the layer draws nothing.")
             state.withLock { $0.unavailableUntil = clock().addingTimeInterval(Self.unavailableRetry) }
             return

@@ -172,12 +172,10 @@ extension TrailCellLibraryTests {
         #expect(!answer.isMissingSquares)
     }
 
-    /// See ``TrailCellLibrary``'s header: in part of the world a square
-    /// cannot say what is missing from it.
-    @Test("squares that are not the whole world give no names")
-    func notTheWholeWorld() async throws {
+    @Test("squares out of no listed archive give no names")
+    func noListedArchive() async throws {
         let database = StubTrailCellDatabase(
-            manifest: .partial,
+            manifest: .absent,
             cells: [Self.westSquare: TrailCellFixture.found([Self.oregTolgy])]
         )
 

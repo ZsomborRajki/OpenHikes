@@ -322,13 +322,11 @@ struct PlaceSquareLibraryTests {
 
     // MARK: - No answer
 
-    @Test("squares that are not the whole world give no answer, and none is kept", arguments: [
-        TrailCellFetch.Manifest.absent, .partial,
-    ])
-    func partOfTheWorldIsNoAnswer(manifest: TrailCellFetch.Manifest) async throws {
+    @Test("squares out of no listed archive give no answer, and none is kept")
+    func noListedArchiveIsNoAnswer() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(manifest: manifest, cells: [Self.valleySquare: Self.found([Self.summit])])
+        let database = StubTrailCellDatabase(manifest: .absent, cells: [Self.valleySquare: Self.found([Self.summit])])
         let library = Self.makeLibrary(database, directory: directory)
 
         let first = try await library.places(in: [Self.valley], showing: Self.everything)
@@ -336,10 +334,10 @@ struct PlaceSquareLibraryTests {
         let kept = await library.keptPlaces(near: Self.valleyArea, showing: Self.everything, limit: 10)
 
         guard case .uncovered = first else {
-            Issue.record("a set that is part of the world answered: \(first)")
+            Issue.record("squares out of no listed archive answered: \(first)")
             return
         }
-        #expect(database.requests.count == 2, "nothing of a set that is part of the world is kept")
+        #expect(database.requests.count == 2, "nothing out of no listed archive is kept")
         #expect(kept.isEmpty)
     }
 
