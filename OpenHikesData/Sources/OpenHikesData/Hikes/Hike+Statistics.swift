@@ -181,7 +181,7 @@ nonisolated public struct HikeRouteStatistics: Sendable {
     ///
     /// The distance is the part of the route the clock actually covers — all
     /// of it for a route stamped throughout, less for a GPX whose stamps start
-    /// late or stop early. See ``Builder/timedDistanceFraction``.
+    /// late or stop early. See ``TimedCoverage``.
     public let averageMetersPerSecond: Double?
     /// The same distance over ``movingDuration`` instead. Always at least
     /// ``averageMetersPerSecond``, and equal to it for a walk with no stop
@@ -203,35 +203,11 @@ nonisolated public struct HikeRouteStatistics: Sendable {
     public struct Builder {
         private let distanceMeters: Double
         private var pointCount = 0
-        private var firstTimestamp: Date?
-        private var lastTimestamp: Date?
+        private var coverage = TimedCoverage()
         private var elevation = ElevationAccumulator()
         private var movingTime = MovingTimeAccumulator()
         private var sustainedSpeed = SustainedSpeedAccumulator()
         private var inferredMeters = 0.0
-        private var walkedMeters = 0.0
-        private var timedMeters = 0.0
-        /// Metres walked since the last stamped point, held until a later
-        /// stamp claims them. Whatever is left here when the route ends is
-        /// the untimed tail, and is never claimed.
-        private var pendingMeters = 0.0
-
-        /// The share of the walked length that lies between the first and the
-        /// last stamped point — the only stretch ``duration`` is a clock for.
-        ///
-        /// A partly stamped GPX otherwise divides a whole route by part of a
-        /// walk: ten kilometres with a clock on the last two report the speed
-        /// of a runner. Cutting the distance by this keeps the numerator and
-        /// the denominator describing the same ground.
-        ///
-        /// It is exactly 1 — and so exactly the number this app has always
-        /// reported — for a route stamped throughout, and also for one that
-        /// loses its stamps only in the middle, where the elapsed clock spans
-        /// the gap regardless.
-        private var timedDistanceFraction: Double {
-            guard walkedMeters > 0 else { return 1 }
-            return min(timedMeters / walkedMeters, 1)
-        }
 
         public init(distanceMeters: Double) {
             self.distanceMeters = distanceMeters
@@ -242,35 +218,18 @@ nonisolated public struct HikeRouteStatistics: Sendable {
         ///   for the first point, which arrives from nowhere.
         public mutating func consume(_ point: RouteCoordinate, segmentMeters: Double) {
             pointCount += 1
-            record(point.timestamp, segmentMeters: segmentMeters)
+            coverage.record(point.timestamp, legMeters: segmentMeters)
             elevation.record(point)
             movingTime.record(point)
             sustainedSpeed.record(point)
             if point.isInferred { inferredMeters += segmentMeters }
         }
 
-        /// Books the segment against the walked length, and against the timed
-        /// length once the clock has reached it.
-        ///
-        /// Metres between two stamped points count even when the points
-        /// between them carry no stamp — the elapsed clock spans them either
-        /// way — so they wait in `pendingMeters` for the next stamp to claim
-        /// them. Metres before the first stamp are never pending, the segment
-        /// arriving at it included, and the ones after the last stamp are
-        /// pending forever, which is how a leading and a trailing untimed
-        /// stretch both fall out of the total.
-        private mutating func record(_ timestamp: Date?, segmentMeters: Double) {
-            walkedMeters += segmentMeters
-            if firstTimestamp != nil { pendingMeters += segmentMeters }
-            guard let timestamp else { return }
-            timedMeters += pendingMeters
-            pendingMeters = 0
-            firstTimestamp = firstTimestamp ?? timestamp
-            lastTimestamp = timestamp
-        }
-
         public consuming func finish() -> HikeRouteStatistics {
-            let elapsedSeconds = HikeRouteStatistics.clock(from: firstTimestamp, to: lastTimestamp)
+            let elapsedSeconds = HikeRouteStatistics.clock(
+                from: coverage.firstTimestamp,
+                to: coverage.lastTimestamp
+            )
             // Moving time is a part of the elapsed clock, so it is reported
             // only alongside one and never longer than one. The accumulator
             // refuses to measure backwards, but a route whose last timestamp
@@ -285,11 +244,11 @@ nonisolated public struct HikeRouteStatistics: Sendable {
             // rather than the metres the moving windows happened to contain: a
             // hiker who found the two rows disagreeing about how far they went
             // would be right to stop believing either.
-            let timedDistanceMeters = distanceMeters * timedDistanceFraction
+            let timedDistanceMeters = distanceMeters * coverage.fraction
             return HikeRouteStatistics(
                 pointCount: pointCount,
-                startDate: firstTimestamp,
-                endDate: lastTimestamp,
+                startDate: coverage.firstTimestamp,
+                endDate: coverage.lastTimestamp,
                 duration: elapsedSeconds,
                 movingDuration: movingSeconds,
                 elevation: RouteElevationSummary(elevation),
