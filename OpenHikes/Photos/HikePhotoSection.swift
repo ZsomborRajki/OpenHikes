@@ -431,35 +431,15 @@ struct HikePhotoThumbnail: View {
 
     private static func symbol(for display: PhotoDisplay) -> String {
         switch display {
-        case .loading, .ready:
-            return "photo"
-        case .unavailable(.notOnThisDevice):
-            return "icloud.slash"
-        case .unavailable(.notDownloaded):
-            return "icloud.and.arrow.down"
-        case .unavailable(.goneFromCommons):
-            return "photo.badge.exclamationmark"
-        case .unavailable(.unreadable):
-            return "exclamationmark.triangle"
-        case .unavailable(.placeOnly):
-            return "mappin.and.ellipse"
+        case .loading, .ready: "photo"
+        case .unavailable(let reason): reason.symbolName
         }
     }
 
     private var accessibilityLabel: String {
         switch display {
-        case .loading, .ready:
-            return label
-        case .unavailable(.notOnThisDevice):
-            return String(localized: "\(label), not on this device")
-        case .unavailable(.notDownloaded):
-            return String(localized: "\(label), not downloaded")
-        case .unavailable(.goneFromCommons):
-            return String(localized: "\(label), no longer on Wikimedia Commons")
-        case .unavailable(.unreadable):
-            return String(localized: "\(label), unavailable")
-        case .unavailable(.placeOnly):
-            return String(localized: "\(label), place only, no photo in the file")
+        case .loading, .ready: label
+        case .unavailable(let reason): reason.spoken(after: label)
         }
     }
 }

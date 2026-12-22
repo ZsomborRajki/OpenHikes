@@ -294,6 +294,35 @@ nonisolated enum PhotoUnavailability: Sendable {
     case unreadable
 }
 
+/// How a missing photograph looks and sounds, wherever it is missing: the
+/// strip's tile, the map's callout and the gallery's page are a tap apart, so
+/// each of them reads these.
+nonisolated extension PhotoUnavailability {
+    /// The glyph that stands in for the photograph.
+    var symbolName: String {
+        switch self {
+        case .goneFromCommons: "photo.badge.exclamationmark"
+        case .notDownloaded: "icloud.and.arrow.down"
+        case .notOnThisDevice: "icloud.slash"
+        // A pin rather than a broken picture: the row is not failing at
+        // anything, and where it was taken is exactly what it has.
+        case .placeOnly: "mappin.and.ellipse"
+        case .unreadable: "exclamationmark.triangle"
+        }
+    }
+
+    /// `name`, with why there is no picture to see, for VoiceOver.
+    func spoken(after name: String) -> String {
+        switch self {
+        case .goneFromCommons: String(localized: "\(name), no longer on Wikimedia Commons")
+        case .notDownloaded: String(localized: "\(name), not downloaded")
+        case .notOnThisDevice: String(localized: "\(name), not on this device")
+        case .placeOnly: String(localized: "\(name), place only, no photo in the file")
+        case .unreadable: String(localized: "\(name), unavailable")
+        }
+    }
+}
+
 /// What one page of the full-screen viewer, or one tile of the strip, is
 /// showing.
 ///

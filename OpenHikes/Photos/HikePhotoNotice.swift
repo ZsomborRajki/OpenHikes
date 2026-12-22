@@ -111,7 +111,7 @@ struct HikePhotoNotice: View {
     /// of this page.
     private var placeOnly: some View {
         ContentUnavailableView {
-            Label("No Photo in the File", systemImage: "mappin.and.ellipse")
+            Label("No Photo in the File", systemImage: reason.symbolName)
         } description: {
             Text(
                 """
@@ -135,7 +135,7 @@ struct HikePhotoNotice: View {
     /// meant.
     private var notOnThisDevice: some View {
         ContentUnavailableView {
-            Label("Not on This Device", systemImage: "icloud.slash")
+            Label("Not on This Device", systemImage: reason.symbolName)
         } description: {
             Text("This photo is on the device it was added on. Only where and when it was taken syncs.")
         }
@@ -150,7 +150,7 @@ struct HikePhotoNotice: View {
     /// reached. No removal, because nothing is wrong with the row.
     private var notDownloaded: some View {
         ContentUnavailableView {
-            Label("Not Downloaded", systemImage: "icloud.and.arrow.down")
+            Label("Not Downloaded", systemImage: reason.symbolName)
         } description: {
             Text(
                 """
@@ -169,7 +169,7 @@ struct HikePhotoNotice: View {
     /// credit stays under it, with its link to the page on Commons.
     private var goneFromCommons: some View {
         ContentUnavailableView {
-            Label("No Longer on Wikimedia Commons", systemImage: "photo.badge.exclamationmark")
+            Label("No Longer on Wikimedia Commons", systemImage: reason.symbolName)
         } description: {
             Text("Wikimedia Commons no longer offers this photo, so it can’t be downloaded again.")
         }
@@ -187,7 +187,7 @@ struct HikePhotoNotice: View {
     /// end it.
     private var unreadable: some View {
         ContentUnavailableView {
-            Label("Photo Unavailable", systemImage: "exclamationmark.triangle")
+            Label("Photo Unavailable", systemImage: reason.symbolName)
         } description: {
             Text(
                 """
