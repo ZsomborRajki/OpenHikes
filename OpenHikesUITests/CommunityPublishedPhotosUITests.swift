@@ -13,7 +13,8 @@
 //  nowhere to go at all.
 //
 //  So the assertion is in two halves, and the negative one is the point:
-//  *Add Photos to This Trail* is there, and *Share Again* is gone. A unit test
+//  *Add Photos to This Trail* is there, and nothing is beside it but the two
+//  items about the listing itself, whatever a fourth might be called. A unit test
 //  can pin where a contribution is aimed, and does — see
 //  ``CommunityOwnListingPhotosTests``. Only a launch can say what the menu on
 //  a live hike puts under the hiker's thumb.
@@ -27,6 +28,13 @@
 import XCTest
 
 nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
+    /// The menu of a hike shared once, with no photographs sent after it.
+    private static let publishedMenuItems = [
+        "community-add-photos-button",
+        "community-liveness-button",
+        "community-withdraw-button",
+    ]
+
     /// The menu on a live hike, and the form behind its first item.
     @MainActor
     func testAPublishedHikeOffersPhotographsRatherThanASecondCopy() {
@@ -46,15 +54,20 @@ nonisolated final class CommunityPublishedPhotosUITests: XCTestCase {
             addPhotos.waitForExistence(timeout: UITestTimeout.existence),
             "a published hike should offer to add photographs to the trail it already is"
         )
-        XCTAssertFalse(
-            app.buttons["Share Again"].exists,
-            "and must not offer a second copy of a walk that is already in the list"
-        )
-        XCTAssertTrue(
-            element("community-liveness-button", in: app).exists,
+        // Everything the menu holds, so that a second copy offered under any
+        // name is one item too many.
+        let offered = app.collectionViews
+            .containing(.any, identifier: "community-add-photos-button")
+            .firstMatch
+            .buttons
+            .allElementsBoundByIndex
+        XCTAssertEqual(
+            offered.map(\.identifier),
+            Self.publishedMenuItems,
             """
-            and must offer the one item that is about the listing itself — without \
-            it a hike taken down has no way back to being shareable
+            and nothing but the check that it is still live, without which a hike \
+            taken down could never be shared again, and the way to ask for its \
+            removal: \(offered.map(\.label))
             """
         )
 

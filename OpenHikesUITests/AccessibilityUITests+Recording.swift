@@ -47,7 +47,10 @@ extension AccessibilityUITests {
             points.waitForExistence(timeout: UITestTimeout.existence)
         )
         XCTAssertEqual(points.label, "Points")
-        XCTAssertNotNil(points.value as? String)
+        XCTAssertFalse(
+            (points.value as? String ?? "").isEmpty,
+            "the count is the row's value, so it has to be spoken with the label"
+        )
 
         // Captioned "Avg Speed", which a voice would have to guess at, and
         // spoken in full, as the watch and the widget's chip speak it. The
@@ -60,7 +63,10 @@ extension AccessibilityUITests {
             averageSpeed.waitForExistence(timeout: UITestTimeout.existence),
             "the live average should be spoken in full"
         )
-        XCTAssertNotNil(averageSpeed.value as? String, "with its speed, or the dash before one, as the value")
+        XCTAssertFalse(
+            (averageSpeed.value as? String ?? "").isEmpty,
+            "with its speed, or the dash before one, as the value"
+        )
 
         try audit(app)
     }

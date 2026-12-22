@@ -250,7 +250,7 @@ extension XCTestCase {
     /// within a second or two of `launch()` returning, and on a machine
     /// running three clones the gap between the app being foregrounded and the
     /// sheet having settled is seconds. It costs that budget only when nothing
-    /// at all happens, which is a failure either way.
+    /// at all happens, and then it fails here rather than at the caller's row.
     @MainActor
     func searchThisAreaIfOffered(in app: XCUIApplication) {
         let pill = element("community-search-this-area", in: app)
@@ -267,7 +267,7 @@ extension XCTestCase {
         // and its *Try Again* only exist once a search has been asked for.
         let grace = Date().addingTimeInterval(UITestTimeout.navigation)
 
-        _ = waitUntil(timeout: UITestTimeout.trace) {
+        let answered = waitUntil(timeout: UITestTimeout.trace) {
             if pill.exists {
                 pill.tap()
                 return true
@@ -275,6 +275,10 @@ extension XCTestCase {
             if anyRow.exists { return true }
             return state.exists && Date() > grace
         }
+        XCTAssertTrue(
+            answered,
+            "the community list never answered: no Search this area, no row and no empty state"
+        )
     }
 
     /// Waits for `target` while re-offering *Search this area*.
