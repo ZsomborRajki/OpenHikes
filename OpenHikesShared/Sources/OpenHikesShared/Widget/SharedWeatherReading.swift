@@ -29,10 +29,9 @@
 //  number only beside what the number describes — see ``Subject`` — and
 //  nothing anywhere else.
 //
-//  **Celsius on the wire**, for the reason `WeatherReadingStore` gives for its
-//  own blob: what is written here is read back by a later build of the widget,
-//  and the bytes must not depend on which unit the provider used that day. The
-//  reader converts on the way to the screen.
+//  **Celsius on the wire**: what is written here is read back by a later build
+//  of the widget, and the bytes must not depend on which unit the provider used
+//  that day. The reader converts on the way to the screen.
 //
 
 import Foundation

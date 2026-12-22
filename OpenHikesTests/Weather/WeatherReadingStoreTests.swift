@@ -8,17 +8,10 @@ import Testing
 @MainActor
 @Suite("Weather reading store")
 struct WeatherReadingStoreTests {
-    private let budapest = CLLocationCoordinate2D(latitude: 47.4979, longitude: 19.0402)
+    let budapest = CLLocationCoordinate2D(latitude: 47.4979, longitude: 19.0402)
     private let capturedAt = Date(timeIntervalSinceReferenceDate: 1_000_000)
-    /// Every measurement a different number, in a different unit from the one
-    /// it is stored in wherever that is possible.
-    ///
-    /// Both halves are the point. Distinct values catch a mapping that crossed
-    /// two fields over, which is the failure this round trip exists for and
-    /// the one that a fixture of round numbers would hide. Unconverted units
-    /// catch the other half: the payload holds Celsius, metres, hectopascals
-    /// and metres per second, so a field written without its conversion comes
-    /// back as kilometres per hour pretending to be metres per second.
+    /// Every measurement a different number, and the units mixed, so that a
+    /// field that came back as another, or in another unit, is told apart.
     private let conditions = WeatherConditions(
         apparentTemperature: Measurement(value: 9, unit: .celsius),
         dewPoint: Measurement(value: 3, unit: .celsius),
@@ -35,11 +28,11 @@ struct WeatherReadingStoreTests {
         )
     )
 
-    private func makeDefaults() throws -> UserDefaults {
+    func makeDefaults() throws -> UserDefaults {
         try #require(UserDefaults(suiteName: "weather-store-\(UUID().uuidString)"))
     }
 
-    private func snapshot(celsius: Double) -> WeatherSnapshot {
+    func snapshot(celsius: Double) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "cloud.rain.fill",
             temperature: Measurement(value: celsius, unit: UnitTemperature.celsius),
@@ -90,7 +83,7 @@ struct WeatherReadingStoreTests {
         store.save(snapshot: snapshot(celsius: 4), subject: .place(budapest, name: "Budapest"))
         let data = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
         var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        object.removeValue(forKey: "subjectKind")
+        object.removeValue(forKey: "subject")
         defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: SettingsKey.lastWeatherReading)
 
         #expect(store.load() == nil)
@@ -260,8 +253,8 @@ struct WeatherReadingStoreTests {
     /// the round-trip test above already leans on, because that conformance is
     /// exactly what a crossed pair of fields would satisfy: two measurements
     /// swapped between `apparentTemperature` and `dewPoint` are still equal to
-    /// themselves. The comparisons are made in a unit the payload does *not*
-    /// store, so a missing conversion fails here rather than travelling.
+    /// themselves. The temperature it feels like is compared in a unit it was
+    /// not stored in, so a unit that was lost on the way fails here.
     @Test("the whole reading survives a launch, not just its temperature")
     func roundTripsEveryReading() throws {
         let defaults = try makeDefaults()
@@ -325,7 +318,9 @@ struct WeatherReadingStoreTests {
             .save(snapshot: snapshot(celsius: 4), subject: .place(budapest, name: "Budapest"))
         let data = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
         var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        object.removeValue(forKey: "conditions")
+        var reading = try #require(object["snapshot"] as? [String: Any])
+        #expect(reading.removeValue(forKey: "conditions") != nil, "the field being removed has to have been there")
+        object["snapshot"] = reading
         defaults.set(
             try JSONSerialization.data(withJSONObject: object),
             forKey: SettingsKey.lastWeatherReading

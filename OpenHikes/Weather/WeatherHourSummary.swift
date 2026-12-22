@@ -37,7 +37,7 @@ import Foundation
 ///
 /// Converted on the way to the screen rather than on the way in, which is the
 /// rule ``WeatherReadingFormat`` already keeps for the current temperature.
-nonisolated struct WeatherHourSummary: Equatable, Sendable, Identifiable {
+nonisolated struct WeatherHourSummary: Codable, Equatable, Sendable, Identifiable {
     /// The hour this describes, at its start.
     let date: Date
     let symbolName: String

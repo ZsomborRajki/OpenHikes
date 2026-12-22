@@ -124,6 +124,64 @@ nonisolated enum WeatherSubject: Equatable, Sendable {
     }
 }
 
+/// How ``WeatherReadingStore`` keeps a subject. Written out because
+/// `CLLocationCoordinate2D` is not `Codable`, and because a coordinate that is
+/// not a place on Earth is refused rather than restored.
+nonisolated extension WeatherSubject: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case hikeID = "hikeID"
+        case kind = "kind"
+        case latitude = "latitude"
+        case longitude = "longitude"
+        case name = "name"
+    }
+
+    private enum Kind: String, Codable {
+        case me = "me"
+        case place = "place"
+        case trail = "trail"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let coordinate = CLLocationCoordinate2D(
+            latitude: try container.decode(Double.self, forKey: .latitude),
+            longitude: try container.decode(Double.self, forKey: .longitude)
+        )
+        guard CLLocationCoordinate2DIsValid(coordinate) else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        switch try container.decode(Kind.self, forKey: .kind) {
+        case .me:
+            self = .me(coordinate)
+        case .place:
+            self = .place(coordinate, name: try container.decode(String.self, forKey: .name))
+        case .trail:
+            self = .trail(
+                coordinate,
+                hikeID: try container.decode(UUID.self, forKey: .hikeID),
+                name: try container.decode(String.self, forKey: .name)
+            )
+        }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(coordinate.latitude, forKey: .latitude)
+        try container.encode(coordinate.longitude, forKey: .longitude)
+        try container.encodeIfPresent(placeName, forKey: .name)
+        switch self {
+        case .me:
+            try container.encode(Kind.me, forKey: .kind)
+        case .place:
+            try container.encode(Kind.place, forKey: .kind)
+        case .trail(_, let hikeID, _):
+            try container.encode(Kind.trail, forKey: .kind)
+            try container.encode(hikeID, forKey: .hikeID)
+        }
+    }
+}
+
 /// Which subject the badge is currently about, and who is allowed to change it.
 ///
 /// The precedence is one rule: **an active recording owns the subject.** While

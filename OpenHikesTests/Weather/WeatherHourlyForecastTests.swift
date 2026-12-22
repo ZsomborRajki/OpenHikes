@@ -98,8 +98,8 @@ struct WeatherHourlyForecastTests {
         )
     }
 
-    /// Stored in Celsius for the reason the current temperature is: the bytes
-    /// must not depend on which unit the provider used that day.
+    /// Stored in the unit the provider used, and still the same temperature
+    /// once it is read in another.
     @Test("an hour's temperature comes back as the same reading in the reader's units")
     func temperatureSurvivesTheUnitFix() throws {
         let defaults = try makeDefaults()

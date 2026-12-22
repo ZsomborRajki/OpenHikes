@@ -133,9 +133,9 @@ struct WeatherDailyForecastTests {
         #expect(stored.map(\.date) == week.map(\.date))
         #expect(stored.map(\.symbolName) == week.map(\.symbolName))
         #expect(stored.map(\.precipitationChance) == week.map(\.precipitationChance))
-        #expect(stored.map(\.sunrise) == week.map(\.sunrise))
-        #expect(stored.map(\.sunset) == week.map(\.sunset))
-        #expect(stored.map(\.civilDusk) == week.map(\.civilDusk))
+        #expect(stored.map(\.daylight.sunrise) == week.map(\.daylight.sunrise))
+        #expect(stored.map(\.daylight.sunset) == week.map(\.daylight.sunset))
+        #expect(stored.map(\.daylight.civilDusk) == week.map(\.daylight.civilDusk))
         #expect(stored.contains { !$0.daylight.hasDaylightTimes }, "a day with no sun comes back with none")
     }
 
@@ -152,16 +152,10 @@ struct WeatherDailyForecastTests {
         #expect(restored.snapshot.days.isEmpty)
     }
 
-    /// The reset policy, asserted on the blob a shipped build actually wrote.
-    ///
-    /// That build asked for `.daily` and kept only its first day, so its blob
-    /// has no `days` key. It is discarded rather than restored as a week-less
-    /// reading, because an empty week already means something else — see
-    /// ``WeatherSnapshot/days``. The cost is one launch that draws no badge
-    /// for the few seconds until WeatherKit answers.
-    ///
-    /// Written through the real encoder with the key removed, rather than by
-    /// hand, so it is the shipped format being decoded and not a guess at it.
+    /// The reset policy. A blob with no `days` key is discarded rather than
+    /// restored as a week-less reading, because an empty week already means
+    /// something else — see ``WeatherSnapshot/days``. The cost is one launch
+    /// that draws no badge for the few seconds until WeatherKit answers.
     @Test("a reading stored before the week existed is dropped, not patched")
     func aBlobWithNoWeekIsDiscarded() throws {
         let defaults = try makeDefaults()
@@ -171,8 +165,10 @@ struct WeatherDailyForecastTests {
         var object = try #require(
             JSONSerialization.jsonObject(with: written) as? [String: Any]
         )
-        #expect(object["days"] != nil, "the field being removed has to have been there")
-        object.removeValue(forKey: "days")
+        var reading = try #require(object["snapshot"] as? [String: Any])
+        #expect(reading["days"] != nil, "the field being removed has to have been there")
+        reading.removeValue(forKey: "days")
+        object["snapshot"] = reading
         defaults.set(
             try JSONSerialization.data(withJSONObject: object),
             forKey: SettingsKey.lastWeatherReading
@@ -181,10 +177,9 @@ struct WeatherDailyForecastTests {
         #expect(WeatherReadingStore(defaults: defaults).load() == nil)
     }
 
-    /// The same policy for each day's sun. The build before #1714 stored
-    /// days without it, and every one of them restored would be a day under
-    /// the midnight sun. Dropped, the reading is fetched again, and the
-    /// *Daylight* card has a day's own light to draw.
+    /// The same policy for each day's sun. A day stored without it would
+    /// restore as a day under the midnight sun. Dropped, the reading is
+    /// fetched again, and the *Daylight* card has a day's own light to draw.
     @Test("a reading stored before its days carried their sun is dropped, not patched")
     func aBlobWithNoSunIsDiscarded() throws {
         let defaults = try makeDefaults()
@@ -194,9 +189,11 @@ struct WeatherDailyForecastTests {
         var object = try #require(
             JSONSerialization.jsonObject(with: written) as? [String: Any]
         )
-        let stored = try #require(object["days"] as? [[String: Any]])
-        #expect(stored.allSatisfy { $0["sun"] != nil }, "the field being removed has to have been there")
-        object["days"] = stored.map { day in day.filter { $0.key != "sun" } }
+        var reading = try #require(object["snapshot"] as? [String: Any])
+        let stored = try #require(reading["days"] as? [[String: Any]])
+        #expect(stored.allSatisfy { $0["daylight"] != nil }, "the field being removed has to have been there")
+        reading["days"] = stored.map { day in day.filter { $0.key != "daylight" } }
+        object["snapshot"] = reading
         defaults.set(
             try JSONSerialization.data(withJSONObject: object),
             forKey: SettingsKey.lastWeatherReading
@@ -205,8 +202,8 @@ struct WeatherDailyForecastTests {
         #expect(WeatherReadingStore(defaults: defaults).load() == nil)
     }
 
-    /// Stored in Celsius for the reason the current temperature is: the bytes
-    /// must not depend on which unit the provider used that day.
+    /// Stored in the unit the provider used, and still the same temperature
+    /// once it is read in another.
     @Test("a day's range comes back as the same reading in the reader's units")
     func temperaturesSurviveTheUnitFix() throws {
         let defaults = try makeDefaults()
