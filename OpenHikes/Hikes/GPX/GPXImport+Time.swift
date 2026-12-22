@@ -55,7 +55,7 @@ nonisolated extension GPXImport {
             // A placeholder parses as readily as a real time, and one at the
             // front of a file makes the walk decades long; see
             // ``PlausibleTimestamp``. Here rather than at each caller because
-            // the metadata time and every point's time come through this.
+            // the file's own time and every point's time come through this.
             return PlausibleTimestamp.validated(
                 (try? fractionalDateStrategy.parse(value))
                     ?? (try? dateStrategy.parse(value))
