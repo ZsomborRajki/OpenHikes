@@ -165,35 +165,23 @@ final class WalkSummaryPin {
     }
 }
 
-/// What a walk's summary leads with — see ``WalkSummaryCoverage``.
-nonisolated enum WalkSummaryGraph {
-    /// Nothing to draw a graph from: a trail with no heights, or a walk
-    /// whose hike has gone. The bar alone, as the summary always drew it.
-    case bar
-    /// The line is still being read or measured: the bar, with the graph's
-    /// room kept under it, so what follows does not move when it lands.
-    case pending
-    /// The trail's profile, and what of it the walk covered.
-    case profile(RouteProfile, ElevationChartCoverage)
-
+extension ElevationGraph {
+    /// What a walk's summary leads with — see ``WalkSummaryCoverage``.
+    ///
     /// - Parameter trail: The trail the summary has prepared, which may be
     ///   an earlier line's for the moment between an edit and the next
     ///   preparation.
     @MainActor
     init(walk: HikeWalk, line: ShownLine, trail: WalkSummaryTrail?) {
         guard walk.hike != nil else {
-            self = .bar
+            self = .absent
             return
         }
         guard let trail, trail.key == WalkSummaryRouteKey(walk: walk, line: line) else {
             // A line that landed with no points has nothing coming.
-            self = line.current?.route.isEmpty == true ? .bar : .pending
+            self = line.current?.route.isEmpty == true ? .absent : .pending
             return
         }
-        guard ElevationChartView.draws(trail.profile) else {
-            self = .bar
-            return
-        }
-        self = .profile(trail.profile, trail.chartCoverage(of: walk, on: line))
+        self.init(trail.profile, coverage: trail.chartCoverage(of: walk, on: line))
     }
 }

@@ -347,7 +347,7 @@
 # the trail's graph: the percentage over it and the graph's wrapper, all body
 # code. What they draw stays measured, and left `WalkSummaryView.swift` for
 # files of its own: which graph a summary gets and what of it was hiked are
-# `WalkSummaryGraph`'s and `ElevationChartCoverage`'s (`WalkSummaryGraphTests`,
+# `ElevationGraph`'s and `ElevationChartCoverage`'s (`WalkSummaryGraphTests`,
 # `ElevationChartCoverageTests`), and the worked-out words are
 # `WalkSummaryView+Words.swift`'s (`WalkSummaryRemainderTests`,
 # `WalkSummaryHoursTests`).

@@ -77,13 +77,13 @@ struct WalkSummaryGraphTests {
         let line = try await shownLine(of: walk)
         let trail = try await preparedTrail(of: walk, on: line)
 
-        guard case let .profile(profile, coverage) = WalkSummaryGraph(walk: walk, line: line, trail: trail) else {
+        guard case let .profile(profile, coverage) = ElevationGraph(walk: walk, line: line, trail: trail) else {
             Issue.record("a prepared trail with heights should be drawn as a graph")
             return
         }
         #expect(profile.totalDistanceMeters == trail.profile.totalDistanceMeters)
-        #expect(coverage.ranges == walk.coverage.ranges)
-        #expect(!coverage.ranges.isEmpty)
+        #expect(coverage?.ranges == walk.coverage.ranges)
+        #expect(!walk.coverage.ranges.isEmpty)
     }
 
     @Test("a trail edited since the walk is drawn with nothing hiked, and its tracker at the trailhead")
@@ -92,11 +92,11 @@ struct WalkSummaryGraphTests {
         let line = try await shownLine(of: walk)
         let trail = try await preparedTrail(of: walk, on: line)
 
-        guard case let .profile(_, coverage) = WalkSummaryGraph(walk: walk, line: line, trail: trail) else {
+        guard case let .profile(_, coverage) = ElevationGraph(walk: walk, line: line, trail: trail) else {
             Issue.record("the trail still has a profile to draw")
             return
         }
-        #expect(coverage.ranges.isEmpty)
+        #expect(coverage?.ranges.isEmpty == true)
         #expect(trail.trackerStart(of: walk, on: line) == 0)
     }
 
@@ -121,7 +121,7 @@ struct WalkSummaryGraphTests {
         let line = try await shownLine(of: walk)
         let trail = try await preparedTrail(of: walk, on: line)
 
-        guard case .bar = WalkSummaryGraph(walk: walk, line: line, trail: trail) else {
+        guard case .absent = ElevationGraph(walk: walk, line: line, trail: trail) else {
             Issue.record("there is no profile to draw without heights")
             return
         }
@@ -132,7 +132,7 @@ struct WalkSummaryGraphTests {
         let walk = walk(in: try Fixture.modelContext())
         walk.hike = nil
 
-        guard case .bar = WalkSummaryGraph(walk: walk, line: ShownLine(), trail: nil) else {
+        guard case .absent = ElevationGraph(walk: walk, line: ShownLine(), trail: nil) else {
             Issue.record("a walk with no hike has no line coming")
             return
         }
@@ -142,12 +142,12 @@ struct WalkSummaryGraphTests {
     func theGraphsRoomIsKeptWhileTheLineIsRead() async throws {
         let walk = walk(in: try Fixture.modelContext())
 
-        guard case .pending = WalkSummaryGraph(walk: walk, line: ShownLine(), trail: nil) else {
+        guard case .pending = ElevationGraph(walk: walk, line: ShownLine(), trail: nil) else {
             Issue.record("a line nobody has read yet is still coming")
             return
         }
         let line = try await shownLine(of: walk)
-        guard case .pending = WalkSummaryGraph(walk: walk, line: line, trail: nil) else {
+        guard case .pending = ElevationGraph(walk: walk, line: line, trail: nil) else {
             Issue.record("a line that has landed is still to be measured")
             return
         }
@@ -163,7 +163,7 @@ struct WalkSummaryGraphTests {
         hike.replaceRoute(with: hike.route.reversed())
         await settleDelegateHop(until: "the new line has landed") { line.isSettled }
 
-        guard case .pending = WalkSummaryGraph(walk: walk, line: line, trail: trail) else {
+        guard case .pending = ElevationGraph(walk: walk, line: line, trail: trail) else {
             Issue.record("the old line's profile must not be drawn as the new line's")
             return
         }

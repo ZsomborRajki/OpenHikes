@@ -125,6 +125,42 @@ final class HikeElevationRequestTests {
         #expect(await task.runs.last?.value == false)
         #expect(source.requests == 2, "one request for each line without heights")
     }
+
+    /// The placeholder is on screen only for a profile that has no heights,
+    /// so it has to ask from its first body, and the line its own answer
+    /// writes takes it off the screen.
+    @Test("the placeholder asks as soon as it is up, and leaving with the new line does not cut its answer short")
+    func thePlaceholderAsksAtOnceAndKeepsItsAnswer() async throws {
+        let hike = Fixture.hike(in: container.mainContext, title: "Drawn", route: Self.heightless(along: 12.86))
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        let selection = ShownLineTests.selection()
+        _ = selection.lines.read(of: hike)
+        selection.watch.follow(hike, since: try #require(selection.lines.readBegan(for: hike)))
+        let shown = ShownLine()
+        let read = shown.show(hike, selection: selection.lines, followedBy: selection.watch)
+        let prepared = try await HikeDetailPreparation.prepare(reading: read)
+
+        // As the screen lands the line and its profile, in one turn.
+        shown.land(prepared.line, from: read)
+        guard case .absent = ElevationGraph(prepared.profile) else {
+            Issue.record("a line with no heights has no graph")
+            return
+        }
+        let request = HikeElevationFill.Request(hike: hike, line: shown)
+        try #require(request.asks, "nothing would ask again before the next line")
+
+        let source = HeldSource()
+        let context = container.mainContext
+        let asking = Task { await request.fill(hike, shown: shown, from: source, in: context) }
+        await settleDelegateHop(until: "the request is out") { source.isHolding }
+        source.open()
+        await settleDelegateHop(until: "the line with heights has landed") { shown.revision > request.lineRevision }
+        asking.cancel()
+
+        #expect(await asking.value, "the heights were saved before the screen let go of the placeholder")
+        let stored = try #require(try ModelContext(container).fetch(FetchDescriptor<Hike>()).first)
+        #expect(stored.route.allSatisfy { $0.elevation?.isFinite == true })
+    }
 }
 
 /// What SwiftUI's `.task(id:)` does with the placeholder's request: runs the

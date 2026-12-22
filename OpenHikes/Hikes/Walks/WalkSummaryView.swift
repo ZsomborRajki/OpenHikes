@@ -116,7 +116,7 @@ struct WalkSummaryView: View {
             VStack(alignment: .leading, spacing: Self.sectionSpacing) {
                 WalkSummaryCoverage(
                     walk: walk,
-                    graph: WalkSummaryGraph(walk: walk, line: line, trail: trail),
+                    graph: ElevationGraph(walk: walk, line: line, trail: trail),
                     // Known to be a change, rather than a profile that has
                     // not arrived.
                     trailHasChanged: trailProfile != nil && !matches,
