@@ -2,7 +2,8 @@
 //  CommunityCuratedUITests.swift
 //  OpenHikesUITests
 //
-//  The mixed list, which is the one the shipping app draws.
+//  The lists that hold OpenStreetMap routes: beside hikes people published,
+//  and on their own.
 //
 //  ``SeededCuratedTrailSource`` and `--ui-test-community=curated` were built
 //  with this class's argument written into them and no class to make it:
@@ -99,6 +100,66 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         XCTAssertFalse(
             isOnScreen("community-osm-credit", in: published),
             "a list of hikes people published owes OpenStreetMap no credit"
+        )
+    }
+
+    /// With nothing published nearby, the routes still get the heading that
+    /// says where the rows are from above them and the credit below them.
+    @MainActor
+    func testAListOfRoutesAloneHasItsHeadingAndItsCredit() {
+        let app = launchCommunity(scenario: .curatedAlone)
+        selectCommunityTab(in: app)
+        let loop = communityRow(titled: SeededCuratedTrail.loopTitle, in: app)
+        let path = communityRow(titled: SeededCuratedTrail.pathTitle, in: app)
+        XCTAssertTrue(awaitCommunityAnswer(path, in: app), "the routes should be listed")
+
+        let credit = element("community-osm-credit", in: app)
+        XCTAssertTrue(
+            scrollUntilVisible(credit, in: app),
+            "a list made of nothing but OpenStreetMap routes must credit its contributors"
+        )
+        XCTAssertGreaterThanOrEqual(
+            credit.frame.minY, path.frame.maxY, "the credit stands under the routes it is about"
+        )
+
+        // No place name: a UI launch asks no geocoder.
+        let heading = app.staticTexts["Community Hikes"]
+        XCTAssertTrue(scrollUntilVisible(heading, in: app), "the list should say where its rows are from")
+        XCTAssertLessThanOrEqual(heading.frame.maxY, loop.frame.minY, "the heading comes before the rows")
+        XCTAssertFalse(
+            communityRow(titled: SeededHike.ridgeTitle, in: app).exists,
+            "precondition: nothing published is in this list"
+        )
+    }
+
+    /// A search that fails over routes alone says so once, above the rows it
+    /// kept, and offers the retry.
+    @MainActor
+    func testAFailedSearchOverRoutesAloneSaysSo() {
+        let app = launchCommunity(scenario: .curatedThenUnreachable)
+        selectCommunityTab(in: app)
+        let loop = communityRow(titled: SeededCuratedTrail.loopTitle, in: app)
+        XCTAssertTrue(awaitCommunityAnswer(loop, in: app), "the first search should answer")
+
+        // Asked again until it has failed: the first tap can land while the
+        // first search is still on its way, and is refused.
+        let pill = element("community-search-this-area", in: app)
+        let failure = element("community-refresh-failure", in: app)
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.trace) {
+                if failure.exists { return true }
+                if pill.exists, pill.isEnabled { pill.tap() }
+                return failure.exists
+            },
+            "a search that failed over kept rows has to say so"
+        )
+        XCTAssertTrue(scrollUntilVisible(failure, in: app))
+        XCTAssertTrue(loop.exists, "the routes from the last search that worked are kept")
+        XCTAssertLessThanOrEqual(failure.frame.maxY, loop.frame.minY, "the failure comes before the rows")
+        XCTAssertTrue(app.buttons["Try Again"].exists, "and it offers the retry")
+        XCTAssertFalse(
+            element("community-nearby-empty", in: app).exists,
+            "the failure is said once, and not in the empty list's words as well"
         )
     }
 

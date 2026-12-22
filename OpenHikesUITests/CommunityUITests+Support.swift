@@ -82,6 +82,10 @@ nonisolated enum SeededCommunityScenario: String {
     /// The only way to reach a *mixed* list from automation, which is the one
     /// the shipping app draws — see ``SeededCuratedTrailSource``.
     case curated = "curated"
+    /// The two OpenStreetMap routes with nothing published beside them.
+    case curatedAlone = "curatedAlone"
+    /// ``curatedAlone`` for one search, and no signal for every one after it.
+    case curatedThenUnreachable = "curatedThenUnreachable"
     case empty = "empty"
     case failing = "failing"
     /// ``seeded``, with a reviewer who has said yes — the only way to reach a

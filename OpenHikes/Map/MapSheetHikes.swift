@@ -91,11 +91,12 @@ struct MapSheetHikes: View, Equatable {
     /// same reason as ``recorder``. Nothing that changes per fix is read
     /// either, so a fix that extends coverage never reaches this body.
     var walkSession: TrailWalkSession
-    /// Published hikes and whether the hiker has asked for them. Only the
-    /// coarse properties are read here — the two result lists, the state, the
-    /// area's name and whether the map is offering to look somewhere else —
-    /// so a pan that raises no offer never reaches this body, and one that
-    /// does reaches it once. The map's results and the typed query's are
+    /// Published hikes and whether the hiker has asked for them. Only the two
+    /// result lists, whether the tab is open and whether its rows are being
+    /// reordered are read here. How a search is going, the area's name and
+    /// what the map is offering are read by the views in
+    /// `CommunityAnswerViews.swift`, so none of them reaches this body or its
+    /// rows. The map's results and the typed query's are
     /// separate lists on purpose; see ``CommunityBrowser``.
     var community: CommunityBrowser
     /// Submissions waiting for a person, which is an empty list for everybody

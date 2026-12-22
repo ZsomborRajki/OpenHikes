@@ -60,6 +60,7 @@ import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
+import Synchronization
 
 #if DEBUG
 
@@ -70,9 +71,18 @@ nonisolated struct SeededCuratedTrailSource: CuratedTrailSourcing {
     /// `SeededCommunityShowcase.swift`.
     let served: [CuratedTrail]
 
-    init(showcase: Bool = false) {
+    /// Whether only the first nearby search is answered, and every later one
+    /// refused.
+    let answersOnce: Bool
+
+    init(showcase: Bool = false, answersOnce: Bool = false) {
         served = showcase ? Self.showcaseTrails : Self.seededTrails
+        self.answersOnce = answersOnce
     }
+
+    /// Whether a source that ``answersOnce`` has. Static because the source is
+    /// a struct copied by what holds it, and a launch builds one.
+    private static let hasAnswered = Mutex(false)
 
     /// Near ``UITestFixture/trailheadLatitude``, so one search answers with
     /// these and the seeded published hikes together.
@@ -109,14 +119,21 @@ nonisolated struct SeededCuratedTrailSource: CuratedTrailSourcing {
         (0, 0), (2, 1), (4, 2), (6, 3),
     ]
 
-    func listings(near area: CommunitySearchArea, limit: Int) -> CuratedListing {
+    func listings(near area: CommunitySearchArea, limit: Int) throws -> CuratedListing {
+        if answersOnce {
+            let isRefused = Self.hasAnswered.withLock { answered in
+                defer { answered = true }
+                return answered
+            }
+            if isRefused { throw URLError(.notConnectedToInternet) }
+        }
         // The area is deliberately ignored, exactly as the seeded published
         // transport ignores it: what a scenario is asking is what the list
         // does with these rows, and making that depend on where the
         // simulator's map settled would turn a UI assertion into a geography
         // assertion — the failure being an empty list with nothing to say
         // about why.
-        CuratedListing(trails: Array(served.prefix(max(0, limit))))
+        return CuratedListing(trails: Array(served.prefix(max(0, limit))))
     }
 
     /// Already complete, because these two never went over a wire.

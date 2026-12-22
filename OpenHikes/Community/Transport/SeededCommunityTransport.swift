@@ -92,6 +92,12 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         /// subtitle's parts, and the three menu items that are absent rather
         /// than disabled.
         case curated = "curated"
+        /// The curated routes with nothing published beside them, which is
+        /// what most of the map answers.
+        case curatedAlone = "curatedAlone"
+        /// ``curatedAlone`` for one search, and then no signal: every search
+        /// after the first fails over the routes it found.
+        case curatedThenUnreachable = "curatedThenUnreachable"
         /// Nothing published anywhere near here, which is the ordinary answer
         /// for most of the world and the one the empty row is for.
         case empty = "empty"
@@ -136,23 +142,6 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         /// stops calling once ``Hike/communityListingID`` is set, so the
         /// second call is always the hiker's own tap.
         case takenDown = "takenDown"
-
-        /// Whether this scenario has a database behind it at all, as opposed
-        /// to being empty or broken. The two that do differ only in what
-        /// ``publication(of:)`` says.
-        var servesListings: Bool { servesCuratedTrails || [.seeded, .published, .reviewing].contains(self) }
-
-        /// Whether OpenStreetMap's half of the list has anything in it.
-        ///
-        /// Three scenarios, and behind the same door as the rest: a launch
-        /// that names none of them gets no curated source at all, so no suite
-        /// reaches Overpass by default any more than it reaches CloudKit. See
-        /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
-        var servesCuratedTrails: Bool { self == .curated || self == .showcase || self == .commons }
-
-        /// Whether a reviewer's queue has anything in it. One scenario, for
-        /// the reason ``reviewing`` gives.
-        var servesQueue: Bool { self == .reviewing }
 
         /// The scenario a launch argument names, or `nil` for a launch that
         /// did not ask — which is every launch that must get no transport at
@@ -541,8 +530,10 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     private func answer(_ listings: [CommunityListing]) throws -> [CommunityListing] {
         switch scenario {
         case .seeded, .published, .reviewing, .curated, .takenDown, .showcase, .commons: listings
-        case .empty: []
-        case .failing: throw CommunityFailure.unreachable
+        case .empty, .curatedAlone: []
+        // Unreachable from the first search on for the second of these: the
+        // merge draws the routes over it for as long as there are any.
+        case .failing, .curatedThenUnreachable: throw CommunityFailure.unreachable
         }
     }
 }
