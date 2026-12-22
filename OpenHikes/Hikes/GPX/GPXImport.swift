@@ -270,7 +270,7 @@ nonisolated enum GPXImport {
         // some devices write, made the file a split: its waypoints off the
         // line were dropped as on no track, and with one track left the
         // chooser that says so was never shown, so they vanished unannounced
-        // along with the file's `<metadata>` words (#1775). A file whose
+        // along with the file's own words (#1775). A file whose
         // every track is a single point keeps them all, so the import still
         // refuses it as too short.
         let isLine = { (segments: [[Point]]) in segments.reduce(0) { $0 + $1.count } >= 2 }
@@ -299,7 +299,7 @@ nonisolated enum GPXImport {
     ) -> Track {
         Track(
             name: nonEmpty(words.name)
-                ?? nonEmpty(document.metadataName),
+                ?? nonEmpty(document.fileWords.chosen.name),
             // Bounded here, where the file enters, for the reason
             // ``HikeTitle`` bounds the name two lines up — see
             // ``BoundedText``. All three land on mirrored columns and the
@@ -312,14 +312,14 @@ nonisolated enum GPXImport {
             trackDescription: BoundedText.bounded(
                 nonEmpty(words.description)
                     ?? nonEmpty(words.comment)
-                    ?? nonEmpty(document.metadataDescription),
+                    ?? nonEmpty(document.fileWords.chosen.description),
                 to: .notes
             ),
-            author: BoundedText.bounded(document.metadataAuthor, to: .credit),
-            keywords: BoundedText.bounded(document.metadataKeywords, to: .keywords),
+            author: BoundedText.bounded(document.fileWords.chosen.author, to: .credit),
+            keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
             // The file's `<time>` only for a line with no clock of its own,
             // such as a planned route, where it is the one date there is.
-            startTime: firstStamp(of: segments) ?? document.metadataTime,
+            startTime: firstStamp(of: segments) ?? document.fileWords.chosen.time,
             segments: segments,
             // Only when the route came from somewhere else. A file whose
             // waypoints *are* its geometry has just had them read as the line;
@@ -343,8 +343,8 @@ nonisolated enum GPXImport {
 
     /// One hike per track of a file that holds several.
     ///
-    /// Each keeps its own `<name>` and `<desc>` — the file's `<metadata>`
-    /// name is the file's, not any one day's, so it names none of them — and
+    /// Each keeps its own `<name>` and `<desc>` — the file's own name
+    /// (``FileWords``) is not any one day's, so it names none of them — and
     /// its own start, the first stamped point it carries (``firstStamp(of:)``).
     /// The file's `<time>` dates the file rather than any one day, so unlike
     /// a lone track, a track here with no stamp of its own is not given it.
@@ -382,8 +382,8 @@ nonisolated enum GPXImport {
                     nonEmpty(own.description) ?? nonEmpty(own.comment),
                     to: .notes
                 ),
-                author: BoundedText.bounded(document.metadataAuthor, to: .credit),
-                keywords: BoundedText.bounded(document.metadataKeywords, to: .keywords),
+                author: BoundedText.bounded(document.fileWords.chosen.author, to: .credit),
+                keywords: BoundedText.bounded(document.fileWords.chosen.keywords, to: .keywords),
                 startTime: firstStamp(of: container.segments),
                 segments: container.segments,
                 // The line its waypoints were shared out along, not a copy.
@@ -400,7 +400,7 @@ nonisolated enum GPXImport {
     ///
     /// One rule for both shapes of file, so a track is dated the same
     /// whether it is alone in its file or one of several. The file's own
-    /// `<metadata>` `<time>` is not it: GPX makes that the file's creation
+    /// `<time>` (``FileWords``) is not it: GPX makes that the file's creation
     /// date, and taken first, an export written after the holidays put a
     /// New Year's Eve walk in January, in the library and in Totals, which
     /// read a clocked hike's date as its first stamp (``LibraryTotals``),
@@ -590,11 +590,7 @@ nonisolated private extension GPXImport {
     }
 
     private struct ParsedDocument {
-        var metadataName: String?
-        var metadataDescription: String?
-        var metadataAuthor: String?
-        var metadataKeywords: String?
-        var metadataTime: Date?
+        var fileWords = FileWordSources()
         /// Each `<trk>`'s own `<name>`, `<desc>` and `<cmt>`, and each
         /// `<rte>`'s, by its index among its own kind — the same index a
         /// segment's ``ParsedSegment/containerIndex`` carries, so a track's
@@ -611,6 +607,7 @@ nonisolated private extension GPXImport {
         /// case-sensitive and `XMLParser` reports the local name verbatim, so
         /// these are compared as-is.
         private enum Element {
+            static let root = "gpx"
             static let track = "trk"
             static let trackSegment = "trkseg"
             static let trackPoint = "trkpt"
@@ -721,6 +718,7 @@ nonisolated private extension GPXImport {
                 // must not happen is the nested track's points landing in it.
                 hasOpenTrackSegment = false
             case Element.trackSegment: openTrackSegment()
+            case Element.metadata: document.fileWords.hasMetadata = true
             case Element.route:
                 currentRouteIndex += 1
                 hasOpenRouteSegment = false
@@ -817,12 +815,13 @@ nonisolated private extension GPXImport {
 
         private func apply(value: String, for element: String) {
             switch element {
-            case Element.name where isDirectChild(of: Element.metadata): document.metadataName = value
-            case Element.description where isDirectChild(of: Element.metadata): document.metadataDescription = value
-            case Element.name where isMetadataAuthorChild: document.metadataAuthor = value
-            case Element.keywords where isDirectChild(of: Element.metadata): document.metadataKeywords = value
-            case Element.time where isDirectChild(of: Element.metadata): document.metadataTime = date(from: value)
             case Element.trackPoint, Element.routePoint, Element.waypoint: finishPoint(element)
+            case Element.name where isMetadataAuthorChild: document.fileWords.metadata.author = value
+            // GPX 1.0's `<author>` is the name itself; 1.1's only holds elements.
+            case Element.author where isRootChild: document.fileWords.root.author = value
+            case _ where isRootChild: document.fileWords.root.read(value, for: element, times: times)
+            case _ where isDirectChild(of: Element.metadata):
+                document.fileWords.metadata.read(value, for: element, times: times)
             default: applyContainerWord(value, for: element)
             }
         }
@@ -849,6 +848,12 @@ nonisolated private extension GPXImport {
         /// `</time>` closes once per track point, so this is a hot path.
         private func isDirectChild(of parent: String) -> Bool {
             path.dropLast().last == parent
+        }
+
+        /// Asks the root's name as well as the depth: a `<trk>` that is itself
+        /// the root keeps its `<name>` as a track's.
+        private var isRootChild: Bool {
+            path.count == 2 && isDirectChild(of: Element.root)
         }
 
         private var isTrackChild: Bool {

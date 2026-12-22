@@ -88,6 +88,98 @@ struct GPXImportNamespaceTests {
         #expect(latitudes(track) == [476_300, 476_310])
     }
 
+    nonisolated private static let gpx10Root = #"<gpx version="1.0" xmlns="http://www.topografix.com/GPX/1/0""#
+    nonisolated private static let gpx11Root = #"<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1""#
+    private static let fileTime = "2009-05-01T08:00:00Z"
+    /// GPX 1.0's words for the file, as children of `<gpx>`.
+    private static let rootWords = """
+    <name>Lake loop</name><desc>Around the lake</desc><author>Jane</author>
+    <email>jane@example.com</email><url>https://example.com</url><urlname>Not the name</urlname>
+    <time>\(fileTime)</time><keywords>lake, loop</keywords>
+    """
+    private static let untimedRoute = """
+    <rte><rtept lat="47.6300" lon="12.8600"/><rtept lat="47.6310" lon="12.8600"/></rte>
+    """
+
+    @Test("a GPX 1.0 file's words are read from under its root")
+    func gpx10FileWords() throws {
+        let track = try load("\(Self.gpx10Root)>\(Self.rootWords)\(Self.untimedRoute)</gpx>")
+
+        #expect(track.name == "Lake loop")
+        #expect(track.trackDescription == "Around the lake")
+        #expect(track.author == "Jane")
+        #expect(track.keywords == "lake, loop")
+        #expect(track.startTime == (try Date.ISO8601FormatStyle().parse(Self.fileTime)))
+    }
+
+    @Test("a GPX 1.0 track's own words come before the file's")
+    func gpx10TrackWordsWin() throws {
+        let track = try load("""
+        \(Self.gpx10Root)>\(Self.rootWords)
+            <trk><name>Ridge</name><desc>Along the top</desc><trkseg>
+            <trkpt lat="47.6300" lon="12.8600"/><trkpt lat="47.6310" lon="12.8600"/>
+            </trkseg></trk>
+        </gpx>
+        """)
+
+        #expect(track.name == "Ridge")
+        #expect(track.trackDescription == "Along the top")
+    }
+
+    /// What `<metadata>` leaves out stays out: its keywords and date are not
+    /// made up from the root's.
+    @Test("a file with a metadata element is read from it alone, on either side of the root's words", arguments: [
+        true, false,
+    ])
+    func metadataWinsOverRootWords(metadataFirst: Bool) throws {
+        let metadata = """
+        <metadata><name>Summit</name><desc>To the top</desc><author><name>Ann</name></author></metadata>
+        """
+        let words = metadataFirst ? metadata + Self.rootWords : Self.rootWords + metadata
+        let track = try load("\(Self.gpx11Root)>\(words)\(Self.untimedRoute)</gpx>")
+
+        #expect(track.name == "Summit")
+        #expect(track.trackDescription == "To the top")
+        #expect(track.author == "Ann")
+        #expect(track.keywords == nil)
+        #expect(track.startTime == nil)
+    }
+
+    @Test("an exporter's own elements under the root are not the file's words", arguments: [
+        gpx10Root, gpx11Root, #"<gpx version="1.0""#,
+    ])
+    func vendorElementsUnderTheRoot(root: String) throws {
+        let track = try load("""
+        \(root) \(Self.vendor)>
+            <vendor:name>Vendor</vendor:name><vendor:desc>Vendor</vendor:desc>
+            <vendor:author>Vendor</vendor:author><vendor:keywords>Vendor</vendor:keywords>
+            <vendor:time>\(Self.fileTime)</vendor:time><vendor:metadata><name>Vendor</name></vendor:metadata>
+            \(Self.untimedRoute)
+            <extensions>
+            <name>Vendor</name><desc>Vendor</desc><author>Vendor</author>
+            <keywords>Vendor</keywords><time>\(Self.fileTime)</time>
+            </extensions>
+        </gpx>
+        """)
+
+        #expect(track.name == nil)
+        #expect(track.trackDescription == nil)
+        #expect(track.author == nil)
+        #expect(track.keywords == nil)
+        #expect(track.startTime == nil)
+    }
+
+    @Test("a trk that is the document's root keeps its name")
+    func trackAsTheRoot() throws {
+        let track = try load("""
+        <trk><name>Ridge</name><trkseg>
+        <trkpt lat="47.6300" lon="12.8600"/><trkpt lat="47.6310" lon="12.8600"/>
+        </trkseg></trk>
+        """)
+
+        #expect(track.name == "Ridge")
+    }
+
     /// A file that names no namespace has its elements in none, and a
     /// vendor's prefixed element is still another namespace's. Its points
     /// written with no `<trkseg>` still belong to the track.

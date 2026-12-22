@@ -225,6 +225,25 @@ struct GPXImportDateTests {
         #expect(track.startTime == (try strategy.parse("2026-06-01T08:00:00.250Z")))
     }
 
+    /// The same fallback in GPX 1.0, whose file time is a child of `<gpx>`.
+    @Test("a GPX 1.0 route with no stamps is dated by the file's time", arguments: [
+        ("2009-05-01T08:00:00Z", "2009-05-01T08:00:00Z"),
+        ("2009-05-01T10:00:00.000+02:00", "2009-05-01T08:00:00Z"),
+        ("1970-01-01T00:00:00Z", nil),
+    ])
+    func untimedGPX10RouteKeepsTheFilesTime(stamp: String, expected: String?) throws {
+        let xml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.0" creator="GPSBabel" xmlns="http://www.topografix.com/GPX/1/0">
+            <time>\(stamp)</time>
+            <rte><rtept lat="47.6300" lon="12.8600"/><rtept lat="47.6310" lon="12.8600"/></rte>
+        </gpx>
+        """
+        let track = try GPXImport.load(from: try write(xml))
+
+        #expect(track.startTime == (try expected.map { try Date.ISO8601FormatStyle().parse($0) }))
+    }
+
     /// The fallback is a fallback. A string that does carry a designator has
     /// to keep being read by it, because the lenient grammar accepts one too
     /// and would silently drop the offset — which is the same bug as the one
