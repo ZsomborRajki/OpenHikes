@@ -88,9 +88,7 @@ extension VectorTilePointsTests {
             geometry: VectorTileFixture.points([(grid / 2, grid / 2)])
         )
         return VectorTilePoints.candidates(
-            in: try VectorTileFixture.decoded([.init(name: "pois", features: [hut])]),
-            source: tile,
-            target: tile,
+            in: try VectorTileFixture.decoded([.init(name: "pois", features: [hut])]).read(at: tile),
             language: "en",
             height: VectorTileFixture.height,
             style: style

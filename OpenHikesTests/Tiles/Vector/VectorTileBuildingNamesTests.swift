@@ -51,10 +51,9 @@ struct VectorTileBuildingNamesTests {
         let layer = VectorTileFixture.Layer(name: VectorTileBuildingNames.layerName, features: buildings)
         let source = tile(z: min(z, 15))
         let shift = z - source.z
+        let target = VectorTileAddress(z: z, x: source.x << shift, y: source.y << shift)
         return VectorTileBuildingNames.candidates(
-            in: try VectorTileFixture.decoded([layer], language: language),
-            source: source,
-            target: VectorTileAddress(z: z, x: source.x << shift, y: source.y << shift),
+            in: try VectorTileFixture.decoded([layer], language: language).read(at: target, from: source),
             language: language,
             besides: points
         )

@@ -85,8 +85,8 @@ struct VectorTileShieldsTests {
         let wide = VectorTileAddress(z: 9, x: 0, y: 0)
         let close = VectorTileAddress(z: 10, x: 0, y: 0)
 
-        #expect(VectorTileShields.lines(in: tile, source: wide, target: wide).isEmpty)
-        #expect(VectorTileShields.lines(in: tile, source: close, target: close).map(\.numbers) == [["A 3"]])
+        #expect(VectorTileShields.lines(in: tile.read(at: wide)).isEmpty)
+        #expect(VectorTileShields.lines(in: tile.read(at: close)).map(\.numbers) == [["A 3"]])
     }
 
     @Test("a road's pieces with one number are joined, and the more important road comes first")
@@ -97,7 +97,7 @@ struct VectorTileShieldsTests {
         let tile = try VectorTileFixture.decoded([roads])
         let address = VectorTileAddress(z: 13, x: 0, y: 0)
 
-        let lines = VectorTileShields.lines(in: tile, source: address, target: address)
+        let lines = VectorTileShields.lines(in: tile.read(at: address))
 
         #expect(lines.map(\.numbers) == [["A 3"], ["K 1"]])
         #expect(lines.last?.points.count == 3, "the two pieces as one line")
@@ -209,7 +209,7 @@ struct VectorTileShieldsTests {
         var room = VectorTilePoints.Room(bounds: bounds, taken: taken)
         var fonts = LabelFonts(language: "en")
         return VectorTileShields.Layout(
-            VectorTileShields.lines(in: tile, source: address, target: address),
+            VectorTileShields.lines(in: tile.read(at: address)),
             target: address,
             unit: unit,
             room: &room,

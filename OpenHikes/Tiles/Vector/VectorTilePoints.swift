@@ -108,39 +108,37 @@ nonisolated enum VectorTilePoints {
     /// whose name Carto writes inside it (``VectorTilePointStyle/square(z:firstZoom:)``).
     static let squareKind = "pedestrian"
 
+    /// The layer the points are in, in the basemap and the extras alike.
+    private static let layerName = "pois"
+
     // MARK: Choosing
 
-    /// The points `tile` offers at `target`'s zoom whose positions lie on
+    /// The points `reading` offers at its zoom whose positions lie on
     /// the picture of it, in the order they claim room. A point beyond is
     /// the neighbouring tile's to draw.
     /// - Parameter height: a height in meters as the reader reads one.
     static func candidates(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress,
+        in reading: VectorTileReading,
         language: String,
         height: (Double) -> String,
         style: VectorTilePointStyle
     ) -> [Candidate] {
-        guard let layer = tile.layers["pois"] else { return [] }
-        let side = CGFloat(VectorTileRasterizer.pixelSize)
-        let bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
-        let superseded = Superseded(layer.features, geometry: geometry)
+        let z = reading.target.z
+        let superseded = Superseded(in: reading)
         var found: [Candidate] = []
-        for feature in layer.features where feature.type == .point {
+        for (feature, geometry) in reading.features(in: layerName, type: .point) {
             guard let kind = feature.string("kind"), !superseded.repeats(feature) else { continue }
             let name = VectorTileLabels.name(of: feature, language: language)
             let detail = feature.string("kind_detail")
-            let pixels = feature.number(sizeKey).map { $0 * pow(4, Double(target.z)) }
+            let pixels = feature.number(sizeKey).map { $0 * pow(4, Double(z)) }
             let square = kind == squareKind && name != nil
-                ? VectorTilePointStyle.square(z: target.z, firstZoom: feature.number("min_zoom"))
+                ? VectorTilePointStyle.square(z: z, firstZoom: feature.number("min_zoom"))
                 : nil
             guard let look = square ?? style.look(
                 kind: kind,
                 detail: detail,
                 named: name != nil,
-                z: target.z,
+                z: z,
                 access: feature.string("access"),
                 pixels: pixels
             ) else { continue }
@@ -151,7 +149,7 @@ nonisolated enum VectorTilePoints {
                 if look.showsElevation, let elevation { lines.append(height(elevation)) }
             }
             guard !look.icons.isEmpty || !lines.isEmpty else { continue }
-            for point in geometry.points(of: feature) where bounds.contains(point) {
+            for point in geometry.points(of: feature) where VectorTileReading.bounds.contains(point) {
                 found.append(Candidate(anchor: point, lines: lines, look: look, rank: Rank(
                     order: look.stationOrder ?? look.trailIconZoom ?? 0,
                     height: rankedByHeight.contains(kind) ? elevation ?? -.infinity : -.infinity,
@@ -186,10 +184,11 @@ nonisolated enum VectorTilePoints {
         /// archive's grid. Both archives put it on the same step.
         private let reach: CGFloat
 
-        init(_ features: [MapboxVectorTile.Feature], geometry: VectorTileGeometry) {
+        init(in reading: VectorTileReading) {
+            geometry = reading.geometry(of: layerName)
             var ids: Set<UInt64> = []
             var found: [String: [CGPoint]] = [:]
-            for feature in features where feature.type == .point && Self.supersedes(feature) {
+            for (feature, _) in reading.features(in: layerName, type: .point) where Self.supersedes(feature) {
                 if feature.isFromExtras, let id = feature.id.flatMap(VectorTileAreaDetails.basemapID(ofExtras:)) {
                     ids.insert(id)
                 }
@@ -198,7 +197,6 @@ nonisolated enum VectorTilePoints {
             }
             elements = ids
             spots = found
-            self.geometry = geometry
             reach = 2 * geometry.scale
         }
 

@@ -72,25 +72,18 @@ nonisolated extension VectorTileLineLabels {
     /// brown where every other protected area's are green.
     static let aboriginalLandsKind = "aboriginal_lands"
 
-    /// The edges of the protected areas `tile` names at `target`'s zoom: the
+    /// The edges of the protected areas `reading` names at its zoom: the
     /// stretches of each large enough area's rings between the archive's
     /// cuts, each running as its ring does.
-    static func areaEdges(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress,
-        language: String
-    ) -> [NamedLine] {
-        guard target.z >= areaEdgeZ, let layer = tile.layers[VectorTileRasterizer.protectedAreasLayer] else {
-            return []
-        }
-        let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
+    static func areaEdges(in reading: VectorTileReading, language: String) -> [NamedLine] {
+        guard reading.target.z >= areaEdgeZ else { return [] }
+        let layerName = VectorTileRasterizer.protectedAreasLayer
+        let geometry = reading.geometry(of: layerName)
         let buffer = geometry.frame.width * areaEdgeBuffer / VectorTileRasterizer.styleTileSize
         let cut = geometry.frame.insetBy(dx: -buffer, dy: -buffer)
-        let scale = pow(4, Double(target.z))
-        return layer.features.flatMap { feature -> [NamedLine] in
-            guard feature.type == .polygon,
-                  let size = feature.number(VectorTilePoints.sizeKey),
+        let scale = pow(4, Double(reading.target.z))
+        return reading.features(in: layerName, type: .polygon).flatMap { feature, _ -> [NamedLine] in
+            guard let size = feature.number(VectorTilePoints.sizeKey),
                   size * scale > areaEdgeSize,
                   let name = VectorTileLabels.name(of: feature, language: language)
             else { return [] }

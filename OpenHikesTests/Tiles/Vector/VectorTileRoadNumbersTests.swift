@@ -34,9 +34,7 @@ struct VectorTileRoadNumbersTests {
     private func lines(_ layer: VectorTileFixture.Layer, z: Int) throws -> [VectorTileLineLabels.NamedLine] {
         let address = VectorTileAddress(z: z, x: 0, y: 0)
         return VectorTileLineLabels.lines(
-            in: try VectorTileFixture.decoded([layer]),
-            source: address,
-            target: address,
+            in: try VectorTileFixture.decoded([layer]).read(at: address),
             language: "en"
         )
     }

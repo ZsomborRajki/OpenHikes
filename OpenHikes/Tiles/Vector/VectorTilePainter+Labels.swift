@@ -36,13 +36,7 @@ nonisolated extension VectorTilePainter {
     /// - Parameter contours: the lines of equal height that may carry their
     ///   heights, on a map that draws them.
     func paintLabels(contours: [VectorTileContourFigures.Line] = []) {
-        let placeCandidates = VectorTileLabels.candidates(
-            in: tile,
-            source: source,
-            target: target,
-            bounds: bounds,
-            language: language
-        )
+        let placeCandidates = VectorTileLabels.candidates(in: reading, language: language)
         let places = placeNames(placeCandidates.filter { $0.category.turn == .first }, clearOf: [])
         let candidates = pointCandidates()
         let main = candidates.filter { !$0.look.lowPriority && !$0.look.isStation }
@@ -58,16 +52,16 @@ nonisolated extension VectorTilePainter {
         )
         let icons = VectorTilePoints.Icons(main, unit: unit, room: &room)
         let shields = VectorTileShields.Layout(
-            VectorTileShields.lines(in: tile, source: source, target: target),
+            VectorTileShields.lines(in: reading),
             target: target,
             unit: unit,
             room: &room,
             fonts: &fonts
         )
-        let named = VectorTileLineLabels.lines(in: tile, source: source, target: target, language: language)
+        let named = VectorTileLineLabels.lines(in: reading, language: language)
         let streets = lineNames(named.filter { !$0.category.isPlacedAfterPoints }, clearOf: room.taken)
         room = VectorTilePoints.Room(bounds: bounds, taken: streets.taken)
-        let oneWay = VectorTileArrows.lines(in: tile, source: source, target: target)
+        let oneWay = VectorTileArrows.lines(in: reading)
         let arrows = VectorTileArrows.Layout(oneWay, unit: unit, room: &room)
         let names = pointNames(main, among: placeCandidates, room: &room, fonts: &fonts)
         stations.icons.draw(into: context, icons: points.icons, palette: palette)
@@ -130,19 +124,13 @@ nonisolated extension VectorTilePainter {
         fonts: inout LabelFonts
     ) {
         let buildings = VectorTilePoints.Names(
-            VectorTileBuildingNames.candidates(
-                in: tile,
-                source: source,
-                target: target,
-                language: language,
-                besides: candidates
-            ),
+            VectorTileBuildingNames.candidates(in: reading, language: language, besides: candidates),
             unit: unit,
             room: &room,
             fonts: &fonts
         )
         let numbers = VectorTilePoints.Names(
-            VectorTileHouseNumbers.candidates(in: tile, source: source, target: target),
+            VectorTileHouseNumbers.candidates(in: reading),
             unit: unit,
             room: &room,
             fonts: &fonts,
@@ -199,14 +187,7 @@ nonisolated extension VectorTilePainter {
     }
 
     private func pointCandidates() -> [VectorTilePoints.Candidate] {
-        VectorTilePoints.candidates(
-            in: tile,
-            source: source,
-            target: target,
-            language: language,
-            height: height,
-            style: points.style
-        )
+        VectorTilePoints.candidates(in: reading, language: language, height: height, style: points.style)
     }
 }
 

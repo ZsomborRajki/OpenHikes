@@ -31,34 +31,30 @@ nonisolated enum VectorTileBuildingNames {
     static let everyZ = 17
     static let minimumPixels: Double = 3000
 
-    /// The buildings' names `tile` offers at `target`'s zoom whose points lie
+    /// The buildings' names `reading` offers at its zoom whose points lie
     /// on the picture of it, the larger building first. A point beyond is
     /// the neighbouring tile's to name.
     /// - Parameter points: the tile's points, a building of whose name and
     ///   place is left out.
     static func candidates(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress,
+        in reading: VectorTileReading,
         language: String,
         besides points: [VectorTilePoints.Candidate]
     ) -> [VectorTilePoints.Candidate] {
-        guard target.z >= minimumZ, let layer = tile.layers[layerName] else { return [] }
-        let side = CGFloat(VectorTileRasterizer.pixelSize)
-        let bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
-        let unit = side / VectorTileRasterizer.styleTileSize
+        let z = reading.target.z
+        guard z >= minimumZ, reading.tile.layers[layerName] != nil else { return [] }
+        let unit = VectorTileReading.bounds.width / VectorTileRasterizer.styleTileSize
         var named: [String: [CGPoint]] = [:]
         for point in points where point.look.text != nil {
             guard let name = point.lines.first else { continue }
             named[name, default: []].append(point.anchor)
         }
         var found: [VectorTilePoints.Candidate] = []
-        for feature in layer.features where feature.type == .point {
+        for (feature, geometry) in reading.features(in: layerName, type: .point) {
             guard let name = VectorTileLabels.name(of: feature, language: language) else { continue }
-            let pixels = (feature.number(VectorTilePoints.sizeKey) ?? 0) * pow(4, Double(target.z))
-            guard target.z >= everyZ || pixels > minimumPixels else { continue }
-            for point in geometry.points(of: feature) where bounds.contains(point) {
+            let pixels = (feature.number(VectorTilePoints.sizeKey) ?? 0) * pow(4, Double(z))
+            guard z >= everyZ || pixels > minimumPixels else { continue }
+            for point in geometry.points(of: feature) where VectorTileReading.bounds.contains(point) {
                 let taken = named[name]?.contains { hypot($0.x - point.x, $0.y - point.y) <= reach * unit } ?? false
                 guard !taken else { continue }
                 found.append(VectorTilePoints.Candidate(

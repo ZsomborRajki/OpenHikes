@@ -145,10 +145,8 @@ nonisolated enum VectorTileRasterizer {
         context.scaleBy(x: 1, y: -1)
         VectorTilePainter(
             context: context,
-            tile: tile,
+            reading: VectorTileReading(tile: tile, source: source, target: target),
             details: VectorTileAreaDetails(tile),
-            source: source,
-            target: target,
             language: language,
             height: height,
             points: points,
@@ -163,11 +161,9 @@ nonisolated enum VectorTileRasterizer {
 /// One drawing of one tile.
 nonisolated struct VectorTilePainter {
     let context: CGContext
-    let tile: MapboxVectorTile
+    let reading: VectorTileReading
     /// What the vector extras say of the basemap's areas.
     let details: VectorTileAreaDetails
-    let source: VectorTileAddress
-    let target: VectorTileAddress
     let language: String
     let height: (Double) -> String
     let points: VectorTilePointSet
@@ -180,12 +176,9 @@ nonisolated struct VectorTilePainter {
     /// Pixels per pixel of a 256-pixel tile, the unit the style's widths are in.
     let unit = CGFloat(VectorTileRasterizer.pixelSize) / VectorTileRasterizer.styleTileSize
 
+    var target: VectorTileAddress { reading.target }
     var z: Int { target.z }
-
-    var bounds: CGRect {
-        let side = CGFloat(VectorTileRasterizer.pixelSize)
-        return CGRect(x: 0, y: 0, width: side, height: side)
-    }
+    var bounds: CGRect { VectorTileReading.bounds }
 
     /// Everything, in the order OpenStreetMap Carto's layers draw it.
     func paint() {
@@ -359,12 +352,12 @@ nonisolated struct VectorTilePainter {
 
     // MARK: Reading
 
+    /// ``VectorTileReading/features(in:type:)`` gathered, for the layers
+    /// asked whether they hold any before they are drawn.
     func features(
         in layerName: String,
         type: MapboxVectorTile.GeometryType
     ) -> [(MapboxVectorTile.Feature, VectorTileGeometry)] {
-        guard let layer = tile.layers[layerName] else { return [] }
-        let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
-        return layer.features.filter { $0.type == type }.map { ($0, geometry) }
+        Array(reading.features(in: layerName, type: type))
     }
 }

@@ -47,7 +47,7 @@ struct VectorTileArrowsTests {
         let wide = VectorTileAddress(z: 15, x: 17_600, y: 11_400)
         let decoded = try VectorTileFixture.decoded([oneways([way(oneway: "yes", y: grid / 2)])])
 
-        #expect(VectorTileArrows.lines(in: decoded, source: wide, target: wide).isEmpty)
+        #expect(VectorTileArrows.lines(in: decoded.read(at: wide)).isEmpty)
     }
 
     /// The basemap's build merges a road's pieces and can turn one around,
@@ -63,7 +63,7 @@ struct VectorTileArrowsTests {
         )
         let decoded = try VectorTileFixture.decoded([.init(name: "roads", features: [road])])
 
-        #expect(VectorTileArrows.lines(in: decoded, source: tile, target: tile).isEmpty)
+        #expect(VectorTileArrows.lines(in: decoded.read(at: tile)).isEmpty)
     }
 
     @Test(
@@ -220,7 +220,7 @@ struct VectorTileArrowsTests {
     @Test("an arrow slides along its line to stand clear of a name")
     func arrowsKeepClearOfNames() throws {
         let decoded = try VectorTileFixture.decoded([oneways([way(oneway: "yes", y: grid / 2)])])
-        let lines = VectorTileArrows.lines(in: decoded, source: tile, target: tile)
+        let lines = VectorTileArrows.lines(in: decoded.read(at: tile))
         let firstMark = VectorTileArrows.spacing / 2 * unit
         let name = CGRect(x: firstMark - 20, y: side / 2 - 10, width: 40, height: 20)
         var room = VectorTilePoints.Room(bounds: bounds, taken: [name])
@@ -272,7 +272,7 @@ struct VectorTileArrowsTests {
 
     private func oneWay(_ features: [VectorTileFixture.Feature]) throws -> [VectorTileArrows.OneWayLine] {
         let decoded = try VectorTileFixture.decoded([oneways(features)])
-        return VectorTileArrows.lines(in: decoded, source: tile, target: tile)
+        return VectorTileArrows.lines(in: decoded.read(at: tile))
     }
 
     private func laidOut(_ features: [VectorTileFixture.Feature]) throws -> VectorTileArrows.Layout {

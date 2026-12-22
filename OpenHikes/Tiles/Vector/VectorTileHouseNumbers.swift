@@ -29,23 +29,17 @@ nonisolated enum VectorTileHouseNumbers {
     /// tile.
     static let margin: CGFloat = 3
 
-    /// The house numbers `tile` offers at `target`'s zoom whose points lie on
+    /// The house numbers `reading` offers at its zoom whose points lie on
     /// the picture of it, in the archive's order. A point beyond is the
     /// neighbouring tile's to number.
-    static func candidates(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress
-    ) -> [VectorTilePoints.Candidate] {
-        guard target.z >= minimumZ, let layer = tile.layers["buildings"] else { return [] }
-        let side = CGFloat(VectorTileRasterizer.pixelSize)
-        let bounds = CGRect(x: 0, y: 0, width: side, height: side)
-        let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
-        let written = look(z: target.z)
+    static func candidates(in reading: VectorTileReading) -> [VectorTilePoints.Candidate] {
+        guard reading.target.z >= minimumZ else { return [] }
+        let written = look(z: reading.target.z)
         var found: [VectorTilePoints.Candidate] = []
-        for feature in layer.features where feature.type == .point && feature.string("kind") == "address" {
+        for (feature, geometry) in reading.features(in: "buildings", type: .point)
+        where feature.string("kind") == "address" {
             guard let number = feature.string("addr_housenumber").map(shortened), !number.isEmpty else { continue }
-            for point in geometry.points(of: feature) where bounds.contains(point) {
+            for point in geometry.points(of: feature) where VectorTileReading.bounds.contains(point) {
                 found.append(VectorTilePoints.Candidate(
                     anchor: point,
                     lines: [number],

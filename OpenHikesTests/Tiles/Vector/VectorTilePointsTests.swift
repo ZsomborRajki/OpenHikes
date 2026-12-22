@@ -355,9 +355,7 @@ struct VectorTilePointsTests {
     private func candidates(_ features: [VectorTileFixture.Feature]) throws -> [VectorTilePoints.Candidate] {
         let decoded = try VectorTileFixture.decoded([.init(name: "pois", features: features)])
         return VectorTilePoints.candidates(
-            in: decoded,
-            source: tile,
-            target: tile,
+            in: decoded.read(at: tile),
             language: "en",
             height: VectorTileFixture.height,
             style: try Self.style()
@@ -398,9 +396,7 @@ extension VectorTilePointsTests {
         let tile = try VectorTileFixture.decoded([.init(name: "pois", features: basemap)])
             .merging(try VectorTileFixture.decoded([.init(name: "pois", features: extras)]))
         return VectorTilePoints.candidates(
-            in: tile,
-            source: self.tile,
-            target: self.tile,
+            in: tile.read(at: self.tile),
             language: "en",
             height: VectorTileFixture.height,
             style: .bundled

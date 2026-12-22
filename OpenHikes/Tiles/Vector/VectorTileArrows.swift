@@ -216,17 +216,12 @@ nonisolated enum VectorTileArrows {
 
     // MARK: Choosing
 
-    /// The one-way ways `tile` offers at `target`'s zoom, each running the
+    /// The one-way ways `reading` offers at its zoom, each running the
     /// way it is travelled, the more important kind first.
-    static func lines(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress
-    ) -> [OneWayLine] {
-        guard target.z >= minimumZ, let layer = tile.layers[layerName] else { return [] }
-        let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
+    static func lines(in reading: VectorTileReading) -> [OneWayLine] {
+        guard reading.target.z >= minimumZ else { return [] }
         var ways: [Kind: [[CGPoint]]] = [:]
-        for feature in layer.features where feature.type == .line {
+        for (feature, geometry) in reading.features(in: layerName, type: .line) {
             guard let kind = Kind(highway: feature.string("kind")) else { continue }
             switch feature.string("oneway") {
             case "yes": ways[kind, default: []] += geometry.lines(of: feature)

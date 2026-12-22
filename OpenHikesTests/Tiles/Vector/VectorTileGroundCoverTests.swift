@@ -50,10 +50,8 @@ struct VectorTileGroundCoverTests {
         ))
         let painter = VectorTilePainter(
             context: context,
-            tile: decoded,
+            reading: decoded.read(at: tile),
             details: VectorTileAreaDetails(decoded),
-            source: tile,
-            target: tile,
             language: "en",
             height: VectorTileFixture.height,
             points: .standard,
