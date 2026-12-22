@@ -13,30 +13,7 @@
 
 import Foundation
 @testable import OpenHikes
-import Synchronization
 import Testing
-
-/// Squares a suite says a download holds, in place of
-/// ``OfflineCountryArchives``.
-nonisolated final class StubDownloadedTrailCells: DownloadedTrailCells {
-    private let held: Mutex<[String: Data]>
-
-    init(_ cells: [String: Data] = [:]) {
-        held = Mutex(cells)
-    }
-
-    /// Changes what the download holds under `name`: a download landing, or
-    /// one deleted when `bytes` is `nil`.
-    func hold(_ bytes: Data?, as name: String) {
-        held.withLock { $0[name] = bytes }
-    }
-
-    func trailCells(named names: [String]) -> [String: Data] {
-        held.withLock { held in
-            names.reduce(into: [:]) { found, name in found[name] = held[name] }
-        }
-    }
-}
 
 @Suite("Trail cell library: downloaded squares")
 struct TrailCellLibraryDownloadTests {
@@ -48,7 +25,7 @@ struct TrailCellLibraryDownloadTests {
 
     private static func makeLibrary(
         _ database: StubTrailCellDatabase,
-        downloads: StubDownloadedTrailCells,
+        downloads: StubDownloadedSquares,
         directory: URL? = nil
     ) -> TrailCellLibrary {
         TrailCellLibrary(database: database, downloads: downloads, directory: directory, clock: TestClock().read)
@@ -70,7 +47,7 @@ struct TrailCellLibraryDownloadTests {
     func coveredWithNoSignal() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedTrailCells([
+        let downloads = StubDownloadedSquares([
             Valley.westSquare: Self.bytes([Valley.nearLoop]),
             // A square of the download with no routes in it is one of its
             // squares all the same.
@@ -92,7 +69,7 @@ struct TrailCellLibraryDownloadTests {
             to: TrailCellFixture.point(47.635, 13.002)
         )
         let database = StubTrailCellDatabase(cells: [Valley.eastSquare: TrailCellFixture.found([nearPeak])])
-        let downloads = StubDownloadedTrailCells([Valley.westSquare: Self.bytes([Valley.nearLoop])])
+        let downloads = StubDownloadedSquares([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
         let answer = try await Self.search(Self.makeLibrary(database, downloads: downloads))
 
@@ -108,7 +85,7 @@ struct TrailCellLibraryDownloadTests {
     func pastWithNoSignal() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedTrailCells([Valley.westSquare: Self.bytes([Valley.nearLoop])])
+        let downloads = StubDownloadedSquares([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
         let answer = try await Self.search(Self.makeLibrary(database, downloads: downloads))
 
@@ -122,7 +99,7 @@ struct TrailCellLibraryDownloadTests {
     @Test("where the server lists no squares, a search reaching past the download offers its routes, as a part")
     func pastWithNoListedSquares() async throws {
         let database = StubTrailCellDatabase(manifest: .absent)
-        let downloads = StubDownloadedTrailCells([Valley.westSquare: Self.bytes([Valley.nearLoop])])
+        let downloads = StubDownloadedSquares([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
         let answer = try await Self.search(Self.makeLibrary(database, downloads: downloads))
 
@@ -135,7 +112,7 @@ struct TrailCellLibraryDownloadTests {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
 
-        let answer = try await Self.search(Self.makeLibrary(database, downloads: StubDownloadedTrailCells()))
+        let answer = try await Self.search(Self.makeLibrary(database, downloads: StubDownloadedSquares()))
 
         #expect(answer == .unreachable)
     }
@@ -151,7 +128,7 @@ struct TrailCellLibraryDownloadTests {
         let database = StubTrailCellDatabase(cells: [
             Valley.westSquare: TrailCellFixture.found([Valley.nearLoop]),
         ])
-        let downloads = StubDownloadedTrailCells()
+        let downloads = StubDownloadedSquares()
         let library = Self.makeLibrary(database, downloads: downloads, directory: Valley.scratchDirectory())
         #expect(Valley.offered(try await Self.search(library)) == [11])
 
@@ -168,7 +145,7 @@ struct TrailCellLibraryDownloadTests {
         let database = StubTrailCellDatabase(cells: [
             Valley.westSquare: TrailCellFixture.found([Valley.nearLoop]),
         ])
-        let downloads = StubDownloadedTrailCells([
+        let downloads = StubDownloadedSquares([
             Valley.westSquare: Data("not a square".utf8),
             Valley.eastSquare: Self.bytes([]),
         ])
@@ -196,7 +173,7 @@ struct TrailCellLibraryDownloadTests {
     func aNameOverTheDownload() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedTrailCells([
+        let downloads = StubDownloadedSquares([
             Valley.westSquare: Self.bytes([Valley.nearLoop]),
             Valley.eastSquare: Self.bytes([]),
         ])
@@ -214,7 +191,7 @@ struct TrailCellLibraryDownloadTests {
     func aNameReachingPastTheDownload() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedTrailCells([Valley.westSquare: Self.bytes([Valley.nearLoop])])
+        let downloads = StubDownloadedSquares([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
         let found = try await Self.named("loop", in: Self.makeLibrary(database, downloads: downloads))
 

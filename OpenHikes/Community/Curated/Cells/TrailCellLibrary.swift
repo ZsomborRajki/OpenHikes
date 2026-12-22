@@ -4,7 +4,7 @@
 //
 //  A curated search answered from the pre-built squares: which squares the
 //  area needs, the ones this device already holds — those a downloaded area
-//  brought (``DownloadedTrailCells``), then those kept from earlier searches
+//  brought (``DownloadedSquares``), then those kept from earlier searches
 //  — a request for the rest, several for a wide search, and the day hikes in
 //  them that are in the area and nearest its middle. So a search over ground
 //  the hiker downloaded asks nothing of the network, and answers with no
@@ -147,29 +147,35 @@ nonisolated struct TrailCellLibrary: Sendable {
     static let requestTimeout: TimeInterval = 15
     static let resourceTimeout: TimeInterval = 30
 
-    private let database: any TrailCellFetching
-    /// The squares the downloaded areas brought, read first. `nil` for a
-    /// launch with none to read, every suite's unless it passes some.
-    private let downloads: (any DownloadedTrailCells)?
-    /// `nil` for a launch with nowhere to keep squares, which costs a fetch
-    /// per search and breaks nothing.
-    private let store: TrailCellStore?
+    /// The squares, asked for ``maximumCellsPerRequest`` at a time. A launch
+    /// with nowhere to keep them fetches them for every search, and breaks
+    /// nothing.
+    private let reader: SquareReader<TrailCellFile>
 
     /// - Parameter downloads: The squares downloaded areas hold, which the
-    ///   app's launch reads out of ``OfflineCountryArchives/shared``.
+    ///   app's launch reads out of ``OfflineCountryArchives/shared``: the
+    ///   squares that reach an area and a wide margin round it. `nil` for a
+    ///   launch with none to read, every suite's unless it passes some.
     /// - Parameter directory: Where fetched squares are kept between
     ///   launches. A suite passes one of its own, and must: the default is
     ///   the app's `Caches`. See *Deliberate test seams* in the repository
     ///   instructions.
     init(
         database: any TrailCellFetching,
-        downloads: (any DownloadedTrailCells)? = nil,
+        downloads: (any DownloadedSquares)? = nil,
         directory: URL? = TrailCellStore.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
-        self.database = database
-        self.downloads = downloads
-        store = directory.map { TrailCellStore(directory: $0, clock: clock) }
+        let empty = TrailCellFile(relations: [])
+        reader = SquareReader(
+            set: .trails,
+            database: database,
+            downloads: downloads,
+            store: directory.map { TrailCellStore(directory: $0, clock: clock) },
+            maximumPerRequest: Self.maximumCellsPerRequest,
+            empty: (file: empty, bytes: empty.encoded()),
+            logger: Self.logger
+        ) { _, bytes in try TrailCellFile(decoding: bytes) }
     }
 
     /// The `limit` day hikes the squares hold in `boxes` that stand nearest
@@ -393,172 +399,23 @@ nonisolated private extension TrailCellLibrary {
         let names = Self.recordNames(reaching: boxes)
         guard !names.isEmpty, names.count <= Self.maximumCellsPerSearch else { return nil }
 
-        var held: [String: TrailCellFile] = [:]
-        // What a download holds is the square the server would send, kept
-        // for as long as the download, so it answers ahead of a kept copy:
-        // the search reads one build where it can, and the copy no longer
-        // has to last.
-        for (name, bytes) in downloads?.trailCells(named: names) ?? [:] {
-            guard let cell = try? TrailCellFile(decoding: bytes) else {
-                Self.logger.error("Downloaded square \(name, privacy: .public) is not a file this build reads.")
-                continue
+        let reading = try await reader.read(names)
+        if reading.shortfall == .uncovered {
+            // A server that lists no whole world says nothing of the squares
+            // already here, a download's above all, which were each read out
+            // of one: see ``TrailCellAnswer/partial(_:)``.
+            guard !reading.files.isEmpty else {
+                Self.logger.notice("The trail squares are not the whole world, so they give no answer.")
+                return nil
             }
-            held[name] = cell
-        }
-        let downloaded = held.count
-        for name in names where held[name] == nil {
-            // A kept square that no longer reads is one to fetch again, not a
-            // reason to fail: the file is only a cache.
-            guard let bytes = store?.bytes(ofCellNamed: name),
-                  let cell = try? TrailCellFile(decoding: bytes)
-            else { continue }
-            held[name] = cell
-        }
-        let missing = names.filter { held[$0] == nil }
-        if !missing.isEmpty {
-            switch try await fetched(missing) {
-            case .cells(let cells), .unreachable(let cells):
-                // What arrived of a fetch that could not be read whole is
-                // read all the same: see ``TrailCellAnswer/partial(_:)``.
-                held.merge(cells) { _, fresh in fresh }
-
-            case .uncovered(let cells):
-                // A server that lists no whole world says nothing of the
-                // squares already here, a download's above all, which were
-                // each read out of one: see ``TrailCellAnswer/partial(_:)``.
-                held.merge(cells) { _, fresh in fresh }
-                guard !held.isEmpty else {
-                    Self.logger.notice("The trail squares are not the whole world, so they give no answer.")
-                    return nil
-                }
-                Self.logger.notice("The trail squares are not the whole world; offering the ones this device holds.")
-            }
+            Self.logger.notice("The trail squares are not the whole world; offering the ones this device holds.")
         }
         return Reading(
-            cells: names.compactMap { held[$0] },
+            cells: names.compactMap { reading.files[$0] },
             needed: names.count,
-            downloaded: downloaded,
-            asked: missing.count
+            downloaded: reading.downloaded,
+            asked: reading.asked
         )
-    }
-}
-
-// MARK: - Fetching what is not held
-
-nonisolated private extension TrailCellLibrary {
-    /// What a fetch of the squares this device did not hold amounts to.
-    /// Each case carries the squares that arrived and were read, every one of
-    /// them out of a set that is the whole world, as every kept square is.
-    /// A square named and not among them is one this search could not read.
-    nonisolated enum Fetched {
-        /// The server answered for every square it was asked about, though
-        /// one may have come as a file this build does not read.
-        case cells([String: TrailCellFile])
-        /// The server lists no set of squares that is the whole world.
-        case uncovered([String: TrailCellFile])
-        /// A square did not arrive: the server, or the way to it, failed.
-        case unreachable([String: TrailCellFile])
-    }
-
-    /// The squares named `names`, asked for a request's worth at a time.
-    ///
-    /// A request a square did not arrive for ends the fetch: the network
-    /// that failed it would most likely fail the ones after it, and the
-    /// search already has no whole answer. A square that arrived and does not
-    /// read does not: that is the one file, and the requests after it are
-    /// asked as they would have been. What the requests before it brought is
-    /// kept — see this file's header — and handed back, for a
-    /// ``TrailCellAnswer/partial(_:)``. A cancellation ends it too.
-    func fetched(_ names: [String]) async throws -> Fetched {
-        var cells: [String: TrailCellFile] = [:]
-        for request in names.chunks(ofCount: Self.maximumCellsPerRequest) {
-            // Asked before every request rather than left to the request
-            // that is out, which may finish rather than hear of it: the
-            // browser starts the next search only once this one has ended.
-            try Task.checkCancellation()
-            switch try await fetched(request: Array(request)) {
-            case .cells(let arrived):
-                cells.merge(arrived) { _, fresh in fresh }
-
-            case .uncovered(let arrived):
-                cells.merge(arrived) { _, fresh in fresh }
-                return .uncovered(cells)
-
-            case .unreachable(let arrived):
-                cells.merge(arrived) { _, fresh in fresh }
-                return .unreachable(cells)
-            }
-        }
-        return .cells(cells)
-    }
-
-    func fetched(request names: [String]) async throws -> Fetched {
-        let fetch: TrailCellFetch
-        do {
-            fetch = try await database.fetch(cellsNamed: names)
-        } catch {
-            try Task.checkCancellation()
-            Self.logger.error(
-                "The trail squares could not be reached: \(error.localizedDescription, privacy: .public)"
-            )
-            return .unreachable([:])
-        }
-
-        // Asked before any square is looked at, the ones that arrived
-        // included, so that every kept square came out of a set that was the
-        // whole world.
-        switch fetch.manifest {
-        case .complete:
-            break
-
-        case .absent:
-            return .uncovered([:])
-
-        case .unread:
-            return .unreachable([:])
-        }
-
-        var cells: [String: TrailCellFile] = [:]
-        var fresh: [(name: String, bytes: Data)] = []
-        var unread = 0
-        for name in names {
-            switch fetch.cells[name] ?? .failed {
-            case .found(let bytes):
-                // Read before it is kept, so bytes that are not a square are
-                // never what the next search finds on disk. Left out of
-                // `cells`, so the answer is a part, and not counted as
-                // `unread`: the server answered, and the next request may
-                // still be asked.
-                guard let cell = try? TrailCellFile(decoding: bytes) else {
-                    Self.logger.error("Square \(name, privacy: .public) is not a file this build reads.")
-                    continue
-                }
-                cells[name] = cell
-                fresh.append((name: name, bytes: bytes))
-
-            case .absent:
-                // No record, in a set that is the whole world: a square with
-                // nothing in it, and worth remembering as one.
-                let empty = TrailCellFile(relations: [])
-                cells[name] = empty
-                fresh.append((name: name, bytes: empty.encoded()))
-
-            case .failed:
-                unread += 1
-            }
-        }
-        // Kept whether or not the rest arrived — see this file's header.
-        store?.save(fresh)
-        guard unread == 0 else {
-            Self.logger.notice(
-                """
-                \(unread, privacy: .public) of \(names.count, privacy: .public) trail squares \
-                did not arrive; the rest are kept.
-                """
-            )
-            return .unreachable(cells)
-        }
-        return .cells(cells)
     }
 
     /// The record names of every square within reach of `boxes`, each once, in
