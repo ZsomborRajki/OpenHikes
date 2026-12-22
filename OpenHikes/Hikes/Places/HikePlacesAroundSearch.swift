@@ -146,9 +146,9 @@ final class HikePlacesAroundSearch {
     /// card again from it after a turn.
     var selection: UUID?
 
-    /// Where each row of ``found`` sits, by id and by element; told about
-    /// every row appended to it.
-    @ObservationIgnored private var foundIndex = TrailPlaceFoundIndex()
+    /// The id each place in ``found`` is listed under. Written only beside
+    /// it, in ``merge(_:)``.
+    @ObservationIgnored private var ids: [TrailPlaceSearchKey: UUID] = [:]
     @ObservationIgnored private var searchedReach: Double?
     @ObservationIgnored private var searchedSymbols: Set<TrailPlaceSymbol> = []
     /// How far out and for which kinds the request that is out asks, while
@@ -250,8 +250,7 @@ final class HikePlacesAroundSearch {
         Task { [weak self] in
             let rows = await Self.ordered(places, along: route)
             guard let self else { return }
-            let ids = merge(rows)
-            askedAbout.formUnion(ids)
+            askedAbout.formUnion(merge(rows))
             if phase != .found, !found.isEmpty { phase = .found }
         }
     }
@@ -275,9 +274,10 @@ final class HikePlacesAroundSearch {
         }
     }
 
-    /// The found place `id`, if it was found.
+    /// The found place `id`, if it was found. Reads through the whole list,
+    /// so it is for the open card and a tap on ⊕, never for each row.
     func row(_ id: UUID) -> TrailPlaceRow? {
-        foundIndex.position(of: id).map { found[$0] }
+        found.first { $0.id == id }
     }
 
     /// Puts one found place on `hike` and saves it. Answers whether it went
@@ -309,11 +309,19 @@ final class HikePlacesAroundSearch {
     /// Adds the rows not already found — one of each OpenStreetMap element,
     /// since an area search and the line both answer for the hut between them
     /// — and answers the ids that now stand for every row given. One pass over
-    /// `rows`, whatever has been found — see ``TrailPlaceFoundIndex``.
+    /// `rows`, whatever has been found: a search can answer with thousands,
+    /// and this runs on the main actor.
     @discardableResult private func merge(_ rows: [TrailPlaceRow]) -> Set<UUID> {
-        let merge = foundIndex.merge(rows)
-        if !merge.added.isEmpty { found += merge.added }
-        return merge.ids
+        var added: [TrailPlaceRow] = []
+        let standing = rows.map { row in
+            let key = TrailPlaceSearchKey(row.place)
+            if let id = ids[key] { return id }
+            ids[key] = row.id
+            added.append(row)
+            return row.id
+        }
+        if !added.isEmpty { found += added }
+        return Set(standing)
     }
 
     @concurrent
