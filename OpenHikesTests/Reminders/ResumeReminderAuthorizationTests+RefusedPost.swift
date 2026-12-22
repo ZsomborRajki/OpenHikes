@@ -3,8 +3,7 @@
 //  OpenHikesTests
 //
 //  A Resume reminder the notification centre refuses after permission was
-//  given (#1682). The pause spends its reminder before the post, which keeps
-//  overlapping attempts to one banner, so a refusal gives it back: the pause
+//  given. A reminder is counted only once its banner is posted, so the pause
 //  is left as a refused permission leaves it, with the reminder still owed
 //  and all of its allowance. What the hiker did while the banner was out
 //  still counts, a reading a recording kept from a paused walk meanwhile
@@ -18,12 +17,12 @@ import Foundation
 import Testing
 
 extension ResumeReminderAuthorizationTests {
-    private typealias Harness = MovementReminderHarness.Harness
+    typealias Harness = MovementReminderHarness.Harness
 
     /// Just past the quiet period, so every step below is a fresh attempt.
-    private var refusalGap: TimeInterval { MovementReminderPolicy.quietFor + 1 }
+    var refusalGap: TimeInterval { MovementReminderPolicy.quietFor + 1 }
     /// Past the distance rule, so every step below is new ground as well.
-    private var refusalLeg: Double { MovementReminderPolicy.awayMeters + 100 }
+    var refusalLeg: Double { MovementReminderPolicy.awayMeters + 100 }
 
     @Test("a refused Resume reminder leaves the pause all its reminders", arguments: Subject.allCases)
     func aRefusedPostSpendsNothing(_ subject: Subject) async {
@@ -124,7 +123,7 @@ extension ResumeReminderAuthorizationTests {
 
     /// A recording took over while the walk's refused banner was out, and
     /// kept a fix back at the pause from the walk. What the walk owed was
-    /// worked out without that fix, so the refund gives the pause its
+    /// worked out without that fix, so the refusal leaves the pause its
     /// allowance and nothing stale to say once the recording is over.
     @Test("a recording during a refused walk banner leaves nothing stale owed")
     func aRecordingDuringARefusedWalkPost() async {
@@ -178,11 +177,11 @@ extension ResumeReminderAuthorizationTests {
     // MARK: Helpers
 
     /// Every reminder one pause may say.
-    private func allReminders(_ subject: Subject) -> [MovementReminderKind] {
+    func allReminders(_ subject: Subject) -> [MovementReminderKind] {
         Array(repeating: subject.kind, count: MovementReminderPolicy.maximumReminders)
     }
 
-    private func step(
+    func step(
         _ subject: Subject,
         meters: Double,
         after seconds: TimeInterval,
@@ -192,7 +191,7 @@ extension ResumeReminderAuthorizationTests {
         await harness.controller.settle()
     }
 
-    private func observeStep(
+    func observeStep(
         _ subject: Subject,
         meters: Double,
         after seconds: TimeInterval,

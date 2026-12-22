@@ -168,10 +168,7 @@ nonisolated enum MovementReminderPolicy {
 ///   about once a quarter of an hour, which also lets a later fix find a
 ///   permission given in Settings by a hiker who never reopened the app.
 ///
-/// The spend still comes before the post, so two attempts cannot both find
-/// the reminder owed. A banner the notification centre then refuses was heard
-/// by nobody either, and ``refund(_:)`` leaves the watch as that refused
-/// permission would have.
+/// ``PausedMovement`` is what waits for that answer.
 nonisolated struct MovementWatch: Equatable, Sendable {
     private struct Sample: Equatable, Sendable {
         let awayMeters: Double
@@ -206,13 +203,6 @@ nonisolated struct MovementWatch: Equatable, Sendable {
     /// reminder nobody has heard yet. Current rather than frozen, so a
     /// reminder held back by a refusal says how far they have come by now.
     private(set) var owedMeters: Double?
-    /// Where among the readings since the last spend the reminder owed was
-    /// last let go of: the time of the newest reading taken before
-    /// ``dropOwedReminder()`` was, or `nil` when nothing has been let go
-    /// since that spend. For ``refund(_:)``, which has to let go of it at the
-    /// same place.
-    private var droppedAfter: Date?
-
     /// Whether this pause has already said everything it is allowed to say.
     var isSpent: Bool {
         remindersSent >= MovementReminderPolicy.maximumReminders
@@ -266,8 +256,7 @@ nonisolated struct MovementWatch: Equatable, Sendable {
     ///   period has to separate banners rather than fixes, or the next fix
     ///   could post a second one straight after it.
     /// - Returns: how far from the anchor the reminder is about, or `nil` when
-    ///   nothing is owed any more, which is what stops overlapping attempts
-    ///   posting twice.
+    ///   nothing is owed any more.
     mutating func spendReminder(at date: Date) -> Double? {
         guard let owed = owedMeters else { return nil }
         owedMeters = nil
@@ -280,7 +269,6 @@ nonisolated struct MovementWatch: Equatable, Sendable {
         // would let the same two hundred and fifty metres argue for the next
         // reminder as well.
         samples.removeAll()
-        droppedAfter = nil
         return owed
     }
 
@@ -292,53 +280,53 @@ nonisolated struct MovementWatch: Equatable, Sendable {
     /// and the next reading the watch is shown decides afresh.
     mutating func dropOwedReminder() {
         owedMeters = nil
-        droppedAfter = lastObservedAt ?? .distantPast
     }
 
-    /// What one ``spend(at:)`` took from the watch, for ``refund(_:)``.
-    nonisolated struct Spending: Equatable, Sendable {
-        /// How far from the anchor the reminder it paid for is about.
-        let meters: Double
-        /// The watch as it stood before the spend.
-        let before: MovementWatch
-        /// How many reminders had gone out once this one was counted.
-        let remindersSent: Int
+}
+
+/// One pause's movement, counting a reminder only once its banner is posted.
+///
+/// A fix can arrive while a banner is with the notification centre, and what
+/// it earns depends on an answer nobody has yet. So for that long the pause is
+/// watched both ways, uncounted and counted, and the answer picks one: a
+/// refused banner then costs the pause nothing, and one that was posted is
+/// measured from the ground it told the hiker about.
+nonisolated struct PausedMovement: Equatable, Sendable {
+    private var watch = MovementWatch()
+    /// ``watch`` with the banner now out already counted, or `nil` when none
+    /// is out.
+    private var watchIfPosted: MovementWatch?
+
+    /// How far from the anchor the hiker is, while that is a reminder nobody
+    /// is known to have heard.
+    var owedMeters: Double? { watch.owedMeters }
+
+    /// Shows the pause a reading, and answers whether to try reminding the
+    /// hiker now. While a banner is out only what is earned on top of it is
+    /// worth another attempt.
+    mutating func observe(awayMeters: Double, at date: Date) -> Bool {
+        let isEarned = watch.observe(awayMeters: awayMeters, at: date)
+        return watchIfPosted?.observe(awayMeters: awayMeters, at: date) ?? isEarned
     }
 
-    /// ``spendReminder(at:)``, keeping what it took so a banner the system
-    /// refused can give it back.
-    mutating func spend(at date: Date) -> Spending? {
-        let before = self
-        guard let meters = spendReminder(at: date) else { return nil }
-        return Spending(meters: meters, before: before, remindersSent: remindersSent)
+    /// ``MovementWatch/dropOwedReminder()``, for a banner that is out as well.
+    mutating func dropOwedReminder() {
+        watch.dropOwedReminder()
+        watchIfPosted?.dropOwedReminder()
     }
 
-    /// Gives back what `spending` took, for a reminder that never reached the
-    /// hiker: the notification centre refused it (#1682).
-    ///
-    /// The watch goes back to how it stood before the spend, so the reminder
-    /// is owed again, the allowance and the baseline are as they were, and
-    /// the quiet period runs from the attempt, as after a refused permission.
-    /// Then every reading taken since is shown to it again, in order: the
-    /// spend emptied the window, so the window now holds exactly those. A
-    /// hiker who walked back while the post was out is therefore owed
-    /// nothing, and one who walked on is owed the ground they have reached.
-    /// A ``dropOwedReminder()`` since the spend is made again where it fell
-    /// among them, because the reading it stood for was never shown to the
-    /// watch: what the refund restores was worked out without it too.
-    ///
-    /// Nothing at all once a later reminder has gone out, which this one no
-    /// longer stands before.
-    mutating func refund(_ spending: Spending) {
-        guard remindersSent == spending.remindersSent else { return }
-        var restored = spending.before
-        let dropAt = droppedAfter.map { mark in samples.firstIndex { $0.at > mark } ?? samples.endIndex }
-        for (index, sample) in samples.enumerated() {
-            if index == dropAt { restored.dropOwedReminder() }
-            _ = restored.observe(awayMeters: sample.awayMeters, at: sample.at)
-        }
-        if dropAt == samples.endIndex { restored.dropOwedReminder() }
-        self = restored
+    /// The distance to post about, or `nil` when nothing is owed. Every one
+    /// is followed by ``bannerWasAnswered(posted:)``.
+    mutating func startPosting(at date: Date) -> Double? {
+        var counted = watch
+        guard let meters = counted.spendReminder(at: date) else { return nil }
+        watchIfPosted = counted
+        return meters
+    }
+
+    mutating func bannerWasAnswered(posted: Bool) {
+        if posted, let watchIfPosted { watch = watchIfPosted }
+        watchIfPosted = nil
     }
 }
 
@@ -367,11 +355,5 @@ nonisolated struct StillnessWatch: Equatable, Sendable {
               date.timeIntervalSince(since) >= MovementReminderPolicy.stillFor else { return false }
         hasReminded = true
         return true
-    }
-
-    /// Lets this stop say its reminder again, for one the notification
-    /// centre refused — see ``MovementWarningState/retract(_:id:)``.
-    mutating func retractReport() {
-        hasReminded = false
     }
 }
