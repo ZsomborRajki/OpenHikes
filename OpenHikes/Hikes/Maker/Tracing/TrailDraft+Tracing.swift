@@ -20,6 +20,11 @@
 //  it, and the pin becomes the destination, since a line that arrives
 //  somewhere was drawn to get there.
 //
+//  On a route that already returns to its start, a stroke from its last
+//  point round to its first is the way back itself, so it takes the place of
+//  the one there and adds no stop. One brought to the start from anywhere
+//  else ends on a stop of its own, before the way back.
+//
 //  ## A line is on the route from the moment the finger lifts
 //
 //  Finding a line's paths reads a trail graph, which can take seconds, and
@@ -47,7 +52,8 @@
 //  on. One whose stops are no longer where it left them, at the end of the
 //  route or in front of its one point, is not replaced when its paths are
 //  found. Its stops stay as the hiker made them and its legs are asked of
-//  the router like any others (``TrailHeldLine``).
+//  the router like any others (``TrailHeldLine``). So is a way back drawn
+//  over a loop's own, once the loop is opened or ends at another stop.
 //
 
 import Algorithms
@@ -86,7 +92,7 @@ extension TrailDraft {
             return ends
         }
         if meets(first, routeEnd) { ends.start = routeEnd }
-        if !returnsToStart, meets(last, routeStart) { ends.loopStart = routeStart }
+        if meets(last, routeStart), !returnsToStart || ends.start != nil { ends.loopStart = routeStart }
         return ends
     }
 
@@ -121,21 +127,22 @@ extension TrailDraft {
     /// what `found` says it came to, or held as it was where that is `nil`.
     private func relayHeldLines(_ found: (TrailHeldLine) -> TrailTrace?) {
         // A loop the hiker closed is theirs, and outlives the moment its
-        // points are too few for one.
+        // points are too few for one. Closed again after each line, so the
+        // next meets the loop it was drawn onto.
         let hasOwnLoop = returnsToStart && !heldLines.contains(where: \.closedLoop)
         for line in liftHeldLines() {
-            guard let trace = found(line) else {
+            if let trace = found(line) {
+                let ends = traceEnds(for: line.stroke)
+                let route = trace.route(between: ends)
+                // A line that was drawn is never taken off the route for
+                // having come to nothing.
+                let kept = route == .nothing ? TrailTrace.loose(line.stroke).route(between: ends) : route
+                place(kept, waiting: false, inPlaceOf: line)
+            } else {
                 hold(line.stroke, inPlaceOf: line)
-                continue
             }
-            let ends = traceEnds(for: line.stroke)
-            let route = trace.route(between: ends)
-            // A line that was drawn is never taken off the route for
-            // having come to nothing.
-            let kept = route == .nothing ? TrailTrace.loose(line.stroke).route(between: ends) : route
-            place(kept, waiting: false, inPlaceOf: line)
+            if hasOwnLoop { setReturnsToStart(true) }
         }
-        if hasOwnLoop { setReturnsToStart(true) }
     }
 
     private func hold(_ stroke: TrailStroke, inPlaceOf old: TrailHeldLine?) {
@@ -149,6 +156,7 @@ extension TrailDraft {
                 points: put.points,
                 isAtStart: put.goesFirst,
                 closedLoop: returnsToStart && !wasReturning,
+                redrewWayBack: route.returnsToStart && wasReturning,
                 startWasOpen: startWasOpen,
                 ways: put.ways.map(\.ends)
             )
@@ -171,6 +179,31 @@ extension TrailDraft {
             }
         }
         return lifted.reversed()
+    }
+
+    /// `line` as it stands on the route now, or `nil` if it can no longer be
+    /// taken off it — see ``removeTraced(_:)``.
+    func standing(_ line: TrailHeldLine) -> TrailHeldLine? {
+        let count = line.points.count
+        let run = Array(line.isAtStart ? waypoints.prefix(count) : waypoints.suffix(count))
+        let isAsLeft = run.elementsEqual(line.points) { $0.id == $1.id && $0.routeCoordinate == $1.routeCoordinate }
+        guard isAsLeft, returnsToStart || !(line.closedLoop || line.redrewWayBack) else { return nil }
+        if line.redrewWayBack, !line.begins(at: waypoints.dropLast(count).last) { return nil }
+        return line.with(points: run)
+    }
+
+    /// Whether a leg between these ends is waiting for the router. One drawn
+    /// with a finger waits for its paths instead, and an answer asked for
+    /// before it was drawn is not about it — see ``TrailHeldLine``.
+    func isAwaitingRoute(_ ends: TrailLegEnds) -> Bool {
+        legs.contains { $0.ends == ends && $0.snap.isRouting }
+            && !heldLines.contains { $0.ownsItsLegs && $0.ways.contains(ends) }
+    }
+
+    /// Hands the legs of every held line to the router: they are about to
+    /// stop being the finger's.
+    func releaseHeldLegs() {
+        for index in heldLines.indices { heldLines[index].ownsItsLegs = false }
     }
 
     /// Puts what a drawn line came to on the route. Changes nothing for a
@@ -288,27 +321,35 @@ extension TrailDraft {
 nonisolated struct TrailHeldLine: Equatable, Sendable {
     let stroke: TrailStroke
     /// The points it put on the route, in order.
-    let points: [TrailWaypoint]
+    private(set) var points: [TrailWaypoint]
     /// Whether they went in front of the route's one point rather than
     /// after its last.
     let isAtStart: Bool
     /// Whether it closed the route into a loop.
     let closedLoop: Bool
+    /// Whether it is the way back of a loop that was closed before it, whose
+    /// own way back it stands over.
+    let redrewWayBack: Bool
     /// Whether the route's one point had its start open before the line.
     let startWasOpen: Bool
     /// The legs drawn along the finger's own line, which wait for its
     /// paths and are let go if it is never taken up.
     let ways: [TrailLegEnds]
+    /// Whether those legs are still the finger's, so that no router's answer
+    /// about the same ends is drawn over them. Not once they were
+    /// straightened or given back to the router.
+    var ownsItsLegs = true
 
     /// The line with its points as they stand on the route now.
     func with(points: [TrailWaypoint]) -> Self {
-        Self(
-            stroke: stroke,
-            points: points,
-            isAtStart: isAtStart,
-            closedLoop: closedLoop,
-            startWasOpen: startWasOpen,
-            ways: ways
-        )
+        var line = self
+        line.points = points
+        return line
+    }
+
+    /// Whether the line was begun within its reach of `point`.
+    func begins(at point: TrailWaypoint?) -> Bool {
+        guard let point, let first = stroke.coordinates.first else { return false }
+        return RouteGeometry.distanceMeters(from: first.clCoordinate, to: point.clCoordinate) <= stroke.reachMeters
     }
 }

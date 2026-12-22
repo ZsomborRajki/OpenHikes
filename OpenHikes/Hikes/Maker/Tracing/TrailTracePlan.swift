@@ -139,7 +139,8 @@ nonisolated struct TrailTraceEnds: Equatable, Sendable {
     /// The route's only point, a destination with its start open, for a
     /// line brought to it.
     var destination: RouteCoordinate?
-    /// The route's first point, for a line brought round to it.
+    /// The route's first point, for a line brought round to it. On a route
+    /// that already returns there, only for one begun on its last point.
     var loopStart: RouteCoordinate?
     /// Whether the line ends where it began, on a route with no point yet.
     var closesOnItself = false
