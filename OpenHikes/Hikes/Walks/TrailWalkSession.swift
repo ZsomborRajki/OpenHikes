@@ -163,9 +163,13 @@ final class TrailWalkSession {
     @ObservationIgnored private var endedHikeIDs: Set<UUID> = []
     /// The walk a matched fix has proposed and movement not yet confirmed.
     @ObservationIgnored private var pendingStart: ProposedWalk?
-    /// The launch's restore, while a read it needed threw — see
-    /// ``settleOwedLaunchRestore()``.
-    @ObservationIgnored var owedLaunchRestore: OwedLaunchRestore?
+    /// How the launch's restore reads the walked hike, tried again or not. A
+    /// suite replaces it with one that throws, because nothing makes a
+    /// `ModelContext` throw on demand.
+    @ObservationIgnored var fetchWalkedHike: (ModelContext, UUID) throws -> Hike? = TrailWalkSession.fetchHike(in:id:)
+    /// Whether the launch's restore is still to be done, because a read it
+    /// needed threw — see ``settleOwedLaunchRestore()``.
+    @ObservationIgnored var owesLaunchRestore = false
 
     /// - Parameters:
     ///   - context: where the sidecar column and the finished rows are
@@ -686,30 +690,22 @@ final class TrailWalkSession {
     /// launch task, unlike the other sweeps: a background relaunch never
     /// shows a view, and a fix that arrives in one has to find the walk it
     /// belongs to.
-    ///
-    /// - Parameter fetchingHike: how the walked hike is read, by its id.
-    ///   `nil` reads it from the session's context; a suite hands in one that
-    ///   throws, because nothing makes a `ModelContext` throw on demand.
-    func restoreAtLaunch(
-        now launch: Date? = nil,
-        fetchingHike override: ((UUID) throws -> Hike?)? = nil
-    ) {
+    func restoreAtLaunch(now launch: Date? = nil) {
         let now = launch ?? clock()
-        let fetch = override ?? fetchWalkedHike
-        owedLaunchRestore = nil
+        owesLaunchRestore = false
         switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: {
             try context.fetch(FetchDescriptor<HikeLocalState>())
         }) {
         case .absent:
             return
         case .unreadable:
-            owedLaunchRestore = OwedLaunchRestore(fetchingHike: override)
+            owesLaunchRestore = true
         case let .abandon(state, stale):
-            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state, fetch: fetch, owing: override) else { return }
+            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state) else { return }
             restore(stale, hike: hike)
             finish(reason: .abandoned, at: now)
         case let .resume(state, open):
-            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state, fetch: fetch, owing: override) else { return }
+            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state) else { return }
             adopt(open, hike: hike)
             tracker?.walkDidStart(hikeID: hike.id)
             // Edited on the other device while this one was not running, so

@@ -110,14 +110,16 @@ struct LaunchWalkRestoreFailureTests {
         let before = hike.walkInProgress
         let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
 
-        session.restoreAtLaunch(fetchingHike: { _ in throw SidecarFetchFailure() })
+        session.fetchWalkedHike = { _, _ in throw SidecarFetchFailure() }
+        session.restoreAtLaunch()
 
         #expect(session.walkedHikeID == nil, "a walk on a hike it could not read is not adopted")
         #expect(hike.walkInProgress == before, "the open walk is left exactly as it was found")
 
         // The control, in the same test: a fetch that answered with no hike
         // is the orphan the restore does clear.
-        session.restoreAtLaunch(fetchingHike: { _ in nil })
+        session.fetchWalkedHike = { _, _ in nil }
+        session.restoreAtLaunch()
         #expect(session.walkedHikeID == nil)
         #expect(hike.walkInProgress == nil, "a walk whose hike is gone is cleared")
     }
@@ -147,10 +149,11 @@ struct LaunchWalkRestoreFailureTests {
         let otherProfile = RouteProfile(route: other.route)
         let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
         var readable = false
-        session.restoreAtLaunch(fetchingHike: { id in
+        session.fetchWalkedHike = { context, id in
             guard readable else { throw SidecarFetchFailure() }
             return try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        })
+        }
+        session.restoreAtLaunch()
 
         #expect(!session.start(hike: hike, profile: profile), "Start on the same hike is refused")
         #expect(!session.start(hike: other, profile: otherProfile), "so is Start on another")
