@@ -1663,7 +1663,7 @@ stands between, and nothing lists links: the id is the gate.
     openstreetmap.org instead, which is also its ODbL attribution.
 - **Only a hiker's own request asks Overpass.** `overpass-api.de` allows a few
   request slots per address, and has answered this app with a `429`.
-  `CommunityQueryPolicy` turns a pan into an *offer*, never a request, and
+  A pan never asks anything; only the tab and the pill do, and
   nothing is fetched until the *Community* tab opens. A name typed in the
   map's search field is looked for around the map in the squares alone,
   never of Overpass (`CuratedTrailSourcing.trails(matching:near:limit:)`).

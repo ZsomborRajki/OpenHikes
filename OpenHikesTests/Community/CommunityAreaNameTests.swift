@@ -107,8 +107,8 @@ struct CommunityAreaNameTests {
 
     /// A pan the hiker never confirms changes nothing the header says,
     /// because it changes nothing the list shows.
-    @Test("an untaken offer does not rename the list")
-    func anOfferDoesNotRename() async {
+    @Test("a pan does not rename the list")
+    func aPanDoesNotRename() async {
         let names = StubAreaNames(answer: "Esztergom")
         let browser = CommunityBrowser(
             transport: StubCommunityTransport(),

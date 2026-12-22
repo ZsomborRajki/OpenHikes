@@ -93,7 +93,7 @@ extension MapView.Coordinator {
     /// dims, spins or captions the pill.
     ///
     /// All four in one registration because they are four parts of one
-    /// question, the arrangement ``observeAreaPrompt(_:)`` uses one feature
+    /// question, the arrangement ``observeAreaSearch(_:)`` uses one feature
     /// over. All four are coarse: a screen is pushed by hand, a search is a
     /// tap, and the area only changes when the map settles somewhere a
     /// different size.
@@ -108,7 +108,7 @@ extension MapView.Coordinator {
     }
 
     /// Applies once per change and then re-registers, the shape
-    /// ``trackAreaPrompt(_:animated:)`` uses — including its `animated` flag,
+    /// ``trackAreaSearch(_:animated:)`` uses — including its `animated` flag,
     /// which is what the two callers disagree about and all they disagree
     /// about: the first pass is arranging a control nobody has seen.
     private func trackTrailPointSearch(_ controller: TrailDraftController, animated: Bool) {

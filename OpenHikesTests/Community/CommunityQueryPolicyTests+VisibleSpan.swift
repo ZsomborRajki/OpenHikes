@@ -2,11 +2,11 @@
 //  CommunityQueryPolicyTests+VisibleSpan.swift
 //  OpenHikesTests
 //
-//  The two shapes one offer carries.
+//  The two shapes one search area carries.
 //
 //  The radius was the whole of an area until the map started handing over
 //  the rectangle it shows, and the floor on it is CloudKit's — it cannot tell
-//  distances under ten kilometres apart. So the offer keeps that circle for
+//  distances under ten kilometres apart. So the area keeps that circle for
 //  the published half and carries the rectangle beside it, unfloored, for
 //  OpenStreetMap. Each half of that is pinned here because each one, dropped,
 //  leaves a list that looks right: the floor gone is a CloudKit question
@@ -35,15 +35,9 @@ extension CommunityQueryPolicyTests {
         span: MKCoordinateSpan(latitudeDelta: Valley.latitudeDelta, longitudeDelta: Valley.longitudeDelta)
     )
 
-    @Test("an offer carries the rectangle on screen, unfloored")
-    func theOfferCarriesTheVisibleRectangle() throws {
-        var policy = CommunityQueryPolicy()
-        policy.startBrowsing()
-
-        guard case .offer(let area) = policy.action(for: Self.valley) else {
-            Issue.record("a valley is a question")
-            return
-        }
+    @Test("an area carries the rectangle on screen, unfloored")
+    func theAreaCarriesTheVisibleRectangle() throws {
+        let area = try #require(CommunityQueryPolicy.searchArea(for: Self.valley))
 
         let span = try #require(area.visibleSpan)
         #expect(span.latitudeDelta == Self.valley.span.latitudeDelta)
@@ -53,31 +47,19 @@ extension CommunityQueryPolicyTests {
     }
 
     @Test("the circle beside it keeps CloudKit's floor")
-    func theCircleKeepsItsFloor() {
-        var policy = CommunityQueryPolicy()
-        policy.startBrowsing()
-
-        guard case .offer(let area) = policy.action(for: Self.valley) else {
-            Issue.record("a valley is a question")
-            return
-        }
+    func theCircleKeepsItsFloor() throws {
+        let area = try #require(CommunityQueryPolicy.searchArea(for: Self.valley))
 
         #expect(area.radiusMeters == CommunityQueryPolicy.minimumRadiusMeters)
     }
 
     /// What a refused search draws from the device is what is *in* the area,
-    /// and an offer's circle is CloudKit's floor rather than the map: a point
+    /// and its circle is CloudKit's floor rather than the map: a point
     /// a few kilometres off a valley's rectangle is inside it. See
     /// ``CommunitySearchArea/contains(_:)``.
-    @Test("an offer's rectangle, not its floored circle, says what is in it")
-    func theRectangleSaysWhatIsInIt() {
-        var policy = CommunityQueryPolicy()
-        policy.startBrowsing()
-
-        guard case .offer(let area) = policy.action(for: Self.valley) else {
-            Issue.record("a valley is a question")
-            return
-        }
+    @Test("an area's rectangle, not its floored circle, says what is in it")
+    func theRectangleSaysWhatIsInIt() throws {
+        let area = try #require(CommunityQueryPolicy.searchArea(for: Self.valley))
         let inside = CLLocationCoordinate2D(latitude: Valley.latitude + 0.008, longitude: Valley.longitude - 0.019)
         let southOfIt = CLLocationCoordinate2D(latitude: Valley.latitude - 0.03, longitude: Valley.longitude)
 

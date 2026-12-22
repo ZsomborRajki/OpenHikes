@@ -6,18 +6,17 @@
 //  asked — the rectangle of it the hiker could see.
 //
 //  Its own value type rather than a loose coordinate-and-radius pair because
-//  three separate things now have to agree about one area: the offer the map
-//  makes (*Search this area*), the request the transport sends, and the place
+//  three separate things now have to agree about one area: what the hiker asks
+//  about (*Search this area*), the request the transport sends, and the place
 //  name the list is headed with. While those were three arguments passed
 //  around separately, the question the hiker confirmed and the question that
 //  was asked could differ by a pan that landed in between.
 //
 //  Stored as two `Double`s rather than as a `CLLocationCoordinate2D`, for the
 //  reason ``CommunityListing`` stores its own that way: the Core Location
-//  type is neither `Equatable` nor `Hashable`, and this value is compared —
-//  by ``CommunityQueryPolicy``, to decide whether the map is asking something
-//  new, and by `@Observable`, which filters a same-value write only for an
-//  `Equatable` type. See *Render isolation, in practice*.
+//  type is neither `Equatable` nor `Hashable`, and this value is compared,
+//  by ``CommunityBrowser``, to tell whether a name and a list of rows are about
+//  the same area.
 //
 //  ## Two shapes, because there are two servers
 //

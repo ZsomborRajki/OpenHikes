@@ -26,7 +26,7 @@ struct CommunityBrowserTests {
     }
 
     /// The whole bargain of the section: a hiker who never asks for it never
-    /// puts a request on the radio, and nothing offers to.
+    /// puts a request on the radio.
     @Test("panning asks nothing until the hiker opts in")
     func panningIsFreeUntilOptedIn() {
         let transport = StubCommunityTransport()
@@ -36,13 +36,11 @@ struct CommunityBrowserTests {
         }
         #expect(transport.recording.nearbyRequests.isEmpty)
         #expect(browser.issuedRequests == 0)
-        #expect(browser.areaPrompt == .settled)
     }
 
-    /// The change this whole design turns on: panning offers, and only the
-    /// hiker's tap spends anything. A pan nobody confirms is free.
-    @Test("a pan past the threshold offers rather than asks")
-    func panningOffersWhileBrowsing() async {
+    /// Only the hiker's tap spends anything, however far the map has gone.
+    @Test("a pan to somewhere else asks nothing")
+    func panningAsksNothingWhileBrowsing() async {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
@@ -52,10 +50,9 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
-        #expect(browser.areaPrompt == .search)
     }
 
-    @Test("taking the offer asks about the area that raised it")
+    @Test("searching the visible area asks about where the map is now")
     func searchingTheVisibleAreaAsks() async {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
@@ -68,8 +65,6 @@ struct CommunityBrowserTests {
 
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(transport.recording.nearbyRequests.last?.coordinate.latitude == 48.03)
-        // Taken, so there is nothing left to offer.
-        #expect(browser.areaPrompt == .settled)
     }
 
     /// The page is the question's own: see
@@ -92,12 +87,11 @@ struct CommunityBrowserTests {
         )
     }
 
-    /// The pill stands for the whole of the *Community* tab rather than only
-    /// while an offer is up, so a tap with the map where the list already
-    /// describes is a hiker asking for that list again — and the policy's
-    /// memory of the question must not refuse it.
-    @Test("searching the visible area re-asks when there is no offer")
-    func searchingWithoutAnOfferReasks() async {
+    /// The pill stands for the whole of the *Community* tab, so a tap with the
+    /// map where the list already describes is a hiker asking for that list
+    /// again.
+    @Test("searching an area that is already answered asks again")
+    func searchingAnAnsweredAreaReasks() async {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
@@ -111,8 +105,7 @@ struct CommunityBrowserTests {
     }
 
     /// It is still a tap that spends the request and nothing else. The pill
-    /// being permanent must not turn a pan into a query — the whole of the
-    /// bargain in ``CommunityQueryPolicy``.
+    /// being permanent must not turn a pan into a query.
     @Test("a pan still asks nothing without a tap")
     func panningStillSpendsNothing() async {
         let transport = StubCommunityTransport()
@@ -129,7 +122,7 @@ struct CommunityBrowserTests {
     }
 
     /// Above the ceiling a nearby result means "somewhere on this continent",
-    /// so there is nothing to offer and something to say.
+    /// so there is nothing to ask and something to say.
     @Test("zoomed out past the ceiling, the map asks the hiker to zoom in")
     func continentalZoomPromptsAZoom() async {
         let transport = StubCommunityTransport()
@@ -139,7 +132,7 @@ struct CommunityBrowserTests {
         await settleRequests(of: browser)
 
         browser.regionDidSettle(Self.region(spanMeters: 2_000_000))
-        #expect(browser.areaPrompt == .zoomIn)
+        #expect(browser.isTooFarOut)
         browser.searchVisibleArea()
         await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.count == 1)
@@ -179,35 +172,33 @@ struct CommunityBrowserTests {
         #expect(transport.recording.nearbyRequests.count == 1)
 
         transport.listingsResult = .success([.stub()])
-        browser.retry()
+        browser.searchVisibleArea()
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(browser.nearbyListings.count == 1)
     }
 
-    /// Two overlapping round trips can land in either order, and the older one
-    /// landing second would leave the list describing a region the map has
-    /// already left.
-    @Test("a newer region supersedes one still in flight")
-    func newerRegionSupersedesOlder() async {
+    /// A second question could only queue behind the first, so it is refused
+    /// even about somewhere new.
+    @Test("a tap about a newer region asks nothing while a search is out")
+    func newerRegionWaitsForTheSearchThatIsOut() async {
         let transport = StubCommunityTransport()
         let gate = AsyncGate()
-        transport.listingsResult = .success([.stub(id: "old")])
+        transport.listingsResult = .success([.stub()])
         transport.beforeListingsReturn = { await gate.wait() }
 
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
 
-        // The second question, asked while the first is still held open.
-        transport.listingsResult = .success([.stub(id: "new")])
         browser.regionDidSettle(Self.region(latitude: 48.03))
         browser.searchVisibleArea()
+        #expect(browser.issuedRequests == 1, "the tap asked nothing")
         await gate.open()
         await settleRequests(of: browser)
 
-        #expect(browser.nearbyListings.map(\.id) == ["new"])
+        #expect(transport.recording.nearbyRequests.map(\.coordinate.latitude) == [47.63])
     }
 
     @Test("hiding the section clears the list")
@@ -223,7 +214,6 @@ struct CommunityBrowserTests {
         #expect(browser.nearbyListings.isEmpty)
         #expect(browser.state == .idle)
         #expect(!browser.isBrowsing)
-        #expect(browser.areaPrompt == .settled)
         #expect(browser.areaName == nil)
     }
 

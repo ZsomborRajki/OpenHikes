@@ -51,7 +51,7 @@ struct CommunityBrowserOptInTests {
 
     /// A sheet can be opened before the map has ever reported a region, and
     /// the tap that opts in is still the confirmation — so the first region to
-    /// arrive is asked about rather than offered, or the hiker is left with a
+    /// arrive is asked about rather than left to the pill, or the hiker is left with a
     /// spinner beside a button asking them to opt in again.
     @Test("opting in before the map has settled asks about the first region")
     func optingInBeforeTheFirstRegionAsks() async {
@@ -64,12 +64,12 @@ struct CommunityBrowserOptInTests {
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
-        #expect(browser.areaPrompt == .settled)
+        #expect(!browser.isTooFarOut)
         #expect(browser.state == .loaded)
     }
 
-    /// And only the first: once it has been asked, the map is back to offering.
-    @Test("the region after that one is offered, not asked")
+    /// And only the first: once it has been asked, asking is the pill's.
+    @Test("the region after that one is not asked about")
     func onlyTheFirstRegionIsAsked() async {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
@@ -81,7 +81,6 @@ struct CommunityBrowserOptInTests {
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
-        #expect(browser.areaPrompt == .search)
     }
 
     /// The deferred opt-in's first region can be one there is nothing to ask
@@ -102,14 +101,14 @@ struct CommunityBrowserOptInTests {
         browser.regionDidSettle(Self.region(spanMeters: 2_000_000))
         await settleRequests(of: browser)
 
-        #expect(browser.areaPrompt == .zoomIn)
+        #expect(browser.isTooFarOut)
         #expect(browser.state == .loaded)
         #expect(transport.recording.nearbyRequests.isEmpty)
     }
 
     /// And the opt-in is not spent by that, which is the half a narrower fix
     /// would lose: the tap is still the confirmation, so the first region that
-    /// clears the ceiling is asked about rather than offered.
+    /// clears the ceiling is asked about without another.
     @Test("a deferred opt-in survives a region it could not ask about")
     func deferredOptInOutlastsTheCeiling() async {
         let transport = StubCommunityTransport()
@@ -122,7 +121,7 @@ struct CommunityBrowserOptInTests {
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
-        #expect(browser.areaPrompt == .settled)
+        #expect(!browser.isTooFarOut)
         #expect(browser.state == .loaded)
     }
 
@@ -139,23 +138,22 @@ struct CommunityBrowserOptInTests {
         return browser
     }
 
-    /// The same intention as the deferred opt-in. Offered rather than asked,
-    /// the area would be described as having no hikes by a list that never
+    /// The same intention as the deferred opt-in. Left to the pill, the area would be described as having no hikes by a list that never
     /// looked, so what the empty row reads is checked at each step.
     @Test("opting in while zoomed out asks about the first region narrow enough")
     func optingInZoomedOutAsksOnZoomingIn() async {
         let transport = StubCommunityTransport()
         let browser = Self.openedZoomedOut(over: transport)
-        #expect(browser.areaPrompt == .zoomIn)
+        #expect(browser.isTooFarOut)
         #expect(browser.state == .loaded)
 
         browser.regionDidSettle(Self.region())
-        #expect(browser.areaPrompt == .settled)
+        #expect(!browser.isTooFarOut)
         #expect(browser.state == .loading)
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
-        #expect(browser.areaPrompt == .settled)
+        #expect(!browser.isTooFarOut)
         #expect(browser.state == .loaded)
     }
 
@@ -174,7 +172,6 @@ struct CommunityBrowserOptInTests {
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
-        #expect(browser.areaPrompt == .search)
     }
 
     @Test("a search that fails has still used up the tap")
@@ -190,7 +187,6 @@ struct CommunityBrowserOptInTests {
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
-        #expect(browser.areaPrompt == .search)
         #expect(browser.state == .failed(.unreachable))
     }
 
@@ -203,11 +199,12 @@ struct CommunityBrowserOptInTests {
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.isEmpty)
+        #expect(!browser.isTooFarOut)
         #expect(browser.state == .idle)
     }
 
     /// An answer kept from the last visit is what the tap opened onto, an
-    /// empty one included, so a zoom only offers.
+    /// empty one included, so a zoom asks nothing.
     @Test("coming back zoomed out to an answered area asks nothing", arguments: [0, 1])
     func returningZoomedOutToAnAnswerAsksNothing(rows: Int) async {
         let transport = StubCommunityTransport()
@@ -220,13 +217,13 @@ struct CommunityBrowserOptInTests {
         browser.stopBrowsing()
         browser.regionDidSettle(Self.tooWide)
         browser.startBrowsing()
+        #expect(browser.isTooFarOut)
         #expect(browser.nearbyListings.count == rows)
         browser.regionDidSettle(Self.region(latitude: 48.03))
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.nearbyListings.count == rows)
-        #expect(browser.areaPrompt == .search)
     }
 
     /// A name is another question with a list of its own. Were it to use up

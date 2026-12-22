@@ -152,9 +152,9 @@ struct MapView: MapViewRepresentable, Equatable {
     ///
     /// Handed over rather than observed, and in this direction only: the
     /// browser never tells the map anything. A region reaches it on every
-    /// settle and is dropped by ``CommunityQueryPolicy`` unless it is worth a
-    /// request — see ``CommunityBrowser/regionDidSettle(_:)``, which is a
-    /// stored property write and a comparison while browsing is off.
+    /// settle and asks nothing of itself — see
+    /// ``CommunityBrowser/regionDidSettle(_:)``, which is a stored property
+    /// write while browsing is off.
     var community: CommunityBrowser
 
     /// Told where the map came to rest, so the search field's suggestions and
@@ -320,10 +320,10 @@ struct MapView: MapViewRepresentable, Equatable {
         #if canImport(UIKit)
         coordinator.observeLocationAccess(locationManager, on: mapView)
         #endif
-        // The same, for the same reason: a map rebuilt while an offer is
-        // standing has to draw it on this first pass rather than waiting for
-        // the next settle.
-        coordinator.observeAreaPrompt(community)
+        // The same, for the same reason: a map rebuilt while the
+        // *Community* tab is up has to draw its pill on this first pass rather
+        // than waiting for the next settle.
+        coordinator.observeAreaSearch(community)
         // And the maker's own pill, for the same reason: a map rebuilt while
         // the maker is open — a rotation does exactly that — has to draw it on
         // this first pass rather than waiting for a navigation that will not

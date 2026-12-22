@@ -22,25 +22,14 @@
 //
 //  ## The map asks, and the hiker answers
 //
-//  What that must not become is a request per pan, and for a while the
-//  thresholds in ``CommunityQueryPolicy`` were the whole of the defence: a
-//  pan past them re-queried on its own. That was cheap and illegible. The
-//  list replaced itself under the hiker's thumb for reasons nothing on
-//  screen gave, and the pans the thresholds refused left it describing
-//  somewhere the map had already left — equally silently.
-//
-//  So the policy's answer is now an *offer*. A region that clears the
-//  thresholds raises ``areaPrompt``, which the map draws as *Search this
-//  area*; ``searchVisibleArea()`` is what the hiker's tap runs, and the only
-//  thing that spends a request. The thresholds are unchanged and still
-//  load-bearing — they decide when the offer is worth making — and this is
-//  strictly cheaper than what it replaced, because a pan nobody confirms
-//  costs nothing at all. ``areaName`` then says which area answered, so the
-//  list is headed with a place rather than with the word *Nearby*.
+//  What that must not become is a request per pan: a settle only records where
+//  the map is and whether it is too far out to ask about, and
+//  ``searchVisibleArea()``, which the hiker's tap runs, is what spends a
+//  request. ``areaName`` then says which area answered, so the list is headed
+//  with a place rather than with the word *Nearby*.
 //
 //  The one request the hiker does not have to confirm is the first: selecting
-//  the *Community* tab is itself the confirmation, and asking twice for one
-//  intention would be a worse bargain than the automatic re-query ever was.
+//  the *Community* tab is itself the confirmation.
 //  That first request asks OpenStreetMap as well as CloudKit, for the same
 //  reason — see ``CommunityNearbyScope``. A tab that opened with half its
 //  sources was a tab that opened looking empty wherever the other half was the
@@ -48,12 +37,9 @@
 //  area the hiker had already asked about.
 //
 //  Leaving the tab calls ``stopBrowsing()``, which takes the list off the map
-//  and stops anything being offered — but **keeps the rows**, so coming back
-//  is not a first request and does not make one. The session outlasts the tab
-//  by exactly as much as the map allows: the rows stand under the area they
-//  answered about, and a map that moved in the meantime raises the ordinary
-//  *Search this area* offer over them rather than silently replacing them.
-//  See ``stopBrowsing()`` for what that fixed.
+//  but **keeps the rows**, so coming back is not a first request and does not
+//  make one. The rows stand under the name of the area they answered about,
+//  wherever the map has moved to since.
 //
 //  ## Where blocked authors are taken out
 //
@@ -89,23 +75,6 @@ enum CommunityBrowseState: Equatable {
     case refreshing
 }
 
-/// What the map is offering to do about the region on screen, as distinct
-/// from what the list is already showing.
-///
-/// Observed by two things that cannot see each other — the *Search this area*
-/// control, which MapKit draws, and the section header in the sheet — so it
-/// is a value both can read rather than a control's own hidden state.
-enum CommunityAreaPrompt: Equatable {
-    /// The map has moved far enough to be a different question.
-    case search
-    /// The list is answering about what is on screen, near enough.
-    case settled
-    /// The map is zoomed out past the point where "near here" means anything.
-    /// Nothing to offer, and something to say — see
-    /// ``CommunityQueryPolicy/maximumRadiusMeters``.
-    case zoomIn
-}
-
 @MainActor
 @Observable
 final class CommunityBrowser {
@@ -128,9 +97,8 @@ final class CommunityBrowser {
     /// it, and the separation is the whole of a fix. Two different questions
     /// are being asked — *what is near this area* and *what is called this* —
     /// they are drawn in two different places, and while one array held both
-    /// answers each could overwrite the other: a pan past the policy's
-    /// threshold replaced a typed search's results under a heading that still
-    /// said *Community Hikes*, and clearing the field left the title matches
+    /// answers each could overwrite the other: a pan replaced a typed search's
+    /// results under a heading that still said *Community Hikes*, and clearing the field left the title matches
     /// standing wherever the zoom ceiling refused the replacement query. An
     /// answer now outlives the other question entirely.
     ///
@@ -273,14 +241,15 @@ final class CommunityBrowser {
     /// sheet and by the map's *Search this area* pill, which stands for as
     /// long as the tab does.
     private(set) var isBrowsing = false
-    /// Whether the map has moved somewhere the list does not describe.
+    /// Whether the map is zoomed out past
+    /// ``CommunityQueryPolicy/maximumRadiusMeters``, so that a search would ask
+    /// nothing and the pill and the list say to zoom in. False while the tab
+    /// is away.
     ///
-    /// Coarse by construction: ``CommunityQueryPolicy`` refuses everything
-    /// smaller than half the search radius, so this moves a handful of times
-    /// in a browsing session and never at gesture frequency. `Equatable`
-    /// so `@Observable` filters the same-value writes a run of settles
-    /// produces — see *Render isolation, in practice*.
-    private(set) var areaPrompt: CommunityAreaPrompt = .settled
+    /// Written on every settle and read by views that are always on screen,
+    /// which hold still because `@Observable` drops a write of the same value
+    /// — see *Render isolation, in practice*.
+    private(set) var isTooFarOut = false
     /// What the last search that asked for OpenStreetMap trails has to say
     /// about them: that they were refused, or that this area has none.
     ///
@@ -331,18 +300,12 @@ final class CommunityBrowser {
     /// passed through so that opting in can ask about wherever the map already
     /// is, without the opt-in row's call site knowing about the map.
     @ObservationIgnored private var latestRegion: MKCoordinateRegion?
-    /// The area behind an ``CommunityAreaPrompt/search`` offer, kept so the
-    /// hiker's tap asks about the region that raised it rather than
-    /// re-deriving one from a map that may have drifted since.
-    @ObservationIgnored private var offeredArea: CommunitySearchArea?
     /// The area ``nearbyResults`` actually came back for.
     ///
     /// Written when results *land*, never when a request starts, and that is
-    /// the distinction the two bugs it fixes both turned on. Three areas are
-    /// in play at once and they are routinely different: ``latestRegion`` is
-    /// wherever the map happens to be, ``offeredArea`` is a question the
-    /// hiker has not accepted, and this is the only one the rows on screen
-    /// are an answer to.
+    /// the distinction the two bugs it fixes both turned on. ``latestRegion``
+    /// is wherever the map happens to be, and this is the only area the rows
+    /// on screen are an answer to.
     ///
     /// It survives a failure, because the rows do — see ``fail(with:answering:)``.
     /// So it is what a block refill re-asks about, and what ``areaName`` is
@@ -363,7 +326,6 @@ final class CommunityBrowser {
     /// set, because a name says nothing about the area. See
     /// ``startBrowsing()``.
     @ObservationIgnored private var wantsFirstRegion = false
-    @ObservationIgnored private var policy = CommunityQueryPolicy()
     @ObservationIgnored private let transport: (any CommunityTransporting)?
     /// `nil` for a launch that must not reach the network, and for one that
     /// has nowhere to show a name — see ``CommunityAreaNaming``.
@@ -447,8 +409,7 @@ final class CommunityBrowser {
         self.areaPhotos = areaPhotos ?? CommunityCommonsPhotos()
     }
 
-    /// Requests that reached the transport. The policy above is what makes
-    /// this smaller than the number of pans, and this is what proves it.
+    /// Requests that reached the transport: what proves that a pan makes none.
     @ObservationIgnored private(set) var issuedRequests = 0
 
     /// Requests that have not landed yet: either question, and the outline
@@ -462,9 +423,9 @@ final class CommunityBrowser {
     /// this is the effect.
     ///
     /// The outlines are counted here and deliberately **not** in
-    /// ``issuedRequests``, which counts questions asked *about an area* — the
-    /// number the policy exists to keep below the number of pans. One answer
-    /// is one question however many requests carrying it back.
+    /// ``issuedRequests``, which counts questions asked *about an
+    /// area*. One answer is one question however many requests carrying it
+    /// back.
     @ObservationIgnored private(set) var requestsInFlight = 0
 
     /// Whether this launch can reach the community at all.
@@ -491,84 +452,28 @@ final class CommunityBrowser {
     /// Cheap by contract: while browsing is off this stores a value and
     /// returns, which is what lets it sit on `regionDidChangeAnimated`
     /// alongside the highlight update without costing a hiker who has never
-    /// used this feature anything at all. While browsing is *on* the most it
-    /// does is raise an offer, except for the one request an opt-in is still
-    /// owed — see ``startBrowsing()``.
+    /// used this feature anything at all. While browsing is *on* it asks
+    /// nothing either, except for the one request an opt-in is still owed: see ``startBrowsing()``.
     func regionDidSettle(_ region: MKCoordinateRegion) {
         latestRegion = region
-        // Asked once and read twice. ``CommunityQueryPolicy/action(for:)`` is
-        // side-effect free by contract, so the two calls this used to make
-        // could not disagree — but a settle is the hot path this whole type is
-        // arranged around, and one answer is also one thing to reason about.
-        let action = policy.action(for: region)
-        // The opt-in that had no region it could ask about — see
-        // ``startBrowsing()``.
-        if wantsFirstRegion, case .offer(let area) = action {
-            wantsFirstRegion = false
-            // Both halves, like the opt-in it is finishing. See
-            // ``startBrowsing()``.
-            commit(area, from: .withCuratedTrails)
+        guard isBrowsing else { return }
+        let area = CommunityQueryPolicy.searchArea(for: region)
+        isTooFarOut = area == nil
+        guard wantsFirstRegion else { return }
+        guard let area else {
+            // Nothing is asked until the hiker zooms in, so the spinner an
+            // opt-in put up comes down. The opt-in still stands, and the first
+            // region narrow enough is asked about.
+            state = .loaded
             return
         }
-        offer(action)
-        // A deferred opt-in whose first region turns out to be above the
-        // ceiling. Nothing was asked and nothing is coming until the hiker
-        // zooms in, so the spinner ``startBrowsing()`` put up has to come
-        // down: `.loading` means a request exists, and the header draws it
-        // as a promise of an answer. This is the resting state
-        // ``startBrowsing()`` already reaches for itself when the map had
-        // settled somewhere too wide before the tab was selected — the two
-        // paths express one intention and must agree about it.
-        //
-        // `wantsFirstRegion` deliberately stays set. The tap that opted in
-        // is still the confirmation, so the first region that *does* clear
-        // the ceiling is asked about rather than offered.
-        if action == .tooFarOut, wantsFirstRegion { state = .loaded }
+        wantsFirstRegion = false
+        search(area)
     }
 
-    /// Puts `action` on screen: which area the pill is offering, if any.
-    ///
-    /// The whole of what a settle is allowed to do, and now shared with
-    /// ``startBrowsing()``'s return visit, which has the same three answers to
-    /// draw and had grown its own copy of them. Deliberately says nothing
-    /// about ``state``: an offer is about the map, and the two callers differ
-    /// on what the *list* is doing while one is up.
-    private func offer(_ action: CommunityQueryAction) {
-        switch action {
-        case .ignore:
-            offeredArea = nil
-            areaPrompt = .settled
-        case .offer(let area):
-            offeredArea = area
-            areaPrompt = .search
-        case .tooFarOut:
-            offeredArea = nil
-            areaPrompt = .zoomIn
-        }
-    }
-
-    /// Asks about the area the map is showing: what *Search this area* runs.
-    ///
-    /// Takes the offered area when there is one, so the question asked is the
-    /// one the offer was made about — a settle landing between the hiker
-    /// seeing the button and hitting it would otherwise change it underneath
-    /// them.
-    ///
-    /// Without an offer it asks about wherever the map is, and that is not a
-    /// stray call any more: the pill stands for the whole of the *Community*
-    /// tab rather than only while an offer is up, so a tap with the map
-    /// sitting where the list already describes is a hiker asking for that
-    /// list again. The policy has to forget its last query first or the region
-    /// would be refused as the same question — which is exactly ``retry()``,
-    /// so this asks it rather than spelling the same three lines again.
-    /// `.tooFarOut` still asks nothing, which is what the pill being disabled
-    /// above the ceiling says on screen.
-    ///
-    /// **This tap asks OpenStreetMap**, as do the other two a hiker makes to
-    /// reach the trails — opening the tab, and *Try Again*. What does not is
-    /// the refill the app runs after a block: see ``CommunityNearbyScope`` for
-    /// what a curated question costs and why the distinction is the
-    /// question's rather than the transport's.
+    /// Asks about the area the map is showing: what *Search this area* and
+    /// *Try Again* run. Above the zoom ceiling it asks nothing, which is what
+    /// the pill being disabled there says on screen.
     func searchVisibleArea() {
         // A second question while the first is unanswered buys nothing and
         // costs an Overpass request:
@@ -577,12 +482,9 @@ final class CommunityBrowser {
         // sooner — it can only queue another one. The pill is dimmed and
         // spinning while this is true, so a tap that gets here at all is a
         // race rather than an instruction.
-        guard isBrowsing, !isSearching else { return }
-        if let offeredArea {
-            commit(offeredArea, from: .withCuratedTrails)
-        } else {
-            retry()
-        }
+        guard isBrowsing, !isSearching, let latestRegion,
+              let area = CommunityQueryPolicy.searchArea(for: latestRegion) else { return }
+        search(area)
     }
 
     // MARK: - Opting in
@@ -598,11 +500,9 @@ final class CommunityBrowser {
     /// CloudKit query and an Overpass request or two to replace an area's
     /// answer with the same area's answer. So a return visit asks for nothing
     /// and only re-reads the map: the rows stand under the area name they
-    /// arrived with, and if the map moved while they were away the pill offers
-    /// the new area the ordinary way.
+    /// arrived with, and the pill is there for a map that has moved since.
     func startBrowsing() {
         guard !isBrowsing else { return }
-        policy.startBrowsing()
         isBrowsing = true
         if resultsArea != nil {
             // Held rows — see ``stopBrowsing()``. `resultsArea` rather than a
@@ -612,51 +512,15 @@ final class CommunityBrowser {
             // part comes back saying it is one.
             curatedNotice = heldNotice
             state = .loaded
-            if let latestRegion { offer(policy.action(for: latestRegion)) }
-            return
-        }
-        // Nothing to come back to, so whatever the policy still remembers is a
-        // question that never answered — a request cancelled on the way out of
-        // the tab. Forgetting it is what keeps the region below a question
-        // rather than a repeat, and what keeps `.ignore` unreachable here.
-        policy.forgetLastQuery()
-        guard let latestRegion else {
-            // The map has not reported a region yet — a sheet opened before
-            // the first `regionDidChangeAnimated`. Nothing to ask about, so
-            // the first one that arrives is asked rather than offered: the tap
-            // that got here is still the confirmation, and a hiker who opted
-            // in a moment too early should not be left looking at a spinner
-            // beside a button asking them to opt in again.
+        } else {
+            // The tap is the confirmation however long the map takes to report
+            // a region narrow enough to ask about: left to the pill, the area
+            // would sit under *No community hikes here* with nobody having
+            // looked.
             wantsFirstRegion = true
-            state = .loading
-            return
+            if latestRegion == nil { state = .loading }
         }
-        switch policy.action(for: latestRegion) {
-        case .offer(let area):
-            // Both halves, because this is a hiker arriving at the trails.
-            // Opening the tab used to buy the published hikes alone, on the
-            // argument that one selection should not spend two Overpass round
-            // trips — but the *Community* tab **is** the trails, so what that
-            // saved was a list that opened looking empty wherever the trails
-            // were the answer, and the tap on *Search this area* that fixed it
-            // spent a second CloudKit query asking the same question again.
-            // See ``CommunityNearbyScope``.
-            commit(area, from: .withCuratedTrails)
-        case .tooFarOut:
-            // Saying so is better than an empty list, which would read as
-            // "there are none near you". The tap still stands, so the first
-            // region narrow enough is asked about: offered instead, it would
-            // sit under *No community hikes here* with nobody having looked.
-            wantsFirstRegion = true
-            areaPrompt = .zoomIn
-            state = .loaded
-        case .ignore:
-            // Unreachable in practice — the policy has just forgotten its last
-            // query, so any region inside the ceiling is a new question — and
-            // a state rather than a `preconditionFailure` because there is a
-            // perfectly good answer: nothing was asked, so nothing is loading.
-            state = .loaded
-        }
+        if let latestRegion { regionDidSettle(latestRegion) }
     }
 
     /// Puts the community list away again: what leaving the tab runs.
@@ -684,14 +548,12 @@ final class CommunityBrowser {
     /// that exists. That objection is that these rows are an answer about *an
     /// area of the map*, and the map moves while the list is away. It does,
     /// and ``resultsArea`` is precisely the record of which area they answer,
-    /// ``areaName`` says so in the header, and ``CommunityAreaPrompt/search``
-    /// is the existing way to offer a hiker the area they have moved to. The
-    /// rows are never passed off as describing somewhere they do not.
+    /// ``areaName`` says so in the header, and the pill is there to
+    /// ask about the area the hiker has moved to. The rows are never passed off as describing somewhere they do not.
     ///
     /// What does not stay is the *drawing* of them — see ``nearbyListings``,
     /// which goes empty with the tab so the pins and lines come off the map.
     func stopBrowsing() {
-        policy.stopBrowsing()
         isBrowsing = false
         nearbyTask?.cancel()
         nameTask?.cancel()
@@ -714,11 +576,10 @@ final class CommunityBrowser {
         // does not go at all: it belongs to a screen that is still up, and
         // hiding the section from underneath it must not blank the trail it is
         // showing.
-        offeredArea = nil
         pendingArea = nil
         pendingName = nil
         wantsFirstRegion = false
-        areaPrompt = .settled
+        isTooFarOut = false
         // The notice goes with the tab that drew it. A limit that is still
         // running will say so again on the next tap — ``CuratedTrailSource``
         // refuses one without a round trip — and a caption left standing over
@@ -745,25 +606,6 @@ final class CommunityBrowser {
     /// anything to say — see `MapCommunitySearchControl.swift`.
     func dismissCuratedNotice() { curatedNotice = nil }
 
-    /// Asks again about the current region, ignoring the thresholds.
-    ///
-    /// What a failed request needs, and what a tap on the pill with no offer
-    /// standing needs: the policy remembers a query that produced nothing, so
-    /// without forgetting it first the same region would be refused as "the
-    /// same question" and the hiker's only recourse would be to pan away and
-    /// back. Above the ceiling it still asks nothing — a region that means
-    /// "this continent" is not a question however many times it is put.
-    func retry() {
-        guard isBrowsing, !isSearching, let latestRegion else { return }
-        policy.forgetLastQuery()
-        guard case .offer(let area) = policy.action(for: latestRegion) else { return }
-        // Both halves, because every caller is a hiker's tap: *Try Again* in
-        // the list, and the pill with no offer standing. A retry that quietly
-        // dropped the trails would leave a rate-limited hiker no way back to
-        // them but panning away and returning.
-        commit(area, from: .withCuratedTrails)
-    }
-
     /// Refills the nearby list when a block has just emptied it.
     ///
     /// The read-time filter hides a blocked author's rows without asking
@@ -783,15 +625,8 @@ final class CommunityBrowser {
     ///
     /// It re-asks about ``resultsArea`` — the area the emptied rows were an
     /// answer to — and deliberately **not** about wherever the map is now.
-    /// This used to go through ``retry()``, which reads ``latestRegion`` and
-    /// commits it, so blocking somebody while the map sat over an unaccepted
-    /// pan silently accepted that pan: the list was replaced with a different
-    /// area's hikes, the *Search this area* offer the hiker had not taken was
-    /// cleared, and none of it was anything they asked for. A block is not an
-    /// answer to the map's question.
-    ///
-    /// So this touches neither the policy, the offer, nor the prompt. It is
-    /// the same question as before with one more author excluded.
+    /// A block is not an answer to the map's question, and must not replace
+    /// the list with a different area's hikes.
     func refreshAfterBlock() {
         guard isBrowsing, !nearbyResults.isEmpty, nearbyListings.isEmpty else { return }
         guard let resultsArea else { return }
@@ -860,35 +695,21 @@ final class CommunityBrowser {
         case title
     }
 
-    /// Records an area as the one the list now answers about, and asks.
-    ///
-    /// The single door every nearby request goes through, so the three things
-    /// that have to move together cannot drift apart: what the policy
-    /// remembers, what the transport is asked, and what the header says the
-    /// answer is about.
-    ///
-    /// The scope is the caller's to state and there is no default, because the
-    /// two callers mean opposite things by it and a default would quietly give
-    /// one of them the other's. See ``CommunityNearbyScope``.
-    private func commit(_ area: CommunitySearchArea, from scope: CommunityNearbyScope) {
-        policy.commit(area)
-        offeredArea = nil
-        areaPrompt = .settled
+    /// Asks about `area` because the hiker did: by opening the tab, on the
+    /// pill, or with *Try Again*. The one door those go through, and so where
+    /// OpenStreetMap is asked — see ``CommunityNearbyScope``.
+    private func search(_ area: CommunitySearchArea) {
         nameArea(area)
-        requestNearby(area, from: scope)
-        // A question the hiker confirmed, so Commons is asked about the part
-        // of it on screen — never by the block refill, which does not come
-        // through here. See ``photoArea(of:showing:)``.
-        if scope == .withCuratedTrails { areaPhotos.search(in: Self.photoArea(of: area, showing: latestRegion)) }
+        requestNearby(area, from: .withCuratedTrails)
+        areaPhotos.search(in: Self.photoArea(of: area, showing: latestRegion))
     }
 
     /// Asks the transport about `area`, and nothing else.
     ///
-    /// Split out from ``commit(_:from:)`` because a block refill needs the
-    /// request without any of the rest of it: re-asking the question already
-    /// on screen must not re-commit a region, clear an offer, or restart a
-    /// geocode for an area whose name has not changed. See
-    /// ``refreshAfterBlock()``.
+    /// Split out from ``search(_:)`` because a block refill needs the request
+    /// alone: re-asking the question already on screen must not restart a
+    /// geocode for an area whose name has not changed, nor ask Commons again.
+    /// See ``refreshAfterBlock()``.
     ///
     /// The exclusion set is read here rather than passed in, which is what
     /// makes the refill carry the author who was just blocked.
@@ -1203,16 +1024,11 @@ extension CommunityBrowser {
             // and if that was half an answer, a return visit must still ask
             // again rather than treat it as the whole answer.
             state = .failed(failure)
-            // The area that failed is forgotten, so the map offers it again
-            // rather than refusing it as "the same question".
-            policy.forgetLastQuery()
         case .title:
             // Nothing on screen is touched, and that much is deliberate.
-            // There is nowhere that reports a failed title search, and the two
-            // things this could reach for instead both belong to the map:
-            // ``state`` draws the nearby list's empty state, and the
-            // remembered query is the nearby one. A typed word that could not
-            // be looked up must not cost either.
+            // There is nowhere that reports a failed title search, and
+            // ``state`` is the nearby list's: a typed word that could not be
+            // looked up must not cost it.
             //
             // What it does forget is that the word was asked, which is what
             // lets Return ask it again. The deduplication in ``search`` is

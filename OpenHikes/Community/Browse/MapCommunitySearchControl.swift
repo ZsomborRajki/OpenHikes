@@ -5,23 +5,13 @@
 //  *Search this area*: the map's half of the *Community* tab, and the only
 //  thing on screen a hiker taps to spend a request.
 //
-//  It exists because the alternative was invisible. The nearby list used to
-//  re-query itself whenever ``CommunityQueryPolicy``'s thresholds were
-//  crossed, so the rows under the hiker's thumb changed for reasons nothing
-//  on screen gave — and the pans the thresholds refused left the list
-//  describing somewhere else, equally silently.
-//
-//  It used to say that by coming and going: absent, the list was about what
-//  you were looking at. It now stands for the whole of the *Community* tab
-//  and goes with it — see ``MapSheetList``. A control that appears where the
-//  hiker is already panning is a control they have to notice mid-gesture, and
-//  the thing it does is the tab's one verb; a permanent one is somewhere to
-//  aim. What the thresholds decide is therefore no longer whether the button
-//  exists, only whether a tap has a *new* question to ask — and a tap with no
-//  offer standing re-asks the visible region, which is a thing the hiker can
-//  legitimately want and previously had no way to say. A page of results is
-//  still only ever spent on a tap: this one, or the tab selection that opened
-//  the list in the first place.
+//  It stands for the whole of the *Community* tab and goes with it — see
+//  ``MapSheetList``. A control that appears where the hiker is already panning
+//  is a control they have to notice mid-gesture, and the thing it does is the
+//  tab's one verb; a permanent one is somewhere to aim. A tap always asks
+//  about the area on screen, whether or not the list already describes it, and
+//  a page of results is only ever spent on a tap: this one, *Try Again*, or
+//  the tab selection that opened the list in the first place.
 //
 //  The one state it cannot answer in is above the zoom ceiling, where it is
 //  disabled rather than withdrawn: the list's footer says why, and a control
@@ -77,14 +67,10 @@
 //  advising. The zoom ceiling is the only thing here that disables anything,
 //  because it is the only state where a tap would ask nothing at all.
 //
-//  It is also the cheaper half of the bargain. A pan nobody confirms now
-//  costs nothing at all, where before every threshold crossing was a request
-//  against the shared public-database quota.
-//
 //  UIKit rather than a SwiftUI overlay, for the reason ``MapPhotoControlsView``
 //  is: this is a control over the map whose visibility is driven by an
 //  `@Observable` the map already watches, and a SwiftUI overlay reading that
-//  flag would put every offer and withdrawal through the root view's body —
+//  flag would put every change of the pill through the root view's body —
 //  the body that draws the map, the weather badge and the sheet. The
 //  coordinator fades this in and out without SwiftUI hearing about it at all.
 //
@@ -549,8 +535,8 @@ final class MapAreaSearchView: UIView {
 #endif
 
 extension MapView.Coordinator {
-    /// Observes which list the sheet is showing, what the map has to offer
-    /// about the region on screen, whether a search is in flight and what
+    /// Observes which list the sheet is showing, whether the region on screen
+    /// is too wide to ask about, whether a search is in flight and what
     /// OpenStreetMap had to say about the last one, and shows, hides, dims,
     /// spins or captions the pill — the same imperative arrangement
     /// ``observePhotoControls(_:)`` uses, so panning and tab switches never
@@ -558,20 +544,19 @@ extension MapView.Coordinator {
     ///
     /// All four are read in one tracking closure because they answer four
     /// parts of one question: `isBrowsing` decides whether the control is
-    /// there at all, `areaPrompt` whether it can answer, `isSearching` whether
+    /// there at all, `isTooFarOut` whether it can answer, `isSearching` whether
     /// it is busy answering, and `curatedNotice` what it has to say about the
     /// answer it gave. All four are coarse — a tab is selected by hand, the
-    /// policy refuses everything under half the search radius, and the other
-    /// two move only when a search starts or lands — so this fires a handful
-    /// of times in a browsing session.
+    /// ceiling is crossed by a wide zoom, and the other two move only when a
+    /// search starts or lands — so this fires a handful of times in a browsing session.
     ///
     /// Idempotent, like every other registration here: a second would leave
     /// two observers running overlapping fades against one view, and
     /// `withObservationTracking` offers no way to cancel the first.
-    func observeAreaPrompt(_ browser: CommunityBrowser) {
-        guard !isObservingAreaPrompt else { return }
-        isObservingAreaPrompt = true
-        trackAreaPrompt(browser, animated: false)
+    func observeAreaSearch(_ browser: CommunityBrowser) {
+        guard !isObservingAreaSearch else { return }
+        isObservingAreaSearch = true
+        trackAreaSearch(browser, animated: false)
     }
 
     /// Applies the pill's visibility exactly once per change and then
@@ -583,15 +568,15 @@ extension MapView.Coordinator {
     /// every re-registration is answering a change the hiker is looking at.
     /// Applying in both places instead would run the unanimated branch second
     /// and hide the view before its fade had anything left to fade.
-    private func trackAreaPrompt(_ browser: CommunityBrowser, animated: Bool) {
+    private func trackAreaSearch(_ browser: CommunityBrowser, animated: Bool) {
         applyAreaSearchVisibility(animated: animated)
         reobserving(self, browser) {
             _ = browser.isBrowsing
-            _ = browser.areaPrompt
+            _ = browser.isTooFarOut
             _ = browser.curatedNotice
             _ = browser.isSearching
         } onChange: { coordinator, model in
-            coordinator.trackAreaPrompt(model, animated: true)
+            coordinator.trackAreaSearch(model, animated: true)
         }
     }
 
@@ -605,9 +590,8 @@ extension MapView.Coordinator {
     /// gallery, which is the whole of what the callout is for.
     ///
     /// Not specific to photographs, and deliberately: every callout on this map
-    /// is something the hiker has just opened and is reading, and the pill is a
-    /// standing offer that can wait. Reachable by hand for as long as pins have
-    /// been tappable — *Show on map* opening one is what made it easy to see.
+    /// is something the hiker has just opened and is reading, and the pill can
+    /// wait.
     func withdrawAreaSearchForCallout(open: Bool) {
         guard hasOpenCallout != open else { return }
         hasOpenCallout = open
@@ -657,7 +641,7 @@ extension MapView.Coordinator {
     /// The maker's is the one that stays, because the maker is what the hiker
     /// is doing. The tab underneath is not disturbed: the list is still there,
     /// still describing the area it described, and closing the maker brings
-    /// its offer straight back.
+    /// the pill straight back.
     func withdrawAreaSearchForDrawing(_ drawing: Bool) {
         guard isDrawingTrail != drawing else { return }
         isDrawingTrail = drawing
@@ -676,8 +660,8 @@ extension MapView.Coordinator {
     /// Whether the *Community* tab's pill belongs on the map, whatever it is
     /// doing there.
     ///
-    /// The tab decides, not the offer. The pill is the *Community* list's one
-    /// verb, so it is on screen for as long as that list is and gone the
+    /// The tab decides, and nothing about the region does. The pill is the
+    /// *Community* list's one verb, so it is on screen for as long as that list is and gone the
     /// moment the hiker switches back to their own hikes — where a control
     /// offering to search for published trails would be offering to fill a
     /// list that is not there.
@@ -698,9 +682,8 @@ extension MapView.Coordinator {
         #if os(iOS)
         guard let areaSearchControl else { return }
         let visible = isAreaSearchOffered
-        // Above the ceiling it stays put and stops answering. `zoomIn` has
-        // something to say and nothing to do; the list's footer says it, and
-        // a pill that disappeared at a zoom level would be reporting policy by
+        // Above the ceiling it stays put and stops answering. The list's
+        // footer says why, and a pill that disappeared at a zoom level would be reporting policy by
         // absence again — the thing this control exists to stop.
         // Busy and disabled are different states and only one of them is a
         // policy: the ceiling means *this question is not worth asking*, and a
@@ -709,7 +692,7 @@ extension MapView.Coordinator {
         // tells the two apart on screen.
         let searching = community?.isSearching == true
         areaSearchControl.isSearching = searching
-        areaSearchControl.isEnabled = community?.areaPrompt != .zoomIn && !searching
+        areaSearchControl.isEnabled = community?.isTooFarOut != true && !searching
         // What OpenStreetMap had to say about the last search that asked it,
         // and nothing about whether the control works — see this file's
         // header.
@@ -773,9 +756,6 @@ extension MapView {
             },
             onDismissNotice: { [community] in community.dismissCuratedNotice() }
         )
-        // Nothing is offered until the map has settled somewhere the list does
-        // not describe, and a pill that flashed in on launch would be offering
-        // to re-ask a question nobody has asked yet.
         placeInAreaSearchStrip(control, on: mapView, alignedTo: guide)
         coordinator.areaSearchControl = control
     }

@@ -9,7 +9,7 @@
 //  Views of their own rather than members of ``MapSheetHikes``, because each
 //  reads what changes while the rows stay as they are: a search changes
 //  ``CommunityBrowser/state`` twice, a place's name lands after the rows it
-//  is about, and a pan moves ``CommunityBrowser/areaPrompt``. Read in the
+//  is about, and a zoom moves ``CommunityBrowser/isTooFarOut``. Read in the
 //  list's body, each of those would build every row again.
 //
 
@@ -67,7 +67,7 @@ struct CommunityAnswerNotices: View {
         // Above ``CommunityQueryPolicy/maximumRadiusMeters`` there is nothing
         // worth asking and the *Search this area* pill is disabled. The pill
         // stays on screen, so this is what says why it cannot be tapped.
-        if browser.areaPrompt == .zoomIn {
+        if browser.isTooFarOut {
             Text("Zoom in to search somewhere else.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -91,7 +91,7 @@ struct CommunityAnswerNotices: View {
             Text("These are the hikes from the last search that worked.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Button("Try Again") { browser.retry() }
+            Button("Try Again") { browser.searchVisibleArea() }
                 .glassButtonStyle()
                 .padding(.top, 2)
         }
@@ -118,7 +118,7 @@ struct CommunityEmptyRow: View {
             // about an area nobody looked at — and a spinner, for a hiker who
             // opted in while looking at a country, would be a promise of an
             // answer that is never coming.
-            if browser.areaPrompt == .zoomIn {
+            if browser.isTooFarOut {
                 Text("Zoom in to look here")
                     .font(.subheadline.weight(.medium))
                 // No figure: the distance is
@@ -148,7 +148,7 @@ struct CommunityEmptyRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Button("Try Again") { browser.retry() }
+            Button("Try Again") { browser.searchVisibleArea() }
                 .glassButtonStyle()
                 .padding(.top, 2)
         case .loading, .refreshing:

@@ -5,8 +5,8 @@
 //  How much of a query's answer one browse request is allowed to collect,
 //  once blocked authors are taken out of it.
 //
-//  Its own type for the reason ``CommunityQueryPolicy`` is: the interesting
-//  behaviour is invisible in the result. A request that stopped after one page
+//  Its own type because the interesting behaviour is invisible in the result.
+//  A request that stopped after one page
 //  and a request that spent four look identical from the outside, and the case
 //  that made this necessary — a first page of nothing but blocked hikes — is
 //  one nobody can see by reading the transport.
