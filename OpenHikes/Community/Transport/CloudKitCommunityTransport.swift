@@ -315,10 +315,9 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
             //
             // What comes back is what was approved. The type grants no write
             // permission outside the admin role, so the record cannot have
-            // changed since a person looked at it — see *Why nobody may write
-            // a submission* in ``CommunitySchema``. And `_world` may read it,
-            // which is what makes this work on the signed-out phone the
-            // account-free browse flow promises.
+            // changed since a person looked at it — see ``CommunitySchema``.
+            // And `_world` may read it, which is what makes this work on the
+            // signed-out phone the account-free browse flow promises.
             // `MergedCommunityTransport` routes a curated listing to
             // Overpass and never here, so this is the guard behind that:
             // a listing with no submission has no record to open.

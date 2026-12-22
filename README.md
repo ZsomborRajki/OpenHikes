@@ -87,7 +87,7 @@ The tests, the optional tools and what CI runs are under *Build and test* in [`A
 - [`AGENTS.md`](AGENTS.md): how code is written here, with the commands, the architecture and the decisions already settled.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): the short path to a first change.
 - [`OPERATIONS.md`](OPERATIONS.md): what is run by hand around the app, such as making a release, promoting the CloudKit schema and refreshing the tile server.
-- [`SECURITY.md`](SECURITY.md): reporting a vulnerability, and what the public community database grants to whom.
+- [`SECURITY.md`](SECURITY.md): reporting a vulnerability, and what would be one in the public community database.
 - [`Screenshots/README.md`](Screenshots/README.md): the App Store screenshot set.
 - [Issues](https://github.com/ZsomborRajki/OpenHikes/issues): the open work.
 

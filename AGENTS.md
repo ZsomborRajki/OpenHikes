@@ -1503,9 +1503,9 @@ read. `Community/` is separate from `Sync/` and never touches the
 ### The schema is the moderation gate
 
 CloudKit grants permissions per record type, never per field, so review is
-enforced by the schema rather than by a flag. `CommunitySchema` spells the
-types, and `SECURITY.md` explains them to readers. Every type except the queue
-is world-readable, because browsing needs no account.
+enforced by the schema rather than by a flag. `CommunitySchema` has the kind
+of each index and the reasons, and `SECURITY.md` what would be a hole. Every
+type except the queue is world-readable: browsing needs no account.
 
 | Record type | Created by / written by | Indexes |
 |---|---|---|
@@ -1537,7 +1537,7 @@ is world-readable, because browsing needs no account.
   environment in the Console. Whether an account can add itself to `reviewer`
   (`Users` grants `WRITE TO "_creator"`) is unverified, so test it before
   trusting the role in production.
-- **The last two types hold nothing a hiker made.** They are a copy of
+- **The `CuratedTrail…` types hold nothing a hiker made.** They copy
   OpenStreetMap's routes, places and trails that a script uploads, which
   builds v1.5-1 to v1.7-1 read and later builds read from the tile server
   instead; see *The trail squares*.
@@ -2116,7 +2116,7 @@ Each fact lives in one file:
 | `OPERATIONS.md` | What is run by hand around the app (releasing, CloudKit promotes, the tile server's refresh, the squares' builds, the Duo simulator, the Mac build outside Xcode) and what CloudKit and the tile server hold now. Agents do not load it; this file points to it where a rule needs it. |
 | `README.md` | What the app is and needs, and how to build it and find your way around. No engineering rationale. |
 | `CONTRIBUTING.md` | A person's short path to a first change. It points here. |
-| `SECURITY.md` | Vulnerability reporting, and what the public database grants to whom (the argument stays in `CommunitySchema.swift`) |
+| `SECURITY.md` | Vulnerability reporting, and which grant or index of the public database would be a hole |
 | `Screenshots/README.md` | The App Store screenshot set, its capture scripts, and the copies the About page shows |
 | `docs/` | Pages that forward every address the old GitHub Pages site published to the same page on openhikes.app, because earlier builds and listings link them; `docs/404.html` says how. The About page, the privacy policy, the terms and the support page are the OpenHikes Web repository's. It is not a documentation folder; new prose goes at the repository root. |
 
@@ -2132,8 +2132,8 @@ Each fact lives in one file:
   measured, an obvious alternative that fails.
   - A Swift file's header is at most 25 lines, and most files need two or
     three. A doc comment is a sentence or two. A header that has to be
-    longer, as `CommunitySchema.swift`'s does, says so on its first line, in
-    a `swiftlint:disable:this file_header_length` with its reason.
+    longer says so on its first line, in a
+    `swiftlint:disable:this file_header_length` with its reason.
   - Say what is true now. How it came to be, what it replaced and the issue
     it came from are in git.
   - Don't restate the signature, list the callers, or repeat a reason another

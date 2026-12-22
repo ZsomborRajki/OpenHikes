@@ -642,10 +642,10 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// what the caller does anything with — see
     /// ``CommunityContributionCheck``. Needs
     /// ``CommunitySchema/Contribution/photoSubmission`` QUERYABLE, which is
-    /// the predicate this runs and the second of that type's two indexes —
+    /// the predicate this runs and only one of that type's indexes —
     /// not the record-name index the Console adds by default, which is about
     /// a different field. Without it every contributed set reads as *waiting
-    /// for review* for good; see ``CommunitySchema``.
+    /// for review* for good.
     @concurrent
     func contribution(of photoSubmissionID: String) async throws -> String?
 
@@ -739,9 +739,8 @@ nonisolated protocol CommunityTransporting: Sendable {
     ///
     /// It deliberately does **not** touch the listing it is about, even though
     /// the role could write one: ``CommunitySchema/Listing/photoCount`` goes
-    /// on meaning the photographs the hike's own author published. See *The
-    /// other pair* in ``CommunitySchema`` for what that costs and why it is
-    /// still the right side to be wrong on.
+    /// on meaning the photographs the hike's own author published. See
+    /// ``CommunitySchema/contributionType`` for what that costs.
     ///
     /// Gated by `GRANT CREATE, WRITE TO reviewer` on
     /// ``CommunitySchema/contributionType``.

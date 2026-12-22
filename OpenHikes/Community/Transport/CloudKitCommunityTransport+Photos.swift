@@ -40,9 +40,9 @@
 //  ``contributionType`` carries a second queryable field beside it —
 //  ``CommunitySchema/Contribution/photoSubmission``, which
 //  ``contribution(of:)`` asks *has mine been published yet* on. Both indexes
-//  are named in ``CommunitySchema``'s header, and a deployment that imports
-//  only the first leaves that question failing with `invalidArguments` and a
-//  contributor's own screen saying *waiting for review* for good.
+//  are named on those fields, and a deployment that imports only the first
+//  leaves that question failing with `invalidArguments` and a contributor's
+//  own screen saying *waiting for review* for good.
 //
 
 import CloudKit
