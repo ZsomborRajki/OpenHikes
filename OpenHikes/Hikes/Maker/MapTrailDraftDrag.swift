@@ -67,9 +67,8 @@ extension MapView.Coordinator {
 
     /// Adds the recognizer that moves a waypoint.
     ///
-    /// Idempotent, like ``installRouteTap(on:)`` and for the same reason: a
-    /// second recognizer would take hold of the same pin twice and answer the
-    /// gesture with two drags.
+    /// Idempotent: a second recognizer would take hold of the same pin twice
+    /// and answer the gesture with two drags.
     func installTrailDraftDrag(on mapView: MKMapView) {
         guard trailDraftDragRecognizer == nil else { return }
         let recognizer = UILongPressGestureRecognizer(

@@ -84,7 +84,6 @@ struct TrailTraceMapParts {
     weak var button: UIButton?
     weak var canvas: TrailStrokeCanvas?
     var clearance: CreditLineClearance?
-    var isObserving = false
     /// The opacity the sheet's position alone calls for, as the camera
     /// pill's ``MapView/Coordinator/photoControlsSheetAlpha`` is.
     var sheetAlpha: CGFloat = 1
@@ -264,8 +263,6 @@ extension MapView.Coordinator {
     /// Follows the maker's drawing switch and the strokes it is working on.
     /// Called from `makeMapView`, after the controls exist.
     func observeTrailDraftTracing(_ controller: TrailDraftController, on mapView: MKMapView) {
-        guard !traceMap.isObserving else { return }
-        traceMap.isObserving = true
         installTraceRecognizer(on: mapView)
         applyTrailDraftTracing(controller, on: mapView, animated: false)
         trackTrailDraftTracing(controller, on: mapView)

@@ -19,8 +19,8 @@
 //  user is panning must not answer hit tests it has no answer for.
 //
 //  Nothing here re-registers the observation by hand. `makeMapView` does it
-//  once, after the pill exists, and it refuses to do it twice; a test that
-//  called it again would be testing an arrangement the app never runs.
+//  once, after the pill exists; a test that called it again would be testing
+//  an arrangement the app never runs.
 //
 
 import Foundation
@@ -213,27 +213,6 @@ extension MapCoordinatorTests {
         }
     }
     #endif
-
-    /// `withObservationTracking` has no way to cancel a registration, so a
-    /// second one is permanent: two observers, two overlapping fade animations
-    /// against one view, for the life of the map. The guard is the same one
-    /// `observeLocation` carries, and this is the same evidence — the second
-    /// call is refused outright, so it cannot have registered anything.
-    @Test("observing the pill twice registers nothing the second time")
-    func photoControlsObservationIsIdempotent() {
-        #if os(iOS)
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(), coordinator)
-        defer { detach(map) }
-        #expect(coordinator.isObservingPhotoControls)
-
-        let second = PhotoCaptureController()
-        coordinator.observePhotoControls(second)
-
-        #expect(coordinator.photoCaptureController === photoCapture)
-        #expect(coordinator.photoCaptureController !== second)
-        #endif
-    }
 
     @Test("a pill brought back mid-drag returns to the sheet's opacity")
     func photoControlsRestoreTheSheetsFade() async throws {

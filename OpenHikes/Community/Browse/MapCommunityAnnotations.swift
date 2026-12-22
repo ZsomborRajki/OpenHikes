@@ -98,17 +98,7 @@ extension MapView.Coordinator {
     /// imperatively, then re-registers — the same arrangement
     /// ``observePhotoPins(_:on:)`` uses, so a nearby answer landing redraws
     /// MapKit's annotations and no SwiftUI view.
-    ///
-    /// Idempotent, like every other registration here: `withObservationTracking`
-    /// offers no way to cancel one, so a second would leave two observers
-    /// rebuilding the same annotations forever.
     func observeCommunityPins(_ browser: CommunityBrowser, on mapView: MKMapView) {
-        guard !isObservingCommunityPins else { return }
-        isObservingCommunityPins = true
-        trackCommunityPins(browser, on: mapView)
-    }
-
-    private func trackCommunityPins(_ browser: CommunityBrowser, on mapView: MKMapView) {
         applyCommunityAnswer(browser, on: mapView)
         // Read whether or not they are drawn, so an answer that lands while
         // the maker is up is the one its closing brings back.
@@ -116,7 +106,7 @@ extension MapView.Coordinator {
             _ = browser.nearbyListings
             _ = browser.commonsPins
         } onChange: { coordinator, map, model in
-            coordinator.trackCommunityPins(model, on: map)
+            coordinator.observeCommunityPins(model, on: map)
         }
     }
 

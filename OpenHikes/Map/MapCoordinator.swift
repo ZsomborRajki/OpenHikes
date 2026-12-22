@@ -30,10 +30,6 @@ extension MapView {
         /// Guards `observeLocation` so `update(_:_:)` — called on every
         /// SwiftUI-driven pass — only starts the location-tracking loop once.
         private var isObservingLocation = false
-        /// The same, for which of the two buttons the capsule is showing — a
-        /// second registration can never be cancelled. See
-        /// ``observeLocationAccess(_:on:)``.
-        var isObservingLocationAccess = false
         var routeID: UUID?
         /// Which line of the hike `routeID` names is drawn — see
         /// ``DisplayedRoute/revision``. Beside the id rather than in place of
@@ -253,10 +249,6 @@ extension MapView {
         #endif
 
         weak var photoCaptureController: PhotoCaptureController?
-        /// Guards `observePhotoControls` the same way `isObservingLocation`
-        /// guards the location loop: a second registration would run a second
-        /// fade animation over the first one's view.
-        var isObservingPhotoControls = false
 
         // MARK: Trail maker
         // Stored state for `MapTrailDraftControls.swift` and
@@ -275,11 +267,6 @@ extension MapView {
         #endif
 
         weak var trailDraftController: TrailDraftController?
-        /// Guards `observeTrailDraftControls` for the reason the flag above
-        /// guards its own — a second registration can never be cancelled.
-        var isObservingTrailDraftControls = false
-        /// The same, for the line and the pins.
-        var isObservingTrailDraft = false
         /// One polyline per leg, since a leg is the thing that has a state —
         /// see `MapTrailDraftOverlay.swift` for what the three line weights
         /// mean.
@@ -321,7 +308,6 @@ extension MapView {
         /// ``TrailPlacePinController`` withdraws these the moment its own is
         /// not on top.
         var hikePlaceAnnotations: [TrailPlaceAnnotation] = []
-        var isObservingHikePlaces = false
         weak var hikePlaceController: TrailPlacePinController?
         /// The pin a place about to be added stands under while the map moves
         /// — see `MapPlacePlacement.swift`.
@@ -343,9 +329,6 @@ extension MapView {
         /// see `MapTrailPointSearchControl.swift`.
         weak var trailPointSearchControl: MapAreaSearchView?
         #endif
-        /// Guards `observeTrailPointSearch` the way every other flag here
-        /// guards its own — a second registration can never be cancelled.
-        var isObservingTrailPointSearch = false
 
         #if canImport(UIKit)
         /// The press that moves a waypoint, or `nil` before the map has one.
@@ -377,9 +360,6 @@ extension MapView {
         /// republish of the same pins does not reopen a callout the hiker has
         /// since dismissed. See `applyPhotoPinSelection(_:on:)`.
         var appliedPhotoPinSelection: Int?
-        /// Guards `observePhotoPins` for the same reason the two flags above
-        /// guard theirs — a second registration can never be cancelled.
-        var isObservingPhotoPins = false
         /// The opacity the sheet's position alone calls for, remembered so a
         /// fade-in triggered by navigation mid-drag lands on it rather than on
         /// full opacity.
@@ -439,16 +419,6 @@ extension MapView {
         /// owns everything that reads this. `nil` whenever no preview is
         /// showing a chart.
         var communityPreviewHighlight: CommunityPreviewHighlightAnnotation?
-        /// Guards `observeCommunityPins` the way the photo flags guard theirs —
-        /// a second registration can never be cancelled.
-        var isObservingCommunityPins = false
-        /// The same, for the previewed hike's photo pins.
-        var isObservingCommunityPhotoPins = false
-        /// The same, for the lines — and for the dot on the previewed one,
-        /// which is started with them.
-        var isObservingCommunityRoutes = false
-        /// The same, for the *Search this area* pill's visibility.
-        var isObservingAreaSearch = false
         /// Whether a callout is open, which the pill has to get out of the way
         /// of — see `withdrawAreaSearchForCallout(open:)`.
         var hasOpenCallout = false
@@ -475,7 +445,7 @@ extension MapView {
 
         #if canImport(UIKit)
         /// The recognizer that answers a tap on any line drawn here, held so
-        /// installing it twice cannot open one screen twice. MapKit hit-tests
+        /// the delegate can tell it from the map's others. MapKit hit-tests
         /// annotations and never overlays, so this is the whole of how a line
         /// is tappable at all — see `MapCoordinator+RouteTap.swift`.
         var routeTapRecognizer: UITapGestureRecognizer?

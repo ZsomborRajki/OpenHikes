@@ -69,8 +69,8 @@ extension MapView.Coordinator {
     /// then re-registers — the loop every other layer on this map runs, so a
     /// finger on a stranger's chart moves MapKit and no SwiftUI view.
     ///
-    /// Started from ``observeCommunityRoutes(_:on:)`` and under its flag: the
-    /// dot is a point on one of those lines.
+    /// Started from ``observeCommunityRoutes(_:on:)``: the dot is a point on
+    /// one of those lines.
     func trackCommunityPreviewHighlight(_ browser: CommunityBrowser, on mapView: MKMapView) {
         applyCommunityPreviewHighlight(browser.previewHighlight, on: mapView)
         reobserving(self, mapView, browser) {

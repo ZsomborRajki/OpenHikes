@@ -550,25 +550,16 @@ extension MapView.Coordinator {
     /// ceiling is crossed by a wide zoom, and the other two move only when a
     /// search starts or lands — so this fires a handful of times in a browsing session.
     ///
-    /// Idempotent, like every other registration here: a second would leave
-    /// two observers running overlapping fades against one view, and
-    /// `withObservationTracking` offers no way to cancel the first.
-    func observeAreaSearch(_ browser: CommunityBrowser) {
-        guard !isObservingAreaSearch else { return }
-        isObservingAreaSearch = true
-        trackAreaSearch(browser, animated: false)
-    }
-
     /// Applies the pill's visibility exactly once per change and then
-    /// re-registers, the shape ``trackCommunityRoutes(_:on:)`` uses.
+    /// re-registers.
     ///
-    /// The `animated` flag is what the two callers disagree about, and the
-    /// only thing they disagree about: the first registration is arranging a
-    /// control nobody has seen yet, so it takes its state outright, while
-    /// every re-registration is answering a change the hiker is looking at.
-    /// Applying in both places instead would run the unanimated branch second
-    /// and hide the view before its fade had anything left to fade.
-    private func trackAreaSearch(_ browser: CommunityBrowser, animated: Bool) {
+    /// The `animated` flag tells the two kinds of pass apart: the first
+    /// registration is arranging a control nobody has seen yet, so it takes
+    /// its state outright, while every re-registration is answering a change
+    /// the hiker is looking at. Applying in both places instead would run the
+    /// unanimated branch second and hide the view before its fade had
+    /// anything left to fade.
+    func observeAreaSearch(_ browser: CommunityBrowser, animated: Bool = false) {
         applyAreaSearchVisibility(animated: animated)
         reobserving(self, browser) {
             _ = browser.isBrowsing
@@ -576,7 +567,7 @@ extension MapView.Coordinator {
             _ = browser.curatedNotice
             _ = browser.isSearching
         } onChange: { coordinator, model in
-            coordinator.trackAreaSearch(model, animated: true)
+            coordinator.observeAreaSearch(model, animated: true)
         }
     }
 

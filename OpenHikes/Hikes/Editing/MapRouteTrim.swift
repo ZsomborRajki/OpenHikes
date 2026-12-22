@@ -68,7 +68,6 @@ final class RouteTrimHandleAnnotation: NSObject, MKAnnotation {
 }
 
 struct RouteTrimMapState {
-    var isObserving = false
     /// The session on the map, and the line of it the covers were built
     /// from.
     weak var session: RouteTrimSession?
@@ -119,8 +118,6 @@ extension MapView.Coordinator {
     private static let trimHandleStepFraction = 0.02
 
     func observeRouteTrim(_ preview: RouteTrimPreview, on mapView: MKMapView) {
-        guard !routeTrimMap.isObserving else { return }
-        routeTrimMap.isObserving = true
         #if canImport(UIKit)
         installRouteTrimDrag(on: mapView)
         installRoutePull(on: mapView)

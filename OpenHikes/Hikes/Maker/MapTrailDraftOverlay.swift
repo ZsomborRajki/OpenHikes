@@ -224,15 +224,8 @@ extension MapView.Coordinator {
     /// The line, the legs' states and whether there is a canvas at all are
     /// tracked in one registration, because they are one question: the draft
     /// is drawn while the maker is up and not otherwise, so a change to any of
-    /// them has the same answer to compute. Idempotent, like every
-    /// registration here.
+    /// them has the same answer to compute.
     func observeTrailDraft(_ controller: TrailDraftController, on mapView: MKMapView) {
-        guard !isObservingTrailDraft else { return }
-        isObservingTrailDraft = true
-        trackTrailDraft(controller, on: mapView)
-    }
-
-    private func trackTrailDraft(_ controller: TrailDraftController, on mapView: MKMapView) {
         applyTrailDraft(controller, on: mapView)
         reobserving(self, mapView, controller) {
             _ = controller.isEditing
@@ -267,7 +260,7 @@ extension MapView.Coordinator {
             // settles — see ``TrailDraftElevation``.
             _ = controller.elevation.summary
         } onChange: { coordinator, map, model in
-            coordinator.trackTrailDraft(model, on: map)
+            coordinator.observeTrailDraft(model, on: map)
         }
     }
 

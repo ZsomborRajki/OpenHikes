@@ -214,19 +214,12 @@ extension MapView.Coordinator {
     /// ``observePhotoControls(_:)`` uses, so navigating between screens never
     /// re-renders the map.
     ///
-    /// Idempotent for the reason every registration here is: a second one
-    /// would leave two observers running two overlapping fades against the
-    /// same view, and `withObservationTracking` offers no way to cancel the
-    /// first.
-    ///
-    /// The record button in the same pill is registered here too, under the
-    /// same guard: it is one view, observed once.
+    /// The record button in the same pill is registered here too: it is one
+    /// view, observed once.
     func observeTrailDraftControls(
         _ controller: TrailDraftController,
         recording entry: RecordingEntry
     ) {
-        guard !isObservingTrailDraftControls else { return }
-        isObservingTrailDraftControls = true
         trackTrailDraftControls(controller)
         trackRecordingEntry(entry)
     }

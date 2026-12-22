@@ -206,27 +206,4 @@ extension MapCoordinatorTests {
         #expect(opened == ["ridge"])
         #endif
     }
-
-    /// `withObservationTracking` has no way to cancel a registration, so a
-    /// second one is permanent: two observers rebuilding the same annotations
-    /// for the life of the map.
-    @Test("observing the pins twice registers nothing the second time")
-    func communityPinObservationIsIdempotent() async {
-        let (browser, _) = await loadedBrowser([.stub()])
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
-        defer { detach(map) }
-        #expect(coordinator.isObservingCommunityPins)
-        await settle(until: "the shared hike to reach the map") {
-            !coordinator.communityAnnotations.isEmpty
-        }
-
-        let second = CommunityBrowser(transport: nil, blockList: .scratch())
-        coordinator.observeCommunityPins(second, on: map)
-
-        // The second browser holds nothing; had it registered, its empty list
-        // would have taken the first one's pins off the map.
-        await settle()
-        #expect(coordinator.communityAnnotations.count == 1)
-    }
 }

@@ -34,9 +34,6 @@ struct TrailDraftShadeLayer {
     /// What ``line`` was drawn from, so a pass that changes none of it
     /// leaves the overlay alone.
     var drawn: Drawn?
-    /// Guards the registration, for the reason ``MapView/Coordinator/isObservingTrailDraft``
-    /// guards its own.
-    var isObserving = false
     /// Read again when a drag starts or ends, which no observation reports.
     weak var controller: TrailDraftController?
     weak var coloring: RouteShading?
@@ -49,15 +46,12 @@ struct TrailDraftShadeLayer {
 
 extension MapView.Coordinator {
     /// Observes the trail's colours and which of them is wanted, and redraws
-    /// the overlay, then re-registers. Idempotent, like every registration
-    /// here.
+    /// the overlay, then re-registers.
     func observeTrailDraftShading(
         _ controller: TrailDraftController,
         coloring: RouteShading,
         on mapView: MKMapView
     ) {
-        guard !trailDraftShades.isObserving else { return }
-        trailDraftShades.isObserving = true
         trailDraftShades.controller = controller
         trailDraftShades.coloring = coloring
         trackTrailDraftShading(controller, on: mapView)

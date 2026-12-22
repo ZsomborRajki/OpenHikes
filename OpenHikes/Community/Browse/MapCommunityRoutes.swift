@@ -115,13 +115,7 @@ extension MapView.Coordinator {
     /// imperatively, then re-registers — the same arrangement
     /// ``observeCommunityPins(_:on:)`` uses, and for the same reason: an
     /// answer landing has to redraw MapKit and no SwiftUI view.
-    ///
-    /// Idempotent, like every other registration here: `withObservationTracking`
-    /// offers no way to cancel one, so a second would leave two observers
-    /// rebuilding the same overlays forever.
     func observeCommunityRoutes(_ browser: CommunityBrowser, on mapView: MKMapView) {
-        guard !isObservingCommunityRoutes else { return }
-        isObservingCommunityRoutes = true
         trackCommunityRoutes(browser, on: mapView)
         // And the dot the open preview's chart stands on its line, which is
         // started with the lines because it is a point on one of them — see

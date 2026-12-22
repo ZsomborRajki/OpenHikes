@@ -93,25 +93,14 @@ extension MapView.Coordinator {
     /// dims, spins or captions the pill.
     ///
     /// All four in one registration because they are four parts of one
-    /// question, the arrangement ``observeAreaSearch(_:)`` uses one feature
-    /// over. All four are coarse: a screen is pushed by hand, a search is a
-    /// tap, and the area only changes when the map settles somewhere a
+    /// question, the arrangement ``observeAreaSearch(_:animated:)`` uses one
+    /// feature over. All four are coarse: a screen is pushed by hand, a search
+    /// is a tap, and the area only changes when the map settles somewhere a
     /// different size.
     ///
-    /// Idempotent, like every registration here: a second would leave two
-    /// observers running overlapping fades against one view, and
-    /// `withObservationTracking` offers no way to cancel the first.
-    func observeTrailPointSearch(_ controller: TrailDraftController) {
-        guard !isObservingTrailPointSearch else { return }
-        isObservingTrailPointSearch = true
-        trackTrailPointSearch(controller, animated: false)
-    }
-
-    /// Applies once per change and then re-registers, the shape
-    /// ``trackAreaSearch(_:animated:)`` uses — including its `animated` flag,
-    /// which is what the two callers disagree about and all they disagree
-    /// about: the first pass is arranging a control nobody has seen.
-    private func trackTrailPointSearch(_ controller: TrailDraftController, animated: Bool) {
+    /// Applies once per change and then re-registers. Only a re-registration
+    /// is `animated`: the first pass is arranging a control nobody has seen.
+    func observeTrailPointSearch(_ controller: TrailDraftController, animated: Bool = false) {
         applyTrailPointSearchVisibility(animated: animated)
         reobserving(self, controller) {
             _ = controller.isEditing
@@ -127,7 +116,7 @@ extension MapView.Coordinator {
             // And the one above them withdraws it.
             _ = controller.finder.filter.placesShown
         } onChange: { coordinator, model in
-            coordinator.trackTrailPointSearch(model, animated: true)
+            coordinator.observeTrailPointSearch(model, animated: true)
         }
     }
 
