@@ -541,6 +541,7 @@ private extension MapSheet {
             completer: completer,
             mapController: mapController,
             locationManager: appModel.locationManager,
+            claimsFirstFraming: { presentation.claimsFirstFraming(of: .trailDraft) },
             onClose: closeTrailDraft,
             // A drawn trail lands exactly where a saved recording lands:
             // selected, drawn, and open at its own screen.

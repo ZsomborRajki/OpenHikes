@@ -69,6 +69,16 @@ struct TrailDraftView: View {
     /// The hiker's own position, for the search sheet's *My Location* row.
     /// `nil` for a launch with no location, which withholds that one row.
     var locationManager: LocationManager?
+    /// Whether the camera is still to be taken to the drawing this screen was
+    /// opened on.
+    ///
+    /// Once per push, which is exactly the rule wanted: a hiker who leaves a
+    /// half-drawn trail, opens somebody else's walk and comes back finds the
+    /// map where their points are, while one who opens the search sheet and
+    /// closes it again keeps the camera the sheet moved. Not this screen's
+    /// `@State`, which a rotation drops with the host — see
+    /// ``SheetPresentation/claimsFirstFraming(of:)``.
+    var claimsFirstFraming: () -> Bool
     var onClose: () -> Void
     var onSaved: (Hike) -> Void
 
@@ -103,15 +113,6 @@ struct TrailDraftView: View {
     /// and this is whether it is on screen, and a hiker who swipes it away has
     /// changed the second without changing the first.
     @State private var isSearchingStop = false
-    /// Whether the camera has already been taken to the drawing this screen was
-    /// opened on.
-    ///
-    /// Once per push, which is exactly the rule wanted: a hiker who leaves a
-    /// half-drawn trail, opens somebody else's walk and comes back finds the
-    /// map where their points are, while one who opens the search sheet and
-    /// closes it again keeps the camera the sheet moved. `@State` is what
-    /// counts pushes here — a new one is a new screen and a fresh `false`.
-    @State private var hasFramedTheDrawing = false
     /// Whether an empty draft's two open fields have been dragged past each
     /// other — see ``shownRows``.
     @State private var openFieldsSwapped = false
@@ -453,8 +454,7 @@ struct TrailDraftView: View {
     /// what is on screen, and a leg that snaps a moment later bends inside a
     /// frame that already holds both of its ends.
     private func frameTheDrawing() {
-        guard !hasFramedTheDrawing else { return }
-        hasFramedTheDrawing = true
+        guard claimsFirstFraming() else { return }
         mapController.showDrawnLine(draft.coordinates)
     }
 

@@ -214,4 +214,27 @@ struct SheetCommonsPhotoTests {
         presentation.showCommonsPhoto(Self.photo(1))
         #expect(presentation.claimsFirstFraming(of: screen))
     }
+
+    /// The group stays on the path under a photograph opened from its grid,
+    /// so Back finds it framed. That its screen asks this at all is
+    /// ``SheetFirstFramingTests``'.
+    @Test("a group's grid frames it once a push, with a photograph opened over it and closed")
+    func aGroupFramesOncePerPush() {
+        let presentation = SheetPresentation(detent: .medium)
+        let group = [Self.photo(1), Self.photo(2)]
+        let screen = SheetRoute.commonsPhotos(group)
+        presentation.showCommonsPhotos(group)
+
+        #expect(presentation.claimsFirstFraming(of: screen))
+        presentation.path.append(.commonsPhoto(Self.photo(2)))
+        presentation.path.removeLast()
+        #expect(!presentation.claimsFirstFraming(of: screen))
+
+        // Another group, and the first again: a push each.
+        let other = [Self.photo(3), Self.photo(4)]
+        presentation.showCommonsPhotos(other)
+        #expect(presentation.claimsFirstFraming(of: .commonsPhotos(other)))
+        presentation.showCommonsPhotos(group)
+        #expect(presentation.claimsFirstFraming(of: screen))
+    }
 }

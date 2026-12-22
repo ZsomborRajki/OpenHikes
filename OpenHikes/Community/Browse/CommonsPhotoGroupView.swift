@@ -31,13 +31,13 @@ struct CommonsPhotoGroupView: View {
     /// once a later search has deleted it.
     let found: CommunityCommonsPhotos
     let mapController: MapController
+    /// Whether the map is still to be asked to bring the group into view, so
+    /// it is asked once a push: `.task` runs again when a photograph opened
+    /// from here is popped, and when a rotation builds the screen again in
+    /// the other host. See ``SheetPresentation/claimsFirstFraming(of:)``.
+    let claimsFirstFraming: () -> Bool
     /// Opens a photograph's screen over this one.
     let onOpen: (CommonsPhoto) -> Void
-
-    /// Whether the map has been asked to bring the group into view, so it is
-    /// asked once: `.task` runs again when a photograph opened from here is
-    /// popped, and that photograph's screen may have moved the map since.
-    @State private var framed = false
 
     private static let tileMinimum: CGFloat = 96
     private static let tileSpacing: CGFloat = 4
@@ -46,11 +46,13 @@ struct CommonsPhotoGroupView: View {
         _ photos: [CommonsPhoto],
         among found: CommunityCommonsPhotos,
         map: MapController,
+        claimsFirstFraming: @escaping () -> Bool,
         onOpen: @escaping (CommonsPhoto) -> Void
     ) {
         self.photos = photos
         self.found = found
         mapController = map
+        self.claimsFirstFraming = claimsFirstFraming
         self.onOpen = onOpen
     }
 
@@ -76,8 +78,7 @@ struct CommonsPhotoGroupView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .task {
-            guard !framed, let spot = Self.spot(of: photos) else { return }
-            framed = true
+            guard let spot = Self.spot(of: photos), claimsFirstFraming() else { return }
             // Up from under the sheet, at the hiker's zoom — for the reason
             // ``CommonsPhotoView`` gives.
             mapController.reveal(spot)
@@ -144,8 +145,8 @@ struct CommonsPhotoGroupView: View {
 
 extension CommonsPhotoGroupView: Equatable {
     /// The photographs and what the screen draws from, by identity — and not
-    /// ``onOpen``, which appends to the sheet's path whichever copy of it
-    /// runs. See `HikeDetailView+Equatable.swift`.
+    /// the closures, which ask the sheet's presentation and append to its path
+    /// whichever copy of them runs. See `HikeDetailView+Equatable.swift`.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.photos == rhs.photos && lhs.found === rhs.found && lhs.mapController === rhs.mapController
     }
