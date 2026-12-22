@@ -17,4 +17,11 @@ nonisolated extension OfflineCountryArchives {
     func trailCells(named names: [String]) -> [String: Data] {
         squares(named: names, of: .trails)
     }
+
+    func elevationSquares(_ squares: [ElevationSquare]) -> [ElevationSquare: Data] {
+        let found = self.squares(named: squares.map(ElevationSquareGrid.recordName(for:)), of: .elevation)
+        return squares.reduce(into: [:]) { held, square in
+            held[square] = found[ElevationSquareGrid.recordName(for: square)]
+        }
+    }
 }

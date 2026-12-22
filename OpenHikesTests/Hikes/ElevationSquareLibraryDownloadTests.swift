@@ -14,30 +14,7 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
-import Synchronization
 import Testing
-
-/// Squares a suite says a download holds, in place of
-/// ``OfflineCountryArchives``.
-nonisolated final class StubDownloadedElevationSquares: DownloadedElevationSquares {
-    private let held: Mutex<[ElevationSquare: Data]>
-
-    init(_ squares: [ElevationSquare: Data] = [:]) {
-        held = Mutex(squares)
-    }
-
-    /// Changes what the download holds for `square`: a download landing, or
-    /// one deleted when `bytes` is `nil`.
-    func hold(_ bytes: Data?, as square: ElevationSquare) {
-        held.withLock { $0[square] = bytes }
-    }
-
-    func elevationSquares(_ squares: [ElevationSquare]) -> [ElevationSquare: Data] {
-        held.withLock { held in
-            squares.reduce(into: [:]) { found, square in found[square] = held[square] }
-        }
-    }
-}
 
 @Suite("Elevation square library: downloaded squares")
 struct ElevationSquareLibraryDownloadTests {
@@ -61,7 +38,7 @@ struct ElevationSquareLibraryDownloadTests {
 
     private static func library(
         _ database: StubTrailCellDatabase,
-        downloads: StubDownloadedElevationSquares,
+        downloads: StubDownloadedSquares,
         directory: URL? = nil
     ) -> ElevationSquareLibrary {
         ElevationSquareLibrary(database: database, downloads: downloads, directory: directory, clock: TestClock().read)
@@ -71,7 +48,7 @@ struct ElevationSquareLibraryDownloadTests {
     func coveredWithNoSignal() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedElevationSquares([Alps.alps: Alps.plane().encoded()])
+        let downloads = StubDownloadedSquares([Alps.alps: Alps.plane().encoded()])
 
         let heights = try await Self.library(database, downloads: downloads)
             .heights(at: [Alps.point(row: 10.5, column: 20.75), Alps.point(row: 90.5, column: 90.25)])
@@ -83,7 +60,7 @@ struct ElevationSquareLibraryDownloadTests {
     @Test("a line that reaches past the download asks only for the squares it does not hold")
     func reachingPast() async throws {
         let database = StubTrailCellDatabase(cells: [Self.southName: .found(Self.level(2000).encoded())])
-        let downloads = StubDownloadedElevationSquares([Alps.alps: Alps.plane().encoded()])
+        let downloads = StubDownloadedSquares([Alps.alps: Alps.plane().encoded()])
 
         let heights = try await Self.library(database, downloads: downloads).heights(at: [Self.acrossTheEdge])
 
@@ -100,7 +77,7 @@ struct ElevationSquareLibraryDownloadTests {
     func pastWithNoSignal() async {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedElevationSquares([Alps.alps: Alps.plane().encoded()])
+        let downloads = StubDownloadedSquares([Alps.alps: Alps.plane().encoded()])
 
         await #expect(throws: CuratedElevationFailure.unreachable) {
             try await Self.library(database, downloads: downloads).heights(at: [Self.acrossTheEdge])
@@ -114,7 +91,7 @@ struct ElevationSquareLibraryDownloadTests {
     func downloadedSea() async throws {
         let database = StubTrailCellDatabase()
         database.fail(with: NoSignal())
-        let downloads = StubDownloadedElevationSquares([Alps.alps: Self.level(0).encoded()])
+        let downloads = StubDownloadedSquares([Alps.alps: Self.level(0).encoded()])
 
         let heights = try await Self.library(database, downloads: downloads)
             .heights(at: [Alps.point(row: 100.5, column: 100.5)])
@@ -129,7 +106,7 @@ struct ElevationSquareLibraryDownloadTests {
     ])
     func unreadableDownload(bytes: Data) async throws {
         let database = StubTrailCellDatabase(cells: [Alps.alpsName: .found(Alps.plane().encoded())])
-        let downloads = StubDownloadedElevationSquares([Alps.alps: bytes])
+        let downloads = StubDownloadedSquares([Alps.alps: bytes])
 
         let heights = try await Self.library(database, downloads: downloads)
             .heights(at: [Alps.point(row: 1.5, column: 1.5)])
@@ -143,7 +120,7 @@ struct ElevationSquareLibraryDownloadTests {
         let directory = Alps.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let database = StubTrailCellDatabase(cells: [Alps.alpsName: .found(Alps.plane().encoded())])
-        let downloads = StubDownloadedElevationSquares()
+        let downloads = StubDownloadedSquares()
         let library = Self.library(database, downloads: downloads, directory: directory)
         let point = Alps.point(row: 5.5, column: 5.5)
         #expect(Alps.agree(try await library.heights(at: [point]), [1000 + 5.5 + 11]))

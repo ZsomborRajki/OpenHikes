@@ -164,7 +164,7 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         /// tile server lists. Every square it covers is a tile of it, one at
         /// sea level included, so a square that is no tile of it is one it
         /// says nothing about
-        /// (``OfflineCountryArchives/elevationSquares(_:)``). What
+        /// (``OfflineCountryArchives/squares(named:of:)``). What
         /// *Elevation Data* adds. Added to builds already listed, as the day
         /// hikes were.
         case elevation = "elevation"

@@ -17,7 +17,7 @@
 //
 //  An area's day hikes are here too, for the Community tab's search to read
 //  before it asks the tile server (``squares(named:of:)``), its heights, for
-//  a line with none (``elevationSquares(_:)``), its trail graph, for a
+//  a line with none (``squares(named:of:)``), its trail graph, for a
 //  recording, a walk's junctions and the trail maker
 //  (``trailGraphSquare(named:)``), and its places, for a place search to
 //  read before the tile server and Overpass (``squares(named:of:)``).
@@ -158,22 +158,6 @@ nonisolated final class OfflineCountryArchives: Sendable {
                 return (try? basemap.contains(z: dataTile.z, x: dataTile.x, y: dataTile.y)) == true
             }
         }
-    }
-
-    /// The heights' squares of `squares` that a downloaded area covers, each
-    /// its ``ElevationSquareFile``'s bytes: a square at sea level too, which
-    /// its file holds as posts at 0 m where the tile server has no tile. A
-    /// square missing from the answer is one no area here covers, or whose
-    /// file could not be read. Of two areas that cover a square, the newer
-    /// build's answers, as for the day hikes.
-    func elevationSquares(_ squares: [ElevationSquare]) -> [ElevationSquare: Data] {
-        let names = squares.map(ElevationSquareGrid.recordName(for:))
-        let found = self.squares(named: names, of: .elevation)
-        guard !found.isEmpty else { return [:] }
-        return Dictionary(
-            zip(squares, names).compactMap { square, name in found[name].map { (square, $0) } },
-            uniquingKeysWith: { first, _ in first }
-        )
     }
 
     /// The trail graph's region named `name`
