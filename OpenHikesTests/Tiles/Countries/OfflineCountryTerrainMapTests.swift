@@ -204,27 +204,31 @@ struct OfflineCountryTerrainMapTests {
     }
 
     /// Whether a country's tile waits for its heights and whether the load
-    /// then asks for them are one question, asked of the network once. In
-    /// Low Power Mode a load ahead of need may ask for nothing while a tile
-    /// somebody is looking at may: a load of the first kind that was told
-    /// the tile could wait, by the second kind's answer, came back with
-    /// nothing, though the country holds the tile.
+    /// then asks for them are one question, asked of the network once. A
+    /// load told the tile could wait, and then refused the request by Low
+    /// Data Mode, would come back with nothing, though the country holds the
+    /// tile. Low Power Mode stays on throughout, and refuses neither load:
+    /// somebody is looking at the tile.
     @Test("a load that may ask the network for nothing still draws the country's tile, without the heights it lacks")
     func oneAnswerFromTheNetworkForBothHalves() async throws {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
         let conserving = PowerState(isLowPowerModeEnabled: true)
 
         try await withSlovenia(relief: ReliefSquares(library: library), power: conserving) { stub in
-            let ahead = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL, purpose: .speculative)
+            stub.cache.setNetworkConditions(TileNetworkConditions(isOnline: true, isConstrained: true))
+            let refused = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL)
 
-            #expect(has(ahead.image, Self.ownLand), "the country's map, flat, rather than nothing")
-            #expect(ahead.disposition == .loaded)
+            #expect(has(refused.image, Self.ownLand), "the country's map, flat, rather than nothing")
+            #expect(refused.disposition == .loaded)
             #expect(database.requests.isEmpty && StubTileProtocol.requests.isEmpty, "and nothing was asked")
             #expect(!stub.isBrowsed(Self.key), "not kept: its heights are still owed")
 
-            // The tile somebody is looking at may ask, and is shaded.
-            let looking = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL, purpose: .interactive)
-            #expect(looking.image != nil)
+            // With Low Data Mode off the same load may ask, and is shaded.
+            stub.cache.setNetworkConditions(TileNetworkConditions(isOnline: true))
+            let allowed = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL)
+            #expect(allowed.image != nil)
+            #expect(!has(allowed.image, Self.ownLand), "in shadow all over, now")
+            #expect(!database.requests.isEmpty, "the heights were asked for")
         }
     }
 

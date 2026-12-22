@@ -112,7 +112,7 @@ nonisolated extension TileCache {
             return storeFetchedTile(fetched, forKey: key, in: tier, token: token) ? .loaded(image) : .failed
         case let .provisional(drawn):
             guard let image = TileImage(data: drawn) else { return nil }
-            return publishProvisionalTile(image, forKey: key, token: token) ? .loaded(image) : .failed
+            return publishStaleCoverage(image, forKey: key, token: token) ? .loaded(image) : .failed
         case .awaitsHeights, nil:
             return nil
         }

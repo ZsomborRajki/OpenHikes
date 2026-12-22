@@ -108,7 +108,7 @@ nonisolated extension TileCache {
     /// stands and the caller decides whether to refresh. Deleting it here is
     /// what made a map saved a week before a trip blank on the trail: the
     /// bytes went before anything had asked whether the phone had signal to
-    /// replace them. See ``TileCache/loadTileResult(forKey:url:purpose:)``.
+    /// replace them. See ``TileCache/loadTileResult(forKey:url:)``.
     ///
     /// Callers that need *freshness* rather than presence pass the returned
     /// date through ``isExpired(_:referenceDate:)``; callers asking whether a
@@ -125,19 +125,7 @@ nonisolated extension TileCache {
         referenceDate: Date = Date()
     ) -> Date? {
         guard FileManager.default.fileExists(atPath: file.path) else { return nil }
-        let modified: Date?
-        do {
-            modified = try file.resourceValues(
-                forKeys: [.contentModificationDateKey]
-            ).contentModificationDate
-        } catch {
-            logFileError(
-                error,
-                operation: "read tile modification date",
-                url: file
-            )
-            modified = nil
-        }
+        let modified = modificationDate(of: file)
         guard tier == .browsing else { return modified ?? .distantPast }
         guard let modified, !isExpired(modified, referenceDate: referenceDate) else {
             _ = removeItemIgnoringNotFound(

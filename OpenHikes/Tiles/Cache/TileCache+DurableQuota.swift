@@ -321,14 +321,7 @@ nonisolated extension TileCache {
     /// for — because it failed, or because the bytes were already on disk
     /// and already counted by the writer that put them there.
     func releaseDurableBytes(forKey key: String, byteCount: Int64) {
-        guard let quota = Self.durableQuota(forProviderID: Self.providerID(forKey: key)) else {
-            return
-        }
-
-        durableQuotaBytes.withLock { bytes in
-            guard let current = bytes[quota.id] else { return }
-            bytes[quota.id] = max(0, current - byteCount)
-        }
+        adjustDurableBytes(forProviderID: Self.providerID(forKey: key), by: -byteCount)
     }
 
     /// Whether the ceiling `key`'s provider counts against is reached. Used to explain a refusal,

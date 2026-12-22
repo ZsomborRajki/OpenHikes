@@ -65,11 +65,7 @@ extension TileLoadResult: @unchecked Sendable {}
 nonisolated extension TileCache {
     /// Loads a tile for display while hiding the renderer-only policy result.
     @concurrent
-    @discardableResult func loadTile(
-        forKey key: String,
-        url: URL,
-        purpose: TileFetchPurpose = .interactive
-    ) async -> TileImage? {
-        await loadTileResult(forKey: key, url: url, purpose: purpose).image
+    @discardableResult func loadTile(forKey key: String, url: URL) async -> TileImage? {
+        await loadTileResult(forKey: key, url: url).image
     }
 }

@@ -10,7 +10,7 @@
 //  that is all there is. The map is offered the stale copy first and has it
 //  refreshed behind it (``TileCache/loadStoredTileResult(forKey:)``), because
 //  the refresh can wait a long time for a slot and a server.
-//  ``TileCache/loadTileResult(forKey:url:purpose:)`` serves it last, once a
+//  ``TileCache/loadTileResult(forKey:url:)`` serves it last, once a
 //  refresh has been refused by policy or has failed outright. Either way it
 //  exists because the phone that cannot refresh a tile is the phone that most
 //  needs the one already on disk.
