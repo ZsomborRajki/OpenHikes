@@ -37,7 +37,7 @@
 import Foundation
 
 /// Where the wind is coming from and how hard.
-nonisolated struct WeatherWind: Equatable, Sendable {
+nonisolated struct WeatherWind: Codable, Equatable, Sendable {
     var speed: Measurement<UnitSpeed>
     /// The direction the wind blows *from*, which is the convention every
     /// forecast uses and the one a hiker reading "NW" expects.
@@ -85,7 +85,7 @@ nonisolated enum WeatherUVCategory: String, Codable, Equatable, Sendable, CaseIt
     }
 }
 
-nonisolated struct WeatherUVIndex: Equatable, Sendable {
+nonisolated struct WeatherUVIndex: Codable, Equatable, Sendable {
     /// Where the scale the sheet draws ends. The index has no top, but
     /// eleven is where the World Health Organization's last band begins, and
     /// everything above it is drawn at the end.
@@ -145,7 +145,7 @@ nonisolated enum WeatherFeel: Equatable, Sendable {
 /// snapshot suppresses the memberwise one, so that initializer has to be
 /// written out. Grouping is what keeps both of them inside the limit — and it
 /// also gives the sheet one value to be handed rather than nine.
-nonisolated struct WeatherConditions: Equatable, Sendable {
+nonisolated struct WeatherConditions: Codable, Equatable, Sendable {
     /// What it feels like, which is the number a hiker dresses for when it
     /// disagrees with the temperature.
     var apparentTemperature: Measurement<UnitTemperature>

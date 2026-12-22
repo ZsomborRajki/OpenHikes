@@ -144,7 +144,7 @@ struct WeatherTodayTests {
             WeatherToday(week: drawn, asOf: now, readingTakenAt: takenAt, calendar: calendar)
         )
         #expect(today.daylight == week[1].daylight)
-        let newDusk = try #require(week[1].civilDusk)
+        let newDusk = try #require(week[1].daylight.civilDusk)
         #expect(
             today.daylight.remainingLight(asOf: now) == newDusk.timeIntervalSince(now),
             "the light is counted towards the new day's dusk"

@@ -41,7 +41,7 @@ import Foundation
 /// one: it crosses actors, it is restored from a stored blob as readily as
 /// from a response, and a suite or a preview can build one without an
 /// entitlement.
-nonisolated struct WeatherDaylight: Equatable, Sendable {
+nonisolated struct WeatherDaylight: Codable, Equatable, Sendable {
     /// `nil` where the sun does not rise or set that day — see this file's
     /// header.
     var sunrise: Date?

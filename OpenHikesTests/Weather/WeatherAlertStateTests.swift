@@ -108,9 +108,7 @@ struct WeatherAlertStateTests {
 
     // MARK: Surviving a relaunch
 
-    /// The stored payload flattens the enum into two fields, and this is what
-    /// says the flattening does not lose the distinction the whole feature
-    /// turns on.
+    /// The distinction the whole feature turns on, held across a launch.
     @Test("the all-clear and nobody-watching survive the store apart")
     func theTwoEmptiesSurviveTheStoreApart() throws {
         let clearDefaults = try #require(UserDefaults(suiteName: "alerts-\(UUID().uuidString)"))
@@ -154,7 +152,9 @@ struct WeatherAlertStateTests {
         store.save(snapshot: Self.snapshot(alerts: .clear), subject: .uiTestFixtureSubject)
         let written = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
         var object = try #require(JSONSerialization.jsonObject(with: written) as? [String: Any])
-        #expect(object.removeValue(forKey: "alerts") != nil, "the field being removed has to have been there")
+        var reading = try #require(object["snapshot"] as? [String: Any])
+        #expect(reading.removeValue(forKey: "alerts") != nil, "the field being removed has to have been there")
+        object["snapshot"] = reading
         defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: SettingsKey.lastWeatherReading)
 
         #expect(store.load() == nil)

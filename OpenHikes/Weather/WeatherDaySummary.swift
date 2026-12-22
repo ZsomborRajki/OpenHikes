@@ -56,7 +56,7 @@ import Foundation
 /// Converted on the way to the screen rather than on the way in, which is the
 /// rule ``WeatherReadingFormat`` keeps for every other temperature in this
 /// feature.
-nonisolated struct WeatherDaySummary: Equatable, Sendable, Identifiable {
+nonisolated struct WeatherDaySummary: Codable, Equatable, Sendable, Identifiable {
     /// The day this describes, at its start, as the provider dated it.
     let date: Date
     let symbolName: String
@@ -69,16 +69,16 @@ nonisolated struct WeatherDaySummary: Equatable, Sendable, Identifiable {
     /// figure only for some days makes a dry day and an unreported one look
     /// the same, and the *drawing* decision belongs to the sheet.
     let precipitationChance: Double
-    /// The day's sun, which the strip does not draw — see this file's header.
-    /// `nil` where the sun does not rise or set that day, as in
-    /// ``WeatherDaylight``.
-    let sunrise: Date?
-    let sunset: Date?
-    let civilDusk: Date?
+    /// The day's light, as the *Daylight* card draws it and a walk's dusk is
+    /// read. The strip does not draw it — see this file's header.
+    ///
+    /// One value rather than three optional dates here, so that a stored day
+    /// that says nothing of its sun is refused, not restored as a day under
+    /// the midnight sun.
+    let daylight: WeatherDaylight
 
     /// The sun defaults to none, which is what a suite or a fixture that is
-    /// not about the light means by leaving it out. The mapping and the
-    /// stored blob always say.
+    /// not about the light means by leaving it out. The mapping always says.
     init(
         date: Date,
         symbolName: String,
@@ -94,24 +94,12 @@ nonisolated struct WeatherDaySummary: Equatable, Sendable, Identifiable {
         self.highTemperature = highTemperature
         self.lowTemperature = lowTemperature
         self.precipitationChance = precipitationChance
-        self.sunrise = sunrise
-        self.sunset = sunset
-        self.civilDusk = civilDusk
+        daylight = WeatherDaylight(sunrise: sunrise, sunset: sunset, civilDusk: civilDusk)
     }
 
     /// Identity is the day itself. Two summaries for the same day are the same
     /// row, which is what a re-fetch during the same day produces.
     var id: Date { date }
-
-    /// The day's light, as the *Daylight* card draws it and a walk's dusk is
-    /// read.
-    var daylight: WeatherDaylight {
-        WeatherDaylight(
-            sunrise: sunrise,
-            sunset: sunset,
-            civilDusk: civilDusk
-        )
-    }
 }
 
 extension WeatherDaySummary {

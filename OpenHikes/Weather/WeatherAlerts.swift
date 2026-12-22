@@ -124,7 +124,7 @@ nonisolated extension WeatherAlertSummary {
 /// Three cases rather than an array, because an empty array cannot tell the
 /// two empties apart — see this file's header, which is the whole reason this
 /// type exists instead of `[WeatherAlertSummary]`.
-nonisolated enum WeatherAlerts: Equatable, Sendable {
+nonisolated enum WeatherAlerts: Codable, Equatable, Sendable {
     /// At least one alert stands. Never empty — an empty response is
     /// ``clear`` — which ``init(_:)`` is what guarantees.
     case active([WeatherAlertSummary])

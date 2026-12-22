@@ -42,7 +42,12 @@ import WeatherKit
 /// only piece of the interface reachable solely by a live network call against
 /// an entitlement. And the badge reads three fields out of a type with
 /// dozens, so the narrower value says what it depends on.
-nonisolated struct WeatherSnapshot: Equatable, Sendable {
+///
+/// ``WeatherReadingStore`` keeps this value and every one inside it under
+/// their property names, so a renamed property is a reading fetched again, no
+/// more. Not so an optional one: a stored reading without its key restores as
+/// `nil`, which claims a fact about the weather that no response said.
+nonisolated struct WeatherSnapshot: Codable, Equatable, Sendable {
     let symbolName: String
     let temperature: Measurement<UnitTemperature>
     let conditionDescription: String
