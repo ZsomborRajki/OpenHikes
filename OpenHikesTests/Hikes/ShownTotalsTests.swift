@@ -117,7 +117,7 @@ struct ShownTotalsTests {
     /// save, which would otherwise sum nothing.
     @Test("a sum that failed shows the failure, and the next save sums again")
     func aFailedSumIsOwed() async throws {
-        let failures = FailingLibraryReads(LibraryTotals.read, count: 1)
+        let failures = FailingLibraryReads(LibraryTotals.read)
         let stage = try ShownLibraryStage(reading: failures.read)
         _ = Fixture.hike(in: stage.main, title: "Counted")
         try stage.main.save()
@@ -126,6 +126,7 @@ struct ShownTotalsTests {
         await settleDelegateHop(until: "the failure is shown") { stage.shown.couldNotRead }
         #expect(stage.shown.value == nil, "nothing is summed from half a read")
 
+        failures.recover()
         _ = Fixture.hike(in: stage.main, title: "Draft", route: []) { $0.isRecording = true }
         try stage.main.save()
         await settleDelegateHop(until: "the library is summed again") { stage.shown.value?.allTime.outings == 1 }

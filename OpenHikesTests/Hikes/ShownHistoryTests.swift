@@ -104,7 +104,7 @@ struct ShownHistoryTests {
     /// save, which would otherwise read nothing.
     @Test("a read that failed shows the failure, and the next save reads again")
     func aFailedReadIsOwed() async throws {
-        let failures = FailingLibraryReads(LibraryHistory.read, count: 1)
+        let failures = FailingLibraryReads(LibraryHistory.read)
         let stage = try ShownLibraryStage(reading: failures.read)
         _ = Fixture.hike(in: stage.main, title: "Listed")
         try stage.main.save()
@@ -113,6 +113,7 @@ struct ShownHistoryTests {
         await settleDelegateHop(until: "the failure is shown") { stage.shown.couldNotRead }
         #expect(stage.shown.value == nil, "a library that could not be read is not an empty one")
 
+        failures.recover()
         _ = Fixture.hike(in: stage.main, title: "Draft", route: []) { $0.isRecording = true }
         try stage.main.save()
         await settleDelegateHop(until: "the owed read lands") { stage.shown.value?.count == 1 }
