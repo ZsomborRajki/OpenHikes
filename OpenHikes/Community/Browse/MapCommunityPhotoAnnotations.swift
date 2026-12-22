@@ -140,7 +140,7 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
             // so a picture that draws in the strip draws here.
             let decoded = await CommunityPhotoTile.decode(
                 photo.fileURL,
-                maxPixelSize: Int(PhotoCalloutMetrics.previewWidth * 3)
+                maxPixelSize: Int(Self.previewWidth * 3)
             )
             guard let self, shown?.fileURL == photo.fileURL else { return }
             guard let decoded else {

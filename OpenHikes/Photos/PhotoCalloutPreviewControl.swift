@@ -5,19 +5,10 @@
 //  The box a photograph is drawn in inside a MapKit callout, and the glyph
 //  that stands in for one that is not there yet.
 //
-//  ``PhotoCalloutMetrics`` already holds the four numbers the two callout
-//  previews agreed on. This holds the rest of what they agreed on: the view
-//  hierarchy built from those numbers, the constraints, the tap target, the
-//  accessibility traits, and the placeholder glyph. Both were written out
-//  twice, identically, down to the order of the constraints.
-//
-//  What stays in the subclasses is what ``PhotoCalloutMetrics``' header says
-//  is genuinely different about them — they hold different photographs, keyed
-//  differently, loaded down different paths, with different answers for a
-//  picture that will not load, and different things to say to VoiceOver. None
-//  of that is chrome, and none of it moves here. A subclass supplies its own
-//  accessibility identifier, because the two are asserted separately, and
-//  overrides ``handleTap()`` with what a tap on *its* picture means.
+//  Two subclasses draw one: ``PhotoCalloutPreview`` for the hiker's own
+//  pictures and ``CommunityPhotoCalloutPreview`` for a stranger's. Which
+//  photograph it is, how it is loaded, what a missing one shows and what
+//  VoiceOver says are theirs.
 //
 
 import UIKit
@@ -25,6 +16,15 @@ import UIKit
 #if os(iOS)
 /// The shared chrome of a photo pin's callout preview.
 class PhotoCalloutPreviewControl: UIControl {
+    /// Wide enough to read as a photograph and narrow enough that MapKit's
+    /// callout doesn't have to stretch around it, at the 4:3 a phone camera
+    /// produces.
+    nonisolated static let previewWidth: CGFloat = 180
+    nonisolated static let previewHeight: CGFloat = 135
+    nonisolated static let cornerRadius: CGFloat = 10
+    /// The glyph standing in for a picture that could not be decoded.
+    nonisolated static let placeholderPointSize: CGFloat = 28
+
     /// The picture, or the glyph standing in for one.
     ///
     /// Owned here because the constraints below are what give it its size, and
@@ -82,7 +82,7 @@ class PhotoCalloutPreviewControl: UIControl {
         imageView.image = UIImage(
             systemName: symbolName,
             withConfiguration: UIImage.SymbolConfiguration(
-                pointSize: PhotoCalloutMetrics.placeholderPointSize
+                pointSize: Self.placeholderPointSize
             )
         )
     }
@@ -90,7 +90,7 @@ class PhotoCalloutPreviewControl: UIControl {
     private func buildHierarchy(accessibilityIdentifier: String) {
         translatesAutoresizingMaskIntoConstraints = false
         clipsToBounds = true
-        layer.cornerRadius = PhotoCalloutMetrics.cornerRadius
+        layer.cornerRadius = Self.cornerRadius
         layer.cornerCurve = .continuous
 
         imageView.translatesAutoresizingMaskIntoConstraints = false
@@ -102,14 +102,14 @@ class PhotoCalloutPreviewControl: UIControl {
 
         galleryAnchor.frame = bounds
         galleryAnchor.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        galleryAnchor.cornerRadius = PhotoCalloutMetrics.cornerRadius
+        galleryAnchor.cornerRadius = Self.cornerRadius
         galleryAnchor.isOnMap = true
         galleryAnchor.onEmptied = { [weak self] in self?.imageView.alpha = $0 ? 0 : 1 }
         insertSubview(galleryAnchor, belowSubview: imageView)
 
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: PhotoCalloutMetrics.previewWidth),
-            heightAnchor.constraint(equalToConstant: PhotoCalloutMetrics.previewHeight),
+            widthAnchor.constraint(equalToConstant: Self.previewWidth),
+            heightAnchor.constraint(equalToConstant: Self.previewHeight),
             imageView.leadingAnchor.constraint(equalTo: leadingAnchor),
             imageView.trailingAnchor.constraint(equalTo: trailingAnchor),
             imageView.topAnchor.constraint(equalTo: topAnchor),

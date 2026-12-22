@@ -46,7 +46,7 @@ import SwiftUI
 ///
 /// Their own type because ``TrailListRow`` is generic over what it leads with,
 /// and a generic type cannot hold a static stored property. The same shape
-/// ``PhotoCalloutMetrics`` takes, for a version of the same reason.
+/// ``PhotoTileMetrics`` takes, for a version of the same reason.
 enum TrailListRowMetrics {
     /// The mark on the left, in points square.
     ///

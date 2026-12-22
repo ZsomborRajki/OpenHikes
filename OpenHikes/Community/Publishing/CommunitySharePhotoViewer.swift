@@ -80,9 +80,7 @@ struct CommunitySharePhotoViewer: View {
         // The identifier goes on the pages and not on the overlay: SwiftUI
         // pushes a container's identifier down onto every descendant, and the
         // toggle below has a name of its own to answer to.
-        return HikePhotoPager(photos: photos, currentID: $page.reported, store: store)
-            .ignoresSafeArea(edges: .bottom)
-            .photoGalleryChrome()
+        return pagesOnBlack
             .accessibilityIdentifier("community-share-photo-viewer")
             .overlay(alignment: .bottom) {
                 bottomBar(current, choices: choices, currentIndex: currentIndex)
@@ -97,6 +95,23 @@ struct CommunitySharePhotoViewer: View {
                 didRestoreStart = true
                 page.reported = pages.index(of: startID, in: photos) == nil ? photos.first?.id : startID
             }
+    }
+
+    /// The pages, which letterbox rather than crop, on black to the edges.
+    ///
+    /// The bar is told it stands on a dark screen, or in the light scheme its
+    /// title is drawn black on black.
+    private var pagesOnBlack: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            HikePhotoPager(photos: photos, currentID: $page.reported, store: store)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        #endif
     }
 
     // MARK: - Controls
@@ -116,12 +131,14 @@ struct CommunitySharePhotoViewer: View {
                     choice(current, choice: choices.choice(for: current))
                 }
                 PhotoStepControls(
-                    previousIdentifier: "community-share-previous-photo-button",
-                    nextIdentifier: "community-share-next-photo-button",
                     hasDestination: { destination(from: currentIndex, by: $0) != nil },
                     step: { step(by: $0) }
                 )
-                .photoStepVisibility(count: photos.count)
+                // Faded rather than removed, so the choice above keeps its
+                // place, and hidden because an invisible button is otherwise
+                // still reachable by its label.
+                .opacity(photos.count > 1 ? 1 : 0)
+                .accessibilityHidden(photos.count <= 1)
             }
         }
         .padding(.bottom, 20)
@@ -218,6 +235,54 @@ struct CommunitySharePhotoViewer: View {
         let index = pages.index(of: page.current(opening: startID), in: photos)
         guard let target = destination(from: index, by: offset) else { return }
         withAnimation { page.reported = photos[target].id }
+    }
+}
+
+/// The two chevrons that turn the page.
+private struct PhotoStepControls: View {
+    /// Whether there is a photograph this many steps away.
+    let hasDestination: (Int) -> Bool
+    let step: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            PhotoStepButton(
+                systemImage: "chevron.left",
+                label: "Previous photo",
+                identifier: "community-share-previous-photo-button",
+                hasDestination: hasDestination(-1),
+                step: { step(-1) }
+            )
+            PhotoStepButton(
+                systemImage: "chevron.right",
+                label: "Next photo",
+                identifier: "community-share-next-photo-button",
+                hasDestination: hasDestination(1),
+                step: { step(1) }
+            )
+        }
+    }
+}
+
+/// One step, as a circular glass chevron.
+private struct PhotoStepButton: View {
+    let systemImage: String
+    let label: LocalizedStringKey
+    let identifier: String
+    let hasDestination: Bool
+    let step: () -> Void
+
+    var body: some View {
+        Button(action: step) {
+            Image(systemName: systemImage)
+                .font(.title3.weight(.semibold))
+                .minimumTapTarget()
+        }
+        .glassButtonStyle()
+        .buttonBorderShape(.circle)
+        .disabled(!hasDestination)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 }
 
