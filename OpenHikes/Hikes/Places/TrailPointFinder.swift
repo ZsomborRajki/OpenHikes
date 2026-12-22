@@ -117,7 +117,8 @@ nonisolated enum TrailPointNotice: Equatable, Sendable {
     }
 }
 
-/// The places near the drawing that nobody has taken yet.
+/// Runs one place search at a time and hands over what it finds, keeping none
+/// of it.
 @MainActor
 @Observable
 final class TrailPointFinder {

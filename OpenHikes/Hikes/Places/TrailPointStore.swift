@@ -16,9 +16,8 @@
 //  Three of five first attempts came back `504` the day this feature was
 //  measured. Without a store, a refusal in a valley leaves a caption and an
 //  empty map — even if the same valley answered an hour ago, on the same
-//  device, to the same hiker. That is the whole case for this file, and it is
-//  why the read below is reached from exactly one place: the failure branch of
-//  a search, beside the caption that has already said the search was refused.
+//  device, to the same hiker. *Add Place* reads the store too, to offer
+//  something before its search answers.
 //
 //  **It makes no claim to be the area's places, and it must keep saying so.**
 //  Nothing here records which areas have been searched, so a read cannot tell

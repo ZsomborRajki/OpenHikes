@@ -235,7 +235,8 @@ private struct HikePlaceAroundCardContent: View {
         file(HikePlaceStagedPhoto(source: .captured(frame), thumbnail: nil))
     }
 
-    /// Files what was picked, one picture at a time.
+    /// Reads what was picked one picture at a time, and files each in a task
+    /// of its own.
     private func file(_ items: [PhotosPickerItem]) {
         filing += 1
         Task {

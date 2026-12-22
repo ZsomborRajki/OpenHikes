@@ -16,12 +16,12 @@
 //
 //  ## Two names for one idea, and why
 //
-//  The row in the store is ``TrailPoint`` — that is the name the plan issue
-//  gives it and the name CloudKit carries as `CD_TrailPoint`. This is the
-//  value it is read and written as, and the word on screen is **place**,
-//  because *point* already meant a waypoint in the maker when this was named,
-//  and a *stop* is one now. Two things called the same word on one screen is
-//  the sort of collision nobody can explain to a hiker afterwards.
+//  The row in the store is ``TrailPoint``, which CloudKit carries as
+//  `CD_TrailPoint`. This is the value it is read and written as, and the
+//  word on screen is **place**, because *point* already meant a waypoint in the
+//  maker when this was named, and a *stop* is one now. Two things called the
+//  same word on one screen is the sort of collision nobody can explain to a
+//  hiker afterwards.
 //
 //  The same shape ``HikeWalk`` and ``TrailWalkRecord`` already take: a `@Model`
 //  for the row, a `Sendable` value for everything that is not the store. It is
