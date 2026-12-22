@@ -8,13 +8,12 @@
 //
 //  Each side is the ground of the hours weighed, not of the whole line. A
 //  walk's is the stretches of its trail it covered, along the line it was
-//  walked on (``Line/footprint(covering:)``): a walk over the first
-//  kilometre of a long trail did not go where the trail's far end lies. A
-//  clocked hike's
-//  is its line from its first stamped point to its last
-//  (``init(clockedPartOf:)``), the part its clock is the time of: a GPX whose
-//  untimed start lies on a trail and whose stamped part is a valley away was
-//  somewhere else in those hours.
+//  walked on (``init(of:along:)``): a walk over the first kilometre of a long
+//  trail did not go where the trail's far end lies. A clocked hike's is its
+//  line from its first stamped point to its last (``init(clockedPartOf:)``),
+//  the part its clock is the time of: a GPX whose untimed start lies on a
+//  trail and whose stamped part is a valley away was somewhere else in those
+//  hours.
 //
 //  A box rather than the line, because the sweep keeps one per hike and per
 //  walk for the whole library and meets two only when their hours overlap.
@@ -29,27 +28,6 @@
 //  Either holds every point, which is all ``meets(_:within:)`` asks; a line
 //  so long that both are wide meets nearly everything, which is the side a
 //  box may err on.
-//
-//  ## A trail walked many times
-//
-//  A stretch's box is the box of every point it passes, and a trail walked a
-//  thousand times end to end would have each of its points looked at a
-//  thousand times. So a followed trail's line is read once into blocks of
-//  ``Line/blockLength`` points, each kept as the box of its points
-//  (``Line``), and a stretch takes the blocks it holds whole from there and
-//  looks one by one only at the points of the two it begins and ends in.
-//  Building the blocks is the one pass a single walk over the whole trail
-//  made anyway, and a block is six numbers for sixty-four points. The
-//  smallest and the largest of some numbers are the same however they are
-//  grouped, so the box is the one the points give one by one, to the bit
-//  (`LibraryFootprintTests`).
-//
-//  Measured through the sweep, optimized: a 10,000-point trail walked over
-//  the whole of it 1,000 times was read in 65.6 ms point by point and in
-//  40.3 ms with blocks, where reading it without placing any walk took
-//  39.8 ms; at -Onone, 572, 100 and 82 ms. A library of 300 recordings and
-//  300 walks over five long trails was read in 905 ms one way and 896 ms
-//  the other, which is the routes' decoding.
 //
 
 import Algorithms
@@ -92,6 +70,26 @@ nonisolated struct LibraryFootprint: Equatable, Sendable {
         self = footprint
     }
 
+    /// Where `stretches`, in metres along `profile`, lie; `nil` when they
+    /// cover nothing of it. At a pause the point the line stops on and the
+    /// one it resumes on stand at the same distance, and both are on the
+    /// ground covered.
+    init?(of stretches: [ClosedRange<Double>], along profile: RouteProfile) {
+        var bounds = Bounds()
+        for stretch in stretches {
+            for end in [stretch.lowerBound, stretch.upperBound] {
+                if let point = profile.coordinate(atDistance: end) { bounds.add(point) }
+            }
+            let first = profile.distances.partitioningIndex { $0 >= stretch.lowerBound }
+            let past = profile.distances.partitioningIndex { $0 > stretch.upperBound }
+            for point in profile.coordinates[first..<past] {
+                bounds.add(point)
+            }
+        }
+        guard let footprint = bounds.footprint else { return nil }
+        self = footprint
+    }
+
     /// Whether this box and `other` come within `margin` metres of each
     /// other. The margin is what lets a line recorded a few metres beside a
     /// trail drawn along a meridian, whose box has no width, still meet it.
@@ -119,71 +117,6 @@ nonisolated struct LibraryFootprint: Equatable, Sendable {
     }
 }
 
-extension LibraryFootprint {
-    /// A followed trail's line, read into blocks so that any stretches of it
-    /// are placed without looking at every point they pass — see the file
-    /// header.
-    nonisolated struct Line: Sendable {
-        static let blockLength = 64
-
-        private let profile: RouteProfile
-        /// The box of each run of ``blockLength`` points, in order.
-        private let blocks: [Bounds]
-
-        init(_ profile: RouteProfile) {
-            self.profile = profile
-            blocks = profile.coordinates.chunks(ofCount: Self.blockLength).map { block in
-                var bounds = Bounds()
-                for point in block {
-                    bounds.add(point)
-                }
-                return bounds
-            }
-        }
-
-        /// Where `stretches`, in metres along the line, lie; `nil` when they
-        /// cover nothing of it.
-        func footprint(covering stretches: [ClosedRange<Double>]) -> LibraryFootprint? {
-            var bounds = Bounds()
-            for stretch in stretches {
-                if let start = profile.coordinate(atDistance: stretch.lowerBound) {
-                    bounds.add(start)
-                }
-                if let end = profile.coordinate(atDistance: stretch.upperBound) {
-                    bounds.add(end)
-                }
-                addPoints(in: pointsPassed(by: stretch), to: &bounds)
-            }
-            return bounds.footprint
-        }
-
-        /// The points `stretch` reaches, those at its ends included: at a
-        /// pause, the point the line stops on and the one it resumes on stand
-        /// at the same distance, and both are on the ground covered.
-        private func pointsPassed(by stretch: ClosedRange<Double>) -> Range<Int> {
-            let first = profile.distances.partitioningIndex { $0 >= stretch.lowerBound }
-            let past = profile.distances.partitioningIndex { $0 > stretch.upperBound }
-            return first..<past
-        }
-
-        /// Adds the points in `range` to `bounds`: a block the range holds
-        /// whole by its box, and the points of the two it holds in part one
-        /// by one.
-        private func addPoints(in range: Range<Int>, to bounds: inout Bounds) {
-            var index = range.lowerBound
-            while index < range.upperBound {
-                if index.isMultiple(of: Self.blockLength), index + Self.blockLength <= range.upperBound {
-                    bounds.add(blocks[index / Self.blockLength])
-                    index += Self.blockLength
-                } else {
-                    bounds.add(profile.coordinates[index])
-                    index += 1
-                }
-            }
-        }
-    }
-}
-
 /// The extremes of the points seen so far, both ways round the globe — see
 /// the file header.
 nonisolated private struct Bounds {
@@ -208,16 +141,6 @@ nonisolated private struct Bounds {
         let fromZero = normalized < 0 ? normalized + 360 : normalized
         westFromZero = min(westFromZero, fromZero)
         eastFromZero = max(eastFromZero, fromZero)
-    }
-
-    /// Adds every point `other` has seen.
-    mutating func add(_ other: Self) {
-        south = min(south, other.south)
-        north = max(north, other.north)
-        west = min(west, other.west)
-        east = max(east, other.east)
-        westFromZero = min(westFromZero, other.westFromZero)
-        eastFromZero = max(eastFromZero, other.eastFromZero)
     }
 
     /// `nil` before a point.

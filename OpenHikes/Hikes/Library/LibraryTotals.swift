@@ -747,16 +747,15 @@ nonisolated enum LibraryTotalsSweep {
     /// along the line its trail draws now when that is the line it was
     /// walked on — see the file header.
     ///
-    /// A trail's profile, and its line in blocks (``LibraryFootprint/Line``),
-    /// are built once, on its first walk that needs them, and never for a
-    /// recording's own walk, which the totals leave out: most hikes have
-    /// one, and few have been followed.
+    /// A trail's profile is built once, on its first walk that needs it, and
+    /// never for a recording's own walk, which the totals leave out: most
+    /// hikes have one, and few have been followed.
     private static func walkFacts(
         _ walks: [HikeWalk],
         revisions: [UUID: String],
         routes: [UUID: [RouteCoordinate]]
     ) -> [LibraryWalkFacts] {
-        var lines: [UUID: (profile: RouteProfile, ground: LibraryFootprint.Line, loneFixes: Set<Int>)] = [:]
+        var lines: [UUID: (profile: RouteProfile, loneFixes: Set<Int>)] = [:]
         return walks.map { walk in
             let coverage = walk.coverage
             let isRecordingsOwn = walk.endReason == .recorded
@@ -767,13 +766,13 @@ nonisolated enum LibraryTotalsSweep {
             if !isRecordingsOwn, !trailHasChanged, let route = routes[walk.hikeID] {
                 let line = lines[walk.hikeID] ?? {
                     let profile = RouteProfile(route: route)
-                    return (profile, LibraryFootprint.Line(profile), Set(profile.trailRuns.loneFixes))
+                    return (profile, Set(profile.trailRuns.loneFixes))
                 }()
                 lines[walk.hikeID] = line
                 let ranges = coverage.ranges
                 climb = line.profile.climb(walking: coverage)?.gainMeters ?? 0
                 highest = Self.highestMeters(of: route, along: line.profile, skipping: line.loneFixes, over: ranges)
-                footprint = line.ground.footprint(covering: ranges)
+                footprint = LibraryFootprint(of: ranges, along: line.profile)
             }
             return LibraryWalkFacts(
                 hikeID: walk.hikeID,
