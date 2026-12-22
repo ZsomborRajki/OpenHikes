@@ -75,6 +75,9 @@ struct StringCatalogTests {
             String(localized: "Auto-saved \(1) tiles near the trail — storage limit reached.")
                 == "Auto-saved 1 tile near the trail — storage limit reached."
         )
+        // What VoiceOver reads the route's line width by, in `RouteStyleView`.
+        #expect(String(localized: "\(1) points") == "1 point")
+        #expect(String(localized: "\(2) points") == "2 points")
     }
 
     /// The singular drops the count but not the trail, so it names the trail
