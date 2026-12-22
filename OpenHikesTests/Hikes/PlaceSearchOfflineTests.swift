@@ -86,7 +86,7 @@ struct PlaceSearchOfflineTests {
         let overpass: CuratedTransportStub
         let source: TrailPointSource
 
-        init(reading downloads: (any DownloadedPlaceSquares)?, in directory: URL) {
+        init(reading downloads: (any DownloadedSquares)?, in directory: URL) {
             let refusing = StubTrailCellDatabase()
             refusing.fail(with: URLError(.notConnectedToInternet))
             let refused = CuratedTransportStub(responses: [])
@@ -241,7 +241,7 @@ struct PlaceSearchOfflineTests {
                 )
             }
             places.append(Valley.node(1, 47.63, 12.93, ["natural": "peak", "name": "Watzmann"]))
-            let downloads = StubDownloadedPlaceSquares([Valley.valleySquare: PlaceSquareFile(places: places).encoded()])
+            let downloads = StubDownloadedSquares([Valley.valleySquare: PlaceSquareFile(places: places).encoded()])
             let network = NoSignal(reading: downloads, in: directory)
             // In the downloaded square, reaching over 13°E into one it lacks.
             let map = MKCoordinateRegion(

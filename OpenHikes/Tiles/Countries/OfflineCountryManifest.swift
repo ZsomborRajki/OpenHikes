@@ -182,7 +182,7 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         /// out of the places archive the tile server lists. Every square it
         /// covers is a tile of it, an empty one included, so a square that
         /// is no tile of it is one it says nothing about
-        /// (``OfflineCountryArchives/placeSquares(named:)``). Taken by every
+        /// (``OfflineCountryArchives/squares(named:of:)``). Taken by every
         /// download, as the day hikes are, and added to builds already listed
         /// as they were.
         case places = "places"
