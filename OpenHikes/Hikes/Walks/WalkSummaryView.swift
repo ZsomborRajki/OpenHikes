@@ -99,19 +99,16 @@ struct WalkSummaryView: View {
 
     private var hike: Hike? { walk.hike }
     private var tint: Color { hike?.tintOpaque ?? .green }
-    private var profile: RouteProfile? {
-        guard let trail, trail.key == WalkSummaryRouteKey(walk: walk, line: line) else { return nil }
-        return trail.profile
-    }
 
     var body: some View {
         // Each asked once a pass.
-        let trailProfile = profile
         let stretches = WalkSummaryStretchKey(walk: walk, line: line, trail: trail)
         // Whether the trail on screen is still the one this walk was walked
         // along. `false` while the trail is still being prepared: there is
         // nothing to draw along yet either way.
         let matches = stretches.isAlongTrail
+        // The only profile a section here is given its figures from.
+        let walkedProfile = trail?.walkedProfile(of: walk, on: line)
         ScrollView {
             VStack(alignment: .leading, spacing: Self.sectionSpacing) {
                 WalkSummaryCoverage(
@@ -119,14 +116,14 @@ struct WalkSummaryView: View {
                     graph: ElevationGraph(walk: walk, line: line, trail: trail),
                     // Known to be a change, rather than a profile that has
                     // not arrived.
-                    trailHasChanged: trailProfile != nil && !matches,
+                    trailHasChanged: stretches.trailRevision != nil && !matches,
                     tracker: tracker,
                     pin: pin,
                     highlight: highlight
                 )
-                figureStrip(along: matches ? trailProfile : nil)
+                figureStrip(along: walkedProfile)
                 header
-                details(trailAscentMeters: trailProfile?.elevation.gainMeters)
+                details(trailAscentMeters: walkedProfile?.elevation.gainMeters)
                 if let hike, let photos {
                     HikePhotoSection(
                         hike: hike,
@@ -251,6 +248,10 @@ struct WalkSummaryView: View {
 
     /// When it began and ended, how far along the trail it got, and the
     /// trail's own length and climb to read the walk's against.
+    ///
+    /// - Parameter trailAscentMeters: The climb of the trail that was
+    ///   walked, as *Trail Distance* is its length. `nil` once the trail has
+    ///   changed, which takes the row away.
     private func details(trailAscentMeters: Double?) -> some View {
         StatList(title: String(localized: "Details")) {
             StatRow(label: "Started", value: HikeFormat.timestamp(walk.startedAt))
