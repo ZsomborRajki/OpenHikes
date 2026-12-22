@@ -34,9 +34,8 @@ nonisolated public struct RouteSegment: Sendable, Equatable {
     /// began. `nil` after the last segment, and where either end has no time.
     public var stopSeconds: TimeInterval?
     /// The share of ``distanceMeters`` between the segment's first and last
-    /// stamped point, the only stretch ``seconds`` is a clock for, as
-    /// `HikeRouteStatistics` cuts a whole hike's: ten kilometres with a clock
-    /// on the last two would otherwise read as a runner's speed.
+    /// stamped point, the only stretch ``seconds`` is a clock for. See
+    /// ``TimedCoverage``.
     public var timedDistanceFraction: Double
 
     public init(
@@ -75,16 +74,9 @@ nonisolated public enum RouteSegments {
     /// (`RecordingSegmentLedger`).
     public struct Builder: Sendable, Equatable {
         private struct Run: Sendable, Equatable {
-            var meters = 0.0
-            var pointCount = 1
-            var firstTimestamp: Date?
-            var lastTimestamp: Date?
+            var pointCount = 0
+            var coverage = TimedCoverage()
             var elevation = ElevationAccumulator()
-            /// Metres between the first and the last stamped point so far.
-            var timedMeters = 0.0
-            /// Metres since the last stamped point, held until a later stamp
-            /// claims them, as `HikeRouteStatistics` holds them.
-            var pendingMeters = 0.0
         }
 
         private var segments: [RouteSegment] = []
@@ -97,25 +89,14 @@ nonisolated public enum RouteSegments {
         }
 
         /// - Parameter segmentMeters: the distance from the point before, as
-        ///   ``RouteCoordinate/legMeters(from:)`` gives it. A paused leg has
-        ///   none, and is not read here either way.
+        ///   ``RouteCoordinate/legMeters(from:)`` gives it. Not read for the
+        ///   first point of a segment, which nothing was walked to.
         public mutating func consume(_ point: RouteCoordinate, segmentMeters: Double) {
             if point.isPauseBoundary { closeRun() }
-            guard var open = run else {
-                var opened = Run(firstTimestamp: point.timestamp, lastTimestamp: point.timestamp)
-                opened.elevation.record(point.elevation)
-                run = opened
-                return
-            }
-            open.meters += segmentMeters
+            let legMeters = run == nil ? 0 : segmentMeters
+            var open = run ?? Run()
             open.pointCount += 1
-            if open.firstTimestamp != nil { open.pendingMeters += segmentMeters }
-            if point.timestamp != nil {
-                open.timedMeters += open.pendingMeters
-                open.pendingMeters = 0
-            }
-            open.firstTimestamp = open.firstTimestamp ?? point.timestamp
-            open.lastTimestamp = point.timestamp ?? open.lastTimestamp
+            open.coverage.record(point.timestamp, legMeters: legMeters)
             open.elevation.record(point.elevation)
             run = open
         }
@@ -145,22 +126,23 @@ nonisolated public enum RouteSegments {
             defer { run = nil }
             // A piece of one point is a lone fix: no leg was walked there.
             guard let closed = run, closed.pointCount > 1 else { return }
-            if let previousEnd, let began = closed.firstTimestamp, began > previousEnd, !segments.isEmpty {
+            let coverage = closed.coverage
+            if let previousEnd, let began = coverage.firstTimestamp, began > previousEnd, !segments.isEmpty {
                 segments[segments.count - 1].stopSeconds = began.timeIntervalSince(previousEnd)
             }
             var seconds: TimeInterval?
-            if let first = closed.firstTimestamp, let last = closed.lastTimestamp, last > first {
+            if let first = coverage.firstTimestamp, let last = coverage.lastTimestamp, last > first {
                 seconds = last.timeIntervalSince(first)
             }
             segments.append(
                 RouteSegment(
-                    distanceMeters: closed.meters,
+                    distanceMeters: coverage.meters,
                     seconds: seconds,
                     elevationGainMeters: closed.elevation.hasChange ? closed.elevation.gainMeters : nil,
-                    timedDistanceFraction: closed.meters > 0 ? min(closed.timedMeters / closed.meters, 1) : 1
+                    timedDistanceFraction: coverage.fraction
                 )
             )
-            previousEnd = closed.lastTimestamp
+            previousEnd = coverage.lastTimestamp
         }
     }
 
