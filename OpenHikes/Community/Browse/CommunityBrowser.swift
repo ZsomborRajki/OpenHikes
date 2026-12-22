@@ -358,7 +358,9 @@ final class CommunityBrowser {
     /// ever allowed to say what the *rows* are about.
     @ObservationIgnored private var pendingArea: CommunitySearchArea?
     @ObservationIgnored private var pendingName: String?
-    /// Whether an opt-in is still waiting for a region to be about. See
+    /// Whether an opt-in is still waiting for a region to be about: the map
+    /// had reported none, or one above the ceiling. A typed search leaves it
+    /// set, because a name says nothing about the area. See
     /// ``startBrowsing()``.
     @ObservationIgnored private var wantsFirstRegion = false
     @ObservationIgnored private var policy = CommunityQueryPolicy()
@@ -489,8 +491,9 @@ final class CommunityBrowser {
     /// Cheap by contract: while browsing is off this stores a value and
     /// returns, which is what lets it sit on `regionDidChangeAnimated`
     /// alongside the highlight update without costing a hiker who has never
-    /// used this feature anything at all. While browsing is *on* it still
-    /// reaches no network — the most it does is raise an offer.
+    /// used this feature anything at all. While browsing is *on* the most it
+    /// does is raise an offer, except for the one request an opt-in is still
+    /// owed — see ``startBrowsing()``.
     func regionDidSettle(_ region: MKCoordinateRegion) {
         latestRegion = region
         // Asked once and read twice. ``CommunityQueryPolicy/action(for:)`` is
@@ -498,7 +501,8 @@ final class CommunityBrowser {
         // could not disagree — but a settle is the hot path this whole type is
         // arranged around, and one answer is also one thing to reason about.
         let action = policy.action(for: region)
-        // The opt-in that arrived before the map did — see ``startBrowsing()``.
+        // The opt-in that had no region it could ask about — see
+        // ``startBrowsing()``.
         if wantsFirstRegion, case .offer(let area) = action {
             wantsFirstRegion = false
             // Both halves, like the opt-in it is finishing. See
@@ -640,7 +644,10 @@ final class CommunityBrowser {
             commit(area, from: .withCuratedTrails)
         case .tooFarOut:
             // Saying so is better than an empty list, which would read as
-            // "there are none near you".
+            // "there are none near you". The tap still stands, so the first
+            // region narrow enough is asked about: offered instead, it would
+            // sit under *No community hikes here* with nobody having looked.
+            wantsFirstRegion = true
             areaPrompt = .zoomIn
             state = .loaded
         case .ignore:
