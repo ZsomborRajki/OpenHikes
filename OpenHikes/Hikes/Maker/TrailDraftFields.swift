@@ -109,12 +109,6 @@ struct TrailDraftSnapToggle: View {
     }
 }
 
-/// One short line about a leg, or about the line as a whole.
-///
-/// The glyph is the whole of the difference at a glance and its colour is what
-/// says whether anything is wrong — the arrangement ``CuratedTrailNotice``
-/// already uses under *Search this area*, and the reason a leg with nothing
-/// mapped under it does not wear a warning triangle.
 /// What a finger does on the map while drawing is on: said in the sheet,
 /// under the mode bar, because the map has no room to say it and nothing on
 /// it shows that two fingers still move it — see
@@ -140,6 +134,12 @@ struct TrailDrawingHint: View {
     }
 }
 
+/// One short line about a leg, or about the line as a whole.
+///
+/// The glyph is the whole of the difference at a glance and its colour is what
+/// says whether anything is wrong — the arrangement ``CuratedTrailNotice``
+/// already uses under *Search this area*, and the reason a leg with nothing
+/// mapped under it does not wear a warning triangle.
 struct TrailDraftNoticeLabel: View {
     let notice: TrailLegNotice
 

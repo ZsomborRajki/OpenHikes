@@ -2,7 +2,7 @@
 //  TrailDraftControllerTests.swift
 //  OpenHikesTests
 //
-//  Whether the map is offering to make a trail, and what a tap on it means.
+//  Whether the map is offering to make a trail, and when it takes a stop.
 //
 //  The claim worth holding still is the one nothing in the app enforces
 //  directly: **the two pills in that slot can never both draw.** The camera is
@@ -13,10 +13,9 @@
 //  rule would put two controls in one place with no compiler and no reviewer
 //  able to see it from one file.
 //
-//  The other half is the guards. A recognizer on the map sees every tap,
-//  including the ones arriving as a screen leaves, so "a waypoint is only ever
-//  added while the maker is up" has to be true of the controller rather than
-//  of the caller.
+//  The other half is the guards. A stop can arrive as the screen leaves, so "a
+//  waypoint is only ever added while the maker is up" has to be true of the
+//  controller rather than of the caller.
 //
 
 import CoreLocation
@@ -159,7 +158,7 @@ struct TrailDraftControllerTests {
         #expect(maker.draft.canBeSaved)
     }
 
-    /// The tap arriving during the pop animation is the one this refuses, and
+    /// A stop arriving during the pop animation is what this refuses, and
     /// it is the reason the flag is derived from the sheet's path rather than
     /// from the screen's own `onDisappear`.
     @Test("a tap arriving as the maker closes adds nothing")

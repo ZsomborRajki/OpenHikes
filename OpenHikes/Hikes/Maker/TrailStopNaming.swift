@@ -4,13 +4,13 @@
 //
 //  What is at a point, in words, for the row that stands for it.
 //
-//  A tap on the map puts a coordinate down and a coordinate is not something a
+//  *Add Stop* puts a coordinate down and a coordinate is not something a
 //  hiker reads. Through Phase 6 the list said so honestly — "Point 3", and how
 //  far along it sat — but once the list became a list of *stops* the row has
 //  room for the one thing that makes a route legible away from the map: the
 //  name of the place it goes through. A hiker who picks a stop out of the
 //  search sheet has already said what it is. This is the other half: what to
-//  call the ones they simply tapped.
+//  call the ones nobody named.
 //
 //  ## It is a description, never a choice
 //
@@ -31,7 +31,7 @@
 //  go into an `AsyncStream` that one task reads, one question at a time,
 //  oldest first, and a point that has been answered — or refused — is not
 //  asked about again. A refusal is not retried by itself, exactly as a refused
-//  leg is not: asking again on the next tap would spend a request per point to
+//  leg is not: asking again on the next edit would spend a request per point to
 //  be told the same thing.
 //
 //  Closing the maker finishes the stream and cancels its reader, and the next
@@ -157,7 +157,7 @@ nonisolated enum TrailStopName {
         first(of: [item.fullAddressLine, shortAddress(of: item)])
     }
 
-    /// The best line for a coordinate nobody named — a tap on the map.
+    /// The best line for a coordinate nobody named.
     ///
     /// The address and nothing else. `nil` for an item with no address at all,
     /// which is an item MapKit could not place: its `name` in that state is the
@@ -191,7 +191,7 @@ nonisolated enum TrailStopName {
         var locality: String?
     }
 
-    /// The line for a tapped spot below iOS 26.
+    /// The same line below iOS 26.
     ///
     /// Core Location places every answer at the spot it was asked about, so
     /// how far the answer stands — the rule above 26 — says nothing. What it
@@ -395,7 +395,7 @@ final class TrailStopNamer {
     /// asked about.
     ///
     /// Called after each edit to the line rather than per point put down, so
-    /// one call covers the tap that added a point, the restore that brought
+    /// one call covers the stop just added, the restore that brought
     /// twenty back and the reorder that changed which of them is the start.
     /// It costs nothing at all once every point is settled, which is the state
     /// a drawing spends nearly all of its life in.

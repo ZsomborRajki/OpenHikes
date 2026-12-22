@@ -235,8 +235,8 @@ extension MapCoordinatorTests {
     }
 
     /// Nothing about this gesture is felt unless a pin is under it: the press
-    /// that would take hold of one is refused everywhere else, so panning,
-    /// zooming and the tap that puts a point down are exactly what they were.
+    /// that would take hold of one is refused everywhere else, so panning
+    /// and zooming are exactly what they were.
     @Test("the drag recognizer refuses to begin away from a pin")
     func theRecognizerRefusesAwayFromAPin() async throws {
         #if os(iOS)

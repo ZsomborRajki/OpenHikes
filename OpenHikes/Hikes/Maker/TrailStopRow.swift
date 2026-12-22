@@ -54,7 +54,7 @@
 //  it asks only the rows on screen.
 //
 //  Names are the third thing read that way, and the most frequent: a stop named
-//  by ``TrailStopNamer`` lands seconds after a tap, one point at a time.
+//  by ``TrailStopNamer`` lands seconds later, one point at a time.
 //
 
 import Algorithms

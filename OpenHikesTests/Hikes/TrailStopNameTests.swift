@@ -79,7 +79,7 @@ struct TrailStopNameTests {
 
     // MARK: - What is at a spot
 
-    /// The half a search result cannot answer: a tap in the middle of a field.
+    /// The half a search result cannot answer: a pin in the middle of a field.
     /// An address is what "here" means, which is the same answer Apple Maps
     /// gives a dropped pin.
     @available(iOS 26.0, *)

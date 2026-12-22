@@ -2,12 +2,11 @@
 //  TrailStopEarlierNameTests.swift
 //  OpenHikesTests
 //
-//  What a tapped stop is called below iOS 26, where Core Location answers
-//  instead of MapKit's own geocoder. The answers are Core Location's, field
-//  for field, as they came back on 2026-10-25 for the pins
-//  `TrailStopNameTests` records MapKit's answers for — and every one stood
-//  exactly at its pin, which is why the rule reads what an answer is rather
-//  than how far it stands.
+//  What a stop is called below iOS 26, where Core Location answers instead of
+//  MapKit's own geocoder. The answers are Core Location's, field for field, as
+//  they came back on 2026-10-25 for the pins `TrailStopNameTests` records
+//  MapKit's answers for — and every one stood exactly at its pin, which is why
+//  the rule reads what an answer is rather than how far it stands.
 //
 
 import CoreLocation

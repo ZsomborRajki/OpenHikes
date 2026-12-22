@@ -24,9 +24,8 @@
 //  Each leg names a corridor — its two ends plus a point in every region the
 //  straight line between them runs through, from ``TrailGraphCorridor`` — and
 //  asks the provider for the graph covering it. A hiker putting down twenty
-//  points therefore asks nineteen questions rather than one per tap of the
-//  map, and most of them are answered from the tile the previous leg already
-//  downloaded.
+//  points therefore asks nineteen questions, and most of them are answered from
+//  the tile the previous leg already downloaded.
 //
 //  The legs are routed **sequentially** by ``TrailDraftController`` rather
 //  than concurrently, and that is a manners decision about a volunteer-run
@@ -118,7 +117,7 @@ nonisolated protocol TrailLegRouting: Sendable {
 actor OverpassTrailLegRouter: TrailLegRouting {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
-    /// How far from a mapped path a tapped point may be and still be taken to
+    /// How far from a mapped path a point may be and still be taken to
     /// mean that path, in metres.
     ///
     /// The number that decides *does this snap at all*, so it is the number
@@ -150,15 +149,14 @@ actor OverpassTrailLegRouter: TrailLegRouting {
 
     /// The longest leg this will ask about, in metres.
     ///
-    /// A leg is the stretch between two points a hiker tapped, and twenty
-    /// kilometres of it is already a day's walk in one tap. Past that the
-    /// corridor spans enough z12 tiles that one leg would spend several
-    /// Overpass requests to route a line the hiker has given no shape to, and
-    /// the honest answer is that they should put a point in the middle. Said
-    /// out loud in the list rather than silently left straight — see
-    /// ``TrailLegGap/tooFarApart``. Near a pole, where a region narrows, a
-    /// shorter leg is told the same once its line runs through more regions
-    /// than one route fetches — see ``corridorFitsOneFetch(_:)``.
+    /// A leg is the stretch between two points, and twenty kilometres of it is
+    /// already a day's walk. Past that the corridor spans enough z12 tiles that
+    /// one leg would spend several Overpass requests to route a line the hiker
+    /// has given no shape to, and the honest answer is that they should put a
+    /// point in the middle. Said out loud in the list rather than silently left
+    /// straight — see ``TrailLegGap/tooFarApart``. Near a pole, where a region
+    /// narrows, a shorter leg is told the same once its line runs through more
+    /// regions than one route fetches — see ``corridorFitsOneFetch(_:)``.
     static let maximumLegMeters = 20_000.0
 
     /// How many other ways a leg offers beside the one it draws — Apple Maps
@@ -499,12 +497,11 @@ nonisolated private extension OverpassTrailLegRouter {
     /// edge both ends snapped onto when there is no path.
     ///
     /// **It starts and ends at the waypoints, not at their projections.** A
-    /// tapped point stays where it was tapped: moving it onto the path would
-    /// be the app putting down a point the hiker did not, and turning
-    /// snapping off again could not put it back. What that costs is a short
-    /// connector at either end — at most ``snapRadiusMeters`` of it, and
-    /// nothing at all when the tap landed on the line, which is the usual
-    /// case.
+    /// point stays where it was put: moving it onto the path would be the app
+    /// putting down a point the hiker did not, and turning snapping off again
+    /// could not put it back. What that costs is a short connector at either
+    /// end — at most ``snapRadiusMeters`` of it, and nothing at all when the
+    /// point is on the line, which is the usual case.
     static func shape(
         through path: TrailMatcherGraphIndex.NodePath?,
         from start: SnapPoint,

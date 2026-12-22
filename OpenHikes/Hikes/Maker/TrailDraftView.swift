@@ -45,10 +45,8 @@
 //  No `@Environment(\.dismiss)` here, and none in the toolbar either. The
 //  native back button changes the sheet's navigation path directly; the
 //  explicit close and save actions are callbacks the sheet supplies because
-//  they also change state beside that path. This is the same arrangement
-//  ``RecordingView`` takes for `onSaved` and `onDiscarded`. See
-//  ``DismissButton`` for what declaring the environment value here would
-//  have cost.
+//  they also change state beside that path. See ``DismissButton`` for what
+//  declaring the environment value here would have cost.
 //
 
 import Foundation
@@ -288,7 +286,6 @@ struct TrailDraftView: View {
             // a name landing or a stop being dragged rewrites them — which is
             // why the only thing read here is ``TrailDraft/slots``, which
             // changes when a row comes or goes and at no other time.
-            //
             //
             // One `ForEach` for every row, open fields included, and nothing
             // beside it but the rows after: a second `ForEach` in the same
@@ -575,7 +572,7 @@ struct TrailDraftView: View {
         switch outcome {
         case .saved(let hike):
             // The one tier of ``HapticMoment`` this screen did not already
-            // speak. A tap on the map, a point picked up and a row dropped are
+            // speak. A pin dropped, a point picked up and a row dropped are
             // all *texture* and all already here; this is the outcome the
             // hiker asked for, waited on, and is about to be shown — the same
             // moment a published hike and an imported one each play.

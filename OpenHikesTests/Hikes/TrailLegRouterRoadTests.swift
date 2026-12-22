@@ -131,7 +131,7 @@ struct TrailLegRouterRoadTests {
 
     /// A straight residential street against a path about 30% longer round
     /// the side: residential costs half as much again as a path, so the
-    /// path wins. The spurs keep either tap well clear of the road, so the
+    /// path wins. The spurs keep either end well clear of the road, so the
     /// choice is Dijkstra's and not the snap's.
     @Test("a path a little longer than the road is still preferred")
     func prefersPathOverRoad() async throws {

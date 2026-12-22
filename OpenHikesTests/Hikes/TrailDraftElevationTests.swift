@@ -11,10 +11,10 @@
 //  The second is **how often anything is asked at all**. A question reads the
 //  squares the line crosses, from the tile server where the device holds none
 //  yet, and a change that asks one takes the climb off the screen until it is
-//  answered. And the drawing changes under the question: a tap adds a point,
+//  answered. And the drawing changes under the question: a point goes down,
 //  a leg that snaps reshapes the line without the hiker touching anything,
 //  and marking a spring changes no geometry whatsoever. So a run of changes
-//  has to ask once, not once a tap, and an edit that moves no line has to ask
+//  has to ask once, not once each, and an edit that moves no line has to ask
 //  nothing rather than take a figure that is still right off the screen.
 //
 //  The quiet period is measured on a clock the suite holds, handed in through
@@ -237,7 +237,7 @@ struct TrailDraftElevationTests {
         let elevation = elevationHolder(of: draft, source: source)
 
         // Four changes with no turn of the main actor between them, which is
-        // what a hiker tapping faster than the settle looks like.
+        // what a hiker drawing faster than the settle looks like.
         for _ in 0..<Line.all.count { elevation.drawingDidChange() }
         await measured(elevation, by: source)
 

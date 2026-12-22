@@ -13,7 +13,7 @@
 //  - **One question per leg, once.** A hiker putting down ten points must not
 //    re-ask about the nine legs already answered, and must not ask twice
 //    about the one that is in flight.
-//  - **A refusal waits for *Retry*.** Otherwise every subsequent tap spends a
+//  - **A refusal waits for *Retry*.** Otherwise every later edit spends a
 //    request against the server that has just said it is busy.
 //  - **The toggle re-resolves rather than discards**, and turning it back on
 //    costs nothing on the wire because the router remembers.
@@ -125,7 +125,7 @@ struct TrailDraftRoutingTests {
     }
 
     /// Ten points is nine questions, not forty-five. The leg already answered
-    /// is not asked about again by the tap that adds the next one.
+    /// is not asked about again as the next one goes down.
     @Test("each leg is asked about once, however many points follow it")
     func eachLegIsAskedOnce() async {
         let router = StubTrailLegRouter(answering: .snapped)
@@ -140,7 +140,7 @@ struct TrailDraftRoutingTests {
         #expect(await router.askedCount() == 2)
     }
 
-    /// A tap arriving while the first leg is still out must not start a
+    /// A point added while the first leg is still out must not start a
     /// second question about it.
     @Test("a leg already in flight is not asked about twice")
     func inFlightLegsAreNotReasked() async {
@@ -177,7 +177,7 @@ struct TrailDraftRoutingTests {
     }
 
     /// Putting down more points does not quietly re-ask about the refused
-    /// leg, which is one request per tap aimed at a server that is already
+    /// leg, which is one request each aimed at a server that is already
     /// refusing.
     @Test("a refused leg is not asked about again by the next tap")
     func refusalsAreNotReaskedByTaps() async {
@@ -300,8 +300,7 @@ struct TrailDraftRoutingTests {
 
     // MARK: Opening and closing
 
-    /// A tap that arrives as the screen leaves adds nothing, and neither does
-    /// it ask anything.
+    /// A point put down while it is closed adds nothing and asks nothing.
     @Test("nothing is asked while the maker is closed")
     func closedMakersAskNothing() async {
         let router = StubTrailLegRouter(answering: .snapped)

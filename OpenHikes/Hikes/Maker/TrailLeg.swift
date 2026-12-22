@@ -333,13 +333,6 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
     }
 }
 
-/// A resolved leg: what the router came back with.
-///
-/// Its own type rather than a ``TrailLeg``, because the router knows nothing
-/// about which waypoint a leg arrives at or where it sits in a list — it is
-/// asked a question about two places and answers it. That is also what lets
-/// an answer be applied to whichever leg still has those two ends when it
-/// lands, rather than to the index it was asked about.
 nonisolated extension TrailLeg {
     /// The leg a way the hiker chose or drew is: along it, in `snap`, or
     /// settled as the way itself says where none is given. Arriving at no
@@ -356,6 +349,13 @@ nonisolated extension TrailLeg {
     }
 }
 
+/// A resolved leg: what the router came back with.
+///
+/// Its own type rather than a ``TrailLeg``, because the router knows nothing
+/// about which waypoint a leg arrives at or where it sits in a list — it is
+/// asked a question about two places and answers it. That is also what lets
+/// an answer be applied to whichever leg still has those two ends when it
+/// lands, rather than to the index it was asked about.
 nonisolated struct TrailLegRoute: Equatable, Sendable {
     var coordinates: [RouteCoordinate]
     var distanceMeters: Double

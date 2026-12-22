@@ -30,8 +30,8 @@ import Testing
 
 @Suite("Trail leg router's graph index")
 struct TrailLegRouterIndexTests {
-    /// Two paths running due north in the western region, about 750 m apart:
-    /// far enough that a tap on one never snaps to the other.
+    /// Two paths running due north in the western region, about 750 m apart,
+    /// so a point on one never snaps to the other.
     private enum Paths {
         static let firstLongitude = 12.70
         static let secondLongitude = 12.71

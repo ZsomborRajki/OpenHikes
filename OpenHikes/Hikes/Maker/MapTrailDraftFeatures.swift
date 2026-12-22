@@ -16,8 +16,8 @@
 //
 //  Not a selection. The feature is deselected at once and the maker's own
 //  dropped pin goes down on it instead, carrying the feature's name — so the
-//  place sheet, its *Add Stop* and everything that does are the ones a tap on
-//  open map already has, and a stop put down from it arrives named.
+//  place sheet, its *Add Stop* and everything that does are the ones every
+//  dropped pin has, and a stop put down from it arrives named.
 //  ``TrailStopNamer`` never asks about a point that has a name, so it costs no
 //  lookup either. The name is the feature's own `title`: it is what the label
 //  on screen said, it is there synchronously, and `MKMapItemRequest` would

@@ -27,7 +27,7 @@ struct TrailStopSlotTests {
         static let south: Double = 37.3300
         static let middle: Double = 37.3320
         static let north: Double = 37.3340
-        /// Beside the line rather than on it, where a tap on the map lands.
+        /// Beside the line rather than on it.
         static let aside: Double = -122.0295
     }
 

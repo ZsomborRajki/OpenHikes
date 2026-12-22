@@ -185,7 +185,7 @@ extension MapView.Coordinator {
     }
 
     /// The alternative under a tap, unless the drawn route is at least as
-    /// close — a tap on the line itself drops a pin on it.
+    /// close.
     func trailDraftAlternative(at point: CGPoint, in mapView: MKMapView) -> TrailDraftRouteChoice? {
         let lines = trailDraftRouteChoices.lines
         guard !lines.isEmpty else { return nil }

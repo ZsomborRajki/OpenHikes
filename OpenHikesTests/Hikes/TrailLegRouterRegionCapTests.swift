@@ -37,7 +37,7 @@ struct TrailLegRouterRegionCapTests {
     /// way from the start to a bend just inside the end's region, which every
     /// region it crosses answers with, and a second from the bend to the end,
     /// which only the end's region holds. The end is further from the first
-    /// way than a tap may snap.
+    /// way than a leg may snap.
     private struct Leg {
         let ends: TrailLegEnds
         let lastColumn: Int

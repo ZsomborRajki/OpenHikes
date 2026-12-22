@@ -16,15 +16,15 @@
 //  ## When, because a drawn line is not a route that was opened once
 //
 //  A curated hike is asked about once, on open, and never again. A drawing
-//  changes under the question: every tap adds a point, every leg that snaps
-//  reshapes the line without the hiker touching anything, and each of those is
-//  a different trail with a different climb. Asking per change would read the
-//  squares again per tap, and draw a figure that is gone before it is read.
+//  changes under the question: every edit moves the line, every leg that snaps
+//  reshapes it without the hiker touching anything, and each of those is a
+//  different trail with a different climb. Asking per change would read the
+//  squares again, and draw a figure that is gone before it is read.
 //
 //  So the question waits for the drawing to settle — ``quietPeriod`` of
 //  nothing happening — and every change before that cancels the one before it.
 //  A hiker putting five points down in a row asks one question, not five, and
-//  a leg landing two seconds after the last tap is folded into the same one.
+//  a leg landing two seconds after the last edit is folded into the same one.
 //  That is a debounce rather than a barrier, which is the distinction the
 //  repository instructions draw: what is being waited on here *is* a duration,
 //  because "the hiker has stopped drawing" has no other observable form.
@@ -35,7 +35,7 @@
 //  newest, and one task reads that stream through Swift Async Algorithms'
 //  `debounce`, on the clock it was handed — the shape ``HikeDetailView``
 //  gives its storage refreshes. Not a task per change that sleeps until the
-//  next change cancels it: a run of taps and landing legs would start and
+//  next change cancels it: a run of edits and landing legs would start and
 //  throw away a timer apiece, where the debounce keeps one wait and moves its
 //  deadline.
 //
@@ -108,7 +108,7 @@ final class TrailDraftElevation {
     ///
     /// Two seconds, and it is a bargain between requests and a figure. A
     /// hiker putting points down does it about once a second, so anything
-    /// shorter asks a question per tap; anything much longer and the figure
+    /// shorter asks once per point; anything much longer and the figure
     /// arrives after they have stopped looking for it. Picked by argument —
     /// the thing that would settle it is a hiker with a phone, not a
     /// paragraph.
@@ -193,7 +193,7 @@ final class TrailDraftElevation {
     /// - Parameters:
     ///   - draft: read when the drawing settles rather than handed in per
     ///     change, because the flattened line is thousands of coordinates once
-    ///     the legs have snapped and building it per tap to hand to a question
+    ///     the legs have snapped and building it to hand to a question
     ///     that is about to be cancelled is the cost this type exists to
     ///     avoid.
     ///   - source: `nil` for a launch that must not ask — see ``isAvailable``.

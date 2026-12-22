@@ -176,9 +176,9 @@ struct TrailDraftPlaceTests {
 
     // MARK: Which leg a stop lands in
 
-    /// What *Add Stop* asks when the tap that dropped the pin did not land on
-    /// a leg. Measured on the ground, so the answer does not depend on how
-    /// the camera happened to be turned.
+    /// What *Add Stop* asks when the pin did not land on a leg. Measured on the
+    /// ground, so the answer does not depend on how the camera happened to be
+    /// turned.
     @Test("a stop lands in the leg that runs nearest to it")
     func stopsLandInTheNearestLeg() {
         let draft = TrailDraft()
