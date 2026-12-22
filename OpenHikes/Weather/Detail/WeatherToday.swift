@@ -5,11 +5,11 @@
 //  The day the weather sheet calls today, and whether the reading it opens
 //  on was taken during it.
 //
-//  Three parts of the sheet speak of today: the head gives the day's high and
+//  Four parts of the sheet speak of today: the head gives the day's high and
 //  low under the temperature, *Next days* names a row *Today* and marks the
-//  temperature on its bar, and *Daylight* gives its sunrise, sunset and dusk
-//  and the light left before it. All three read this, so they cannot
-//  disagree.
+//  temperature on its bar, *Daylight* gives its sunrise, sunset and dusk and
+//  the light left before it, and the sky behind them is lit by whether its
+//  sun is up (``WeatherSky``). All four read this, so they cannot disagree.
 //
 //  Today is the forecast day the sheet is drawn in, not the one the reading
 //  was taken in. Nothing in ``WeatherManager`` expires, so a reading taken
@@ -35,8 +35,9 @@ nonisolated struct WeatherToday: Equatable, Sendable {
     /// temperature belongs on the day's bar.
     let holdsReading: Bool
 
-    /// The light the *Daylight* card draws: ``day``'s, whichever day the
-    /// reading was taken on — see this file's header.
+    /// The light the *Daylight* card and the sky are drawn by:
+    /// ``day``'s, whichever day the reading was taken on — see this file's
+    /// header.
     var daylight: WeatherDaylight {
         day.daylight
     }

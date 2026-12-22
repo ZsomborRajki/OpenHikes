@@ -84,7 +84,7 @@ struct WeatherSkyTests {
     }
 
     /// WeatherKit names the sun or the moon wherever either can be seen, and
-    /// the reading's own daylight can be a day old by the time it is drawn.
+    /// that word is about the sky the reading was taken under.
     @Test("the sun or the moon in a symbol outranks the clock")
     func symbolDecidesDayOrNight() {
         let midnight = Self.noon.addingTimeInterval(12 * 3600)
@@ -129,7 +129,7 @@ struct WeatherSkyTests {
             conditions: .preview
         )
 
-        #expect(WeatherSky(reading, asOf: Self.noon) == WeatherSky(cover: .partlyCloudy, isDaylight: false))
+        #expect(WeatherSky(reading, today: nil, asOf: Self.noon) == WeatherSky(cover: .partlyCloudy, isDaylight: false))
     }
 
     // MARK: - Its colors
