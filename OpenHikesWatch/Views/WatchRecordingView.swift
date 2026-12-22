@@ -225,16 +225,12 @@ struct WatchRecordingView: View {
 /// Retry rather than OK: this is the only copy of the walk, and an OK that
 /// cleared it — which is what this screen used to offer — threw it away on a
 /// tap that read as an acknowledgement. Discarding is offered too, because a
-/// watch that stays full has to be able to record again, but behind a
-/// confirmation of its own.
+/// watch that stays full has to be able to record again, but only once the
+/// hiker has confirmed it — see ``DiscardHikeButton``.
 private struct UnsavedWalkPanel: View {
     let walk: WatchRecordedWalk
 
     @Environment(WatchModel.self) private var model
-    @State private var isConfirmingDiscard = false
-    /// Whether the last Discard left the walk, because its journal would not
-    /// go — see ``InterruptedWalkPanel``'s header.
-    @State private var isDiscardRefused = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -247,17 +243,7 @@ private struct UnsavedWalkPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Try Again") { Task { await model.retrySavingWalk() } }
-            Button("Discard Hike", role: .destructive) { isConfirmingDiscard = true }
-            if isDiscardRefused { DiscardRefusedNote() }
-        }
-        .confirmationDialog(
-            "Discard this hike?",
-            isPresented: $isConfirmingDiscard,
-            titleVisibility: .visible
-        ) {
-            Button("Discard Hike", role: .destructive) { isDiscardRefused = !model.discardUnsavedWalk() }
-        } message: {
-            Text("It hasn’t been saved anywhere, so it can’t be recovered.")
+            DiscardHikeButton { model.discardUnsavedWalk() }
         }
     }
 }

@@ -30,7 +30,6 @@ struct InterruptedWalkPanel: View {
     let continueRefusal: String?
 
     @Environment(WatchModel.self) private var model
-    @State private var isDiscardRefused = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -51,7 +50,6 @@ struct InterruptedWalkPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                isDiscardRefused = false
                 Task { await continueRecording() }
             } label: {
                 Label("Continue", systemImage: "play.fill")
@@ -60,10 +58,7 @@ struct InterruptedWalkPanel: View {
             .tint(.green)
             .disabled(model.isPhoneRecording)
             Button("Save Hike") { Task { await model.saveInterruptedRecording() } }
-            Button("Discard", role: .destructive) {
-                isDiscardRefused = !model.discardInterruptedRecording()
-            }
-            if isDiscardRefused { DiscardRefusedNote() }
+            DiscardHikeButton(hidesRefusal: continueRefusal != nil) { model.discardInterruptedRecording() }
         }
     }
 
@@ -83,7 +78,6 @@ struct InterruptedWalkPanel: View {
 /// is the way out for a journal that never reads, as it is for one that does.
 struct UnreadableJournalPanel: View {
     @Environment(WatchModel.self) private var model
-    @State private var isDiscardRefused = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -94,21 +88,43 @@ struct UnreadableJournalPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Try Again") { model.checkInterruptedRecordingAgain() }
-            Button("Discard", role: .destructive) {
-                isDiscardRefused = !model.discardInterruptedRecording()
-            }
-            if isDiscardRefused { DiscardRefusedNote() }
+            DiscardHikeButton { model.discardInterruptedRecording() }
         }
     }
 }
 
-/// Said under a Discard the disk refused: the walk is still here, and so is
-/// the choice.
-struct DiscardRefusedNote: View {
+/// Throws away a walk that may be nowhere else, once the hiker has said so,
+/// and says so when the disk would not let it go: the walk is still here, and
+/// so is the choice.
+///
+/// Two views in the panel's own stack, so the panel spaces them. The dialog
+/// is on the button, the one of the two that is always there.
+struct DiscardHikeButton: View {
+    /// Whether another button's refusal is the panel's news now, so that only
+    /// the last press is answered.
+    var hidesRefusal = false
+    /// Throws the walk away, and answers whether it went.
+    let discard: () -> Bool
+
+    @State private var isConfirming = false
+    @State private var isRefused = false
+
     var body: some View {
-        Text("This watch couldn’t discard the hike. Try again later.")
-            .font(.caption2)
-            .foregroundStyle(.orange)
-            .multilineTextAlignment(.center)
+        Button("Discard Hike", role: .destructive) { isConfirming = true }
+            .confirmationDialog(
+                "Discard this hike?",
+                isPresented: $isConfirming,
+                titleVisibility: .visible
+            ) {
+                Button("Discard Hike", role: .destructive) { isRefused = !discard() }
+            } message: {
+                Text("It hasn’t been saved anywhere, so it can’t be recovered.")
+            }
+        if isRefused, !hidesRefusal {
+            Text("This watch couldn’t discard the hike. Try again later.")
+                .font(.caption2)
+                .foregroundStyle(.orange)
+                .multilineTextAlignment(.center)
+        }
     }
 }
