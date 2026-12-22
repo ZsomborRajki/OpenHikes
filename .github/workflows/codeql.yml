@@ -117,7 +117,7 @@ jobs:
       # and yields the same alerts. `ONLY_ACTIVE_ARCH=NO` is stated rather than
       # left implied, so the pair reads the same way it would on a named
       # destination. The x86_64 simulator slice is not lost coverage: the
-      # `builds` matrix in `ci.yml` still compiles it, on a job with no
+      # two simulator builds in `ci.yml` still compile it, on jobs with no
       # extractor attached and no history of this failure.
       #
       # It was not enough on its own. Run 35566694058 carried that flag and

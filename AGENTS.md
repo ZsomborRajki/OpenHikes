@@ -110,10 +110,10 @@ script tests.
 
 `.github/workflows/ci.yml` has seven jobs that can fail a run: `Lint and
 shared package` (with the script tests, and both packages in Debug and
-Release), `App and widget tests` (with strict suite
-preconditions, the string-catalog check and the coverage floor), `iOS Debug
-build`, `iOS Release build`, `Unsigned iOS archive`, `Thread sanitizer` and
-`Accessibility UI tests`.
+Release), `iOS Debug build` (with the string-catalog check), `App and widget
+tests` (with strict suite preconditions and the coverage floor),
+`Accessibility UI tests`, `iOS Release build`, `Unsigned iOS archive` and
+`Thread sanitizer`.
 
 - **None of them is a required check.** `main`'s branch protection has no
   `required_status_checks`, so a red run reports a problem but blocks nothing.
@@ -121,10 +121,25 @@ build`, `iOS Release build`, `Unsigned iOS archive`, `Thread sanitizer` and
   (`cancel-superseded-runs.yml`, `Scripts/cancel-branch-runs.sh`), except a
   dispatched run's. The script refuses the default branch: a queued run there
   is the only thing that will ever say whether that commit compiles.
-- **Documentation-only pull requests skip the jobs.** The `changes` job runs
-  everything unless every changed path is `*.md`, `LICENSE` or under `docs/`. It
-  is a job-level `if:` rather than `paths-ignore:`, because a skipped job
-  reports success and so would not block a check made required later.
+- **A run on `main` finishes.** A merge never cancels the run in progress
+  there, only one still waiting behind it. A push to a pull request cancels
+  that pull request's.
+- **A pull request starts only the jobs it can affect**
+  (`Scripts/ci-changed-code.sh`, read by the `changes` job), and `main` and a
+  dispatched run start them all. The script argues each path it spares a job
+  for, and a path it does not name starts everything. So spare a job only after
+  checking what it reads: hosted tests read files of the checkout, under
+  `Scripts/lib` too. It is a job-level `if:` rather than `paths-ignore:`,
+  because a skipped job reports success and so would not block a check made
+  required later.
+- **The app is built in Debug once.** `iOS Debug build` builds for testing and
+  uploads the products, and the unit tests and the accessibility tests download
+  them and only test. A setting their tests need goes on that build.
+- **`Thread sanitizer` compiles only the suites it runs**
+  (`Scripts/sanitized-sources.sh`), from the one list, `SANITIZED_SUITES` in
+  `ci.yml`, through a scheme of its own, `OpenHikesSanitized`. A helper written
+  in the file of a suite off that list is missing from its build, and a suite
+  on the list that uses it fails to compile: give the helper its own file.
 - **The toolchain is pinned.** CI uses the `xcode-27` image with Xcode 27.2
   pinned by `DEVELOPER_DIR` at the top of `ci.yml`, and its Swift is 6.4. A
   local Xcode 27.x matches only while `xcrun swift --version` says 6.4 too.
@@ -155,9 +170,9 @@ build`, `iOS Release build`, `Unsigned iOS archive`, `Thread sanitizer` and
   entirely SwiftUI body code that only UI suites evaluate. Put a new screen on
   that list in the same change; anything containing logic stays off it. A
   stale path in the list fails the gate.
-- **Every `xcodebuild` in `ci.yml` passes `-skipPackagePluginValidation`.** Add
-  it to any new call too: SwiftLint plugin trust is stored per user, and a
-  fresh runner has none.
+- **Every `xcodebuild` in `ci.yml` that reads the project passes
+  `-skipPackagePluginValidation`.** Add it to any new call too: SwiftLint
+  plugin trust is stored per user, and a fresh runner has none.
 - **A program inside YAML is a program nothing checks.** Logic beyond a shell
   conditional goes in a script under `Scripts/`, where
   `Scripts/run-script-tests.sh` exercises it. The thresholds it enforces stay

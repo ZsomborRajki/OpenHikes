@@ -9,7 +9,11 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request's newest push is the one worth testing. `main` goes on with
+  # the run it has: a merge that cancelled it would leave no commit there ever
+  # tested while merges keep coming. GitHub holds one more run waiting behind
+  # it, always the newest.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -42,8 +46,8 @@ env:
   IOS_SIMULATOR: iPhone 18 Pro
 
 jobs:
-  # Seven jobs below can fail this workflow — `quality`, `unit-tests`, the
-  # two `builds` matrix entries, `archive`, `thread-sanitizer` and
+  # Seven jobs below can fail this workflow — `quality`, `debug-build`,
+  # `unit-tests`, `release-build`, `archive`, `thread-sanitizer` and
   # `accessibility-ui-tests`. None of them is a
   # *required* check: `main`'s branch protection carries
   # `required_pull_request_reviews`, `enforce_admins` and
@@ -61,14 +65,13 @@ jobs:
   # anybody ticked those seven boxes. A *job* skipped by an `if:` reports
   # success instead, which is correct whether or not it is required.
   #
-  # The list is an allow-list, so it fails towards running CI: a path nobody
-  # thought about is code until someone says otherwise, and one code file
-  # among a hundred prose ones puts the whole run back. `docs/` is the pages
-  # that forward the old GitHub Pages site's addresses, which no target
-  # compiles.
+  # Each job has an answer of its own, named by its id. Which paths spare which
+  # job, and why, is in Scripts/ci-changed-code.sh, and it fails towards
+  # running CI: a path nobody thought about starts everything, and one such
+  # file among a hundred others does too.
   #
   # Only `pull_request` is filtered. A push to `main` and a manual dispatch
-  # build everything, because the point of this is to spare review of a
+  # run everything, because the point of this is to spare review of a
   # change that cannot break the app, not to leave `main` unverified.
   changes:
     name: Detect what changed
@@ -78,7 +81,13 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      quality: ${{ steps.filter.outputs.quality }}
+      debug-build: ${{ steps.filter.outputs.debug-build }}
+      unit-tests: ${{ steps.filter.outputs.unit-tests }}
+      accessibility-ui-tests: ${{ steps.filter.outputs.accessibility-ui-tests }}
+      release-build: ${{ steps.filter.outputs.release-build }}
+      archive: ${{ steps.filter.outputs.archive }}
+      thread-sanitizer: ${{ steps.filter.outputs.thread-sanitizer }}
     steps:
       # Only the script, not the tree: this job runs before anything is
       # built, on every pull request.
@@ -87,7 +96,7 @@ jobs:
           sparse-checkout: Scripts/ci-changed-code.sh
           sparse-checkout-cone-mode: false
 
-      - name: Decide whether anything but documentation changed
+      - name: Decide which jobs the change needs
         id: filter
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,26 +107,27 @@ jobs:
           set -euo pipefail
 
           if [ "$EVENT_NAME" != "pull_request" ]; then
-            echo "$EVENT_NAME builds everything."
-            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "$EVENT_NAME runs everything."
+            Scripts/ci-changed-code.sh --everything >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           # `--paginate` because the default page is 30 files: a large prose
           # pull request would otherwise look docs-only on the strength of
-          # its first page.
+          # its first page. A renamed file is listed under its old name too,
+          # because the job it left behind is as affected as the one it joined.
           files="$(gh api --paginate \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files" \
-            --jq '.[].filename')"
+            --jq '.[] | .filename, (.previous_filename // empty)')"
 
-          # The allow-list, and what an empty list means, are the script's;
-          # Scripts/run-script-tests.sh holds it to both answers.
+          # Which path starts what, and what an empty list means, are the
+          # script's; Scripts/run-script-tests.sh holds it to its answers.
           printf '%s\n' "$files" | Scripts/ci-changed-code.sh >> "$GITHUB_OUTPUT"
 
   quality:
     name: Lint and shared package
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.quality == 'true'
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
@@ -250,10 +260,92 @@ jobs:
           # lockfiles pin what the app's pins.
           Scripts/check-resolved-pins.sh
 
+  # The Debug app for the simulator, in both of its architectures: what this
+  # proves by itself is that every target compiles and links at `-Onone`. It
+  # also builds the test bundles, and `unit-tests` and `accessibility-ui-tests`
+  # download the products and only test, so the app is compiled in Debug once.
+  # When this fails they are skipped, and this job is the red one.
+  debug-build:
+    name: iOS Debug build
+    needs: changes
+    if: needs.changes.outputs.debug-build == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/verify-xcode
+
+      # Piped through xcbeautify rather than run with -quiet: -quiet hides
+      # compiler warnings outright, while the github-actions renderer turns
+      # each one into an inline annotation on the pull request. xcbeautify
+      # 3.2.1 is preinstalled on this image and is the version Homebrew
+      # installs, so this output matches what Scripts/ produces locally.
+      # `set -o pipefail` is mandatory — Actions runs `bash -e`, which without
+      # it would report the formatter's success instead of xcodebuild's.
+      #
+      # The destination is the generic one, so the app and its extensions are
+      # built for arm64 and x86_64. The test bundles are built for arm64 alone,
+      # which is what the runners' simulators are: EXCLUDED_ARCHS reaches
+      # every target, so each bundle's own value is found through its name.
+      #
+      # Only the tests read REQUIRE_ALL_SUITES, and coverage comes from the
+      # scheme's test plan.
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project OpenHikes.xcodeproj \
+            -scheme OpenHikes \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DerivedData \
+            -skipPackagePluginValidation \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) REQUIRE_ALL_SUITES' \
+            'EXCLUDED_ARCHS=$(inherited) $(TEST_BUNDLE_EXCLUDED_ARCHS_$(TARGET_NAME))' \
+            TEST_BUNDLE_EXCLUDED_ARCHS_OpenHikesTests=x86_64 \
+            TEST_BUNDLE_EXCLUDED_ARCHS_OpenWidgetTests=x86_64 \
+            TEST_BUNDLE_EXCLUDED_ARCHS_OpenHikesUITests=x86_64 \
+            | xcbeautify --renderer github-actions --disable-logging
+
+      # The build just extracted every localizable literal in all four targets,
+      # which is the one thing that can say whether the String Catalogs are
+      # complete: an English key is not compiled into the bundle, so no test
+      # can tell. It syncs copies, changes nothing in the checkout, and exits 2
+      # naming the catalog that is behind the source.
+      - name: Check the string catalogs are current
+        run: Scripts/sync-string-catalogs.sh --check DerivedData
+
+      # A tar, because an artifact keeps neither permissions nor symbolic
+      # links. Only what a test run loads: the app with the two hosted bundles
+      # inside it, the UI tests' runner and the .xctestrun file that names
+      # them. What the build left beside them was for the compiler.
+      - name: Pack the test products
+        run: |
+          cd DerivedData/Build/Products
+          tar -czf "$RUNNER_TEMP/test-products.tar.gz" \
+            ./*.xctestrun \
+            Debug-iphonesimulator/OpenHikes.app \
+            Debug-iphonesimulator/OpenHikesUITests-Runner.app
+          ls -lh "$RUNNER_TEMP/test-products.tar.gz"
+
+      # `overwrite`, so that running this job again replaces what its first
+      # attempt uploaded. One day outlives every job that reads it; a job run
+      # again later than that needs this one run again too.
+      - name: Upload the test products
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-products
+          path: ${{ runner.temp }}/test-products.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
   unit-tests:
     name: App and widget tests
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, debug-build]
+    if: needs.changes.outputs.unit-tests == 'true'
     runs-on: xcode-27
     # 45 rather than 30, on the job's own numbers. Over the 58 green runs from
     # 2026-11-04 to 2026-11-16 it took 23.9 minutes median, 28.2 p90 and 29.5
@@ -262,12 +354,9 @@ jobs:
     # 43818110049), and it was not a finding: every app test had passed, and
     # the limit fell while the widget tests were running.
     #
-    # The time is spread across the steps, and they all slow down together on a
-    # slow machine. Medians over those runs: 9.6 minutes to build, 2.1 to boot,
-    # 2.6 to grant the photo library and 7.8 for the tests. On the run that
-    # timed out, each step was at or past its p90. This is the same drift that
-    # took the thread sanitizer and the accessibility job off 30 minutes, so
-    # the limit is raised on the drift, as theirs were.
+    # That was with a build of the app in it, which `debug-build` now does.
+    # What is left is the boot, the grant and the tests, and they all slow down
+    # together on a slow machine.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -288,32 +377,19 @@ jobs:
           udid="$(sdk_simulator_udid "$IOS_SIMULATOR")"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
-      # Piped through xcbeautify rather than run with -quiet: -quiet hides
-      # compiler warnings outright, while the github-actions renderer turns
-      # each one into an inline annotation on the pull request. xcbeautify
-      # 3.2.1 is preinstalled on this image and is the version Homebrew
-      # installs, so this output matches what Scripts/ produces locally.
-      # `set -o pipefail` is mandatory — Actions runs `bash -e`, which without
-      # it would report the formatter's success instead of xcodebuild's.
-      - name: Build for testing
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing \
-            -project OpenHikes.xcodeproj \
-            -scheme OpenHikes \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath DerivedData \
-            -skipPackagePluginValidation \
-            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) REQUIRE_ALL_SUITES' \
-            | xcbeautify --renderer github-actions --disable-logging
+      # What `debug-build` packed, unpacked where it was built. The
+      # .xctestrun file says what to run and against what, so nothing here
+      # reads the project or resolves a package.
+      - name: Download the test products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-products
+          path: ${{ runner.temp }}
 
-      # The build just extracted every localizable literal in all four targets,
-      # which is the one thing that can say whether the String Catalogs are
-      # complete: an English key is not compiled into the bundle, so no test
-      # can tell. It syncs copies, changes nothing in the checkout, and exits 2
-      # naming the catalog that is behind the source.
-      - name: Check the string catalogs are current
-        run: Scripts/sync-string-catalogs.sh --check DerivedData
+      - name: Unpack the test products
+        run: |
+          mkdir -p DerivedData/Build/Products
+          tar -xzf "$RUNNER_TEMP/test-products.tar.gz" -C DerivedData/Build/Products
 
       # Booted as its own step so the first test launch does not pay for it.
       # A cold simulator is a known source of "Early unexpected exit, operation
@@ -340,15 +416,13 @@ jobs:
           set -o pipefail
           mkdir -p TestResults
           xcodebuild test-without-building \
-            -project OpenHikes.xcodeproj \
-            -scheme OpenHikes \
+            -xctestrun DerivedData/Build/Products/*.xctestrun \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath DerivedData \
             -only-testing:OpenHikesTests \
             -only-testing:OpenWidgetTests \
             -enableCodeCoverage YES \
             -resultBundlePath TestResults/UnitTests.xcresult \
-            -skipPackagePluginValidation \
             | xcbeautify --renderer github-actions --disable-logging
 
       # xcbeautify understands Swift Testing's output, so a failing @Test keeps
@@ -410,31 +484,20 @@ jobs:
             > TestResults/coverage.json
           Scripts/check-coverage-floor.sh TestResults/coverage.json
 
-  # Both entries build for the *simulator*. What that proves is that the code
-  # compiles and links at `-Onone` and at `-O` with whole-module optimisation,
-  # which is where a Release-only compile error or an optimiser-sensitive
-  # `@inlinable` mistake shows up. What it does not prove is behaviour: no test
+  # The *simulator* again, at `-O` with whole-module optimisation, which is
+  # where a Release-only compile error or an optimiser-sensitive `@inlinable`
+  # mistake shows up. What it does not prove is behaviour: no test
   # runs against Release here, `assertOffMainThread`'s one `assert` is compiled
   # out, and `AppLaunchEnvironment.configuration` takes its `#else` branch and
   # becomes `.production`. The `archive` job below covers the device SDK and
   # the packaging path; the `quality` job covers optimised *behaviour*, for the
   # one target that can be tested that way.
-  builds:
-    name: ${{ matrix.name }}
+  release-build:
+    name: iOS Release build
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.release-build == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: iOS Debug build
-            configuration: Debug
-            destination: generic/platform=iOS Simulator
-          - name: iOS Release build
-            configuration: Release
-            destination: generic/platform=iOS Simulator
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -446,8 +509,8 @@ jobs:
           xcodebuild build \
             -project OpenHikes.xcodeproj \
             -scheme OpenHikes \
-            -configuration "${{ matrix.configuration }}" \
-            -destination "${{ matrix.destination }}" \
+            -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
             -skipPackagePluginValidation \
             | xcbeautify --renderer github-actions --disable-logging
 
@@ -485,7 +548,7 @@ jobs:
   archive:
     name: Unsigned iOS archive
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.archive == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
     # The release's Xcode, named here as well as at the top: `testflight.yml`
@@ -537,7 +600,7 @@ jobs:
   thread-sanitizer:
     name: Thread sanitizer
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.thread-sanitizer == 'true'
     runs-on: xcode-27
     # 70 rather than 45, on the job's own numbers. Over the 38 green runs
     # from 2026-11-19 to 2026-11-26 it took 34.6 minutes median, 41.6 p90,
@@ -554,40 +617,17 @@ jobs:
     # 30-minute gate, the last of them `main` at ffd78168 (run 36060337040),
     # whose 709 tests in 65 suites passed two seconds before it fell.
     #
-    # Almost none of it is the tests, which is what to check before blaming a
-    # new suite. The tests are ~30 seconds; the rest is one cold TSan build of
-    # the app, and it is the build that swings with the machine — 11.6 minutes
-    # on the green PR run of that same change, 25.9 on the `main` run that
-    # timed out, on the same runner image. So this number tracks the size of the project and
-    # the load on the runner pool, and it is raised on the drift, not on the
-    # first timeout.
+    # Both were measured with every suite of OpenHikesTests in the build, most
+    # of which is left out now. Almost none of the time is the tests, which is
+    # what to check before blaming a new suite: they are ~30 seconds, and the
+    # rest is one cold TSan build, which swings with the machine. So this
+    # number tracks the size of the project and the load on the runner pool,
+    # and it is raised on the drift, not on the first timeout.
     timeout-minutes: 70
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: ./.github/actions/verify-xcode
-
-      # A private device rather than the image's shared `iPhone 18 Pro`, and
-      # deleted again below. TSan's shadow memory is the heaviest thing this
-      # workflow asks a simulator to hold, and the failure it produces when the
-      # machine cannot hold it is not a test failure — it is the app dying
-      # before a single test runs. Starting from a device with no accumulated
-      # state is the cheapest way to not be that machine.
-      - name: Create a private simulator
-        id: sim
-        run: |
-          set -euo pipefail
-          udid="$(xcrun simctl create "tsan-${GITHUB_RUN_ID}" "$IOS_SIMULATOR")"
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-
-      # The one xcodebuild call in this file that is deliberately not piped
-      # through xcbeautify. A ThreadSanitizer race is reported as a plain
-      # `WARNING: ThreadSanitizer: data race` block, which xcbeautify does not
-      # recognise and therefore drops in full — the report this job exists to
-      # produce would vanish, leaving a red run with no stack and no file. Raw
-      # output is the product here, so it stays raw.
+    env:
+      # The one list of what this job runs: the build leaves the files of every
+      # other suite out by it (Scripts/sanitized-sources.sh), and the test step
+      # selects by it.
       #
       # An allow-list rather than the whole target, and rather than
       # `-skip-testing` on a few exclusions. Two reasons, in order:
@@ -638,9 +678,10 @@ jobs:
       # once while it changes. Measured with both at 90 suites, with no race
       # reported; each renderer raced there before its outline took a lock.
       #
-      # A mistyped identifier here is silently ignored rather than rejected, so
-      # a suite added to this list and never run looks exactly like one that
-      # passes. Nested suites need their enclosing type — hence
+      # `xcodebuild` ignores an identifier it cannot resolve rather than
+      # rejecting it, so a suite added to this list and never run would look
+      # exactly like one that passes. The build refuses a name no file
+      # declares. Nested suites need their enclosing type — hence
       # `WidgetFeedSuites`, which is the enclosing type for the suites that
       # share the App Group file, and which is why 78 entries resolve to 91
       # suites rather than 78.
@@ -651,21 +692,148 @@ jobs:
       # not a guard at all. Deliberately not the *test* count, which rises
       # whenever anyone writes a test — that one is checked as a floor, so a
       # suite quietly vanishing is red while a suite gaining a test is not.
+      SANITIZED_SUITES: >-
+        GPXImportTests
+        GPXImportDateTests
+        AsyncOnceTests
+        SerialAsyncQueueTests
+        TrackJournalTests
+        HikeRecorderTests
+        RecordingPreparationTests
+        RecordingFixPolicyTests
+        RecordingTraceTests
+        RecordingEnergyPolicyTests
+        PowerStateMonitorTests
+        TrailMatcherTests
+        OverpassTrailGraphProviderTests
+        OverpassTrailGraphCancellationTests
+        TileCacheTierTests
+        TileStoreTests
+        TileLoadGateTests
+        TileOverzoomTests
+        TileRetryTests
+        TileTransportTests
+        AutoSaveDrainTests
+        AutoSaveLifecycleTests
+        TileOwnershipTests
+        TileDurableQuotaTests
+        StorageAccountingTests
+        OfflineTileEnumerationTests
+        OfflineDownloadStateTests
+        CloudSyncCoordinatorTests
+        LocationPublishingTests
+        LocationFixStreamTests
+        BackgroundTrackingAuthorizationTests
+        WidgetFeedSuites
+        CommunityBrowserTests
+        CommunityBrowserBlockingTests
+        CommunityBrowserOptInTests
+        CommunityBrowserPhotoPinsTests
+        CommunityBrowserRouteLinesTests
+        CommunityTitleSearchTests
+        CommunityPageBudgetTests
+        CommunityAreaNameTests
+        SeededCommunityTransportTests
+        SeededCommunityReviewingTests
+        CommunityReviewQueueTests
+        CommunityPublisherTests
+        CommunityPublicationCheckTests
+        CommunityPublishingCheckTests
+        CommunityPreviewDownloadTests
+        CommunityPreviewPageTests
+        CommunityStagingTests
+        CommunityImportTests
+        CommunityImportCreditTests
+        CommunityTakeDownTests
+        CommunityShareDisclosureTests
+        CommunitySharePhotoChoiceTests
+        CommunitySharePhotoCountTests
+        CatalogIconsTests
+        VectorTileArchivesTests
+        VectorTileClientKeepingTests
+        VectorTileClientTests
+        VectorTileFallbackTests
+        VectorTileRetirementTests
+        TilePreviewRendererTests
+        HikingRouteSquaresTests
+        HikingRoutesRendererTests
+        BorderedPolylineRendererTests
+        DirectionalPolylineRendererTests
+        OfflineCountriesDetailTests
+        OfflineCountriesDownloadTests
+        OfflineCountriesLaunchTests
+        OfflineCountriesListingTests
+        OfflineCountriesRecoveryTests
+        OfflineCountryArchivesTests
+        OfflineCountryRedrawTests
+        OfflineCountryStoreTests
+        OfflineRouteCoverageTests
+        PMTilesArchiveTests
+        SeededOfflineCountryServerTests
+        SuitePreconditionTests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/verify-xcode
+
+      # A private device rather than the image's shared `iPhone 18 Pro`, and
+      # deleted again below. TSan's shadow memory is the heaviest thing this
+      # workflow asks a simulator to hold, and the failure it produces when the
+      # machine cannot hold it is not a test failure — it is the app dying
+      # before a single test runs. Starting from a device with no accumulated
+      # state is the cheapest way to not be that machine.
+      - name: Create a private simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          udid="$(xcrun simctl create "tsan-${GITHUB_RUN_ID}" "$IOS_SIMULATOR")"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      # The scheme is the app and OpenHikesTests alone, without the UI and
+      # widget bundles this job never runs.
       #
       # `WidgetFeedSuites` is `.enabled(if: SharedStoreProbe.isAvailable)`, so
       # on a runner that cannot reach the App Group container the one suite
       # here that exercises cross-process writes does not run. The count gate
       # below sees the shortfall, but it reads every shortfall as an
       # identifier that stopped resolving — which sends whoever gets the red
-      # build looking for a typo in this list rather than for a dropped
+      # build looking for a typo in the list rather than for a dropped
       # entitlement. `REQUIRE_ALL_SUITES` records the skip as a failure that
       # names the container instead, and `SuitePreconditionTests` is the
       # unconditional suite that reports it; without both, strict mode has
-      # nothing to run. The `unit-tests` job is built the same way, at
-      # `build-for-testing` — this job compiles as it tests, so the setting
-      # goes on the `test` action instead.
+      # nothing to run. `debug-build` builds the unit tests the same way.
+      - name: Build the concurrency suites under TSan
+        run: |
+          set -o pipefail
+          # Word splitting is how a folded list becomes arguments.
+          # shellcheck disable=SC2086
+          Scripts/sanitized-sources.sh --xcconfig DerivedData/sanitized.xcconfig $SANITIZED_SUITES
+          xcodebuild build-for-testing \
+            -project OpenHikes.xcodeproj \
+            -scheme OpenHikesSanitized \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath DerivedData \
+            -xcconfig DerivedData/sanitized.xcconfig \
+            -enableThreadSanitizer YES \
+            -skipPackagePluginValidation \
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) REQUIRE_ALL_SUITES' \
+            | xcbeautify --renderer github-actions --disable-logging
+
+      # Only now: a simulator that has just booted is busy for minutes, and a
+      # build beside it pays for that.
+      - name: Boot the simulator
+        run: |
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}"
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+
+      # The one xcodebuild call in this file that is deliberately not piped
+      # through xcbeautify. A ThreadSanitizer race is reported as a plain
+      # `WARNING: ThreadSanitizer: data race` block, which xcbeautify does not
+      # recognise and therefore drops in full — the report this job exists to
+      # produce would vanish, leaving a red run with no stack and no file. Raw
+      # output is the product here, so it stays raw.
       #
-      # It found no races when it was widened to this list. If a run goes red
+      # It found no races when it was widened to `SANITIZED_SUITES`. If a run goes red
       # with no `data race` block in the log — a host-app SIGKILL landing on a
       # different test each time, or an app that dies before any test starts —
       # read the machine, not the code: that is what TSan's shadow memory looks
@@ -683,99 +851,26 @@ jobs:
       # which is worth less than no job at all.
       - name: Run the concurrency suites under TSan
         run: |
+          selection=()
+          for suite in $SANITIZED_SUITES; do
+            selection+=("-only-testing:OpenHikesTests/$suite")
+          done
           Scripts/run-sanitized-tests.sh \
             --logs TestResults \
             --result-bundle TestResults/ThreadSanitizer.xcresult \
             -- \
-            xcodebuild test \
+            xcodebuild test-without-building \
               -project OpenHikes.xcodeproj \
-              -scheme OpenHikes \
+              -scheme OpenHikesSanitized \
               -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:OpenHikesTests/GPXImportTests \
-              -only-testing:OpenHikesTests/GPXImportDateTests \
-              -only-testing:OpenHikesTests/AsyncOnceTests \
-              -only-testing:OpenHikesTests/SerialAsyncQueueTests \
-              -only-testing:OpenHikesTests/TrackJournalTests \
-              -only-testing:OpenHikesTests/HikeRecorderTests \
-              -only-testing:OpenHikesTests/RecordingPreparationTests \
-              -only-testing:OpenHikesTests/RecordingFixPolicyTests \
-              -only-testing:OpenHikesTests/RecordingTraceTests \
-              -only-testing:OpenHikesTests/RecordingEnergyPolicyTests \
-              -only-testing:OpenHikesTests/PowerStateMonitorTests \
-              -only-testing:OpenHikesTests/TrailMatcherTests \
-              -only-testing:OpenHikesTests/OverpassTrailGraphProviderTests \
-              -only-testing:OpenHikesTests/OverpassTrailGraphCancellationTests \
-              -only-testing:OpenHikesTests/TileCacheTierTests \
-              -only-testing:OpenHikesTests/TileStoreTests \
-              -only-testing:OpenHikesTests/TileLoadGateTests \
-              -only-testing:OpenHikesTests/TileOverzoomTests \
-              -only-testing:OpenHikesTests/TileRetryTests \
-              -only-testing:OpenHikesTests/TileTransportTests \
-              -only-testing:OpenHikesTests/AutoSaveDrainTests \
-              -only-testing:OpenHikesTests/AutoSaveLifecycleTests \
-              -only-testing:OpenHikesTests/TileOwnershipTests \
-              -only-testing:OpenHikesTests/TileDurableQuotaTests \
-              -only-testing:OpenHikesTests/StorageAccountingTests \
-              -only-testing:OpenHikesTests/OfflineTileEnumerationTests \
-              -only-testing:OpenHikesTests/OfflineDownloadStateTests \
-              -only-testing:OpenHikesTests/CloudSyncCoordinatorTests \
-              -only-testing:OpenHikesTests/LocationPublishingTests \
-              -only-testing:OpenHikesTests/LocationFixStreamTests \
-              -only-testing:OpenHikesTests/BackgroundTrackingAuthorizationTests \
-              -only-testing:OpenHikesTests/WidgetFeedSuites \
-              -only-testing:OpenHikesTests/CommunityBrowserTests \
-              -only-testing:OpenHikesTests/CommunityBrowserBlockingTests \
-              -only-testing:OpenHikesTests/CommunityBrowserOptInTests \
-              -only-testing:OpenHikesTests/CommunityBrowserPhotoPinsTests \
-              -only-testing:OpenHikesTests/CommunityBrowserRouteLinesTests \
-              -only-testing:OpenHikesTests/CommunityTitleSearchTests \
-              -only-testing:OpenHikesTests/CommunityPageBudgetTests \
-              -only-testing:OpenHikesTests/CommunityAreaNameTests \
-              -only-testing:OpenHikesTests/SeededCommunityTransportTests \
-              -only-testing:OpenHikesTests/SeededCommunityReviewingTests \
-              -only-testing:OpenHikesTests/CommunityReviewQueueTests \
-              -only-testing:OpenHikesTests/CommunityPublisherTests \
-              -only-testing:OpenHikesTests/CommunityPublicationCheckTests \
-              -only-testing:OpenHikesTests/CommunityPublishingCheckTests \
-              -only-testing:OpenHikesTests/CommunityPreviewDownloadTests \
-              -only-testing:OpenHikesTests/CommunityPreviewPageTests \
-              -only-testing:OpenHikesTests/CommunityStagingTests \
-              -only-testing:OpenHikesTests/CommunityImportTests \
-              -only-testing:OpenHikesTests/CommunityImportCreditTests \
-              -only-testing:OpenHikesTests/CommunityTakeDownTests \
-              -only-testing:OpenHikesTests/CommunityShareDisclosureTests \
-              -only-testing:OpenHikesTests/CommunitySharePhotoChoiceTests \
-              -only-testing:OpenHikesTests/CommunitySharePhotoCountTests \
-              -only-testing:OpenHikesTests/CatalogIconsTests \
-              -only-testing:OpenHikesTests/VectorTileArchivesTests \
-              -only-testing:OpenHikesTests/VectorTileClientKeepingTests \
-              -only-testing:OpenHikesTests/VectorTileClientTests \
-              -only-testing:OpenHikesTests/VectorTileFallbackTests \
-              -only-testing:OpenHikesTests/VectorTileRetirementTests \
-              -only-testing:OpenHikesTests/TilePreviewRendererTests \
-              -only-testing:OpenHikesTests/HikingRouteSquaresTests \
-              -only-testing:OpenHikesTests/HikingRoutesRendererTests \
-              -only-testing:OpenHikesTests/BorderedPolylineRendererTests \
-              -only-testing:OpenHikesTests/DirectionalPolylineRendererTests \
-              -only-testing:OpenHikesTests/OfflineCountriesDetailTests \
-              -only-testing:OpenHikesTests/OfflineCountriesDownloadTests \
-              -only-testing:OpenHikesTests/OfflineCountriesLaunchTests \
-              -only-testing:OpenHikesTests/OfflineCountriesListingTests \
-              -only-testing:OpenHikesTests/OfflineCountriesRecoveryTests \
-              -only-testing:OpenHikesTests/OfflineCountryArchivesTests \
-              -only-testing:OpenHikesTests/OfflineCountryRedrawTests \
-              -only-testing:OpenHikesTests/OfflineCountryStoreTests \
-              -only-testing:OpenHikesTests/OfflineRouteCoverageTests \
-              -only-testing:OpenHikesTests/PMTilesArchiveTests \
-              -only-testing:OpenHikesTests/SeededOfflineCountryServerTests \
-              -only-testing:OpenHikesTests/SuitePreconditionTests \
+              -derivedDataPath DerivedData \
+              "${selection[@]}" \
               -enableThreadSanitizer YES \
               -parallel-testing-enabled NO \
               -resultBundlePath TestResults/ThreadSanitizer.xcresult \
-              -skipPackagePluginValidation \
-              'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) REQUIRE_ALL_SUITES'
+              -skipPackagePluginValidation
 
-      # The list above is an allow-list of identifiers `xcodebuild` never
+      # `SANITIZED_SUITES` is an allow-list of identifiers `xcodebuild` never
       # validates: one that resolves to nothing is dropped without a warning
       # and the run still exits 0, which is a green job with less sanitizer
       # coverage than it claims. The exit status cannot see that; the result
@@ -787,7 +882,7 @@ jobs:
       # next fall would then be measured against a stale pin.
       #
       # The rise this number has to be raised for is usually not a new line
-      # in the list above. `WidgetFeedSuites` is an enclosing type, and a
+      # in the list. `WidgetFeedSuites` is an enclosing type, and a
       # suite written into an `extension WidgetFeedSuites` — as the nested
       # Trail walk end boundary, background delivery, background tracking
       # selection, proximity, region gate, foreground off-trail feed, walk
@@ -825,8 +920,8 @@ jobs:
 
   accessibility-ui-tests:
     name: Accessibility UI tests
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
+    needs: [changes, debug-build]
+    if: needs.changes.outputs.accessibility-ui-tests == 'true'
     runs-on: xcode-27
     timeout-minutes: 90
     # Gating. The trial this job was admitted on ran from 2026-08-15 to
@@ -874,14 +969,9 @@ jobs:
     # countries, so 90: half an hour clear of the longest green run, where 60
     # left the September one sixteen minutes.
     #
-    # **Almost none of it is the tests.** Measured on the longest run: booting
-    # the simulator 157s, granting location 222s, the audits 2031s of which 675
-    # is the twenty tests, and the label assertions 204s of which 174 is the
-    # ten. The other ~22 minutes is one cold build of the app, the widget, the
-    # watch app and the UI bundle inside the first `run-ui-tests.sh` — so the
-    # thing that moves this number is the size of the project, and adding a
-    # test to it costs about thirty seconds. Re-measure before trusting any of
-    # this; it is a reading of five days, not a property of the job.
+    # All of that was with a cold build of the app, the widget, the watch app
+    # and the UI bundle in it, some twenty minutes, which `debug-build` now
+    # does. What is left is booting the simulator, the grant and the tests.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -896,6 +986,17 @@ jobs:
           source Scripts/lib/simulator.sh
           udid="$(sdk_simulator_udid "$IOS_SIMULATOR")"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Download the test products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-products
+          path: ${{ runner.temp }}
+
+      - name: Unpack the test products
+        run: |
+          mkdir -p DerivedData/Build/Products
+          tar -xzf "$RUNNER_TEMP/test-products.tar.gz" -C DerivedData/Build/Products
 
       # Same reason as the unit-test job: a cold simulator is what turns the
       # first launch into "never finished bootstrapping".
@@ -924,6 +1025,7 @@ jobs:
             --suite AccessibilityUITests \
             --all \
             --retry \
+            --xctestrun DerivedData/Build/Products/*.xctestrun \
             --result-bundle TestResults/AccessibilityUITests.xcresult
 
       - name: Run the accessibility label assertions
@@ -933,6 +1035,7 @@ jobs:
             --suite AccessibilityLabelUITests \
             --all \
             --retry \
+            --xctestrun DerivedData/Build/Products/*.xctestrun \
             --result-bundle TestResults/AccessibilityLabelUITests.xcresult
 
       - name: Upload result bundle
