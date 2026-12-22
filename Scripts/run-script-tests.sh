@@ -314,9 +314,13 @@ STUB
 # STUB_XCODEBUILD_OUTPUT stands in for a run's own console output, which is what
 # run-ui-tests.sh reads its failed-test summary back out of; unset, it is the
 # one line every case written before that existed was written against.
+# STUB_XCODEBUILD_SERIAL_OUTPUT takes its place for a pass told not to fan out.
 cat > "$stub_bin/xcodebuild" <<'STUB'
 #!/usr/bin/env bash
 printf 'xcodebuild %s\n' "$*" >> "$STUB_CALL_LOG"
+if [[ -n "${STUB_XCODEBUILD_SERIAL_OUTPUT:-}" && "$*" == *"-parallel-testing-enabled NO"* ]]; then
+    STUB_XCODEBUILD_OUTPUT="$STUB_XCODEBUILD_SERIAL_OUTPUT"
+fi
 printf '%s\n' "${STUB_XCODEBUILD_OUTPUT:-Test Suite 'All tests' passed at 2026-08-30 12:00:00.000.}"
 if [[ "${1:-}" == test-without-building ]]; then
     if [[ -n "${STUB_SCREENSHOT_RESULTS:-}" ]]; then
@@ -944,6 +948,7 @@ echo "Products already built"
 built_products="$work/Products/OpenHikes.xctestrun"
 mkdir -p "$work/Products"
 : > "$built_products"
+export STUB_XCODEBUILD_OUTPUT="Test Case '-[OpenHikesUITests.AccessibilityUITests testMap]' passed (12.0 seconds)."
 run_script "run-ui-tests --xctestrun tests the products and builds nothing" \
     "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --retry \
     --xctestrun "$built_products" --result-bundle "$work/built.xcresult"
@@ -971,6 +976,74 @@ if expect_status 0; then
         pass
     fi
 fi
+
+# xcodebuild ignores a name the products lack and passes, so what ran is read
+# from its output.
+for mode in "" --verbose; do
+    export STUB_XCODEBUILD_OUTPUT="Test Suite 'Selected tests' passed at 2026-08-30 12:00:00.000."
+    # shellcheck disable=SC2086
+    run_script "run-ui-tests --xctestrun fails when nothing ran${mode:+, $mode}" \
+        "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --xctestrun "$built_products" $mode
+    if expect_status 1 \
+        && expect_contains "$output" "No test ran for these" "the error" \
+        && expect_contains "$output" "  AccessibilityUITests" "the error" \
+        && expect_absent "$output" "UI tests passed." "the verdict"; then
+        pass
+    fi
+
+    export STUB_XCODEBUILD_OUTPUT="Test Case '-[OpenHikesUITests.AccessibilityUITests testMap]' passed (12.0 seconds)."
+    # shellcheck disable=SC2086
+    run_script "run-ui-tests --xctestrun passes when the class ran${mode:+, $mode}" \
+        "$ui_tests" --device "iPhone 17 Pro" --suite AccessibilityUITests --all --xctestrun "$built_products" $mode
+    if expect_status 0 && expect_contains "$output" "UI tests passed." "the verdict"; then
+        pass
+    fi
+done
+
+export STUB_XCODEBUILD_OUTPUT="Test Case '-[OpenHikesUITests.${pinned_test%%/*} ${pinned_test#*/}]' skipped (0.1 seconds).
+Test Case '-[OpenHikesUITests.${pinned_test%%/*} ${pinned_test#*/}Too]' passed (12.0 seconds)."
+run_script "run-ui-tests --xctestrun takes neither a skipped test nor its neighbour for the one asked for" \
+    "$ui_tests" --device "iPhone 17 Pro" --suite "${pinned_test%%/*}" --test "${pinned_test#*/}" --xctestrun "$built_products"
+if expect_status 1 && expect_contains "$output" "  $pinned_test" "the error"; then
+    pass
+fi
+
+# A parallel pass and the pinned one after it, each with lines of its own.
+fanned_lines=""
+while IFS= read -r name; do
+    fanned_lines+="Test case '$name.testOne()' passed on 'Clone 1 of X' (12.0 seconds)"$'\n'
+done < <("$ui_tests" --list | sed 's|/.*||' | sort -u)
+pinned_lines=""
+while IFS= read -r name; do
+    pinned_lines+="Test Case '-[OpenHikesUITests.${name/\// }]' passed (12.0 seconds)."$'\n'
+done < <("$ui_tests" --help | sed -n 's/^Pinned now: //p' | tr ' ' '\n')
+export STUB_XCODEBUILD_OUTPUT="$fanned_lines" STUB_XCODEBUILD_SERIAL_OUTPUT="$pinned_lines"
+run_script "run-ui-tests --xctestrun passes when every class and pinned test ran" \
+    "$ui_tests" --device "iPhone 17 Pro" --all --xctestrun "$built_products"
+if expect_status 0 && expect_contains "$output" "UI tests passed." "the verdict"; then
+    pass
+fi
+
+STUB_XCODEBUILD_OUTPUT="$(grep -v "'WalkUITests\." <<< "$fanned_lines")"
+run_script "run-ui-tests --xctestrun names the one class that did not run" \
+    "$ui_tests" --device "iPhone 17 Pro" --all --xctestrun "$built_products"
+if expect_status 1 \
+    && expect_contains "$output" "  WalkUITests" "the error" \
+    && expect_absent "$output" "  RecordingUITests" "the error" \
+    && expect_contains "$output" "Pinned to one simulator" "the output"; then
+    pass
+fi
+
+export STUB_XCODEBUILD_OUTPUT="$fanned_lines"
+STUB_XCODEBUILD_SERIAL_OUTPUT="$(grep -v "${pinned_test#*/}\]" <<< "$pinned_lines")"
+run_script "run-ui-tests --xctestrun names the pinned test that did not run" \
+    "$ui_tests" --device "iPhone 17 Pro" --all --xctestrun "$built_products"
+if expect_status 1 \
+    && expect_contains "$output" "  $pinned_test" "the error" \
+    && expect_absent "$output" "  WalkUITests" "the error"; then
+    pass
+fi
+unset STUB_XCODEBUILD_OUTPUT STUB_XCODEBUILD_SERIAL_OUTPUT
 
 run_script "run-ui-tests refuses an .xctestrun that is not there" \
     "$ui_tests" --device "iPhone 17 Pro" --xctestrun "$work/Products/none.xctestrun"
@@ -1721,13 +1794,18 @@ wanted="$(
             }
         }
     ' "$workflow"
-    grep -rhoE '"Scripts/[^"]+\.[a-z]+"' "$repository_root/OpenHikesTests" "$repository_root/OpenWidgetTests" \
-        | tr -d '"' | sed 's/^/unit-tests|/'
 )"
 # What a script calls is read as the names of other files under Scripts in it,
 # outside its comments, which can only find a call too many. `quality` starts
 # for them all, and its own script is this one, which names every other.
+hosted_reads="$(grep -rlE '"Scripts[/"]' "$repository_root/OpenHikesTests" "$repository_root/OpenWidgetTests" \
+    | tr '\n' '\0' | xargs -0 cat)"
 script_files="$(cd "$repository_root" && find Scripts -type f ! -name '.*' | sort)"
+# A hosted test can build a path a piece at a time, so one that names the folder
+# reads every file there whose name is in it.
+while IFS= read -r file; do
+    ! grep -qF -- "${file##*/}" <<< "$hosted_reads" || wanted+=$'\n'"unit-tests|$file"
+done <<< "$script_files"
 wanted="$(grep -v '^quality|' <<< "$wanted" | sort -u)"
 unread="$wanted"
 while [[ -n "$unread" ]]; do
