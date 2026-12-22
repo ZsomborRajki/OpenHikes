@@ -887,25 +887,22 @@ jobs:
 
       - uses: ./.github/actions/verify-xcode
 
-      # Same reason as the unit-test job: a cold simulator is what turns the
-      # first launch into "never finished bootstrapping".
-      #
-      # Booted by name, then read back as a UDID, which every step after this
-      # one uses. The image has two `iPhone 18 Pro`s, one per iOS runtime, and
-      # `simctl boot` picks one of them. On `main` at 13a659f2 (run
-      # 43818110049) the device it picked went down just as `bootstatus -b`
-      # finished. The location grant found no booted device and passed anyway
-      # behind its `|| true`. `run-ui-tests.sh` then refused the name as
-      # ambiguous, so a boot that did not hold surfaced two steps later as a
-      # script error. Read back here, it fails in this step and says why.
-      - name: Boot the simulator
+      # Chosen as the unit-test job chooses its own, so both run on one runtime,
+      # and addressed by UDID in every step below: the image can have an
+      # `iPhone 18 Pro` on each of its runtimes, so the name can mean two.
+      - name: Choose the simulator
         id: sim
         run: |
-          xcrun simctl boot "$IOS_SIMULATOR" || true
-          xcrun simctl bootstatus "$IOS_SIMULATOR" -b
           source Scripts/lib/simulator.sh
-          udid="$(booted_simulator_udid "$IOS_SIMULATOR")"
+          udid="$(sdk_simulator_udid "$IOS_SIMULATOR")"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      # Same reason as the unit-test job: a cold simulator is what turns the
+      # first launch into "never finished bootstrapping".
+      - name: Boot the simulator
+        run: |
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
       # testRecordingScreenIsReadable is the one test here that needs a fix
       # delivered. The grant is keyed by bundle id, so it can be made before
@@ -917,23 +914,8 @@ jobs:
           xcrun simctl privacy "${{ steps.sim.outputs.udid }}" \
             grant location-always tappium.com.OpenHikes || true
 
-      # The same script a developer runs locally, for the same reason as
-      # Scripts/lint.sh above. --suite scopes each run to one accessibility
-      # class, so the launch-metric test in OpenHikesUITests cannot execute
-      # here: a measurement taken on a shared runner is noise, and it asserts
-      # nothing.
-      #
-      # Two classes, run separately so a failure names which half broke: the
-      # audits are a sweep of each screen, the label tests are assertions on
-      # what individual controls promise.
-      # `--device` with the UDID the boot step read back, rather than the
-      # script's own default. Without it, the device booted above and the
-      # device tested would agree only because the script's default happens to
-      # name the same one. They have not always: while this job ran on
-      # `macos-26`, the default named an iOS 27 device that image never had.
-      # It is the UDID rather than `$IOS_SIMULATOR` because that name matches
-      # two devices on this image, which the script resolves only while one of
-      # them is booted.
+      # The same script a developer runs. `--suite` keeps the launch measurement
+      # in OpenHikesUITests out, and one class a step names which half broke.
       - name: Run the accessibility audits
         run: |
           mkdir -p TestResults
