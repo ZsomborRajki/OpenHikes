@@ -50,15 +50,11 @@ struct OfflineCountryRedrawTests {
     private func slovenia(in directory: URL, installedAt: Date, build: String = "20261117") throws
         -> OfflineCountryArchives.Country {
         let bytes = OfflineCountryFixture.archive([Self.inside: landTile], maximumZoom: 14)
-        let file = directory.appending(path: "SI-\(build).pmtiles")
-        try bytes.write(to: file)
-        let country = OfflineCountryFixture.country(bytes: bytes, build: build)
-        return OfflineCountryArchives.Country(
-            id: "SI",
-            bounds: country.bounds,
-            basemap: try PMTilesArchive(contentsOf: file),
-            extras: nil,
-            record: OfflineCountryStore.Record(country: country, installedAt: installedAt)
+        return try OfflineCountryFixture.opened(
+            OfflineCountryFixture.country(bytes: bytes, build: build),
+            holding: [.basemap: bytes],
+            in: directory,
+            installedAt: installedAt
         )
     }
 

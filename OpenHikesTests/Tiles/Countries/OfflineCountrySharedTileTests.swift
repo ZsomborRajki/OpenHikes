@@ -96,27 +96,25 @@ struct OfflineCountrySharedTileTests {
     ]
 
     private func open(_ area: Area, in directory: URL) throws -> OfflineCountryArchives.Country {
-        func archive(_ tile: VectorTileAddress, extras: Bool = false) throws -> PMTilesArchive {
-            let bytes = OfflineCountryFixture.archive(
+        func archive(_ tile: VectorTileAddress, extras: Bool = false) -> Data {
+            OfflineCountryFixture.archive(
                 [tile: area.bytes(zoom: tile.z, extras: extras)],
                 maximumZoom: tile.z,
                 minimumZoom: tile.z
             )
-            let file = directory.appending(path: "\(UUID().uuidString).pmtiles")
-            try bytes.write(to: file)
-            return try PMTilesArchive(contentsOf: file)
         }
-        return OfflineCountryArchives.Country(
-            id: area.id,
-            bounds: OfflineCountryFixture.bounds,
-            basemap: try archive(Self.basemapTile),
-            extras: try archive(Self.basemapTile, extras: true),
-            record: OfflineCountryStore.Record(
-                country: OfflineCountryFixture.country(bytes: Data(), id: area.id, build: area.build),
-                installedAt: .now
-            ),
-            detail: area.hasDetail ? try archive(Self.detailTile) : nil,
-            detailExtras: area.hasDetail ? try archive(Self.detailTile, extras: true) : nil
+        var files: [OfflineCountryManifest.Role: Data] = [
+            .basemap: archive(Self.basemapTile),
+            .extras: archive(Self.basemapTile, extras: true),
+        ]
+        if area.hasDetail {
+            files[.detail] = archive(Self.detailTile)
+            files[.detailExtras] = archive(Self.detailTile, extras: true)
+        }
+        return try OfflineCountryFixture.opened(
+            OfflineCountryFixture.country(bytes: Data(), id: area.id, build: area.build),
+            holding: files,
+            in: directory
         )
     }
 
