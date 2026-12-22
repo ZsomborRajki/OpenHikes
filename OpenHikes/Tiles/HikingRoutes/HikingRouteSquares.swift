@@ -133,7 +133,9 @@ nonisolated final class HikingRouteSquares: Sendable {
 
     private let state = Mutex(State())
     private let database: any TrailCellFetching
-    private let store: TrailCellStore?
+    /// Reads the squares kept on disk, and those an answer brought. What is
+    /// asked for, and when, is this type's own.
+    private let reader: SquareReader<DrawnRouteSquare>
     private let clock: @Sendable () -> Date
     private let allowsFetching: @Sendable () -> Bool
     private let pause: @Sendable (TimeInterval) async -> Void
@@ -161,8 +163,16 @@ nonisolated final class HikingRouteSquares: Sendable {
         self.clock = clock
         self.allowsFetching = allowsFetching
         self.pause = pause
-        store = directory.map { directory in
-            TrailCellStore(directory: directory, maximumFiles: Self.maximumStoredSquares, clock: clock)
+        reader = SquareReader(
+            set: .routes,
+            database: database,
+            store: directory.map { directory in
+                TrailCellStore(directory: directory, maximumFiles: Self.maximumStoredSquares, clock: clock)
+            },
+            empty: (file: .empty, bytes: RouteSquareFile(routes: [], lines: [], coordinateScale: 1).encoded()),
+            logger: Self.logger
+        ) { name, bytes in
+            DrawnRouteSquare(try RouteSquareFile(decoding: bytes), square: RouteSquareGrid.square(named: name))
         }
     }
 
@@ -298,9 +308,9 @@ nonisolated private extension HikingRouteSquares {
                 return batch
             }
             guard !batch.isEmpty else { return }
-            let fromDisk = batch.compactMap { square in
-                readStored(square).map { (square, $0) }
-            }
+            let names = batch.map(RouteSquareGrid.recordName(for:))
+            let kept = reader.held(names).files
+            let fromDisk = zip(batch, names).compactMap { square, name in kept[name].map { (square, $0) } }
             hold(fromDisk)
             let stored = Set(fromDisk.map(\.0))
             if !stored.isEmpty { finish(stored) }
@@ -390,13 +400,6 @@ nonisolated private extension HikingRouteSquares {
         }
     }
 
-    func readStored(_ square: RouteSquare) -> DrawnRouteSquare? {
-        guard let bytes = store?.bytes(ofCellNamed: RouteSquareGrid.recordName(for: square)),
-              let file = try? RouteSquareFile(decoding: bytes)
-        else { return nil }
-        return DrawnRouteSquare(file, square: square)
-    }
-
     /// One request for `squares`, read into memory and kept on disk.
     func fetch(_ squares: [RouteSquare]) async {
         let names = squares.map(RouteSquareGrid.recordName(for:))
@@ -423,36 +426,16 @@ nonisolated private extension HikingRouteSquares {
             fail(squares)
             return
         }
-        var read: [(RouteSquare, DrawnRouteSquare)] = []
-        var kept: [(name: String, bytes: Data)] = []
-        var failed: [RouteSquare] = []
-        for (square, name) in zip(squares, names) {
-            switch answer.cells[name] ?? .failed {
-            case .found(let bytes):
-                guard let file = try? RouteSquareFile(decoding: bytes) else {
-                    Self.logger.error("Hiking route square \(name, privacy: .public) is not a file this build reads.")
-                    failed.append(square)
-                    continue
-                }
-                read.append((square, DrawnRouteSquare(file, square: square)))
-                kept.append((name: name, bytes: bytes))
-            case .absent:
-                // No record in a set that is the whole world: no routes here,
-                // and worth remembering as such.
-                read.append((square, .empty))
-                kept.append((name: name, bytes: RouteSquareFile(routes: [], lines: [], coordinateScale: 1).encoded()))
-            case .failed:
-                failed.append(square)
-            }
-        }
-        store?.save(kept)
+        let arrived = reader.sort(answer.cells, named: names)
+        let read = zip(squares, names).compactMap { square, name in arrived.files[name].map { (square, $0) } }
+        let failed = zip(squares, names).filter { arrived.files[$1] == nil }.map(\.0)
         hold(read)
         fail(failed)
         // Counts only: which squares were read is where the hiker is looking.
         Self.logger.notice(
             """
             Fetched \(read.count, privacy: .public) hiking route squares, \
-            \(kept.reduce(0) { $0 + $1.bytes.count }, privacy: .public) bytes, \
+            \(arrived.keptBytes, privacy: .public) bytes, \
             \(failed.count, privacy: .public) failed, in \(started.duration(to: .now), privacy: .public).
             """
         )
