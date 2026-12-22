@@ -403,14 +403,8 @@ extension RefusedSaveScopeTests {
     /// length, the original and the edit record, and empties what was
     /// measured along the old line.
     private static func middleThird(of route: [RouteCoordinate]) throws -> EditedLine {
-        let distances = RouteTrim.distances(along: route)
-        let length = try #require(distances.last)
-        return try #require(EditedLine(
-            whole: route,
-            distances: distances,
-            cuts: EditedLine.Cuts(range: length / 3...length * 2 / 3),
-            replacing: route
-        ))
+        let length = try #require(RouteTrim.distances(along: route).last)
+        return try #require(Fixture.edited(route, keeping: length / 3...length * 2 / 3, replacing: route))
     }
 
     /// Whether a rollback on this OS takes back what was written over saved

@@ -50,12 +50,8 @@ struct RouteEditSaveTests {
 
     /// The route cut to the points `range` names.
     private static func edited(keeping range: ClosedRange<Int>) throws -> EditedLine {
-        try #require(EditedLine(
-            whole: route,
-            distances: distances,
-            cuts: EditedLine.Cuts(range: distances[range.lowerBound]...distances[range.upperBound]),
-            replacing: route
-        ))
+        let kept = distances[range.lowerBound]...distances[range.upperBound]
+        return try #require(Fixture.edited(route, keeping: kept, replacing: route))
     }
 
     /// A recorded hike: the route, and the walk a recording writes for itself.
@@ -108,12 +104,8 @@ struct RouteEditSaveTests {
         RouteEditSave.write(try Self.edited(keeping: 0...8), to: hike, replacing: Self.route, in: context)
         let once = hike.route
         // The cuts are on the whole line, whatever an earlier save left of it.
-        let again = try #require(EditedLine(
-            whole: Self.route,
-            distances: Self.distances,
-            cuts: EditedLine.Cuts(range: Self.distances[2]...Self.distances[8]),
-            replacing: once
-        ))
+        let kept = Self.distances[2]...Self.distances[8]
+        let again = try #require(Fixture.edited(Self.route, keeping: kept, replacing: once))
 
         RouteEditSave.write(again, to: hike, replacing: once, in: context)
 
@@ -205,9 +197,8 @@ struct RouteEditSaveTests {
 
     @Test("cuts that leave no line make no edit")
     func noLineNoEdit() {
-        let nowhere = EditedLine.Cuts(range: 100...100)
-        #expect(EditedLine(whole: Self.route, distances: Self.distances, cuts: nowhere, replacing: Self.route) == nil)
-        #expect(EditedLine(whole: [], distances: [], cuts: EditedLine.Cuts(range: 0...100), replacing: []) == nil)
+        #expect(Fixture.edited(Self.route, keeping: 100...100, replacing: Self.route) == nil)
+        #expect(Fixture.edited([], keeping: 0...100, replacing: []) == nil)
     }
 
     // MARK: Reverting

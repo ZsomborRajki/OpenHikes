@@ -123,7 +123,7 @@ final class RouteTrimSession {
     @ObservationIgnored private(set) var currentLengthMeters = 0.0
     /// How long the line the hike has now was being recorded, carried
     /// through its steps as a save carries the edited line's — see
-    /// ``EditedLine/recordedSeconds(of:cutTo:steps:)``. What a save measures
+    /// ``EditedLine/recordedSeconds(of:cutTo:)``. What a save measures
     /// the time it takes off the recording's own walk against.
     @ObservationIgnored private(set) var currentRecordedSeconds: TimeInterval = 0
     /// How long each stretch is under each of its answers, by the stretch's
@@ -287,7 +287,7 @@ final class RouteTrimSession {
         endMeters = min(max(stored?.upperBound ?? measured.totalMeters, startMeters), measured.totalMeters)
         pausesTakenOff = sources.edit?.endPausesTakenOff ?? []
         anchors = [.start: (measured, startMeters), .end: (measured, endMeters)]
-        cutWhenLoaded = Set([RouteTrimHandle.start, .end].filter { cuts($0) }).union(measured.endsMovedBySteps)
+        cutWhenLoaded = Set([RouteTrimHandle.start, .end].filter { cuts($0) }).union(measured.applied.movedEnds)
         noteCuts()
         lineRevision += 1
         lookForJunctions()
@@ -522,11 +522,7 @@ extension RouteTrimSession {
                 choices[check.id, default: [:]][choice] = stretch.lengthMeters
             }
         }
-        let recorded = EditedLine.recordedSeconds(
-            of: measured.route,
-            cutTo: sources.current,
-            steps: EditedLine.Steps(recordedSeconds: measured.recordedSeconds)
-        )
+        let recorded = EditedLine.recordedSeconds(of: measured.applied, cutTo: sources.current)
         return (sources.current.lengthMeters, choices, recorded)
     }
 
@@ -614,7 +610,7 @@ extension RouteTrimSession {
         else { return false }
         // A step that does not fit the line leaves the line: it is not one
         // to keep, whatever else it would have changed.
-        if isNewStep, !after.lastStepChangedLine { return false }
+        if isNewStep, !after.applied.lastStepChangedLine { return false }
         guard after.route != before.route || next.count < steps.count || selectingStretch != isSelectingStretch else {
             return false
         }
@@ -716,18 +712,13 @@ extension RouteTrimSession {
         recordedBefore: TimeInterval
     ) async -> EditedLine? {
         EditedLine(
-            whole: line.route,
+            line.applied,
+            steps: line.steps,
             distances: line.distances,
             cuts: cuts,
             replacing: current,
             cutBefore: cutBefore,
             assembly: assembly,
-            steps: EditedLine.Steps(
-                made: line.steps,
-                moving: line.endsMovedBySteps,
-                recordedSeconds: line.recordedSeconds,
-                clockedRoute: line.clockedRoute
-            ),
             recordedBefore: recordedBefore
         )
     }

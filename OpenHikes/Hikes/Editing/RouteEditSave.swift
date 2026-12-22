@@ -80,23 +80,6 @@ nonisolated struct EditedLine: Equatable, Sendable {
         }
     }
 
-    /// The steps made on the whole line before it was cut — see
-    /// ``RouteStep``.
-    struct Steps: Equatable, Sendable {
-        var made: [RouteStep] = []
-        /// The ends of the line they moved — see
-        /// ``RouteSteps/Applied``. An end a step moved is an end cut, for
-        /// what a save does to the clock there.
-        var moving: Set<RouteTrimHandle> = []
-        /// The recorded time they leave, carried through any that cleared
-        /// the line's clock — see ``RouteSteps/Applied/recordedSeconds``.
-        /// `nil` for the line's own.
-        var recordedSeconds: TimeInterval?
-        /// The line before the first of them that cleared its clock, or
-        /// empty — see ``RouteSteps/Applied/clockedRoute``.
-        var clockedRoute: [RouteCoordinate] = []
-    }
-
     /// What a save does to the clock at one end of the walk: the hike's
     /// date at its start, and the recording's own walk at both.
     ///
@@ -129,8 +112,7 @@ nonisolated struct EditedLine: Equatable, Sendable {
     let removedMeters: Double
     /// How much less recorded time it holds than the line the hike has now,
     /// by ``RouteTrim/recordedSeconds(of:)`` carried through the steps — see
-    /// ``recordedSeconds(of:cutTo:steps:)``. Less than nothing for the same
-    /// edit.
+    /// ``recordedSeconds(of:cutTo:)``. Less than nothing for the same edit.
     let removedSeconds: TimeInterval
     /// ``TrailWalkRecord/routeRevision(of:)`` of the new line.
     let revision: String
@@ -148,49 +130,50 @@ nonisolated struct EditedLine: Equatable, Sendable {
     /// The ends of the new line that were not walked.
     let notOnFoot: RouteEdit.NotOnFoot?
 
-    /// `whole` cut down to `trim`, or `nil` when that leaves no line.
+    /// The line of `applied` cut down to `cuts`, or `nil` when that leaves no
+    /// line.
     ///
     /// - Parameters:
-    ///   - whole: The whole line, under the answers of `assembly` — see
-    ///     ``RouteEditSources``.
-    ///   - distances: ``RouteTrim/distances(along:)`` of `whole`.
+    ///   - applied: The whole line, under the answers of `assembly` and with
+    ///     `steps` made on it — see ``RouteEditSources``.
+    ///   - steps: The steps `applied` has made on it.
+    ///   - distances: ``RouteTrim/distances(along:)`` of its line.
     ///   - cuts: Where the kept line begins and ends on it.
     ///   - current: The line the hike has now, which this one replaces.
     ///   - cutBefore: The ends of the whole line the hike's trim took
     ///     something off when the edit began — see ``ClockEnd``.
     ///   - assembly: The whole line's pieces under the answers that made
-    ///     `whole`, for a hike that has any.
-    ///   - steps: The steps `whole` already has made on it.
+    ///     the line, for a hike that has any.
     ///   - recordedBefore: The recorded time of the line the hike has now,
-    ///     carried as ``recordedSeconds(of:cutTo:steps:)`` carries it, or
+    ///     carried as ``recordedSeconds(of:cutTo:)`` carries it, or
     ///     `nil` to read it off `current`.
     init?(
-        whole: [RouteCoordinate],
+        _ applied: RouteSteps.Applied,
+        steps: [RouteStep],
         distances: [Double],
         cuts: Cuts,
         replacing current: [RouteCoordinate],
         cutBefore: Set<RouteTrimHandle> = [],
         assembly: RouteAssembly? = nil,
-        steps: Steps = Steps(),
         recordedBefore: TimeInterval? = nil
     ) {
         let kept = cuts.range.map { range in
-            RouteTrim.trimmed(whole, distances: distances, keeping: range, takingOff: cuts.takingOff)
-        } ?? whole
+            RouteTrim.trimmed(applied.route, distances: distances, keeping: range, takingOff: cuts.takingOff)
+        } ?? applied.route
         guard kept.count > 1 else { return nil }
         let length = kept.lengthMeters
         guard length > 0 else { return nil }
         route = kept
-        workoutRoute = steps.clockedRoute.isEmpty ? kept : RouteSteps.walked(steps.clockedRoute, stillOn: kept)
+        workoutRoute = applied.clockedRoute.isEmpty ? kept : RouteSteps.walked(applied.clockedRoute, stillOn: kept)
         lengthMeters = length
         removedMeters = current.lengthMeters - length
         // A line with no times leaves the walk's time as it was, as it
         // always has.
         let before = recordedBefore ?? RouteTrim.recordedSeconds(of: current)
-        let now = Self.recordedSeconds(of: whole, cutTo: kept, steps: steps)
+        let now = Self.recordedSeconds(of: applied, cutTo: kept)
         removedSeconds = before > 0 && now > 0 ? before - now : 0
         revision = TrailWalkRecord.routeRevision(of: kept)
-        let cutNow = cuts.ends(alongWholeOf: distances.last ?? 0).union(steps.moving)
+        let cutNow = cuts.ends(alongWholeOf: distances.last ?? 0).union(applied.movedEnds)
         start = Self.clock(
             isCut: cutNow.contains(.start),
             wasCut: cutBefore.contains(.start),
@@ -204,7 +187,7 @@ nonisolated struct EditedLine: Equatable, Sendable {
             before: current.last?.timestamp
         )
         self.cuts = cuts
-        self.steps = steps.made
+        self.steps = steps
         self.assembly = assembly
         // A save is a look: the hiker has had the line in front of them.
         notOnFoot = RouteEdit.NotOnFoot(
@@ -213,18 +196,16 @@ nonisolated struct EditedLine: Equatable, Sendable {
         )
     }
 
-    /// The recorded time of `whole` cut down to `kept`: what `steps` carried,
-    /// less what the cuts take off. A line turned round or begun somewhere
-    /// else has no clock and is no less a walk for it, so its figure is the
-    /// one the steps carried through, whichever of them were saved first —
-    /// see *The clock a step leaves* in `RouteStep.swift`.
+    /// The recorded time of `applied` cut down to `kept`: what the steps
+    /// carried, less what the cuts take off. A line turned round or begun
+    /// somewhere else has no clock and is no less a walk for it, so its
+    /// figure is the one the steps carried through, whichever of them were
+    /// saved first — see *The clock a step leaves* in `RouteStep.swift`.
     static func recordedSeconds(
-        of whole: [RouteCoordinate],
-        cutTo kept: [RouteCoordinate],
-        steps: Steps = Steps()
+        of applied: RouteSteps.Applied,
+        cutTo kept: [RouteCoordinate]
     ) -> TimeInterval {
-        let own = RouteTrim.recordedSeconds(of: whole)
-        return (steps.recordedSeconds ?? own) + RouteTrim.recordedSeconds(of: kept) - own
+        applied.recordedSeconds + RouteTrim.recordedSeconds(of: kept) - RouteTrim.recordedSeconds(of: applied.route)
     }
 
     /// What a save does to the clock at one end — see ``ClockEnd``.
