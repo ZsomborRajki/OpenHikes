@@ -48,14 +48,15 @@
 //  hiker who contributed photographs to somebody else's trail has published
 //  something, so the pages' *Removal* promise covers it word for word — and the
 //  request is the same request against a different pair of record types. What
-//  changes is the two type names in the body and the sentence explaining what
-//  deleting each one does; what does not change is anything at all about the
-//  mechanism, which is why a second type would have been two copies of one
-//  promise drifting apart.
+//  changes is the two type names in the body, the sentence explaining what
+//  deleting each one does, and the words the form asks with; what does not
+//  change is anything at all about the mechanism, which is why a second type
+//  would have been two copies of one promise drifting apart.
 //
 //  The **hike is never named as a record to remove**, whichever kind this is.
-//  A contribution is somebody else's trail with this hiker's pictures on it,
-//  and a withdrawal must not read as a request to take that trail down.
+//  A contribution is pictures on a trail that is listed in its own right, often
+//  somebody else's and sometimes this hiker's own, and a withdrawal must not
+//  read as a request to take that trail down.
 //
 
 import Foundation
@@ -148,8 +149,8 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
         )
     }
 
-    /// Built from the hiker's own row, about the photographs they put on
-    /// somebody else's trail — or `nil` when they never sent any.
+    /// Built from the hiker's own row, about the photographs they put on a
+    /// trail that was already listed — or `nil` when they never sent any.
     ///
     /// The title is still their own hike's, which is the right one: it is what
     /// they will call the walk when they write about it, and the reviewer
@@ -173,7 +174,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
     var isPublished: Bool { listingID != nil }
 
     /// Whether this is about photographs rather than about a hike. What the
-    /// sheet's own wording branches on.
+    /// form's wording below branches on.
     var isAboutPhotographs: Bool { kind == .photographs }
 
     /// Carries a record name so a reviewer scanning a mailbox can tell two
@@ -223,7 +224,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
         case (.photographs, true):
             """
             The hiker who contributed these photos is asking for them to be taken down. \
-            The trail itself is somebody else’s and is not part of this request.
+            The trail itself is not part of this request.
             """
         case (.photographs, false):
             "The hiker who sent these photos is asking to withdraw them before review."
@@ -255,5 +256,71 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
     /// so both messages to the same inbox name it the same way.
     var plainText: String {
         CommunityReport.plainText(subject: subject, body: body)
+    }
+}
+
+// MARK: - What the form says
+
+/// The words ``CommunityWithdrawalSheet`` asks with, here rather than on the
+/// sheet so that a suite can hold them for both kinds.
+///
+/// A hiker with photographs on somebody else's trail never published a hike,
+/// so nothing said about photographs may call one theirs or say others can
+/// find it.
+nonisolated extension CommunityWithdrawal {
+    var formTitle: String {
+        isAboutPhotographs
+            ? String(localized: "Ask for Photo Removal")
+            : String(localized: "Ask for Removal")
+    }
+
+    /// The label of the row whose value is ``title``.
+    var titleLabel: String {
+        isAboutPhotographs
+            ? String(localized: "Photos from")
+            : String(localized: "Hike")
+    }
+
+    var statusValue: String {
+        guard isPublished else { return String(localized: "Waiting for review") }
+        // A key of its own: several languages make the word agree with what
+        // was published.
+        return isAboutPhotographs
+            ? String(localized: "withdrawal.photos.published", defaultValue: "Published")
+            : String(localized: "Published")
+    }
+
+    var statusFooter: String {
+        switch (kind, isPublished) {
+        case (.hike, true):
+            String(localized: "Other hikers can find this hike now.")
+        case (.hike, false):
+            String(localized: "This was sent and has not been published yet.")
+        case (.photographs, true):
+            String(localized: "Other hikers can see these photos now.")
+        case (.photographs, false):
+            String(localized: "These photos were sent and have not been published yet.")
+        }
+    }
+
+    /// No reason is required, and the form says so outright.
+    var noteFooter: String {
+        isAboutPhotographs
+            ? String(localized: "You don’t have to give a reason. They’re your photos.")
+            : String(localized: "You don’t have to give a reason. It’s your hike.")
+    }
+
+    /// What happens next, and what deleting the hike does *not* do, which is
+    /// the half a hiker cannot see.
+    var handoffFooter: String {
+        isAboutPhotographs
+            ? String(localized: """
+            Your request opens in your mail app. \
+            Deleting this hike doesn’t take the shared photos down.
+            """)
+            : String(localized: """
+            Your request opens in your mail app. \
+            Deleting this hike doesn’t take the shared copy down.
+            """)
     }
 }
