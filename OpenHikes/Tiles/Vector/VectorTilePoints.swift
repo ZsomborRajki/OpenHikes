@@ -6,17 +6,14 @@
 //  stops, benches and gates — each with OpenStreetMap Carto's icon and, where
 //  Carto writes one, its name under it (``VectorTilePointStyle``).
 //
-//  Room is claimed in the order Carto's layers claim it: the names of places
-//  first, then the stations, then the points' icons, then the names along
-//  roads and rivers, then the points' names, and last the low-priority icons
-//  and their names. Icons shown early wait until after those names.
-//  Within each layer, the higher summit goes first, as Carto
-//  orders points by height, then the larger area, then the point the archive
-//  offers from a wider zoom; a station goes before a halt or a tram stop, and
-//  those before a subway entrance. An icon and its name are
-//  placed apart, as Carto's two layers place them, so a name can stand where
-//  its icon found no room. A station's are placed together, its icon and then
-//  its name, because one layer draws both.
+//  An icon and its name are placed apart, as Carto's two layers place them,
+//  so a name can stand where its icon found no room. A station's are placed
+//  together, its icon and then its name, because one layer draws both. When
+//  each claims its room is ``VectorTilePainter/paintLabels(contours:)``'s.
+//  Within one turn the higher summit goes first, as Carto orders points by
+//  height, then the larger area, then the point the archive offers from a
+//  wider zoom; a station goes before a halt or a tram stop, and those before
+//  a subway entrance.
 //
 //  An area — a forest, a park, a car park — is a point inside it. The vector
 //  extras give one with the area's size, which Carto draws it by: named from

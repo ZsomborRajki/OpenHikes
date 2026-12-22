@@ -12,17 +12,29 @@ import CoreGraphics
 
 nonisolated extension VectorTilePainter {
     /// Names, the points' icons, the roads' numbers and the one-way arrows
-    /// last, over everything they name, each claiming room in the order
-    /// OpenStreetMap Carto's layers claim it: places, the stations' icons and
-    /// names, the points' icons, the roads' numbers, the names along streets
-    /// and paths and then their arrows, the points' names with the lakes'
-    /// and the localities' (``PointNames``), the buildings' names, the house
-    /// numbers, the names along water and ridges, and last the low-priority
-    /// icons and names. Icons shown before their usual zoom take only
-    /// the space those names leave.
+    /// last, over everything they name. What claims its room first keeps it,
+    /// in the order OpenStreetMap Carto's layers claim it:
+    ///
+    /// 1. the names of places
+    /// 2. the stations' icons and names
+    /// 3. the other points' icons, the summits' among them
+    /// 4. the plates of the roads' numbers
+    /// 5. the names along streets, paths, lifts, ridges and cliffs
+    /// 6. the one-way arrows
+    /// 7. the names of the summits and passes whose height is known
+    /// 8. the names of lakes, bays and glaciers
+    /// 9. the other points' names
+    /// 10. the names of localities
+    /// 11. the names of buildings
+    /// 12. the house numbers
+    /// 13. the names along water and along the edges of protected areas and
+    ///     aboriginal lands
+    /// 14. the low-priority icons, then their names
+    /// 15. the icons shown before their usual zoom
+    /// 16. the heights along a relief map's lines
+    ///
     /// - Parameter contours: the lines of equal height that may carry their
-    ///   heights, on a map that draws them. A figure takes what room is
-    ///   left when everything else has its own.
+    ///   heights, on a map that draws them.
     func paintLabels(contours: [VectorTileContourFigures.Line] = []) {
         let placeCandidates = VectorTileLabels.candidates(
             in: tile,
@@ -108,8 +120,7 @@ nonisolated extension VectorTilePainter {
     }
 
     /// What claims its room after the points' names, and is drawn under
-    /// them: the buildings' names, the house numbers, the names along water
-    /// and ridges, and the low-priority icons and names.
+    /// them (see ``paintLabels(contours:)``).
     /// - Parameter points: every point of the tile, which a building's name
     ///   is checked against, the low-priority ones among them.
     private func paintLateLabels(

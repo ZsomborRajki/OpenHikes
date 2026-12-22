@@ -69,7 +69,7 @@ nonisolated extension VectorTileRasterizer {
 
     /// The basemap's tile, already read by ``archiveTile(_:of:language:)``,
     /// with any `extras` merged into it and drawn as
-    /// ``png(basemap:extras:from:drawing:language:providerID:)`` draws it.
+    /// ``png(basemap:extras:from:drawing:language:providerID:heights:)`` draws it.
     ///
     /// For a caller that learns whether the basemap can be read before the
     /// extras arrive: the tile server's client, which falls back on an

@@ -17,8 +17,6 @@
 //  nearer itself than its look's repeat distance, at marks
 //  measured from the line's middle, and a tile names only the marks inside
 //  it, so the tiles cut from one archive tile agree on where the repeats go.
-//  Point names claim their room first, so a street name never covers a
-//  district's or a summit's.
 //
 //  A right-to-left name, Hebrew or Arabic, is laid out letter by letter in
 //  the order its letters stand on the page. Each letter is still set on its
