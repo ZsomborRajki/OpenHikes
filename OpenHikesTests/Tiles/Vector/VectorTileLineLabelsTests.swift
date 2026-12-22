@@ -154,7 +154,7 @@ struct VectorTileLineLabelsTests {
             ]),
         ])
 
-        let lines = VectorTileLineLabels.lines(in: decoded, source: tile, target: tile, language: "hu")
+        let lines = VectorTileLineLabels.lines(in: decoded.read(at: tile), language: "hu")
 
         #expect(Set(lines.map(\.name)) == ["Király utca", "Váci utca", "Pernerweg"])
         #expect(lines.first { $0.name == "Király utca" }?.points.count == 3, "the two pieces came back as one street")
@@ -173,7 +173,7 @@ struct VectorTileLineLabelsTests {
             ]),
         ])
 
-        let lines = VectorTileLineLabels.lines(in: decoded, source: tile, target: tile, language: "de")
+        let lines = VectorTileLineLabels.lines(in: decoded.read(at: tile), language: "de")
 
         #expect(lines.map(\.name) == ["Seestraße"])
         #expect(lines.first?.category == .minorRoad)
@@ -186,7 +186,7 @@ struct VectorTileLineLabelsTests {
         ])
         let wide = VectorTileAddress(z: 14, x: 9059, y: 5729)
 
-        #expect(VectorTileLineLabels.lines(in: decoded, source: wide, target: wide, language: "hu").isEmpty)
+        #expect(VectorTileLineLabels.lines(in: decoded.read(at: wide), language: "hu").isEmpty)
     }
 
     // MARK: Placing
@@ -388,7 +388,7 @@ extension VectorTileLineLabelsTests {
     private func category(of layer: VectorTileFixture.Layer, at z: Int) throws -> VectorTileLabelStyle.LineCategory? {
         let address = VectorTileAddress(z: z, x: 0, y: 0)
         let decoded = try VectorTileFixture.decoded([layer])
-        return VectorTileLineLabels.lines(in: decoded, source: address, target: address, language: "en").first?.category
+        return VectorTileLineLabels.lines(in: decoded.read(at: address), language: "en").first?.category
     }
 
     @Test("a ridge, an arête and a cliff carry their names from zoom 15, beside the line")

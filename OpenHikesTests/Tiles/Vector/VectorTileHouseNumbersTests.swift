@@ -174,6 +174,6 @@ struct VectorTileHouseNumbersTests {
         at target: VectorTileAddress
     ) throws -> [VectorTilePoints.Candidate] {
         let decoded = try VectorTileFixture.decoded([.init(name: "buildings", features: features)])
-        return VectorTileHouseNumbers.candidates(in: decoded, source: target, target: target)
+        return VectorTileHouseNumbers.candidates(in: decoded.read(at: target))
     }
 }

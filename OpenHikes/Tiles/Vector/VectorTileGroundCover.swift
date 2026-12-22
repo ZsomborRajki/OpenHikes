@@ -81,10 +81,8 @@ nonisolated extension VectorTilePainter {
         mask.scaleBy(x: 1, y: -1)
         let painter = VectorTilePainter(
             context: mask,
-            tile: tile,
+            reading: reading,
             details: details,
-            source: source,
-            target: target,
             language: language,
             height: height,
             points: points,

@@ -64,37 +64,30 @@ nonisolated enum VectorTileLabels {
 
     // MARK: Choosing
 
-    /// The names `tile` offers at `target`'s zoom whose points lie inside
-    /// `bounds`, most important first. A point outside is another tile's to
+    /// The names `reading` offers at its zoom whose points lie on the
+    /// picture, most important first. A point outside is another tile's to
     /// name, which is what keeps a name from being placed twice. A name the
     /// archive offers before its style's first zoom waits for that zoom: set
     /// at no size, Core Text would set it at its own.
-    static func candidates(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress,
-        bounds: CGRect,
-        language: String
-    ) -> [Candidate] {
+    static func candidates(in reading: VectorTileReading, language: String) -> [Candidate] {
+        let z = reading.target.z
         var found: [Candidate] = []
         // A lake's name stands in `water`; a pond's often in `pois`, and in
         // `water` too a few zooms deeper.
         for layerName in ["places", "pois", "water"] {
-            guard let layer = tile.layers[layerName] else { continue }
-            let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
-            for feature in layer.features where feature.type == .point {
+            for (feature, geometry) in reading.features(in: layerName, type: .point) {
                 guard let category = category(of: feature, in: layerName),
-                      VectorTileLabelStyle.look(of: category).size.value(at: target.z) > 0,
+                      VectorTileLabelStyle.look(of: category).size.value(at: z) > 0,
                       let name = name(of: feature, language: language),
-                      Double(target.z) >= feature.number("min_zoom") ?? 0
+                      Double(z) >= feature.number("min_zoom") ?? 0
                 else { continue }
-                for point in geometry.points(of: feature) where bounds.contains(point) {
+                for point in geometry.points(of: feature) where VectorTileReading.bounds.contains(point) {
                     found.append(Candidate(
                         category: category,
                         name: name,
                         anchor: point,
                         rank: rank(of: feature, category: category),
-                        size: size(of: feature, category: category, z: target.z)
+                        size: size(of: feature, category: category, z: z)
                     ))
                 }
             }

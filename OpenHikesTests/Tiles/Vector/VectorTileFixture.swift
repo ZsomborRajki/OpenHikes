@@ -305,3 +305,11 @@ nonisolated struct ProtobufWriter {
         bytes.append(UInt8(rest))
     }
 }
+
+nonisolated extension MapboxVectorTile {
+    /// This tile read as the tile at `target`: the archive's own there, or
+    /// a part of the one at `source`.
+    func read(at target: VectorTileAddress, from source: VectorTileAddress? = nil) -> VectorTileReading {
+        VectorTileReading(tile: self, source: source ?? target, target: target)
+    }
+}

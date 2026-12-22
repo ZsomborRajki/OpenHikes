@@ -130,9 +130,7 @@ struct VectorTileTrailIconTests {
                 tile = tile.merging(try VectorTileFixture.decoded([.init(name: "pois", features: [extra])]))
             }
             return !VectorTilePoints.candidates(
-                in: tile,
-                source: vienna,
-                target: target,
+                in: tile.read(at: target, from: vienna),
                 language: "en",
                 height: VectorTileFixture.height,
                 style: style

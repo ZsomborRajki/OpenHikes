@@ -98,19 +98,13 @@ nonisolated enum VectorTileShields {
         return numbers
     }
 
-    /// The numbered roads `tile` offers at `target`'s zoom, joined, the more
+    /// The numbered roads `reading` offers at its zoom, joined, the more
     /// important road first and the longer first among its like.
-    static func lines(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress
-    ) -> [NumberedLine] {
-        guard let layer = tile.layers["roads"] else { return [] }
-        let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
+    static func lines(in reading: VectorTileReading) -> [NumberedLine] {
         var pieces: [Key: [[CGPoint]]] = [:]
-        for feature in layer.features where feature.type == .line {
+        for (feature, geometry) in reading.features(in: "roads", type: .line) {
             guard let road = Road.road(kind: feature.string("kind"), detail: feature.string("kind_detail")),
-                  target.z >= road.firstZ,
+                  reading.target.z >= road.firstZ,
                   let ref = feature.string(refKey)
             else { continue }
             let numbers = numbers(in: ref)

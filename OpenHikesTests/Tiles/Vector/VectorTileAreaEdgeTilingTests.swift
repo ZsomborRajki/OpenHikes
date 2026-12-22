@@ -332,7 +332,7 @@ struct VectorTileAreaEdgeTilingTests {
     /// How many names `feature` places on the tile at `address`.
     private func placed(_ feature: VectorTileFixture.Feature, at address: VectorTileAddress) throws -> Int {
         let tile = try protectedAreas([feature])
-        let lines = VectorTileLineLabels.lines(in: tile, source: address, target: address, language: "sl")
+        let lines = VectorTileLineLabels.lines(in: tile.read(at: address), language: "sl")
         return VectorTileLineLabels.Layout(
             lines,
             target: address,

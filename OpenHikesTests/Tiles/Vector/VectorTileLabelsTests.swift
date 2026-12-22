@@ -37,10 +37,7 @@ struct VectorTileLabelsTests {
     ) throws -> [VectorTileLabels.Candidate] {
         let decoded = try VectorTileFixture.decoded(layers, language: language)
         return VectorTileLabels.candidates(
-            in: decoded,
-            source: tile,
-            target: target ?? tile,
-            bounds: bounds,
+            in: decoded.read(at: target ?? tile, from: tile),
             language: language
         )
     }
@@ -154,10 +151,7 @@ struct VectorTileLabelsTests {
         let named = { (z: Int) in
             let target = VectorTileAddress(z: z, x: 0, y: 0)
             let found = VectorTileLabels.candidates(
-                in: decoded,
-                source: target,
-                target: target,
-                bounds: bounds,
+                in: decoded.read(at: target),
                 language: "en"
             )
             return found.map(\.name)
@@ -386,7 +380,7 @@ extension VectorTileLabelsTests {
         let address = VectorTileAddress(z: z, x: 0, y: 0)
         let decoded = try VectorTileFixture.decoded(layers)
         return VectorTileLabels
-            .candidates(in: decoded, source: address, target: address, bounds: bounds, language: "en")
+            .candidates(in: decoded.read(at: address), language: "en")
             .map(\.category)
     }
 

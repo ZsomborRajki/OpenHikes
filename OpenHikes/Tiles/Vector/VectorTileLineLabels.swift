@@ -62,31 +62,25 @@ nonisolated enum VectorTileLineLabels {
 
     // MARK: Choosing
 
-    /// The named lines `tile` offers at `target`'s zoom, joined, most
+    /// The named lines `reading` offers at its zoom, joined, most
     /// important first and the longer first within a category.
-    static func lines(
-        in tile: MapboxVectorTile,
-        source: VectorTileAddress,
-        target: VectorTileAddress,
-        language: String
-    ) -> [NamedLine] {
+    static func lines(in reading: VectorTileReading, language: String) -> [NamedLine] {
+        let z = reading.target.z
         var pieces: [NamedLineKey: [[CGPoint]]] = [:]
         for layerName in ["roads", "water", VectorTileRasterizer.ridgesLayer, "earth"] {
-            guard let layer = tile.layers[layerName] else { continue }
-            let geometry = VectorTileGeometry(extent: layer.extent, source: source, target: target)
-            for feature in layer.features where feature.type == .line {
+            for (feature, geometry) in reading.features(in: layerName, type: .line) {
                 let kind = feature.string("kind")
                 let detail = feature.string("kind_detail")
                 // A minor road's or a track's number, which Carto writes
                 // along it as it writes a name.
                 if layerName == "roads",
                    let numbered = VectorTileLabelStyle.LineCategory.number(kind: kind, detail: detail),
-                   target.z >= VectorTileLabelStyle.look(of: numbered).minimumZ,
+                   z >= VectorTileLabelStyle.look(of: numbered).minimumZ,
                    let number = roadNumber(of: feature) {
                     pieces[NamedLineKey(category: numbered, name: number), default: []] += geometry.lines(of: feature)
                 }
                 guard let category = VectorTileLabelStyle.LineCategory.line(in: layerName, kind: kind, detail: detail),
-                      target.z >= VectorTileLabelStyle.look(of: category).minimumZ,
+                      z >= VectorTileLabelStyle.look(of: category).minimumZ,
                       let name = VectorTileLabels.name(of: feature, language: language)
                 else { continue }
                 pieces[NamedLineKey(category: category, name: name), default: []] += geometry.lines(of: feature)
@@ -95,7 +89,7 @@ nonisolated enum VectorTileLineLabels {
         let lines = pieces.flatMap { key, parts in
             joined(parts).map { NamedLine(category: key.category, name: key.name, points: $0) }
         }
-        return (lines + areaEdges(in: tile, source: source, target: target, language: language)).sorted(by: precedes)
+        return (lines + areaEdges(in: reading, language: language)).sorted(by: precedes)
     }
 
     /// The first of a road's numbers, where it has several.

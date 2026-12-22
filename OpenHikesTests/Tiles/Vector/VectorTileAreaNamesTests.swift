@@ -239,9 +239,7 @@ struct VectorTileAreaNamesTests {
     ) throws -> [VectorTilePoints.Candidate] {
         let decoded = try VectorTileFixture.decoded([.init(name: "pois", features: features)])
         return VectorTilePoints.candidates(
-            in: decoded,
-            source: address ?? tile,
-            target: address ?? tile,
+            in: decoded.read(at: address ?? tile),
             language: "en",
             height: VectorTileFixture.height,
             style: style

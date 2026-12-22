@@ -50,11 +50,9 @@ struct VectorTileAreaEdgeNamesTests {
         let tile = try protectedAreas([area("Naturschutzgebiet", size: size(50_000, atZ: archiveZ))])
         let archive = VectorTileAddress(z: archiveZ, x: 0, y: 0)
 
-        let atArchive = VectorTileLineLabels.areaEdges(in: tile, source: archive, target: archive, language: "de")
+        let atArchive = VectorTileLineLabels.areaEdges(in: tile.read(at: archive), language: "de")
         let deeper = VectorTileLineLabels.areaEdges(
-            in: tile,
-            source: archive,
-            target: VectorTileAddress(z: archiveZ + 1, x: 0, y: 0),
+            in: tile.read(at: VectorTileAddress(z: archiveZ + 1, x: 0, y: 0), from: archive),
             language: "de"
         )
 
@@ -82,7 +80,7 @@ struct VectorTileAreaEdgeNamesTests {
         let tile = try protectedAreas([lands, area("Kakadu", size: 1)])
         let address = VectorTileAddress(z: 13, x: 0, y: 0)
 
-        let lines = VectorTileLineLabels.areaEdges(in: tile, source: address, target: address, language: "en")
+        let lines = VectorTileLineLabels.areaEdges(in: tile.read(at: address), language: "en")
 
         #expect(lines.first { $0.name == "Uluṟu-Kata Tjuṯa" }?.category == .aboriginalLands)
         #expect(lines.first { $0.name == "Kakadu" }?.category == .protectedArea)
@@ -183,7 +181,7 @@ struct VectorTileAreaEdgeNamesTests {
 
     private func names(in tile: MapboxVectorTile, z: Int) -> [String] {
         let address = VectorTileAddress(z: z, x: 0, y: 0)
-        let lines = VectorTileLineLabels.lines(in: tile, source: address, target: address, language: "sl")
+        let lines = VectorTileLineLabels.lines(in: tile.read(at: address), language: "sl")
         return Set(lines.map(\.name)).sorted()
     }
 
