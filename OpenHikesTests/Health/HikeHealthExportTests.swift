@@ -435,8 +435,7 @@ struct HikeHealthExportTests {
                     startedAt: startedAt,
                     endedAt: endedAt,
                     lastUpdatedAt: endedAt,
-                    pausedIntervals: [],
-                    title: nil
+                    pausedIntervals: []
                 ),
                 points: []
             )

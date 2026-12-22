@@ -14,8 +14,7 @@ import SwiftData
 extension HikeRecorder {
     func ensureRecordingHike(
         sessionID: UUID,
-        startedAt: Date,
-        title: String?
+        startedAt: Date
     ) throws(RecordingFailure) -> Hike {
         if let existing = try existingHike(sessionID: sessionID) {
             if existing.isRecording {
@@ -26,7 +25,7 @@ extension HikeRecorder {
         }
 
         let hike = Hike(
-            title: title ?? Self.defaultTitle(for: startedAt),
+            title: Self.defaultTitle(for: startedAt),
             distanceMeters: 0,
             id: sessionID,
             date: startedAt,

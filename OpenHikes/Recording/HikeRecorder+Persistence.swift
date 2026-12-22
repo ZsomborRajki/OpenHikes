@@ -245,9 +245,7 @@ extension HikeRecorder {
         }
 
         let hike = Hike(
-            title: session.metadata.title
-                ?? suggestedTitle
-                ?? Self.defaultTitle(for: prepared.startedAt),
+            title: suggestedTitle ?? Self.defaultTitle(for: prepared.startedAt),
             distanceMeters: prepared.distanceMeters,
             id: hikeID,
             date: prepared.startedAt,

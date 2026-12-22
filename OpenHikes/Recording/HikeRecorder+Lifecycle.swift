@@ -187,7 +187,7 @@ extension HikeRecorder {
             return
         }
         do {
-            _ = try ensureRecordingHike(sessionID: id, startedAt: startedAt, title: nil)
+            _ = try ensureRecordingHike(sessionID: id, startedAt: startedAt)
         } catch {
             await discardActivationJournal(id, journal: journal)
             guard isActivationWanted(activation) else { return }
@@ -576,8 +576,7 @@ extension HikeRecorder {
         try deleteOrphanedRecordingHikes(except: session.metadata.sessionID)
         let recoveredHike = try ensureRecordingHike(
             sessionID: session.metadata.sessionID,
-            startedAt: session.metadata.startedAt,
-            title: session.metadata.title
+            startedAt: session.metadata.startedAt
         )
         return (recoveredHike, recoveryLastUpdatedAt)
     }
