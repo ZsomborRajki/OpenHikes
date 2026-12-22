@@ -40,8 +40,11 @@ extension OpenHikesModel {
 
         if AppLaunchEnvironment.isUITesting {
             do {
-                try self.init(
-                    uiTestingDefaults: launchDefaults
+                let testingContainer = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
+                self.init(
+                    container: testingContainer,
+                    parts: Self.makeUITestingDependencies(container: testingContainer, defaults: launchDefaults),
+                    defaults: launchDefaults
                 )
                 return
             } catch {
@@ -68,67 +71,44 @@ extension OpenHikesModel {
             && CloudSyncCoordinator.isEnabled(in: launchDefaults)
         let load = Self.loadDefaultContainer(syncsToCloud: syncsToCloud)
 
-        let parts = Self.makeDependencies(
-            container: load.container,
-            defaults: launchDefaults
-        )
-
         self.init(
             container: load.container,
-            backgroundTracker: parts.backgroundTracker,
-            autoSaveController: parts.autoSave,
-            hikeRecorder: parts.recorder,
-            locationManager: parts.locationManager,
-            weatherManager: parts.weatherManager,
-            trailGraphProvider: parts.graphs.trails,
-            routingGraphProvider: parts.graphs.routing,
-            overpassDeadline: parts.overpassDeadline,
-            movementReminders: parts.reminders,
-            communityTransport: parts.communityTransport,
-            hikingRouteSquares: HikingRouteSquares.forThisLaunch(),
-            selectedLine: parts.selectedLine,
+            parts: Self.makeDependencies(container: load.container, defaults: launchDefaults),
             defaults: launchDefaults,
             startupIssue: load.startupIssue,
             isSyncingThisLaunch: syncsToCloud
         )
     }
 
+    /// The one way from a launch's parts to a model, UI tests included. What
+    /// neither the recorder nor the weather needs is built here, after them.
     private convenience init(
-        uiTestingDefaults: UserDefaults
-    ) throws {
-        let testingContainer = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
-        // The two paths build different things: this one takes dormant
-        // location sources and a bundled trail graph, so what carries across
-        // is the shape rather than the numbers — which dependency dominates,
-        // and whether anything here is doing real work at launch that a name
-        // would not suggest.
-        let parts = Self.makeUITestingDependencies(
-            container: testingContainer,
-            defaults: uiTestingDefaults
-        )
+        container: ModelContainer,
+        parts: LaunchDependencies,
+        defaults: UserDefaults,
+        startupIssue: StorageStartupIssue? = nil,
+        isSyncingThisLaunch: Bool = false
+    ) {
+        let shared = parts.shared
         self.init(
-            container: testingContainer,
-            backgroundTracker: parts.backgroundTracker,
-            autoSaveController: parts.autoSave,
+            container: container,
+            backgroundTracker: shared.backgroundTracker,
+            autoSaveController: shared.autoSave,
             hikeRecorder: parts.recorder,
-            locationManager: parts.locationManager,
+            locationManager: LocationManager(manager: Self.dormantLocationSource()),
             weatherManager: parts.weatherManager,
-            trailGraphProvider: parts.graphProvider,
-            overpassDeadline: parts.overpassDeadline,
-            // Asked here as well as on the shipping path, which it was not.
-            // A UI-test launch still gets `nil` out of this unless it named a
-            // scenario — that guard is inside the factory — but until this
-            // line existed there was no argument a scenario could pass that
-            // would have made any difference, because this initializer never
-            // called it. The feature was unreachable from automation by
-            // composition rather than by policy.
-            communityTransport: parts.communityTransport,
-            // `nil` out of this too, for every launch but the App Store
-            // frame the layer is shown in: see
-            // ``HikingRouteSquares/forThisLaunch()``.
+            trailGraphProvider: parts.trailGraph,
+            routingGraphProvider: parts.routingGraph,
+            overpassDeadline: shared.overpassDeadline,
+            movementReminders: parts.reminders,
+            // Both `nil` for a launch under test that asked for neither by
+            // name: the guards are inside the factories.
+            communityTransport: Self.makeCommunityTransport(retryDeadline: shared.overpassDeadline),
             hikingRouteSquares: HikingRouteSquares.forThisLaunch(),
-            selectedLine: parts.selectedLine,
-            defaults: uiTestingDefaults
+            selectedLine: shared.selectedLine,
+            defaults: defaults,
+            startupIssue: startupIssue,
+            isSyncingThisLaunch: isSyncingThisLaunch
         )
     }
 
@@ -601,8 +581,8 @@ private extension OpenHikesModel {
 
 /// The refusals a UI-testing launch can ask for. Held apart from the model's
 /// own body because none of it runs outside a `--ui-testing` launch: the only
-/// caller is the UI-testing initializer above, and it is reached only when
-/// ``AppLaunchEnvironment/isUITesting`` is true.
+/// caller is ``OpenHikesModel/makeUITestingDependencies(container:defaults:)``,
+/// and it is reached only when ``AppLaunchEnvironment/isUITesting`` is true.
 extension OpenHikesModel {
     /// The recorder's save, refused once when the launch asked for it.
     ///
@@ -649,68 +629,58 @@ extension OpenHikesModel {
 // MARK: - What a launch is made of
 
 private extension OpenHikesModel {
-    /// Every dependency the shipping composition root constructs.
-    ///
-    /// A `struct` and a factory rather than ten locals in `init()`, because
-    /// the linter holds a function body to sixty lines and the construction
-    /// does not fit beside the assembly it feeds. It is otherwise the same
-    /// code in the same order — a hoist, not a reordering, which matters
-    /// because `liveActivities` and `reminders` are each shared by two
-    /// consumers and the trails' graph by three.
-    struct LaunchDependencies {
-        let graphs: TrailGraphProviders
-        /// Overpass's one retry deadline for the launch: see
-        /// ``OverpassRetryDeadline``.
-        let overpassDeadline: OverpassRetryDeadline
-        let reminders: MovementReminderController?
+    /// What every launch builds the same way before its recorder, UI tests
+    /// included.
+    struct SharedDependencies {
+        /// One for the launch, because Overpass sees one address behind the
+        /// trail graphs, the Community search and the place search: a `429`
+        /// any of them earns stops the rest. See ``OverpassRetryDeadline``.
+        let overpassDeadline = OverpassRetryDeadline()
+        let liveActivities: HikeLiveActivityController?
+        let significantLocationRegistration: SignificantLocationRegistration
+        /// One for every reader of the selected line, the tracker, auto-save
+        /// and the map, so the selection reads it once rather than once each.
+        /// See ``SelectedLine``.
+        let selectedLine = SelectedLine()
         let backgroundTracker: BackgroundTrailTracker
         let autoSave: AutoSaveController
+
+        init(container: ModelContainer, defaults: UserDefaults) {
+            liveActivities = OpenHikesModel.makeLiveActivityController(defaults: defaults)
+            significantLocationRegistration = OpenHikesModel.makeSignificantLocationRegistration()
+            backgroundTracker = BackgroundTrailTracker(
+                container: container,
+                monitor: significantLocationRegistration.client(
+                    for: .trailMatching,
+                    monitor: OpenHikesModel.dormantLocationSource()
+                ),
+                defaults: defaults,
+                liveActivityController: liveActivities,
+                lines: selectedLine
+            )
+            autoSave = OpenHikesModel.makeAutoSaveController(defaults: defaults, lines: selectedLine)
+        }
+    }
+
+    /// One launch: what every launch shares, and what the two kinds build
+    /// differently.
+    struct LaunchDependencies {
+        let shared: SharedDependencies
         let recorder: HikeRecorder
-        let locationManager: LocationManager
         let weatherManager: WeatherManager
-        let communityTransport: (any CommunityTransporting)?
-        /// The selected hike's line, read once for the tracker, auto-save and
-        /// the map — see ``SelectedLine``.
-        let selectedLine: SelectedLine
+        let trailGraph: (any TrailGraphProviding)?
+        /// The trail maker's graph. `nil` has the maker read ``trailGraph``.
+        var routingGraph: (any TrailGraphProviding)?
+        var reminders: MovementReminderController?
     }
 
     static func makeDependencies(
         container: ModelContainer,
         defaults: UserDefaults
     ) -> LaunchDependencies {
-        // Built one at a time and in this order, and the order is load-bearing
-        // below rather than cosmetic: `liveActivities` and `reminders` are
-        // handed to the recorder, and `graphs.trails` to the matcher.
-        //
-        // Last measured on a Simulator, this whole block was about 100-130 ms
-        // of the main thread at launch, of which opening the SwiftData
-        // container was 50-58 ms and `WeatherManager` 18-27 ms. Nothing here
-        // should be doing work a launch cannot defer — and the weather half of
-        // that figure no longer happens here at all: the stored reading is
-        // restored after the first frame instead, from `OpenHikesView`. See
-        // ``WeatherManager/restoreLastReading()``.
-        // One for the launch, because Overpass sees one address behind the
-        // trail graphs, the Community search and the place search: a `429`
-        // any of them earns stops the rest. See ``OverpassRetryDeadline``.
-        let overpassDeadline = OverpassRetryDeadline()
-        let graphs = Self.makeTrailGraphProviders(retryDeadline: overpassDeadline)
-        let liveActivities = Self.makeLiveActivityController(defaults: defaults)
+        let shared = SharedDependencies(container: container, defaults: defaults)
+        let graphs = Self.makeTrailGraphProviders(retryDeadline: shared.overpassDeadline)
         let reminders = Self.makeMovementReminderController(defaults: defaults)
-        let significantLocationRegistration = Self.makeSignificantLocationRegistration()
-        // One for every reader of the selected line, so the selection reads
-        // it once rather than once each.
-        let selectedLine = SelectedLine()
-        let backgroundTracker = BackgroundTrailTracker(
-            container: container,
-            monitor: significantLocationRegistration.client(
-                for: .trailMatching,
-                monitor: Self.dormantLocationSource()
-            ),
-            defaults: defaults,
-            liveActivityController: liveActivities,
-            lines: selectedLine
-        )
-        let autoSave = Self.makeAutoSaveController(defaults: defaults, lines: selectedLine)
         // The geocoder is passed here and deliberately *not* on the
         // UI-testing path below: naming a forecast's place reaches MapKit's
         // network, and a launch that must not do that heads the detail sheet
@@ -737,34 +707,28 @@ private extension OpenHikesModel {
         )
         let recorder = Self.makeRecorder(
             container: container,
-            source: SystemRecordingLocationSource(registration: significantLocationRegistration),
+            source: SystemRecordingLocationSource(registration: shared.significantLocationRegistration),
             trailGraphProvider: graphs.trails,
             defaults: defaults,
-            liveActivityController: liveActivities,
+            liveActivityController: shared.liveActivities,
             movementReminders: reminders,
             workoutWriter: Self.makeWorkoutWriter(),
             // Read once per saved hike, for the workout Health is handed —
             // which is why the weather manager is built before the recorder.
             weatherState: { [weak weatherManager] in weatherManager?.state ?? .idle }
         )
-        let locationManager = LocationManager(manager: Self.dormantLocationSource())
-        let communityTransport = Self.makeCommunityTransport(retryDeadline: overpassDeadline)
 
         return LaunchDependencies(
-            graphs: graphs,
-            overpassDeadline: overpassDeadline,
-            reminders: reminders,
-            backgroundTracker: backgroundTracker,
-            autoSave: autoSave,
+            shared: shared,
             recorder: recorder,
-            locationManager: locationManager,
             weatherManager: weatherManager,
-            communityTransport: communityTransport,
-            selectedLine: selectedLine
+            trailGraph: graphs.trails,
+            routingGraph: graphs.routing,
+            reminders: reminders
         )
     }
 
-    /// The UI-testing path's dependencies, behind the same interval names.
+    /// The UI-testing path's dependencies.
     ///
     /// A second factory rather than a parameter on the first, because the two
     /// paths genuinely differ: the recorder here is constructed directly with
@@ -775,40 +739,24 @@ private extension OpenHikesModel {
     static func makeUITestingDependencies(
         container: ModelContainer,
         defaults: UserDefaults
-    ) -> UITestingDependencies {
+    ) -> LaunchDependencies {
+        let shared = SharedDependencies(container: container, defaults: defaults)
         let graphProvider = AppLaunchEnvironment
             .trailGraphFixtureName
             .flatMap { name in
                 BundledTrailGraphProvider(fixtureName: name)
             }
-        let liveActivities = Self.makeLiveActivityController(defaults: defaults)
-        let significantLocationRegistration = Self.makeSignificantLocationRegistration()
-        // One for every reader of the selected line, so the selection reads
-        // it once rather than once each.
-        let selectedLine = SelectedLine()
-        let backgroundTracker = BackgroundTrailTracker(
-            container: container,
-            monitor: significantLocationRegistration.client(
-                for: .trailMatching,
-                monitor: Self.dormantLocationSource()
-            ),
-            defaults: defaults,
-            liveActivityController: liveActivities,
-            lines: selectedLine
-        )
-        let autoSave = Self.makeAutoSaveController(defaults: defaults, lines: selectedLine)
         let recorder = HikeRecorder(
             container: container,
             saveModelContext: Self.uiTestingSave(),
-            source: SystemRecordingLocationSource(registration: significantLocationRegistration),
+            source: SystemRecordingLocationSource(registration: shared.significantLocationRegistration),
             trailGraphProvider: graphProvider,
             defaults: defaults,
-            liveActivityController: liveActivities,
+            liveActivityController: shared.liveActivities,
             journalDirectory: AppLaunchEnvironment.recordingJournalDirectory(),
             autoPausePolicy: Self.uiTestingAutoPausePolicy(),
             automaticallyRecovers: false
         )
-        let locationManager = LocationManager(manager: Self.dormantLocationSource())
         // Inert for the reason the geocoder is absent above: a UI-test launch
         // must leave nothing of itself outside the app. Publishing would write
         // this run's fixture reading into the real App Group — where the
@@ -819,38 +767,13 @@ private extension OpenHikesModel {
             store: WeatherReadingStore(defaults: defaults),
             widgetPublisher: .inert
         )
-        // The launch's one, as on the shipping path, for whatever a scenario
-        // lets past the guards.
-        let overpassDeadline = OverpassRetryDeadline()
-        let communityTransport = Self.makeCommunityTransport(retryDeadline: overpassDeadline)
 
-        return UITestingDependencies(
-            overpassDeadline: overpassDeadline,
-            graphProvider: graphProvider,
-            backgroundTracker: backgroundTracker,
-            autoSave: autoSave,
+        return LaunchDependencies(
+            shared: shared,
             recorder: recorder,
-            locationManager: locationManager,
             weatherManager: weatherManager,
-            communityTransport: communityTransport,
-            selectedLine: selectedLine
+            trailGraph: graphProvider
         )
-    }
-
-    struct UITestingDependencies {
-        /// Overpass's one retry deadline for the launch: see
-        /// ``OverpassRetryDeadline``.
-        let overpassDeadline: OverpassRetryDeadline
-        let graphProvider: BundledTrailGraphProvider?
-        let backgroundTracker: BackgroundTrailTracker
-        let autoSave: AutoSaveController
-        let recorder: HikeRecorder
-        let locationManager: LocationManager
-        let weatherManager: WeatherManager
-        let communityTransport: (any CommunityTransporting)?
-        /// The selected hike's line, read once for the tracker, auto-save and
-        /// the map — see ``SelectedLine``.
-        let selectedLine: SelectedLine
     }
 }
 
