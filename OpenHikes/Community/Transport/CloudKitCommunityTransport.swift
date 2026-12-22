@@ -286,7 +286,8 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         try await contents(of: listing, downloadingInto: directory)
     }
 
-    /// What both of the two above actually do.
+    /// What opening a listing and opening a submission still under review
+    /// (``detail(ofPending:downloadingInto:)``) both do.
     ///
     /// A split rather than a shared base or a flag, which is the pattern the
     /// preview screen's own reuse follows: the two callers differ in *what

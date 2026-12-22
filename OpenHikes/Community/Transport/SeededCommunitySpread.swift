@@ -4,10 +4,9 @@
 //
 //  Where each seeded hike stands on the map.
 //
-//  Its own file because ``SeededCommunityTransport`` is at the 500-line limit,
-//  and because this is one idea rather than a corner of that one: the seeded
-//  listings all began at exactly ``SeededCommunityTransport/startLatitude``,
-//  and the map pins for them — which are allowed to declutter, see
+//  Its own file because this is one idea rather than a corner of
+//  ``SeededCommunityTransport``: the seeded listings all began at exactly
+//  ``SeededCommunityTransport/startLatitude``, and the map pins for them — which are allowed to declutter, see
 //  `MapCommunityAnnotations.swift` — therefore drew as a single marker at
 //  every zoom. Three hikes sharing one pin is not what the pins are for.
 //

@@ -7,13 +7,13 @@
 //
 //  A ``CommunityTransporting`` that holds the CloudKit one and a
 //  ``CuratedTrailSourcing``, rather than teaching ``CommunityBrowser`` about a
-//  second source. The browser is 1,025 lines and already parameterised on a
-//  two-case question with two task handles, two accept branches and two fail
-//  branches; a third would touch every one of them. Nothing above this line
-//  has to change, and the one thing above it that can tell there are two is
-//  that either half may arrive early — see the fourth rule.
+//  second source. The browser is already parameterised on which question it is
+//  answering, and a second source would touch every one of its branches.
+//  Nothing above this line has to change, and the one thing above it that can
+//  tell there are two is that either half may arrive early — see the fourth
+//  rule.
 //
-//  ## Four rules, and each of them is a correction to the obvious version
+//  ## The rules, each of them a correction to the obvious version
 //
 //  **A published hike never loses its place to a curated one.** The limit is
 //  spent on CloudKit first and only the remainder is filled from Overpass. The
@@ -388,10 +388,9 @@ nonisolated extension MergedCommunityTransport {
     // statement rather than an oversight. A contribution is a record in the
     // public database whichever kind of trail it is about — that is the whole
     // reason its target is a ``CommunityIdentity`` string and not a reference
-    // — so OpenStreetMap has nothing to answer here. The one place the two
-    // sources meet is ``detail(for:downloadingInto:)`` above, where a curated
-    // route's contributed photographs are fetched from CloudKit and hung on a
-    // hike Overpass described.
+    // — so OpenStreetMap has nothing to answer here. A curated route's
+    // ``detail(for:downloadingInto:)`` carries none of them: the preview asks
+    // for them by themselves.
 
     @concurrent
     func submitPhotos(_ draft: CommunityPhotoDraft) async throws -> String {

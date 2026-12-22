@@ -159,10 +159,8 @@ enum CommunityUploadQueueing {
         // skips a hike that already has a result, so the new submission would
         // never be asked about at all.
         //
-        // The listing itself is untouched by this; a published hike stays
-        // published and stays findable. What is cleared is only this device's
-        // record of it, which is what the share form promises when it says
-        // the published copy stays as it is.
+        // What is already published is untouched by this, and stays findable.
+        // What is cleared is only the hike's own record of it.
         hike[keyPath: kind.result] = nil
         setMarker(queueingFailure == nil ? nil : submissionID, of: kind, on: hike)
         // In the same commit, and for a version of the same reason: these

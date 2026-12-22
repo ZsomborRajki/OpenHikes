@@ -62,8 +62,7 @@ nonisolated struct CommunityPhotoTarget: Equatable, Hashable, Identifiable, Send
     /// contribution path serve all three cases.
     var listingID: String
 
-    /// What the trail is called, for the sentence on the share form and the
-    /// row in the reviewer's queue.
+    /// What the trail is called, to name it on screen.
     ///
     /// A convenience and never a claim. The listing's own title is whatever
     /// the reviewer published it under, and a contribution cannot change it —

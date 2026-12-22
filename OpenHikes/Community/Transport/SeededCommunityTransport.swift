@@ -66,11 +66,11 @@ import Synchronization
 nonisolated struct SeededCommunityTransport: CommunityTransporting {
     /// Which shape of database this launch wants.
     ///
-    /// Five, because the list has three states worth looking at and only one
-    /// of them is the happy one — and because two screens depend not on what
-    /// the list holds but on what a *reviewer* has done, or has yet to do. A
-    /// screen that has never been seen empty or broken is a screen whose empty
-    /// and broken states were written blind.
+    /// The list has several states worth looking at and only one of them is the
+    /// happy one, and some screens depend not on what the list holds but on
+    /// what a *reviewer* has done, or has yet to do. A screen that has never
+    /// been seen empty or broken is a screen whose empty and broken states
+    /// were written blind.
     enum Scenario: String, CaseIterable {
         /// ``curated``, plus photographs from Wikimedia Commons along its
         /// OpenStreetMap routes — see ``SeededCommonsPhotoSource``.

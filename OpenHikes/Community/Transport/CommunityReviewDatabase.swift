@@ -22,9 +22,9 @@
 //  suite would have to guess at. The queue read, publishing and declining go
 //  through it, and so does every paged browse query, the contributed
 //  photographs' included (`CloudKitCommunityTransport+Paging.swift`).
-//  Taking down and editing a submission's photographs still reach the
-//  database directly, so a suite that calls one of those calls the real
-//  public database.
+//  The two takedowns have a seam of their own, the `deleting:` closure their
+//  static forms take. Opening a submission and editing its photographs still
+//  reach the database directly, so no suite may call those.
 //
 //  The cursor is the one thing that is not CloudKit's own type, because a
 //  `CKQueryOperation.Cursor` has no initializer a suite could call. In the app

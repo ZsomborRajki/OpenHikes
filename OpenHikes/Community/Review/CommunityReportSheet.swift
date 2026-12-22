@@ -41,16 +41,6 @@ import Foundation
 import SwiftUI
 
 struct CommunityReportSheet: View {
-    /// Where the sheet is in the trip from form to handoff.
-    ///
-    /// One value rather than two booleans, for the reason
-    /// ``CommunityHikeView``'s `Phase` gives: a sheet that is both handed off
-    /// and reporting no mail app is a state nobody has to reason about if it
-    /// cannot be spelled.
-    ///
-    /// Not a one-way trip, which is the correction a review made. Both
-    /// outcomes below lead back to ``editing``, since neither of them is
-    /// evidence that the report got anywhere.
     let listing: CommunityListing
     /// The contributed set, when what is being reported is one photograph on
     /// the hike rather than the hike itself. `nil` is the ordinary report.

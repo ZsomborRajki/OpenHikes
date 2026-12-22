@@ -573,22 +573,6 @@ nonisolated struct CommunityHikeDetail: Sendable, CommunityReviewSubject {
         return visible
     }
 
-    /// Whether the pins and the assets still describe each other.
-    ///
-    /// Asked before a photograph is attached rather than trusted — by
-    /// ``CommunityImport``, which is the only thing that reads the two arrays
-    /// against each other. The two fields are written together by this app and
-    /// read back from a database a reviewer edits by hand, so they can
-    /// disagree, and the failure mode of not checking is a photograph silently
-    /// pinned to a different photograph's coordinate — which nothing
-    /// downstream could ever detect, and which a saved hike keeps for good.
-    ///
-    /// The check itself, and the rest of the pairing, is
-    /// ``CommunityReviewSubject``'s.
-    /// ``CloudKitCommunityTransport/detail(for:downloadingInto:)`` builds both
-    /// arrays from the same downloaded files, so nothing it hands back can
-    /// fail it.
-    ///
     /// The hike's own photographs are credited by the listing's author name,
     /// and reported, blocked and taken down as the hike — so there is no
     /// per-photograph attribution to carry. A contributed set is the case that
