@@ -153,9 +153,9 @@ struct TrailGraphCorridorTests {
             )
         }
 
-        let selected = TrailGraphCorridor.prefetchCoordinates(
-            for: corridor,
-            provider: provider
+        let selected = provider.firstCoordinatePerRegion(
+            in: corridor,
+            limit: TrailGraphCorridor.maximumGapRegions
         )
 
         #expect(selected.count == TrailGraphCorridor.maximumGapRegions)
@@ -175,9 +175,9 @@ struct TrailGraphCorridorTests {
         // North of what Web Mercator can draw, so it is in no region at all.
         let offTheMap = CLLocationCoordinate2D(latitude: 89.9, longitude: 12.9)
 
-        let selected = TrailGraphCorridor.prefetchCoordinates(
-            for: [offTheMap, east, west, eastAgain, offTheMap, westAgain],
-            provider: provider
+        let selected = provider.firstCoordinatePerRegion(
+            in: [offTheMap, east, west, eastAgain, offTheMap, westAgain],
+            limit: TrailGraphCorridor.maximumGapRegions
         )
 
         #expect(selected.map(\.latitude) == [east.latitude, west.latitude])

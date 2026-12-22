@@ -154,20 +154,6 @@ nonisolated enum TrailGraphCorridor {
         // does not.
         regions(from: start, to: end, limit: limit + 1).count > limit
     }
-
-    /// The distinct regions `coordinates` fall in, in first-seen order and
-    /// capped at `limit`, paired with a coordinate inside each.
-    ///
-    /// Returns coordinates rather than regions because that is what
-    /// ``TrailGraphProviding/prefetch(around:)`` takes — a provider that keys
-    /// its cache differently, or not at all, stays free to.
-    static func prefetchCoordinates(
-        for coordinates: [CLLocationCoordinate2D],
-        provider: any TrailGraphProviding,
-        limit: Int = maximumGapRegions
-    ) -> [CLLocationCoordinate2D] {
-        provider.firstCoordinatePerRegion(in: coordinates, limit: limit)
-    }
 }
 
 // MARK: - The walk
@@ -297,8 +283,8 @@ nonisolated extension TrailGraphProviding {
             guard row >= 0, row < count else { continue }
             for deltaX in -1...1 where deltaX != 0 || deltaY != 0 {
                 result.append(
-                    Self.regionCenter(
-                        zoom: region.zoom,
+                    SlippyTileMath.center(
+                        z: region.zoom,
                         x: SlippyTileMath.wrap(region.x + deltaX, to: count),
                         y: row
                     )
@@ -306,14 +292,5 @@ nonisolated extension TrailGraphProviding {
             }
         }
         return result
-    }
-
-    /// The centre of a region's slippy tile (``SlippyTileMath/center(z:x:y:)``).
-    static func regionCenter(
-        zoom: Int,
-        x: Int,
-        y: Int
-    ) -> CLLocationCoordinate2D {
-        SlippyTileMath.center(z: zoom, x: x, y: y)
     }
 }

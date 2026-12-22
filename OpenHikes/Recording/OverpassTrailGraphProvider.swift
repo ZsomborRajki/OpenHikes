@@ -233,7 +233,7 @@ nonisolated struct AssembledTrailGraph: Sendable {
 
     /// Whether the graph may lack ground the route crosses that a later read
     /// could add: ``missingRegions``.
-    var isPartial: Bool { failure != nil || !missingRegions.isEmpty }
+    var isPartial: Bool { !missingRegions.isEmpty }
 
     /// The graph as ``TrailGraphProviding/graph(covering:)`` hands it on:
     /// whatever could be assembled, and the first failure thrown only when
@@ -536,13 +536,15 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         let capturedEndpoint = endpoint
         let capturedTransport = transport
         let capturedSquares = squares
+        let capturedDeadline = retryDeadline
+        let capturedClock = clock
         let task = Task { [weak self] () throws -> TrailGraph in
             do {
                 let graph = try await Self.fetchRegion(
                     key.region,
                     squares: capturedSquares,
-                    refusal: { [weak self] in await self?.overpassRefusalDelay() },
-                    refused: { [weak self] delay in await self?.recordOverpassRefusal(delay) ?? delay },
+                    retryDeadline: capturedDeadline,
+                    clock: capturedClock,
                     endpoint: capturedEndpoint,
                     transport: capturedTransport
                 )
@@ -745,33 +747,19 @@ extension OverpassTrailGraphProvider {
             .appendingPathComponent("TrailGraphTrails", isDirectory: true)
     }
 
-    /// How long Overpass has asked to be left alone, or `nil` when it has
-    /// not — checked before Overpass is asked by a provider with squares,
-    /// which ``joinFetch(for:startingIfNeeded:)`` lets past it.
-    func overpassRefusalDelay() -> TimeInterval? {
-        retryDeadline.delay(at: clock())
-    }
-
-    /// Overpass itself answered `429`: records it on the shared deadline and
-    /// says how long is left to wait, which an earlier refusal may make
-    /// longer than `delay`.
-    func recordOverpassRefusal(_ delay: TimeInterval) -> TimeInterval {
-        retryDeadline.refuse(for: delay, at: clock())
-    }
-
     /// A region's graph: from the squares when they answer, and otherwise
     /// from Overpass, unless Overpass has asked to be left alone.
     ///
     /// - Parameters:
-    ///   - refusal: how long Overpass has asked to be left alone, read before
-    ///     it is asked.
-    ///   - refused: records a `429` Overpass sent and answers how long is left
-    ///     to wait. Only that `429` reaches it, never the refusal above.
+    ///   - retryDeadline: read right before Overpass is asked, and told of a
+    ///     `429` Overpass sent, never of the refusal read from it.
+    ///   - clock: read afresh each time, because both the squares and Overpass
+    ///     are waited on in between.
     nonisolated static func fetchRegion(
         _ key: TrailGraphRegion,
         squares: TrailGraphSquareLibrary?,
-        refusal: @Sendable () async -> TimeInterval?,
-        refused: @Sendable (TimeInterval) async -> TimeInterval,
+        retryDeadline: OverpassRetryDeadline,
+        clock: @Sendable () -> Date,
         endpoint: URL,
         transport: Transport
     ) async throws -> TrailGraph {
@@ -780,13 +768,13 @@ extension OverpassTrailGraphProvider {
         // A region given up on while the squares were asked would otherwise
         // go on to ask Overpass for nobody.
         try Task.checkCancellation()
-        if let delay = await refusal() {
+        if let delay = retryDeadline.delay(at: clock()) {
             throw TrailGraphProviderError.rateLimited(retryAfter: delay)
         }
         do {
             return try await fetchGraph(for: key, endpoint: endpoint, transport: transport)
         } catch TrailGraphProviderError.rateLimited(let delay) {
-            throw TrailGraphProviderError.rateLimited(retryAfter: await refused(delay))
+            throw TrailGraphProviderError.rateLimited(retryAfter: retryDeadline.refuse(for: delay, at: clock()))
         }
     }
 }

@@ -23,8 +23,9 @@ import Synchronization
 /// everything a launch asks it through.
 ///
 /// A `final class` behind a `Mutex` rather than an actor, because it is read
-/// and written from inside the providers' own actors, where a hop would be a
-/// suspension for four lines.
+/// and written from inside its callers' own actors and from the providers'
+/// fetches, which run outside theirs, where a hop would be a suspension for
+/// four lines.
 nonisolated final class OverpassRetryDeadline: Sendable {
     private let until = Mutex<Date?>(nil)
 
