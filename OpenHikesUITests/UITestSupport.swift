@@ -261,8 +261,7 @@ extension XCTestCase {
     /// a progress summary are all drawn after the element holding them is in
     /// the tree, so reading `.label` on the line below `waitForExistence`
     /// asks the question before the answer exists. That race is invisible on
-    /// an idle machine and lost regularly under `--all`, where three
-    /// simulator clones share one machine's cores.
+    /// an idle machine and lost regularly on a busy one.
     ///
     /// Reporting the observed label is the other half. The
     /// `expectation(for:evaluatedWith:)` this replaces timed out with
@@ -766,8 +765,8 @@ extension XCTestCase {
     ///
     /// Three taps are select-all when the system reads them as one gesture and
     /// three carets when it does not, and which one happens depends on how
-    /// loaded the machine is. Under a three-clone `--all` the new name is
-    /// therefore *inserted* into the old one and the screen ends up titled
+    /// loaded the machine is. On a busy one the new name is therefore
+    /// *inserted* into the old one and the screen ends up titled
     /// "Thumsee LoopRenamed Route (fast, simulated)" — a failure that reads as
     /// a broken rename and is nothing of the sort. It was seen four times
     /// across two branches under load and never once on a quiet machine.

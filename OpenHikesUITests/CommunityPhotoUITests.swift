@@ -22,8 +22,7 @@
 //    feature, and before it a curated route's screen had no strip at all.
 //  - **The credit is on the photograph.** These sit on a screen headed with
 //    somebody else's name, so the credit is the only thing saying whose they
-//    are — and it is drawn in the navigation title, because the page is a
-//    picture edge to edge and a caption would sit on top of it.
+//    are. It is the caption in the bar along the photograph's foot.
 //  - **Report and Block are about the contributor.** Guideline 1.2's two
 //    halves follow the content rather than the hike: blocking whoever
 //    published the trail would hide nothing about a photograph somebody else

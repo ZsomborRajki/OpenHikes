@@ -5,9 +5,10 @@
 //  The sweep, run once per screen.
 //
 //  `performAccessibilityAudit` walks the live element tree and reports
-//  unlabelled controls, clipped text at large type sizes, contrast failures
-//  and hit regions too small to reach — the class of regression that arrives
-//  quietly, in a view nobody thought to re-check. It is per screen rather than
+//  unlabelled controls, conflicting traits, text no element stands for and hit
+//  regions too small to reach — the class of regression that arrives quietly,
+//  in a view nobody thought to re-check. Clipped text, contrast and Dynamic
+//  Type are left out, so nothing here covers them. It is per screen rather than
 //  once because it only ever sees what is on screen at the time, which is why
 //  a screen with no test here has no coverage at all.
 //

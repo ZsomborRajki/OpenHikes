@@ -364,11 +364,11 @@ nonisolated final class RecordingUITests: XCTestCase {
         )
     }
 
-    /// Matching a trace against the bundled graph is real work on a cold
-    /// simulator, and saving writes the route plus its widget payload.
     /// Reading the saved line and its trace back, and measuring them, is
     /// real work on a cold simulator.
     private static let matchTimeout: TimeInterval = 30
+    /// Matching a trace against the bundled graph is real work on a cold
+    /// simulator, and saving writes the route plus its widget payload.
     private static let saveTimeout: TimeInterval = 20
     private static let checkedHikeName = "Checked Route"
 

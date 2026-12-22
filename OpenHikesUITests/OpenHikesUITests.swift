@@ -4,8 +4,8 @@
 //
 //  The map, the sheet and a hike's own screen — the app driven the way
 //  someone browsing their walks drives it. Recording lives in
-//  ``RecordingUITests``, photos in ``PhotoUITests``, settings and diagnostics
-//  in ``SettingsUITests``, and everything spoken in ``AccessibilityUITests``.
+//  ``RecordingUITests``, photos in ``PhotoUITests``, settings in
+//  ``SettingsUITests``, and everything spoken in ``AccessibilityUITests``.
 //  Fixtures, launch helpers and location plumbing are shared through
 //  `UITestSupport.swift`.
 //

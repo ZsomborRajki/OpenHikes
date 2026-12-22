@@ -18,9 +18,9 @@
 //  `AccessibilityUITests` methods, they run in the `accessibility-ui-tests`
 //  job with the rest, and `--suite AccessibilityUITests` still selects them.
 //
-//  A separate file from that one because the class itself has no room: it
-//  measures 420 lines against `type_body_length`'s error at 450, and these two
-//  do not belong under a header about Community forms.
+//  A separate file from that one because the class itself has no room
+//  under `type_body_length`, and these two do not belong under a header about
+//  Community forms.
 //
 
 import XCTest
@@ -102,8 +102,9 @@ extension AccessibilityUITests {
     ///
     /// `--ui-test-weather` is what makes it reachable at all — the real
     /// WeatherKit reading is a network answer no suite may wait on — and the
-    /// gesture is the one `OpenHikesUITests.testTheWeatherBadgeOpensTheWhole`
-    /// `Reading` already makes.
+    /// gesture is the one
+    /// `OpenHikesUITests.testTheWeatherBadgeOpensTheWholeReading` already
+    /// makes.
     @MainActor
     func testWeatherDetailSheetPassesAccessibilityAudit() throws {
         let app = launchApp(arguments: ["--ui-test-weather"])
