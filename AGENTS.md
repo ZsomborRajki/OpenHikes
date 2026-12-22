@@ -600,6 +600,8 @@ is promoted, and stamps the version at build time: the tags, not
 - **Following a trail is a walk, and the walk outlives the screen.**
   `TrailWalkSession` is the only place a walk starts. One walk runs at a time,
   and it pins `BackgroundTrailTracker`.
+  - With its hike's screen closed, the map's location moves a walk on
+    (`BackgroundTrailTracker.hikerMoved(to:)`), and often nothing else does.
   - The walk in progress is device-local, on `HikeLocalState`, written at
     milestones and never per fix.
   - A walk is bound to its line: it ends when its route is edited, and its

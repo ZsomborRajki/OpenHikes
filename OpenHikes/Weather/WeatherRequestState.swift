@@ -15,7 +15,7 @@
 //
 //  The other change is that *why* a request is being considered now matters.
 //  A hiker who has just searched for a city is owed an answer immediately; a
-//  significant-change event is worth a request but not an unlimited number of
+//  hiker's move is worth a request but not an unlimited number of
 //  them; a hiker who asks where they are is looking at the badge for the
 //  answer, and is owed a newer one than a reading that is merely not old
 //  yet; a reading that has simply expired can wait for its deadline. One
@@ -39,12 +39,11 @@ nonisolated struct WeatherPollingPolicy: Sendable {
     /// The floor under requests the hiker's movement asks for, and under
     /// the ones they ask for themselves at the map's location button.
     ///
-    /// Significant-change delivery is already coarse — hundreds of metres at
-    /// best, and cell-handoff driven rather than distance driven — so this is
-    /// not there to thin out a stream that arrives too fast. It is there so a
-    /// burst of events during a drive, or a receiver flapping between two
-    /// cells, cannot turn into a burst of metered requests. A button pressed
-    /// over and over is the same burst by hand.
+    /// Moves are already minutes apart — see ``LocationManager/lastMove`` —
+    /// except the first after each return to the app. This is there so that
+    /// leaving and coming back over and over, during a drive, cannot turn
+    /// into a burst of metered requests. A button pressed over and over is
+    /// the same burst by hand.
     ///
     /// A movement it refuses is not forgotten: the subject comes due when
     /// the floor runs out — see
@@ -73,7 +72,7 @@ nonisolated enum WeatherRequestReason: Sendable {
     /// recording started. The user asked, so the bar is the freshness of what
     /// is already held for *that* subject and nothing else.
     case focus
-    /// Significant-change delivery moved the hiker, and the subject follows
+    /// The hiker moved appreciably, and the subject follows
     /// them.
     case movement
 }
@@ -113,7 +112,7 @@ nonisolated struct WeatherRequestState: Sendable {
     /// finds a request about where the subject was still out, and either way
     /// the reading the badge ends up with is for the old position. Left at
     /// that, it stood until the reading expired: a launch whose first fix
-    /// arrived a moment after significant-change delivery's cached one drew
+    /// arrived a moment after a cached one drew
     /// the cached position's forecast for a quarter of an hour. So the
     /// subject comes due at the movement floor instead — see
     /// ``nextEligibleDate(key:policy:)`` — and is held to that floor whatever
@@ -202,7 +201,7 @@ nonisolated struct WeatherRequestState: Sendable {
     /// When this subject next comes due without anything else happening, or
     /// `nil` if it is not waiting on a clock at all.
     ///
-    /// The poll wakes on a new subject and on significant-change delivery;
+    /// The poll wakes on a new subject and on the hiker's moves;
     /// this is what tells it when to wake *without* either, so a reading that
     /// expires — or a failure whose backoff runs out — while the hiker stands
     /// still is still refreshed on time.

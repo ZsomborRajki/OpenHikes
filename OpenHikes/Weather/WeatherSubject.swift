@@ -178,7 +178,7 @@ final class WeatherFocus {
     func pinToHiker(at coordinate: CLLocationCoordinate2D?) {
         isPinnedToHiker = true
         // Ownership cannot wait for a fix. Drop a previous place's subject
-        // until significant-change delivery can supply the hiker's position.
+        // until the next move can supply the hiker's position.
         subject = coordinate.map { .me($0) }
     }
 
@@ -209,7 +209,7 @@ final class WeatherFocus {
         setSubject(.me(coordinate))
     }
 
-    /// A new position for the hiker, from significant-change delivery.
+    /// A new position for the hiker, from ``LocationManager/lastMove``.
     ///
     /// Moves the subject only when the subject is about the hiker: `me`
     /// always, a `trail` when they are inside ``trailFollowRadius`` of it, and

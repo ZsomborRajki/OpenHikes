@@ -131,9 +131,20 @@ final class LocationManager: NSObject {
     /// coordinate itself is read in the action that uses it.
     private(set) var hasFix = false
 
-    /// When the receiver took the fix ``coordinate`` is from, for a reader
-    /// weighing it against another feed's — see `OpenHikesModel+Weather.swift`.
-    var fixDate: Date? { latestLocation?.timestamp }
+    /// The fix the hiker last moved appreciably at: the first one, the first
+    /// after each return to the foreground, and otherwise one both
+    /// ``moveMeters`` and ``moveInterval`` on from the last. Written by
+    /// ``noteMove(to:at:)`` alone.
+    ///
+    /// What the weather poll wakes on and what moves a walk on with its
+    /// screen closed. It may be up to ``LocationFixPolicy/backgroundMaximumAge``
+    /// old when it is taken, so nothing about where the hiker stands on the
+    /// map reads it, and no SwiftUI body does.
+    private(set) var lastMove: CLLocation?
+
+    /// Handed each ``lastMove`` as it is written, which is only while the app
+    /// is in front.
+    @ObservationIgnored var didMove: (CLLocation) -> Void = { _ in /* nobody to tell */ }
 
     /// What CoreLocation currently allows this app, as the app's own
     /// observable state.
@@ -181,6 +192,13 @@ final class LocationManager: NSObject {
     /// hiker has moved this far from the last fix, so standing still produces
     /// nothing and walking a fix every twenty seconds or so.
     private static let baselineDistanceFilter: CLLocationDistance = 25
+    /// How far a move is. Short of `TrailWalkPolicy.gapBoundMeters` on
+    /// purpose, by enough for the filter above and some bends: a walk does
+    /// not count the ground between two matches further apart than that.
+    static let moveMeters: CLLocationDistance = 400
+    /// And how long after the last one. Without it a car would move the
+    /// weather's subject every few hundred metres.
+    static let moveInterval: TimeInterval = 5 * 60
     /// Set by ``start()``: the map has appeared and wants a feed. Nothing turns
     /// the receiver on before that, because `start()` is also where the
     /// authorization prompt comes from.
@@ -192,10 +210,19 @@ final class LocationManager: NSObject {
     /// cannot stand in for this: a grant made in Settings arrives while this
     /// app is in the background.
     @ObservationIgnored private var isForeground = true
+    /// Whether the next fix is a move wherever it is, because the app has
+    /// been away since the last one. Set by ``stop()``.
+    @ObservationIgnored private var nextFixIsMove = false
+    /// Reads the current time, which a fix's age is measured against.
+    @ObservationIgnored private let clock: @Sendable () -> Date
 
-    init(manager: (any ForegroundLocationSource)? = nil) {
+    init(
+        manager: (any ForegroundLocationSource)? = nil,
+        clock: @escaping @Sendable () -> Date = { Date() }
+    ) {
         let source = manager ?? CLLocationManager()
         self.manager = source
+        self.clock = clock
         // Read before the delegate is assigned, so the property is truthful
         // from the first body that reads it rather than from the first
         // callback. CoreLocation does deliver one on assignment, but a view
@@ -231,6 +258,7 @@ final class LocationManager: NSObject {
     /// significant-change delivery.
     func stop() {
         isForeground = false
+        nextFixIsMove = true
         reconcile()
     }
 
@@ -292,9 +320,12 @@ final class LocationManager: NSObject {
     }
 
     private func publish(_ location: CLLocation) {
+        let now = clock()
+        noteMove(to: location, at: now)
         guard LocationFixPolicy.accepts(
             location,
-            maximumAge: LocationFixPolicy.foregroundMaximumAge
+            maximumAge: LocationFixPolicy.foregroundMaximumAge,
+            now: now
         ) else { return }
         latestLocation = location
 
@@ -309,8 +340,31 @@ final class LocationManager: NSObject {
         hasFix = true
     }
 
+    /// Writes ``lastMove`` if `location` is one, by the rule it states.
+    ///
+    /// Before the limit ``coordinate`` is held to: a position from a few
+    /// minutes ago is close enough for a forecast, and is often all there is
+    /// for the first seconds. Never one older than a fix already taken, which
+    /// would put the hiker back where they were.
+    private func noteMove(to location: CLLocation, at now: Date) {
+        guard isForeground, LocationFixPolicy.accepts(
+            location,
+            maximumAge: LocationFixPolicy.backgroundMaximumAge,
+            now: now
+        ) else { return }
+        if let latestLocation, location.timestamp <= latestLocation.timestamp { return }
+        if let lastMove {
+            let elapsed = location.timestamp.timeIntervalSince(lastMove.timestamp)
+            let hasMoved = elapsed >= Self.moveInterval && location.distance(from: lastMove) >= Self.moveMeters
+            guard hasMoved || (nextFixIsMove && elapsed > 0) else { return }
+        }
+        nextFixIsMove = false
+        lastMove = location
+        didMove(location)
+    }
+
     /// Returns a current fix only when its uncertainty is narrow enough for
-    /// the caller's matching tolerance. Map centering and weather can still
+    /// the caller's matching tolerance. Map centering can still
     /// use reduced-accuracy locations through ``coordinate``.
     ///
     /// Position and course come from one `CLLocation` rather than from two
@@ -321,7 +375,8 @@ final class LocationManager: NSObject {
               LocationFixPolicy.accepts(
                 latestLocation,
                 maximumAge: LocationFixPolicy.foregroundMaximumAge,
-                maximumHorizontalAccuracy: maximumHorizontalAccuracy
+                maximumHorizontalAccuracy: maximumHorizontalAccuracy,
+                now: clock()
               ) else { return nil }
         return RouteFix(
             coordinate: latestLocation.coordinate,

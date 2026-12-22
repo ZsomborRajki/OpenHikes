@@ -2,11 +2,13 @@
 //  BackgroundTrailTracker.swift
 //  OpenHikes
 //
-//  Keeps the widget trail snapshot fresh from two independent feeds:
+//  Keeps the widget trail snapshot fresh from three places:
 //  a throttled foreground push (`publishLiveFix`, called from
-//  HikeDetailView's existing auto-follow loop — no extra permission needed)
-//  and a background one, driven by significant-location-change delivery,
-//  which can relaunch this app after it's been suspended or terminated.
+//  HikeDetailView's existing auto-follow loop — no extra permission needed);
+//  the map's own location, each time the hiker has moved appreciably with
+//  the app in front and that screen closed (`hikerMoved(to:)`); and
+//  significant-location-change delivery, which can relaunch this app after
+//  it's been suspended or terminated.
 //
 //  Deliberately a *separate* CLLocationManager from LocationManager — that
 //  one's continuous, when-in-use, foreground-tuned behavior (see its own
@@ -19,7 +21,7 @@
 //  registers the app rather than the manager it was asked of, so the `start`
 //  and `stop` calls below do not reach CoreLocation directly. They state this
 //  feature's wish, and the registration decides — which is what stops
-//  `syncMonitoring` standing the weather badge's feed down along with this one.
+//  `syncMonitoring` ending a paused recording's watch along with this one.
 //
 //  Significant-change monitoring (unlike continuous background updates)
 //  relies on neither `allowsBackgroundLocationUpdates` nor the "Location
@@ -165,6 +167,11 @@ final class BackgroundTrailTracker: NSObject {
     /// out-and-back is the exact ambiguity that reference exists to resolve.
     private var backgroundMatchTask: Task<Void, Never>?
     private var backgroundMatchSequence: UInt64 = 0
+
+    /// The last fix matched, and the screens matching fixes themselves: see
+    /// `BackgroundTrailTracker+Moves.swift`, which is why neither is private.
+    @ObservationIgnored var lastMatchedFix: MatchedFix?
+    @ObservationIgnored var screenFeeds: [UUID: ScreenFeed] = [:]
 
     /// The App Group write currently in flight for the live fix, and the
     /// counter that bounds a wait on it. Chained for ordering — see
@@ -459,8 +466,10 @@ final class BackgroundTrailTracker: NSObject {
 
     // MARK: Background feed
 
-    /// Matches a significant-change fix against the persisted selection and
-    /// publishes it.
+    /// Matches a fix against the persisted selection and publishes it: a
+    /// significant change, or a move the map's location noticed.
+    ///
+    /// Internal for `BackgroundTrailTracker+Moves.swift`.
     ///
     /// The main actor's share is the fix policy check and nothing else. What
     /// follows it — reading the hike, building a `RouteProfile` and projecting
@@ -469,15 +478,8 @@ final class BackgroundTrailTracker: NSObject {
     /// a relaunched process has no profile in memory, so a hike imported from
     /// a five-hour GPX rebuilds all twenty thousand points before it can say
     /// where the hiker is.
-    private func handleBackgroundFix(_ location: CLLocation) {
-        // Significant-location-change delivery can include stale cached fixes
-        // on relaunch. Matching also requires uncertainty no wider than the
-        // same route tolerance used by foreground tracking.
-        guard LocationFixPolicy.accepts(
-            location,
-            maximumAge: LocationFixPolicy.backgroundMaximumAge,
-            maximumHorizontalAccuracy: RouteProfile.followMatchThresholdMeters
-        ) else { return }
+    func handleBackgroundFix(_ location: CLLocation, from source: FixSource = .significantChange) {
+        guard isMatchable(location) else { return }
         // Before the match rather than inside it, and before the tracked hike
         // is even read. Matching is the only thing that used to reach the
         // session here, so a hiker who left the trail produced nothing but
@@ -489,6 +491,7 @@ final class BackgroundTrailTracker: NSObject {
         // Kept even though monitoring is now disarmed on deselection: a fix
         // already in flight can still land in the window between the two.
         guard let hikeID = trackedHikeID else { return }
+        guard takes(location, from: source, for: hikeID) else { return }
 
         let modelContainer = container
         let coordinate = location.coordinate
@@ -525,6 +528,8 @@ final class BackgroundTrailTracker: NSObject {
                 )
             }
             guard let matched, selectionRevision == revision, trackedHikeID == hikeID else { return }
+            // The hike's screen may have opened while this was being matched.
+            guard !leavesToScreen(source, hikeID: hikeID) else { return }
             // An unmatched fix leaves the reference alone: it says nothing
             // about where along the route the hiker is.
             if let distance = matched.matchedDistance {

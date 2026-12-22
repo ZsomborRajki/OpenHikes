@@ -12,24 +12,22 @@
 //  The loop used to be about the hiker's position, waking on every accepted
 //  fix and rounding it onto a grid to decide whether that position was news.
 //  It is now about ``WeatherFocus/subject`` — see ``WeatherSubject`` for why —
-//  and wakes on six things:
+//  and wakes on five things:
 //
 //  - the subject changed, because a recording started, a hike was selected, a
 //    search resolved or the map turned to follow the hiker;
 //  - the hiker asked where they are, at the map's location button, which is
 //    heard on its own because it often changes nothing: the subject is
 //    already the hiker, standing where they stood;
-//  - the hiker moved appreciably, via significant-change delivery, and the
-//    subject is one that follows them;
-//  - the launch got its first fix, which is the same news from the feed the
-//    map already runs — see *A launch* below;
+//  - the hiker moved appreciably, and the subject is one that follows them:
+//    ``LocationManager/lastMove``, which the first fix of a launch writes too;
 //  - the reading for the current subject came due, which is one sleep to an
 //    exact deadline re-armed after each pass rather than a tick;
 //  - a walk or a recording started or ended, which asks for nothing and only
 //    re-reads the badge for a severe-weather alert that has just become the
 //    hiker's — see ``WeatherAlertSession``.
 //
-//  Which of the first five it was is carried into ``WeatherRequestState`` as
+//  Which of the first four it was is carried into ``WeatherRequestState`` as
 //  a ``WeatherRequestReason``, because they do not deserve the same answer: a
 //  search the user just typed is owed a request now, a hiker who asks where
 //  they are is owed a reading newer than one that is merely not old yet, and
@@ -38,20 +36,11 @@
 //  **A launch.** Nothing has focused when the loop starts, unless a selection
 //  was restored: the reading on the badge is the stored one
 //  (``WeatherManager/restoreLastReading()``), with no subject behind it. The
-//  loop leaves it there, and the first fix of the foreground feed makes the
-//  hiker the subject, as a movement would. Significant-change delivery was
-//  once the only thing that could, and it is not enough: it hands over what
-//  the system last knew as it starts, which is refused when it is more than
-//  a few minutes old, and then says nothing more to a hiker who stays where
-//  they are. That launch drew no weather at all, and cleared the widget's.
-//
-//  **Two feeds say where the hiker is, and the newer fix is where they
-//  are.** What significant-change delivery hands over as it starts can be
-//  minutes older than the first fix, and arrive on either side of it. After
-//  it, it moves nothing. Before it, its request is out or just answered when
-//  the first fix lands, and the floor that keeps a drive from being a burst
-//  of requests refuses the fix one. ``WeatherRequestState`` owes that
-//  movement a request when the floor runs out, so the badge is not left on
+//  loop leaves it there, and the first fix makes the hiker the subject, as
+//  any move does. That fix can be a position a few minutes old, which is near
+//  enough for a forecast, and the next move brings the badge to where the
+//  hiker is by then. When the floor refuses a movement its request,
+//  ``WeatherRequestState`` owes the subject one, so the badge is not left on
 //  the older position's forecast until it expires.
 //
 //  **A request runs beside the loop, not in it.** Awaited in place, a
@@ -66,7 +55,7 @@
 //
 //  **An answer is counted by the next pass, whatever woke it.** The request
 //  leaves it in an inbox in the same turn as its reading reaches the badge,
-//  and wakes the loop with a seventh wake, so that there is a next pass.
+//  and wakes the loop with a sixth wake, so that there is a next pass.
 //  Carried in the wake, it was counted only when `merge` got round to that
 //  wake, which hands its streams' elements over in no order between them:
 //  a press of the location button made once the reading was on screen
@@ -109,8 +98,6 @@ private enum WeatherWake: Sendable {
     /// the time the loop hears it.
     case asked(String)
     case expiry
-    /// The foreground feed's first fix of the launch — see this file's header.
-    case firstFix
     case focus
     case movement
     case session
@@ -177,10 +164,7 @@ extension OpenHikesModel {
         let wakes = merge(
             weatherFocus.subjects.map { _ in WeatherWake.focus },
             merge(
-                significantLocations.movements.map { _ in WeatherWake.movement },
-                // Once false and once true: `hasFix` is written at the first
-                // fix and never again.
-                observedValues { self.locationManager.hasFix }.map { _ in WeatherWake.firstFix },
+                observedValues { self.locationManager.lastMove }.map { _ in WeatherWake.movement },
                 answers.map { _ in WeatherWake.answered }
             ),
             merge(
@@ -259,13 +243,13 @@ extension OpenHikesModel {
     /// Whether `wake` has nothing left to say about the subject in front.
     ///
     /// News of where the hiker is, when it leaves the subject as it was: a
-    /// searched place, a trail they are nowhere near, or a feed whose stream
-    /// is only saying first that it has no position yet. And an ask about a
+    /// searched place, a trail they are nowhere near, or a stream that is only
+    /// saying first that there is no position yet. And an ask about a
     /// subject a search or a selection has since replaced — that one has a
     /// wake of its own, and is owed a focus's floor, not an ask's.
     private func isOvertaken(_ wake: WeatherWake) -> Bool {
         switch wake {
-        case .firstFix, .movement: !subjectFollowedTheHiker()
+        case .movement: !subjectFollowedTheHiker()
         case .asked(let key): weatherFocus.subject?.key != key
         case .answered, .expiry, .focus, .session: false
         }
@@ -275,24 +259,8 @@ extension OpenHikesModel {
     /// and the subject is one that follows them — see
     /// ``WeatherFocus/hikerMoved(to:)``.
     private func subjectFollowedTheHiker() -> Bool {
-        guard let coordinate = newestHikerCoordinate else { return false }
+        guard let coordinate = locationManager.lastMove?.coordinate else { return false }
         return weatherFocus.hikerMoved(to: coordinate)
-    }
-
-    /// Where the hiker is, by whichever feed's fix is the newer — see *Two
-    /// feeds* in this file's header.
-    ///
-    /// Asked for by either feed's wake, so a cached significant-change
-    /// location that arrives after the first fix reads as that fix again,
-    /// and moves nothing. The foreground feed's fix can be the older one
-    /// too: back from the background, it is the position the app left with
-    /// until the receiver has a new one.
-    private var newestHikerCoordinate: CLLocationCoordinate2D? {
-        guard let foreground = locationManager.fixDate else { return significantLocations.coordinate }
-        guard let significant = significantLocations.fixDate, significant > foreground else {
-            return locationManager.coordinate
-        }
-        return significantLocations.coordinate
     }
 
     /// The badge with no subject to be about.
@@ -400,8 +368,7 @@ private extension WeatherWake {
         case .asked: .asked
         case .expiry: .expiry
         case .focus: .focus
-        // The first fix is a movement from nowhere.
-        case .firstFix, .movement: .movement
+        case .movement: .movement
         case .answered, .session: nil
         }
     }

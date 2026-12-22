@@ -15,16 +15,13 @@
 //  started anything, and a `stop` issued on the other stood the whole thing
 //  down.
 //
-//  Three objects want that registration for unrelated reasons.
-//  ``SignificantLocationFeed`` wants it while the app is on screen, so the
-//  weather badge can notice the hiker has changed region.
+//  Two objects want that registration for unrelated reasons.
 //  ``BackgroundTrailTracker`` wants it while a followed trail is near, so a
 //  suspended app still matches fixes against it.
 //  ``SystemRecordingLocationSource`` wants it while a recording is paused, so
 //  the hiker who walks on can be asked whether to resume. With a manager of
-//  its own to start and stop, each one's `stop` would end what the others
-//  started: the tracker re-syncing would take the badge's feed down, the feed
-//  standing down as the phone is pocketed would end the pause's watch, and a
+//  its own to start and stop, each one's `stop` would end what the other
+//  started: the tracker re-syncing would end the pause's watch, and a
 //  recording starting would end the tracker's matching.
 //
 //  So the decision is owned here, once. Delivery is not: each consumer keeps
@@ -41,16 +38,7 @@ import Foundation
 /// reasons this app has for wanting it.
 final class SignificantLocationRegistration {
     /// Why the app wants significant-change delivery.
-    ///
-    /// The cases are not variants of one thing: one is a foreground
-    /// convenience and the others are background features. They share only the
-    /// CoreLocation service underneath, which is precisely the thing that has
-    /// to be shared carefully.
     enum Reason: Hashable, CaseIterable, Sendable {
-        /// The weather badge's "have they moved far enough that the region
-        /// this reading is for is now wrong" feed. Armed only while the app is
-        /// on screen — see ``SignificantLocationFeed``.
-        case movementFeed
         /// Background matching against a followed trail — see
         /// ``BackgroundTrailTracker``. Meant to stay armed after the app
         /// leaves the foreground.

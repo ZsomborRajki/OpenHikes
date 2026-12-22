@@ -440,7 +440,6 @@ extension WalkOrRecordTests {
             hikeRecorder: hikeRecorder,
             locationManager: LocationManager(),
             weatherManager: WeatherManager(widgetPublisher: .inert),
-            significantLocations: SignificantLocationFeed(monitor: DormantLocationSource()),
             defaults: try makeScratchDefaults()
         )
         let point = RecordingPoint(

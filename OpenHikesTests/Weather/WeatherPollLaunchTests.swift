@@ -8,13 +8,13 @@
 //  A launch puts the stored reading back on the badge with no subject behind
 //  it, and the loop starts with nothing to be about. Its first pass used to
 //  treat that as a subject taken away: it cleared the badge and the widget's
-//  temperature, and then waited for significant-change delivery to say where
-//  the hiker is, which a hiker who has not moved may never hear. So a launch
+//  temperature, and then waited to be told where the hiker had moved to,
+//  which a hiker who has not moved may never hear. So a launch
 //  drew no weather until a hike was opened.
 //
-//  What is held here: the stored reading stays where it is, the first fix of
-//  the feed the map already runs makes the hiker the subject and asks, and a
-//  recording that began before any fix still takes the old place off the
+//  What is held here: the stored reading stays where it is, the first fix
+//  makes the hiker the subject and asks, whether it is current or a few
+//  minutes old, and a recording that began before any fix still takes the old place off the
 //  badge.
 //
 //  The services are the case's own, for the reason the repository's
@@ -63,8 +63,8 @@ private extension WeatherPollingPolicy {
 @Suite("Weather poll launch", .timeLimit(.minutes(1)))
 struct WeatherPollLaunchTests {
     private static let lastNightCelsius = 4.0
-    /// Three minutes: inside what significant-change delivery is accepted
-    /// at, and older than any fix the foreground feed accepts.
+    /// Three minutes: a move is taken from a position this old, and the
+    /// map's own position is not.
     private static let cachedLocationAge: TimeInterval = 180
     /// How many main-actor round trips the loop is given to take its first
     /// passes — see ``letTheLoopStart()``.
@@ -77,6 +77,8 @@ struct WeatherPollLaunchTests {
         name: "Chamonix"
     )
 
+    /// What the location manager reads a fix's age by.
+    private let clock = TestClock()
     private let forecasts = PromptForecasts()
     private let widget = LaunchWidgetLog()
     private let store: WeatherReadingStore
@@ -104,9 +106,8 @@ struct WeatherPollLaunchTests {
             ),
             autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
             hikeRecorder: HikeRecorder(container: container),
-            locationManager: LocationManager(),
+            locationManager: LocationManager(manager: DormantLocationSource(), clock: clock.read),
             weatherManager: manager,
-            significantLocations: SignificantLocationFeed(monitor: DormantLocationSource()),
             defaults: defaults
         )
     }
@@ -126,34 +127,29 @@ struct WeatherPollLaunchTests {
         return lastNight
     }
 
-    /// The foreground feed's fix at `coordinate`, delivered as Core Location
-    /// delivers one.
-    private func deliverFix(at coordinate: CLLocationCoordinate2D) {
+    /// A fix at `coordinate`, taken `age` seconds ago, delivered as Core
+    /// Location delivers one.
+    private func deliverFix(
+        at coordinate: CLLocationCoordinate2D,
+        accuracy: CLLocationAccuracy = 10,
+        age: TimeInterval = 0
+    ) {
         let fix = CLLocation(
             coordinate: coordinate,
             altitude: 0,
-            horizontalAccuracy: 10,
+            horizontalAccuracy: accuracy,
             verticalAccuracy: -1,
             course: -1,
             speed: -1,
-            timestamp: .now
+            timestamp: clock.now.addingTimeInterval(-age)
         )
         model.locationManager.locationManager(CLLocationManager(), didUpdateLocations: [fix])
     }
 
-    /// What significant-change delivery hands over as it starts: where the
-    /// system last knew the hiker to be, `age` seconds ago.
-    private func deliverCachedLocation(at coordinate: CLLocationCoordinate2D, age: TimeInterval) {
-        let cached = CLLocation(
-            coordinate: coordinate,
-            altitude: 0,
-            horizontalAccuracy: 1000,
-            verticalAccuracy: -1,
-            course: -1,
-            speed: -1,
-            timestamp: Date(timeIntervalSinceNow: -age)
-        )
-        model.significantLocations.locationManager(CLLocationManager(), didUpdateLocations: [cached])
+    /// What Core Location hands over as it starts: where the system last knew
+    /// the hiker to be, minutes ago.
+    private func deliverCachedLocation(at coordinate: CLLocationCoordinate2D) {
+        deliverFix(at: coordinate, accuracy: 1000, age: Self.cachedLocationAge)
     }
 
     /// Whether the badge draws a reading about `subject`.
@@ -247,16 +243,17 @@ struct WeatherPollLaunchTests {
         await end(poll)
     }
 
-    /// Significant-change delivery starts with where the system last knew
-    /// the hiker to be, minutes ago, and its request is out or just answered
-    /// when the feed the map runs says where they are now.
-    @Test("the first fix supersedes a cached significant-change location, once the floor lets it ask")
-    func theFirstFixSupersedesACachedLocation() async {
+    /// Core Location starts with where the system last knew the hiker to be,
+    /// and its request is just answered when they are next seen to have moved.
+    @Test("a cached position is asked about, and the next move supersedes it once the floor lets it ask")
+    func theNextMoveSupersedesACachedLocation() async {
         let poll = Task { await model.pollWeather(policy: .shortFloor) }
         await letTheLoopStart()
-        deliverCachedLocation(at: home, age: Self.cachedLocationAge)
+        deliverCachedLocation(at: home)
         await settleDelegateHop(until: "the cached location's reading is on the badge") { isReading(.me(home)) }
+        #expect(model.locationManager.coordinate == nil, "and the map was not told of a position that old")
 
+        clock.advance(by: LocationManager.moveInterval - Self.cachedLocationAge)
         deliverFix(at: trailhead)
 
         await settleDelegateHop(until: "the hiker's own position was asked about") {
@@ -267,14 +264,14 @@ struct WeatherPollLaunchTests {
     }
 
     /// The other order. The older position is not news of where they are.
-    @Test("a cached significant-change location that arrives after the first fix moves nothing")
+    @Test("a cached position that arrives after the first fix moves nothing")
     func aCachedLocationAfterTheFirstFixMovesNothing() async {
         let poll = Task { await model.pollWeather(policy: .shortFloor) }
         await letTheLoopStart()
         deliverFix(at: trailhead)
         await settleDelegateHop(until: "the hiker's reading is on the badge") { isReading(.me(trailhead)) }
 
-        deliverCachedLocation(at: home, age: Self.cachedLocationAge)
+        deliverCachedLocation(at: home)
 
         // Barriers, for the reason `letTheLoopStart()` gives: a delivery
         // that moves nothing leaves nothing to wait for.

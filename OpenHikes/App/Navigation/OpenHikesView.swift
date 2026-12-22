@@ -218,7 +218,7 @@ struct OpenHikesView: View {
         // something upstream has started reading it, and neither is
         // `weatherFocus.subject`: the badge's subject reaches this body only
         // through the state above, which is written once per focus rather than
-        // once per significant-change delivery.
+        // once per move.
         //
         // The landscape shape of the app's primary surface, beside the map
         // rather than over it — see ``MapSidePanel``. Nothing about it is
@@ -502,7 +502,7 @@ struct OpenHikesView: View {
                 isRecording: { appModel.hikeRecorder.isActive },
                 hiker: {
                     appModel.locationManager.coordinate
-                        ?? appModel.significantLocations.coordinate
+                        ?? appModel.locationManager.lastMove?.coordinate
                 }
             )
     }
@@ -988,9 +988,7 @@ struct ImportSelectionGate {
         // Inert for the reason the location source below is dormant: a
         // preview must not reach anything outside itself — here, the App
         // Group the hiker's own widget reads.
-        weatherManager: WeatherManager(widgetPublisher: .inert),
-        // Dormant: a preview must not arm significant-change monitoring.
-        significantLocations: SignificantLocationFeed(monitor: DormantLocationSource())
+        weatherManager: WeatherManager(widgetPublisher: .inert)
     )
     return OpenHikesView()
         .environment(model)

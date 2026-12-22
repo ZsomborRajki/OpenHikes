@@ -304,7 +304,8 @@ final class TrailWalkSession {
         return recordMatch(hikeID: hike.id, distance: distance, accuracy: accuracy, at: matchedAt)
     }
 
-    /// A fix matched on-route by the background feed. Never proposes a walk —
+    /// A fix matched on-route by the background feed, or by the map's
+    /// location with the hike's screen closed. Never proposes a walk —
     /// selection alone starts nothing, and neither does a significant
     /// change — but confirms one a foreground match proposed, which is the
     /// hiker who opened the trail at the trailhead and pocketed the phone,
@@ -342,10 +343,11 @@ final class TrailWalkSession {
 
     /// How far an accepted fix fell from the route, whether or not it matched.
     ///
-    /// Fed by both feeds — the foreground poll and the significant-change
-    /// deliveries that carry on in a pocket — and forwarded only while a walk
-    /// is actually *following*. A paused walk's hiker is somewhere else on
-    /// purpose, and a walk that has ended is not a trail anybody is on.
+    /// Fed by every feed — the foreground poll, the map's moves and the
+    /// significant changes that carry on in a pocket — and forwarded only
+    /// while a walk is actually *following*. A paused walk's hiker is
+    /// somewhere else on purpose, and a walk that has ended is not a trail
+    /// anybody is on.
     ///
     /// Separate from ``recordOffRoute(hikeID:)`` rather than folded into it,
     /// because that one is about coverage continuity and fires only when a
