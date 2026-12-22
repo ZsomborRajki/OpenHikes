@@ -284,8 +284,8 @@ nonisolated private extension HikingRouteSquares {
         case send([RouteSquare])
         /// Lets these go unsent, because the network may not be asked.
         case refuse([RouteSquare])
-        /// Lets these go unsent, because the squares are not the whole
-        /// world and the layer draws nothing until it asks again.
+        /// Lets these go unsent, because the server lists no squares this
+        /// build reads and the layer draws nothing until it asks again.
         case skip([RouteSquare])
 
         var squares: [RouteSquare] {
@@ -418,7 +418,7 @@ nonisolated private extension HikingRouteSquares {
         case .complete:
             break
         case .absent:
-            Self.logger.notice("The hiking route squares are not the whole world, so the layer draws nothing.")
+            Self.logger.notice("The server lists no hiking route squares this build reads, so the layer draws nothing.")
             state.withLock { $0.unavailableUntil = clock().addingTimeInterval(Self.unavailableRetry) }
             return
         case .unread:

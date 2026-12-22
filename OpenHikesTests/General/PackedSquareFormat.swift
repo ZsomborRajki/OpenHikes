@@ -2,17 +2,17 @@
 //  PackedSquareFormat.swift
 //  OpenHikesTests
 //
-//  The two files written in `PackedBytes.swift`'s format — the day hikes'
-//  squares and the hiking-routes layer's — for a suite of the shared reader
-//  and envelope to hold to the same contract through each file's own
-//  decoder, which is what a hiker's map reads them with.
+//  The day hikes' squares and the hiking-routes layer's, for a suite of
+//  `PackedBytes.swift`'s reader and envelope to hold to the same contract
+//  through each file's own decoder, which is what a hiker's map reads them
+//  with.
 //
 
 import Foundation
 @testable import OpenHikes
 import Testing
 
-/// One of the two files written in the packed format.
+/// A square's file written in the packed format.
 nonisolated enum PackedSquareFormat: CaseIterable, CustomTestStringConvertible {
     /// ``TrailCellFile``, OpenStreetMap's day hikes by square.
     case dayHikes
