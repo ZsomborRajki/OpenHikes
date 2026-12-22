@@ -124,10 +124,8 @@
       "\"(this listing names no OpenStreetMap relation: \\(listing.id))\"",
       "\"This hike came from OpenStreetMap and was not published by anyone.\"",
       "\"There is no record to remove. Corrections belong upstream, at\"",
-      "\"CommunityHike: \\(listing.id)\"",
-      "\"CommunityHikeSubmission: \\(submissionID)\"",
-      "\"Deleting the CommunityHike record unlists the hike; deleting the\"",
-      "\"CommunityHikeSubmission record removes the route and photographs behind it.\"",
+      "\"Deleting the \\(CommunitySchema.listingType) record unlists the hike; deleting the\"",
+      "\"\\(CommunitySchema.submissionType) record removes the route and photographs behind it.\"",
       "\"To: \\(recipient)\\nSubject: \\(subject)\\n\\n\\(body)\""
     ]
   },

@@ -36,11 +36,9 @@ import UIKit
 /// Not a one-way trip: both outcomes lead back to ``editing``, since neither
 /// is evidence that the request got anywhere.
 ///
-/// Both sheets declared this, with the same three cases and the same reason
-/// for two of them. There is no *sent*: what the app can observe is whether
-/// something opened the `mailto:`, and that is `handedOff` — see
-/// ``CommunityReportSheet``'s header for why the Boolean behind it does not
-/// support the stronger claim.
+/// There is no *sent*: what the app can observe is whether something opened
+/// the `mailto:`, and that is `handedOff` — see ``CommunityReportSheet``'s
+/// header for why the Boolean behind it does not support the stronger claim.
 enum CommunityMailPhase: Equatable {
     /// Filling the form in.
     case editing

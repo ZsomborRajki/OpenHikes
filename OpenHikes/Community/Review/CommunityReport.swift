@@ -236,11 +236,11 @@ nonisolated struct CommunityReport: Equatable, Sendable {
         lines.append(contentsOf: [
             "",
             "Records to review",
-            "CommunityHike: \(listing.id)",
-            "CommunityHikeSubmission: \(submissionID)",
+            "\(CommunitySchema.listingType): \(listing.id)",
+            "\(CommunitySchema.submissionType): \(submissionID)",
             "",
-            "Deleting the CommunityHike record unlists the hike; deleting the",
-            "CommunityHikeSubmission record removes the route and photographs behind it.",
+            "Deleting the \(CommunitySchema.listingType) record unlists the hike; deleting the",
+            "\(CommunitySchema.submissionType) record removes the route and photographs behind it.",
         ])
         return lines.joined(separator: "\n")
     }

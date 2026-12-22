@@ -6,9 +6,10 @@
 //
 //  Its own file because this is one idea rather than a corner of
 //  ``SeededCommunityTransport``: the seeded listings all began at exactly
-//  ``SeededCommunityTransport/startLatitude``, and the map pins for them — which are allowed to declutter, see
-//  `MapCommunityAnnotations.swift` — therefore drew as a single marker at
-//  every zoom. Three hikes sharing one pin is not what the pins are for.
+//  ``SeededCommunityTransport/startLatitude``, and the map pins for them —
+//  which are allowed to declutter, see `MapCommunityAnnotations.swift` —
+//  therefore drew as a single marker at every zoom. Three hikes sharing one
+//  pin is not what the pins are for.
 //
 //  Two coordinates come out of this and they are not the same coordinate. The
 //  pin's is a stored field on the listing, set where the listing is built; the
