@@ -19,20 +19,10 @@ import SwiftUI
 /// a page the menu links unconditionally.
 ///
 /// App Review 5.1.1(i) wants the policy linked *inside* the app as well as
-/// in App Store Connect, and until its row existed the only link to it was
-/// the purchase disclosure on ``MapPaywallView`` — the one screen that
-/// cannot be relied on to be reachable. It dismisses itself once the store
-/// reports the subscription, so a subscriber has no route back to it; the
-/// map cards that open it are disabled outright in a build whose paid
-/// sources have no API key; and while StoreKit is still answering, a paid
-/// card is disabled too. The policy has to survive all three, so nothing
-/// here, and nothing on the row that opens this page, reads an entitlement,
-/// a product or a key. The disclosure link stays where it is as well:
-/// 3.1.2(a) wants it on the screen that takes the money, and this is not
-/// that screen.
-///
-/// It is the same ``MapPurchaseLinks/privacyPolicy`` the paywall links, so
-/// the two cannot drift and the assertion that it resolves covers both.
+/// in App Store Connect. The paywall links it too, because 3.1.2(a) wants it
+/// on the screen that takes the money, but a subscriber has no way back to
+/// that screen. So nothing here, and nothing on the row that opens this page,
+/// reads an entitlement, a product or a key.
 struct AboutSettings: View {
     static var title: String { String(localized: "About") }
 

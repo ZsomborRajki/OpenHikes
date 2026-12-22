@@ -194,14 +194,11 @@ extension OpenHikesModel {
     /// own disk — and UI automation needs the maker to work for the same
     /// reason it needs the recorder to.
     ///
-    /// The hiking router is `graph` wrapped in ``OverpassTrailLegRouter``,
-    /// and `graph` is the launch's routing provider rather than the
-    /// recorder's: a drawn leg routes over the roads that join trails, which
-    /// the recorder's trails-only graph leaves out, so the two keep their
-    /// regions apart. What they share is Overpass's retry deadline, so a
-    /// `429` either one earns stops both — see
-    /// ``makeTrailGraphProviders(retryDeadline:)``. `overpassDeadline` is that
-    /// deadline, which the maker's *Search this area* reads too.
+    /// The hiking router is `trailGraphProvider` wrapped in
+    /// ``OverpassTrailLegRouter``: the launch's routing provider rather than
+    /// the recorder's — see ``TrailGraphProviders``. `overpassDeadline` is the
+    /// launch's one, for the maker's *Search this area*.
+    ///
     /// A launch under UI automation has one fixture provider, and the maker
     /// reads the recorder's. `nil` when there is no provider — a launch under
     /// UI automation with no `--ui-test-trail-graph=` fixture — and the maker

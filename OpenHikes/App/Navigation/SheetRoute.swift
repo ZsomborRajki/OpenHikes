@@ -32,17 +32,17 @@ enum SheetRoute: Hashable {
     /// *Add* — see ``HikePlaceAdder``.
     case newPlace(Hike, HikePlaceSpot)
     case offlineCountries
+    /// Photographs waiting for review. Its own case rather than a payload on
+    /// ``pendingSubmission(_:)``, because the two open different screens and
+    /// publish different record types — the split ``CommunityReviewBatch``
+    /// makes, carried through to navigation.
+    case pendingPhotos(CommunityPendingPhotos)
     /// A submission waiting for review. Carries the queue entry for the reason
     /// ``communityHike(_:)`` carries a listing — there is no `Hike` and no
     /// listing either, and the value is `Sendable` with no store behind it.
     ///
     /// Reachable only from a queue that came back non-empty, which is a thing
     /// the server decides. See ``CommunityReviewQueue``.
-    /// Photographs waiting for review. Its own case rather than a payload on
-    /// ``pendingSubmission(_:)``, because the two open different screens and
-    /// publish different record types — the split ``CommunityReviewBatch``
-    /// makes, carried through to navigation.
-    case pendingPhotos(CommunityPendingPhotos)
     case pendingSubmission(CommunityPendingSubmission)
     /// One of a hike's places, on its own screen: what OpenStreetMap says
     /// about it and the photographs filed under it. Carries the hike and the
@@ -58,9 +58,8 @@ enum SheetRoute: Hashable {
     /// in the area the map shows, to add to it. See ``HikePlacesNearbyView``.
     case placesNearby(Hike)
     case recording
-    /// *Edit Route* on a hike that was recorded or imported — see
-    /// ``RouteTrimView``. Pushed over the hike's own screen, and popped with
-    /// it when the hike is deleted. A drawn trail's goes to the maker.
+    /// *Edit Route* — see ``RouteTrimView``. Pushed over the hike's own
+    /// screen, and popped with it when the hike is deleted.
     case routeEdit(Hike)
     /// How a hike's line is drawn — see ``RouteStyleView``. Pushed over the
     /// hike's own screen, and popped with it when the hike is deleted.

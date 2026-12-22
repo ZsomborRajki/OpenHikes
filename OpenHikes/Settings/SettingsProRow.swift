@@ -2,30 +2,13 @@
 //  SettingsProRow.swift
 //  OpenHikes
 //
-//  *OpenHikes Pro* on the settings menu: the way to the paywall for a hiker
-//  who has not subscribed, and the way to the App Store's subscription sheet
-//  for one who has. One row in one place, whoever is looking. It used to be
-//  a *Subscription* section near the top for a subscriber and a row at the
-//  foot of *About* for everybody else.
+//  *OpenHikes Pro* on the settings menu: the paywall for a hiker who has not
+//  subscribed, and the App Store's subscription sheet for one who has.
 //
-//  **The row is drawn whatever the store says.** `MapPaywallView` had exactly
-//  one other entry point in the whole app — a locked card on *Map Modes* —
-//  and that card is disabled whenever `Secrets.canLoadTiles` is false, which
-//  is every build without the gitignored `OpenHikes/Secrets.plist`. A Release
-//  archive cut without that file therefore shipped an app in which OpenHikes
-//  Pro could not be bought at all, and in which **Restore Purchases**, which
-//  lives on the same screen, was equally out of reach: an existing subscriber
-//  reinstalling starts un-entitled, and their route back was the row that
-//  build disables.
-//
-//  App Review has to be able to find and buy a listed in-app purchase. A
-//  subscription in App Store Connect with no reachable buy screen is the
-//  shape of a 2.1 rejection, and the key that decided it lives on one
-//  laptop. So this row reads no product and no key, and the entitlement only
-//  to choose which of its two sheets to open.
-//  `Scripts/check-release-secrets.sh` covers the other half — a keyless
-//  archive can sell the subscription, but still cannot draw the styles it
-//  sells.
+//  Drawn whatever the store says and whatever keys the build has, because App
+//  Review has to be able to find the purchase, and *Restore Purchases* is on
+//  the paywall. So this row reads no product and no key, and the entitlement
+//  only to choose which of the two sheets to open.
 //
 
 import StoreKit
@@ -42,9 +25,8 @@ struct SettingsProRow: View {
     var body: some View {
         // `isEntitled` is false while StoreKit is still answering, so the
         // paywall's row is what is drawn in that window. That is the right
-        // way round: the cost of showing it to somebody who turns out to be
-        // subscribed is a sheet that closes itself, and the cost of hiding
-        // it is the dead end this row is here to remove.
+        // way round: for somebody who turns out to be subscribed, the paywall
+        // closes itself.
         if entitlement.isEntitled {
             manageSubscriptionRow
         } else {

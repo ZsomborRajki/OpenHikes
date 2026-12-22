@@ -72,10 +72,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    // The paywall's second entry point, and the only one a
-                    // build with no `Secrets.plist` still has — see
-                    // ``SettingsProRow``, which is drawn whatever the store
-                    // says and so is never the row that is missing.
+                    // Never behind a condition: see ``SettingsProRow``.
                     SettingsProRow(entitlement: entitlement) { showPaywall = true }
                     BlockedHikersRow(blocks: blocks)
                 }
