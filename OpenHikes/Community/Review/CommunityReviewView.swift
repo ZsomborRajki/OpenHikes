@@ -102,11 +102,12 @@ struct CommunityReviewView: View {
     /// rather than here: a turn of the phone builds this screen again in the
     /// other host — see ``CommunityHikeReviewSession``.
     let review: CommunityHikeReviewSession
-    /// Pops the screen. Run after a decision has landed, and after nothing
-    /// else — a reviewer who backs out has decided nothing.
+    /// Pops the screen. Run when a decision lands while the route is still on
+    /// the stack, and after nothing else — see
+    /// ``CommunityReviewDecisions/decide(leaving:ifStill:_:thenForgetting:)``.
     let onFinished: () -> Void
-    /// Whether the route is still on the stack as this screen goes — see
-    /// ``CommunityReviewChrome/remainsPushed``.
+    /// Whether the route is still on the stack, asked as this screen goes —
+    /// see ``CommunityReviewChrome/remainsPushed`` — and as a decision lands.
     let remainsPushed: () -> Bool
 
     /// The phase, the removals and the tasks — shared with
@@ -259,7 +260,7 @@ private extension CommunityReviewView {
 
     func publish() {
         guard review.canPublish(pending), let detail = decisions.subject else { return }
-        decisions.decide {
+        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
             let count = try await decisions.publishedPhotoCount(of: detail) { kept, staging in
                 try await transport.keepOnlyPhotos(kept, of: pending, staging: staging)
             }
@@ -274,25 +275,16 @@ private extension CommunityReviewView {
             // opening the hike can still fetch.
             decided.photoCount = count
             _ = try await transport.publish(decided)
-        } thenFinishing: {
-            finish()
+        } thenForgetting: {
+            queue.forget(pending)
         }
     }
 
     func decline() {
-        decisions.decide {
+        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
             try await transport.decline(pending)
-        } thenFinishing: {
-            finish()
+        } thenForgetting: {
+            queue.forget(pending)
         }
-    }
-
-    /// The decision landed: take the row away and go back.
-    ///
-    /// The queue is told rather than re-asked, for the reason
-    /// ``CommunityReviewQueue/forget(_:)`` gives.
-    func finish() {
-        queue.forget(pending)
-        onFinished()
     }
 }

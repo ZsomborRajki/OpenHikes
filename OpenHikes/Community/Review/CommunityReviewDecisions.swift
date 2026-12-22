@@ -340,9 +340,23 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
     /// is the same set, the files behind it are the same files, and a decision
     /// whose answer was lost is found rather than made twice (see
     /// ``CommunityTransporting/publish(_:)``).
+    ///
+    /// The reviewer may have gone Back while it was out, and opened something
+    /// else. The queue is told either way; the screens are left only while
+    /// this review is one of them.
+    ///
+    /// - Parameters:
+    ///   - leave: Pops the review's screen.
+    ///   - remainsPushed: Whether the review's route is on the stack, asked as
+    ///     the decision lands. Not ``hasEnded``: a review opened again while
+    ///     the decision was out is another one of these, and its screen is
+    ///     about a row that has just been dealt with.
+    ///   - forget: Takes the row out of the queue.
     func decide(
+        leaving leave: @escaping () -> Void,
+        ifStill remainsPushed: @escaping () -> Bool,
         _ work: @escaping @MainActor () async throws -> Void,
-        thenFinishing finish: @escaping () -> Void
+        thenForgetting forget: @escaping () -> Void
     ) {
         isDeciding = true
         decisionTask = Task { @MainActor in
@@ -360,7 +374,8 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
             }
             isDeciding = false
             HapticMoment.outcomeSucceeded.play()
-            finish()
+            forget()
+            if remainsPushed() { leave() }
         }
     }
 

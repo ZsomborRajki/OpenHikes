@@ -44,6 +44,8 @@ extension MapSheet {
                 // Asked while the screen is going, to tell a turn of the
                 // phone from the reviewer leaving: Back and a decision have
                 // taken the route out of the path by then, and a turn has not.
+                // Asked again as a decision lands, which must not empty the
+                // path once the reviewer has gone on to something else.
                 remainsPushed: { presentation.path.contains(.pendingSubmission(pending)) }
             )
         }
