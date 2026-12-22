@@ -1118,10 +1118,10 @@ for one download, any of their states or provinces, from *Offline Maps*.
   |---|---|---|
   | `basemap`, `extras` | every download | `OfflineCountryArchives` |
   | `detail`, `detail-extras` | *Extra Detail* | `OfflineCountryArchives` |
-  | `trails` | every download | `DownloadedTrailCells` |
-  | `routing` | every download | `DownloadedTrailGraphSquares` |
-  | `places` | every download | `DownloadedPlaceSquares` |
-  | `elevation` | *Elevation Data* | `DownloadedElevationSquares` |
+  | `trails` | every download | `DownloadedSquares` |
+  | `routing` | every download | `DownloadedSquares` |
+  | `places` | every download | `DownloadedSquares` |
+  | `elevation` | *Elevation Data* | `DownloadedSquares` |
 
   - The trail graph and the places have no switch, and the heights do, by
     the owner's decision: the graph is a quarter of the map in a dense

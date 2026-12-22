@@ -173,7 +173,7 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         /// the tile server lists. Every region it covers is a tile of it, an
         /// empty one included, so a region that is no tile of it is one it
         /// says nothing about
-        /// (``OfflineCountryArchives/trailGraphSquare(named:)``). Taken by
+        /// (``OfflineCountryArchives/squares(named:of:)``). Taken by
         /// every download, as the day hikes are, and added to builds already
         /// listed as they were.
         case routing = "routing"

@@ -41,6 +41,15 @@ nonisolated final class StubDownloadedSquares: DownloadedSquares {
     /// How many squares were read out of the downloads.
     var reads: Int { state.withLock { $0.reads } }
 
+    /// Holds `bytes` as the trail graph's region named `name`, from `arrival`
+    /// on: an area that came down then.
+    func install(_ bytes: Data, as name: String, at arrival: Date) {
+        state.withLock { state in
+            state.squares[name] = bytes
+            state.arrivals[name] = arrival
+        }
+    }
+
     /// Changes what the downloads hold under `name`: a download landing, or
     /// one deleted when `bytes` is `nil`.
     func hold(_ bytes: Data?, as name: String) {

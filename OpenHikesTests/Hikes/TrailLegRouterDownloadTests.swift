@@ -188,7 +188,7 @@ struct TrailLegRouterDownloadTests {
     /// regions in `directory`, with Overpass out of reach.
     private static func provider(
         in directory: URL,
-        downloads: StubDownloadedRegions,
+        downloads: StubDownloadedSquares,
         clock: TestClock,
         server: any TrailCellFetching = StubTrailCellDatabase()
     ) -> OverpassTrailGraphProvider {
@@ -216,7 +216,7 @@ struct TrailLegRouterDownloadTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         // The server's archive, whole, with nothing in the region.
         let provider = Self.provider(in: directory, downloads: downloads, clock: clock)
         let router = OverpassTrailLegRouter(provider: provider)
@@ -310,7 +310,7 @@ struct TrailLegRouterDownloadTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let server = HeldTrailGraphServer(holding: OverpassTrailGraphDownloadsTests.name)
         let provider = Self.provider(in: directory, downloads: downloads, clock: clock, server: server)
         let router = OverpassTrailLegRouter(provider: provider)
@@ -345,7 +345,7 @@ struct TrailLegRouterDownloadTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let name = OverpassTrailGraphDownloadsTests.name
         let server = HeldTrailGraphServer(holding: name)
         let provider = Self.provider(in: directory, downloads: downloads, clock: clock, server: server)
@@ -396,7 +396,7 @@ struct TrailLegRouterDownloadTests {
             try? FileManager.default.removeItem(at: elsewhere)
         }
         let clock = TestClock()
-        let downloads = StubDownloadedRegions()
+        let downloads = StubDownloadedSquares()
         let name = OverpassTrailGraphDownloadsTests.name
         let installedAt = clock.now
         downloads.install(Self.pathSquare, as: name, at: installedAt)
