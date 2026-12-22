@@ -143,7 +143,7 @@ nonisolated extension CloudKitCommunityTransport {
         )
         do {
             _ = try await writer.save(notice)
-        } catch where Self.isAlreadyQueued(error, noticeID: noticeID) {
+        } catch where Self.isAlreadySaved(error, recordID: noticeID) {
             Self.logger.info(
                 "The notice for a submission was already saved: \(submissionID, privacy: .public)"
             )
@@ -175,24 +175,5 @@ nonisolated extension CloudKitCommunityTransport {
         let mapped = Self.failure(from: error, while: reason)
         guard mapped == .notPermitted else { return mapped }
         return .unavailable(error.localizedDescription)
-    }
-
-    /// Whether a failed save of a notice means the notice is already there.
-    ///
-    /// `serverRecordChanged` is what CloudKit answers when a record is saved
-    /// as new and a record of that name exists. A save of one record is
-    /// normally reported as that error directly, and a batch wraps it in a
-    /// `partialFailure` keyed by the record — both are read the same way.
-    static func isAlreadyQueued(_ error: any Error, noticeID: CKRecord.ID) -> Bool {
-        guard let ckError = error as? CKError else { return false }
-        switch ckError.code {
-        case .serverRecordChanged:
-            return true
-        case .partialFailure:
-            let inner = ckError.partialErrorsByItemID?[noticeID] as? CKError
-            return inner?.code == .serverRecordChanged
-        default:
-            return false
-        }
     }
 }

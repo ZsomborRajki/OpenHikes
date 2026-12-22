@@ -26,6 +26,12 @@ import Testing
 ///
 /// The records are kept in the order they were added, which stands for the
 /// server's `___createTime`: a record made here has no creation date.
+///
+/// A save is answered as the server is assumed to answer one: a record made
+/// here under a name that is taken is refused with `serverRecordChanged`, and
+/// one this handed out is written over the record it came from. No record a
+/// suite can make carries a change tag, so which of the two it is goes by
+/// whether this handed the object out.
 nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
     /// Where a query's next page starts: the query, and how much of its
     /// answer the pages before have returned.
@@ -49,6 +55,12 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
         var requests: [Request] = []
         var refusedDeletes: [String: CKError] = [:]
         var refusedQueries: [String: CKError] = [:]
+        var refusedSaves: [String: CKError] = [:]
+        /// The types whose next save lands and is answered with a failure.
+        var lostSaveAnswers: Set<String> = []
+        /// Every copy a fetch or a save has returned: the records that would
+        /// carry a change tag.
+        var handedOut: [CKRecord] = []
         /// Keyed by which page of the notice query it refuses, counting from
         /// zero across every look.
         var refusedNoticePages: [Int: CKError] = [:]
@@ -81,6 +93,17 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
     /// Refuses every query of `recordType` from now on.
     func refuseQueries(of recordType: String, with error: CKError) {
         state.withLock { $0.refusedQueries[recordType] = error }
+    }
+
+    /// Refuses every save of a `recordType` record from now on.
+    func refuseSaves(of recordType: String, with error: CKError) {
+        state.withLock { $0.refusedSaves[recordType] = error }
+    }
+
+    /// Stores the next `recordType` record saved, and tells the caller the
+    /// connection dropped.
+    func loseAnswer(toNextSaveOf recordType: String) {
+        state.withLock { _ = $0.lostSaveAnswers.insert(recordType) }
     }
 
     /// Refuses the page of the notice query that is `page` pages from now,
@@ -117,6 +140,13 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
         }
     }
 
+    /// A copy of the record of this name, if it is still here.
+    func record(named recordName: String) -> CKRecord? {
+        state.withLock { held in
+            held.records.first { $0.recordID.recordName == recordName }?.copy() as? CKRecord
+        }
+    }
+
     /// Clears the request log, so a suite can count what one look costs.
     func forgetRequests() {
         state.withLock { $0.requests = [] }
@@ -142,7 +172,9 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
             if let refusal = held.refusedFetches { throw refusal }
             var found: [CKRecord.ID: Result<CKRecord, any Error>] = [:]
             for id in ids {
-                if let record = held.records.first(where: { $0.recordID == id }) {
+                if let record = held.records.first(where: { $0.recordID == id })?.copy() as? CKRecord {
+                    for key in record.allKeys() where !desiredKeys.contains(key) { record[key] = nil }
+                    held.handedOut.append(record)
                     found[id] = .success(record)
                 } else {
                     found[id] = .failure(CKError(.unknownItem))
@@ -153,13 +185,26 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
     }
 
     @concurrent
-    func save(_ record: CKRecord) async -> CKRecord {
-        state.withLock { held in
+    func save(_ record: CKRecord) async throws -> CKRecord {
+        try state.withLock { held in
             held.requests.append(.save(recordType: record.recordType))
-            held.records.removeAll { $0.recordID == record.recordID }
-            held.records.append(record)
+            if let refusal = held.refusedSaves[record.recordType] { throw refusal }
+            let stored: CKRecord
+            if let existing = held.records.first(where: { $0.recordID == record.recordID }) {
+                guard held.handedOut.contains(where: { $0 === record }) else {
+                    throw CKError(.serverRecordChanged)
+                }
+                for key in record.allKeys() { existing[key] = record[key] }
+                stored = existing
+            } else {
+                stored = try #require(record.copy() as? CKRecord)
+                held.records.append(stored)
+            }
+            if held.lostSaveAnswers.remove(record.recordType) != nil { throw CKError(.networkFailure) }
+            let answer = try #require(stored.copy() as? CKRecord)
+            held.handedOut.append(answer)
+            return answer
         }
-        return record
     }
 
     @concurrent

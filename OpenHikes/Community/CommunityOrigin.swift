@@ -121,9 +121,10 @@ nonisolated extension CommunityOrigin {
 nonisolated enum CommunityIdentity {
     /// What a curated route's identity begins with.
     ///
-    /// A colon and a slash, neither of which appears in a UUID. CloudKit mints
-    /// listing record names itself — `CKRecord(recordType:)` with no name —
-    /// so nothing the server generates can collide with this.
+    /// A colon and a slash, neither of which appears in a UUID. A listing's
+    /// record name is a UUID CloudKit minted, or one behind a prefix of this
+    /// app's (``CommunitySchema/Listing/recordName(forSubmission:)``), so no
+    /// name a publication writes can collide with this.
     ///
     /// **"Cannot be generated" is not "cannot exist."** A record name can be
     /// typed by hand in the Console, which is how the first listings were made

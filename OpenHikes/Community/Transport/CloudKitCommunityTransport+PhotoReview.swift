@@ -122,7 +122,12 @@ nonisolated extension CloudKitCommunityTransport {
         _ pending: CommunityPendingPhotos,
         in database: some CommunityReviewDatabase
     ) async throws -> CommunityPhotoContribution {
-        let record = CKRecord(recordType: CommunitySchema.contributionType)
+        let record = CKRecord(
+            recordType: CommunitySchema.contributionType,
+            recordID: CKRecord.ID(
+                recordName: CommunitySchema.Contribution.recordName(forSubmission: pending.photoSubmissionID)
+            )
+        )
         record[CommunitySchema.Contribution.photoSubmission] = CKRecord.Reference(
             // `.none`, unlike the notice's back-reference: a published
             // contribution must not be swept away by a delete of the record it
@@ -141,7 +146,13 @@ nonisolated extension CloudKitCommunityTransport {
 
         let saved: CKRecord
         do {
-            saved = try await database.save(record)
+            saved = try await savePublication(
+                record,
+                of: pending.photoSubmissionID,
+                through: CommunitySchema.Contribution.photoSubmission,
+                corrections: [CommunitySchema.Contribution.photoCount],
+                in: database
+            )
         } catch {
             throw Self.thrown(from: error, while: "publishing contributed photos")
         }
@@ -191,15 +202,23 @@ nonisolated extension CloudKitCommunityTransport {
 
     @concurrent
     func declinePhotos(_ pending: CommunityPendingPhotos) async throws {
-        // One delete for both records. The notice holds a `.deleteSelf`
-        // reference to the submission, so removing the submission removes the
-        // queue entry with it, server-side — the ordering ``decline(_:)``
-        // relies on, and for the same reason: a second request is a second
-        // thing to fail and would leave, on failing, exactly the orphan this
-        // cannot produce.
+        try await Self.declinePhotos(pending, in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier))
+    }
+
+    /// ``declinePhotos(_:)`` against `database`: the public one in the app, a
+    /// script in a suite. See ``CommunityReviewDatabase``.
+    @concurrent
+    static func declinePhotos(
+        _ pending: CommunityPendingPhotos,
+        in database: some CommunityReviewDatabase
+    ) async throws {
         do {
-            _ = try await database.deleteRecord(
-                withID: CKRecord.ID(recordName: pending.photoSubmissionID)
+            try await deleteDeclined(
+                pending.photoSubmissionID,
+                publishedAs: CommunitySchema.Contribution.recordName(forSubmission: pending.photoSubmissionID),
+                ofType: CommunitySchema.contributionType,
+                through: CommunitySchema.Contribution.photoSubmission,
+                in: database
             )
         } catch {
             throw Self.thrown(from: error, while: "declining contributed photos")

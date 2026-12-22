@@ -553,6 +553,10 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// the two leaves a published hike still sitting in the queue, which
     /// a reviewer sees and can resolve; the other order would lose the hike
     /// out of both places at once.
+    ///
+    /// Safe to repeat after a failure: an attempt whose answer was lost has
+    /// left a listing, and the next one finds it and takes the reviewer's
+    /// title and photograph count to it rather than making a second.
     @concurrent
     func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing
 
@@ -563,6 +567,9 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// tell a decline from a reviewer who has not looked yet, and after this
     /// there is nothing left for it to tell them apart with. The route and the
     /// photographs go with the submission record.
+    ///
+    /// A listing that a failed ``publish(_:)`` left behind goes first, so
+    /// that declining after one leaves nothing on the map.
     ///
     /// That deletion is the point rather than tidiness. Nothing enumerates
     /// submissions, so a declined one left behind can never be found again by
@@ -738,6 +745,8 @@ nonisolated protocol CommunityTransporting: Sendable {
     ///
     /// Gated by `GRANT CREATE, WRITE TO reviewer` on
     /// ``CommunitySchema/contributionType``.
+    ///
+    /// Safe to repeat after a failure, as ``publish(_:)`` is.
     @concurrent
     func publishPhotos(_ pending: CommunityPendingPhotos) async throws -> CommunityPhotoContribution
 
@@ -746,7 +755,8 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// The photographs go with the record, for the reason ``decline(_:)``
     /// deletes rather than keeps: nothing enumerates this type, so a declined
     /// submission left behind would be a stranger's photographs held in a
-    /// public database for good with no way to reach them.
+    /// public database for good with no way to reach them. A published set
+    /// that a failed ``publishPhotos(_:)`` left behind goes first.
     @concurrent
     func declinePhotos(_ pending: CommunityPendingPhotos) async throws
 

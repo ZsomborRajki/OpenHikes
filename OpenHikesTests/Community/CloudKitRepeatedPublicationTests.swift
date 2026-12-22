@@ -1,0 +1,212 @@
+//
+//  CloudKitRepeatedPublicationTests.swift
+//  OpenHikesTests
+//
+//  A reviewer's second decision after the answer to the first was lost.
+//
+
+import CloudKit
+import Foundation
+@testable import OpenHikes
+import Testing
+
+/// A publication whose answer never arrived has usually landed, and the review
+/// screen says it failed and invites another try. Whatever is pressed next has
+/// to end with one published record, or with none after a decline: two share
+/// one submission, so taking one down leaves the other failing for everybody.
+///
+/// These run the real publications and the real declines over
+/// ``ScriptedReviewDatabase``. No suite may reach the public database.
+@MainActor
+@Suite("Review: a decision repeated after a lost answer")
+struct CloudKitRepeatedPublicationTests {
+    private static let listing = CommunitySchema.Listing.recordName(forSubmission: "hike-1")
+
+    private static func queuedHike(in database: ScriptedReviewDatabase) async throws -> CommunityPendingSubmission {
+        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        return ReviewQueueFixture.stamped(try #require(queue.hikes.first))
+    }
+
+    private static func queuedPhotos(in database: ScriptedReviewDatabase) async throws -> CommunityPendingPhotos {
+        let queue = try await CloudKitCommunityTransport.reviewQueue(in: database)
+        return ReviewQueueFixture.stamped(try #require(queue.photographs.first))
+    }
+
+    /// A record of another submission's, or of nothing's, under `name`.
+    private static func stranger(named name: String, ofType recordType: String) -> CKRecord {
+        CKRecord(recordType: recordType, recordID: CKRecord.ID(recordName: name))
+    }
+
+    // MARK: - Publishing again
+
+    @Test("publishing a hike again after a lost answer leaves one listing")
+    func hikePublishedOnce() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let row = try await Self.queuedHike(in: database)
+        database.loseAnswer(toNextSaveOf: CommunitySchema.listingType)
+
+        await #expect(throws: CommunityFailure.unreachable) {
+            try await CloudKitCommunityTransport.publish(row, in: database)
+        }
+        #expect(database.recordNames(of: CommunitySchema.listingType).count == 1, "the first attempt landed")
+        let published = try await CloudKitCommunityTransport.publish(row, in: database)
+
+        #expect(database.recordNames(of: CommunitySchema.listingType) == [published.id])
+        #expect(published.submissionID == "hike-1")
+        #expect(published.title == row.title)
+        #expect(published.authorName == row.authorName)
+        #expect(published.origin.blockableAuthorID == row.authorID)
+        #expect(!database.contains(ReviewQueueFixture.noticeName(for: "hike-1")), "the queue entry went with it")
+    }
+
+    @Test("publishing photographs again after a lost answer leaves one set")
+    func photosPublishedOnce() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.photos("photos-1"))
+        var row = try await Self.queuedPhotos(in: database)
+        row.photoCount = 3
+        database.loseAnswer(toNextSaveOf: CommunitySchema.contributionType)
+
+        await #expect(throws: CommunityFailure.unreachable) {
+            try await CloudKitCommunityTransport.publishPhotos(row, in: database)
+        }
+        row.photoCount = 2
+        let published = try await CloudKitCommunityTransport.publishPhotos(row, in: database)
+
+        #expect(database.recordNames(of: CommunitySchema.contributionType) == [published.id])
+        #expect(published.photoSubmissionID == "photos-1")
+        #expect(published.authorName == row.authorName)
+        let live = try #require(database.record(named: published.id))
+        #expect(live[CommunitySchema.Contribution.photoCount] as? Int64 == 2, "one was struck off in between")
+        #expect(live[CommunitySchema.Contribution.listing] as? String == row.listingID)
+        #expect(!database.contains(ReviewQueueFixture.noticeName(for: "photos-1")))
+    }
+
+    @Test("a title corrected between two attempts is the one that is live")
+    func correctionReachesTheLiveListing() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        var row = try await Self.queuedHike(in: database)
+        database.loseAnswer(toNextSaveOf: CommunitySchema.listingType)
+        _ = try? await CloudKitCommunityTransport.publish(row, in: database)
+
+        row.title = "Corrected"
+        row.photoCount = 2
+        let published = try await CloudKitCommunityTransport.publish(row, in: database)
+
+        #expect(published.title == "Corrected")
+        #expect(published.photoCount == 2)
+        let live = try #require(database.record(named: published.id))
+        #expect(live[CommunitySchema.Listing.title] as? String == "Corrected")
+        #expect(live[CommunitySchema.Listing.authorID] as? String == row.authorID)
+    }
+
+    // MARK: - What is not "already published"
+
+    @Test("a refused save is a refusal, though the listing is there")
+    func refusalIsNotSuccess() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let row = try await Self.queuedHike(in: database)
+        database.loseAnswer(toNextSaveOf: CommunitySchema.listingType)
+        _ = try? await CloudKitCommunityTransport.publish(row, in: database)
+        database.refuseSaves(of: CommunitySchema.listingType, with: CKError(.permissionFailure))
+
+        await #expect(throws: CommunityFailure.notPermitted) {
+            try await CloudKitCommunityTransport.publish(row, in: database)
+        }
+        #expect(database.contains(ReviewQueueFixture.noticeName(for: "hike-1")), "the queue entry stays")
+    }
+
+    @Test(
+        "a record of that name that is not this submission's is not a publication of it",
+        arguments: [CommunitySchema.listingType, CommunitySchema.submissionType]
+    )
+    func strangerIsNotSuccess(ofType recordType: String) async throws {
+        let stranger = Self.stranger(named: Self.listing, ofType: recordType)
+        // The other hike's listing, or this hike named by the wrong type.
+        stranger[CommunitySchema.Listing.submission] = CKRecord.Reference(
+            recordID: CKRecord.ID(recordName: recordType == CommunitySchema.listingType ? "hike-2" : "hike-1"),
+            action: .none
+        )
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1") + [stranger])
+        let row = try await Self.queuedHike(in: database)
+
+        await #expect(throws: CommunityFailure.self) {
+            try await CloudKitCommunityTransport.publish(row, in: database)
+        }
+        #expect(database.contains(ReviewQueueFixture.noticeName(for: "hike-1")), "the queue entry stays")
+
+        try await CloudKitCommunityTransport.decline(row, in: database)
+        #expect(database.contains(Self.listing), "declining takes down only what is this submission's")
+        #expect(!database.contains("hike-1"))
+    }
+
+    // MARK: - Declining after a lost answer
+
+    @Test("declining a hike after a lost answer leaves no listing behind")
+    func declineTakesTheListing() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let row = try await Self.queuedHike(in: database)
+        database.loseAnswer(toNextSaveOf: CommunitySchema.listingType)
+        _ = try? await CloudKitCommunityTransport.publish(row, in: database)
+        database.forgetRequests()
+
+        try await CloudKitCommunityTransport.decline(row, in: database)
+
+        #expect(database.requests == [
+            .fetch(recordNames: [Self.listing]),
+            .delete(recordName: Self.listing),
+            .delete(recordName: "hike-1"),
+        ])
+        #expect(database.recordNames(of: CommunitySchema.listingType).isEmpty)
+    }
+
+    @Test("declining photographs after a lost answer leaves no published set behind")
+    func declineTakesTheContribution() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.photos("photos-1"))
+        let row = try await Self.queuedPhotos(in: database)
+        database.loseAnswer(toNextSaveOf: CommunitySchema.contributionType)
+        _ = try? await CloudKitCommunityTransport.publishPhotos(row, in: database)
+
+        try await CloudKitCommunityTransport.declinePhotos(row, in: database)
+
+        #expect(database.recordNames(of: CommunitySchema.contributionType).isEmpty)
+        #expect(!database.contains("photos-1"))
+    }
+
+    @Test("declining what was never published deletes the submission alone")
+    func ordinaryDecline() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let row = try await Self.queuedHike(in: database)
+        database.forgetRequests()
+
+        try await CloudKitCommunityTransport.decline(row, in: database)
+
+        #expect(database.requests == [.fetch(recordNames: [Self.listing]), .delete(recordName: "hike-1")])
+        #expect(!database.contains("hike-1"))
+    }
+
+    @Test("a decline that cannot take the listing down, or look for it, keeps the submission")
+    func declineStopsBeforeTheSubmission() async throws {
+        let database = ScriptedReviewDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let row = try await Self.queuedHike(in: database)
+        _ = try await CloudKitCommunityTransport.publish(row, in: database)
+        database.refuseDeletes(of: [Self.listing], with: CKError(.networkFailure))
+
+        await #expect(throws: CommunityFailure.unreachable) {
+            try await CloudKitCommunityTransport.decline(row, in: database)
+        }
+        database.refuseFetches(with: CKError(.networkFailure))
+        await #expect(throws: CommunityFailure.unreachable) {
+            try await CloudKitCommunityTransport.decline(row, in: database)
+        }
+
+        #expect(database.contains("hike-1"), "the listing still has its route")
+    }
+}
+
+private extension CKError {
+    /// `CKError` has no public initializer, and a real one needs the service —
+    /// the same shape ``CommunityFailureMappingTests`` builds.
+    init(_ code: Code) {
+        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
+    }
+}
