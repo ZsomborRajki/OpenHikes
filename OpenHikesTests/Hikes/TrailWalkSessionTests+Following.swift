@@ -40,7 +40,7 @@ extension TrailWalkSessionTests {
         // Both feeds keep extending the same walk while its live marker is off.
         walk(session, hike: hike, profile: profile, from: 4, through: 5)
         clock.advance(by: 60)
-        session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[6], at: clock.read())
+        session.recordBackgroundMatch(hike: hike, distance: profile.distances[6], at: clock.read())
         #expect(session.coveredFraction > before.coveredFraction)
         #expect(session.activeSeconds() == before.activeSeconds(at: clock.read()))
         #expect(session.publishes(hikeID: hike.id))

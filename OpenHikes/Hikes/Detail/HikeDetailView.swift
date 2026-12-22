@@ -248,7 +248,7 @@ struct HikeDetailView: View {
         // Handed the session as a reference, like ``WalkControls`` below:
         // this closure is inlined into the body, and none dereferences it.
         .toolbar {
-            WalkBar(hike: hike, profile: profile, walkRevision: current?.walkRevision, session: walkSession)
+            WalkBar(hike: hike, line: current?.walkableLine, session: walkSession)
         }
         // On the container rather than on the Details face, so flipping to
         // History neither restarts the profile build nor stops the follow

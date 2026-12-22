@@ -103,8 +103,7 @@ private struct WalkPhaseRow: View {
 /// items.
 struct WalkBar: ToolbarContent {
     let hike: Hike
-    let profile: RouteProfile?
-    let walkRevision: String?
+    let line: WalkableLine?
     let session: TrailWalkSession
 
     var body: some ToolbarContent {
@@ -112,7 +111,7 @@ struct WalkBar: ToolbarContent {
             WalkBarTitle(hike: hike, session: session)
         }
         ToolbarItem(placement: .topBarTrailing) {
-            WalkToggleButton(hike: hike, profile: profile, walkRevision: walkRevision, session: session)
+            WalkToggleButton(hike: hike, line: line, session: session)
         }
         ToolbarItem(placement: .topBarTrailing) {
             WalkEndButton(hike: hike, session: session)

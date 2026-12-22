@@ -99,7 +99,7 @@ extension TrailWalkSessionTests {
         moved[3].longitude += 0.0005
         hike.replaceRoute(with: moved)
         let distance = hike.distanceMeters
-        session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[6], at: clock.now)
+        session.recordBackgroundMatch(hike: hike, distance: profile.distances[6], at: clock.now)
 
         #expect(hike.distanceMeters == distance, "nothing but the line changed")
         #expect(session.walkedHikeID == nil, "the background feed notices as well")
@@ -122,7 +122,7 @@ extension TrailWalkSessionTests {
         }
         hike.replaceRoute(with: raised)
         hike.title = "Renamed"
-        session.endIfRouteChanged()
+        session.endIfRouteChanged(knowing: (hike.id, TrailWalkRecord.routeRevision(of: hike.route)))
         walk(session, hike: hike, profile: profile, from: 6, through: 7)
 
         #expect(session.phase == .following)
@@ -139,7 +139,7 @@ extension TrailWalkSessionTests {
         #expect(session.pause())
 
         hike.replaceRoute(with: Array(hike.route.dropLast()))
-        session.endIfRouteChanged()
+        session.endIfRouteChanged(knowing: (hike.id, TrailWalkRecord.routeRevision(of: hike.route)))
 
         #expect(session.walkedHikeID == nil)
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
@@ -204,12 +204,12 @@ extension TrailWalkSessionTests {
         hike.replaceRoute(with: moved)
 
         clock.advance(by: 60)
-        session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[4], at: clock.now, revision: matched)
+        session.recordBackgroundMatch(hike: hike, distance: profile.distances[4], at: clock.now, revision: matched)
         #expect(session.walkedHikeID == hike.id, "the line the feed read is still the walk's")
 
         clock.advance(by: 60)
         session.recordBackgroundMatch(
-            hikeID: hike.id,
+            hike: hike,
             distance: profile.distances[5],
             at: clock.now,
             revision: TrailWalkRecord.routeRevision(of: moved)
@@ -230,7 +230,7 @@ extension TrailWalkSessionTests {
         session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[1], revision: revision)
 
         session.recordBackgroundMatch(
-            hikeID: hike.id,
+            hike: hike,
             distance: profile.distances[2],
             at: clock.now,
             revision: sameLine ? revision : "another line"
@@ -435,7 +435,7 @@ extension TrailWalkSessionTests {
         #expect(relaunched.record?.isAlong(hike.route) == true)
 
         hike.replaceRoute(with: Array(hike.route.dropLast()))
-        relaunched.endIfRouteChanged()
+        relaunched.endIfRouteChanged(knowing: (hike.id, TrailWalkRecord.routeRevision(of: hike.route)))
         #expect(relaunched.walkedHikeID == nil, "the stamped revision catches the next edit")
     }
 }

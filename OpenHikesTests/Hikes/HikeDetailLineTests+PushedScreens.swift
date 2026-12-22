@@ -249,7 +249,7 @@ extension HikeDetailLineTests {
 
         session.checkWalkedLine()
         await session.lineCheck?.value
-        session.recordBackgroundMatch(hikeID: hike.id, distance: 10, at: .now, revision: revision)
+        session.recordBackgroundMatch(hike: hike, distance: 10, at: .now, revision: revision)
         session.recordForegroundMatch(hike: shown, profile: profile, distance: 10, revision: "shown")
         await session.lineCheck?.value
 

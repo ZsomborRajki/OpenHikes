@@ -93,10 +93,10 @@ extension TrailWalkSessionTests {
         session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[0])
 
         clock.advance(by: 3 * 60)
-        session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[2], at: clock.now)
+        session.recordBackgroundMatch(hike: hike, distance: profile.distances[2], at: clock.now)
         #expect(session.walkedHikeID == nil, "one delivery past the start is not yet a walk")
         clock.advance(by: 3 * 60)
-        session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[4], at: clock.now)
+        session.recordBackgroundMatch(hike: hike, distance: profile.distances[4], at: clock.now)
 
         #expect(session.walkedHikeID == hike.id)
         #expect(session.record?.startedAt == proposedAt)
@@ -112,7 +112,7 @@ extension TrailWalkSessionTests {
 
         for index in 0...6 {
             clock.advance(by: 60)
-            session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[index], at: clock.now)
+            session.recordBackgroundMatch(hike: hike, distance: profile.distances[index], at: clock.now)
         }
 
         #expect(session.walkedHikeID == nil)
@@ -130,7 +130,7 @@ extension TrailWalkSessionTests {
         hike.autoFollowEnabled = false
         for index in [2, 4] {
             clock.advance(by: 3 * 60)
-            session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[index], at: clock.now)
+            session.recordBackgroundMatch(hike: hike, distance: profile.distances[index], at: clock.now)
         }
 
         #expect(session.walkedHikeID == nil)

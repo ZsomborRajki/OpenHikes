@@ -39,9 +39,9 @@ extension TrailWalkSession {
     /// return to the foreground, at launch, and whenever the hike's screen
     /// builds its line — which is where the maker's save lands — so the
     /// walk's controls do not go on showing a fraction of a line the screen
-    /// no longer draws. Nothing in the app asks it on the main actor: each
-    /// of those has the line's revision from an off-main read, or leaves it
-    /// to ``checkWalkedLine(at:)``.
+    /// no longer draws. The line is never read here, on the main actor: each
+    /// of those has its revision from an off-main read, or leaves it to
+    /// ``checkWalkedLine(at:)``.
     ///
     /// An ordinary end otherwise, and kept as one: the row it leaves is the
     /// walk along the old line, with the old line's length — what
@@ -53,20 +53,18 @@ extension TrailWalkSession {
     ///   screen read it off the main actor (#1252). A walk along that hike is
     ///   checked against it, without reading the hike's line on the main
     ///   actor; a walk along another hike, such as a fix matched on another
-    ///   hike's screen, is left to ``lookAtWalkedLineIfDue(at:)``. `nil` asks the
-    ///   hike here, for a caller with no line, which is only ever a suite.
-    func endIfRouteChanged(at now: Date? = nil, knowing known: (hikeID: UUID, revision: String)? = nil) {
+    ///   hike's screen, is left to ``lookAtWalkedLineIfDue(at:)``.
+    func endIfRouteChanged(knowing known: (hikeID: UUID, revision: String), at now: Date? = nil) {
         guard let record, let walkedHike, walkedHike.isAttached else { return }
-        if let known, known.hikeID != walkedHike.id {
+        guard known.hikeID == walkedHike.id else {
             lookAtWalkedLineIfDue(at: now)
             return
         }
-        let isAlong = known.map { record.isAlong(revision: $0.revision) } ?? record.isAlong(walkedHike.route)
-        guard !isAlong else { return }
+        guard !record.isAlong(revision: known.revision) else { return }
         finish(reason: .routeChanged, at: now ?? clock())
     }
 
-    /// ``endIfRouteChanged(at:knowing:)`` for a moment that has no line in
+    /// ``endIfRouteChanged(knowing:at:)`` for a moment that has no line in
     /// hand: the walked line is read off the main actor, in a read of its
     /// own, and the walk ended when that lands. A hike under a list's query
     /// decodes all of it on the main actor after any save, and hashing it
@@ -91,7 +89,7 @@ extension TrailWalkSession {
                 return
             }
             lineLooks.last = WalkedLineLooks.Look(read: read, walkStartedAt: started, at: lookedAt)
-            if let revision { endIfRouteChanged(at: now, knowing: (walkedHikeID, revision)) }
+            if let revision { endIfRouteChanged(knowing: (walkedHikeID, revision), at: now) }
         }
     }
 

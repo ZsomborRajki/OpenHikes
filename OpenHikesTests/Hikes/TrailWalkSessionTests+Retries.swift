@@ -26,12 +26,12 @@ extension TrailWalkSessionTests {
         session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[2])
         #expect(attempts == baseline + 1)
         clock.advance(by: 1)
-        session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[2], at: clock.now)
+        session.recordBackgroundMatch(hike: hike, distance: profile.distances[2], at: clock.now)
         #expect(attempts == baseline + 2, "the first retry is prompt")
         for _ in 1..<Int(TrailWalkPolicy.persistInterval) {
             clock.advance(by: 1)
             session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[2])
-            session.recordBackgroundMatch(hikeID: hike.id, distance: profile.distances[2], at: clock.now)
+            session.recordBackgroundMatch(hike: hike, distance: profile.distances[2], at: clock.now)
         }
         #expect(attempts == baseline + 2, "neither feed retries on every fix")
         #expect(hike.walkInProgress == written)

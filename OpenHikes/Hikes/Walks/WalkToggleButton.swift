@@ -30,14 +30,9 @@ import SwiftUI
 
 struct WalkToggleButton: View {
     let hike: Hike
-    /// `nil` until the detail has built it; there is no route to walk until
-    /// then, and ``TrailWalkSession/start(hike:profile:revision:)`` needs its
-    /// length.
-    let profile: RouteProfile?
-    /// The line `profile` was built from, as a walk names it — see
-    /// ``HikeDetailPreparedContent/walkRevision`` — so a start does not read
-    /// the hike's line on the main actor to name it.
-    var walkRevision: String?
+    /// `nil` until the detail has built it: there is no route to walk until
+    /// then.
+    let line: WalkableLine?
     let session: TrailWalkSession
 
     /// The phase a Pause or Resume asked for and the store refused.
@@ -50,12 +45,12 @@ struct WalkToggleButton: View {
                     refusedPhase = session.togglePhase(from: phase)
                 }
                 .accessibilityIdentifier("walk-toggle")
-            } else if session.walkedHikeID == nil, let profile, profile.totalDistanceMeters > 0,
+            } else if session.walkedHikeID == nil, let line, line.profile.totalDistanceMeters > 0,
                       session.canStartByHand(hike) {
                 Button("Start Hike", systemImage: "play.fill") {
                     // The start's haptic is the phase moving, answered by
                     // ``WalkControls`` for this hike — not played here too.
-                    session.start(hike: hike, profile: profile, revision: walkRevision)
+                    session.start(hike: hike, profile: line.profile, revision: line.revision)
                 }
                 // Tinted glass in the bar, as the call to action it is; once
                 // started the bar's own plain glass is enough.

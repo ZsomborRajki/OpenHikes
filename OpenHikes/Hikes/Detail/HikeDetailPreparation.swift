@@ -25,6 +25,18 @@ nonisolated struct HikeDetailPreparedContent: Sendable {
     /// — worked out here with the rest, so a matched fix asks whether a walk
     /// is along it without hashing the line on the main actor.
     let walkRevision: String
+
+    /// What a walk started from the hike's bar needs of the line.
+    var walkableLine: WalkableLine { WalkableLine(profile: profile, revision: walkRevision) }
+}
+
+/// A line as ``TrailWalkSession/start(hike:profile:revision:)`` takes it: the
+/// profile and the revision of the same line, in one value so that neither
+/// can be had without the other.
+nonisolated struct WalkableLine: Sendable {
+    let profile: RouteProfile
+    /// See ``HikeDetailPreparedContent/walkRevision``.
+    let revision: String
 }
 
 nonisolated enum HikeDetailPreparation {
