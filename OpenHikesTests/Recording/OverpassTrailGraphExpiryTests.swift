@@ -200,10 +200,9 @@ struct OverpassTrailGraphExpiryTests {
     /// is least replaceable.
     ///
     /// The two rows of the answer are deliberately different: matching still
-    /// gets the stale graph, while `hasCompleteCachedGraph` — which gates a
-    /// *measurement* — reports it as missing, because a number derived from
-    /// month-old tagging and presented as today's would be wrong rather than
-    /// absent.
+    /// gets the stale graph, while `hasCompleteCachedGraph` reports it as
+    /// missing, because a *measurement* derived from month-old tagging and
+    /// presented as today's would be wrong rather than absent.
     @Test("a refetch that fails leaves the stale graph usable")
     func failedRefetchKeepsTheStaleGraph() async throws {
         try await withProvider { provider, transport, clock in

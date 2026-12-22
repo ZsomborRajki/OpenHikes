@@ -104,17 +104,10 @@ nonisolated enum HikeTrailAnalysis {
         return (runs ?? []).filter(\.category.isSurveyed)
     }
 
-    /// The cached graph when it already covers the whole route, and a
-    /// downloaded one otherwise — or, when `downloading` is false, whatever
-    /// of it is cached.
-    ///
-    /// The completeness check is what keeps the free case honest.
-    /// ``TrailGraphProviding/cachedGraph(covering:)`` merges whatever happens
-    /// to be on disk, and a region that was never downloaded is
-    /// indistinguishable from a region with no trails in it — measuring
-    /// against a partial graph would report the former as unmapped trail,
-    /// which is a wrong number rather than a missing one. Colouring is the
-    /// exception ``difficultyRuns(route:provider:downloading:)`` explains.
+    /// The route's graph, each region the cache lacks downloaded first — or,
+    /// when `downloading` is false, whatever of it is cached, which only
+    /// colouring may read, as ``difficultyRuns(route:provider:downloading:)``
+    /// explains.
     ///
     /// Over every region a walked leg runs through, not only those the
     /// route's points are in, because the analyzer measures every walked leg
@@ -126,18 +119,11 @@ nonisolated enum HikeTrailAnalysis {
         downloading: Bool = true
     ) async -> TrailGraph? {
         let coordinates = TrailGraphCorridor.coordinates(along: route, for: provider)
-        guard downloading else {
-            guard let cached = try? await provider.cachedGraph(covering: coordinates), !cached.isEmpty else {
-                return nil
-            }
-            return cached
+        let graph = if downloading {
+            try? await provider.graph(covering: coordinates)
+        } else {
+            try? await provider.cachedGraph(covering: coordinates)
         }
-        if await provider.hasCompleteCachedGraph(covering: coordinates),
-           let cached = try? await provider.cachedGraph(covering: coordinates),
-           !cached.isEmpty { return cached }
-        guard let downloaded = try? await provider.graph(covering: coordinates),
-              !downloaded.isEmpty
-        else { return nil }
-        return downloaded
+        return graph?.isEmpty == false ? graph : nil
     }
 }
