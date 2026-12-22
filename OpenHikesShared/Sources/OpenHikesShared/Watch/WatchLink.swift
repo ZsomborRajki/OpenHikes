@@ -48,7 +48,7 @@
 //  The two sides of this link are different binaries that a hiker updates
 //  independently: a watch can sit on last month's build for weeks. So every
 //  decode peeks at ``SharedPayload/schemaVersion`` before a field is
-//  interpreted, exactly as `SharedStore.decode` does, and a payload from a
+//  interpreted, exactly as `SharedStore.read` does, and a payload from a
 //  version this build does not know is refused as one rather than half-read.
 //  ``WatchLinkFailure/unsupportedVersion(_:found:supported:)`` is what a
 //  caller shows or logs; there is nothing else useful it can do.
