@@ -198,17 +198,18 @@ final class WatchRecordingMirrorTests {
     }
 
     @Test("a button on the watch reaches the recorder and answers with the result")
-    func aCommandDrivesTheRecorder() async {
+    func aCommandDrivesTheRecorder() async throws {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: Published(), coordinator: coordinator)
-        let command = WatchRecordingCommand(action: .start)
+        _ = try await coordinator.startRecording()
+        let command = WatchRecordingCommand(action: .pause)
 
         let outcome = await mirror.perform(command)
 
         #expect(outcome.commandID == command.id)
         #expect(outcome.refusal == nil)
-        #expect(outcome.recording.state == .recording)
-        #expect(source.startCount == 1)
+        #expect(outcome.recording.state == .paused)
+        await settleDelegateHop(until: "the pause to stop the GPS") { self.source.stopCount == 1 }
     }
 
     @Test("pause and resume move the recorder through both states")
@@ -231,11 +232,11 @@ final class WatchRecordingMirrorTests {
         let mirror = makeMirror(publishing: Published(), coordinator: coordinator)
         _ = try await coordinator.startRecording()
 
-        let outcome = await mirror.perform(WatchRecordingCommand(action: .start))
+        let outcome = await mirror.perform(WatchRecordingCommand(action: .resume))
 
-        // Asked to start a hike while one was already running. The hiker
-        // should be told, *and* left looking at the hike that is running
-        // rather than at an error beside a blank screen.
+        // Asked to resume a hike that is not paused. The hiker should be
+        // told, *and* left looking at the hike that is running rather than at
+        // an error beside a blank screen.
         #expect(outcome.refusal != nil)
         #expect(outcome.recording.state == .recording)
     }
@@ -271,7 +272,7 @@ final class WatchRecordingMirrorTests {
     func withoutACoordinatorACommandIsRefused() async {
         let mirror = WatchRecordingMirror(coordinator: nil) { _ in /* nothing to collect */ }
 
-        let outcome = await mirror.perform(WatchRecordingCommand(action: .start))
+        let outcome = await mirror.perform(WatchRecordingCommand(action: .stop))
 
         // The watch has disabled the button it pressed until an answer
         // arrives; a command that quietly went nowhere would leave it that way.
@@ -300,18 +301,20 @@ final class WatchRecordingMirrorTests {
     }
 
     @Test("commands between ticks still earn a correction when the old push was already idle")
-    func commandsBetweenTicksStillEarnACorrection() async {
+    func commandsBetweenTicksStillEarnACorrection() async throws {
         let published = Published()
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: published, coordinator: coordinator)
         await mirror.publishCurrentState()
-        let started = await mirror.perform(WatchRecordingCommand(action: .start))
+        _ = try await coordinator.startRecording()
         walk()
+        _ = await mirror.perform(WatchRecordingCommand(action: .pause))
+        let resumed = await mirror.perform(WatchRecordingCommand(action: .resume))
         let command = WatchRecordingCommand(action: .stop)
         _ = await mirror.perform(command)
 
         let answer = WatchCommandAnswer.undelivered(commandID: command.id, reason: "Reply lost")
-        #expect(answer.reading(holding: started.recording)?.state == .recording)
+        #expect(answer.reading(holding: resumed.recording)?.state == .recording)
         await mirror.publishCurrentState()
         await mirror.publishCurrentState()
 

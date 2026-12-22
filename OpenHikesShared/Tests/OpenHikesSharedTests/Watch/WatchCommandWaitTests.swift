@@ -103,10 +103,10 @@ struct WatchCommandWaitTests {
 
         // And it lands again with the next press waiting: that press keeps
         // its wait.
-        let start = try Fixture.press(.start, id: Fixture.second, on: &wait)
+        let stop = try Fixture.press(.stop, id: Fixture.second, on: &wait)
         let laterCopyEnded = wait.receive(answer)
         #expect(!laterCopyEnded)
-        #expect(wait.pending == start)
+        #expect(wait.pending == stop)
         #expect(wait.refusal == nil)
     }
 

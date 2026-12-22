@@ -34,8 +34,9 @@
 //    was closed would describe a recording that has since moved on.
 //  * **A button for the phone's recorder** goes out as a message with a reply
 //    handler and has no transfer fallback. A fact delivered late is still a
-//    fact; a button delivered late is a hike that starts ten minutes after
-//    the hiker gave up. Out of range, the watch says so and disables them.
+//    fact; a button delivered late is a Stop that ends a hike ten minutes
+//    after the hiker gave up and walked on. Out of range, the watch says so
+//    and disables them.
 //  * **A finished walk** goes out as a user-info transfer and nothing else.
 //    `transferUserInfo` queues to disk in the system's own container and keeps
 //    trying across relaunches and reboots, which is the only guarantee worth
@@ -308,7 +309,7 @@ final class PhoneLink: NSObject {
     ///
     /// No transfer fallback, deliberately — see this file's header. A command
     /// that cannot be delivered now is reported as refused rather than queued,
-    /// because the honest answer to "start a hike on a phone that is not
+    /// because the honest answer to "stop the hike on a phone that is not
     /// there" is that it did not happen.
     func send(_ command: WatchRecordingCommand) {
         guard let session, session.isReachable else {

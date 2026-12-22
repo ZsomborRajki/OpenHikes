@@ -74,7 +74,7 @@ final class HikeIntentCoordinatorTests {
         #expect(source.startCount == 1)
     }
 
-    /// Siri and the watch cannot ask whether to end the walk, so they say
+    /// Siri and Control Center cannot ask whether to end the walk, so they say
     /// why nothing started instead of ending it or recording beside it.
     @Test("starting while a walk is under way is refused, naming the trail")
     func startingMidWalkIsRefused() async throws {
@@ -84,8 +84,8 @@ final class HikeIntentCoordinatorTests {
             try await coordinator.startRecording()
         }
         #expect(source.startCount == 0)
-        // The watch shows the description alone, so it has to carry the
-        // instruction as well as the reason.
+        // There is no recovery suggestion, so the description has to carry
+        // the instruction as well as the reason.
         #expect(
             HikeIntentFailure.walking(trail: "Ridge Loop").errorDescription
                 == "You’re hiking Ridge Loop. End the hike in OpenHikes to start recording."

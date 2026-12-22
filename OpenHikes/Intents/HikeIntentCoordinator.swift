@@ -99,16 +99,7 @@ extension HikeIntentCoordinator {
     /// the wrong problem. Exhaustive so that a phase
     /// added later fails to compile here rather than falling into a default
     /// that quietly reports success.
-    ///
-    /// - Parameter canPromptForLocation: whether a location prompt the start
-    ///   would meet can be answered where this runs. `false` from the watch:
-    ///   the prompt is the phone's, and a phone in a pocket cannot show it, so
-    ///   the start would wait on an answer nobody can give. It is refused
-    ///   with why instead, as Control Center's toggle defers to the app for
-    ///   the same reason.
-    func startRecording(
-        canPromptForLocation: Bool = true
-    ) async throws(HikeIntentFailure) -> LiveRecordingReport {
+    func startRecording() async throws(HikeIntentFailure) -> LiveRecordingReport {
         await settleRecorder()
         switch recorder.phase {
         // `start()` resets a failed session and tries again, so a refusal the
@@ -125,11 +116,9 @@ extension HikeIntentCoordinator {
         case .saving, .recovering: throw .busyFinishing
         }
         // After the phase, so a recording already running is reported as
-        // that. A walk is not ended from here: Siri and the watch cannot ask
-        // the hiker whether they mean to, and the map's button can.
+        // that. A walk is not ended from here: Siri and Control Center cannot
+        // ask the hiker whether they mean to, and the map's button can.
         if let trail = walkUnderWay() { throw .walking(trail: trail) }
-        // After both, so what stands in the way first is named first.
-        guard canPromptForLocation || !authorization.needsForeground else { throw .needsLocationPermission }
         await startWithdrawingOnCancellation()
         // `start()` answers an install that has never asked by putting up the
         // system's prompt and returning, and no recording exists until the
