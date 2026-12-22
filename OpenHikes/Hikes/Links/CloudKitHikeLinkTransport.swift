@@ -6,10 +6,10 @@
 //  read by openhikes.app's Worker through CloudKit Web Services, and deleted
 //  by *Stop Sharing Link*.
 //
-//  The record type, its one field and its grants are in ``CommunitySchema``,
-//  beside the other public types, under *The fourth family*. The short of
-//  it: anybody may read one they can name, its creator may delete it, and
-//  no field has an index, so nothing lists links.
+//  The record type and its one field are ``CommunitySchema/linkType``, beside
+//  the other public types. The short of its grants and indexes: anybody may
+//  read one they can name, its creator may delete it, and no field has an
+//  index, so nothing lists links.
 //
 //  The container is built inside each call, for the reason
 //  ``CloudKitCommunityTransport`` builds its own: the first
