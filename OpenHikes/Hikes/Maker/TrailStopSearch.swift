@@ -247,10 +247,9 @@ private struct TrailStopRecentsSection: View {
     /// standing *now*, which stays there. A row reading "My Location" would be
     /// true until they took a step, and the draft is kept across launches, so
     /// tomorrow it would name yesterday's car park after wherever the phone
-    /// happens to be. The stop goes down unnamed instead and
-    /// ``TrailStopNamer`` gives it the address of the spot it stands on — the
-    /// one description of it that stays true, and the one a tapped stop gets.
-    /// For the same reason it is never kept as a recent.
+    /// happens to be. The stop goes down unnamed instead and ``TrailStopNamer``
+    /// gives it the address of the spot it stands on — the one description of
+    /// it that stays true. For the same reason it is never kept as a recent.
     private var myLocationRow: some View {
         let hasFix = locationManager?.hasFix == true
         // Said, rather than waited on for ever: a refusal is the one state

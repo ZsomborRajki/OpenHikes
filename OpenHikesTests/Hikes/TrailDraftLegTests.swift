@@ -15,7 +15,7 @@
 //    same claim with the points shuffled.
 //  - **An answer is applied to the leg that asked, or to nothing.** Matching
 //    by ends rather than by index is what makes a late answer safe, and it is
-//    invisible until the day a hiker taps twice while a route is in flight.
+//    invisible until the day the list changes while a route is in flight.
 //
 
 import CoreLocation
@@ -233,8 +233,8 @@ struct TrailDraftLegTests {
     // MARK: What the screen reads
 
     /// A refusal is left alone by an ordinary pass and picked up by *Retry* —
-    /// otherwise every subsequent tap would spend one more request against
-    /// the server that has just said it is busy.
+    /// otherwise every later edit would spend one more request against the
+    /// server that has just said it is busy.
     @Test("a refused leg is only asked about again on Retry")
     func refusalsWaitForRetry() throws {
         let draft = Self.draft([Line.south, Line.north])

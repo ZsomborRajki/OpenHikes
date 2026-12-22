@@ -16,7 +16,7 @@
 //
 //  **A tap means one thing while the maker is up.** The recognizer on this map
 //  answers for the hiker's own line and for every shared hike's; both are
-//  suspended while a trail is being drawn, because a tap that dropped a pin
+//  suspended while a trail is being drawn, because a tap that closed a card
 //  *and* opened somebody's trail would be a tap that did two things. What it
 //  does not suspend is the controls over the map: a thumb on the tracking
 //  button is not a dropped pin. The maker's own pins claim their taps and

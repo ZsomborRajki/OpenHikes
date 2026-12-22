@@ -34,8 +34,8 @@
 //
 //  A press that lands anywhere else never begins, because
 //  ``MapView/Coordinator/gestureRecognizerShouldBegin(_:)`` refuses it. So
-//  panning, zooming and the tap that puts a point down are all exactly what
-//  they were, and nothing about this gesture is felt unless a pin is under it.
+//  panning and zooming are exactly what they were, and nothing about this
+//  gesture is felt unless a pin is under it.
 //
 //  ## The offset, and why the pin does not jump
 //

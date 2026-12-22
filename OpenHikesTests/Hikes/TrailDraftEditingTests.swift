@@ -46,7 +46,7 @@ struct TrailDraftEditingTests {
         return draft
     }
 
-    /// The same line, restored rather than tapped in.
+    /// The same line, restored rather than drawn.
     private static func settledDraft(_ latitudes: [Double]) -> TrailDraft {
         let draft = TrailDraft()
         draft.replace(
@@ -100,7 +100,7 @@ struct TrailDraftEditingTests {
 
     // MARK: Inserting into a leg
 
-    /// The operation a tap on a drawn leg means: leg *n* runs from point *n*
+    /// What *Add Stop* on a drawn leg means: leg *n* runs from point *n*
     /// to point *n + 1*, so the new point lands between them and the leg
     /// becomes two.
     @Test("inserting into a leg puts the point between that leg's two ends")

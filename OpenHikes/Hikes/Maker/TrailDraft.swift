@@ -11,12 +11,12 @@
 //  ordinary ``Hike`` (see ``TrailDraftSave``). Nothing downstream of that save
 //  learns a new kind of thing exists.
 //
-//  A stable `@Observable` reference type rather than view state, for the
-//  reason ``RouteHighlight`` and ``RecordingTrace`` are: the map draws the
-//  line and the pins, the list of waypoints is in a screen inside the sheet,
-//  and the write that feeds both arrives from a tap on the map — which is a
-//  view the sheet cannot see. Passing any of it up through the hierarchy would
-//  make the root view a dependency of a screen two pushes down.
+//  A stable `@Observable` reference type rather than view state, for the reason
+//  ``RouteHighlight`` and ``RecordingTrace`` are: the map draws the line and
+//  the pins, the list of waypoints is in a screen inside the sheet, and the
+//  drag that moves a point arrives from the map — which is a view the sheet
+//  cannot see. Passing any of it up through the hierarchy would make the root
+//  view a dependency of a screen two pushes down.
 //
 //  ## Points and legs are two lists, and the second is the one that is drawn
 //
@@ -160,14 +160,14 @@ final class TrailDraft {
     /// stop if that is what they mean. See ``setReturnsToStart(_:)``.
     private(set) var returnsToStart = false
 
-    /// How far along the line each waypoint sits, in the order they were put
-    /// down. Empty for an empty draft; `0` for the first point of any other.
+    /// How far along the line each waypoint sits, in route order, and last,
+    /// for a loop, the length of the whole of it. Empty for an empty draft.
     ///
     /// Stored, rather than each row measuring its own, because a list that
     /// asks every row to walk the line from the start is quadratic in the
     /// number of points — free at a dozen and not at a hundred, and a hundred
     /// is a long day's route drawn carefully. Measured once per change
-    /// instead, which is one walk per tap.
+    /// instead.
     ///
     /// Measured along the **legs**, so a snapped leg contributes the length of
     /// the path it follows rather than the distance between its ends. That is
@@ -364,10 +364,8 @@ final class TrailDraft {
 
     /// Appends a point at the end of the line.
     ///
-    /// - Parameter name: what it is called, for a point that arrives already
-    ///   named — a place picked out of the search sheet. Empty for a tap on the
-    ///   map, which is named afterwards or not at all; see
-    ///   ``TrailWaypoint/name``.
+    /// - Parameter name: what it is called. Empty for a point that is named
+    ///   afterwards or not at all; see ``TrailWaypoint/name``.
     func append(_ coordinate: CLLocationCoordinate2D, named name: String = "") {
         waypoints.append(TrailWaypoint(coordinate: coordinate, name: name))
         startIsOpen = false
@@ -377,14 +375,12 @@ final class TrailDraft {
     /// Replaces the whole draft — what a restore from disk does, and nothing
     /// else does today.
     ///
-    /// The points, the toggle and the ways chosen are the whole of it: a drawn
-    /// trail is named in the alert that saves it, so there is nothing else a
-    /// restore could bring back. The resolved shapes are deliberately not
-    /// among them — they are re-derivable, the graph they came from is on disk
-    /// for a month, and storing a few hundred coordinates per leg to save a
-    /// cache lookup would be writing down the answer to a question the disk
-    /// already answers. A chosen way is the exception because it is *not* the
-    /// answer — see the file header.
+    /// The resolved shapes are deliberately not brought back — they are
+    /// re-derivable, the graph they came from is on disk for a month, and
+    /// storing a few hundred coordinates per leg to save a cache lookup would
+    /// be writing down the answer to a question the disk already answers. A
+    /// chosen way is the exception because it is *not* the answer — see the
+    /// file header.
     func replace(
         with waypoints: [TrailWaypoint],
         places: [TrailPlace],
@@ -500,9 +496,9 @@ final class TrailDraft {
     /// The legs that want an answer and do not have one, in drawing order.
     ///
     /// - Parameter retryingRefusals: whether legs that were refused count as
-    ///   wanting one. False for the ordinary pass a tap starts, true for
+    ///   wanting one. False for the ordinary pass an edit starts, true for
     ///   *Retry* — otherwise a refusal would be asked about again on every
-    ///   subsequent tap, which is one extra request per point put down against
+    ///   later edit, which is one extra request per point put down against
     ///   the server that has just said it is busy.
     func legsAwaitingRoutes(retryingRefusals: Bool) -> [TrailLegEnds] {
         guard snapsToPaths else { return [] }
@@ -762,9 +758,8 @@ extension TrailDraft {
     /// a kilometre up the hill is not at Lurdy Ház any more, and a row still
     /// saying so would be the one thing on this screen that lies about where
     /// the line goes. The point goes back to its role's word, and
-    /// ``TrailStopNaming`` says what is at the new spot a moment later — which
-    /// is exactly what a fresh tap on the map gets, because a point dropped
-    /// somewhere and a point dragged there are the same point.
+    /// ``TrailStopNaming`` says what is at the new spot a moment later — as
+    /// for any point put down there.
     ///
     /// Use ``place(waypointAt:at:named:)`` for a move that *does* know what it
     /// is moving to.
@@ -801,7 +796,7 @@ extension TrailDraft {
     /// Writes what something else worked out a point is called.
     ///
     /// **Not a change to the line.** This is ``TrailStopNaming``'s answer
-    /// landing a second after a tap — a description of a point the hiker has
+    /// landing a second later — a description of a point the hiker has
     /// already put down, not an edit they made. Nothing geometric moves, so no
     /// leg is asked about again.
     ///
@@ -844,7 +839,7 @@ extension TrailDraft {
     /// See ``returnsToStart``.
     static let fewestPointsInALoop = 3
 
-    /// Puts a point into the middle of a leg, at the place that was tapped.
+    /// Puts a point into the middle of a leg.
     ///
     /// After the leg's *start*, which is the whole of what makes this an
     /// insert rather than an append: leg *n* runs from waypoint *n* to

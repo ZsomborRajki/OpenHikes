@@ -9,7 +9,7 @@
 //  and nobody could reproduce:
 //
 //  - **A leg near a path follows it**, and the length in the header is the
-//    length of what is drawn rather than the distance between the two taps.
+//    length of what is drawn rather than the distance between its ends.
 //  - **A leg far from any path does not snap to something absurd.** The
 //    failure this rules out is the one with no obvious symptom: a point put
 //    down in a trackless corrie quietly acquiring a route through the nearest
@@ -95,7 +95,7 @@ struct TrailLegRouterTests {
 
     // MARK: Following a path
 
-    /// Two taps a few metres off the line, three segments apart: the answer
+    /// Ends a few metres off the line, three segments apart: the answer
     /// runs along the path rather than through the middle of the hillside.
     @Test("a leg between two points on a path follows it")
     func snapsToThePath() async throws {
@@ -132,7 +132,7 @@ struct TrailLegRouterTests {
         #expect(route.distanceMeters.isApproximatelyEqual(to: ends.straightDistanceMeters, absoluteTolerance: 1))
     }
 
-    /// Both taps projecting onto the same segment is its own branch — there
+    /// Both ends projecting onto the same segment is its own branch — there
     /// is no node path to walk — and it has to answer with the piece of the
     /// segment between them rather than with nothing.
     @Test("two points on one segment still snap")

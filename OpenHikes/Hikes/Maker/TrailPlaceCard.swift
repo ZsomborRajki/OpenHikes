@@ -88,7 +88,7 @@ struct TrailPlaceCard: Equatable {
             latitude = spot.latitude
             longitude = spot.longitude
             // A named pin's stop keeps that name. An unnamed one is named by
-            // its address when it becomes a stop, as a tapped stop is.
+            // its address when it becomes a stop.
             primary = .addStop(name: spot.name, preferredLeg: spot.leg)
         case .place(let id):
             guard let row = draft.placeRows.first(where: { $0.id == id }) else { return nil }

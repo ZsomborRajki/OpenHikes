@@ -37,12 +37,12 @@ nonisolated struct TrailWaypoint: Identifiable, Hashable, Sendable {
     /// ``TrailStopSearchSheet``.
     ///
     /// Two things can fill it and they are not the same. A search result
-    /// arrives named by MapKit and the hiker chose it. A point put down by a
-    /// tap on the map arrives with nothing, and ``TrailStopNaming`` asks what
-    /// is there a moment later; that answer is a *description* rather than a
-    /// choice, which is why a later answer never overwrites a choice and why
-    /// moving the point throws it away again. Empty is a state and not a
-    /// missing value: ``TrailStopRole/title`` is what a nameless stop reads as.
+    /// arrives named by MapKit and the hiker chose it. A point put down on open
+    /// map arrives with nothing, and ``TrailStopNaming`` asks what is there a
+    /// moment later; that answer is a *description* rather than a choice, which
+    /// is why a later answer never overwrites a choice and why moving the point
+    /// throws it away again. Empty is a state and not a missing value:
+    /// ``TrailStopRole/title`` is what a nameless stop reads as.
     var name: String = ""
 
     /// How high this spot stands, or `nil` until the elevation squares have
@@ -137,9 +137,8 @@ nonisolated enum TrailStopRole: Hashable, Sendable {
         }
     }
 
-    /// The glyph on the route's own line. Filled at the two ends and hollow in
-    /// between, which is the whole of what a picture of a route has to say:
-    /// these are where it begins and finishes, and those are places it passes.
+    /// The badge on a stop's card. Filled at the two ends and hollow in
+    /// between.
     var systemImageName: String {
         switch self {
         case .start, .end: "circle.fill"
@@ -224,7 +223,7 @@ nonisolated enum TrailStopSlot: Hashable, Sendable, Identifiable {
 
 /// A point under a finger: which one, and where it is right now.
 ///
-/// The whole of the untracked channel this file's header describes. It carries
+/// The untracked channel `TrailDraft.swift`'s header describes. It carries
 /// the waypoint's **place in the list** rather than its identity, because the
 /// one thing that reads it is the map — which has the pins and the leg
 /// polylines in that order and has to move the *n*th of each. The list cannot

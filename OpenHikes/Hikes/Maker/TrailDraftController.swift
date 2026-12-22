@@ -7,7 +7,7 @@
 //
 //  A reference type for the reason ``PhotoCaptureController`` is one, and it
 //  is the same geometry: the pill is on the map, the screen it opens is inside
-//  the sheet's navigation stack, and the tap that adds a point arrives at
+//  the sheet's navigation stack, and the press that drops a pin arrives at
 //  `MapView.Coordinator` — three places that cannot see each other. They all
 //  attach here instead, and the map observes only what it draws.
 //
@@ -25,12 +25,12 @@
 //
 //  ## Every mutation goes through here
 //
-//  The map appends a waypoint and the maker's screen toggles snapping, cancels
+//  The map moves a stop, the maker's screen adds one, toggles snapping, cancels
 //  and saves — and all of them land on ``TrailDraft`` through this object,
-//  because this is the one that also knows the draft has to be written down
-//  and that a change to the line is a question for its routing provider. A screen
+//  because this is the one that also knows the draft has to be written down and
+//  that a change to the line is a question for its routing provider. A screen
 //  that mutated the draft directly would leave the durable copy behind by
-//  exactly one tap and the line unrouted, every time.
+//  exactly one edit and the line unrouted, every time.
 //
 //  ## Legs are routed one at a time, and a failure is not retried by itself
 //
@@ -48,10 +48,10 @@
 //  reader's late answer is dropped by its own `Task.isCancelled` after the
 //  await, which is what a generation counter used to be kept for.
 //
-//  A leg whose provider failed stays failed until the hiker taps *Retry*. Asking
-//  again on the next tap would mean one extra request per point put down,
-//  aimed at the server that has just said it is busy, and the hiker would see
-//  the same sentence appear and disappear without having done anything.
+//  A leg whose provider failed stays failed until the hiker taps *Retry*.
+//  Asking again on the next edit would mean one extra request per point put
+//  down, aimed at the server that has just said it is busy, and the hiker would
+//  see the same sentence appear and disappear without having done anything.
 //
 
 import CoreLocation
@@ -113,8 +113,7 @@ final class TrailDraftController {
     /// otherwise wait for a leg that can no longer come.
     nonisolated deinit { routingRequests?.finish() }
 
-    /// The line being drawn. Handed to the map, which observes it directly, so
-    /// a tap that adds a point re-renders no SwiftUI view.
+    /// The line being drawn. Handed to the map, which observes it directly.
     let draft: TrailDraft
 
     /// What OpenStreetMap says is near the line, and the pill that asks.
@@ -139,7 +138,7 @@ final class TrailDraftController {
     /// Held here for the reason the finder is, and it keeps the same bargain:
     /// nothing it holds is written down or restored, and closing the maker
     /// forgets all of it. See ``TrailDraftElevation`` for why the question
-    /// waits rather than being asked per tap.
+    /// waits.
     let elevation: TrailDraftElevation
 
     /// The line's colours, by difficulty and by steepness, measured as the
@@ -150,7 +149,7 @@ final class TrailDraftController {
     /// ``TrailDraftShading``.
     let shading: TrailDraftShading
 
-    /// What the points a hiker merely tapped are called.
+    /// What the points nobody named are called.
     ///
     /// Held here like the two above, and unlike them what it produces *is*
     /// written down: a name is part of the drawing, so it goes through
@@ -158,10 +157,10 @@ final class TrailDraftController {
     /// ``TrailStopNamer``.
     let namer: TrailStopNamer
 
-    /// Drawing the route with a finger: whether the map takes strokes, and
-    /// the ones still being worked out. Held here like the others above, and
-    /// what it produces is written down as a tap's is — see
-    /// ``trace(_:)`` and ``TrailDraftTracing``.
+    /// Drawing the route with a finger: whether the map takes strokes, and the
+    /// ones still being worked out. Held here like the others above, and what
+    /// it produces is written down as a stop is — see ``trace(_:)`` and
+    /// ``TrailDraftTracing``.
     let tracing: TrailDraftTracing
     /// What drawn lines were found to be while a stop was under a finger,
     /// oldest first — see ``settle(_:as:)``.
@@ -177,12 +176,11 @@ final class TrailDraftController {
     /// re-renders a view.
     private(set) var isAvailable = false
 
-    /// Whether the map is the maker's canvas right now: a tap means *put a
-    /// point here* and means nothing else.
+    /// Whether the map is the maker's canvas right now.
     ///
     /// Observed by the coordinator, which is what suspends the drawn-route and
-    /// shared-line hit tests while it holds — see `MapCoordinator+RouteTap.swift`.
-    /// One tap, one meaning.
+    /// shared-line hit tests while it holds — see
+    /// `MapCoordinator+RouteTap.swift`.
     private(set) var isEditing = false
 
     /// One-shot requests to open the maker, read by the view that owns the
@@ -226,8 +224,8 @@ final class TrailDraftController {
     /// where a running one waits for the next leg.
     @ObservationIgnored private(set) var routingReader: Task<Void, Never>?
 
-    /// The legs a question is currently out about, so a second pass started by
-    /// the next tap does not ask about them again beside the first.
+    /// The legs a question is currently out about, so a second pass does not
+    /// ask about them again beside the first.
     ///
     /// Not on ``TrailDraft`` even though the leg's own
     /// ``TrailLegSnap/routing`` says almost the same thing, because the two
@@ -256,10 +254,9 @@ final class TrailDraftController {
     ///   - elevationClock: what the quiet period in front of that source is
     ///     measured on, exposed for the reason ``TrailDraftElevation``'s own
     ///     parameter is.
-    ///   - naming: what a tapped point is called, or `nil` for a launch that
-    ///     must not ask — a preview, or a suite, for the reason
-    ///     `elevationSource` is `nil` in both. See
-    ///     ``OpenHikesModel/makeTrailStopNaming()``.
+    ///   - naming: what a point is called, or `nil` for a launch that must not
+    ///     ask — a preview, or a suite, for the reason `elevationSource` is
+    ///     `nil` in both. See ``OpenHikesModel/makeTrailStopNaming()``.
     ///   - ground: what the app's own squares say about a stop — a place
     ///     beside it, the path under it, its height. `nil` for the launches
     ///     `naming` is. See ``TrailStopGroundReading``.
@@ -328,8 +325,8 @@ final class TrailDraftController {
     /// Reports whether the maker's screen is the one on top.
     ///
     /// Written from the sheet's path for the reason above, and it has to be:
-    /// a tap landing on the map during the pop animation would put down a
-    /// waypoint on a trail the hiker has just left.
+    /// a press landing on the map during the pop animation would drop a pin
+    /// on a trail the hiker has just left.
     ///
     /// Opening restores whatever was left half-drawn, and asks about its legs
     /// — a restored draft comes back as points and a setting, never as
@@ -337,9 +334,7 @@ final class TrailDraftController {
     /// comes back rather than sitting straight until it is touched.
     ///
     /// Closing gives up on whatever is still in flight. Nothing else is owed:
-    /// a point going down and the toggle moving are both written as they
-    /// happen. A phase that lets a point be dragged or deleted has to write
-    /// here too, or leave the disk one gesture behind.
+    /// every edit is written as it happens.
     func setEditing(_ editing: Bool) {
         guard isEditing != editing else { return }
         isEditing = editing
@@ -418,14 +413,11 @@ final class TrailDraftController {
     /// list's *Add Stop* row, as in Apple Maps, where a new stop joins the
     /// bottom of the list to be dragged into place.
     ///
-    /// Refused unless the maker is up, which is the same guard
-    /// ``PhotoCaptureController/requestCamera()`` makes and for the same
-    /// reason: the map's recognizer sees every tap, and the one that arrives
-    /// as the screen is leaving must not be the one that changes the trail.
+    /// Refused unless the maker is up: a pick that arrives as the screen is
+    /// leaving must not change the trail.
     ///
-    /// - Parameter name: what it is called, for a point picked out of the
-    ///   search sheet. Empty for a tap on the map, which ``TrailStopNamer``
-    ///   describes a moment later.
+    /// - Parameter name: what it is called. Empty for a spot nothing has
+    ///   named, which ``TrailStopNamer`` describes a moment later.
     func appendWaypoint(at coordinate: CLLocationCoordinate2D, named name: String = "") {
         guard isEditing else { return }
         let bounded = Self.bounded(name)
@@ -513,7 +505,7 @@ final class TrailDraftController {
         BoundedText.boundedOrEmpty(name, to: .title)
     }
 
-    /// Takes points out of the line. What a swipe on a row does.
+    /// Takes points out of the line.
     func removeWaypoints(atOffsets offsets: IndexSet) {
         guard isEditing else { return }
         editLine { draft.remove(atOffsets: offsets) }
@@ -769,7 +761,7 @@ extension TrailDraftController {
     ///
     /// Refused unless the maker is up and drawing is on, for the reason
     /// ``appendWaypoint(at:named:)`` gives. The stroke's route lands like a
-    /// tap's point: one edit, written down, named and measured.
+    /// stop: one edit, written down, named and measured.
     ///
     /// **The line is on the route before its paths are found**, as it was
     /// drawn (``TrailDraft/hold(_:)``), so Save, Back and a launch that never

@@ -217,8 +217,8 @@ struct TrailStopNamerTests {
         #expect(!stub.answer(), "and nothing is left open")
     }
 
-    /// The same policy a refused leg has, and for the same reason: asking again
-    /// on the next tap would spend a request per point to be told the same
+    /// The same policy a refused leg has, for the same reason: asking again
+    /// on the next edit would spend a request per point to be told the same
     /// thing.
     @available(iOS 26.0, *)
     @Test("a refusal is not retried by itself")

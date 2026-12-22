@@ -66,7 +66,7 @@
 //  Unlike an import's, this commit stays on the main actor, in the context
 //  the screen hands it — and not because the line is small. A snapped trail
 //  is saved as the paths it follows, thousands of points rather than the
-//  stops that were tapped, and a save flattens them, puts whatever heights
+//  stops put down, and a save flattens them, puts whatever heights
 //  were read on every one, measures the places against them and serializes
 //  them, all before the hike's screen can open. It stays for what it reads
 //  and what it hands back: the stops, the legs and the places are the

@@ -2,26 +2,26 @@
 //  TrailPlaceSheet.swift
 //  OpenHikes
 //
-//  Apple Maps' place card, for whatever the hiker tapped on the maker's map.
+//  Apple Maps' place card, for whatever the hiker picks on the maker's map.
 //
-//  One sheet for the three things a tap can land on — open ground, one of the
-//  trail's places, one of its stops — because to the hiker they are the same
-//  question: *what is here, and do I want my route to go through it?* So the
-//  card always says where it is (the address MapKit finds and the
-//  coordinates), what OpenStreetMap knows about it when it came from there, and
-//  offers the one verb the maker has for a spot: **Add Stop**, which fills an
-//  open start or destination field, goes into the leg the spot is on, and
-//  otherwise becomes the new end of the route — the card says which before
-//  the button is pressed, and beside the start of a route that has not come
-//  back it offers *Close Loop* first. See `TrailStopPlacement.swift`. A stop's
-//  card offers to take it out instead.
+//  One sheet for whatever it is — open ground, one of the trail's places, one
+//  of its stops — because to the hiker they are the same question: *what is
+//  here, and do I want my route to go through it?* So the card always says
+//  where it is (the address MapKit finds and the coordinates), what
+//  OpenStreetMap knows about it when it came from there, and offers the one
+//  verb the maker has for a spot: **Add Stop**, which fills an open start or
+//  destination field, goes into the leg the spot is on, and otherwise becomes
+//  the new end of the route — the card says which before the button is pressed,
+//  and beside the start of a route that has not come back it offers *Close
+//  Loop* first. See `TrailStopPlacement.swift`. A stop's card offers to take it
+//  out instead.
 //
 //  ## A sheet over the sheet, and the map still live behind it
 //
 //  Presented from inside the maker's screen, like the stop search — see
 //  *Present modals from inside the sheet's contents* in the repository
 //  instructions. Its smallest detent leaves the map uncovered and interactive,
-//  so tapping somewhere else moves the card to there rather than closing it
+//  so tapping another pin moves the card to there rather than closing it
 //  first, the way Apple Maps behaves.
 //
 

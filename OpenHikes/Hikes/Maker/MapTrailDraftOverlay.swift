@@ -65,8 +65,7 @@
 //  **one polyline per leg, in leg order** is for: the drag reaches its two
 //  lines by index, and the diff keeps that order.
 //
-//  Applied imperatively off ``TrailDraft``, like every other overlay here, so
-//  a tap that adds a point moves MapKit and no SwiftUI view.
+//  Applied imperatively off ``TrailDraft``, like every other overlay here.
 //
 
 import Algorithms
@@ -275,11 +274,10 @@ extension MapView.Coordinator {
     /// Brings the legs, the pins and the route choices on the map up to the
     /// draft, touching only what changed — see the file header.
     ///
-    /// Runs when a hiker taps or when a leg's route lands — never at drag or
-    /// fix frequency. The guard in front of the diff is what lets a finger
-    /// moving cost one pin and two lines. It compares the legs, because a leg
-    /// changes shape and state without a point moving, and the rest of what a
-    /// pin or a bubble says — see ``TrailDraftDrawnState``.
+    /// The guard in front of the diff is what lets a finger moving cost one pin
+    /// and two lines. It compares the legs, because a leg changes shape and
+    /// state without a point moving, and the rest of what a pin or a bubble
+    /// says — see ``TrailDraftDrawnState``.
     private func applyTrailDraft(_ controller: TrailDraftController, on mapView: MKMapView) {
         let draft = controller.draft
         let isDrawing = controller.isEditing

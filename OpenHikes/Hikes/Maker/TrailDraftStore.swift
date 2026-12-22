@@ -29,13 +29,12 @@ import OpenHikesData
 import os
 import SwiftData
 
-/// What was left half-drawn: the points and routing choices.
+/// What was left half-drawn.
 ///
 /// A type rather than a tuple for the reason ``CommunityNearbyAnswer`` is one:
-/// the second field is the one a reader has to be able to find, and a caller
-/// that forgets it resumes a drawing in the wrong mode — silently, because a
-/// straight line and a straightened line look identical until the next point
-/// goes down.
+/// a caller that forgets ``snapsToPaths`` resumes a drawing in the wrong mode —
+/// silently, because a straight line and a straightened line look identical
+/// until the next point goes down.
 ///
 /// The resolved leg shapes are deliberately absent. They are re-derivable, the
 /// graph behind them is on disk for a month, and a restored draft asks for
