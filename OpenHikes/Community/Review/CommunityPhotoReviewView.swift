@@ -57,11 +57,12 @@ struct CommunityPhotoReviewView: View {
     /// here, because a turn of the phone builds this screen again in the
     /// other host.
     let decisions: CommunityReviewDecisions<CommunityPhotoContribution>
-    /// Pops the screen. Run after a decision has landed, and after nothing
-    /// else — a reviewer who backs out has decided nothing.
+    /// Pops the screen. Run when a decision lands while the route is still on
+    /// the stack, and after nothing else — see
+    /// ``CommunityReviewDecisions/decide(leaving:ifStill:_:thenForgetting:)``.
     let onFinished: () -> Void
-    /// Whether the route is still on the stack as this screen goes — see
-    /// ``CommunityReviewChrome/remainsPushed``.
+    /// Whether the route is still on the stack, asked as this screen goes —
+    /// see ``CommunityReviewChrome/remainsPushed`` — and as a decision lands.
     let remainsPushed: () -> Bool
 
     /// Whether publishing this would produce a record anybody can use.
@@ -235,29 +236,23 @@ private extension CommunityPhotoReviewView {
 
     func publish() {
         guard canPublish, let contribution = decisions.subject else { return }
-        decisions.decide {
+        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
             let count = try await decisions.publishedPhotoCount(of: contribution) { kept, staging in
                 try await transport.keepOnlyPhotos(kept, ofPending: pending, staging: staging)
             }
             var decided = pending
             decided.photoCount = count
             _ = try await transport.publishPhotos(decided)
-        } thenFinishing: {
-            finish()
+        } thenForgetting: {
+            queue.forget(pending)
         }
     }
 
     func decline() {
-        decisions.decide {
+        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
             try await transport.declinePhotos(pending)
-        } thenFinishing: {
-            finish()
+        } thenForgetting: {
+            queue.forget(pending)
         }
-    }
-
-    /// The decision landed: take the row away and go back.
-    func finish() {
-        queue.forget(pending)
-        onFinished()
     }
 }

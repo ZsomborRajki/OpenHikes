@@ -12,6 +12,9 @@
 //  route is on the stack, ended when it leaves — and the screens that come up
 //  for it to one download between them.
 //
+//  And a decision that lands after the reviewer has gone Back: the queue
+//  forgets the row, and whatever they have opened since stays.
+//
 
 import Foundation
 @testable import OpenHikes
@@ -112,6 +115,108 @@ struct CommunityReviewSessionTests {
         decisions.end()
         decisions.begin(loading: download) { _ in shown += 1 }
         #expect(await requests.count == 1, "nothing starts once the route has gone")
+    }
+
+    @Test("a hike's decision that lands after Back forgets its row and leaves the next review alone")
+    func aHikesDecisionLandingAfterBackLeavesTheNextReview() async throws {
+        let decided = CommunityPendingSubmission.stub()
+        let other = CommunityPendingSubmission.stub(id: "notice-2", submissionID: "submission-2")
+        let queue = try await Self.queue(holding: CommunityReviewBatch(hikes: [decided, other], photographs: []))
+        let presentation = SheetPresentation()
+        presentation.path = [.pendingSubmission(decided)]
+        let gate = AsyncGate()
+        Self.decide(
+            on: presentation.review(of: decided).decisions,
+            of: .pendingSubmission(decided),
+            in: presentation,
+            waitingOn: gate
+        ) { queue.forget(decided) }
+
+        presentation.path = []
+        presentation.path = [.pendingSubmission(other)]
+        let next = presentation.review(of: other)
+        next.titleDraft = Self.correctedTitle
+        next.decisions.toggleRemoval(of: 1) { _ in /* nothing has arrived to show */ }
+        await gate.open()
+        await settleDelegateHop(until: "the queue to forget the row") { queue.pending == [other] }
+
+        #expect(presentation.path == [.pendingSubmission(other)], "the review opened since stays up")
+        #expect(presentation.review(of: other) === next && !next.decisions.hasEnded)
+        #expect(next.titleDraft == Self.correctedTitle && next.decisions.removedPhotos == [1])
+    }
+
+    @Test("a contribution's decision that lands after Back forgets its row and leaves the next screen alone")
+    func aContributionsDecisionLandingAfterBackLeavesTheNextScreen() async throws {
+        let decided = CommunityPendingPhotos.stub()
+        let queue = try await Self.queue(holding: CommunityReviewBatch(hikes: [], photographs: [decided]))
+        let presentation = SheetPresentation()
+        presentation.path = [.pendingPhotos(decided)]
+        let gate = AsyncGate()
+        Self.decide(
+            on: presentation.review(of: decided),
+            of: .pendingPhotos(decided),
+            in: presentation,
+            waitingOn: gate
+        ) { queue.forget(decided) }
+
+        presentation.path = []
+        presentation.path = [.totals]
+        await gate.open()
+        await settleDelegateHop(until: "the queue to forget the row") { queue.pendingPhotos.isEmpty }
+
+        #expect(presentation.path == [.totals])
+    }
+
+    /// Opened again, the review is a new one, and its screen offers a decision
+    /// about a row the first one has just settled.
+    @Test("a decision leaves its own review's screen, opened again or never left", arguments: [false, true])
+    func aDecisionLeavesItsOwnReview(openedAgain: Bool) async throws {
+        let pending = CommunityPendingSubmission.stub()
+        let queue = try await Self.queue(holding: CommunityReviewBatch(hikes: [pending], photographs: []))
+        let route = SheetRoute.pendingSubmission(pending)
+        let presentation = SheetPresentation()
+        presentation.path = [route]
+        let review = presentation.review(of: pending)
+        let gate = AsyncGate()
+        Self.decide(on: review.decisions, of: route, in: presentation, waitingOn: gate) { queue.forget(pending) }
+
+        if openedAgain {
+            presentation.path = []
+            presentation.path = [route]
+            #expect(presentation.review(of: pending) !== review)
+        }
+        await gate.open()
+        await settleDelegateHop(until: "the queue to forget the row") { queue.pending.isEmpty }
+
+        #expect(presentation.path.isEmpty)
+    }
+
+    /// A decision that waits on `gate`, wired to the sheet as
+    /// `MapSheet+Review.swift` wires a review screen's.
+    private static func decide<Subject>(
+        on decisions: CommunityReviewDecisions<Subject>,
+        of route: SheetRoute,
+        in presentation: SheetPresentation,
+        waitingOn gate: AsyncGate,
+        thenForgetting forget: @escaping () -> Void
+    ) {
+        decisions.decide(
+            leaving: { presentation.path.removeAll() },
+            ifStill: { presentation.path.contains(route) },
+            { await gate.wait() },
+            thenForgetting: forget
+        )
+    }
+
+    /// A reviewer's queue with `batch` in it.
+    private static func queue(holding batch: CommunityReviewBatch) async throws -> CommunityReviewQueue {
+        let transport = StubCommunityTransport()
+        transport.pendingResult = .success(batch)
+        let queue = CommunityReviewQueue(transport: transport)
+        queue.startBrowsing()
+        await settleDelegateHop(until: "the queue to arrive") { queue.workCount == batch.count }
+        try #require(queue.hasWork)
+        return queue
     }
 
     private static let contribution = CommunityPhotoContribution(
