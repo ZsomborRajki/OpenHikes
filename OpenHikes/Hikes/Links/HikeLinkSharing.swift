@@ -39,9 +39,13 @@
 //  A hike's links outlive it unless they are stopped, so the device that
 //  deletes a hike stops them: `HikeDeletion` writes a ``DeletedHikeLinks``
 //  in the same save, the deletion's own stop follows at once, and every
-//  launch tries again until no name of the hike is left. Only the deleting
-//  device does this, because another can hold a link's row before the hike
-//  has reached it.
+//  launch tries again. Only the deleting device does this, because another
+//  can hold a link's row before the hike has reached it.
+//
+//  The note is kept for ``lateRowSeconds`` even when the hike names no link,
+//  because the row of one made on another device can arrive after the
+//  deletion. A note an earlier build wrote has no date, and is given one the
+//  first time it could otherwise go.
 //
 //  ## In turn
 //
@@ -68,6 +72,10 @@ final class HikeLinkSharing {
     /// save's own time limit, and margin for a request the server took in
     /// just before it.
     static let settleSeconds: TimeInterval = 600
+
+    /// How long after a hike was deleted here the row of a link made on
+    /// another device may still arrive: 30 days.
+    static let lateRowSeconds: TimeInterval = 30 * 24 * 60 * 60
 
     /// What each hike with a share or stop running or waiting was last asked
     /// to do.
@@ -211,21 +219,30 @@ final class HikeLinkSharing {
     }
 
     /// Stops the links of `hikeID`, deleted on this device, and lets its
-    /// ``DeletedHikeLinks`` go once none is left.
+    /// ``DeletedHikeLinks`` go once none is left and none is still expected.
     func stopLinks(ofDeletedHike hikeID: UUID, in context: ModelContext) async {
         await inTurn(for: hikeID, .stopping) { [self] in
             _ = await withdrawAll(of: hikeID, in: context)
             guard (try? rows(of: hikeID, in: context))?.isEmpty == true else { return }
-            let tombstones = (try? context.fetch(FetchDescriptor(predicate: #Predicate<DeletedHikeLinks> { tombstone in
-                tombstone.hikeID == hikeID
+            let notes = (try? context.fetch(FetchDescriptor(predicate: #Predicate<DeletedHikeLinks> { note in
+                note.hikeID == hikeID
             }))) ?? []
-            tombstones.forEach(context.delete)
-            try? save(context)
+            var changed = false
+            for note in notes {
+                if let deletedAt = note.deletedAt {
+                    guard now().timeIntervalSince(deletedAt) > Self.lateRowSeconds else { continue }
+                    context.delete(note)
+                } else {
+                    note.deletedAt = now()
+                }
+                changed = true
+            }
+            if changed { try? save(context) }
         }
     }
 
-    /// Once a launch: stops the links of every hike deleted here that still
-    /// has some, and lets go of every unconfirmed link whose save is over.
+    /// Once a launch: stops the links of every hike deleted here that has
+    /// some by now, and lets go of every unconfirmed link whose save is over.
     func sweep(in context: ModelContext) async {
         let deleted = Set(((try? context.fetch(FetchDescriptor<DeletedHikeLinks>())) ?? []).map(\.hikeID))
         for hikeID in deleted {

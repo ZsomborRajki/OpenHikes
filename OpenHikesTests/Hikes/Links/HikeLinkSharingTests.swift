@@ -45,6 +45,23 @@ struct HikeLinkSharingTests {
         try result.get()
     }
 
+    private func notes() throws -> [DeletedHikeLinks] {
+        try context.fetch(FetchDescriptor<DeletedHikeLinks>())
+    }
+
+    /// Deletes the hike, leaving its note, and returns its id.
+    private func deleteHike() throws -> UUID {
+        let hikeID = hike.id
+        context.insert(DeletedHikeLinks(hikeID: hikeID, deletedAt: clock.now))
+        context.delete(hike)
+        try context.save()
+        return hikeID
+    }
+
+    private func pastTheLateRowWindow() {
+        clock.now = clock.now.addingTimeInterval(HikeLinkSharing.lateRowSeconds + 1)
+    }
+
     private func afterTheSettleWindow() {
         clock.now = clock.now.addingTimeInterval(HikeLinkSharing.settleSeconds + 1)
     }
@@ -238,35 +255,80 @@ struct HikeLinkSharingTests {
 
     // MARK: Deleted hikes and the sweep
 
-    @Test("a deleted hike's links are stopped, and its tombstone goes once none is left")
+    @Test("a deleted hike's links are stopped at once")
     func stopsADeletedHikesLinks() async throws {
         let publisher = StubHikeLinkPublisher()
         let sharing = sharing(publisher)
         let linkID = try linkID(await sharing.share(hike, source: source()))
-        let hikeID = hike.id
-        context.insert(DeletedHikeLinks(hikeID: hikeID))
-        context.delete(hike)
-        try context.save()
+        let hikeID = try deleteHike()
 
         await sharing.stopLinks(ofDeletedHike: hikeID, in: context)
         #expect(publisher.withdrawn == [[linkID]])
         #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
-        #expect(try context.fetch(FetchDescriptor<DeletedHikeLinks>()).isEmpty)
+        #expect(try notes().count == 1, "another link's row can still arrive")
+    }
+
+    @Test("a link's row that arrives after the deletion has its record withdrawn by the next sweep")
+    func stopsALinkThatArrivesLate() async throws {
+        let publisher = StubHikeLinkPublisher()
+        let sharing = sharing(publisher)
+        let hikeID = try deleteHike()
+        await sharing.stopLinks(ofDeletedHike: hikeID, in: context)
+        await sharing.sweep(in: context)
+        #expect(publisher.events.isEmpty)
+
+        let late = HikeShareLink(linkID: HikeLink.makeID(), hikeID: hikeID, digest: "", createdAt: clock.now)
+        late.isConfirmed = true
+        let linkID = late.linkID
+        context.insert(late)
+        try context.save()
+
+        await sharing.sweep(in: context)
+        #expect(publisher.withdrawn == [[linkID]])
+        #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
+    }
+
+    @Test("a deleted hike's note goes once no late row is expected, and not before")
+    func noteGoesPastItsTime() async throws {
+        let sharing = sharing(StubHikeLinkPublisher())
+        _ = try deleteHike()
+        clock.now = clock.now.addingTimeInterval(HikeLinkSharing.lateRowSeconds)
+        await sharing.sweep(in: context)
+        #expect(try notes().count == 1)
+
+        clock.now = clock.now.addingTimeInterval(1)
+        await sharing.sweep(in: context)
+        #expect(try notes().isEmpty)
+    }
+
+    @Test("a note with no date, from an earlier build, is given the whole wait from when it is first read")
+    func undatedNoteIsDated() async throws {
+        let sharing = sharing(StubHikeLinkPublisher())
+        _ = try deleteHike()
+        try notes().forEach { $0.deletedAt = nil }
+        try context.save()
+
+        await sharing.sweep(in: context)
+        #expect(try notes().map(\.deletedAt) == [clock.now])
+
+        pastTheLateRowWindow()
+        await sharing.sweep(in: context)
+        #expect(try notes().isEmpty)
     }
 
     @Test("the sweep tries a deleted hike's links again until they are stopped")
     func sweepRetriesADeletion() async throws {
         _ = await sharing(StubHikeLinkPublisher()).share(hike, source: source())
-        let hikeID = hike.id
-        context.insert(DeletedHikeLinks(hikeID: hikeID))
-        context.delete(hike)
-        try context.save()
+        let hikeID = try deleteHike()
 
+        // Past the wait for a late row, so only the link still there keeps
+        // the note.
+        pastTheLateRowWindow()
         await sharing(StubHikeLinkPublisher(withdrawFailure: .unreachable)).sweep(in: context)
-        #expect(try context.fetch(FetchDescriptor<DeletedHikeLinks>()).count == 1)
+        #expect(try notes().count == 1)
 
         await sharing(StubHikeLinkPublisher()).sweep(in: context)
-        #expect(try context.fetch(FetchDescriptor<DeletedHikeLinks>()).isEmpty)
+        #expect(try notes().isEmpty)
         #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
     }
 

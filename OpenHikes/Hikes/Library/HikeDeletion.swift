@@ -187,11 +187,13 @@ nonisolated enum HikeDeletion {
     /// - Parameter workouts: Where a recorded hike's `HKWorkout` is removed
     ///   from — see this file's header. `nil` deletes no workout, which is
     ///   what a launch with no Health writer should do.
+    /// - Parameter deletedAt: The date each hike's ``DeletedHikeLinks`` keeps.
     @MainActor
     static func delete(
         _ hikes: [Hike],
         store: HikePhotoStore = .shared,
         workouts: (any HikeWorkoutWriting)? = nil,
+        deletedAt: Date = .now,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) throws {
         guard !hikes.isEmpty else { return }
@@ -212,12 +214,6 @@ nonisolated enum HikeDeletion {
         // Read here for the reason the file names are: a deleted `@Model` has
         // nothing left to ask.
         let deletedIDs = hikes.map(\.id)
-        // A hike's links outlive it unless they are stopped, and this device
-        // is the one to stop them — see ``HikeLinkSharing``.
-        let linkedIDs = deletedIDs.filter { hikeID in
-            guard let context = hikes.firstNonNil(\.modelContext) else { return false }
-            return (try? HikeShareLink.links(of: hikeID, in: context))?.isEmpty == false
-        }
         let context = hikes.firstNonNil(\.modelContext)
         if let context, context.hasChanges {
             do {
@@ -243,8 +239,11 @@ nonisolated enum HikeDeletion {
             for sessionID in watchSessionIDs {
                 context.insert(DeletedWatchWalk(sessionID: sessionID))
             }
-            for hikeID in linkedIDs {
-                context.insert(DeletedHikeLinks(hikeID: hikeID))
+            // For every hike, whether or not it has a link here: the row of
+            // one made on another device can still be on its way, and this
+            // device is the one to stop it — see ``HikeLinkSharing``.
+            for hikeID in deletedIDs {
+                context.insert(DeletedHikeLinks(hikeID: hikeID, deletedAt: deletedAt))
             }
             do {
                 try save(context)

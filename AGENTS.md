@@ -1623,7 +1623,9 @@ stands between, and nothing lists links: the id is the gate.
   (`HikeLinkFailure.stillSaving`), and the launch sweep lets it go later.
 - **The device that deletes a hike stops its links**, from a
   `DeletedHikeLinks` written in the deletion's save, at once and at every
-  launch until none is left. Never another device: a link's row can arrive
+  launch. Every deleted hike leaves one, kept until no link is left and
+  `HikeLinkSharing.lateRowSeconds` have passed, because a link's row can
+  arrive after the deletion. Never another device: a link's row can arrive
   before its hike does.
 - **A link is never edited.** The same document hands out the same link once
   the server says its record is still there; a changed hike gets a new one,
