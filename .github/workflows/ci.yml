@@ -642,10 +642,10 @@ jobs:
       # a suite added to this list and never run looks exactly like one that
       # passes. Nested suites need their enclosing type — hence
       # `WidgetFeedSuites`, which is the enclosing type for the suites that
-      # share the App Group file, and which is why 78 entries resolve to 90
+      # share the App Group file, and which is why 78 entries resolve to 91
       # suites rather than 78.
       #
-      # 90 is the guard, and the step after the run is what enforces it: an
+      # 91 is the guard, and the step after the run is what enforces it: an
       # identifier that resolves to nothing changes nothing about the exit
       # status, so the count has to be read out of the result bundle or it is
       # not a guard at all. Deliberately not the *test* count, which rises
@@ -790,11 +790,11 @@ jobs:
       # in the list above. `WidgetFeedSuites` is an enclosing type, and a
       # suite written into an `extension WidgetFeedSuites` — as the nested
       # Trail walk end boundary, background delivery, background tracking
-      # selection, proximity, region gate, foreground off-trail feed and
-      # selected line and selected line import suites all are — is selected by
-      # a line that is already there. Selecting that one parent runs thirteen
-      # of the 90 suites, so adding a nested suite moves this number with no
-      # change to the list at all.
+      # selection, proximity, region gate, foreground off-trail feed, walk
+      # moves, selected line and selected line import suites all are — is
+      # selected by a line that is already there. Selecting that one parent runs
+      # fourteen of the 91 suites, so adding a nested suite moves this number
+      # with no change to the list at all.
       #
       # Tests are a floor for the reason the comment above gives: some 960 run
       # today, and 905 sits far enough below that removing a test does not
@@ -802,7 +802,7 @@ jobs:
       # that still resolves does. Raise it when the measured number rises.
       - name: Check the sanitized selection actually ran
         env:
-          EXPECTED_SUITES: "90"
+          EXPECTED_SUITES: "91"
           TEST_FLOOR: "905"
         run: |
           set -o pipefail
