@@ -399,9 +399,8 @@ struct HikeProgressCard: View {
 /// profile on has changed.
 ///
 /// Whether the line has heights is asked of the line the screen read off the
-/// main actor (``ShownLine``), and not of `hike.route`: this card is up on
-/// every hike while its profile is being built, and reading the column here
-/// decoded the whole line on the main actor on every open (#1252).
+/// main actor (``ShownLine``), and not of `hike.route`: reading the column
+/// here would decode the whole line on the main actor (#1252).
 struct HikeElevationPlaceholder: View {
     let hike: Hike
     let line: ShownLine

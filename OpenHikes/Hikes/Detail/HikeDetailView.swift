@@ -722,7 +722,8 @@ private extension HikeDetailView {
     // MARK: Elevation
 
     @ViewBuilder private var elevationSection: some View {
-        if let profile, ElevationChartView.draws(profile) {
+        switch ElevationGraph(profile) {
+        case let .profile(profile, _):
             // `tracker` is passed down as a reference, never read here — that's
             // what keeps this body from re-running on every auto-follow tick.
             HikeElevationChart(
@@ -744,7 +745,9 @@ private extension HikeDetailView {
                     }
                 }
             )
-        } else {
+        case .pending:
+            ElevationChartRoom()
+        case .absent:
             HikeElevationPlaceholder(hike: hike, line: line)
         }
     }

@@ -13,7 +13,7 @@
 //  that left out the flat road back to the car filled the same bar.
 //
 //  The bar is still what a trail with no heights gets, and a walk whose hike
-//  has gone — see ``WalkSummaryGraph``.
+//  has gone — see ``ElevationGraph``.
 //
 //  A touch on the graph moves the pin on the map, as it does on the hike's
 //  screen, and the tracker starts where the walk got to rather than at the
@@ -27,7 +27,7 @@ import SwiftUI
 
 struct WalkSummaryCoverage: View {
     let walk: HikeWalk
-    let graph: WalkSummaryGraph
+    let graph: ElevationGraph
     /// Whether the trail is known to have changed since the walk, which is
     /// said under a graph that can no longer show its stretches.
     let trailHasChanged: Bool
@@ -58,7 +58,7 @@ struct WalkSummaryCoverage: View {
                 // The bar, in the room the graph is about to take.
                 ElevationChartRoom()
                     .overlay(alignment: .top) { bar }
-            case .bar:
+            case .absent:
                 bar
             }
             if trailHasChanged {
@@ -164,7 +164,7 @@ private struct WalkCompletionLine: View {
 private struct WalkElevationChart: View {
     let hike: Hike?
     let profile: RouteProfile
-    let coverage: ElevationChartCoverage
+    let coverage: ElevationChartCoverage?
     let tracker: TrackerState
     let pin: WalkSummaryPin
     let highlight: RouteHighlight
