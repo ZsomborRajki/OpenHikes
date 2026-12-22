@@ -24,7 +24,7 @@ extension WatchRecorder.Phase {
         // sent meanwhile could be the journal's, still crossing when a read
         // that works at last offers it (#1572). Discard lets the queue go.
         case .checkingJournal, .unreadableJournal: .everything
-        case .interrupted(let recovered): .session(recovered.sessionID)
+        case .interrupted(let recovered, _): .session(recovered.sessionID)
         case .unsaved(let walk): .session(walk.sessionID)
         case .preparing, .recording, .paused, .saving: .session(sessionID)
         case .idle, .saved, .failed: .nothing
