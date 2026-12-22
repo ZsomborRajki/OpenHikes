@@ -49,8 +49,8 @@ import AppIntents
 import Foundation
 import OpenHikesShared
 
-/// Not `nonisolated`, for the reason ``HikeEntity`` gives: `@Parameter` and
-/// `@Dependency` wrap mutable stored properties.
+/// Not `nonisolated`, for the reason ``OpenHikeIntent`` gives: `@Parameter`
+/// and `@Dependency` wrap mutable stored properties.
 struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Record Along a Trail"
     static let description = IntentDescription(

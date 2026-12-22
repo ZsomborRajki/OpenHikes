@@ -35,9 +35,8 @@ import AppIntents
 import Foundation
 import OpenHikesShared
 
-/// Not `nonisolated`, unlike almost everything else in this folder, and for
-/// the reason ``HikeEntity`` gives: `@Parameter` and `@Dependency` are
-/// property wrappers, so what they wrap are *mutable stored properties*, and
+/// Not `nonisolated`, because `@Parameter` and `@Dependency` are property
+/// wrappers, so what they wrap are *mutable stored properties*, and
 /// `nonisolated` cannot be applied to one.
 struct OpenHikeIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Hike"

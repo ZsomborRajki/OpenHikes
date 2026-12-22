@@ -14,9 +14,9 @@
 //  in the *app* process, and asking `AppDependencyManager` for a dependency
 //  that was never registered traps rather than returning `nil`.
 //
-//  So the widget needs a list it can read from a file, and this is it. Four
-//  fields per hike — identifier, name, date, distance — which is exactly what
-//  a picker row shows and nothing more. **Not the route**: a catalogue of
+//  So the widget needs a list it can read from a file, and this is it. Five
+//  fields per hike — identifier, name, date, distance, duration — which is
+//  what ``HikeEntity`` carries and nothing more. **Not the route**: a catalogue of
 //  three hundred routes would be megabytes rewritten on every edit, and what
 //  a widget needs a route for is covered by the per-hike trail snapshots in
 //  ``SharedStore`` instead.
@@ -26,8 +26,9 @@
 //  Because two lists is how they come to disagree. The same catalogue answers
 //  Siri in the app process, which also makes those lookups cheaper — no
 //  `ModelContext` fetch, no main-actor hop — and removes the one place a
-//  missing dependency could trap. The app writes it whenever its hikes change;
-//  see the catalogue publisher in the app target.
+//  missing dependency could trap. The app writes it at launch and when the
+//  watch link republishes it, so without a watch a hike saved now is offered
+//  from the next launch; see the catalogue publisher in the app target.
 //
 //  ## Staleness is a property of the thing, not a bug
 //

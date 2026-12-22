@@ -5,8 +5,8 @@
 //  The Home Screen widget while a recording is in progress, which outranks
 //  the selected trail — see the precedence rule on `TrailWidgetEntry.init`.
 //  Nested in `TrailWidgetEntryView`, which chooses between this and
-//  `TrailWidgetContent` in one `switch`, and in a file of its own beside the
-//  trail half's, TrailWidgetTrailContent.swift.
+//  `TrailWidgetContent` in its `systemContent`, and in a file of its own
+//  beside the trail half's, TrailWidgetTrailContent.swift.
 //
 
 import OpenHikesShared
@@ -75,8 +75,8 @@ extension TrailWidgetEntryView {
         ///
         /// It survives the status line it used to sit beside, and leads the
         /// top row instead. The words are gone from the widget but not from
-        /// VoiceOver, which still speaks `statusText`; this is the only thing
-        /// left that says "paused" to someone looking at it.
+        /// VoiceOver, which leads with the snapshot's `title`; this is the
+        /// only thing left that says "paused" to someone looking at it.
         private var stateGlyph: some View {
             Image(systemName: snapshot.isCapturingFixes ? "circle.fill" : "pause.fill")
                 .font(.caption2)
@@ -88,7 +88,8 @@ extension TrailWidgetEntryView {
             // Read as one thing: whether a recording is running, then how it
             // is going. The title is no longer drawn, but VoiceOver still
             // leads with it — it is the only place the paused state is put
-            // into words. See ``View/trailWidgetCanvas(padding:label:value:background:)``.
+            // into words. See
+            // ``View/trailWidgetCanvas(padding:bottomPadding:label:value:background:)``.
             foreground
                 .trailWidgetCanvas(
                     padding: layout.padding,

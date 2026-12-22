@@ -132,8 +132,8 @@ struct AccessoryCircularContent: View {
     }
 }
 
-/// The wide Lock Screen slot: the name, what is happening, and the same
-/// progress hairline the Home Screen families draw under their chips.
+/// The wide Lock Screen slot: the name, what is happening, and the progress
+/// hairline the Home Screen families draw for a route with no heights.
 struct AccessoryRectangularContent: View {
     let entry: TrailWidgetEntry
 

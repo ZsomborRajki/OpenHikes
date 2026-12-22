@@ -2,8 +2,8 @@
 //  TrailWidgetMetric.swift
 //  OpenHikesShared
 //
-//  The small stat chips the iOS widget draws in the band beneath its map, and
-//  the number formatting they share with the status line above them.
+//  The small stat chips the iOS widget stacks down its top-right corner, and
+//  the number formatting they share with everything else it says.
 //
 //  The package chooses the figures and formats them once for every surface.
 //  Their words and spoken phrases live in the widget target’s extensions,
@@ -493,8 +493,9 @@ public extension SharedTrailSnapshot {
     ///
     /// The hiker's own elevation is the third and is the one a narrow family
     /// gives up, because it is the only one of the three the widget can do
-    /// without: the bar along the bottom already says how far along the trail
-    /// they are, and a height is the detail behind that rather than the fact.
+    /// without: the ribbon along the bottom, or the bar on a route with no
+    /// heights, already says how far along the trail they are, and a height is
+    /// the detail behind that rather than the fact.
     /// It is present only while there is a live fix to read it from.
     ///
     /// A missing figure is omitted rather than drawn as a dash: a route

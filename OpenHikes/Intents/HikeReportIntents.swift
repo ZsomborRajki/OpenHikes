@@ -87,7 +87,7 @@ struct LastHikeIntent: AppIntent, HikeCoordinatingIntent {
 /// reason ``HikeEntity`` exists — "How long was my Thumsee hike?" was
 /// unanswerable while every intent here was parameterless.
 ///
-/// It reads its clock off the route's own end stamps through
+/// It reads its clock off the row's stored ``Hike/durationSeconds`` through
 /// ``HikeIntentCoordinator`` — the figure ``LastHikeIntent`` gives the same
 /// recording — rather than through `HikeRouteStatistics`, which walks every
 /// point on the calling thread, inside an intent with a system execution budget.
