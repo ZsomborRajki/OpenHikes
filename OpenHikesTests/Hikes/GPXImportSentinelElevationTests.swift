@@ -59,10 +59,10 @@ struct GPXImportSentinelElevationTests {
         #expect(track.points.count == 120)
         #expect(track.points[60].elevation == nil)
         #expect(track.route[60].elevation == nil)
-        #expect(stats.elevationGain?.value == 119)
-        #expect(stats.elevationLoss?.value == 0)
-        #expect(stats.minElevation?.value == 1000)
-        #expect(stats.maxElevation?.value == 1119)
+        #expect(stats.elevation.gainMeters == 119)
+        #expect(stats.elevation.lossMeters == 0)
+        #expect(stats.elevation.lowMeters == 1000)
+        #expect(stats.elevation.highMeters == 1119)
     }
 
     @Test("a void run longer than one point keeps the heights around it")
@@ -75,8 +75,8 @@ struct GPXImportSentinelElevationTests {
         #expect(track.points[49].elevation == 1049)
         #expect(track.points[56].elevation == 1056)
         #expect(track.points[50..<56].allSatisfy { $0.elevation == nil })
-        #expect(stats.elevationGain?.value == 119)
-        #expect(stats.minElevation?.value == 1000)
+        #expect(stats.elevation.gainMeters == 119)
+        #expect(stats.elevation.lowMeters == 1000)
     }
 
     @Test("a winding climb with missing heights keeps the real summit")
@@ -102,9 +102,9 @@ struct GPXImportSentinelElevationTests {
         let stats = statistics(of: track)
 
         #expect(track.points.map(\.elevation) == [1000, nil, 1500, nil, 1000])
-        #expect(stats.elevationGain?.value == 500)
-        #expect(stats.elevationLoss?.value == 500)
-        #expect(stats.maxElevation?.value == 1500)
+        #expect(stats.elevation.gainMeters == 500)
+        #expect(stats.elevation.lossMeters == 500)
+        #expect(stats.elevation.highMeters == 1500)
     }
 
     @Test("a photograph's placeholder height is emptied with the track's")

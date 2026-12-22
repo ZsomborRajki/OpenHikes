@@ -28,7 +28,7 @@ nonisolated struct HikeSegmentFigures: Equatable, Sendable {
         let length = Measurement(value: segment.distanceMeters, unit: UnitLength.meters)
         distance = length.formatted(.measurement(width: .abbreviated, usage: .road).locale(locale))
         let speed = segment.averageSpeedMetersPerSecond.map { metersPerSecond in
-            HikeFormat.speed(Measurement(value: metersPerSecond, unit: .metersPerSecond), locale: locale)
+            HikeFormat.speed(metersPerSecond, locale: locale)
         }
         let time = segment.seconds.map(HikeFormat.duration)
         pace = if let time, let speed {
@@ -36,13 +36,14 @@ nonisolated struct HikeSegmentFigures: Equatable, Sendable {
         } else {
             time ?? speed
         }
-        let gain = segment.elevationGainMeters.map { Measurement(value: $0, unit: UnitLength.meters) }
-        climb = gain.map { HikeFormat.elevation($0, locale: locale) }
+        climb = segment.elevationGainMeters.map { HikeFormat.elevation($0, locale: locale) }
         spoken = [
             length.formatted(.measurement(width: .wide, usage: .road).locale(locale)),
             segment.seconds.map(HikeFormat.spokenDuration),
             speed,
-            gain.map { String(localized: "\(HikeFormat.spokenElevation($0, locale: locale)) of climb") },
+            segment.elevationGainMeters.map { meters in
+                String(localized: "\(HikeFormat.spokenElevation(meters, locale: locale)) of climb")
+            },
         ]
         .compactMap(\.self)
         .joined(separator: ", ")

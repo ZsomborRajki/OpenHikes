@@ -52,52 +52,52 @@ struct PauseElevationTests {
     func statisticsDoNotBridgeAPause() {
         let statistics = Self.statistics(of: Self.route([100, 110, 1110, 1120], resumingAt: [2]))
 
-        #expect(statistics.elevationGain?.value == 20)
-        #expect(statistics.elevationLoss?.value == 0)
+        #expect(statistics.elevation.gainMeters == 20)
+        #expect(statistics.elevation.lossMeters == 0)
     }
 
     @Test("the descent stops at a pause instead of bridging it")
     func descentIsNotBridgedEither() {
         let statistics = Self.statistics(of: Self.route([1110, 1100, 100, 90], resumingAt: [2]))
 
-        #expect(statistics.elevationLoss?.value == 20)
-        #expect(statistics.elevationGain?.value == 0)
+        #expect(statistics.elevation.lossMeters == 20)
+        #expect(statistics.elevation.gainMeters == 0)
     }
 
     @Test("the height a resume reports is still an observation")
     func resumedHeightStillCountsTowardTheExtremes() {
         let statistics = Self.statistics(of: Self.route([100, 110, 1110, 1120], resumingAt: [2]))
 
-        #expect(statistics.minElevation?.value == 100)
-        #expect(statistics.maxElevation?.value == 1120)
+        #expect(statistics.elevation.lowMeters == 100)
+        #expect(statistics.elevation.highMeters == 1120)
     }
 
     @Test("the same heights with no pause are one climb")
     func withoutAPauseTheJumpIsClimbed() {
         let statistics = Self.statistics(of: Self.route([100, 110, 1110, 1120]))
 
-        #expect(statistics.elevationGain?.value == 1020)
+        #expect(statistics.elevation.gainMeters == 1020)
     }
 
     @Test("a resume with no height still ends the run")
     func aResumedPointWithoutAHeightEndsTheRun() {
         let statistics = Self.statistics(of: Self.route([100, 110, nil, 1120, 1130], resumingAt: [2]))
 
-        #expect(statistics.elevationGain?.value == 20)
+        #expect(statistics.elevation.gainMeters == 20)
     }
 
     @Test("a point with no height before the pause changes nothing")
     func aHeightlessPointBeforeThePauseChangesNothing() {
         let statistics = Self.statistics(of: Self.route([100, 110, nil, 1120, 1130], resumingAt: [3]))
 
-        #expect(statistics.elevationGain?.value == 20)
+        #expect(statistics.elevation.gainMeters == 20)
     }
 
     @Test("a boundary on the first point is no boundary")
     func aBoundaryOnTheFirstPointIsHarmless() {
         let statistics = Self.statistics(of: Self.route([100, 110, 120], resumingAt: [0]))
 
-        #expect(statistics.elevationGain?.value == 20)
+        #expect(statistics.elevation.gainMeters == 20)
     }
 
     // MARK: - The route profile

@@ -24,7 +24,7 @@ struct TrailStopLineTests {
     }
 
     private static func elevation(_ meters: Double) -> String {
-        HikeFormat.elevation(Measurement(value: meters, unit: UnitLength.meters))
+        HikeFormat.elevation(meters)
     }
 
     private static func length(_ meters: Double) -> String {

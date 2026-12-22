@@ -315,11 +315,8 @@ nonisolated extension HikeLinkDocument {
     /// screen shows them: a duration and a moving time for a walk, and for a
     /// trail with heights the walking time ``WalkingTimeEstimate`` gives it.
     static func figures(distanceMeters: Double, statistics: HikeRouteStatistics, kind: Kind) -> Figures {
-        let meters = { (measure: Measurement<UnitLength>?) in
-            measure.map { $0.converted(to: .meters).value.rounded() }
-        }
-        let ascent = meters(statistics.elevationGain)
-        let descent = meters(statistics.elevationLoss)
+        let ascent = statistics.elevation.gainMeters?.rounded()
+        let descent = statistics.elevation.lossMeters?.rounded()
         let estimate: Double? = {
             guard kind == .trail, distanceMeters > 0, let ascent, let descent else { return nil }
             let seconds = WalkingTimeEstimate.seconds(
@@ -333,8 +330,8 @@ nonisolated extension HikeLinkDocument {
             distanceMeters: distanceMeters.isFinite ? max(0, distanceMeters.rounded()) : nil,
             ascentMeters: ascent,
             descentMeters: descent,
-            highestMeters: meters(statistics.maxElevation),
-            lowestMeters: meters(statistics.minElevation),
+            highestMeters: statistics.elevation.highMeters?.rounded(),
+            lowestMeters: statistics.elevation.lowMeters?.rounded(),
             durationSeconds: kind == .walk ? statistics.duration?.rounded() : nil,
             movingSeconds: kind == .walk ? statistics.movingDuration?.rounded() : nil,
             estimatedSeconds: estimate

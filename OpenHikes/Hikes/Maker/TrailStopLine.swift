@@ -75,9 +75,7 @@ nonisolated enum TrailStopLine {
     ) -> String {
         [
             hiddenRole(of: waypoint, as: role, includingStops: true),
-            detailHeight(of: waypoint, as: role).map { height in
-                HikeFormat.spokenElevation(Measurement(value: height, unit: UnitLength.meters))
-            },
+            detailHeight(of: waypoint, as: role).map { HikeFormat.spokenElevation($0) },
             meters > 0 ? length(meters) : nil,
         ]
         .compactMap(\.self)
@@ -108,7 +106,7 @@ nonisolated enum TrailStopLine {
     }
 
     private static func elevation(_ meters: Double) -> String {
-        HikeFormat.elevation(Measurement(value: meters, unit: UnitLength.meters))
+        HikeFormat.elevation(meters)
     }
 
     private static func length(_ meters: Double) -> String {

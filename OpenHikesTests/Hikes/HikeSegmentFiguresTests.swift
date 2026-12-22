@@ -22,7 +22,7 @@ struct HikeSegmentFiguresTests {
         let segment = RouteSegment(distanceMeters: 2100, seconds: 1930, elevationGainMeters: 45)
         let figures = HikeSegmentFigures(segment, locale: Self.metric)
 
-        let speed = HikeFormat.speed(Measurement(value: 2100.0 / 1930, unit: .metersPerSecond), locale: Self.metric)
+        let speed = HikeFormat.speed(2100.0 / 1930, locale: Self.metric)
         #expect(figures.distance == "2,1 km")
         #expect(figures.pace == "\(HikeFormat.duration(1930)) · \(speed)")
         #expect(figures.climb == "45 m")

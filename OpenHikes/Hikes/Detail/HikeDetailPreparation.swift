@@ -125,31 +125,31 @@ nonisolated enum HikeDetailPreparation {
             time: statistics.duration.map { duration in
                 Stat("Duration", HikeFormat.duration(duration), headline: true)
             } ?? estimatedTime(distanceMeters: distanceMeters, statistics: statistics),
-            gain: statistics.elevationGain.map { gain in
-                Stat("Elevation Gain", HikeFormat.elevation(gain), headline: true)
+            gain: statistics.elevation.gainMeters.map { meters in
+                Stat("Elevation Gain", HikeFormat.elevation(meters), headline: true)
             },
-            loss: statistics.elevationLoss.map { loss in
-                Stat("Elevation Loss", HikeFormat.elevation(loss))
+            loss: statistics.elevation.lossMeters.map { meters in
+                Stat("Elevation Loss", HikeFormat.elevation(meters))
             },
-            highest: statistics.maxElevation.map { elevation in
-                Stat("Max Elevation", HikeFormat.elevation(elevation))
+            highest: statistics.elevation.highMeters.map { meters in
+                Stat("Max Elevation", HikeFormat.elevation(meters))
             },
-            lowest: statistics.minElevation.map { elevation in
-                Stat("Min Elevation", HikeFormat.elevation(elevation))
+            lowest: statistics.elevation.lowMeters.map { meters in
+                Stat("Min Elevation", HikeFormat.elevation(meters))
             },
             // Two clocks over one distance, named for the clock rather than
             // left as a bare "Avg Speed" that has always been the elapsed one
             // without saying so. Spelled out on both: relabelling only the
             // new one would leave the older still answering a question it
             // was never measuring.
-            overallSpeed: statistics.averageSpeed.map { speed in
-                Stat("Overall Avg Speed", HikeFormat.speed(speed), spokenAs: "Overall Average Speed")
+            overallSpeed: statistics.averageMetersPerSecond.map { metersPerSecond in
+                Stat("Overall Avg Speed", HikeFormat.speed(metersPerSecond), spokenAs: "Overall Average Speed")
             },
-            movingSpeed: statistics.movingAverageSpeed.map { speed in
-                Stat("Moving Avg Speed", HikeFormat.speed(speed), spokenAs: "Moving Average Speed")
+            movingSpeed: statistics.movingAverageMetersPerSecond.map { metersPerSecond in
+                Stat("Moving Avg Speed", HikeFormat.speed(metersPerSecond), spokenAs: "Moving Average Speed")
             },
-            maxSpeed: statistics.maxSpeed.map { speed in
-                Stat("Max Speed", HikeFormat.speed(speed))
+            maxSpeed: statistics.maxMetersPerSecond.map { metersPerSecond in
+                Stat("Max Speed", HikeFormat.speed(metersPerSecond))
             },
             trackPoints: Stat("Track Points", statistics.pointCount.formatted()),
             // Named for what it is rather than hidden in the distance: the
@@ -160,8 +160,12 @@ nonisolated enum HikeDetailPreparation {
             // elevation formatter — which is what it used to go through, so a
             // reader looking at "3.1 mi" was told that 412 m of it was
             // inferred.
-            inferredPath: statistics.inferredDistance.map { inferred in
-                Stat("Inferred Path", inferred.formatted(.measurement(width: .abbreviated, usage: .road)))
+            inferredPath: statistics.inferredMeters.map { meters in
+                Stat(
+                    "Inferred Path",
+                    Measurement(value: meters, unit: UnitLength.meters)
+                        .formatted(.measurement(width: .abbreviated, usage: .road))
+                )
             },
             start: statistics.startDate.map { date in
                 Stat("Start", formatted(date))
@@ -204,12 +208,12 @@ nonisolated enum HikeDetailPreparation {
         statistics: HikeRouteStatistics
     ) -> Stat? {
         guard distanceMeters > 0,
-              let gain = statistics.elevationGain,
-              let loss = statistics.elevationLoss else { return nil }
+              let ascentMeters = statistics.elevation.gainMeters,
+              let descentMeters = statistics.elevation.lossMeters else { return nil }
         let seconds = WalkingTimeEstimate.seconds(
             distanceMeters: distanceMeters,
-            ascentMeters: gain.converted(to: .meters).value,
-            descentMeters: loss.converted(to: .meters).value
+            ascentMeters: ascentMeters,
+            descentMeters: descentMeters
         )
         return Stat("Estimated Time", HikeFormat.travelTime(seconds), headline: true)
     }

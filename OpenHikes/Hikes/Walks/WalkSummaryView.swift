@@ -261,7 +261,7 @@ struct WalkSummaryView: View {
             if let trailAscentMeters {
                 StatRow(
                     label: "Trail Ascent",
-                    value: HikeFormat.elevation(Measurement(value: trailAscentMeters, unit: UnitLength.meters))
+                    value: HikeFormat.elevation(trailAscentMeters)
                 )
             }
         }

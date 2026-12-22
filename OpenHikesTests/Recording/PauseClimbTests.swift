@@ -105,8 +105,8 @@ struct PauseClimbTests {
             route: prepared.route
         )
 
-        #expect(statistics.elevationGain?.value == 20)
-        #expect(statistics.elevationLoss?.value == 0)
+        #expect(statistics.elevation.gainMeters == 20)
+        #expect(statistics.elevation.lossMeters == 0)
     }
 
     @Test("the profile behind the chart ends the run at the pause")

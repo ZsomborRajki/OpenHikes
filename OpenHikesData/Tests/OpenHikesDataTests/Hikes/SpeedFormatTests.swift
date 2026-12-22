@@ -21,7 +21,7 @@ import Testing
 struct SpeedFormatTests {
     private static func speed(_ metersPerSecond: Double, _ identifier: String) -> String {
         HikeFormat.speed(
-            Measurement(value: metersPerSecond, unit: .metersPerSecond),
+            metersPerSecond,
             locale: Locale(identifier: identifier)
         )
     }
