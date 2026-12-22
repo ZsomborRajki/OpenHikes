@@ -8,9 +8,9 @@
 //  `.current` and `.hourly` answer "what is it doing now and for the next
 //  twelve hours", which is what #403 set out to fix and did. Neither answers
 //  the question a hiker at a trailhead at four o'clock is actually asking.
-//  `.daily` carries it, costs no extra round trip — `weather(for:including:)`
-//  is variadic — and brings the day's high and low with it, which the sheet
-//  could not show at all.
+//  `.daily` carries it and costs no extra round trip, because
+//  `weather(for:including:)` is variadic. Each ``WeatherDaySummary`` keeps
+//  its own day's.
 //
 //  ## Why every field is optional
 //
@@ -34,9 +34,8 @@
 
 import CoreLocation
 import Foundation
-import WeatherKit
 
-/// The day's light and its temperature range, from `.daily`.
+/// One day's light, from `.daily`.
 ///
 /// A value with no framework in it, for the reason ``WeatherConditions`` is
 /// one: it crosses actors, it is restored from a stored blob as readily as
@@ -50,18 +49,12 @@ nonisolated struct WeatherDaylight: Equatable, Sendable {
     /// When there stops being enough light to walk by, which is the later of
     /// the two and the one that ends a hike.
     var civilDusk: Date?
-    /// The day's forecast range, which `.current` alone cannot give.
-    var highTemperature: Measurement<UnitTemperature>?
-    var lowTemperature: Measurement<UnitTemperature>?
 
     /// Whether there is anything at all to draw.
     ///
     /// A day inside the Arctic summer has no sunrise, no sunset and no civil
     /// dusk, and a section drawn for it would be three empty rows under a
-    /// heading. The temperatures are excluded from the question on purpose:
-    /// they belong to the *conditions* the sheet already draws rather than to
-    /// the daylight this section is about, so a reading carrying only a high
-    /// and a low has nothing to say here.
+    /// heading.
     var hasDaylightTimes: Bool {
         sunrise != nil || sunset != nil || civilDusk != nil
     }
@@ -77,53 +70,6 @@ nonisolated struct WeatherDaylight: Equatable, Sendable {
         guard let civilDusk else { return nil }
         let remaining = civilDusk.timeIntervalSince(date)
         return remaining > 0 ? remaining : nil
-    }
-}
-
-extension WeatherDaylight {
-    /// The one place WeatherKit's daily shape is read.
-    ///
-    /// `nonisolated` for the reason ``WeatherConditions``' own mapping is: the
-    /// caller is a nonisolated initializer on a value that has to cross
-    /// actors.
-    ///
-    /// **The day the reading is about, not the first day of the forecast.**
-    /// `.daily` begins at today and runs for ten days; picking `.first` is
-    /// right until a reading is restored near midnight, when the stored blob's
-    /// day and the forecast's first day are not the same day.
-    ///
-    /// **The day `date` falls in, not the day whose start shares its calendar
-    /// day** — see ``WeatherForecastDay``. Each day starts at midnight where
-    /// the forecast is, so in the reader's calendar Tokyo's Friday starts on
-    /// Thursday, and a calendar-day match read from Berlin on Friday picked
-    /// Saturday: a sunset and a dusk a day late, on the sheet and in the
-    /// walk's finish estimate. The span between starts is the same answer in
-    /// every zone, which is also what makes "today's sunset" mean today's.
-    /// `calendar` decides only when the last day ends.
-    ///
-    /// The first day when nothing in the forecast covers `date`, and `nil`
-    /// for an empty forecast, which is what a provider with no daily data for
-    /// the point answers — the same shape an empty hourly strip takes.
-    nonisolated static func forDay(
-        of date: Date,
-        in forecast: Forecast<DayWeather>,
-        calendar: Calendar = .autoupdatingCurrent
-    ) -> Self? {
-        let days = Array(forecast)
-        guard let index = WeatherForecastDay.index(
-            containing: date,
-            startingAt: days.map(\.date),
-            calendar: calendar
-        ) ?? days.indices.first
-        else { return nil }
-        let day = days[index]
-        return Self(
-            sunrise: day.sun.sunrise,
-            sunset: day.sun.sunset,
-            civilDusk: day.sun.civilDusk,
-            highTemperature: day.highTemperature,
-            lowTemperature: day.lowTemperature
-        )
     }
 }
 

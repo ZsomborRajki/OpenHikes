@@ -42,7 +42,7 @@ struct WeatherAlertStateTests {
         )
     }
 
-    private static func snapshot(alerts: WeatherAlerts?) -> WeatherSnapshot {
+    private static func snapshot(alerts: WeatherAlerts) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "cloud.bolt.fill",
             temperature: Measurement(value: 12, unit: UnitTemperature.celsius),
@@ -140,24 +140,39 @@ struct WeatherAlertStateTests {
         #expect(restored.snapshot.alerts == alerts)
         // The link is the obligation, so it is asserted rather than assumed to
         // have come along with the rest.
-        #expect(restored.snapshot.alerts?.mostSevere?.detailsURL.absoluteString
+        #expect(restored.snapshot.alerts.mostSevere?.detailsURL.absoluteString
             == "https://weather.example/storm-1")
     }
 
-    /// A reading written by a build that never asked for `.alerts` must not
-    /// come back as "nobody is watching here" — that is a fact about this app
-    /// rather than about the weather, and the sheet draws nothing for it.
-    @Test("a reading that never carried alerts restores as absent, not unwatched")
-    func anAbsentAlertStateIsNotUnavailable() throws {
+    /// A reading written by a build that never asked for `.alerts` says
+    /// neither that nobody is watching nor that all is clear, so it is fetched
+    /// again rather than restored as either.
+    @Test("a reading that never carried alerts is dropped, not given an answer")
+    func aBlobWithNoAlertStateIsDiscarded() throws {
         let defaults = try #require(UserDefaults(suiteName: "alerts-\(UUID().uuidString)"))
         let store = WeatherReadingStore(defaults: defaults)
+        store.save(snapshot: Self.snapshot(alerts: .clear), subject: .uiTestFixtureSubject)
+        let written = try #require(defaults.data(forKey: SettingsKey.lastWeatherReading))
+        var object = try #require(JSONSerialization.jsonObject(with: written) as? [String: Any])
+        #expect(object.removeValue(forKey: "alerts") != nil, "the field being removed has to have been there")
+        defaults.set(try JSONSerialization.data(withJSONObject: object), forKey: SettingsKey.lastWeatherReading)
 
-        store.save(snapshot: Self.snapshot(alerts: nil), subject: .uiTestFixtureSubject)
-        let restored = try #require(store.load())
+        #expect(store.load() == nil)
+        let manager = WeatherManager(store: store, widgetPublisher: .inert)
+        manager.restoreLastReading()
+        #expect(manager.state == .idle, "no badge until the next fetch, and none that is stuck")
+    }
 
-        #expect(restored.snapshot.alerts == nil)
-        // And the rest of the reading is untouched, which is the reason this
-        // field is optional rather than decode-failing.
-        #expect(restored.snapshot.conditionDescription == "Thunderstorms")
+    @Test("a reading that leaves its alerts out claims nobody is watching")
+    func alertsLeftOutAreNotAnAllClear() {
+        let reading = WeatherSnapshot(
+            symbolName: "cloud.fill",
+            temperature: Measurement(value: 12, unit: UnitTemperature.celsius),
+            conditionDescription: "Cloudy",
+            capturedAt: Self.noon,
+            conditions: .preview
+        )
+
+        #expect(reading.alerts == .unavailable)
     }
 }

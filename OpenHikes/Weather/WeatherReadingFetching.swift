@@ -32,10 +32,9 @@ struct WeatherKitReadings: WeatherReadingFetching {
         let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         // One round trip, four datasets. `weather(for:including:)` is
         // variadic and answers all of them from the same request, so the
-        // strip, the week, the daylight row and the alerts cost what the
+        // strip, the week, the daylight card and the alerts cost what the
         // badge was already spending — see ``WeatherHourSummary``,
-        // ``WeatherDaySummary``, ``WeatherDaylight`` and
-        // ``WeatherAlerts``.
+        // ``WeatherDaySummary`` and ``WeatherAlerts``.
         let (reading, forecast, daily, alerts) = try await WeatherService.shared.weather(
             for: location,
             including: .current,
@@ -59,10 +58,6 @@ struct WeatherKitReadings: WeatherReadingFetching {
             days: WeatherDaySummary.summaries(
                 from: daily,
                 notBefore: reading.metadata.date
-            ),
-            daylight: WeatherDaylight.forDay(
-                of: reading.metadata.date,
-                in: daily
             ),
             // The `nil` is carried rather than defaulted away: it is the
             // difference between nobody watching this place and nothing to

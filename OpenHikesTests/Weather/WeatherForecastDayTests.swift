@@ -126,8 +126,7 @@ extension WeatherForecastDayTests {
     }
 
     /// A forecast whose first day has not begun yet covers nothing about the
-    /// reading. ``WeatherDaylight/forDay(of:in:calendar:)`` falls back to the
-    /// first day from here, which is the answer it has always given.
+    /// reading.
     @Test("a reading before the first day falls in none of them")
     func aReadingBeforeTheForecast() throws {
         let reading = try instant("2026-10-23T10:00:00Z")

@@ -45,9 +45,8 @@
 //  outlives the day it was taken on — nothing in ``WeatherManager`` expires,
 //  and a refresh can fail — and the sheet calls the day *Today* that is in
 //  progress when it is drawn (``WeatherToday``). The light it draws has to be
-//  that day's, and the reading's own ``WeatherSnapshot/daylight`` is the day
-//  it was taken on: drawn at ten past midnight, last evening's sunset under a
-//  *Today* row for the new day.
+//  that day's, not that of the day the reading was taken on: drawn at ten past
+//  midnight, last evening's sunset under a *Today* row for the new day.
 //
 
 import Foundation
@@ -104,14 +103,13 @@ nonisolated struct WeatherDaySummary: Equatable, Sendable, Identifiable {
     /// row, which is what a re-fetch during the same day produces.
     var id: Date { date }
 
-    /// The day's light and range, as the *Daylight* card draws a day.
+    /// The day's light, as the *Daylight* card draws it and a walk's dusk is
+    /// read.
     var daylight: WeatherDaylight {
         WeatherDaylight(
             sunrise: sunrise,
             sunset: sunset,
-            civilDusk: civilDusk,
-            highTemperature: highTemperature,
-            lowTemperature: lowTemperature
+            civilDusk: civilDusk
         )
     }
 }

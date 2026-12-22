@@ -227,48 +227,12 @@ final class WeatherReadingStore {
             }
         }
 
-        /// One day's sun, for ``Day``. Every field optional, for the reason
-        /// ``Daylight``'s are.
+        /// One day's sun, for ``Day``. Every field optional, because a day
+        /// can have no sunrise or sunset — see ``WeatherDaylight``.
         struct Sun: Codable {
             var sunrise: Date?
             var sunset: Date?
             var civilDusk: Date?
-        }
-
-        /// The day's light, in fixed units for the reason ``Conditions`` is:
-        /// these bytes are read back by a later build.
-        ///
-        /// Every field optional, because every one of them genuinely is —
-        /// see ``WeatherDaylight``, whose header explains why a missing
-        /// sunset is a fact about the Arctic rather than a failure.
-        struct Daylight: Codable {
-            var sunrise: Date?
-            var sunset: Date?
-            var civilDusk: Date?
-            var highCelsius: Double?
-            var lowCelsius: Double?
-
-            var restored: WeatherDaylight {
-                WeatherDaylight(
-                    sunrise: sunrise,
-                    sunset: sunset,
-                    civilDusk: civilDusk,
-                    highTemperature: highCelsius.map { celsius in
-                        Measurement(value: celsius, unit: UnitTemperature.celsius)
-                    },
-                    lowTemperature: lowCelsius.map { celsius in
-                        Measurement(value: celsius, unit: UnitTemperature.celsius)
-                    }
-                )
-            }
-
-            init(_ daylight: WeatherDaylight) {
-                sunrise = daylight.sunrise
-                sunset = daylight.sunset
-                civilDusk = daylight.civilDusk
-                highCelsius = daylight.highTemperature?.converted(to: .celsius).value
-                lowCelsius = daylight.lowTemperature?.converted(to: .celsius).value
-            }
         }
 
         /// The alert state, flattened so the stored bytes do not depend on
@@ -335,24 +299,11 @@ final class WeatherReadingStore {
         /// array *written by this build* is still a valid value and does mean
         /// the provider had nothing.
         var days: [Day]
-        /// **Optional, unlike ``conditions`` and ``hourly``**, and that is the
-        /// reset policy rather than an inconsistency. Those two are
-        /// non-optional so a blob written before they existed fails to decode
-        /// and is replaced within seconds of launch — which is right, because
-        /// a reading without conditions is wrong. A reading without daylight
-        /// is merely older: it draws every row it drew before and gains the
-        /// daylight section on the next successful fetch. Failing the decode
-        /// for it would throw away a perfectly good reading to hurry up a
-        /// field nothing depends on.
-        var daylight: Daylight?
-        /// Optional for the reason ``daylight`` is, and for one more that is
-        /// specific to it: the restored value's own ``WeatherAlerts/unavailable``
-        /// means *this region has no alerting partner*, and a blob written by
-        /// a build that never asked for `.alerts` must not decode as that. The
-        /// optional's `nil` is "this build did not ask"; `isWatched == false`
-        /// is "nobody is watching here". Only one of those is a fact about the
-        /// weather.
-        var alerts: Alerts?
+        /// Non-optional for the reason ``days`` is. A blob written by a build
+        /// that never asked for `.alerts` has no `alerts` key, and restored
+        /// it would have to say either that nobody is watching the place or
+        /// that all is clear, and no response said either.
+        var alerts: Alerts
     }
 
     private let defaults: UserDefaults
@@ -377,8 +328,7 @@ final class WeatherReadingStore {
             conditions: payload.conditions.restored,
             hourly: payload.hourly.map(\.restored),
             days: payload.days.map(\.restored),
-            daylight: payload.daylight?.restored,
-            alerts: payload.alerts?.restored
+            alerts: payload.alerts.restored
         )
         let subject: WeatherSubject
         switch payload.subjectKind {
@@ -422,8 +372,7 @@ final class WeatherReadingStore {
             conditions: Payload.Conditions(snapshot.conditions),
             hourly: snapshot.hourly.map(Payload.Hour.init),
             days: snapshot.days.map(Payload.Day.init),
-            daylight: snapshot.daylight.map(Payload.Daylight.init),
-            alerts: snapshot.alerts.map(Payload.Alerts.init)
+            alerts: Payload.Alerts(snapshot.alerts)
         )
         guard let data = try? JSONEncoder().encode(payload) else { return }
         defaults.set(data, forKey: SettingsKey.lastWeatherReading)

@@ -50,7 +50,16 @@ extension TrailWalkSessionTests {
             conditionDescription: "Clear",
             capturedAt: clock.read(),
             conditions: .preview,
-            daylight: WeatherDaylight(civilDusk: clock.read().addingTimeInterval(seconds))
+            days: [
+                WeatherDaySummary(
+                    date: clock.read(),
+                    symbolName: "sun.max.fill",
+                    highTemperature: Measurement(value: 16, unit: UnitTemperature.celsius),
+                    lowTemperature: Measurement(value: 4, unit: UnitTemperature.celsius),
+                    precipitationChance: 0,
+                    civilDusk: clock.read().addingTimeInterval(seconds)
+                ),
+            ]
         )
     }
 
