@@ -91,7 +91,7 @@ extension TrailPointSourceTests {
     }
 
     @Test("where the squares give no answer, Overpass is asked as it always was", arguments: [
-        TrailCellFetch.Manifest.absent, .partial, .unread,
+        TrailCellFetch.Manifest.absent, .unread,
     ])
     func noAnswerAsksOverpass(manifest: TrailCellFetch.Manifest) async throws {
         let database = StubTrailCellDatabase(manifest: manifest)
@@ -118,7 +118,7 @@ extension TrailPointSourceTests {
         // its answer goes into the store; then one, over the same squares'
         // directory, that keeps the square.
         let (source, overpass) = Squares.makeSource(
-            StubTrailCellDatabase(manifest: .partial),
+            StubTrailCellDatabase(manifest: .absent),
             squares: squares,
             store: store,
             overpass: [Squares.ok(Squares.overpassBody)]

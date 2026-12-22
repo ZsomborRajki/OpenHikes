@@ -142,11 +142,9 @@ struct ElevationSquareLibraryTests {
 
     // MARK: - No answer
 
-    @Test("no archive this build reads is no answer", arguments: [
-        TrailCellFetch.Manifest.absent, .partial,
-    ])
-    func uncovered(_ manifest: TrailCellFetch.Manifest) async {
-        let database = StubTrailCellDatabase(manifest: manifest, cells: [Self.alpsName: .found(Self.plane().encoded())])
+    @Test("no archive this build reads is no answer")
+    func uncovered() async {
+        let database = StubTrailCellDatabase(manifest: .absent, cells: [Self.alpsName: .found(Self.plane().encoded())])
 
         await #expect(throws: CuratedElevationFailure.uncovered) {
             try await Self.library(database).heights(at: [Self.point(row: 1, column: 1)])

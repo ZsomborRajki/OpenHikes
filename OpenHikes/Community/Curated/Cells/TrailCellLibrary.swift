@@ -21,9 +21,8 @@
 //    squares are the whole world, and every square the area needs was read
 //    or is known not to exist.
 //  - ``TrailCellAnswer/uncovered`` is the squares not reaching this area:
-//    no archive of them the tile server lists that this build reads, or a
-//    set that is only part of the world, and none of the area's on this
-//    device. See ``TrailCellFetch/Manifest``.
+//    no archive of them the tile server lists that this build reads, and
+//    none of the area's on this device. See ``TrailCellFetch/Manifest``.
 //  - ``TrailCellAnswer/partial(_:)`` is the same page chosen from the
 //    squares this device could read, when at least one other square the area
 //    needs should be readable and was not, or the server no longer lists one
@@ -32,14 +31,6 @@
 //    whatever the server lists now.
 //  - ``TrailCellAnswer/unreachable`` is no square the area needs that could
 //    be read.
-//
-//  **A square that is there is not enough.** A regional build files a square
-//  for the routes its extract holds whole, and leaves out the ones that run
-//  out of the extract or lie wholly beyond it, so in part of the world a
-//  record cannot say what is missing from it: read as answers, two squares of
-//  such a set give a search a list that is a route short, with nothing on
-//  screen to say so. So what a manifest has not called the whole world is not
-//  read at all.
 //
 //  The two non-answers send the search to Overpass exactly as it went before
 //  there were squares, so no search Overpass could answer is ever worse than
@@ -514,15 +505,13 @@ nonisolated private extension TrailCellLibrary {
         }
 
         // Asked before any square is looked at, the ones that arrived
-        // included: see this file's header for why a record that is there
-        // answers nothing in a set that is part of the world. It also means
-        // nothing is kept from such a set, so every kept square came out of
-        // one that was the whole world.
+        // included, so that every kept square came out of a set that was the
+        // whole world.
         switch fetch.manifest {
         case .complete:
             break
 
-        case .absent, .partial:
+        case .absent:
             return .uncovered([:])
 
         case .unread:

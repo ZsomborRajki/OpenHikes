@@ -135,11 +135,9 @@ struct TrailGraphSquareLibraryTests {
 
     /// The server listing no archive is no failure of the square, which the
     /// next question asks for again.
-    @Test("squares that are not the whole world give no answer, and are asked again at once", arguments: [
-        TrailCellFetch.Manifest.absent, .partial,
-    ])
-    func partOfTheWorldIsNoAnswer(manifest: TrailCellFetch.Manifest) async {
-        let database = StubTrailCellDatabase(manifest: manifest, cells: [Self.squareName: Self.found([Self.localPath])])
+    @Test("squares out of no listed archive give no answer, and are asked again at once")
+    func noListedArchiveIsNoAnswer() async {
+        let database = StubTrailCellDatabase(manifest: .absent, cells: [Self.squareName: Self.found([Self.localPath])])
         let library = TrailGraphSquareLibrary(database: database)
 
         let first = await library.graph(for: Self.region)

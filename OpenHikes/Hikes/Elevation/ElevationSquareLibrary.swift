@@ -194,7 +194,7 @@ nonisolated extension ElevationSquareLibrary {
         }
         switch fetch.manifest {
         case .complete: break
-        case .absent, .partial: throw CuratedElevationFailure.uncovered
+        case .absent: throw CuratedElevationFailure.uncovered
         case .unread: throw CuratedElevationFailure.unreachable
         }
 

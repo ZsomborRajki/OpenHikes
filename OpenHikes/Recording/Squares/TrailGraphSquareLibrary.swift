@@ -187,7 +187,7 @@ actor TrailGraphSquareLibrary {
         case .complete:
             break
 
-        case .absent, .partial:
+        case .absent:
             return .uncovered
 
         case .unread:

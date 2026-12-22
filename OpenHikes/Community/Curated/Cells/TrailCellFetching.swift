@@ -2,32 +2,20 @@
 //  TrailCellFetching.swift
 //  OpenHikes
 //
-//  What the tile server is asked about the pre-built squares, and the three
-//  different things it can mean by not having one.
+//  What the tile server is asked about the pre-built squares, and what it
+//  means by not having one.
 //
 //  A search names the squares it needs — see ``TrailCellGrid/cells(reaching:)``
-//  — and asks for them, and with them what the squares cover. That rides
-//  along every time because a square that is not there is ambiguous without
-//  it, and the two readings are opposite sentences to a hiker:
+//  — and what the squares cover comes back with them, because a square that
+//  is not there means one of two opposite things:
 //
-//  - the squares are **the whole world** and this one has no routes in it,
-//    which is an answer: *no OpenStreetMap trails here*;
-//  - the squares are **part of the world**, or none have been published at
-//    all, and nothing is known about this one — which is not an answer, and
-//    Overpass is asked as it always was.
-//
-//  In part of the world a square that *is* there is no answer either: a
-//  regional build leaves out the routes that run out of its extract, and
-//  ``TrailCellLibrary`` reads none of its squares for that reason.
-//
-//  On the tile server the first reading is an archive its manifest lists,
-//  because only a build of the whole planet goes up, and the second is none
-//  listed that this build reads (``SquareArchiveServer``). The public
-//  database, which builds before this one read, said so in a manifest record
-//  of its own, and a regional build could be uploaded there to try the
-//  upload; ``Manifest/partial`` is that record's other answer. Either way
-//  it is what lets a build of the app ship before the squares do: until the
-//  squares are known to be complete, every search is asked the old way.
+//  - the server lists an archive this build reads, and the square is ground
+//    with nothing on it. That is an answer, because only a build of the
+//    whole planet goes up, so an archive with no tile for a square has
+//    nothing to file there;
+//  - the server lists none, and nothing is known about the square. That is
+//    not an answer, and Overpass is asked as if there were no squares, which
+//    is what lets a build of the app ship before its squares do.
 //
 //  A protocol for the reason ``CuratedTrailSourcing`` is one. The conformance
 //  that reaches the server is ``SquareArchiveServer``, and no suite may
@@ -47,10 +35,6 @@ nonisolated struct TrailCellFetch: Equatable, Sendable {
         /// The squares are the whole world, so a square that is not there is
         /// a square with no routes.
         case complete
-        /// The squares are part of the world, so nothing is known from them:
-        /// a square that is not there may hold routes, and one that is may
-        /// hold more than it lists.
-        case partial
         /// What the squares cover could not be read, which is not the same as
         /// there being none.
         case unread

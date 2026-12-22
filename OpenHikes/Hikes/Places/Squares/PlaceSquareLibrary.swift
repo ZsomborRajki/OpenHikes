@@ -28,9 +28,9 @@
 //    square the boxes touch was read or is known not to exist. An empty one
 //    means nothing of those kinds is mapped there.
 //  - ``PlaceSquareAnswer/uncovered`` is the squares not reaching the search:
-//    no archive of them the tile server lists, or a set that is only part of the
-//    world, whose squares are not read at all, for a search this device does
-//    not hold every square of. See ``TrailCellFetch/Manifest``.
+//    no archive of them the tile server lists that this build reads, for a
+//    search this device does not hold every square of. See
+//    ``TrailCellFetch/Manifest``.
 //  - ``PlaceSquareAnswer/unreachable`` is a square that should be readable
 //    and was not.
 //
@@ -342,7 +342,7 @@ nonisolated private extension PlaceSquareLibrary {
         case .complete:
             break
 
-        case .absent, .partial:
+        case .absent:
             return .uncovered
 
         case .unread:

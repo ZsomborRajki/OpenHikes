@@ -210,11 +210,11 @@ struct HikingRouteSquaresTests {
     }
 
     /// Only a set that is the whole world says what a missing record means.
-    @Test("squares that are not the whole world draw nothing, and are not asked about again until later")
-    func partialSetDrawsNothing() async {
+    @Test("where the server lists no squares nothing is drawn, and they are not asked about again until later")
+    func noListedArchiveDrawsNothing() async {
         let clock = TestClock()
         let database = StubTrailCellDatabase(
-            manifest: .partial,
+            manifest: .absent,
             cells: [Self.name(Self.square): .found(Self.file.encoded())]
         )
         let library = Self.library(database, clock: clock.read)

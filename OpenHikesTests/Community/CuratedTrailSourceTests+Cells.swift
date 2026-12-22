@@ -236,7 +236,7 @@ extension CuratedTrailSourceTests {
     /// to draw what the device holds beside.
     @Test(
         "a wide search the squares cannot answer fails, and Overpass is asked nothing",
-        arguments: [TrailCellFetch.Manifest.absent, .partial, .unread]
+        arguments: [TrailCellFetch.Manifest.absent, .unread]
     )
     func aWideSearchIsNotPutToOverpass(manifest: TrailCellFetch.Manifest) async throws {
         let (source, overpass) = Self.makeSource(
@@ -269,13 +269,10 @@ extension CuratedTrailSourceTests {
 
     // MARK: - Where the squares have no answer
 
-    @Test(
-        "where the squares do not reach, Overpass is asked as it always was",
-        arguments: [TrailCellFetch.Manifest.absent, .partial]
-    )
-    func whereTheSquaresDoNotReach(manifest: TrailCellFetch.Manifest) async throws {
+    @Test("where the squares do not reach, Overpass is asked as it always was")
+    func whereTheSquaresDoNotReach() async throws {
         let (source, overpass) = Self.makeSource(
-            squares: StubTrailCellDatabase(manifest: manifest),
+            squares: StubTrailCellDatabase(manifest: .absent),
             overpass: [Self.ok(Self.areaWithLinesBody)]
         )
 
@@ -285,14 +282,12 @@ extension CuratedTrailSourceTests {
         #expect(await overpass.requestCount == 1)
     }
 
-    /// Both squares the search needs are there, as a regional build wrote
-    /// them: the eastern one for another route, and without Far Path, which
-    /// runs out of its extract. Taking them for the answer would offer one
-    /// route; Overpass has both.
-    @Test("squares that are part of the world are not the answer, even when every one the search needs is there")
-    func aRegionalSetIsNotTheAnswer() async throws {
+    /// Both squares the search needs came back, and without Far Path. Taking
+    /// them for the answer would offer one route; Overpass has both.
+    @Test("squares out of no listed archive are not the answer, even when every one the search needs is there")
+    func squaresOfNoListedArchiveAreNotTheAnswer() async throws {
         let database = StubTrailCellDatabase(
-            manifest: .partial,
+            manifest: .absent,
             cells: [
                 Squares.west: TrailCellFixture.found([Squares.nearLoop]),
                 Squares.east: TrailCellFixture.found([Squares.brokenPath]),

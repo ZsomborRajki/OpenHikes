@@ -116,15 +116,12 @@ struct TrailCellLibraryDownloadTests {
         #expect(database.requests == [[Valley.eastSquare]])
     }
 
-    /// A server that lists no squares this build reads — a generation it
-    /// has retired, or a set that is part of the world — says nothing of
-    /// the download, which was cut out of the whole world's.
-    @Test(
-        "where the server lists no whole world, a search reaching past the download offers its routes, as a part",
-        arguments: [TrailCellFetch.Manifest.absent, .partial]
-    )
-    func pastWithNoListedSquares(manifest: TrailCellFetch.Manifest) async throws {
-        let database = StubTrailCellDatabase(manifest: manifest)
+    /// A server that lists no squares this build reads, of a generation it
+    /// has retired, says nothing of the download, which was cut out of the
+    /// whole world's.
+    @Test("where the server lists no squares, a search reaching past the download offers its routes, as a part")
+    func pastWithNoListedSquares() async throws {
+        let database = StubTrailCellDatabase(manifest: .absent)
         let downloads = StubDownloadedTrailCells([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
         let answer = try await Self.search(Self.makeLibrary(database, downloads: downloads))
