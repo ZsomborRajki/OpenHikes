@@ -91,8 +91,8 @@ struct TrailPlaceAroundEntry: Identifiable, Equatable {
 /// The two sections of the list — what the line passes and what is near it —
 /// each in walking order.
 struct TrailPlaceAroundListing: Equatable {
-    var onTrail: [TrailPlaceAroundEntry] = []
-    var nearby: [TrailPlaceAroundEntry] = []
+    var onTrail: [TrailPlaceAroundEntry]
+    var nearby: [TrailPlaceAroundEntry]
 
     var isEmpty: Bool { onTrail.isEmpty && nearby.isEmpty }
 
@@ -109,8 +109,6 @@ struct TrailPlaceAroundListing: Equatable {
         // half keeps the walking order.
         (nearby, onTrail) = entries.sorted { Self.key($0.row) < Self.key($1.row) }.partitioned(by: \.row.isOnTheLine)
     }
-
-    init() { /* empty */ }
 
     private static func key(_ row: TrailPlaceRow) -> (along: Double, off: Double) {
         (row.anchor?.distanceAlongRouteMeters ?? .infinity, row.offRouteMeters ?? .infinity)
@@ -208,7 +206,6 @@ final class HikePlacesAroundSearch {
             do {
                 outcome = try await TrailPlaceCorridorSearch.search(
                     along: route,
-                    excluding: [],
                     from: source,
                     showing: symbols,
                     reaching: asked

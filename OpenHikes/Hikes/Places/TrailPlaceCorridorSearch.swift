@@ -44,7 +44,7 @@
 //  pieces, or the jump between two GPX `<trkseg>`s, is never filled in with
 //  points, and no stretch begins at the point before a pause: a long transfer
 //  grown into circles spent the whole request budget before the resumed walk
-//  was reached, and ``kept(_:along:excluding:reaching:)`` drops what stands
+//  was reached, and ``kept(_:along:reaching:)`` drops what stands
 //  beside a transfer anyway. A walk resumed close by still joins the stretch
 //  before it when the two fit in one circle, so a short stop costs no second
 //  request.
@@ -75,15 +75,13 @@ nonisolated enum TrailPlaceCorridorSearch {
 
     /// What a search found, and whether any stretch of it was refused.
     struct Outcome: Equatable, Sendable {
-        /// The places the line passes, in the order they are met walking it,
-        /// less any the hike already holds — with where each sits, worked out
-        /// here off the main actor rather than again by the sheet.
+        /// The places within reach of the line, in the order they are met
+        /// walking it — with where each sits, worked out here off the main
+        /// actor rather than again by the sheet.
         var rows: [TrailPlaceRow]
         /// The first refusal, if any stretch was refused. What was found
-        /// elsewhere on the line is in ``places`` either way.
+        /// elsewhere on the line is in ``rows`` either way.
         var outage: CuratedTrailOutage?
-
-        var places: [TrailPlace] { rows.map(\.place) }
     }
 
     /// The circles a search asks about, in order along the line.
@@ -220,15 +218,15 @@ nonisolated enum TrailPlaceCorridorSearch {
         return result
     }
 
-    /// The places `route` passes that `held` does not already have, asked of
-    /// `source` stretch by stretch.
+    /// The places within `reach` of `route`, asked of `source` stretch by
+    /// stretch. Those the hike already holds are among them:
+    /// ``HikePlacesAroundSearch/candidates(showing:held:)`` leaves them out.
     ///
     /// Throws only a cancellation. Every other failure is a stretch answered
     /// from the device's store and reported in ``Outcome/outage``.
     @concurrent
     static func search(
         along route: [RouteCoordinate],
-        excluding held: [TrailPlace],
         from source: any TrailPointSourcing,
         showing symbols: Set<TrailPlaceSymbol>,
         reaching reach: Double = TrailPlaceAnchor.touchedOffRouteMeters
@@ -250,22 +248,20 @@ nonisolated enum TrailPlaceCorridorSearch {
             }
         }
         let wanted = found.filter { place in place.symbol.map(symbols.contains) ?? true }
-        return Outcome(rows: kept(wanted, along: route, excluding: held, reaching: reach), outage: outage)
+        return Outcome(rows: kept(wanted, along: route, reaching: reach), outage: outage)
     }
 
-    /// Of `found`, one of each element, the ones within `reach` of the line
-    /// that the hike does not already hold, in walking order.
+    /// Of `found`, one of each element, the ones within `reach` of the line,
+    /// in walking order.
     ///
     /// One of each first, because neighbouring stretches overlap by design and
     /// both answer for the hut on their shared edge.
     static func kept(
         _ found: [TrailPlace],
         along route: [RouteCoordinate],
-        excluding held: [TrailPlace],
         reaching reach: Double = TrailPlaceAnchor.touchedOffRouteMeters
     ) -> [TrailPlaceRow] {
-        let fresh = TrailPlaceHolding.unheld(found.oneOfEachElement(), by: held)
-        return TrailPlaceOrder.ordered(fresh, along: route).filter { row in
+        TrailPlaceOrder.ordered(found.oneOfEachElement(), along: route).filter { row in
             row.offRouteMeters.map { $0 <= max(reach, TrailPlaceAnchor.touchedOffRouteMeters) } ?? false
         }
     }

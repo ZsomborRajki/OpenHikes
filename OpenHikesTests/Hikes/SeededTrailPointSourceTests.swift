@@ -49,27 +49,28 @@ struct SeededTrailPointSourceTests {
 
         let onTheLine = try await TrailPlaceCorridorSearch.search(
             along: track.route,
-            excluding: track.places,
             from: source,
             showing: everything
         )
         let around = try await TrailPlaceCorridorSearch.search(
             along: track.route,
-            excluding: track.places,
             from: source,
             showing: everything,
             reaching: TrailPlaceReach.around.meters
         )
 
+        let passed = TrailPlaceHolding.unheld(onTheLine.rows, by: track.places)
+        let reached = TrailPlaceHolding.unheld(around.rows, by: track.places)
+
         #expect(onTheLine.outage == nil)
-        #expect(onTheLine.rows.count == 3)
-        let allOnTheLine = onTheLine.rows.allSatisfy(\.isOnTheLine)
+        #expect(passed.count == 3)
+        let allOnTheLine = passed.allSatisfy(\.isOnTheLine)
         #expect(allOnTheLine)
         #expect(
-            Set(around.rows.map(\.place.osm?.elementID))
+            Set(reached.map(\.place.osm?.elementID))
                 == Set(SeededTrailPointSource.places.map(\.osm?.elementID))
         )
-        #expect(around.rows.filter { !$0.isOnTheLine }.map(\.place.name) == ["Thumsee Kopf"])
+        #expect(reached.filter { !$0.isOnTheLine }.map(\.place.name) == ["Thumsee Kopf"])
     }
 
     @Test("a recording at the trailhead is offered more than one mapped place")
@@ -93,7 +94,6 @@ struct SeededTrailPointSourceTests {
 
         let outcome = try await TrailPlaceCorridorSearch.search(
             along: track.route,
-            excluding: track.places,
             from: SeededTrailPointSource(scenario: .refused),
             showing: Set(TrailPlaceSymbol.allCases)
         )
