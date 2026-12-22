@@ -52,6 +52,10 @@ extension StringCatalogTests {
         "cs": ["one", "few", "many", "other"],
     ]
 
+    /// The keys the source words only for more than one, so their English
+    /// needs no singular: a map pin that holds several photographs.
+    nonisolated static let neverSingular: Set<String> = ["%lld photos taken here, first on %@"]
+
     @Test("every catalogued string is translated", arguments: Self.catalogFolders, Self.translations)
     func everyStringIsTranslated(folder: String, language: String) throws {
         let missing = try Self.untranslated(into: language, in: Self.catalog(in: folder))
@@ -145,6 +149,21 @@ extension StringCatalogTests {
             if !missing.isEmpty { offenders.append("\(key) lacks \(missing.sorted())") }
         }
         #expect(offenders.isEmpty, "\(language) plurals in \(folder) short of a form: \(offenders.sorted())")
+    }
+
+    /// English with no plural of its own falls back to the key, which reads
+    /// "1 points". The languages that count in three forms are not asked:
+    /// theirs vary words English leaves alone, as «процент» does.
+    @Test("a count that varies in a translation varies in English", arguments: Self.catalogFolders)
+    func englishHasThePluralsItsTranslationsHave(folder: String) throws {
+        let countingAsEnglish = Self.translations.filter { Self.threeFormPlurals[$0] == nil }
+        let offenders = try Self.catalog(in: folder).compactMap { key, value -> String? in
+            let entry = value as? [String: Any] ?? [:]
+            let varies = countingAsEnglish.contains { Self.localization($0, of: entry)["variations"] != nil }
+            guard varies, Self.localization("en", of: entry)["variations"] == nil else { return nil }
+            return Self.neverSingular.contains(key) ? nil : key
+        }
+        #expect(offenders.isEmpty, "no English plural in \(folder) for: \(offenders.sorted())")
     }
 
     @Test(
