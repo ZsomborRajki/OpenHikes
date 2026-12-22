@@ -6638,6 +6638,37 @@ if expect_status 0 \
     pass
 fi
 
+# A margin that is no number stops the run before any archive is opened, for
+# the map and for every set of squares: read as the default, an area would be
+# cut at one margin and written down with another. One that is a number goes
+# on, here to the archive that is not there.
+for margin_of in map trails elevation routing places; do
+    if [[ "$margin_of" == map ]]; then
+        margin_option="--margin-km"
+        margin_command=(build --planet "$work/no-archive.pmtiles")
+    else
+        margin_option="--$margin_of-margin-km"
+        margin_command=("$margin_of" "--$margin_of" "$work/no-archive.pmtiles")
+    fi
+    for margin in 5,5 "5 km" ""; do
+        run_script "offline-countries refuses a margin of '$margin' for the $margin_of" \
+            "$OPENHIKES_OFFLINE_COUNTRIES_BUILD/offline-countries" "${margin_command[@]}" "$margin_option" "$margin"
+        if expect_status 1 \
+            && expect_contains "$output" "$margin_option is $margin, not a number of kilometres" "the error"; then
+            pass
+        fi
+    done
+    for margin in 3 5.5; do
+        run_script "offline-countries takes a margin of $margin for the $margin_of" \
+            "$OPENHIKES_OFFLINE_COUNTRIES_BUILD/offline-countries" "${margin_command[@]}" "$margin_option" "$margin"
+        if expect_status 1 \
+            && expect_absent "$output" "not a number of kilometres" "the error" \
+            && expect_contains "$output" "no-archive.pmtiles" "the error"; then
+            pass
+        fi
+    done
+done
+
 run_script "offline-countries prints its usage for a command it does not know" \
     "$offline_countries" upload-everything
 if expect_status 2 \
@@ -6974,6 +7005,115 @@ if expect_status 1 \
     && expect_absent "$output" "every area is up" "the output"; then
     pass
 fi
+
+# Which file and which margin of each set reach the tool, from `publish`
+# through `build`, and from the command that adds a set to the areas already
+# listed. `swiftc` writes a recording tool, whose `--name value` pairs are
+# logged sorted; `curl` answers a HEAD with a 404 and everything else with a
+# 200; and `shasum` vouches for two empty files in place of Natural Earth's,
+# in a home folder of the cases' own.
+cat > "$stub_bin/swiftc" <<'STUB'
+#!/usr/bin/env bash
+while [[ "$1" != "-o" ]]; do shift; done
+cat > "$2" <<'TOOL'
+#!/usr/bin/env bash
+command="$1"
+shift
+printf 'tool %s %s\n' "$command" "$(printf '%s\n' "$@" | paste -d ' ' - - | sort | tr '\n' ' ')" >> "$STUB_CALL_LOG"
+case "$command" in
+    areas) printf 'AT\nSI\nUS-CA\tUS\n' ;;
+    build)
+        while [[ "$1" != "--out" ]]; do shift; done
+        mkdir -p "$2"
+        printf '{}' > "$2/manifest.json"
+        printf 'archive' > "$2/SI-20261117.pmtiles"
+        ;;
+    files) printf 'countries/SI-20261117.pmtiles\t7\t%s\n' "$(printf 'archive' | /usr/bin/shasum -a 256 | cut -d ' ' -f 1)" ;;
+esac
+TOOL
+chmod +x "$2"
+STUB
+cat > "$stub_bin/curl" <<'STUB'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >> "$STUB_CALL_LOG"
+if [[ " $* " == *" -I "* ]]; then printf 'HTTP/1.1 404 Not Found\r\n\r\n'; else printf '200'; fi
+STUB
+cat > "$stub_bin/shasum" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+    *ne_50m_admin_0_countries-*) echo "$STUB_OUTLINES_SHA256  countries" ;;
+    *ne_10m_admin_1_states_provinces-*) echo "$STUB_REGIONS_SHA256  regions" ;;
+    *) exec /usr/bin/shasum "$@" ;;
+esac
+STUB
+chmod +x "$stub_bin/swiftc" "$stub_bin/curl" "$stub_bin/shasum"
+cut_work="$work/offline-countries-cut"
+cut_cache="$cut_work/home/Library/Caches/OpenHikes/offline-countries"
+mkdir -p "$cut_cache"
+: > "$cut_cache/ne_50m_admin_0_countries-5.1.2.geojson"
+: > "$cut_cache/ne_10m_admin_1_states_provinces-5.1.2.geojson"
+run_cut() {
+    STUB_OUTLINES_SHA256="$(sed -n 's/^outlines_sha256="\(.*\)"$/\1/p' "$offline_countries")" \
+        STUB_REGIONS_SHA256="$(sed -n 's/^regions_sha256="\(.*\)"$/\1/p' "$offline_countries")" \
+        HOME="$cut_work/home" OPENHIKES_R2_ENV="$countries_work/r2.env" \
+        OPENHIKES_OFFLINE_COUNTRIES_BUILD="$cut_work/build" run_script "$@"
+}
+
+run_cut "offline-countries publish cuts every batch from the files and margins it was given" \
+    "$offline_countries" publish --batch 2 --only US,SI,AT --margin-km 4 \
+    --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles" \
+    --trails "$publish_build/trails.pmtiles" --trails-margin-km 41.5 \
+    --elevation "$publish_build/elevation.pmtiles" \
+    --routing "$publish_build/routing.pmtiles" --routing-margin-km 7 \
+    --places "$publish_build/places.pmtiles" --places-margin-km 16
+if expect_status 0 \
+    && expect_contains "$output" "3 areas to publish, 0 already up" "the output" \
+    && expect_contains "$output" "3 of 3 published" "the output"; then
+    cut_calls="$(grep '^tool build ' <<< "$calls")"
+    cut_missing=""
+    for expected in "--planet $publish_build/planet.pmtiles" "--extras $publish_build/extras.pmtiles" "--margin-km 4" \
+        "--trails $publish_build/trails.pmtiles" "--trails-margin-km 41.5" \
+        "--trails-name $(plutil -extract trails.0.name raw -o - "$bundled_manifest")" \
+        "--elevation $publish_build/elevation.pmtiles" "--elevation-margin-km 5" \
+        "--elevation-name $(plutil -extract elevation.0.name raw -o - "$bundled_manifest")" \
+        "--routing $publish_build/routing.pmtiles" "--routing-margin-km 7" \
+        "--routing-name $(plutil -extract routing.0.name raw -o - "$bundled_manifest")" \
+        "--places $publish_build/places.pmtiles" "--places-margin-km 16" \
+        "--places-name $(plutil -extract places.0.name raw -o - "$bundled_manifest")"; do
+        [[ "$(grep -cF -- " $expected " <<< "$cut_calls")" == 2 ]] || cut_missing+="$expected"$'\n'
+    done
+    if [[ -n "$cut_missing" ]]; then
+        fail "the two batches were not both cut with these" "$cut_missing$cut_calls"
+    elif expect_contains "$cut_calls" " --only AT,SI " "the first batch" \
+        && expect_contains "$cut_calls" " --only US-CA " "the second batch"; then
+        pass
+    fi
+fi
+
+for role_margin in trails:50 elevation:5 routing:5 places:15; do
+    role="${role_margin%%:*}"
+    run_cut "offline-countries $role cuts the listed areas at its own margin unless told another" \
+        "$offline_countries" "$role" "--$role" "$publish_build/$role.pmtiles" --only AT --out "$cut_work/$role"
+    if expect_status 0 \
+        && expect_contains "$calls" "tool $role " "the calls" \
+        && expect_contains "$calls" " --$role $publish_build/$role.pmtiles " "the cut" \
+        && expect_contains "$calls" " --$role-margin-km ${role_margin#*:} " "the cut" \
+        && expect_contains "$calls" " --$role-name $(plutil -extract "$role.0.name" raw -o - "$bundled_manifest") " "the cut" \
+        && expect_contains "$calls" " --only AT " "the cut" \
+        && expect_contains "$calls" " --out $cut_work/$role " "the cut"; then
+        run_cut "offline-countries $role takes a margin of its own" \
+            "$offline_countries" "$role" "--$role" "$publish_build/$role.pmtiles" "--$role-margin-km" 8.5
+        if expect_status 0 && expect_contains "$calls" " --$role-margin-km 8.5 " "the cut"; then
+            pass
+        fi
+    fi
+    run_cut "offline-countries $role refuses the map's options" \
+        "$offline_countries" "$role" --planet "$publish_build/planet.pmtiles"
+    if expect_status 2 && expect_absent "$calls" "tool" "the calls"; then
+        pass
+    fi
+done
+rm "$stub_bin/swiftc" "$stub_bin/shasum"
 
 # Scripts/vector-archives.sh puts the manifest the app reads on the tile
 # server, once every archive it names answers, and never one older than the

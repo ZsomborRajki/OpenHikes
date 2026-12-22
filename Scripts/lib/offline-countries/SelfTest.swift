@@ -87,11 +87,81 @@ extension Tool {
         checkRoutingCover()
         let places = try await checkPlacesCut(in: directory)
         checkPlacesCover()
+        try await checkNoSquares(in: directory)
+        checkMargins()
         print("""
         offline-countries: selftest passed (\(wanted.count) tiles cut, \(tiles.count) in the world, \
         \(squares) squares, \(heights) squares of heights, \(regions) regions of the trail graph, \
         \(places) squares of places)
         """)
+    }
+
+    /// A made-up world archive of `set` that holds `files`, squares by name,
+    /// and nothing else, written into `directory`.
+    static func madeUpSource(
+        of set: SquareSet,
+        named name: String,
+        holding files: [String: [UInt8]],
+        marginKilometers: Double,
+        in directory: URL
+    ) async throws -> SquareSource {
+        var tiles: [(id: UInt64, bytes: [UInt8])] = []
+        for (square, bytes) in files {
+            guard let tile = set.archive.tile(named: square) else { fail("square \(square) is no tile") }
+            tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), bytes))
+        }
+        tiles.sort { $0.id < $1.id }
+        var data: [UInt8] = []
+        var entries: [PMTilesEntry] = []
+        for tile in tiles {
+            entries.append(PMTilesEntry(tileID: tile.id, offset: UInt64(data.count), length: UInt64(tile.bytes.count), runLength: 1))
+            data += tile.bytes
+        }
+        var header = PMTilesHeader()
+        header.minimumZoom = UInt8(set.archive.zoom)
+        header.maximumZoom = UInt8(set.archive.zoom)
+        let world = directory.appending(path: "\(name).pmtiles")
+        let prefix = PMTilesLayout.prefix(header: header, entries: entries, metadata: Array("{}".utf8),
+                                          tileDataLength: UInt64(data.count))
+        try Data(prefix + data).write(to: world)
+        return SquareSource(
+            set: set,
+            extractor: try await Extractor(source: FileSource(url: world)),
+            name: name,
+            marginKilometers: marginKilometers,
+            metadata: Array("{}".utf8)
+        )
+    }
+
+    /// An area whose outline covers no square is refused, whichever set it is
+    /// cut from: its file would be listed, and say nothing about any ground.
+    static func checkNoSquares(in directory: URL) async throws {
+        for set in SquareSet.all {
+            let source = try await madeUpSource(
+                of: set,
+                named: "\(set.name)-20261201-12",
+                holding: [:],
+                marginKilometers: set.defaultMarginKilometers,
+                in: directory
+            )
+            do {
+                _ = try await cut(id: "XX", rings: [], build: "20261201", from: source, into: directory, server: nil)
+            } catch is CoversNoSquare {
+                continue
+            }
+            fail("the \(set.name) of an area that covers no square were cut")
+        }
+    }
+
+    /// A margin is a number of kilometres, whole or with a decimal point.
+    static func checkMargins() {
+        let margins: [String: Double] = ["3": 3, "50": 50, "5.5": 5.5, "0.25": 0.25, "0": 0]
+        for (text, kilometers) in margins where Options.kilometers(text) != kilometers {
+            fail("a margin of \(text) km is not read as \(kilometers)")
+        }
+        for text in ["5,5", "5 km", "", "five", "nan", "inf", "-1"] where Options.kilometers(text) != nil {
+            fail("'\(text)' is read as a margin")
+        }
     }
 
     /// The day hikes: a made-up trails archive with routes in three squares
@@ -113,37 +183,17 @@ extension Tool {
             TrailCellGrid.cell(containingLatitude: 45.6, longitude: 13.6): route(3),
             TrailCellGrid.cell(containingLatitude: -22.9, longitude: -43.2): route(4),
         ]
-        var tiles: [(id: UInt64, bytes: [UInt8])] = []
-        for (square, file) in routed {
-            guard let tile = SquareArchive.trails.tile(named: TrailCellGrid.recordName(for: square)) else {
-                fail("square \(square) is no tile")
-            }
-            tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), Array(file.encoded())))
-        }
-        tiles.sort { $0.id < $1.id }
-        var data: [UInt8] = []
-        var entries: [PMTilesEntry] = []
-        for tile in tiles {
-            entries.append(PMTilesEntry(tileID: tile.id, offset: UInt64(data.count), length: UInt64(tile.bytes.count), runLength: 1))
-            data += tile.bytes
-        }
-        var header = PMTilesHeader()
-        header.minimumZoom = UInt8(SquareArchive.trails.zoom)
-        header.maximumZoom = UInt8(SquareArchive.trails.zoom)
-        let world = directory.appending(path: "trails-20261122-00.pmtiles")
-        let prefix = PMTilesLayout.prefix(header: header, entries: entries, metadata: Array("{}".utf8),
-                                          tileDataLength: UInt64(data.count))
-        try Data(prefix + data).write(to: world)
 
         let slovenia: Ring = [(13.4, 45.5), (16.5, 45.5), (16.5, 46.8), (13.4, 46.8), (13.4, 45.5)]
         let margin = 30.0
-        let source = TrailsSource(
-            extractor: try await Extractor(source: FileSource(url: world)),
-            name: "trails-20261122-00",
+        let source = try await madeUpSource(
+            of: .trails,
+            named: "trails-20261122-00",
+            holding: Dictionary(uniqueKeysWithValues: routed.map { (TrailCellGrid.recordName(for: $0.key), Array($0.value.encoded())) }),
             marginKilometers: margin,
-            metadata: Array("{}".utf8)
+            in: directory
         )
-        let file = try await cutTrails(id: "SI", rings: [slovenia], build: "20261117", from: source, into: directory, server: nil)
+        let file = try await cut(id: "SI", rings: [slovenia], build: "20261117", from: source, into: directory, server: nil)
         guard file.role == .trails, file.path == "countries/SI-trails-20261117.pmtiles", file.hasSafeName(area: "SI", build: "20261117") else {
             fail("the day hikes are listed as \(file)")
         }
@@ -213,40 +263,20 @@ extension Tool {
         let ljubljana = square(46.05, 14.5)
         let kamnik = square(46.22, 14.6)
         let landed = [ljubljana: land(ljubljana, base: 300), kamnik: land(kamnik, base: 900)]
-        var tiles: [(id: UInt64, bytes: [UInt8])] = []
-        for (square, file) in landed {
-            guard let tile = SquareArchive.elevation.tile(named: ElevationSquareGrid.recordName(for: square)) else {
-                fail("square \(square) is no tile")
-            }
-            tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), Array(file.encoded())))
-        }
-        tiles.sort { $0.id < $1.id }
-        var data: [UInt8] = []
-        var entries: [PMTilesEntry] = []
-        for tile in tiles {
-            entries.append(PMTilesEntry(tileID: tile.id, offset: UInt64(data.count), length: UInt64(tile.bytes.count), runLength: 1))
-            data += tile.bytes
-        }
-        var header = PMTilesHeader()
-        header.minimumZoom = UInt8(SquareArchive.elevation.zoom)
-        header.maximumZoom = UInt8(SquareArchive.elevation.zoom)
-        let world = directory.appending(path: "elevation-20261126-20.pmtiles")
-        let prefix = PMTilesLayout.prefix(header: header, entries: entries, metadata: Array("{}".utf8),
-                                          tileDataLength: UInt64(data.count))
-        try Data(prefix + data).write(to: world)
 
         let margin = 5.0
-        let source = ElevationSource(
-            extractor: try await Extractor(source: FileSource(url: world)),
-            name: "elevation-20261126-20",
+        let source = try await madeUpSource(
+            of: .elevation,
+            named: "elevation-20261126-20",
+            holding: Dictionary(uniqueKeysWithValues: landed.map { (ElevationSquareGrid.recordName(for: $0.key), Array($0.value.encoded())) }),
             marginKilometers: margin,
-            metadata: Array("{}".utf8)
+            in: directory
         )
         let slovenia: Ring = [(14.3, 45.9), (14.8, 45.9), (14.8, 46.3), (14.3, 46.3), (14.3, 45.9)]
         let sixty: Ring = [(5.0, 59.9), (5.2, 59.9), (5.2, 60.1), (5.0, 60.1), (5.0, 59.9)]
         var count = 0
         for (id, ring) in [("SI", slovenia), ("NO", sixty)] {
-            let file = try await cutElevation(id: id, rings: [ring], build: "20261124", from: source, into: directory, server: nil)
+            let file = try await cut(id: id, rings: [ring], build: "20261124", from: source, into: directory, server: nil)
             guard file.role == .elevation, file.path == "countries/\(id)-elevation-20261124.pmtiles", file.hasSafeName(area: id, build: "20261124"),
                   file.minimumZoom == SquareArchive.elevation.zoom
             else { fail("the heights are listed as \(file)") }
@@ -307,37 +337,17 @@ extension Tool {
         let kamnik = region(46.22, 14.6)
         let rio = region(-22.9, -43.2)
         let walked = [ljubljana: way(1), kamnik: way(2), rio: way(3)]
-        var tiles: [(id: UInt64, bytes: [UInt8])] = []
-        for (square, file) in walked {
-            guard let tile = SquareArchive.routing.tile(named: RoutingGraphArchive.squareName(for: square)) else {
-                fail("region \(square) is no tile")
-            }
-            tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), Array(file.encoded())))
-        }
-        tiles.sort { $0.id < $1.id }
-        var data: [UInt8] = []
-        var entries: [PMTilesEntry] = []
-        for tile in tiles {
-            entries.append(PMTilesEntry(tileID: tile.id, offset: UInt64(data.count), length: UInt64(tile.bytes.count), runLength: 1))
-            data += tile.bytes
-        }
-        var header = PMTilesHeader()
-        header.minimumZoom = UInt8(SquareArchive.routing.zoom)
-        header.maximumZoom = UInt8(SquareArchive.routing.zoom)
-        let world = directory.appending(path: "routing-20261201-11.pmtiles")
-        let prefix = PMTilesLayout.prefix(header: header, entries: entries, metadata: Array("{}".utf8),
-                                          tileDataLength: UInt64(data.count))
-        try Data(prefix + data).write(to: world)
 
         let margin = 5.0
-        let source = RoutingSource(
-            extractor: try await Extractor(source: FileSource(url: world)),
-            name: "routing-20261201-11",
+        let source = try await madeUpSource(
+            of: .routing,
+            named: "routing-20261201-11",
+            holding: Dictionary(uniqueKeysWithValues: walked.map { (RoutingGraphArchive.squareName(for: $0.key), Array($0.value.encoded())) }),
             marginKilometers: margin,
-            metadata: Array("{}".utf8)
+            in: directory
         )
         let slovenia: Ring = [(14.3, 45.9), (14.8, 45.9), (14.8, 46.3), (14.3, 46.3), (14.3, 45.9)]
-        let file = try await cutRouting(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
+        let file = try await cut(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
         guard file.role == .routing, file.path == "countries/SI-routing-20261201.pmtiles", file.hasSafeName(area: "SI", build: "20261201"),
               file.minimumZoom == SquareArchive.routing.zoom, file.maximumZoom == SquareArchive.routing.zoom
         else { fail("the trail graph is listed as \(file)") }
@@ -415,37 +425,17 @@ extension Tool {
         let karst = square(45.7, 13.8)
         let rio = square(-22.9, -43.2)
         let mapped = [ljubljana: summit(1, 46.05, 14.5), karst: summit(2, 45.7, 13.8), rio: summit(3, -22.9, -43.2)]
-        var tiles: [(id: UInt64, bytes: [UInt8])] = []
-        for (square, file) in mapped {
-            guard let tile = SquareArchive.places.tile(named: PlaceSquareGrid.recordName(for: square)) else {
-                fail("square \(square) is no tile")
-            }
-            tiles.append((PMTilesTileID.id(z: tile.zoom, x: tile.x, y: tile.y), Array(file.encoded())))
-        }
-        tiles.sort { $0.id < $1.id }
-        var data: [UInt8] = []
-        var entries: [PMTilesEntry] = []
-        for tile in tiles {
-            entries.append(PMTilesEntry(tileID: tile.id, offset: UInt64(data.count), length: UInt64(tile.bytes.count), runLength: 1))
-            data += tile.bytes
-        }
-        var header = PMTilesHeader()
-        header.minimumZoom = UInt8(SquareArchive.places.zoom)
-        header.maximumZoom = UInt8(SquareArchive.places.zoom)
-        let world = directory.appending(path: "places-20261201-11.pmtiles")
-        let prefix = PMTilesLayout.prefix(header: header, entries: entries, metadata: Array("{}".utf8),
-                                          tileDataLength: UInt64(data.count))
-        try Data(prefix + data).write(to: world)
 
         let margin = 15.0
-        let source = PlacesSource(
-            extractor: try await Extractor(source: FileSource(url: world)),
-            name: "places-20261201-11",
+        let source = try await madeUpSource(
+            of: .places,
+            named: "places-20261201-11",
+            holding: Dictionary(uniqueKeysWithValues: mapped.map { (PlaceSquareGrid.recordName(for: $0.key), Array($0.value.encoded())) }),
             marginKilometers: margin,
-            metadata: Array("{}".utf8)
+            in: directory
         )
         let slovenia: Ring = [(13.4, 45.5), (16.5, 45.5), (16.5, 46.8), (13.4, 46.8), (13.4, 45.5)]
-        let file = try await cutPlaces(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
+        let file = try await cut(id: "SI", rings: [slovenia], build: "20261201", from: source, into: directory, server: nil)
         guard file.role == .places, file.path == "countries/SI-places-20261201.pmtiles", file.hasSafeName(area: "SI", build: "20261201"),
               file.minimumZoom == SquareArchive.places.zoom, file.maximumZoom == SquareArchive.places.zoom
         else { fail("the places are listed as \(file)") }
