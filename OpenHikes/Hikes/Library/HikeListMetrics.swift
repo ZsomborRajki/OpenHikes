@@ -4,10 +4,10 @@
 //
 //  Working out the figures a library can be sorted by, once, off the screen.
 //
-//  Climb and descent are not stored on a hike. ``Hike/routeStatistics`` derives
-//  them by walking every point of a route, and its own documentation says not
-//  to read it from a SwiftUI body — which is exactly what sorting a library by
-//  climb would do, for every hike, on every redraw.
+//  Climb and descent are not stored on a hike. ``HikeRouteStatistics`` derives
+//  them by walking every point of a route, which is work for no SwiftUI body —
+//  and sorting a library by climb would do it there, for every hike, on every
+//  redraw.
 //
 //  So the first time a hiker asks for an elevation order, this reads and
 //  measures routes in its own context, off the main actor. It publishes the

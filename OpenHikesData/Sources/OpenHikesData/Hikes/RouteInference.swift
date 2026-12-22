@@ -11,9 +11,9 @@
 //  A recording that loses its fixes still has to produce a continuous line, so
 //  something gets drawn across the stretch nobody observed — a mapped trail
 //  ``TrailMatcher`` bridged the gap with, or a straight line where it found
-//  none. Both are inferences. These are what let the map draw them as such and
-//  the stats say how much of the walk they account for, rather than presenting
-//  a guess with the same authority as a measurement.
+//  none. Both are inferences. These are what let the map draw them as such,
+//  rather than presenting a guess with the same authority as a measurement;
+//  how much of the walk they account for is ``HikeRouteStatistics``'.
 //
 
 import Algorithms
@@ -46,25 +46,6 @@ nonisolated public extension [RouteCoordinate] {
         }
         if current.count > 1 { segments.append(current) }
         return segments
-    }
-
-    /// How much of the route's length crosses ground it never observed.
-    ///
-    /// Measured over the drawn geometry, so it is directly comparable with the
-    /// hike's own distance: "3.2 km of these 14.6 km is inferred" is the
-    /// sentence it exists to support.
-    var inferredDistanceMeters: Double {
-        var total = 0.0
-        for (previous, point) in adjacentPairs() where point.isInferred {
-            total += RouteGeometry.distanceMeters(from: previous.clCoordinate, to: point.clCoordinate)
-        }
-        return total
-    }
-
-    /// Whether any part of this route was inferred. Cheaper than measuring it,
-    /// for the callers that only need to decide whether to say anything.
-    var containsInferredGeometry: Bool {
-        dropFirst().contains(where: \.isInferred)
     }
 
     /// The stretches the recording was paused across, as runs of coordinates

@@ -128,6 +128,31 @@ struct StretchClimbResolutionTests {
         #expect(climb.lossMeters.isApproximatelyEqual(to: 4, absoluteTolerance: 0.001))
     }
 
+    /// `climb(from:to:)` subtracts one reading of the route's count from a
+    /// later one and floors nothing, so the count may never go down: not on
+    /// noise, not where a run is committed, and not across a pause. Uneven
+    /// heights, so that a sum taken in another order would round differently.
+    @Test("no stretch climbs or drops less than nothing")
+    func stretchesAreNeverNegative() throws {
+        let route = (0..<4000).map { index in
+            let step = Double(index)
+            return RouteCoordinate(
+                latitude: 47,
+                longitude: 11 + step * 0.00001,
+                elevation: 1200 + 300 * sin(step / 170) + 7.3 * sin(step / 3.1) + 1.9 * sin(step * 2.7),
+                boundary: index % 700 == 350 ? .paused : nil
+            )
+        }
+        let profile = RouteProfile(route: route)
+        try #require(profile.pauseDistances.count == 6)
+
+        for (start, end) in zip(profile.distances, profile.distances.dropFirst()) {
+            let climb = try #require(profile.climb(from: start, to: end))
+            try #require(climb.gainMeters >= 0, "\(start) to \(end)")
+            try #require(climb.lossMeters >= 0, "\(start) to \(end)")
+        }
+    }
+
     /// Every cut lands on a height, which is what the file header promises
     /// adds up. The one at 2,000 is a join: the paused leg has no length, so
     /// the fix before the pause stands at the same distance.

@@ -89,7 +89,7 @@ struct GPXImportContainerTests {
         #expect(track.route.map(\.isPauseBoundary) == [false, false, true])
         // Nothing was reasoned about here — the file said the recording
         // stopped — so the route claims no inference either.
-        #expect(!track.route.containsInferredGeometry)
+        #expect(track.route.inferredSegments.isEmpty)
         let segments = track.route.pausedSegments
         #expect(segments.count == 1)
         let segment = try #require(segments.first)
@@ -126,7 +126,7 @@ struct GPXImportContainerTests {
     func singleSegmentHasNoBoundaries() throws {
         let track = try GPXImport.load(from: try gpxFile(Self.unbrokenTrack))
         #expect(!track.route.trailRuns.isPaused)
-        #expect(!track.route.containsInferredGeometry)
+        #expect(track.route.inferredSegments.isEmpty)
     }
 
     /// An empty `<trkseg>` — plenty of exporters leave one behind — is not a
@@ -228,7 +228,7 @@ struct GPXImportContainerTests {
         """
         let track = try GPXImport.load(from: try gpxFile(single))
         #expect(track.points.count == 2)
-        #expect(!track.route.containsInferredGeometry)
+        #expect(track.route.inferredSegments.isEmpty)
 
         let pair = """
         <?xml version="1.0" encoding="UTF-8"?>

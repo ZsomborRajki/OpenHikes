@@ -9,59 +9,29 @@ import Foundation
 import OpenHikesShared
 
 nonisolated public enum HikeFormat {
-    /// Under an hour the interesting unit is seconds; over it, minutes.
+    /// "1h 25m", or "25m 10s" under an hour, where the seconds are what is of
+    /// interest.
     ///
-    /// `Duration.UnitsFormatStyle` rather than `DateComponentsFormatter`: the
-    /// old formatter is a mutable `NSObject` that has to be configured per
-    /// call (`allowedUnits` depends on the interval), so every stat tile on
-    /// the detail screen allocated and threw away one. A format style is a
-    /// `Sendable` value, so the two shapes are `static let` and the call site
-    /// only picks between them.
-    ///
-    /// `.narrow`, not `.abbreviated`, despite the old formatter's style being
-    /// spelled `.abbreviated`: the two frameworks disagree about what the word
-    /// means. `Duration`'s `.abbreviated` is "1 hr, 25 min"; its `.narrow` is
-    /// "1h 25m", which is what `DateComponentsFormatter.abbreviated` produced
-    /// and what a stat tile has room for.
-    private static let longStyle = Duration.UnitsFormatStyle(
-        allowedUnits: [.hours, .minutes],
-        width: .narrow
-    )
-    private static let shortStyle = Duration.UnitsFormatStyle(
-        allowedUnits: [.minutes, .seconds],
-        width: .narrow
-    )
-
+    /// `.narrow`, because `Duration`'s `.abbreviated` is "1 hr, 25 min", more
+    /// than a stat tile has room for.
     public static func duration(_ interval: TimeInterval) -> String {
-        guard interval.isFinite else { return "—" }
-        let duration = Duration.seconds(interval)
-        return interval.rounded() >= 3600
-            ? duration.formatted(longStyle)
-            : duration.formatted(shortStyle)
+        units(interval, width: .narrow)
     }
 
-    /// The same two shapes, in words, for a sentence that is read aloud.
-    ///
-    /// ``duration(_:)`` is `.narrow` because that is what a stat tile has room
-    /// for, and a voice answer has no tile: a speech synthesiser handed "1h
-    /// 25m" is being asked to guess, exactly as one handed "2.4 km" is. The
-    /// allowed units are the same, so the same hike is described in the same
-    /// terms on the screen and out loud — only the spelling differs.
-    private static let spokenLongStyle = Duration.UnitsFormatStyle(
-        allowedUnits: [.hours, .minutes],
-        width: .wide
-    )
-    private static let spokenShortStyle = Duration.UnitsFormatStyle(
-        allowedUnits: [.minutes, .seconds],
-        width: .wide
-    )
-
+    /// ``duration(_:)`` in words, for VoiceOver and Siri: a speech synthesizer
+    /// handed "1h 25m" has to guess.
     public static func spokenDuration(_ interval: TimeInterval) -> String {
+        units(interval, width: .wide)
+    }
+
+    /// The units are picked on the interval as it will be rounded, so the last
+    /// half second of an hour reads as the hour and never as "60m".
+    private static func units(_ interval: TimeInterval, width: Duration.UnitsFormatStyle.UnitWidth) -> String {
         guard interval.isFinite else { return "—" }
-        let duration = Duration.seconds(interval)
-        return interval.rounded() >= 3600
-            ? duration.formatted(spokenLongStyle)
-            : duration.formatted(spokenShortStyle)
+        let units: Set<Duration.UnitsFormatStyle.Unit> = interval.rounded() >= 3600
+            ? [.hours, .minutes]
+            : [.minutes, .seconds]
+        return Duration.seconds(interval).formatted(.units(allowed: units, width: width))
     }
 
     /// How long a planned route takes, as Apple Maps writes it on a route —
@@ -83,11 +53,10 @@ nonisolated public enum HikeFormat {
     /// The date and the time to the minute — what a photograph, a map pin and
     /// the sync status all put beside themselves.
     ///
-    /// `static let` for the same reason the two above are, and it matters more
-    /// here: these are attached per cell. A `Date.FormatStyle` written at the
-    /// call site is a fresh value each time, so a grid of a dozen photographs
-    /// built a dozen of them on every pass, and the pass ran on every tick of
-    /// a checkbox.
+    /// `static let` because these are attached per cell. A `Date.FormatStyle`
+    /// written at the call site is a fresh value each time, so a grid of a
+    /// dozen photographs built a dozen of them on every pass, and the pass ran
+    /// on every tick of a checkbox.
     ///
     /// Safe to hold: `Date.FormatStyle` defaults to `Locale.autoupdatingCurrent`,
     /// so a static one still follows a change of language or region.

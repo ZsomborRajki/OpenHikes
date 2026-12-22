@@ -91,7 +91,7 @@ enum HikeListOrder {
             // Measured once each and then sorted on the measurements — see
             // ``HikeListSort``'s header for what this costs when it is done
             // the other way round.
-            let relief = sort.needsElevation ? relief(of: unpinned) : [:]
+            let relief = sort == .hilliest ? relief(of: unpinned) : [:]
             let keyed = unpinned.map { (key: sort.key(for: $0, verticalMeters: relief[$0.id]), hike: $0) }
             rest = keyed.sorted { sort.precedes($0.key, $1.key) }.map(\.hike)
         }
@@ -150,7 +150,7 @@ enum HikeListOrder {
     /// device, so every candidate is checked outside the body. The worker
     /// reuses matching figures. Other orders need no route validation.
     static func hikesForElevationValidation(in hikes: [Hike], for sort: HikeListSort) -> [UUID] {
-        guard sort.needsElevation else { return [] }
+        guard sort == .hilliest else { return [] }
         return hikes.map(\.id)
     }
 

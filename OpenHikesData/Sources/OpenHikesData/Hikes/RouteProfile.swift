@@ -373,20 +373,11 @@ nonisolated public struct RouteProfile: Sendable {
 
     /// Elevation min…max across the plotted samples, if any.
     ///
-    /// The filter is a backstop now rather than the guard it used to be:
-    /// ``build(route:onPoint:shouldContinue:)`` no longer admits a non-finite
-    /// height into ``samples`` at all. It stays because of what its absence
-    /// would cost if some future path did. Every comparison against a NaN is
-    /// false, so `minAndMax()` never displaces a bound it has already seeded
-    /// with one: a NaN *first* comes back as the min, a NaN *last* as the max.
-    /// Either way the range is built from a bound that isn't ordered, and
-    /// `ClosedRange` traps on that the moment the chart asks for its y-domain
-    /// — a crash, rather than an axis that merely looks wrong.
+    /// ``build(route:onPoint:shouldContinue:)`` admits no height that is not
+    /// finite, and this relies on it: a NaN can come back from `minAndMax()`
+    /// as a bound, and `ClosedRange` traps on one.
     public var elevationRange: ClosedRange<Double>? {
-        guard let bounds = samples.lazy.map(\.elevation).filter(\.isFinite).minAndMax() else {
-            return nil
-        }
-        return bounds.min...bounds.max
+        samples.lazy.map(\.elevation).minAndMax().map { $0.min...$0.max }
     }
 
     /// The route's full length in metres — the denominator behind every

@@ -39,7 +39,7 @@ struct AutoSaveControllerTests {
 
     /// Saves one tile against the active hike through the tile-thread path.
     private func persist(key: String, near hike: Hike, z: Int = 17) async throws {
-        let anchor = hike.coordinates[2]
+        let anchor = hike.route[2].clCoordinate
         let x = SlippyTileMath.tileX(anchor.longitude, z: z)
         let y = SlippyTileMath.tileY(anchor.latitude, z: z)
         try sandbox.browse(key: key)
@@ -237,7 +237,7 @@ struct AutoSaveControllerTests {
         controller.hikeSelectionChanged(to: hike)
         await controller.waitForActivation()
 
-        let anchor = hike.coordinates[2]
+        let anchor = hike.route[2].clCoordinate
         let z = 17
         let x = SlippyTileMath.tileX(anchor.longitude, z: z)
         let keys = ["autosave-test/\(z)/\(x)/a@2.0", "autosave-test/\(z)/\(x)/b@2.0"]
