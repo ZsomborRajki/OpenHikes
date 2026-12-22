@@ -480,37 +480,8 @@ nonisolated extension PhoneLink: WCSessionDelegate {
             return
         }
         do {
-            switch kind {
-            case .libraryRequest:
-                // Watch → phone, and this is the watch. Its own request
-                // coming back would mean the phone had echoed it.
-                Self.logger.debug("A library request arrived at the watch, which is where they are sent from")
-            case .libraryDigest:
-                let digest = try WatchLink.libraryDigest(from: message)
-                onMainActor { [weak self] in self?.onDelivery?(.library(digest)) }
-            case .trailPackage:
-                let package = try WatchLink.trailPackage(from: message)
-                onMainActor { [weak self] in self?.onDelivery?(.trail(package)) }
-            case .sentTrail:
-                let package = try WatchLink.sentTrail(from: message)
-                onMainActor { [weak self] in self?.onDelivery?(.sentTrail(package)) }
-            case .walkReceipt:
-                let receipt = try WatchLink.walkReceipt(from: message)
-                onMainActor { [weak self] in self?.onDelivery?(.walkKept(receipt.sessionID)) }
-            case .phoneRecording:
-                let recording = try WatchLink.phoneRecording(from: message)
-                onMainActor { [weak self] in self?.onDelivery?(.phoneRecording(recording)) }
-            case .commandOutcome:
-                let outcome = try WatchLink.commandOutcome(from: message)
-                onMainActor { [weak self] in self?.onDelivery?(.commandAnswer(.answered(outcome))) }
-            case .recordingCommand, .recordedWalk, .sentTrailRequest, .trailRequest:
-                // The watch's own outgoing kinds. Arriving here means the
-                // phone echoed one back, which nothing does; ignoring it is
-                // the whole of the correct response.
-                Self.logger.debug(
-                    "Ignoring \(kind.rawValue, privacy: .public), which the watch sends rather than receives"
-                )
-            }
+            guard let delivery = try Self.delivery(of: kind, in: message) else { return }
+            onMainActor { [weak self] in self?.onDelivery?(delivery) }
         } catch {
             Self.logger.error(
                 """
@@ -518,6 +489,34 @@ nonisolated extension PhoneLink: WCSessionDelegate {
                 \(error.localizedDescription, privacy: .public)
                 """
             )
+        }
+    }
+
+    /// What `message` says to the model, or `nil` for a kind only the watch
+    /// sends. Arriving here means the phone echoed one back, which nothing
+    /// does; ignoring it is the whole of the correct response.
+    private static func delivery(of kind: WatchMessageKind, in message: [String: Any]) throws -> PhoneDelivery? {
+        switch kind {
+        case .libraryDigest:
+            return .library(try WatchLink.libraryDigest(from: message))
+        case .trailPackage:
+            return .trail(try WatchLink.trailPackage(from: message))
+        case .sentTrail:
+            return .sentTrail(try WatchLink.sentTrail(from: message))
+        case .walkReceipt:
+            return .walkKept(try WatchLink.walkReceipt(from: message).sessionID)
+        case .phoneRecording:
+            return .phoneRecording(try WatchLink.phoneRecording(from: message))
+        case .commandOutcome:
+            return .commandAnswer(.answered(try WatchLink.commandOutcome(from: message)))
+        case .libraryRequest:
+            // Watch → phone, and this is the watch. Its own request
+            // coming back would mean the phone had echoed it.
+            logger.debug("A library request arrived at the watch, which is where they are sent from")
+            return nil
+        case .recordingCommand, .recordedWalk, .sentTrailRequest, .trailRequest:
+            logger.debug("Ignoring \(kind.rawValue, privacy: .public), which the watch sends rather than receives")
+            return nil
         }
     }
 }

@@ -155,7 +155,7 @@ struct WatchRecordingView: View {
                 .handGestureShortcut(.primaryAction)
             } else {
                 Button {
-                    model.pauseRecording()
+                    model.recorder.pause()
                 } label: {
                     Label("Pause", systemImage: "pause.fill")
                         .labelStyle(.iconOnly)
@@ -165,7 +165,7 @@ struct WatchRecordingView: View {
                 .handGestureShortcut(.primaryAction)
             }
             Button {
-                Task { await model.stopRecording() }
+                Task { await model.recorder.stop() }
             } label: {
                 Label("Stop", systemImage: "stop.fill")
                     .labelStyle(.iconOnly)
@@ -242,8 +242,8 @@ private struct UnsavedWalkPanel: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Try Again") { Task { await model.retrySavingWalk() } }
-            DiscardHikeButton { model.discardUnsavedWalk() }
+            Button("Try Again") { Task { await model.recorder.retrySave() } }
+            DiscardHikeButton { model.recorder.discardUnsaved() }
         }
     }
 }
@@ -257,13 +257,14 @@ private struct RecordingFigures: View {
 
     var body: some View {
         let stats = model.recorder.stats
+        let walk = stats.walk
         let figures = WatchRecordingFigures(
-            distanceMeters: stats.distanceMeters,
-            elevationGainMeters: stats.elevationGainMeters,
-            averageSpeedMetersPerSecond: stats.averageSpeedMetersPerSecond
+            distanceMeters: walk.distanceMeters,
+            elevationGainMeters: walk.elevationGainMeters,
+            averageSpeedMetersPerSecond: walk.averageSpeedMetersPerSecond
         )
         return VStack(spacing: 4) {
-            Text(WidgetFormat.duration(seconds: stats.activeSeconds))
+            Text(WidgetFormat.duration(seconds: walk.activeSeconds))
                 .font(.title2.monospacedDigit())
                 .accessibilityLabel("Time hiking")
             // Top-aligned, so that a caption wrapping at a large text size
@@ -279,7 +280,7 @@ private struct RecordingFigures: View {
                     HeartRateFigure(stats: stats)
                 }
             }
-            if stats.fixCount == 0 {
+            if walk.fixCount == 0 {
                 Text("Finding your position…")
                     .font(.caption2)
                     .foregroundStyle(.secondary)

@@ -56,9 +56,8 @@ struct InterruptedWalkPanel: View {
                     .frame(maxWidth: .infinity)
             }
             .tint(.green)
-            .disabled(model.isPhoneRecording)
-            Button("Save Hike") { Task { await model.saveInterruptedRecording() } }
-            DiscardHikeButton(hidesRefusal: continueRefusal != nil) { model.discardInterruptedRecording() }
+            Button("Save Hike") { Task { await model.recorder.saveInterrupted() } }
+            DiscardHikeButton(hidesRefusal: continueRefusal != nil) { model.recorder.discardInterrupted() }
         }
     }
 
@@ -87,8 +86,8 @@ struct UnreadableJournalPanel: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Try Again") { model.checkInterruptedRecordingAgain() }
-            DiscardHikeButton { model.discardInterruptedRecording() }
+            Button("Try Again") { model.recorder.checkJournalAgain() }
+            DiscardHikeButton { model.recorder.discardInterrupted() }
         }
     }
 }
