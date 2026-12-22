@@ -90,15 +90,16 @@ private let shownLibrarySandbox: URL = {
 
 nonisolated private struct ReadFailure: Error {}
 
-/// A read that fails the first `count` times it is asked, and then reads the
-/// library as `reading` does.
+/// A read that fails every time it is asked until the test lets it recover,
+/// and then reads the library as `reading` does. Never a number of failures:
+/// a follow can be woken by another store's save before it has named its own,
+/// and a read that landed then would take the failure down before a test saw it.
 nonisolated final class FailingLibraryReads<Value: Equatable & Sendable>: Sendable {
     private let reading: ShownLibrary<Value>.Reading
-    private let remaining: Mutex<Int>
+    private let fails = Mutex(true)
 
-    init(_ reading: @escaping ShownLibrary<Value>.Reading, count: Int) {
+    init(_ reading: @escaping ShownLibrary<Value>.Reading) {
         self.reading = reading
-        remaining = Mutex(count)
     }
 
     @concurrent
@@ -107,12 +108,13 @@ nonisolated final class FailingLibraryReads<Value: Equatable & Sendable>: Sendab
         asOf date: Date,
         calendar: Calendar
     ) async throws -> ShownLibrary<Value>.Read {
-        let fails = remaining.withLock { remaining in
-            defer { remaining = max(0, remaining - 1) }
-            return remaining > 0
-        }
-        if fails { throw ReadFailure() }
+        if fails.withLock({ $0 }) { throw ReadFailure() }
         return try await reading(container, date, calendar)
+    }
+
+    /// Lets every read begun from here on land.
+    func recover() {
+        fails.withLock { $0 = false }
     }
 }
 
