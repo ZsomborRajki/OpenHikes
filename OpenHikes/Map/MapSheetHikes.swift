@@ -160,7 +160,7 @@ struct MapSheetHikes: View, Equatable {
     /// Lets `.equatable()` skip this subtree when nothing it draws has changed.
     ///
     /// Without it, every re-evaluation of `MapSheet` rebuilds the whole list:
-    /// the six action closures are new values on each pass, so SwiftUI's own
+    /// the action closures are new values on each pass, so SwiftUI's own
     /// structural comparison can never conclude that two of these are the same
     /// view. That is a body pass, a `@Query` read and a `HikeRow` per hike for
     /// things the list has no part in — a photo opened three screens deep was

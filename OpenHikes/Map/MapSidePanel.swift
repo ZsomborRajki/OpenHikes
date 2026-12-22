@@ -68,9 +68,8 @@ enum MapSidePanelLayout {
     static let listClearance: CGFloat = margin
 
     /// How far the map's own controls have to be pushed off the leading edge
-    /// to clear the panel. Handed to ``MapView``, which spends it as
-    /// additional safe-area inset, so the credit line and the camera pill sit
-    /// beside the panel rather than behind it.
+    /// to clear the panel. Handed to ``MapView``, which spends it on the
+    /// layout guide those controls hang off — see ``MapView/sidePanelInset``.
     static var mapInset: CGFloat { width + margin * 2 }
 }
 

@@ -9,11 +9,10 @@
 //  has to answer the question itself — and the question is *which line is
 //  nearest, and is it near enough to have been meant*.
 //
-//  Asked about two kinds of line, which is why this knows about neither. The
-//  hiker's own selected route is one of them and the shared hikes around it
-//  are the rest; what they have in common is a list of points and a thumb, and
-//  that is the whole of what is here. Who wins when a thumb is near both is
-//  ``MapView/Coordinator/routeTapTarget(at:in:)``, not this.
+//  Asked about lines of different kinds, which is why this knows about none of
+//  them: a list of points and a thumb is the whole of what is here. Who wins
+//  when a thumb is near two kinds is the caller's to say, as
+//  ``MapView/Coordinator/routeTapTarget(at:in:)`` does.
 //
 //  ## Why screen space, and why that is not an approximation
 //

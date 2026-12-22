@@ -4,13 +4,8 @@
 //
 //  How a control floating over the map arrives and leaves.
 //
-//  Four of them do — the camera pill, the trail maker's pill, and the two
-//  *Search this area* pills — and each wrote the same fade out in full: hidden
-//  as well as transparent, interaction withdrawn at once, and a completion that
-//  re-reads the model before hiding. Each copy carried the same three comments
-//  saying why, and the same quarter-second. What differs between them is only
-//  what "visible" means and which opacity the control rests at, so that is all
-//  a caller says now.
+//  What differs from one to the next is only what "visible" means and which
+//  opacity the control rests at, so that is all a caller says.
 //
 
 #if os(iOS)
