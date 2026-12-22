@@ -177,9 +177,12 @@ enum MovementReminderHarness {
     /// coordinates at sea level off the coast of Africa.
     nonisolated private static let anchorElevation = 600.0
 
-    /// One degree of latitude, near enough for a fixture: the assertions are
-    /// about thresholds hundreds of metres apart, not about geodesy.
-    nonisolated private static let metersPerDegreeLatitude = 111_320.0
+    /// One degree of latitude on the sphere the app measures distances on, so
+    /// a banner about a fix gives the distance the fix was asked for. A
+    /// rounder figure puts it a metre or two short, which is another figure in
+    /// miles.
+    nonisolated private static let metersPerDegreeLatitude = earthRadiusMeters * .pi / 180
+    nonisolated private static let earthRadiusMeters = 6_371_008.8
 
     /// A fix `meters` north of ``anchor``, accurate enough to be measured.
     ///
