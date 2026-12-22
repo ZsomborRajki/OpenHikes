@@ -142,15 +142,13 @@ final class RecordingTrace {
         _ coordinate: CLLocationCoordinate2D,
         provisional: Bool = false
     ) {
-        var changed = false
         if provisional {
             Self.appendDistinct(coordinate, to: &provisionalTail)
         } else {
             appendStable([coordinate])
             provisionalTail = []
         }
-        changed = rebuildTail() || changed
-        if changed {
+        if rebuildTail() {
             revision &+= 1
         }
     }
@@ -186,17 +184,15 @@ final class RecordingTrace {
         expectedGeneration: Int
     ) -> Bool {
         guard generation == expectedGeneration else { return false }
-        var changed = false
         appendStable(stableCoordinates)
         provisionalTail = []
         for coordinate in provisionalCoordinates {
             Self.appendDistinct(coordinate, to: &provisionalTail)
         }
-        changed = rebuildTail() || changed
         // A match that lands on the geometry already drawn is not news. Saying
         // so anyway would cost an overlay rebuild to draw the same line, and a
         // stationary recorder produces exactly that match repeatedly.
-        if changed {
+        if rebuildTail() {
             revision &+= 1
         }
         return true
@@ -316,60 +312,21 @@ final class RecordingTrace {
     func widgetPolyline(
         maxPoints: Int = 180
     ) -> [SharedTrailSnapshot.CodableCoordinate] {
-        guard maxPoints > 0 else { return [] }
-        let committedCount = committedChunks.enumerated().reduce(0) { count, item in
-            count + max(0, item.element.count - (item.offset == 0 ? 0 : 1))
+        // Each chunk begins on the last point of the one before it, and the
+        // tail on the last chunk's.
+        let line = (committedChunks + [tail]).reduce(into: [CLLocationCoordinate2D]()) { line, run in
+            line += run.dropFirst(line.isEmpty ? 0 : 1)
         }
-        let tailCount = max(
-            0,
-            tail.count - (committedChunks.isEmpty ? 0 : 1)
-        )
-        let totalCount = committedCount + tailCount
-        guard totalCount > 0 else { return [] }
+        let outputCount = min(maxPoints, line.count)
+        guard outputCount > 0 else { return [] }
 
-        let outputCount = min(maxPoints, totalCount)
-        let targetIndices: [Int]
-        if outputCount == 1 {
-            targetIndices = [0]
-        } else {
-            let stride = Double(totalCount - 1) / Double(outputCount - 1)
-            targetIndices = (0..<outputCount).map { index in
-                min(Int((Double(index) * stride).rounded()), totalCount - 1)
-            }
+        let stride = outputCount > 1 ? Double(line.count - 1) / Double(outputCount - 1) : 0
+        return (0..<outputCount).map { index in
+            let coordinate = line[Int((Double(index) * stride).rounded())]
+            return SharedTrailSnapshot.CodableCoordinate(
+                latitude: coordinate.latitude,
+                longitude: coordinate.longitude
+            )
         }
-
-        var result: [SharedTrailSnapshot.CodableCoordinate] = []
-        result.reserveCapacity(outputCount)
-        var globalIndex = 0
-        var targetIndex = 0
-
-        func consume(_ coordinate: CLLocationCoordinate2D) {
-            guard targetIndex < targetIndices.count else {
-                globalIndex += 1
-                return
-            }
-            if globalIndex == targetIndices[targetIndex] {
-                result.append(
-                    SharedTrailSnapshot.CodableCoordinate(
-                        latitude: coordinate.latitude,
-                        longitude: coordinate.longitude
-                    )
-                )
-                targetIndex += 1
-            }
-            globalIndex += 1
-        }
-
-        for (chunkIndex, chunk) in committedChunks.enumerated() {
-            let start = chunkIndex == 0 ? 0 : 1
-            for coordinate in chunk.dropFirst(start) {
-                consume(coordinate)
-            }
-        }
-        let tailStart = committedChunks.isEmpty ? 0 : 1
-        for coordinate in tail.dropFirst(tailStart) {
-            consume(coordinate)
-        }
-        return result
     }
 }
