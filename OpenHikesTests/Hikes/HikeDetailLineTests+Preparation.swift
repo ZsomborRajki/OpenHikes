@@ -21,7 +21,6 @@ extension HikeDetailLineTests {
     nonisolated private final class HeldPreparation: Sendable {
         private struct State {
             var isArmed = false
-            var isOpen = false
             var waiting: CheckedContinuation<Void, Never>?
         }
 
@@ -44,11 +43,7 @@ extension HikeDetailLineTests {
             // Of its own task, so that a cancelled run has a result to be late with.
             let built = await Task { try? await HikeDetailPreparation.prepare(reading: read) }.value
             await withCheckedContinuation { continuation in
-                let isOpen = state.withLock { state in
-                    if !state.isOpen { state.waiting = continuation }
-                    return state.isOpen
-                }
-                if isOpen { continuation.resume() }
+                state.withLock { $0.waiting = continuation }
             }
             guard let built else { throw CancellationError() }
             return built
