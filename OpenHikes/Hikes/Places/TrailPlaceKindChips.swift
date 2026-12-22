@@ -114,3 +114,15 @@ struct TrailPlaceKindChips: View {
         }
     }
 }
+
+/// What *Places Around Trail* and *Places Nearby* say under the chips while
+/// every kind is switched off, in place of what their search has to say — see
+/// ``TrailPointFinder/needsKind``.
+struct TrailPlaceKindPrompt: View {
+    var body: some View {
+        Text("Choose a kind of place to look for.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("places-choose-kind")
+    }
+}

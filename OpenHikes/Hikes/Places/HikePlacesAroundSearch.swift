@@ -121,6 +121,9 @@ struct TrailPlaceAroundListing: Equatable {
 @Observable
 final class HikePlacesAroundSearch {
     enum Phase: Equatable {
+        /// Nothing asked, or the request cut off before it found anything.
+        case idle
+        /// A request is out.
         case searching
         case found
         /// Refused with nothing found, here or on this device.
@@ -129,7 +132,7 @@ final class HikePlacesAroundSearch {
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "Places")
 
-    private(set) var phase = Phase.searching
+    private(set) var phase = Phase.idle
     /// The last refusal, when something was found anyway.
     private(set) var outage: CuratedTrailOutage?
     /// Everything found, with where each sits against the line. Not filtered
@@ -168,6 +171,23 @@ final class HikePlacesAroundSearch {
         return reach.meters > searchedReach || !symbols.isSubset(of: searchedSymbols)
     }
 
+    /// Whether `route` is a line there is anything around to ask about.
+    static func isSearchable(_ route: [RouteCoordinate]) -> Bool { route.count > 1 }
+
+    /// ``search(along:from:showing:)``, if there is something to ask: a line
+    /// that has been read and is one, a source, and a kind switched on.
+    /// Answers `nil`, with nothing changed, when there is not. An empty line
+    /// must not be asked about: it answers at once with nothing, and the line
+    /// that lands after it would count as asked.
+    @discardableResult func ask(
+        along route: [RouteCoordinate],
+        from source: (any TrailPointSourcing)?,
+        showing symbols: Set<TrailPlaceSymbol>
+    ) -> Task<Void, Never>? {
+        guard Self.isSearchable(route), let source, !symbols.isEmpty else { return nil }
+        return search(along: route, from: source, showing: symbols)
+    }
+
     /// Asks about `route`, as far out as ``reach``. Answers the search, which
     /// a test awaits rather than yielding until the phase moves.
     ///
@@ -194,6 +214,9 @@ final class HikePlacesAroundSearch {
                     reaching: asked
                 )
             } catch {
+                // Only a cancellation is thrown. One that is not this task's
+                // own came from the source, and nothing else will end it.
+                if !Task.isCancelled { self?.endUnanswered() }
                 return
             }
             guard let self, !Task.isCancelled else { return }
@@ -274,7 +297,13 @@ final class HikePlacesAroundSearch {
     func cancel() {
         task?.cancel()
         task = nil
+        endUnanswered()
+    }
+
+    /// The request that was out is not coming back with anything.
+    private func endUnanswered() {
         asking = nil
+        if phase == .searching { phase = found.isEmpty ? .idle : .found }
     }
 
     /// Adds the rows not already found — one of each OpenStreetMap element,

@@ -46,6 +46,14 @@ extension PlaceUITests {
         )
         XCTAssertFalse(app.segmentedControls["places-around-reach"].exists, "and there is no Within to choose")
 
+        switchOffEveryPlaceKind(in: app)
+        XCTAssertFalse(app.buttons["Add \(Self.nearbyHut)"].exists, "with every kind off nothing is offered")
+        element(PlaceKindFixture.shelter, in: app).tap()
+        XCTAssertTrue(
+            element(PlaceKindFixture.prompt, in: app).waitForNonExistence(timeout: UITestTimeout.existence),
+            "and a kind is asked for only until one is on"
+        )
+
         let add = app.buttons["Add \(Self.nearbyHut)"]
         scrollToTap(add, in: app)
         XCTAssertTrue(add.waitForNonExistence(timeout: UITestTimeout.existence), "adding is immediate")

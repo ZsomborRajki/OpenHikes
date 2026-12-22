@@ -142,6 +142,10 @@ final class TrailPointFinder {
     /// ask for.
     var canSearch: Bool { searchableArea != nil && !isSearching && !filter.shown.isEmpty }
 
+    /// Whether a search waits only for a kind: this launch can ask, and every
+    /// kind is switched off.
+    var needsKind: Bool { isAvailable && filter.shown.isEmpty }
+
     /// Which kinds of place a search asks for — the maker's switches.
     let filter: TrailPlaceFilter
 

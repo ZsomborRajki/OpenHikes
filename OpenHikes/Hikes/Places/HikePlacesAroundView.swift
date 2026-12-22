@@ -93,6 +93,8 @@ struct HikePlacesAroundView: View {
         .navigationTitle(Text("Places Around Trail"))
         .onChange(of: search.reach) { searchIfNeeded() }
         .onChange(of: filter.hidden) { searchIfNeeded() }
+        // The screen can be opened before its line has been read.
+        .onChange(of: line.current != nil) { searchIfNeeded() }
         .accessibilityIdentifier("places-around-screen")
     }
 
@@ -107,9 +109,26 @@ struct HikePlacesAroundView: View {
         .accessibilityIdentifier("places-around-reach")
     }
 
+    /// Whether a kind is all a search is waiting for. A hike with no line has
+    /// nothing to look around whatever is switched on.
+    private var needsKind: Bool {
+        around.finder.needsKind && line.current.map { HikePlacesAroundSearch.isSearchable($0.route) } ?? true
+    }
+
     @ViewBuilder
     private func status(_ listing: TrailPlaceAroundListing) -> some View {
+        if needsKind {
+            TrailPlaceKindPrompt()
+        } else {
+            searchStatus(listing)
+        }
+    }
+
+    @ViewBuilder
+    private func searchStatus(_ listing: TrailPlaceAroundListing) -> some View {
         switch search.phase {
+        case .idle:
+            EmptyView()
         case .searching:
             HStack(spacing: 8) {
                 ProgressView()
@@ -189,8 +208,8 @@ struct HikePlacesAroundView: View {
     }
 
     private func searchNow() {
-        guard let source = around.finder.source, hike.isAttached, !filter.shown.isEmpty else { return }
-        search.search(along: route, from: source, showing: filter.shown)
+        guard hike.isAttached else { return }
+        search.ask(along: route, from: around.finder.source, showing: filter.shown)
     }
 }
 

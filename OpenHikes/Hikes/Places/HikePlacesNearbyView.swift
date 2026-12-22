@@ -87,7 +87,7 @@ struct HikePlacesNearbyView: View {
             }
         )
         .navigationTitle(Text("Places Nearby"))
-        .onChange(of: filter.hidden) { askAgainIfWider() }
+        .onChange(of: filter.hidden) { askAgainIfOwed() }
         .accessibilityIdentifier("places-nearby-screen")
     }
 
@@ -148,7 +148,7 @@ struct HikePlacesNearbyView: View {
         session.search.receiveArea(places, along: [])
         session.asked.answer(keeping: filter.shown)
         // A kind switched on while this was out was refused then.
-        askAgainIfWider()
+        askAgainIfOwed()
     }
 
     private func ask(_ area: CommunitySearchArea) {
@@ -162,10 +162,12 @@ struct HikePlacesNearbyView: View {
         if let area = session.asked.area { ask(area) }
     }
 
-    /// Asks the last area again when a kind it left out has been switched on.
-    /// Switching one off only filters what was already found.
-    private func askAgainIfWider() {
-        if let area = session.asked.widened(showing: filter.shown) { ask(area) }
+    /// Asks the last area again when a kind it left out has been switched on,
+    /// or when it never answered. Switching a kind off only filters what was
+    /// already found.
+    private func askAgainIfOwed() {
+        let isSearching = around.finder.isSearching
+        if let area = session.asked.owed(showing: filter.shown, isSearching: isSearching) { ask(area) }
     }
 }
 
@@ -198,6 +200,15 @@ struct PlacesNearbySearch: Equatable {
     /// finder took left out.
     func widened(showing shown: Set<TrailPlaceSymbol>) -> CommunitySearchArea? {
         shown.isSubset(of: symbols) ? nil : area
+    }
+
+    /// The area to ask again now that `shown` are the kinds switched on: one a
+    /// kind was left out of, or one whose request was cut off. A screen come
+    /// back to with every kind off cannot ask for that one then, so the first
+    /// kind switched on does.
+    func owed(showing shown: Set<TrailPlaceSymbol>, isSearching: Bool) -> CommunitySearchArea? {
+        guard !shown.isEmpty else { return nil }
+        return widened(showing: shown) ?? (isSearching ? nil : interrupted)
     }
 
     /// Records asking about `area` for `symbols`. Only the area is kept when
@@ -263,7 +274,11 @@ private struct PlacesNearbyStatus: View {
     let onRetry: () -> Void
 
     var body: some View {
-        if finder.isSearching {
+        // Before the spinner: with every kind off, what is still out can add
+        // nothing to the list.
+        if finder.needsKind {
+            TrailPlaceKindPrompt()
+        } else if finder.isSearching {
             HStack(spacing: 8) {
                 ProgressView()
                 Text("Looking around here…")
