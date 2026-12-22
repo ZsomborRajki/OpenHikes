@@ -62,7 +62,7 @@ extension TrailWidgetProvider {
         // swiftlint:enable no_magic_numbers
     }
 
-    /// A generic loop shown in the widget gallery / as a redacted placeholder
+    /// A stand-in climb shown in the widget gallery / as a redacted placeholder
     /// — never real trail data. It carries elevations so the gallery shows the
     /// stat chips a real trail would draw, and the shape of its climb along
     /// the bottom, rather than an emptier widget than the one being chosen.
@@ -85,9 +85,9 @@ extension TrailWidgetProvider {
         elevationProfileMeters: Placeholder.heights
     )
 
-    /// The same loop, part-walked. Only a preview needs it — the live states
-    /// come from the store — but it is the one arrangement where every element
-    /// is drawn at once: chips, progress text, and the bar under them.
+    /// The same climb, part-walked. Only a preview draws it — the live states
+    /// come from the store — with the chips, the line of words and the ribbon
+    /// under it all on screen at once.
     static let followedPlaceholderSnapshot: SharedTrailSnapshot = {
         var snapshot = placeholderSnapshot
         snapshot.title = "Jenner Ridge"

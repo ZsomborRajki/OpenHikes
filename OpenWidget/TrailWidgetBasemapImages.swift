@@ -36,12 +36,10 @@ enum TrailWidgetBasemapImages {
             ?? SharedStore.basemapImageData(named: fileName)
     }
 
-    /// The bundle holding this file's compiled code, which is *not*
-    /// `Bundle.main`. In the shipping app that is the widget extension, whose
-    /// main bundle is the host app; under test it is the `OpenWidgetTests`
-    /// bundle, which compiles the whole `OpenWidget` folder — assets included —
-    /// and is hosted by the app as well. `Bundle.main` is the app in both
-    /// cases, and the app does not carry these images.
+    /// The bundle holding this file's compiled code: the widget extension, or
+    /// under test the `OpenWidgetTests` bundle, which compiles the `OpenWidget`
+    /// folder, assets included. Not `Bundle.main`, which under test is the app
+    /// that hosts the suite, and the app does not carry these images.
     private static let bundle = Bundle(for: BundleMarker.self)
 
     /// Exists only to name the bundle above. A class rather than anything

@@ -5,8 +5,7 @@ import OpenHikesShared
 
 nonisolated extension SharedTrailSnapshot {
     /// "62% · 1.4 mi left" while a live fix is on the trail, otherwise just
-    /// the trail's total length. Shared with the iOS widget so the app and
-    /// extension cannot drift out of sync.
+    /// the trail's total length.
     ///
     /// During a walk the percentage is coverage and the caption says
     /// *hiked*, so the return-leg case reads "50% hiked · 0.2 km left"

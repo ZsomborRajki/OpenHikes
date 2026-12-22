@@ -10,8 +10,8 @@
 //  `ActivityConfiguration` is a pair of builder closures the system renders
 //  out of process, so anything left inside one can only be looked at, never
 //  reasoned about. Nothing here decides *what* to say — that is
-//  ``HikeActivityPresentation``, which lives in the shared package where a
-//  test can reach it — only how to lay it out.
+//  ``HikeActivityPresentation``, a value a test can read without rendering
+//  one — only how to lay it out.
 //
 
 import AppIntents

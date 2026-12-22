@@ -36,19 +36,8 @@
 //  and it means a hiker who searches their phone for a trail name finds the
 //  walk they did on it. The donation is a launch sweep — see
 //  `HikeSpotlightIndex.replaceEntries(with:)`, handed the library by
-//  `SharedHikeCatalogPublisher.publish(from:container:watch:)`, which the
-//  app's `init()` calls.
-//
-//  ## Why neither type says `nonisolated`
-//
-//  Almost everything else in this folder does — `SWIFT_DEFAULT_ACTOR_ISOLATION`
-//  is `MainActor` here, and a report or a shortcut provider has no business on
-//  one. These two are the exception because `@Property` and `@Dependency` are
-//  property wrappers, so the things they wrap are *mutable stored properties*,
-//  and `nonisolated` cannot be applied to one. Main-actor is also where the
-//  work actually happens: the coordinator, the `ModelContext` and every `Hike`
-//  it fetches are all main-actor, so the isolation the compiler insists on is
-//  the isolation these would have had to hop to anyway.
+//  `SharedHikeCatalogPublisher.publish(from:container:storageIsDurable:writer:watch:)`,
+//  which the app's `init()` calls.
 //
 //  ## Why it is in the shared package rather than the app
 //
@@ -68,10 +57,10 @@
 //  `AppDependencyManager` for one that was never registered *traps*.
 //
 //  So the list comes from the App Group instead: ``SharedHikeCatalog``,
-//  which the app republishes whenever its hikes change. One query for both
-//  processes rather than two, because two lists of the same hikes is how they
-//  come to disagree — and this one is also cheaper in the app, since it is a
-//  file read rather than a fetch and a main-actor hop.
+//  which the app writes at launch and when the watch link republishes it. One
+//  query for both processes rather than two, because two lists of the same
+//  hikes is how they come to disagree — and this one is also cheaper in the
+//  app, since it is a file read rather than a fetch and a main-actor hop.
 //
 //  What it costs is freshness: a catalogue is a copy, so a hike renamed a
 //  second ago may be offered under its old name. Every consumer resolves the

@@ -400,8 +400,8 @@ final class HikeLiveActivityController {
     /// `endAll`, which both open by consulting it, do nothing at all against a
     /// panel the hiker can plainly see. Two paths reach exactly that: a
     /// recording whose journal is gone by the time `recoverOpenSession` looks
-    /// for it, and a `fail(_:endLocationUpdates:)` that lands before a session
-    /// exists at all.
+    /// for it, and a `fail(_:endLocationUpdates:endsActivity:)` that lands
+    /// before a session exists at all.
     ///
     /// Two guards and one rule, in the order they matter:
     ///

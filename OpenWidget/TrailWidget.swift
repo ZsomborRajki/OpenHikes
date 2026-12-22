@@ -69,8 +69,8 @@ struct TrailWidgetEntry: TimelineEntry {
     ///
     /// - *Who owns the widget* — a recording exists. Here.
     /// - *Whether it is worth spending on* — the recording is capturing
-    ///   fixes. `TrailWidgetProvider.nextReload(after:recording:)` and
-    ///   `relevance()`: a paused walk holds the screen but is not worth a
+    ///   fixes. `TrailWidgetProvider.nextReload(after:recording:weatherExpiresAt:)`
+    ///   and `relevance()`: a paused walk holds the screen but is not worth a
     ///   location sample, a Smart Stack promotion, or a twenty-minute
     ///   timeline.
     /// - *What the Control Center button does* — a recording exists.

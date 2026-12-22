@@ -9,8 +9,8 @@
 //
 //  Its opposite number, `RecordingWidgetContent`, stays nested inside
 //  `TrailWidgetEntryView`, in TrailWidgetRecordingContent.swift: the two are
-//  chosen between in one `switch` there, and the recording half is the
-//  shorter and the more tightly bound to that choice — see the precedence
+//  chosen between in that view's `systemContent`, and the recording half is
+//  the shorter and the more tightly bound to that choice — see the precedence
 //  rule on `TrailWidgetEntry.init`.
 //
 
@@ -175,7 +175,7 @@ struct TrailWidgetContent: View {
         // One tap target, so one element — and the trail's name is spoken on
         // every family even though none of them draw it any more. The widget
         // shows the shape of the trail; VoiceOver has to be told which one.
-        // See ``View/trailWidgetCanvas(padding:label:value:background:)``.
+        // See ``View/trailWidgetCanvas(padding:bottomPadding:label:value:background:)``.
         foreground
             .trailWidgetCanvas(
                 padding: layout.padding,

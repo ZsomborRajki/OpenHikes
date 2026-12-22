@@ -13,10 +13,10 @@
 //  A suite has no registered dependency at all, and asking for one that was
 //  never registered traps rather than returning nil. So the override below is
 //  read first and the `@Dependency` is only touched when it is absent. It is a
-//  `@TaskLocal` rather than a plain `static var` deliberately: Swift Testing
-//  runs suites in parallel, and a stored global would let one test's recorder
-//  answer another test's intent. A task-local is scoped to the `withValue`
-//  body and to whatever that body awaits, which is exactly one test.
+//  `@TaskLocal` rather than a plain `static var` deliberately: a stored global
+//  that a test left set would let its recorder answer the next test's intent.
+//  A task-local is scoped to the `withValue` body and to whatever that body
+//  awaits, so it ends with its test.
 //
 
 import AppIntents
