@@ -250,7 +250,7 @@ struct WeatherRequestStateTests {
     }
 
     /// The poll does not tick, so it has to be told when to come back: it
-    /// wakes on a new subject and on significant-change delivery, and
+    /// wakes on a new subject and on the hiker's moves, and
     /// otherwise on this deadline. A hiker standing still with an expiring
     /// reading depends entirely on it — without it, "refresh every fifteen
     /// minutes" quietly becomes "refresh whenever they next move".

@@ -111,7 +111,6 @@ final class HikeDetailLineTests {
             hikeRecorder: HikeRecorder(container: container),
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
-            significantLocations: SignificantLocationFeed(monitor: DormantLocationSource()),
             selectedLine: lines,
             defaults: try makeScratchDefaults()
         )

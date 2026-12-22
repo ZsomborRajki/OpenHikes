@@ -41,7 +41,6 @@ struct SheetFirstFramingTests {
             hikeRecorder: HikeRecorder(container: container),
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
-            significantLocations: SignificantLocationFeed(monitor: DormantLocationSource()),
             defaults: try makeScratchDefaults()
         )
     }

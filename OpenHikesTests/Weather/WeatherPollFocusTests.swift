@@ -156,7 +156,6 @@ struct WeatherPollFocusTests {
             hikeRecorder: HikeRecorder(container: container),
             locationManager: LocationManager(),
             weatherManager: manager,
-            significantLocations: SignificantLocationFeed(monitor: DormantLocationSource()),
             defaults: defaults
         )
     }

@@ -861,9 +861,17 @@ private extension HikeDetailView {
     /// the next tick — a scrub ending, and auto-follow being switched on —
     /// are handled by the `onChange` handlers in `body`.
     private func followLocation(profile: RouteProfile, along prepared: PreparedLine) async {
-        for await _ in locationManager.fixes {
-            updateLiveFollow(profile: profile, along: prepared)
-        }
+        await backgroundTracker.whileScreenFollows(hike.id, isMatching: { matchesFixes }, {
+            for await _ in locationManager.fixes {
+                updateLiveFollow(profile: profile, along: prepared)
+            }
+        })
+    }
+
+    /// Whether a fix is matched against the line at all: with Follow on, or
+    /// with this hike being walked.
+    private var matchesFixes: Bool {
+        hike.autoFollowEnabled || walkSession.isWalking(hike.id)
     }
 
     /// Puts the map pin where ``FollowInteractionPolicy`` says: the live
@@ -903,8 +911,7 @@ private extension HikeDetailView {
         tracker.clearLiveMatch()
         // An active walk still reports losing the route with its chart off.
         // A paused walk is left alone: the widget says Paused, and that stands.
-        if hike.autoFollowEnabled || walkSession.isWalking(hike.id),
-           walkSession.publishes(hikeID: hike.id) {
+        if matchesFixes, walkSession.publishes(hikeID: hike.id) {
             backgroundTracker.publishLiveFix(
                 hike: hike,
                 profile: profile,
@@ -928,7 +935,7 @@ private extension HikeDetailView {
         // on the fix that would otherwise have quietly extended it.
         walkSession.endIfAbandoned()
         let fix: RouteFix?
-        if hike.autoFollowEnabled || walkSession.isWalking(hike.id) {
+        if matchesFixes {
             fix = locationManager.routeFix(
                 maximumHorizontalAccuracy: RouteProfile.followMatchThresholdMeters
             )

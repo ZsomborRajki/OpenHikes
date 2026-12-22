@@ -140,7 +140,7 @@ final class TrailWalkEndBoundaryTests {
                 verticalAccuracy: -1,
                 course: -1,
                 speed: -1,
-                timestamp: Date()
+                timestamp: clock.now
             )
         )
         await tracker.waitForLiveFixPublish()

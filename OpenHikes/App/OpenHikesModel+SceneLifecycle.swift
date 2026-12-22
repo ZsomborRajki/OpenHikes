@@ -47,13 +47,7 @@ extension OpenHikesModel {
             // by now it can. Once started, this does nothing.
             Task { [offlineCountries] in await offlineCountries.start() }
         }
-        // Armed here and taken down on the way out, which is the whole of what
-        // keeps the weather badge's movement feed from becoming a background
-        // wake source: significant-change monitoring left running relaunches a
-        // suspended app, and nothing this feed drives is on screen when the
-        // app is not. See ``SignificantLocationFeed``.
         if AppLaunchEnvironment.usesLiveLocation {
-            significantLocations.start()
             // The other half of what `sceneWillResignActive` put down. Safe to
             // call on a launch whose map has not appeared yet: `resume()` only
             // restarts a feed `start()` has already asked for, so it cannot
@@ -84,11 +78,10 @@ extension OpenHikesModel {
         // This handler runs in 1-2 ms, against the ~300 ms the watchdog sees
         // on the way to the background. The rest is after it returns, in
         // UIKit's app-switcher snapshot, which the app has no callback inside.
-        significantLocations.stop()
-        // Same argument, one feed further in. Nothing this manager drives is
-        // on screen when the app is not, and it is the only location request
-        // in the app that no object's deallocation will ever end — see
-        // ``LocationManager/stop()``. The recorder's own feed is untouched by
+        //
+        // Nothing this manager drives is on screen when the app is not, and it
+        // is the only location request in the app that no object's
+        // deallocation will ever end — see ``LocationManager/stop()``. The recorder's own feed is untouched by
         // this: it is a different manager, and stopping it is
         // `hikeRecorder`'s business rather than the scene's.
         locationManager.stop()

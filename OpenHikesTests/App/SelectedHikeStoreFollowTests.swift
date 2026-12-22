@@ -47,7 +47,6 @@ struct SelectedHikeStoreFollowTests {
                 hikeRecorder: HikeRecorder(container: container),
                 locationManager: LocationManager(),
                 weatherManager: WeatherManager(widgetPublisher: .inert),
-                significantLocations: SignificantLocationFeed(monitor: DormantLocationSource()),
                 defaults: modelDefaults
             )
         }

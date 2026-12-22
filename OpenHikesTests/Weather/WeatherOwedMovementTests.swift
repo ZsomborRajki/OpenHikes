@@ -7,8 +7,8 @@
 //  A movement is refused by its floor, or finds a request about where the
 //  subject was still out. Either way the reading the badge ends up with is
 //  for the old position, and it used to stand until it expired: a launch
-//  whose first fix landed a moment after significant-change delivery's
-//  cached one drew the cached position's forecast for a quarter of an hour.
+//  whose first fix landed a moment after a cached one drew the cached
+//  position's forecast for a quarter of an hour.
 //  So the subject comes due at the movement floor, and stays held to that
 //  floor, whatever wakes the poll, until a request about where it is goes
 //  out.

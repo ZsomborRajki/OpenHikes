@@ -16,9 +16,8 @@ import Testing
 struct SignificantLocationRegistrationTests {
     private let issuer = StubLocationMonitor()
     private let registration: SignificantLocationRegistration
-    private let movementFeed: SignificantLocationRegistration.Client
+    private let pausedRecording: SignificantLocationRegistration.Client
     private let trailMatching: SignificantLocationRegistration.Client
-    private let movementFeedMonitor = StubLocationMonitor()
     private let trailMatchingMonitor = StubLocationMonitor()
     private let recordingMonitor = StubLocationMonitor()
     /// The recorder's own source, because which of its calls state a wish is
@@ -27,12 +26,10 @@ struct SignificantLocationRegistrationTests {
 
     init() {
         registration = SignificantLocationRegistration(monitor: issuer)
-        movementFeed = registration.client(for: .movementFeed, monitor: movementFeedMonitor)
+        pausedRecording = registration.client(for: .pausedRecording, monitor: recordingMonitor)
         trailMatching = registration.client(for: .trailMatching, monitor: trailMatchingMonitor)
         recordingMonitor.authorization = .always
-        recordingSource = SystemRecordingLocationSource(
-            movementWatch: registration.client(for: .pausedRecording, monitor: recordingMonitor)
-        )
+        recordingSource = SystemRecordingLocationSource(movementWatch: pausedRecording)
     }
 
     /// The load-bearing one. A launch inherits whatever registration the
@@ -51,58 +48,56 @@ struct SignificantLocationRegistrationTests {
 
     @Test("the first arming reaches CoreLocation too")
     func firstArmIsIssued() {
-        movementFeed.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
 
         #expect(issuer.startCount == 1)
-        #expect(registration.armed == [.movementFeed])
+        #expect(registration.armed == [.pausedRecording])
     }
 
     /// `syncMonitoring` re-states its wish on every authorization change,
-    /// every selection and every region crossing, and the scene re-states the
-    /// feed's on every return to the foreground.
+    /// every selection and every region crossing.
     @Test("re-stating a wish costs no further calls")
     func armingIsIdempotent() {
-        movementFeed.startSignificantLocationUpdates()
-        movementFeed.startSignificantLocationUpdates()
-        movementFeed.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
 
         #expect(issuer.startCount == 1)
     }
 
     @Test("a second reason arming does not register a second time")
     func secondReasonDoesNotRegisterAgain() {
-        movementFeed.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
         trailMatching.startSignificantLocationUpdates()
 
         #expect(issuer.startCount == 1)
-        #expect(registration.armed == [.movementFeed, .trailMatching])
+        #expect(registration.armed == [.trailMatching, .pausedRecording])
     }
 
-    /// The bug this type exists for, in the direction that broke the weather
-    /// badge: the tracker re-syncs — a selection, an authorization change, a
-    /// region crossing — decides it has nothing to do, and calls stop on a
-    /// registration the foreground feed is relying on.
+    /// The bug this type exists for: the tracker re-syncs — a selection, an
+    /// authorization change, a region crossing — decides it has nothing to
+    /// do, and calls stop on a registration a paused recording's watch is
+    /// relying on.
     @Test("one reason standing down leaves the other's registration alone")
     func standingOneReasonDownKeepsTheOther() {
-        movementFeed.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
         trailMatching.startSignificantLocationUpdates()
 
         trailMatching.stopSignificantLocationUpdates()
 
         #expect(issuer.isMonitoring)
         #expect(issuer.stopCount == 0)
-        #expect(registration.armed == [.movementFeed])
+        #expect(registration.armed == [.pausedRecording])
     }
 
-    /// And the direction that left the app registered after the scene had
-    /// resigned: the feed's own flag said it had stood down, and it had — but
-    /// the tracker was still holding the same registration up.
+    /// And the other direction: the pause ends, and the tracker is still
+    /// holding the same registration up.
     @Test("the registration comes down only when the last reason does")
     func lastReasonStandsTheRegistrationDown() {
-        movementFeed.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
         trailMatching.startSignificantLocationUpdates()
 
-        movementFeed.stopSignificantLocationUpdates()
+        pausedRecording.stopSignificantLocationUpdates()
         #expect(issuer.isMonitoring)
 
         trailMatching.stopSignificantLocationUpdates()
@@ -113,10 +108,10 @@ struct SignificantLocationRegistrationTests {
 
     @Test("re-arming after the last reason stood down registers again")
     func armingAfterAFullStandDownRegistersAgain() {
-        movementFeed.startSignificantLocationUpdates()
-        movementFeed.stopSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
+        pausedRecording.stopSignificantLocationUpdates()
 
-        movementFeed.startSignificantLocationUpdates()
+        pausedRecording.startSignificantLocationUpdates()
 
         #expect(issuer.startCount == 2)
         #expect(issuer.isMonitoring)
@@ -138,20 +133,6 @@ struct SignificantLocationRegistrationTests {
         #expect(issuer.isMonitoring)
         #expect(issuer.startCount == 1)
         #expect(issuer.stopCount == 0)
-    }
-
-    /// The phone going into a pocket at lunch: the badge's feed goes with the
-    /// screen, and the pause is watched from there on.
-    @Test("the badge's feed standing down leaves a pause watched")
-    func feedStandingDownKeepsPausedRecording() {
-        movementFeed.startSignificantLocationUpdates()
-        recordingSource.startMovementWatch()
-
-        movementFeed.stopSignificantLocationUpdates()
-
-        #expect(issuer.isMonitoring)
-        #expect(issuer.stopCount == 0)
-        #expect(registration.armed == [.pausedRecording])
     }
 
     @Test("a pause's watch ends with the pause when nothing else wants it")
@@ -179,16 +160,16 @@ struct SignificantLocationRegistrationTests {
     /// delegate it is given on its own manager and not on the issuer's.
     @Test("each client's delegate goes on its own manager")
     func delegatesStayWithTheirOwnManager() {
-        let feedDelegate = StubMonitorDelegate()
+        let recordingDelegate = StubMonitorDelegate()
         let trackerDelegate = StubMonitorDelegate()
 
-        movementFeed.monitorDelegate = feedDelegate
+        pausedRecording.monitorDelegate = recordingDelegate
         trailMatching.monitorDelegate = trackerDelegate
 
-        #expect(movementFeedMonitor.monitorDelegateObject === feedDelegate)
+        #expect(recordingMonitor.monitorDelegateObject === recordingDelegate)
         #expect(trailMatchingMonitor.monitorDelegateObject === trackerDelegate)
         #expect(issuer.monitorDelegateObject == nil)
-        #expect(movementFeed.monitorDelegate === feedDelegate)
+        #expect(pausedRecording.monitorDelegate === recordingDelegate)
     }
 
     /// Authorization is a question about the app, but it is answered by the
@@ -198,16 +179,16 @@ struct SignificantLocationRegistrationTests {
     @Test("a client answers authorization from its own manager")
     func authorizationComesFromTheClientsManager() {
         trailMatchingMonitor.authorization = .always
-        movementFeedMonitor.authorization = .whenInUse
+        recordingMonitor.authorization = .whenInUse
 
         #expect(trailMatching.isAlwaysAuthorized)
         #expect(!trailMatching.canRequestAlwaysAccess)
-        #expect(!movementFeed.isAlwaysAuthorized)
-        #expect(movementFeed.canRequestAlwaysAccess)
+        #expect(!pausedRecording.isAlwaysAuthorized)
+        #expect(pausedRecording.canRequestAlwaysAccess)
 
         trailMatching.requestAlwaysAccess()
         #expect(trailMatchingMonitor.alwaysAccessRequests == 1)
-        #expect(movementFeedMonitor.alwaysAccessRequests == 0)
+        #expect(recordingMonitor.alwaysAccessRequests == 0)
     }
 
     /// A stand-in for the delegate each consumer is: this suite is about where

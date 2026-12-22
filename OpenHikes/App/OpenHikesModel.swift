@@ -61,10 +61,6 @@ final class OpenHikesModel {
     /// say — the recorder, hike selection and search — and read by nothing
     /// else; see ``WeatherSubject``.
     let weatherFocus: WeatherFocus
-    /// Movement, coarsely, for the things that care about a region rather than
-    /// a position. Only the weather poll uses it today. Armed and disarmed
-    /// with the foreground — see ``sceneDidBecomeActive()``.
-    let significantLocations: SignificantLocationFeed
     /// The OSM trail graph, shared with ``hikeRecorder`` rather than built
     /// per consumer: it owns a durable cache and an in-flight request table,
     /// and a second instance would keep its own copy of both and double the
@@ -250,7 +246,6 @@ final class OpenHikesModel {
         hikeRecorder: HikeRecorder,
         locationManager: LocationManager,
         weatherManager: WeatherManager,
-        significantLocations: SignificantLocationFeed,
         trailGraphProvider: (any TrailGraphProviding)? = nil,
         routingGraphProvider: (any TrailGraphProviding)? = nil,
         overpassDeadline: OverpassRetryDeadline = OverpassRetryDeadline(),
@@ -316,8 +311,10 @@ final class OpenHikesModel {
         // queue with no transport simply never asks.
         communityReview = CommunityReviewQueue(transport: communityTransport)
         self.locationManager = locationManager
+        // With the walked hike's screen closed and Background Trail Tracking
+        // off, this is all that moves a walk on.
+        locationManager.didMove = { [weak backgroundTracker] in backgroundTracker?.hikerMoved(to: $0) }
         self.weatherManager = weatherManager
-        self.significantLocations = significantLocations
         // Whatever a manager handed in is already showing. A launch's own is
         // showing nothing yet: the stored reading goes back on the badge
         // after the first frame, with no subject here behind it, and stays

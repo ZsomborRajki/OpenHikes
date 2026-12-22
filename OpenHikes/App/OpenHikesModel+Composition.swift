@@ -80,7 +80,6 @@ extension OpenHikesModel {
             hikeRecorder: parts.recorder,
             locationManager: parts.locationManager,
             weatherManager: parts.weatherManager,
-            significantLocations: parts.significantLocations,
             trailGraphProvider: parts.graphs.trails,
             routingGraphProvider: parts.graphs.routing,
             overpassDeadline: parts.overpassDeadline,
@@ -114,7 +113,6 @@ extension OpenHikesModel {
             hikeRecorder: parts.recorder,
             locationManager: parts.locationManager,
             weatherManager: parts.weatherManager,
-            significantLocations: parts.significantLocations,
             trailGraphProvider: parts.graphProvider,
             overpassDeadline: parts.overpassDeadline,
             // Asked here as well as on the shipping path, which it was not.
@@ -563,11 +561,11 @@ private extension OpenHikesModel {
     /// The one owner of this app's significant-change registration.
     ///
     /// Composed here, and only here, because the thing it fixes is only
-    /// visible from here: ``SignificantLocationFeed``,
-    /// ``BackgroundTrailTracker`` and the recorder's location source each have
-    /// a manager of their own and none can see the others, but the
-    /// registration they want is one thing the app holds. A launch is where
-    /// they are put together, so it is where the one registration belongs.
+    /// visible from here: ``BackgroundTrailTracker`` and the recorder's
+    /// location source each have a manager of their own and neither can see
+    /// the other, but the registration they want is one thing the app holds.
+    /// A launch is where they are put together, so it is where the one
+    /// registration belongs.
     ///
     /// Its own dormant stand-in for the same reason each consumer has one: the
     /// manager it issues the start and stop calls on is never a consumer's,
@@ -670,7 +668,6 @@ private extension OpenHikesModel {
         let recorder: HikeRecorder
         let locationManager: LocationManager
         let weatherManager: WeatherManager
-        let significantLocations: SignificantLocationFeed
         let communityTransport: (any CommunityTransporting)?
         /// The selected hike's line, read once for the tracker, auto-save and
         /// the map — see ``SelectedLine``.
@@ -751,12 +748,6 @@ private extension OpenHikesModel {
             weatherState: { [weak weatherManager] in weatherManager?.state ?? .idle }
         )
         let locationManager = LocationManager(manager: Self.dormantLocationSource())
-        let significantLocations = SignificantLocationFeed(
-            monitor: significantLocationRegistration.client(
-                for: .movementFeed,
-                monitor: Self.dormantLocationSource()
-            )
-        )
         let communityTransport = Self.makeCommunityTransport(retryDeadline: overpassDeadline)
 
         return LaunchDependencies(
@@ -768,7 +759,6 @@ private extension OpenHikesModel {
             recorder: recorder,
             locationManager: locationManager,
             weatherManager: weatherManager,
-            significantLocations: significantLocations,
             communityTransport: communityTransport,
             selectedLine: selectedLine
         )
@@ -829,12 +819,6 @@ private extension OpenHikesModel {
             store: WeatherReadingStore(defaults: defaults),
             widgetPublisher: .inert
         )
-        let significantLocations = SignificantLocationFeed(
-            monitor: significantLocationRegistration.client(
-                for: .movementFeed,
-                monitor: Self.dormantLocationSource()
-            )
-        )
         // The launch's one, as on the shipping path, for whatever a scenario
         // lets past the guards.
         let overpassDeadline = OverpassRetryDeadline()
@@ -848,7 +832,6 @@ private extension OpenHikesModel {
             recorder: recorder,
             locationManager: locationManager,
             weatherManager: weatherManager,
-            significantLocations: significantLocations,
             communityTransport: communityTransport,
             selectedLine: selectedLine
         )
@@ -864,7 +847,6 @@ private extension OpenHikesModel {
         let recorder: HikeRecorder
         let locationManager: LocationManager
         let weatherManager: WeatherManager
-        let significantLocations: SignificantLocationFeed
         let communityTransport: (any CommunityTransporting)?
         /// The selected hike's line, read once for the tracker, auto-save and
         /// the map — see ``SelectedLine``.
