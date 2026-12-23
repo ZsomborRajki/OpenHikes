@@ -22,7 +22,7 @@ nonisolated enum WatchLaunchEnvironment {
         case map = "map"
         /// The Record tab.
         case record = "record"
-        /// The hiker's trails, which is where the app opens anyway.
+        /// The hiker's trails, where the app opens from its icon.
         case trails = "trails"
     }
 
