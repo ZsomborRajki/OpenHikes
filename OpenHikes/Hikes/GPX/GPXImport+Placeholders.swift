@@ -19,24 +19,16 @@ nonisolated extension GPXImport {
     static let teleportNeighborSpanMeters = 5000.0
 
     /// `points` without the placeholder fixes a logger writes for an epoch with
-    /// no satellites, and with the heights of the placeholder ones it writes
-    /// for an epoch with no altitude emptied (see
-    /// ``droppingPlaceholderHeights(from:)``).
+    /// no satellites, and with the heights it writes for one with no altitude
+    /// emptied.
     ///
-    /// Two rules, and both drop rather than clamp, as ``point(_:)`` does for
-    /// an unprojectable one: the neighbours are good geometry and the bad
-    /// point is not.
-    ///
-    /// - Exactly `(0, 0)`: a drawable spot in the Gulf of Guinea, and what
-    ///   plenty of loggers write when they have nothing. No trail is there.
-    /// - In a recorded track, a point far from both neighbours while those
-    ///   two are close to each other — a median-of-three for other placeholders.
-    ///   Judged against the neighbours as written, so two bad points in a row
-    ///   are not repaired by this rule, and a point at either end of the
-    ///   segment has only one neighbour and is left alone.
-    ///
-    /// Planned routes and waypoint-only files can use widely spaced stops
-    /// for a real out-and-back, so only the exact origin check applies to them.
+    /// - Exactly `(0, 0)` goes from every file. It is in the Gulf of Guinea, so
+    ///   no trail is there.
+    /// - In a recorded track, so does a point far from both neighbours while
+    ///   those two are close to each other. The neighbours are the ones written,
+    ///   so two bad points in a row are not repaired, and a point at either end
+    ///   has only one and is left alone. Planned routes and waypoint-only files
+    ///   are spared this rule: a real out-and-back can have stops that far apart.
     static func droppingPlaceholders(from points: [Point], isRecordedTrack: Bool) -> [Point] {
         droppingPlaceholderHeights(from: droppingPlaceholderFixes(from: points, isRecordedTrack: isRecordedTrack))
     }
@@ -59,13 +51,10 @@ nonisolated extension GPXImport {
         return kept
     }
 
-    /// `points` with the heights of ``PlausibleElevation/spikes(in:)``
-    /// emptied: the stray `0` between two heights at 1 000 m that the range
-    /// check in ``point(_:)`` lets through.
-    ///
-    /// After the fixes are dropped, so a dropped fix is not anybody's
-    /// neighbour, and one segment at a time, so a height either side of a
-    /// pause is not a neighbour of the other.
+    /// Empties the heights of ``PlausibleElevation/spikes(in:)``, which are
+    /// inside the range ``point(_:)`` checks. After the fixes are dropped, so
+    /// that a dropped fix is nobody's neighbour, and one segment at a time,
+    /// because the heights either side of a pause are not neighbours.
     private static func droppingPlaceholderHeights(from points: [Point]) -> [Point] {
         let spikes = PlausibleElevation.spikes(in: points.map { ($0.coordinate, $0.elevation) })
         guard !spikes.isEmpty else { return points }
