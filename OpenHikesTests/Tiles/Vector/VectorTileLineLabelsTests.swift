@@ -202,14 +202,7 @@ struct VectorTileLineLabelsTests {
             name: "Utca",
             points: [CGPoint(x: 0, y: 256), CGPoint(x: wide.maxX, y: 256)]
         )
-        let layout = VectorTileLineLabels.Layout(
-            [street],
-            target: tile,
-            unit: 2,
-            bounds: wide,
-            occupied: [],
-            language: "hu"
-        )
+        let layout = VectorTileFixture.lineNames([street], on: tile, in: wide, language: "hu")
 
         #expect(layout.count >= 2)
     }
@@ -224,14 +217,7 @@ struct VectorTileLineLabelsTests {
             points: [CGPoint(x: 400, y: 256), CGPoint(x: 700, y: 256)]
         )
 
-        let layout = VectorTileLineLabels.Layout(
-            [street],
-            target: tile,
-            unit: 2,
-            bounds: bounds,
-            occupied: [],
-            language: "hu"
-        )
+        let layout = VectorTileFixture.lineNames([street], on: tile, in: bounds, language: "hu")
 
         #expect(layout.count == 0)
     }
@@ -246,15 +232,7 @@ struct VectorTileLineLabelsTests {
                 name: "Rákos-patak",
                 points: [CGPoint(x: 0, y: 256), CGPoint(x: side, y: 256)]
             )
-            let layout = VectorTileLineLabels.Layout(
-                [line],
-                target: tile,
-                unit: 2,
-                bounds: bounds,
-                occupied: [],
-                language: "hu"
-            )
-            let boxes = layout.taken
+            let boxes = VectorTileFixture.lineNames([line], on: tile, in: bounds, language: "hu").boxes
             return boxes.isEmpty ? nil : boxes.map(\.midY).reduce(0, +) / CGFloat(boxes.count)
         }
 
@@ -273,22 +251,9 @@ struct VectorTileLineLabelsTests {
             points: [CGPoint(x: 200, y: 256), CGPoint(x: 312, y: 256)]
         )
 
-        let free = VectorTileLineLabels.Layout(
-            [line],
-            target: tile,
-            unit: 2,
-            bounds: bounds,
-            occupied: [],
-            language: "hu"
-        )
-        let blocked = VectorTileLineLabels.Layout(
-            [line],
-            target: tile,
-            unit: 2,
-            bounds: bounds,
-            occupied: [CGRect(x: 150, y: 200, width: 212, height: 112)],
-            language: "hu"
-        )
+        let free = VectorTileFixture.lineNames([line], on: tile, in: bounds, language: "hu")
+        let taken = [CGRect(x: 150, y: 200, width: 212, height: 112)]
+        let blocked = VectorTileFixture.lineNames([line], on: tile, in: bounds, language: "hu", taken: taken)
 
         #expect(free.count == 1)
         #expect(blocked.count == 0)

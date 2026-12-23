@@ -37,13 +37,14 @@ nonisolated extension VectorTilePainter {
     ///   heights, on a map that draws them.
     func paintLabels(contours: [VectorTileContourFigures.Line] = []) {
         let placeCandidates = VectorTileLabels.candidates(in: reading, language: language)
-        let places = placeNames(placeCandidates.filter { $0.category.turn == .first }, clearOf: [])
+        var room = VectorTilePoints.Room(bounds: bounds, taken: [])
+        var fonts = LabelFonts(language: language, palette: palette)
+        let first = placeCandidates.filter { $0.category.turn == .first }
+        let places = VectorTileLabels.Layout(first, z: z, unit: unit, room: &room, fonts: &fonts)
         let candidates = pointCandidates()
         let main = candidates.filter { !$0.look.lowPriority && !$0.look.isStation }
-        // Mapnik keeps no room between a point and a name; the names along
-        // lines keep theirs from everything, `occupied` included.
-        var room = VectorTilePoints.Room(bounds: bounds, taken: places.placements.map(\.frame))
-        var fonts = LabelFonts(language: language, palette: palette)
+        // Mapnik keeps no room between a point and a name; the names of
+        // places and along lines keep theirs from everything.
         let stations = VectorTilePoints.Stations(
             candidates.filter(\.look.isStation),
             unit: unit,
@@ -59,8 +60,8 @@ nonisolated extension VectorTilePainter {
             fonts: &fonts
         )
         let named = VectorTileLineLabels.lines(in: reading, language: language)
-        let streets = lineNames(named.filter { !$0.category.isPlacedAfterPoints }, clearOf: room.taken)
-        room = VectorTilePoints.Room(bounds: bounds, taken: streets.taken)
+        let early = named.filter { !$0.category.isPlacedAfterPoints }
+        let streets = VectorTileLineLabels.Layout(early, target: target, unit: unit, room: &room, fonts: &fonts)
         let oneWay = VectorTileArrows.lines(in: reading)
         let arrows = VectorTileArrows.Layout(oneWay, unit: unit, room: &room)
         let names = pointNames(main, among: placeCandidates, room: &room, fonts: &fonts)
@@ -103,13 +104,13 @@ nonisolated extension VectorTilePainter {
         fonts: inout LabelFonts
     ) -> PointNames {
         var written = VectorTilePoints.Names(main.filter(\.rank.isByHeight), unit: unit, room: &room, fonts: &fonts)
-        let waters = placeNames(places.filter { $0.category.turn == .afterSummits }, clearOf: room.taken)
-        for placement in waters.placements { room.take(placement.frame) }
+        let lakes = places.filter { $0.category.turn == .afterSummits }
+        let waters = VectorTileLabels.Layout(lakes, z: z, unit: unit, room: &room, fonts: &fonts)
         for candidate in main where !candidate.rank.isByHeight {
             written.place(candidate, unit: unit, room: &room, fonts: &fonts)
         }
-        let localities = placeNames(places.filter { $0.category.turn == .afterPoints }, clearOf: room.taken)
-        for placement in localities.placements { room.take(placement.frame) }
+        let last = places.filter { $0.category.turn == .afterPoints }
+        let localities = VectorTileLabels.Layout(last, z: z, unit: unit, room: &room, fonts: &fonts)
         return PointNames(points: written, waters: waters, localities: localities)
     }
 
@@ -136,8 +137,7 @@ nonisolated extension VectorTilePainter {
             fonts: &fonts,
             margin: VectorTileHouseNumbers.margin * unit
         )
-        let water = lineNames(lines, clearOf: room.taken)
-        room = VectorTilePoints.Room(bounds: bounds, taken: water.taken)
+        let water = VectorTileLineLabels.Layout(lines, target: target, unit: unit, room: &room, fonts: &fonts)
         let low = candidates.filter { $0.look.lowPriority && !$0.look.isEarlyIcon }
         var lowIcons = VectorTilePoints.Icons(low, unit: unit, room: &room)
         let lowNames = VectorTilePoints.Names(low, unit: unit, room: &room, fonts: &fonts)
@@ -151,39 +151,6 @@ nonisolated extension VectorTilePainter {
         numbers.draw(into: context)
         buildings.draw(into: context)
         lowNames.draw(into: context)
-    }
-
-    /// `candidates` set and placed clear of `occupied`: the names of places,
-    /// which claim room first, and the lakes' and the localities', which
-    /// wait their turn among the points.
-    private func placeNames(
-        _ candidates: [VectorTileLabels.Candidate],
-        clearOf occupied: [CGRect]
-    ) -> VectorTileLabels.Layout {
-        VectorTileLabels.Layout(
-            candidates,
-            z: z,
-            unit: unit,
-            bounds: bounds,
-            language: language,
-            occupied: occupied,
-            palette: palette
-        )
-    }
-
-    private func lineNames(
-        _ lines: [VectorTileLineLabels.NamedLine],
-        clearOf occupied: [CGRect]
-    ) -> VectorTileLineLabels.Layout {
-        VectorTileLineLabels.Layout(
-            lines,
-            target: target,
-            unit: unit,
-            bounds: bounds,
-            occupied: occupied,
-            language: language,
-            palette: palette
-        )
     }
 
     private func pointCandidates() -> [VectorTilePoints.Candidate] {

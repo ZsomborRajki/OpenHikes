@@ -62,6 +62,22 @@ nonisolated enum VectorTileFixture {
         "\(Int(meters.rounded())) m"
     }
 
+    /// `lines` named on the tile `target`, `bounds` on its picture, where
+    /// `taken` is taken already: how many names stand on it, and the room
+    /// taken once they do.
+    static func lineNames(
+        _ lines: [VectorTileLineLabels.NamedLine],
+        on target: VectorTileAddress,
+        in bounds: CGRect,
+        language: String,
+        taken: [CGRect] = []
+    ) -> (count: Int, boxes: [CGRect]) {
+        var room = VectorTilePoints.Room(bounds: bounds, taken: taken)
+        var fonts = LabelFonts(language: language)
+        let layout = VectorTileLineLabels.Layout(lines, target: target, unit: 2, room: &room, fonts: &fonts)
+        return (layout.count, room.taken)
+    }
+
     /// `layers`, decoded, drawn as `target` from the archive tile `source`,
     /// in `palette`'s colors.
     static func image(

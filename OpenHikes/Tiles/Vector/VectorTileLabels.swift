@@ -148,20 +148,19 @@ nonisolated enum VectorTileLabels {
     // MARK: Placing
 
     /// Each candidate, in order, centred on its point where that fits inside
-    /// `bounds` without touching a name already placed. A name that crosses
+    /// the tile without touching what has taken `room`. A name that crosses
     /// an edge is moved inward until it does not.
     /// - Parameters:
     ///   - sizes: each candidate's name, in pixels.
-    ///   - spacing: the room kept between two names, and from each edge.
-    ///   - occupied: the room taken before these names are placed.
+    ///   - spacing: the room kept from everything placed before, and from
+    ///     each edge.
     static func place(
         _ candidates: [Candidate],
         sizes: [CGSize],
-        bounds: CGRect,
         spacing: CGFloat,
-        occupied: [CGRect] = []
+        room: inout VectorTilePoints.Room
     ) -> [Placement] {
-        let inner = bounds.insetBy(dx: spacing, dy: spacing)
+        let inner = room.bounds.insetBy(dx: spacing, dy: spacing)
         var placed: [Placement] = []
         for (index, (candidate, size)) in zip(candidates, sizes).enumerated() {
             guard size.width <= inner.width, size.height <= inner.height else { continue }
@@ -171,9 +170,9 @@ nonisolated enum VectorTileLabels {
                 width: size.width,
                 height: size.height
             )
-            let reach = frame.insetBy(dx: -spacing, dy: -spacing)
-            let crowded = placed.contains { $0.frame.intersects(reach) } || occupied.contains { $0.intersects(reach) }
-            if !crowded { placed.append(Placement(index: index, frame: frame)) }
+            guard room.isFree(frame.insetBy(dx: -spacing, dy: -spacing)) else { continue }
+            room.take(frame)
+            placed.append(Placement(index: index, frame: frame))
         }
         return placed
     }
@@ -185,31 +184,26 @@ nonisolated enum VectorTileLabels {
         private let blocks: [Block]
         let placements: [Placement]
 
-        /// `candidates` set at `z` and placed inside `bounds`, with `unit`
-        /// pixels for each pixel of the style's 256-pixel tile, clear of
-        /// `occupied`, and inked as `palette` has each look's color.
+        /// `candidates` set at `z` and placed where they find room, with
+        /// `unit` pixels for each pixel of the style's 256-pixel tile.
         init(
             _ candidates: [Candidate],
             z: Int,
             unit: CGFloat,
-            bounds: CGRect,
-            language: String,
-            occupied: [CGRect] = [],
-            palette: VectorTilePalette = .carto
+            room: inout VectorTilePoints.Room,
+            fonts: inout LabelFonts
         ) {
-            var fonts = LabelFonts(language: language, palette: palette)
             blocks = candidates.map { candidate in
                 let look = VectorTileLabelStyle.look(of: candidate.category)
                 let size = (candidate.size ?? look.size.value(at: z)) * unit
                 let font = fonts.font(size: size, face: look.face)
-                return Block(candidate.name, font: font, color: look.color, unit: unit, palette: palette)
+                return Block(candidate.name, font: font, color: look.color, unit: unit, palette: fonts.palette)
             }
             placements = VectorTileLabels.place(
                 candidates,
                 sizes: blocks.map(\.size),
-                bounds: bounds,
                 spacing: VectorTileLabelStyle.spacing * unit,
-                occupied: occupied
+                room: &room
             )
         }
 

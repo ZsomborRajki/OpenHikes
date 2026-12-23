@@ -306,10 +306,7 @@ nonisolated enum VectorTileLineLabels {
 nonisolated extension VectorTileLineLabels {
     /// The line names placed on one tile, set and ready to draw.
     struct Layout {
-        private let names: [SetName]
-        /// The room taken once these names are placed: what was taken before
-        /// them, and their letters'.
-        let taken: [CGRect]
+        private var names: [SetName] = []
 
         /// How many names were placed, repeats included.
         var count: Int { names.count }
@@ -318,28 +315,27 @@ nonisolated extension VectorTileLineLabels {
         /// is narrower than this many sizes per character.
         private static let narrowestLetter: CGFloat = 0.25
 
-        /// `lines`, in order, each at as many of its marks inside `bounds` as
-        /// fit: inside `bounds`, clear of `occupied` and of each other, and no
-        /// nearer the same name than its look's
+        /// `lines`, in order, each at as many of its marks inside the tile as
+        /// fit: inside the tile, clear of what has taken `room` and of each
+        /// other, and no nearer the same name than its look's
         /// ``VectorTileLabelStyle/LineLook/repeatDistance``.
         init(
             _ lines: [NamedLine],
             target: VectorTileAddress,
             unit: CGFloat,
-            bounds: CGRect,
-            occupied: [CGRect],
-            language: String,
-            palette: VectorTilePalette = .carto
+            room: inout VectorTilePoints.Room,
+            fonts: inout LabelFonts
         ) {
             let z = target.z
             let spacing = VectorTileLabelStyle.spacing * unit
             // The picture's corner on the world's grid at its zoom.
             let side = CGFloat(VectorTileRasterizer.pixelSize)
             let origin = CGPoint(x: CGFloat(target.x) * side, y: CGFloat(target.y) * side)
-            var room = Room(inner: bounds.insetBy(dx: spacing, dy: spacing), spacing: spacing, taken: occupied)
-            var placed: [SetName] = []
+            let bounds = room.bounds
+            let inner = bounds.insetBy(dx: spacing, dy: spacing)
+            // Where each name already stands, by the letter at its middle.
+            var placedAt: [String: [CGPoint]] = [:]
             var texts: [String: SetText] = [:]
-            var fonts = LabelFonts(language: language, palette: palette)
             for line in lines {
                 let look = VectorTileLabelStyle.look(of: line.category)
                 let offset = look.offset(at: z) * unit
@@ -355,7 +351,7 @@ nonisolated extension VectorTileLineLabels {
                 let key = "\(line.category)/\(line.name)"
                 let font = fonts.font(size: size, face: look.face)
                 let text = texts[key]
-                    ?? SetText(line.name, font: font, color: look.color, unit: unit, palette: palette)
+                    ?? SetText(line.name, font: font, color: look.color, unit: unit, palette: fonts.palette)
                 texts[key] = text
                 let repeatDistance = look.repeatDistance * unit
                 // A name written beside its line is set along the line that
@@ -384,16 +380,22 @@ nonisolated extension VectorTileLineLabels {
                             centeredAt: spot,
                             maximumBend: look.bend
                         )
+                        guard let middle = letters.dropFirst(letters.count / 2).first?.center,
+                              !placedAt[line.name, default: []].contains(where: { spot in
+                                  hypot(spot.x - middle.x, spot.y - middle.y) < repeatDistance
+                              })
+                        else { continue }
                         let boxes = text.boxes(for: letters)
-                        if room.claim(name: line.name, letters: letters, boxes: boxes, apart: repeatDistance) {
-                            placed.append(SetName(text: text, letters: letters))
-                            break
-                        }
+                        guard boxes.allSatisfy({ inner.contains($0) }),
+                              boxes.allSatisfy({ room.isFree($0.insetBy(dx: -spacing, dy: -spacing)) })
+                        else { continue }
+                        for box in boxes { room.take(box) }
+                        placedAt[line.name, default: []].append(middle)
+                        names.append(SetName(text: text, letters: letters))
+                        break
                     }
                 }
             }
-            names = placed
-            taken = room.taken
         }
 
         /// Where along `path` the tile, `bounds` on its picture, tries a
@@ -437,36 +439,6 @@ nonisolated extension VectorTileLineLabels {
             for name in names { name.draw(into: context, halo: false) }
             context.restoreGState()
         }
-    }
-}
-
-/// The room left on a tile for names along lines.
-nonisolated private struct Room {
-    let inner: CGRect
-    let spacing: CGFloat
-    var taken: [CGRect]
-    var placedAt: [String: [CGPoint]] = [:]
-
-    /// Takes the room `boxes` need for `name`, if they fit inside the tile,
-    /// touch nothing placed, and stand at least `apart` from the same name.
-    mutating func claim(
-        name: String,
-        letters: [VectorTileLineLabels.Letter],
-        boxes: [CGRect],
-        apart repeatDistance: CGFloat
-    ) -> Bool {
-        guard let middle = letters.dropFirst(letters.count / 2).first?.center else { return false }
-        let nearSame = placedAt[name, default: []].contains { spot in
-            hypot(spot.x - middle.x, spot.y - middle.y) < repeatDistance
-        }
-        let fits = boxes.allSatisfy { inner.contains($0) }
-        let clear = !boxes.contains { box in
-            taken.contains { $0.insetBy(dx: -spacing, dy: -spacing).intersects(box) }
-        }
-        guard !nearSame, fits, clear else { return false }
-        taken += boxes
-        placedAt[name, default: []].append(middle)
-        return true
     }
 }
 

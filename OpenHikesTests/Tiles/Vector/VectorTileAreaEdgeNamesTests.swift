@@ -189,15 +189,8 @@ struct VectorTileAreaEdgeNamesTests {
     /// the world's grid crosses most of the way across.
     private func nameMiddle(_ category: VectorTileLabelStyle.LineCategory, along points: [CGPoint]) -> CGFloat? {
         let line = VectorTileLineLabels.NamedLine(category: category, name: "Narodni park", points: points)
-        let layout = VectorTileLineLabels.Layout(
-            [line],
-            target: VectorTileAddress(z: 13, x: 2, y: 0),
-            unit: 2,
-            bounds: frame,
-            occupied: [],
-            language: "sl"
-        )
-        let boxes = layout.taken
+        let target = VectorTileAddress(z: 13, x: 2, y: 0)
+        let boxes = VectorTileFixture.lineNames([line], on: target, in: frame, language: "sl").boxes
         return boxes.isEmpty ? nil : boxes.map(\.midY).reduce(0, +) / CGFloat(boxes.count)
     }
 
