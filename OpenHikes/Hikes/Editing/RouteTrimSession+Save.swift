@@ -30,29 +30,23 @@ extension RouteTrimSession {
         var save: (ModelContext) throws -> Void = { try $0.save() }
     }
 
-    /// Writes the cuts and the answers into the hike. Refused when the line
+    /// Writes the cuts and the answers into the hike. Refused when the hike
     /// was edited on another device meanwhile, because the distances are the
     /// old line's.
     ///
+    /// - Parameter shown: see ``isUnchanged(since:in:)``.
     /// - Returns: whether it landed. A refusal is in ``refusal``.
-    @discardableResult func save(to destination: Destination) async -> Bool {
+    @discardableResult func save(to destination: Destination, tappedOn shown: Int) async -> Bool {
         guard !isSaving else { return false }
         isSaving = true
         defer { isSaving = false }
-        let shown = sourcesRevision
         let edited = await editedLine()
-        // A load that landed meanwhile has already put the newer line in
-        // ``sources``.
-        guard sourcesRevision == shown else {
-            refusal = .lineChanged
-            return false
-        }
-        guard let edited, let sources else { return false }
         await destination.settle()
-        guard destination.settledLine() == sources.current else {
+        guard let sources, isUnchanged(since: shown, in: destination) else {
             refusal = .lineChanged
             return false
         }
+        guard let edited else { return false }
         // The line as it was saved is saved as that, with the figures it had:
         // an edit would only come close to them.
         if edited.route == sources.saved, edited.steps.isEmpty, edited.assembly?.isAsSaved != false,
@@ -91,14 +85,10 @@ extension RouteTrimSession {
     /// Only when the answers left nothing changed, because those are Save's to
     /// keep.
     ///
-    /// Refused when the hike no longer holds the line and the record the
-    /// screen showed: another device's edit can land before the screen
-    /// reloads, and nobody here has seen its checks.
+    /// Refused when the hike was edited on another device meanwhile, because
+    /// nobody here has seen its checks.
     ///
-    /// - Parameter shown: the ``sourcesRevision`` the button was drawn over.
-    ///   Taken there, because a reload queued at the tap lands before this
-    ///   runs. The record is compared by its bytes: see
-    ///   ``RouteEditSources/recordData``.
+    /// - Parameter shown: see ``isUnchanged(since:in:)``.
     @discardableResult func confirmChecks(in destination: Destination, tappedOn shown: Int) async -> Bool {
         guard !isSaving else { return false }
         isSaving = true
@@ -106,10 +96,7 @@ extension RouteTrimSession {
         await settled()
         await destination.settle()
         guard let sources, !hasChanges else { return false }
-        guard sourcesRevision == shown,
-              destination.settledLine() == sources.current,
-              let record = sources.recordData, destination.hike.routeEditData == record
-        else {
+        guard sources.recordData != nil, isUnchanged(since: shown, in: destination) else {
             refusal = .lineChanged
             return false
         }
@@ -125,6 +112,20 @@ extension RouteTrimSession {
         )
         adopt(looked)
         return true
+    }
+
+    /// Whether the hike still holds the line and the record the screen
+    /// showed: another device's edit can land before the screen reloads. The
+    /// record is asked for too, because an answer for a stretch the trim cuts
+    /// off changes nothing else. By its bytes: see
+    /// ``RouteEditSources/recordData``.
+    ///
+    /// - Parameter shown: the ``sourcesRevision`` the button was drawn over.
+    ///   Taken there, because a reload queued at the tap lands before the tap
+    ///   is acted on.
+    private func isUnchanged(since shown: Int, in destination: Destination) -> Bool {
+        guard let sources, sourcesRevision == shown, destination.settledLine() == sources.current else { return false }
+        return sources.recordData == nil || destination.hike.routeEditData == sources.recordData
     }
 
     private func revertOutcome(
