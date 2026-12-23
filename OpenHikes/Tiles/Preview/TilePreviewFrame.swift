@@ -13,8 +13,7 @@ import OpenHikesShared
 /// A square block of tiles at one zoom: the ground every map card shows, so the
 /// cards differ only in how they draw it. Snapped to the tile grid rather than
 /// centred on the hiker, so the cache already holds it the next time *Map
-/// Modes* opens. For a commercial source that is one billed request a tile for
-/// each neighbourhood, not for each visit.
+/// Modes* opens.
 nonisolated struct TilePreviewFrame: Hashable, Sendable {
     /// Trail level: paths, contours and hillshading all draw.
     static let defaultZoom = 14
@@ -91,7 +90,7 @@ nonisolated struct TilePreviewFrame: Hashable, Sendable {
 nonisolated enum TilePreviewSource: Equatable, Sendable {
     /// One of MapKit's own maps, snapshotted over the same block.
     case systemMap(SystemMapStyle)
-    /// The provider's raster tiles, through the tile cache under its own id.
+    /// The provider's tiles, through the tile cache under its own id.
     case tiles(providerID: String, urlTemplate: String)
 
     init(_ provider: TileProvider) {

@@ -5,8 +5,9 @@
 //  A digest of what a drawn tile looks like that its key says nothing of, kept
 //  by ``VectorTileArchives`` so that a change draws every tile again. It covers
 //  the palette tables, the relief's light and the zoom and access rules for
-//  early icons. A change to calculated colors, widths or drawing order takes
-//  effect only as the archives next move.
+//  early icons. A change to calculated colors, widths or drawing order reaches
+//  a stored tile only once it is past its age, or drawn again for another
+//  reason such as new archives: until then old and new stand side by side.
 //
 
 import CryptoKit

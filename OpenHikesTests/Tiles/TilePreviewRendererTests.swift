@@ -2,9 +2,9 @@
 //  TilePreviewRendererTests.swift
 //  OpenHikesTests
 //
-//  The compositor behind a Settings map card: four tiles from the cache into
-//  one square, or nothing at all — a card with a hole in it reads as a broken
-//  map, where the placeholder reads as "not loaded yet".
+//  The compositor behind a map card on *Map Modes*: four tiles from the cache
+//  into one square, or nothing at all — a card with a hole in it reads as a
+//  broken map, where the placeholder reads as "not loaded yet".
 //
 
 import Foundation
