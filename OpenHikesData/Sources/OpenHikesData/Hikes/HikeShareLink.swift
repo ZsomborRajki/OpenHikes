@@ -52,7 +52,8 @@ public final class HikeShareLink {
     public var hikeID = UUID()
     /// SHA-256 of the document the record holds, in hex: what says whether
     /// the hike has changed since, and so whether sharing it again hands out
-    /// this link or makes a new one.
+    /// this link or makes a new one. Emptied when an unconfirmed link is
+    /// stopped, so that a record landing after the stop is deleted.
     public var digest: String = ""
     /// Whether the record is known to have been saved. A link not yet
     /// confirmed is never handed out, and is deleted by *Stop Sharing* like

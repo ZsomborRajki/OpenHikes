@@ -58,6 +58,16 @@ struct HikeLinkSharingTests {
         return hikeID
     }
 
+    /// Shares the hike and takes the confirmation back, as another device has
+    /// the link until that arrives, then waits until its save is over.
+    private func shareUnconfirmed(through publisher: StubHikeLinkPublisher) async throws -> String {
+        let linkID = try await sharing(publisher).share(hike, source: source()).get()
+        try rows().forEach { $0.isConfirmed = false }
+        try context.save()
+        afterTheSettleWindow()
+        return linkID
+    }
+
     private func pastTheLateRowWindow() {
         clock.now = clock.now.addingTimeInterval(HikeLinkSharing.lateRowSeconds + 1)
     }
@@ -252,9 +262,11 @@ struct HikeLinkSharingTests {
         #expect(try rows().isEmpty)
         #expect(publisher.withdrawn.count == 2)
     }
+}
 
-    // MARK: Deleted hikes and the sweep
+// MARK: Deleted hikes and the sweep
 
+extension HikeLinkSharingTests {
     @Test("a deleted hike's links are stopped at once")
     func stopsADeletedHikesLinks() async throws {
         let publisher = StubHikeLinkPublisher()
@@ -347,6 +359,47 @@ struct HikeLinkSharingTests {
         await sharing.sweep(in: context)
         #expect(try rows().map(\.linkID) == [live])
         #expect(try context.fetch(FetchDescriptor<HikeLinkSighting>()).map(\.linkID) == [live])
+    }
+
+    @Test("the sweep confirms a link that is live, though its confirmation never came, and it is handed out again")
+    func sweepConfirmsALiveLink() async throws {
+        let publisher = StubHikeLinkPublisher()
+        let linkID = try await shareUnconfirmed(through: publisher)
+
+        let nextLaunch = sharing(publisher)
+        await nextLaunch.sweep(in: context)
+        #expect(publisher.withdrawn.isEmpty)
+        #expect(try rows().map(\.isConfirmed) == [true])
+        #expect(try await nextLaunch.share(hike, source: source()).get() == linkID)
+    }
+
+    @Test("the sweep leaves a link the server cannot answer for as it is")
+    func sweepLeavesAnUnansweredLink() async throws {
+        let linkID = try await shareUnconfirmed(through: StubHikeLinkPublisher())
+
+        let unreachable = StubHikeLinkPublisher(existsFailure: .unreachable)
+        await sharing(unreachable).sweep(in: context)
+        #expect(unreachable.withdrawn.isEmpty)
+        #expect(try rows().map(\.linkID) == [linkID])
+        #expect(try rows().map(\.isConfirmed) == [false])
+    }
+
+    @Test(
+        "the sweep deletes a stopped link whose save landed after the stop",
+        arguments: [nil, HikeLinkFailure.unreachable]
+    )
+    func sweepFinishesAStop(withdrawFailure: HikeLinkFailure?) async throws {
+        let failing = StubHikeLinkPublisher(publishFailure: .unreachable, withdrawFailure: withdrawFailure)
+        _ = await sharing(failing).share(hike, source: source())
+        #expect(await sharing(failing).stop(hike) == withdrawFailure ?? .stillSaving)
+        let linkID = try #require(try rows().first).linkID
+
+        let publisher = StubHikeLinkPublisher()
+        try await publisher.publish(Data(), as: linkID)
+        afterTheSettleWindow()
+        await sharing(publisher).sweep(in: context)
+        #expect(publisher.withdrawn == [[linkID]])
+        #expect(try rows().isEmpty)
     }
 }
 
