@@ -2,21 +2,12 @@
 //  LibraryHistoryRow.swift
 //  OpenHikes
 //
-//  One activity in the library's *History*: the trail's line, its name, then
-//  the day, how far and how long. A walk along a saved trail ends with the
-//  ring its trail's own History leads it with, so a row reads at a glance as
-//  part of a trail or the whole of a recording.
+//  One activity in the library's *History*. The month is the section's header,
+//  so the row says the day alone.
 //
-//  The month is the section's header, so the row says the day alone. What it
-//  says is ``LibraryHistoryRowFigures``'.
-//
-//  ## A walk with no trail
-//
-//  A walk can be in the library before its trail is (`LibraryHistory.swift`).
-//  Its row is drawn from what the walk's own row says: the figures and the
-//  ring, under the name and in the colour its summary gives a walk whose
-//  hike has gone (``WalkSummaryView``), with a walker where the line would
-//  be. The trail arriving draws the row as any other.
+//  A walk whose trail is not in the library is drawn from its own row, under
+//  the name and in the color ``WalkSummaryView`` gives a walk whose hike has
+//  gone, so the row and the screen it opens agree.
 //
 
 import OpenHikesData
@@ -24,11 +15,11 @@ import SwiftUI
 
 struct LibraryHistoryRow: View {
     let entry: LibraryHistory.Entry
-    /// The hike as it is now, which names and colours the row, or `nil` for
-    /// a walk whose trail the library does not hold.
+    /// Names and colors the row. `nil` for a walk whose trail the library does
+    /// not hold.
     let hike: Hike?
-    /// The calendar the history's months were cut by, so a row's day is in
-    /// the month it stands under.
+    /// The calendar the months were cut by, so a row's day is in the month it
+    /// stands under.
     let calendar: Calendar
 
     @Environment(\.locale) private var locale
@@ -55,11 +46,9 @@ struct LibraryHistoryRow: View {
     }
 
     private static let identifier = "history-row"
-    /// Two, so the day, the distance and the time are all read in the side
-    /// panel, where one line beside the ring cuts the time off.
+    /// Two, because in the side panel one line beside the ring cuts the time
+    /// off.
     private static let subtitleLines = 2
-    /// The colour ``WalkSummaryView`` gives a walk whose hike has gone, so
-    /// the row and the screen it opens are one colour.
     private static let trailLessTint = Color.green
     /// What a walk's own History leads its rows with (``HikeWalkHistory``).
     private static let trailLessSymbol = "figure.walk"

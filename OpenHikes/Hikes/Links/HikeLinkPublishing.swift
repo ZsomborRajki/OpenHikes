@@ -2,73 +2,59 @@
 //  HikeLinkPublishing.swift
 //  OpenHikes
 //
-//  Where a link's document is put, and taken away: the public database in the
-//  app (``CloudKitHikeLinkTransport``), a stand-in in a UI scenario
-//  (``SeededHikeLinkTransport``), a stub in a suite. Nothing else may reach a
-//  database strangers read, so a launch that runs tests gets none — see
-//  ``OpenHikesModel/makeHikeLinkPublisher()``.
-//
-//  Also the link itself: its id, and the address it is read at.
+//  Where a link's document is put, and taken away, and the link's own id and
+//  address. Nothing but the app may reach a database strangers read, so a
+//  launch that runs tests gets no publisher
+//  (``OpenHikesModel/makeHikeLinkPublisher()``).
 //
 
 import Foundation
 import Security
 
-/// Saves, finds and deletes the records links are read from.
-///
 /// Off the main actor by contract: every call is a network round trip.
 nonisolated protocol HikeLinkPublishing: Sendable {
-    /// Whether this phone may save a link: asked before a link is named, so
+    /// Whether this phone may save a link. Asked before a link is named, so
     /// that nothing stands between a row being written and its save starting,
     /// which is what bounds when the save can land.
     @concurrent
     func checkAccount() async throws(HikeLinkFailure)
 
-    /// Saves `document` as the record named `linkID`.
-    ///
-    /// A record already under that name is one this app made — the name is
-    /// random, and nobody else picks from the same space — so it reads as
-    /// saved, which is what lets a save whose answer was lost be sent again.
+    /// A record already under `linkID` reads as saved: the name is random, and
+    /// nobody else picks from the same space. So a save whose answer was lost
+    /// can be sent again.
     @concurrent
     func publish(_ document: Data, as linkID: String) async throws(HikeLinkFailure)
 
-    /// Whether the record named `linkID` is there: a link stopped on another
-    /// device, or taken down by a reviewer, is not.
     @concurrent
     func exists(_ linkID: String) async throws(HikeLinkFailure) -> Bool
 
-    /// Deletes the records named `linkIDs`, and says which are gone. A record
-    /// that was already gone is gone: it is what was asked for.
+    /// Says which are gone. A record that was already gone is gone.
     @concurrent
     func withdraw(_ linkIDs: [String]) async -> HikeLinkWithdrawal
 }
 
-/// What a withdrawal did: the names whose records are gone, and why the rest
-/// are not.
+/// The names whose records are gone, and why the rest are not.
 nonisolated struct HikeLinkWithdrawal: Equatable, Sendable {
     var gone: Set<String> = []
     /// `nil` when every record named is gone.
     var failure: HikeLinkFailure?
 }
 
-/// Deletes in batches a single CloudKit request takes, halving a batch the
-/// server says is too large, so that no number of links a hike gathers can
-/// make it impossible to stop them.
+/// Deletes in batches a single CloudKit request takes, halving one the server
+/// says is too large, so that no number of links can make it impossible to stop
+/// them.
 nonisolated enum HikeLinkBatches {
-    /// Why one batch was not deleted.
     enum Refusal: Error, Equatable {
         case failed(HikeLinkFailure)
         /// The server's limit on one request: try smaller.
         case tooMany
     }
 
-    /// Half CloudKit's documented 400 items a request, so a batch is well
-    /// inside it.
+    /// Half CloudKit's documented 400 items a request.
     static let largest = 200
 
-    /// Deletes `linkIDs` through `delete`, one batch at a time. Stops at the
-    /// first batch that fails other than for its size, keeping what the
-    /// batches before it took away.
+    /// Stops at the first batch that fails other than for its size, keeping
+    /// what the batches before it took away.
     static func withdraw(
         _ linkIDs: [String],
         largest: Int = largest,
@@ -111,8 +97,8 @@ nonisolated enum HikeLinkFailure: LocalizedError, Equatable, Sendable {
     case nothingToShare
     /// No Apple Account on the phone, or one that may not use iCloud.
     case notSignedIn
-    /// A stop deleted every record, but a link of the hike may still be on
-    /// its way, and its name is kept to be stopped again.
+    /// A stop deleted every record, but a link may still be on its way, and its
+    /// name is kept to be stopped again.
     case stillSaving
     /// Anything else. Logged where it happened.
     case unavailable
@@ -140,30 +126,27 @@ nonisolated enum HikeLinkFailure: LocalizedError, Equatable, Sendable {
     }
 }
 
-/// A link's id and address.
 nonisolated enum HikeLink {
     /// Where openhikes.app reads a link: the site's root, then the id.
     static let site = "https://openhikes.app/"
-    /// How long an id is. With 62 symbols a place, about 131 bits.
+    /// With 62 symbols a place, about 131 bits.
     static let idLength = 22
-    /// What an id is spelled in: the reader takes nothing else.
+    /// The reader takes nothing else.
     static let alphabet = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz".utf8)
 
-    /// The address a recipient opens for `id`.
     static func url(for id: String) -> URL? {
         URL(string: site + id)
     }
 
     /// A new id, from the system's cryptographic source.
     ///
-    /// The id is all that keeps a link private: the record type has no
-    /// index, so nobody can list links, and a stranger finds one only by
-    /// guessing its name. So the name is never derived from anything (not
-    /// the hike's id, which other records carry) and never from a
-    /// pseudo-random generator a seed could reproduce.
+    /// The id is all that keeps a link private: the record type has no index,
+    /// so a stranger finds one only by guessing its name. So it is never
+    /// derived from anything, and never from a generator a seed could
+    /// reproduce.
     ///
-    /// A byte is kept only below 248, the largest multiple of 62 a byte
-    /// holds, so every symbol is equally likely.
+    /// A byte is kept only below 248, the largest multiple of 62 a byte holds,
+    /// so every symbol is equally likely.
     static func makeID() -> String {
         let unbiasedLimit = UInt8(alphabet.count * 4)
         var symbols: [UInt8] = []

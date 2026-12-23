@@ -2,21 +2,16 @@
 //  LibraryHistoryRowFigures.swift
 //  OpenHikes
 //
-//  What a row of the library's *History* says under its trail's name: the
-//  day, how far and how long, and for a walk along a saved trail how much of
-//  it was covered. Apart from ``LibraryHistoryRow``, which only draws it, so
-//  the words can be asserted without a view.
+//  What a row of the library's *History* says under its title. A value of its
+//  own, so the words can be asserted without a view.
 //
 
 import Foundation
 import OpenHikesData
 import OpenHikesShared
 
-/// What a history row says under its title, drawn and spoken.
-///
-/// A value of its own so the words can be asserted without a view: the drawn
-/// line is shorthand, a weekday, a middle dot and an abbreviated duration,
-/// and the spoken one is the same figures in words.
+/// The drawn line is shorthand, and the spoken one is the same figures in
+/// words.
 nonisolated struct LibraryHistoryRowFigures {
     let entry: LibraryHistory.Entry
     let calendar: Calendar
@@ -31,8 +26,8 @@ nonisolated struct LibraryHistoryRowFigures {
         return parts.joined(separator: " · ")
     }
 
-    /// The same, in words, and with how much of its trail a walk covered:
-    /// the ring is hidden from VoiceOver, as every row's mark is.
+    /// With how much of its trail a walk covered too, because the ring is
+    /// hidden from VoiceOver.
     var spokenSubtitle: String {
         let day = entry.date.formatted(dateStyle.weekday(.wide).day().month(.wide).year())
         let length = distance.formatted(.measurement(width: .wide, usage: .road).locale(locale))

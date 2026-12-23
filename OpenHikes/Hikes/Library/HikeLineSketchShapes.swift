@@ -2,17 +2,13 @@
 //  HikeLineSketchShapes.swift
 //  OpenHikes
 //
-//  The two shapes a row's tile draws a ``HikeLineSketch`` with: its line,
-//  and the dot where the walk began (``TrailLineTile``).
-//
-//  Apart from the tile, which is body code alone and left out of the
-//  coverage measurement (`Scripts/coverage-exclusions.txt`), because these
-//  lay points into a rectangle, and that is held by `HikeLineSketchTests`.
+//  The two shapes ``TrailLineTile`` draws a ``HikeLineSketch`` with. Apart from
+//  the tile, which is body code left out of the coverage measurement, because
+//  these hold arithmetic.
 //
 
 import SwiftUI
 
-/// A sketch's runs, laid into the shape's rectangle.
 nonisolated struct HikeLineSketchLine: Shape {
     let sketch: HikeLineSketch
 
@@ -21,7 +17,7 @@ nonisolated struct HikeLineSketchLine: Shape {
     }
 }
 
-/// The dot on the point a sketch's line begins at, `size` across.
+/// The dot where the walk began, `size` across.
 nonisolated struct HikeLineSketchStart: Shape {
     let sketch: HikeLineSketch
     let size: CGFloat

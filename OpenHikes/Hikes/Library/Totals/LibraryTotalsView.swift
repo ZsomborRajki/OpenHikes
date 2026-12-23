@@ -2,25 +2,10 @@
 //  LibraryTotalsView.swift
 //  OpenHikes
 //
-//  *Totals*: how far the hiker has walked this year, against last year, and
-//  in all — see ``LibraryTotals`` for what counts and why.
-//
-//  The sums are worked out when the screen opens, off the main actor, and not
-//  kept: a library changes by a hike at a time and re-summing one on open is
-//  cheaper than keeping a second copy of every figure in step with it. While
-//  the screen is up they are worked out again whenever a hike or a walk they
-//  read is added, removed or saved, and for nothing else (``ShownLibrary``).
-//
-//  A library that could not be read says so, with *Try Again*, rather than
-//  showing the zeroes an empty one would: nothing is summed from half a read.
-//  A library in which nothing counts yet says what would.
-//
-//  The screen is drawn the way Apple draws a year of activity, in Health and
-//  in Fitness: cards, each a measurement with its figure in rounded numerals
-//  — see `TotalsCard.swift` for the pieces, ``TotalsDistanceCard`` for the
-//  year's distance and its months, ``TotalsYearTiles`` for the year's other
-//  figures, ``TotalsHighlightCard`` for the year against last year, and
-//  `TotalsRowCards.swift` for everything walked and the records.
+//  *Totals*: how far the hiker has walked this year, against last year, and in
+//  all. ``LibraryTotals`` has what counts, and ``ShownLibrary`` when it is
+//  summed again. No figure is stored, because summing the library on open is
+//  cheaper than keeping a second copy of each in step with it.
 //
 
 import OpenHikesData
@@ -28,17 +13,15 @@ import SwiftData
 import SwiftUI
 
 struct LibraryTotalsView: View {
-    /// Above whatever stands in the figures' place: the wait, a failed read
-    /// or an empty library.
+    /// Above whatever stands in the figures' place.
     private static let noticeTopPadding: CGFloat = 40
 
-    /// Opens one of the records, the way a row of the library does.
+    /// Opens the hike that holds a record.
     var onOpenHike: (Hike) -> Void = { _ in /* no-op default */ }
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.calendar) private var calendar
     @Environment(\.timeZone) private var timeZone
-    /// The figures, kept true to the library while the screen is up.
     @State private var shown = ShownLibrary<LibraryTotals>()
     /// Bumped by *Try Again*, which starts the follow, and its sum, again.
     @State private var attempt = 0
@@ -69,7 +52,6 @@ struct LibraryTotalsView: View {
                     .padding(.top, Self.noticeTopPadding)
             }
         }
-        // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel()
         .navigationTitle("Totals")
         #if os(iOS)
@@ -80,8 +62,8 @@ struct LibraryTotalsView: View {
         }
     }
 
-    /// The record's hike, fetched here where the context is, or nothing for
-    /// one deleted since the figures were summed.
+    /// Fetched here, where the context is. A hike deleted since the figures
+    /// were summed opens nothing.
     private func open(_ hikeID: UUID) {
         let descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
         guard let hike = try? modelContext.fetch(descriptor).first else { return }
@@ -89,13 +71,7 @@ struct LibraryTotalsView: View {
     }
 }
 
-/// The figures, once there are some. Its own view so the loading state above
-/// is the only thing the screen's own body decides.
-///
-/// The year first: its distance over the months, then its other four
-/// measurements a tile each, then how it stands against last year by this
-/// day. Everything walked in all and the records follow, and what counts
-/// is said at the foot.
+/// The figures, once there are some.
 private struct LibraryTotalsContent: View {
     private static let footnoteSpacing: CGFloat = 8
 
@@ -151,9 +127,7 @@ private struct LibraryTotalsContent: View {
     }
 }
 
-/// What counts as walked, in the one place it is worded: under the figures,
-/// in their place while there are none, and where the library's history has
-/// nothing to list (``LibraryHistoryList``).
+/// What counts as walked, in the one place it is worded.
 struct LibraryTotalsCountingNote: View {
     var body: some View {
         Text("""
@@ -163,8 +137,7 @@ struct LibraryTotalsCountingNote: View {
     }
 }
 
-/// A library in which nothing counts yet: what would count, where a year
-/// of zeroes over an empty chart used to stand.
+/// A library in which nothing counts yet.
 private struct LibraryTotalsEmpty: View {
     var body: some View {
         ContentUnavailableView {

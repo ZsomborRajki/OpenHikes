@@ -2,46 +2,36 @@
 //  TotalsDistanceReadout.swift
 //  OpenHikes
 //
-//  What stands over *Totals*' month chart: how far was walked this year, and
-//  last year beside it. With a finger on the chart it is the month under the
-//  finger instead, the way Health's charts read out the bar that is touched.
+//  What stands over *Totals*' month chart: the two years' distances, or, with a
+//  finger on the chart, those of the month under it. A value, so that what the
+//  figures say is asserted without a chart.
 //
-//  Each figure is named for its year, and the name is the same with a finger
-//  on the chart as without: the name, with its dot, is what says which
-//  figure is which year's, so it must not change under the finger. The
-//  month is named once, beside the card's heading — see
-//  ``LibraryTotals/yearName`` for why it is never a month with its year.
-//
-//  A value, so that what the figures say is asserted without a chart: which
-//  year is left out, what a month only one year has reads as, and what a
-//  selection that names no month falls back to.
+//  Each figure keeps its year's name with a finger on the chart, because the
+//  name is what says which figure is which year's. The month is named once,
+//  beside the card's heading.
 //
 
 import Foundation
 
 nonisolated struct TotalsDistanceReadout: Equatable, Sendable {
-    /// One year's figure.
     struct Side: Equatable, Sendable {
         /// The year's name, whatever is selected.
         let label: String
-        /// `nil` for a month this year does not have: a common Hebrew year
-        /// has no Adar I to stand beside a leap year's.
+        /// `nil` for a month this year does not have.
         let meters: Double?
     }
 
-    /// The month under the finger, named in full, or `nil` for the whole
-    /// year. Named from this year's month where it has one, as the chart's
-    /// axis names the column: one number can be two months, as a Hebrew
-    /// year's 7 is Adar, or Adar II in a leap year.
+    /// The month under the finger, named in full, or `nil` for the whole year.
+    /// From this year's month where it has one, as the chart's axis names the
+    /// column.
     let month: String?
     let thisYear: Side
-    /// `nil` when nothing was walked last year — see
-    /// ``LibraryTotals/hasLastYear``.
+    /// `nil` when nothing was walked last year.
     let lastYear: Side?
 
-    /// - Parameter selectedKey: The ``LibraryTotals/Month/chartKey`` of the
-    ///   bar under the finger, or `nil` for the whole year. A key that is no
-    ///   month of either year reads as the whole year too.
+    /// - Parameter selectedKey: The ``LibraryTotals/Month/chartKey`` under the
+    ///   finger. `nil`, or a key that is no month of either year, reads as the
+    ///   whole year.
     init(totals: LibraryTotals, selectedKey: String?, locale: Locale) {
         let column = selectedKey.flatMap { key in
             totals.monthColumns.first { $0.month.chartKey == key }

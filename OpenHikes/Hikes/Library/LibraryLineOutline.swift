@@ -2,48 +2,25 @@
 //  LibraryLineOutline.swift
 //  OpenHikes
 //
-//  A hike's line thinned until the map can afford every hike in the library
-//  at once.
+//  A hike's line thinned until the map can afford every hike in the library at
+//  once: at most ``maximumPoints`` points, cut at its pauses. Two passes, in
+//  metres on a plane of the run's own, so that the search is arithmetic rather
+//  than trigonometry per point:
 //
-//  The map draws each finished hike faded beneath the selected one (see
-//  `LibraryLines.swift`). A day's recording is twenty thousand points, and a
-//  library is as long as a hiker's walking life, so what the map keeps for a
-//  hike that is not selected is this: at most ``maximumPoints`` points, cut
-//  where the hike was paused. The selected hike is still drawn from its whole
-//  line, by its own renderer.
+//  1. A point closer than ``minimumSpacingMeters`` to the last one kept goes.
+//     That is most of a recording and none of its shape.
+//  2. The rest is cut to the budget by Ramer–Douglas–Peucker run the other way
+//     round: the span whose farthest point is farthest from it is split next,
+//     until the budget is spent. It is one pass, where
+//     ``CommunityRouteOutline``'s doubled tolerance is one per doubling, and a
+//     library is read at every launch.
 //
-//  ## How it is thinned
+//  Both measure against the segment, never the line through its ends, on which
+//  an out-and-back's turnaround would lie.
 //
-//  Two passes, both in metres on the run's own tangent plane
-//  (``RouteGeometry/localOffset(from:to:)``), so the search below is
-//  arithmetic rather than trigonometry per point:
-//
-//  1. A point closer than ``minimumSpacingMeters`` to the last one kept is
-//     dropped. That is most of a walking recording, a fix a second being a
-//     metre or two, and none of its shape: it is under the width of the line
-//     at every zoom a valley fits on screen at.
-//  2. What is left is cut to the budget by Ramer–Douglas–Peucker run the other
-//     way round. ``CommunityRouteOutline`` doubles a tolerance until its
-//     answer fits, which is a whole pass per doubling and fine once per
-//     upload; a library is read at every launch. Here the span whose farthest
-//     point is farthest from it is split next, until the budget is spent or
-//     nothing is farther than ``toleranceFloorMeters``: one pass, the budget
-//     met exactly, and the points spent where the shape is, across every run
-//     of the hike at once.
-//
-//  Measured against the segment, not the line through its ends, for the
-//  reason ``CommunityRouteOutline`` gives (#964): an out-and-back's turnaround
-//  sits on the line through where it starts and stops.
-//
-//  ## Pauses
-//
-//  A paused leg is not trail (#962), so the outline is cut where the line is
-//  and drawn as runs. A GPX file opens a pause at every `<trkseg>`, and
-//  nothing bounds how many a file holds, so only the ``pauseBudget`` longest
-//  breaks stay breaks and the rest are folded into the line, as the watch's
-//  package folds them (`WatchTrailPackage+Budget.swift`, #1023). That is what
-//  keeps ``maximumPoints`` a bound rather than a hope: every run keeps both
-//  of its ends.
+//  Nothing bounds how many pauses a GPX file holds, and every run keeps both of
+//  its ends. So only the ``pauseBudget`` longest stay breaks and the rest are
+//  folded into the line, which is what makes ``maximumPoints`` a bound.
 //
 
 import Algorithms
@@ -53,33 +30,28 @@ import OpenHikesData
 import OpenHikesShared
 
 nonisolated enum LibraryLineOutline {
-    /// The most points one hike's outline carries, across all of its runs.
-    ///
-    /// Enough that a switchbacked climb still reads as switchbacks at the zoom
-    /// a valley fits on screen at, and few enough that a library of hundreds
-    /// is a few megabytes and a tap measures it in a few milliseconds.
+    /// The most points across all of a hike's runs: enough that switchbacks
+    /// read as switchbacks with a valley on screen, few enough that a library
+    /// of hundreds is a few megabytes and a tap measures it in milliseconds.
     static let maximumPoints = 256
 
-    /// The most pauses an outline keeps as breaks. Each costs two points of
-    /// ``maximumPoints``, so this leaves most of the budget to the shape.
+    /// Each costs two points of ``maximumPoints``, so this leaves most of the
+    /// budget to the shape.
     static let pauseBudget = 32
 
-    /// How close a point may be to the last one kept before it is dropped.
     static let minimumSpacingMeters: Double = 4
 
     /// How far a point has to be from the line that would replace it to be
-    /// worth a point of the budget at all.
+    /// worth a point of the budget.
     static let toleranceFloorMeters: Double = 2
 
-    /// `route` thinned and cut at its pauses: runs of two points or more, in
-    /// order, or none for a route with no line in it.
+    /// Runs of two points or more, in order, or none for a route with no line.
     static func runs(
         of route: [RouteCoordinate],
         maximumPoints: Int = Self.maximumPoints,
         pauseBudget: Int = Self.pauseBudget
     ) -> [[CLLocationCoordinate2D]] {
-        // Every run keeps both of its ends, so no more breaks than the points
-        // can pay for, as in the watch's package.
+        // No more breaks than the points can pay for.
         let affordable = max(0, min(pauseBudget, (maximumPoints - 2) / 2))
         let spaced = keptRuns(of: route, pauseBudget: affordable).compactMap { range in
             let points = spacedOut(route[range])
@@ -88,12 +60,9 @@ nonisolated enum LibraryLineOutline {
         return fitted(spaced, maximumPoints: maximumPoints)
     }
 
-    /// The route's walked runs, with every pause past the ``pauseBudget``
-    /// longest folded back into the line.
-    ///
-    /// Longest by the gap on the ground, ties to the earlier, so the same
-    /// route always cuts the same way. A gap nobody can measure is no reason
-    /// to keep a break over one that can be.
+    /// The route's walked runs, with every pause past the `pauseBudget` longest
+    /// folded back into the line. Longest by the gap on the ground, ties to the
+    /// earlier, so that the same route always cuts the same way.
     static func keptRuns(of route: [RouteCoordinate], pauseBudget: Int) -> [Range<Int>] {
         let runs = route.trailRuns
         guard runs.pausedLegs.count > pauseBudget else { return runs.walkedRuns }
@@ -104,15 +73,13 @@ nonisolated enum LibraryLineOutline {
         // Ranked so the earlier of two equal gaps is the greater.
         let kept = runs.pausedLegs.indices
             .max(count: max(0, pauseBudget)) { gaps[$0] != gaps[$1] ? gaps[$0] < gaps[$1] : $0 > $1 }
-            // The point each kept pause arrives at, which is what a pause is
-            // named by — see ``TrailRuns``.
+            // A pause is named by the point it arrives at: see ``TrailRuns``.
             .map { runs.pausedLegs[$0] + 1 }
         return TrailRuns(pointCount: route.count, pauseIndices: kept).walkedRuns
     }
 
-    /// The run's valid points, less every one closer than
-    /// ``minimumSpacingMeters`` to the point kept before it. The run's last
-    /// point is kept whatever, so the line ends where the walk did.
+    /// The run's valid points, less those too close to the point kept before
+    /// them. The last is kept whatever, so the line ends where the walk did.
     static func spacedOut(_ points: some Collection<RouteCoordinate>) -> [CLLocationCoordinate2D] {
         let spacing = minimumSpacingMeters * minimumSpacingMeters
         var kept: [CLLocationCoordinate2D] = []
@@ -134,7 +101,6 @@ nonisolated enum LibraryLineOutline {
         return kept
     }
 
-    /// `runs` cut down to `maximumPoints` between them, each keeping its ends.
     static func fitted(_ runs: [[CLLocationCoordinate2D]], maximumPoints: Int) -> [[CLLocationCoordinate2D]] {
         guard runs.reduce(0, { $0 + $1.count }) > maximumPoints else { return runs }
         let planes = runs.map { run in run.map { Plane.Point(RouteGeometry.localOffset(from: run[0], to: $0)) } }
@@ -176,8 +142,7 @@ nonisolated private extension LibraryLineOutline {
             }
         }
 
-        /// How far `point` is from the segment between `start` and `end`:
-        /// from the nearest point *on* it, clamped to its ends.
+        /// From the nearest point *on* the segment, clamped to its ends.
         static func distance(of point: Point, from start: Point, to end: Point) -> Double {
             let east = end.east - start.east
             let north = end.north - start.north
@@ -188,8 +153,8 @@ nonisolated private extension LibraryLineOutline {
         }
     }
 
-    /// The points strictly between two kept ones, and the one of them
-    /// farthest from the segment that would replace them.
+    /// The points between two kept ones, and the one farthest from the segment
+    /// that would replace them.
     struct Span: Comparable {
         let error: Double
         let run: Int
@@ -197,7 +162,6 @@ nonisolated private extension LibraryLineOutline {
         let last: Int
         let farthest: Int
 
-        /// `nil` for a span with no point between its ends.
         init?(run: Int, first: Int, last: Int, in plane: [Plane.Point]) {
             guard last > first + 1 else { return nil }
             var farthestIndex = first + 1
@@ -216,8 +180,8 @@ nonisolated private extension LibraryLineOutline {
             farthest = farthestIndex
         }
 
-        /// By error, and among equal errors the earlier span first, so the
-        /// same line always thins the same way.
+        /// By error, then the earlier span first, so that the same line always
+        /// thins the same way.
         static func < (lhs: Self, rhs: Self) -> Bool {
             if lhs.error != rhs.error { return lhs.error < rhs.error }
             if lhs.run != rhs.run { return lhs.run > rhs.run }

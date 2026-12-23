@@ -2,55 +2,24 @@
 //  MapLibraryLines.swift
 //  OpenHikes
 //
-//  The hiker's own hikes, every one of them, on the map.
+//  Draws the lines ``LibraryLines`` reads, in one overlay
+//  (`LibraryLinesRenderer.swift`), and answers a tap on one.
 //
-//  ``LibraryLines`` reads the lines; this is the half that draws them and
-//  answers a tap on one. See `LibraryLinesRenderer.swift` for how a library of
-//  hundreds is drawn in one overlay.
+//  **The order within the level** is the ground, the shared hikes' faded lines,
+//  these, the open preview's line, then the selected route and everything over
+//  it. These go over the shared ones, and are a little stronger, because a hike
+//  in the library is the hiker's own. The preview's goes over these because it
+//  is what the hiker is looking at, and a faded line laid over it would fade it
+//  too.
 //
-//  ## Faded, as the shared hikes are, and a little less
+//  **Two things are left out.** The selected hike, whose faded copy would show
+//  through a dashed or translucent route. And everything while a trail is being
+//  drawn, as the shared hikes are: the maker's map is the trail being drawn.
 //
-//  Each line is drawn the way the *Community* tab draws a shared hike — its
-//  own colour, outlined as a hike's line is until its owner picks a border,
-//  in black or, over a map drawn dark, in white
-//  (`MapCoordinator+LineOutlines.swift`), line and outline faded together — so
-//  the selected route stays the one thing on the map at full strength. But a
-//  little stronger than the shared ones, ``libraryLineAlpha`` against
-//  ``communityRouteAlpha``, and drawn over them: a hike in the library,
-//  imported from the *Community* tab or not, is the hiker's own, and where it
-//  crosses somebody else's suggestion it is theirs that reads first. The
-//  shared lines no longer have the map to themselves either — both are drawn
-//  in both tabs.
-//
-//  The order within the one level everything here is drawn at is the ground,
-//  the shared hikes' faded lines, these, the open preview's own line, then the
-//  selected route and everything drawn over it. The preview's line is over
-//  these for the reason the selected route is: it is drawn at full strength
-//  because it is what the hiker is looking at, and a faded hike laid over it
-//  would fade it too wherever the two follow the same path.
-//
-//  ## What is left out
-//
-//  - **The selected hike**, which the map draws properly. Its faded copy
-//    under the real line would show through a dashed or translucent route,
-//    and beside it wherever the outline cut a corner.
-//  - **Everything while a trail is being drawn**, for the reason the shared
-//    hikes are withdrawn then (``withdrawCommunityForDrawing(_:on:)``): the
-//    maker's map is the trail being drawn.
-//
-//  ## A tap
-//
-//  Opens the hike, as its row does: selected, drawn properly, its screen
-//  pushed — through ``HikeOpenRequests``, so there is one way in for a widget,
-//  Siri and this. The selected route is asked first, then the open preview's
-//  line, then these, then the other shared hikes' lines: the order they are
-//  drawn in, top down. See `MapCoordinator+RouteTap.swift`.
-//
-//  **Not while a recording is under way.** The live line cannot be tapped and
-//  is drawn over these, and a hiker walking a trail they have walked before
-//  has its faded copy right under it — so a thumb on their own track would
-//  land here, and the jump to that hike would take them off the recording.
-//  The lines stay drawn, and the list still opens any of them.
+//  **No taps while a recording is under way.** The live line cannot be tapped
+//  and is drawn over these. A hiker on a trail they have walked before has its
+//  copy right under it, so a thumb on their own track would open that hike and
+//  take them off the recording.
 //
 
 import Algorithms
@@ -60,8 +29,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// One hike's line as the map holds it: the library's, and the polylines
-/// MapKit draws and a tap is measured against.
+/// One hike's line, and the polylines MapKit draws and a tap is measured
+/// against.
 struct LibraryLineDrawing {
     let line: LibraryLine
     let rendered: LibraryLinesRenderer.Line
@@ -69,8 +38,8 @@ struct LibraryLineDrawing {
     init(line: LibraryLine) {
         self.line = line
         let polylines = line.runs.map { MKPolyline(coordinates: $0, count: $0.count) }
-        // Opaque, as the hike's row tile is: the layer the lines are drawn
-        // in fades them, and a hike's own alpha belongs to its selected line.
+        // Opaque, as the hike's row tile is: the layer the lines are drawn in
+        // fades them, and a hike's own alpha belongs to its selected line.
         let tint = (Color(hex: line.tintHex) ?? RouteStyle.defaultTint).opaque
         #if os(macOS)
         let color = NSColor(tint).cgColor
@@ -85,28 +54,26 @@ struct LibraryLineDrawing {
     }
 }
 
-/// What the map has drawn of the library — see ``MapView/Coordinator/libraryMap``.
+/// What the map has drawn of the library.
 struct LibraryLinesMapState {
     weak var library: LibraryLines?
-    /// Whether a recording is under way, which takes the lines' taps away —
-    /// see the file header.
+    /// Asked whether a recording is under way, which takes the lines' taps
+    /// away.
     weak var recording: RecordingEntry?
-    /// One per hike drawn, newest first.
+    /// Newest first.
     var drawings: [LibraryLineDrawing] = []
     var overlay: LibraryLinesOverlay?
     weak var renderer: LibraryLinesRenderer?
 }
 
 extension MapView.Coordinator {
-    /// A little stronger than a shared hike's line — see the file header.
+    /// A little stronger than a shared hike's (``communityRouteAlpha``).
     static let libraryLineAlpha: CGFloat = 0.6
-    /// A shared hike's width, for the reason the fade is a shared hike's.
+    /// A shared hike's width.
     static let libraryLineWidth: CGFloat = 3.5
 
-    /// Observes the library's lines and applies them imperatively, then
-    /// re-registers — the same arrangement ``observeCommunityRoutes(_:on:)``
-    /// uses, and for the same reason: a line landing redraws MapKit and no
-    /// SwiftUI view.
+    /// Applies the library's lines imperatively and observes them again, so a
+    /// line landing redraws MapKit and no SwiftUI view.
     func observeLibraryLines(_ library: LibraryLines, recording: RecordingEntry, on mapView: MKMapView) {
         libraryMap.library = library
         libraryMap.recording = recording
@@ -122,14 +89,9 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Brings the drawn lines up to the library: every line but the selected
-    /// hike's, and none while a trail is being drawn.
-    ///
-    /// Asked again when a line lands, when the selection's route is drawn or
-    /// taken away (`MapView.updateRoute`) and when the maker opens or closes.
-    /// The guard keeps a republish of the same lines from redrawing the map,
-    /// and a line that did not change keeps its polylines, so the renderer
-    /// keeps its strokes.
+    /// Brings the drawn lines up to the library. The guard keeps a republish of
+    /// the same lines from redrawing the map, and a line that did not change
+    /// keeps its polylines, so the renderer keeps its strokes.
     func applyLibraryLines(on mapView: MKMapView) {
         let shown = isDrawingTrail ? [] : (libraryMap.library?.lines ?? []).filter { $0.hikeID != routeID }
         guard shown != libraryMap.drawings.map(\.line) else { return }
@@ -154,14 +116,9 @@ extension MapView.Coordinator {
         insertLibraryOverlay(overlay, on: mapView)
     }
 
-    /// Puts the library's overlay over the ground and the shared hikes' faded
-    /// lines, and under everything else, the open preview's line included.
-    ///
-    /// By index, for the reason ``addCommunityOverlays(_:on:)`` gives: what it
-    /// goes above is computed when it goes on, not assumed from what was
-    /// added first. The faded shared lines go on just above the ground, which
-    /// is beneath this, and the preview's line just above this, however they
-    /// arrive.
+    /// Puts the library's overlay in its place in the file header's order. The
+    /// place is computed as it goes on, because the shared lines and the
+    /// preview's can arrive before it or after.
     private func insertLibraryOverlay(_ overlay: LibraryLinesOverlay, on mapView: MKMapView) {
         let drawn = mapView.overlays(in: .aboveLabels)
         let below: (any MKOverlay)? = communityRoutes.last { !$0.line.isPreviewed }?.polyline ?? groundOverlay
@@ -171,14 +128,12 @@ extension MapView.Coordinator {
         mapView.insertOverlay(overlay, at: floor, level: .aboveLabels)
     }
 
-    /// The renderer for the library's overlay, handed what is drawn now.
     func libraryLinesRenderer(for overlay: LibraryLinesOverlay, on mapView: MKMapView) -> LibraryLinesRenderer {
         let renderer = LibraryLinesRenderer(
             overlay: overlay,
             layerAlpha: Self.libraryLineAlpha,
             lineWidth: Self.libraryLineWidth,
-            // Kept following the map by `MapCoordinator+LineOutlines.swift`,
-            // through ``LibraryLinesMapState/renderer``.
+            // Kept following the map by `MapCoordinator+LineOutlines.swift`.
             borderColor: Self.mapBorderColor(on: mapView)
         )
         renderer.setLines(libraryMap.drawings.reversed().map(\.rendered))
@@ -191,15 +146,10 @@ extension MapView.Coordinator {
 
 #if canImport(UIKit)
 extension MapView.Coordinator {
-    /// The hike whose line a tap at `point` landed on, if any.
-    ///
-    /// Asked by ``routeTapTarget(at:in:)``, which owns the recognizer and the
-    /// order — see `MapCoordinator+RouteTap.swift`.
-    ///
-    /// Each run is a line of its own, so the gap a pause leaves opens nothing.
-    /// Nearest wins, so a thumb between two trails opens the one under it.
-    ///
-    /// Nothing while a recording is under way — see the file header.
+    /// The hike whose line a tap at `point` landed on, if any: the nearest, and
+    /// nothing while a recording is under way. ``routeTapTarget(at:in:)`` owns
+    /// the order lines are asked in. Each run is a line of its own, so the gap
+    /// a pause leaves opens nothing.
     func libraryHikeID(forTapAt point: CGPoint, in mapView: MKMapView) -> UUID? {
         guard !libraryMap.drawings.isEmpty, libraryMap.recording?.isRecording != true else { return nil }
         let runs = libraryMap.drawings.flatMap { drawing in

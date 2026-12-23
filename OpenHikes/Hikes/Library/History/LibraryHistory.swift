@@ -3,92 +3,50 @@
 //  OpenHikes
 //
 //  *History*: every activity the hiker has made, newest first, a month to a
-//  section. The library is lines with walks on them, and its list is the
-//  lines; this is the same library by the day it was walked.
+//  section. It lists what *Totals* counts and nothing else, one row an outing:
+//  `LibraryTotals.swift` has the rules.
 //
-//  ## What is listed
+//  A walk's row carries the walk's own figures, as its summary does when the
+//  row is opened. *Totals* counts less of a walk that a clock overlapped in
+//  part, and a row that showed that share would disagree with the screen it
+//  opens.
 //
-//  What *Totals* counts, and nothing else: one row for each outing
-//  ``LibraryTotals/outings(hikes:walks:asOf:)`` returns, so the list is as
-//  long as *Totals* says the hiker has activities. An outing is a hike that
-//  carries a clock, a recording or a GPX file with times, or one walk along
-//  a saved trail. `LibraryTotals.swift` argues each rule, and three of them
-//  show here:
-//
-//  - A recording is one row, the hike's, and the walk it wrote of itself is
-//    not a second one.
-//  - A walk that lay wholly inside the clock of a hike over the same ground
-//    is that afternoon's second copy and is left out, as *Record Instead*
-//    leaves one. It is still in its trail's own History.
-//  - An outing that begins after now has not been made yet.
-//
-//  ## What a row says
-//
-//  A walk's row carries the walk's own figures, the ground it covered and
-//  its active time, as its summary does when the row is opened. *Totals*
-//  counts less of a walk that a clock overlapped in part, and a row that
-//  showed the share would disagree with the screen it opens.
-//
-//  A row names its hike by id and carries no title and no colour: the list
-//  draws both from the hike as it is now, so a rename shows without a read.
-//
-//  ## A walk whose trail is not in the library
-//
-//  iCloud brings a walk's row and its trail's separately, so a walk can be
-//  here before the trail it was along, and one device can delete a trail
-//  while another saves a walk along it. *Totals* counts such a walk, which
-//  was walked whatever became of its trail, so it is listed too, from what
-//  its own row says, and says so (``Entry/Walk/trailIsMissing``): its row
-//  has no name and no line to draw until the trail arrives.
-//
-//  That is told from a hike that has gone since the read, which the list
-//  simply leaves out until the next one (``months(drawing:)``). Deleting a
-//  trail takes its walks with it, and they would otherwise stand as rows
-//  with no name for the moment the read takes.
-//
-//  ## Where it is worked out
-//
-//  Off the main actor, from the values the *Totals* sweep reads
-//  (``LibraryTotalsSweep/read(from:using:)``), and it comes back as values:
-//  see ``ShownLibrary``, which keeps it true to the library.
+//  A row names its hike by id and carries no title and no color: the list draws
+//  both from the hike as it is now, so a rename shows without a read.
 //
 
 import Foundation
 
-/// The hiker's activities, newest first, by month — see the file header.
+/// The hiker's activities, newest first, by month.
 nonisolated struct LibraryHistory: Equatable, Sendable {
-    /// One activity: a clocked hike, or one walk along a saved trail.
     struct Entry: Identifiable, Equatable, Sendable {
-        /// What makes an entry a walk along a saved trail.
         struct Walk: Equatable, Sendable {
-            /// The row's own id (``HikeWalk/id``), which opens its summary.
+            /// ``HikeWalk/id``, which opens its summary.
             let id: UUID
-            /// How much of the trail it covered, from 0 to 1.
+            /// From 0 to 1.
             let coveredFraction: Double
-            /// Whether the library held no trail for it when it was read —
-            /// see the file header.
+            /// Whether the library held no trail for it when it was read.
+            /// iCloud brings a walk and its trail separately, and one device
+            /// can delete a trail while another saves a walk along it. *Totals*
+            /// counts such a walk, so it is listed too, with no name and no
+            /// line until the trail arrives.
             var trailIsMissing = false
         }
 
         /// The hike it was, or the trail it was along.
         let hikeID: UUID
-        /// When it began: a clocked hike's first stamp, a walk's start.
         let date: Date
-        /// How far it went: a clocked hike's distance, or the ground a walk
-        /// covered.
+        /// A clocked hike's distance, or the ground a walk covered.
         let distanceMeters: Double
-        /// How long it took: a clocked hike's moving time, or a walk's
-        /// active time.
+        /// A clocked hike's moving time, or a walk's active time.
         let seconds: TimeInterval
         /// `nil` for a clocked hike.
         let walk: Walk?
 
-        /// The walk's id, or the hike's: a hike is one entry at most, and
-        /// each of its walks another.
+        /// A hike is one entry at most, and each of its walks another.
         var id: UUID { walk?.id ?? hikeID }
     }
 
-    /// A month of the hiker's calendar with an activity in it.
     struct Month: Identifiable, Equatable, Sendable {
         let interval: DateInterval
         /// Newest first, and never empty.
@@ -108,7 +66,6 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
 
     var isEmpty: Bool { months.isEmpty }
 
-    /// How many activities are listed, which is *Totals*' count of them.
     var count: Int { months.reduce(0) { $0 + $1.entries.count } }
 
     /// The activities made by `date`, by month in `calendar`.
@@ -144,11 +101,10 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
         self.calendar = calendar
     }
 
-    /// The months as a list holding `hikes` can draw them: every activity
-    /// whose hike is among them, and every walk that had no trail when it
-    /// was read, which is drawn without one. An activity whose hike has gone
-    /// since the read is left out, and so is a month with nothing left in
-    /// it, so no header stands over no rows.
+    /// The months as a list holding `hikes` can draw them. An activity whose
+    /// hike has gone since the read is left out, or a deleted trail's walks
+    /// would stand as rows with no name until the next read. A walk that never
+    /// had a trail here is drawn without one.
     func months(drawing hikes: Set<UUID>) -> [Month] {
         months.compactMap { month in
             let drawn = month.entries.filter { entry in
@@ -158,9 +114,8 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
         }
     }
 
-    /// The month's name with its year, as the hiker's calendar and `locale`
-    /// write it: one spelling for every header, since Foundation's styles
-    /// name some calendars' years differently from one another.
+    /// One spelling for every header, because Foundation's styles name some
+    /// calendars' years differently from one another.
     func name(of month: Month, locale: Locale) -> String {
         let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
         return month.middle.formatted(style.month(.wide).year())
@@ -168,8 +123,8 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
 }
 
 nonisolated private extension LibraryHistory.Entry {
-    /// The entry an outing is, or `nil` for a walk the sweep did not read
-    /// from a row, which nothing could open.
+    /// `nil` for a walk the sweep did not read from a row, which nothing could
+    /// open.
     init?(_ outing: LibraryOuting, walked: [UUID: LibraryWalkFacts], trails: Set<UUID>) {
         guard outing.isWalk else {
             self.init(

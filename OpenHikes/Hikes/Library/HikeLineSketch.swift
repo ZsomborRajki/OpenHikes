@@ -2,44 +2,19 @@
 //  HikeLineSketch.swift
 //  OpenHikes
 //
-//  A hike's line as its row draws it: the shape of the walk, small, in white
-//  on the hike's colour. A shared hike's row draws its line the same way, so
-//  the two lists read as one — see ``TrailLineTile``.
+//  A hike's line as a row draws it: the shape of the walk, small, on a tile of
+//  its color (``TrailLineTile``). It is fitted into a unit square once, off the
+//  main actor, by ``WalkShareRouteShape``, the share card's fit, so a row draws
+//  it at any size without projecting it again.
 //
-//  The row used to lead with a hiking figure in a circle, the same figure on
-//  every row, so the only thing the mark said about a hike was its colour.
-//  The line is the one drawing a hike has that no other hike has. The
-//  library reads it for the map anyway, off the main actor, and fits it into
-//  a unit square in the same read, once, so a row draws it at any size
-//  without projecting it again and a list decodes no route.
-//
-//  The fit is ``WalkShareRouteShape``'s, the one the share card draws a trail
-//  with: equirectangular around the line's middle latitude, the longer side
-//  spanning the square, the line centred on the shorter. Nothing has to line
-//  up with it, as nothing does there. And the pauses stay cut: a paused leg
-//  is not trail (*The app* in AGENTS.md), so a walk taken in two pieces is
-//  two lines in the row.
-//
-//  ## Every pause, not the map's
-//
-//  The map's outline (``LibraryLineOutline``) keeps only the
-//  ``LibraryLineOutline/pauseBudget`` longest pauses and joins the line
-//  across the rest, so that a file of a thousand `<trkseg>`s still fits its
-//  point budget. A row would draw those joins as trail: a file walked in
-//  pieces at two places drew a line between them. So a row's line is fitted
-//  from the hike's whole route (``init(route:)``), every pause cut, and the
-//  row's own budget is what it can show: a gap narrower than ``tolerance`` is
-//  under the line's round ends anyway, so it is drawn closed, and one a row
-//  can see stays open.
-//
-//  ## Simpler than the map's
-//
-//  A row draws the line in a square a few lines across, and every wiggle
-//  narrower than the line it is drawn with thickens that line into beads. So
-//  the fitted runs are thinned (``simplified(_:tolerance:)``) to the points
-//  that stand further from the line through their neighbours than a row can
-//  show. A switchback wider than the line survives, and a path's weave under
-//  the trees does not.
+//  - **Every pause is cut, not the map's.** ``LibraryLineOutline`` joins the
+//    line across the pauses past its budget, and a row would draw those joins
+//    as trail. So a row's line is fitted from the hike's whole route, and
+//    closes only the gaps too narrow to see.
+//  - **It is simpler than the map's.** A wiggle narrower than the line it is
+//    drawn with thickens that line into beads, so the points within
+//    ``tolerance`` of the line that replaces them go. A switchback wider than
+//    the line survives, and a path's weave under the trees does not.
 //
 
 import CoreGraphics
@@ -48,23 +23,19 @@ import OpenHikesData
 import OpenHikesShared
 
 nonisolated struct HikeLineSketch: Equatable, Sendable {
-    /// The line in a unit square, y growing southwards as a screen's does:
-    /// one run of two points or more per walked piece, in order.
+    /// In a unit square, y growing southwards as a screen's does: one run of
+    /// two points or more per walked piece, in order.
     let runs: [[CGPoint]]
 
     /// How far a point may stand from the line that replaces it, in sides of
-    /// the square: a quarter of the line a row draws it with, which is a
-    /// twelfth of the square across.
+    /// the square: a quarter of the width a row draws the line in.
     static let tolerance: CGFloat = 0.02
 
     /// Where the walk began, which the row marks with a dot.
     var start: CGPoint? { runs.first?.first }
 
-    /// Fits a line's walked runs into one unit square.
-    ///
-    /// - Parameter outline: The line cut at its pauses, one run a walked
-    ///   piece. A run of fewer than two points is no line, and is left out
-    ///   of the drawing and of the fit.
+    /// Fits `outline`, a line cut at its pauses. A run of fewer than two points
+    /// is no line, and is left out of the fit as well.
     init(outline: [[CLLocationCoordinate2D]]) {
         let lines = outline.filter { $0.count > 1 }
         let points = Array(lines.joined())
@@ -82,26 +53,17 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
         runs = Self.closingUnseenGaps(fitted).map { Self.simplified($0) }
     }
 
-    /// Fits a stored line: a hike's own as the library reads it, or a
-    /// shared hike's.
-    ///
-    /// Cut at every one of its pauses, never at only the map's
-    /// (``LibraryLineOutline/pauseBudget``), so a gap the map closes to keep
-    /// its budget stays open in the row: see *Every pause, not the map's* in
-    /// the file header. A point that is not a place on the earth is left out
-    /// of its run.
+    /// Fits a stored line, cut at every one of its pauses. A point that is not
+    /// a place on the earth is left out.
     init(route: [RouteCoordinate]) {
         self.init(outline: route.trailRuns.walkedRuns.map { range in
             route[range].map(\.clCoordinate).filter(CLLocationCoordinate2DIsValid)
         })
     }
 
-    /// `runs` with each gap narrower than ``tolerance`` closed: the run
-    /// after it joined onto the one before.
-    ///
-    /// Drawn with round ends a few times wider than that, such a gap is
-    /// covered either way. Closing it is what keeps a file cut into a
-    /// thousand pieces end to end a few lines in a row, not a thousand.
+    /// `runs` with each gap narrower than ``tolerance`` closed, which the
+    /// line's round ends cover either way. A file cut into a thousand pieces
+    /// end to end is then a few lines, not a thousand.
     static func closingUnseenGaps(_ runs: [[CGPoint]]) -> [[CGPoint]] {
         var closed: [[CGPoint]] = []
         closed.reserveCapacity(runs.count)
@@ -116,14 +78,12 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
         return closed
     }
 
-    /// `points` without those that stand within `tolerance` of the line that
-    /// replaces them: see ``LineThinning``.
     static func simplified(_ points: [CGPoint], tolerance: CGFloat = Self.tolerance) -> [CGPoint] {
         LineThinning.thinned(points, tolerance: tolerance) { distance(of: $0, from: $1, to: $2) }
     }
 
-    /// How far `point` is from the segment between `start` and `end`: from
-    /// the nearest point on it, clamped to its ends.
+    /// From the nearest point on the segment, clamped to its ends
+    /// (``LineThinning``).
     private static func distance(of point: CGPoint, from start: CGPoint, to end: CGPoint) -> CGFloat {
         let across = end.x - start.x
         let down = end.y - start.y
@@ -133,8 +93,8 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
         return hypot(point.x - (start.x + along * across), point.y - (start.y + along * down))
     }
 
-    /// The runs laid into `rect`, the unit square scaled to fit its shorter
-    /// side and centred on its longer one.
+    /// The runs laid into `rect`: the square scaled to its shorter side and
+    /// centered on its longer one.
     func path(in rect: CGRect) -> CGPath {
         let path = CGMutablePath()
         for run in runs {
@@ -143,7 +103,6 @@ nonisolated struct HikeLineSketch: Equatable, Sendable {
         return path
     }
 
-    /// Where a point of the unit square falls in `rect`.
     func place(_ point: CGPoint, in rect: CGRect) -> CGPoint {
         let side = min(rect.width, rect.height)
         return CGPoint(

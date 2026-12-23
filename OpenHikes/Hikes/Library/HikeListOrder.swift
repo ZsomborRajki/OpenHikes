@@ -4,62 +4,36 @@
 //
 //  What order the library is in, and what a drag does to it.
 //
-//  ## Two modes, and the list is only ever in one of them
-//
-//  A library is in one of ``HikeListSort``'s orders until the hiker drags a
-//  row, and in *their* order from then on. There is no half-way state: the
-//  first drag writes a position for every hike, because a list where some rows
-//  have a place and others do not has no answer for where the others go.
-//  ``isCustom(_:)`` is that question, and it is asked of the hikes themselves
-//  rather than of a flag beside them — a flag can disagree with the rows it
-//  describes, and this cannot.
-//
-//  Picking a sort is therefore also how a hand-made order is given up: the two
-//  cannot both be in force, and a menu that quietly kept the drag would leave a
-//  hiker choosing *Longest* and getting their own order back.
-//
-//  A hike added *after* that first drag has no position, and sorts to the top
-//  rather than the bottom: it is the newest thing the hiker has, and the
-//  alternative is a walk finishing into the far end of a long list. The next
-//  drag gives it a number like everything else.
-//
-//  ## The recording is not ordered at all
-//
-//  A hike being recorded or walked right now is pinned above the list whatever
-//  its position says, and cannot be dragged out of it — it is not a place in a
-//  library, it is the thing happening. When it finishes it takes the position
-//  it holds like any other row.
-//
-//  The pin is applied on every arrangement rather than written down, so it
-//  cannot be left behind by a crash mid-walk, and a drop *above* the pinned
-//  row is simply corrected the next time the list is arranged.
+//  - A library is in one of ``HikeListSort``'s orders until the hiker drags a
+//    row, and in *their* order from then on. The first drag writes a position
+//    for every hike, because a list where only some rows have a place has no
+//    answer for where the others go.
+//  - Picking a sort gives the hiker's own order up. The two cannot both be in
+//    force, or a hiker choosing *Longest* would get their own order back.
+//  - A hike added after that first drag has no position, and goes on top: it is
+//    the newest thing the hiker has.
+//  - A hike being recorded or walked is pinned above the list whatever its
+//    position says. The pin is applied on every arrangement and never written
+//    down, so a crash mid-walk cannot leave it behind.
 //
 
 import Foundation
-// For `move(fromOffsets:toOffset:)`, whose semantics are `ForEach`'s and whose
-// indices are the ones a drag reports. Re-deriving that arithmetic here would
-// be re-deriving the one thing the caller and this type have to agree about.
+// SwiftUI is here for `move(fromOffsets:toOffset:)`, whose indices are the ones
+// a drag reports.
 import OpenHikesData
 import SwiftData
 import SwiftUI
 
 enum HikeListOrder {
-    /// Whether the hiker has taken over the order.
-    ///
-    /// True as soon as any hike carries a position, which is what the first
-    /// drag guarantees for all of them.
+    /// Whether the hiker has taken over the order. Asked of the hikes
+    /// themselves, because a flag beside them could disagree.
     static func isCustom(_ hikes: [Hike]) -> Bool {
         !positions(of: hikes).isEmpty
     }
 
-    /// The order to draw: the hike in progress first, then the rest.
-    ///
-    /// Stable by date within equal positions, so two hikes that somehow share
-    /// a number — a store restored from a half-written state — do not swap
-    /// places between redraws.
-    ///
-    /// - Parameter positions: Where the hiker has placed each hike, as the
-    ///   caller has already read them: see ``positions(of:)``.
+    /// The order to draw: the hike in progress first, then the rest. Two hikes
+    /// that share a position go by date, so they do not swap places between
+    /// redraws. `positions` is ``positions(of:)``'s answer.
     static func arrange(
         _ hikes: [Hike],
         activeHikeID: UUID?,
@@ -72,8 +46,6 @@ enum HikeListOrder {
 
         if !positions.isEmpty {
             // A hike with no position is newer than the ordering itself.
-            // `Int.min` puts it above everything placed, where a walk that has
-            // just finished belongs.
             let placed = unpinned.map { (position: positions[$0.id] ?? Int.min, date: $0.date, hike: $0) }
             let ordered = placed.sorted { first, second in
                 if first.position != second.position { return first.position < second.position }
@@ -81,9 +53,8 @@ enum HikeListOrder {
             }
             rest = ordered.map(\.hike)
         } else {
-            // Measured once each and then sorted on the measurements — see
-            // ``HikeListSort``'s header for what this costs when it is done
-            // the other way round.
+            // Measured once each, then sorted: ``HikeListSort`` says what the
+            // other way round costs.
             let relief = sort == .hilliest ? relief(of: unpinned) : [:]
             let keyed = unpinned.map { (key: sort.key(for: $0, verticalMeters: relief[$0.id]), hike: $0) }
             rest = keyed.sorted { sort.precedes($0.key, $1.key) }.map(\.hike)
@@ -92,16 +63,11 @@ enum HikeListOrder {
     }
 
     /// Where each hike the hiker has placed sits: empty while a sort is in
-    /// force, which is ``isCustom(_:)``'s answer.
-    ///
-    /// A fetch, so a list that needs the answer more than once in a pass reads
-    /// it once and hands it on — see `MapSheetHikes.hikesSection`.
+    /// force. A fetch, so read it once a pass and hand it on.
     static func positions(of hikes: [Hike]) -> [UUID: Int] {
         sidecars(of: hikes, matching: #Predicate { $0.listOrder != nil }).compactMapValues(\.listOrder)
     }
 
-    /// *Hilliest*'s figure for each hike that has one — see
-    /// ``HikeLocalState/verticalMeters``.
     private static func relief(of hikes: [Hike]) -> [UUID: Double] {
         sidecars(
             of: hikes,
@@ -111,17 +77,9 @@ enum HikeListOrder {
 
     /// The device-local rows of `hikes` that match `predicate`, in one fetch.
     ///
-    /// Asked of the store rather than of each hike, because a hike reads its
-    /// sidecar with a fetch and remembers the row it found but not that it
-    /// found none. A hike with no sidecar — every hike another device synced
-    /// here, until this one stores something for it — fetched again on every
-    /// read. The list asks for positions in each pass of a body that every
-    /// write to any hike re-runs, so a read per hike was a fetch per hike per
-    /// pass, for nothing: the answer while a sort is in force is
-    /// that no hike has one, and this fetch finds that in one query.
-    ///
-    /// Rows left by a hike that is not in `hikes` are left out, so the
-    /// question is still asked of the hikes themselves.
+    /// Not a read per hike: a hike remembers the sidecar it found but not that
+    /// it found none, so one with no sidecar would be fetched again on every
+    /// pass of the list's body.
     private static func sidecars(
         of hikes: [Hike],
         matching predicate: Predicate<HikeLocalState>
@@ -137,16 +95,11 @@ enum HikeListOrder {
         return byHike
     }
 
-    /// Applies a drag, and writes a position for every row while it is at it.
+    /// Applies a drag to `displayed`, the arrangement that was on screen: the
+    /// indices are `ForEach`'s, and mean nothing against any other.
     ///
-    /// Takes the arrangement that was on screen rather than re-deriving one:
-    /// the indices in `offsets` and `destination` are `ForEach`'s, and they
-    /// mean nothing against any other ordering of the same hikes.
-    ///
-    /// Returns the new arrangement so a caller can show it before the store
-    /// has been read back — the positions live in a second, unmirrored store
-    /// that no `@Query` observes, so nothing here would otherwise tell a list
-    /// to redraw.
+    /// Returns the new arrangement for the caller to show, because the
+    /// positions live in the unmirrored store, which no `@Query` here observes.
     @discardableResult static func move(
         _ displayed: [Hike],
         from offsets: IndexSet,
@@ -158,17 +111,14 @@ enum HikeListOrder {
         return moved
     }
 
-    /// Gives the list back to whichever sort is chosen.
     static func reset(_ hikes: [Hike]) {
         for hike in hikes where hike.listOrder != nil {
             hike.listOrder = nil
         }
     }
 
-    /// Writes 0, 1, 2… down the list.
-    ///
-    /// Every row, including the ones that did not move: the gaps left by
-    /// numbering only what was dragged are what make a second drag ambiguous.
+    /// Writes 0, 1, 2… down every row, moved or not: gaps would make a second
+    /// drag ambiguous.
     private static func renumber(_ hikes: [Hike]) {
         for (index, hike) in hikes.enumerated() where hike.listOrder != index {
             hike.listOrder = index

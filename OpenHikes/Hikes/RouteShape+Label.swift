@@ -4,8 +4,7 @@ import Foundation
 import OpenHikesData
 
 nonisolated extension RouteShape {
-    /// The kind of line, as the line under a hike's name says it. A curated
-    /// trail's two kinds are ``TrailShape``'s, in the same words.
+    /// In the same words as a curated trail's ``TrailShape``.
     var displayName: String {
         switch self {
         case .loop: String(localized: "Loop")

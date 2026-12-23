@@ -2,16 +2,13 @@
 //  HikeLinkPresenter.swift
 //  OpenHikes
 //
-//  What *Share Link* puts up once the link is made: the system share sheet
-//  holding it, or an alert saying why there is none.
+//  What *Share Link* puts up once the link is made: the system share sheet, or
+//  an alert saying why there is none.
 //
-//  Presented through UIKit, over whatever is on top, because the link
-//  arrives a moment after the tap, while the *Share* menu may still be
-//  closing: SwiftUI drops a presentation asked for then, measured on iOS
-//  27.2. Here a presentation waits for one in flight on its transition
-//  coordinator, rather than on a duration. And the share sheet is a popover
-//  on an iPad and a Mac, which points at the *Share* tile the hiker tapped
-//  (``HikeLinkRequest/anchor``).
+//  Through UIKit, because the link can arrive while the *Share* menu is still
+//  closing, and SwiftUI drops a presentation asked for then, measured on iOS
+//  27.2. Here one waits for whatever is in flight on its transition
+//  coordinator, never on a duration.
 //
 
 #if canImport(UIKit)
@@ -20,13 +17,12 @@ import UIKit
 
 @MainActor
 final class HikeLinkPresenter {
-    /// Shows what `request`'s stage asks for. The request is told when the
-    /// hiker closes it.
+    /// The request is told when the hiker closes it.
     func show(_ request: HikeLinkRequest) {
         switch request.stage {
         case .ready:
-            // Only to a hiker still here: a link that lands while the app is
-            // in the background is kept on the hike, and shown nowhere.
+            // Only to a hiker still here: a link that lands in the background
+            // is kept on the hike, and shown nowhere.
             guard UIApplication.shared.applicationState == .active,
                   let link = request.handOut(), let url = URL(string: link)
             else {
@@ -52,9 +48,8 @@ final class HikeLinkPresenter {
             applicationActivities: nil
         )
         sheet.completionWithItemsHandler = { _, _, _, _ in close() }
-        // The tile's frame in the space of the view hosting it, which is the
-        // view of whatever is on top when the sheet comes up: the map sheet,
-        // or the window's root beside a side panel.
+        // The tile's frame in the view hosting it, which is the view of
+        // whatever is on top when the sheet comes up.
         sheet.popoverPresentationController?.sourceRect = anchor
         return sheet
     }
@@ -69,8 +64,7 @@ final class HikeLinkPresenter {
         return alert
     }
 
-    /// Presents `controller` over whatever is on top, once nothing is coming
-    /// or going there.
+    /// Over whatever is on top, once nothing is coming or going there.
     private func present(_ controller: UIViewController) {
         guard let top = Self.topViewController() else { return }
         if let coordinator = top.transitionCoordinator {
@@ -94,8 +88,7 @@ final class HikeLinkPresenter {
     }
 }
 
-/// The link as the share sheet offers it: the address, and the hike's name
-/// over it in the sheet's header.
+/// The link, with the hike's name over it in the share sheet's header.
 private final class HikeLinkActivityItem: NSObject, UIActivityItemSource {
     private let url: URL
     private let title: String
