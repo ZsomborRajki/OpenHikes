@@ -55,7 +55,7 @@ struct HikeListElevationWatchTests {
         defer { stage.close() }
         let observing = observe(stage)
         defer { observing.cancel() }
-        await settleDelegateHop(until: "the first pass is published") { stage.publications == 1 }
+        await stage.settle(until: "the first pass is published") { stage.publications == 1 }
         let renamed = stage.hikes[1]
         let tinted = stage.hikes[2]
         let untouched = stage.hikes[3]
@@ -64,7 +64,7 @@ struct HikeListElevationWatchTests {
         try await SelectedLineStoreWatchTests.saveElsewhere(renamed.id, in: stage.container) { hike in
             hike.title = "Renamed elsewhere"
         }
-        await settleDelegateHop(until: "the renamed hike is validated") { stage.publications == 2 }
+        await stage.settle(until: "the renamed hike is validated") { stage.publications == 2 }
         #expect(stage.wasValidated(renamed))
         #expect(!stage.wasValidated(tinted))
         #expect(!stage.wasValidated(untouched))
@@ -73,7 +73,7 @@ struct HikeListElevationWatchTests {
         // reads only imports.
         tinted.tintHex = "#FF00FF"
         try stage.container.mainContext.save()
-        await settleDelegateHop(until: "the tinted hike is validated") { stage.publications == 3 }
+        await stage.settle(until: "the tinted hike is validated") { stage.publications == 3 }
         #expect(stage.wasValidated(tinted))
         #expect(!stage.wasValidated(untouched), "nothing saved its row or wrote its line")
         observing.cancel()
@@ -86,7 +86,7 @@ struct HikeListElevationWatchTests {
         defer { stage.close() }
         let observing = observe(stage)
         defer { observing.cancel() }
-        await settleDelegateHop(until: "the first pass is published") { stage.publications == 1 }
+        await stage.settle(until: "the first pass is published") { stage.publications == 1 }
         let edited = stage.hikes[1]
         let other = stage.hikes[2]
         try await stage.plantStaleFingerprints(on: [other])
@@ -103,7 +103,7 @@ struct HikeListElevationWatchTests {
             edited.replaceRoute(with: steeper)
             try stage.container.mainContext.save()
         }
-        await settleDelegateHop(until: "the new line is measured") { stage.publications == 2 }
+        await stage.settle(until: "the new line is measured") { stage.publications == 2 }
 
         #expect(stage.has(edited, climbing: 500))
         #expect(!stage.wasValidated(other))
@@ -125,7 +125,7 @@ struct HikeListElevationWatchTests {
         defer { stage.close() }
         let observing = observe(stage)
         defer { observing.cancel() }
-        await settleDelegateHop(until: "the first pass is published") { stage.publications == 1 }
+        await stage.settle(until: "the first pass is published") { stage.publications == 1 }
         let walked = stage.hikes[1]
         let edited = stage.hikes[2]
         if afterAnImport {
@@ -133,7 +133,7 @@ struct HikeListElevationWatchTests {
             try await SelectedLineStoreWatchTests.saveElsewhere(walked.id, in: stage.container) { hike in
                 hike.title = "Renamed elsewhere"
             }
-            await settleDelegateHop(until: "the import is looked at, and gives the list its token") {
+            await stage.settle(until: "the import is looked at, and gives the list its token") {
                 stage.wasValidated(walked)
             }
         }
@@ -163,7 +163,7 @@ struct HikeListElevationWatchTests {
         try await SelectedLineStoreWatchTests.saveElsewhere(edited.id, in: stage.container) { hike in
             hike.replaceRoute(with: HikeListElevationStage.line(2, climb: 500))
         }
-        await settleDelegateHop(until: "the line saved after the walk is measured") {
+        await stage.settle(until: "the line saved after the walk is measured") {
             stage.has(edited, climbing: 500)
         }
 
@@ -210,7 +210,7 @@ final class HikeListElevationStage {
 
     let container: ModelContainer
     let hikes: [Hike]
-    private let window: UIWindow?
+    private let window: HostedWindow?
     /// How many times the list's task published a changed figure.
     private(set) var publications = 0
     /// The climb `hikes[1]` had after each of those publications.
@@ -232,7 +232,7 @@ final class HikeListElevationStage {
         }
         try await RemoteChangeLog.save(main, settling: library[0])
         hikes = library
-        window = hostingTheList ? try Self.host(HikesList().modelContainer(container)) : nil
+        window = hostingTheList ? try HostedWindow(HikesList().modelContainer(container)) : nil
         // Ordering only: the window's first pass leaves no effect of its own
         // to name, so this lets what it queued run before the test goes on,
         // and the test waits on what it asserts by name.
@@ -256,22 +256,22 @@ final class HikeListElevationStage {
         }
     }
 
-    private static func host(_ view: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let hosting = UIWindow(windowScene: scene)
-        hosting.frame = scene.coordinateSpace.bounds
-        hosting.rootViewController = UIHostingController(rootView: view)
-        hosting.isHidden = false
-        hosting.layoutIfNeeded()
-        return hosting
+    /// Waits for `condition`, laying the list out at every check when it
+    /// is up.
+    func settle(
+        until description: Comment,
+        sourceLocation: SourceLocation = #_sourceLocation,
+        condition: @escaping @MainActor () -> Bool
+    ) async {
+        guard let window else {
+            await settleDelegateHop(until: description, sourceLocation: sourceLocation, condition: condition)
+            return
+        }
+        await window.settle(until: description, sourceLocation: sourceLocation, condition: condition)
     }
 
     func close() {
-        window?.isHidden = true
-        window?.rootViewController = nil
+        window?.dismiss()
     }
 
     /// What the list's task is handed to call after each publication.
@@ -307,7 +307,7 @@ final class HikeListElevationStage {
         defer { changes.stop() }
         try container.mainContext.save()
         let localStore = try #require(planted.first?.localState?.persistentModelID.storeIdentifier)
-        await settleDelegateHop(until: "the device-local save's change is delivered") { changes.posted(localStore) }
+        await settle(until: "the device-local save's change is delivered") { changes.posted(localStore) }
         // The watch drops this change where it is posted, so it leaves no
         // effect to name; this orders the caller behind the hop that
         // delivered it.

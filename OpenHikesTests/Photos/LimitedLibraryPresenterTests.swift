@@ -17,11 +17,7 @@
 //  hierarchy is neither of those.
 //
 //  Those claims were reasoned from the sheet-presentation rule rather than
-//  observed. This file observes them, against a real `UIWindow` built from the
-//  host app's own scene — the pattern `RecordingPhotoPinTests` established,
-//  and for the reason stated there: `UIWindow(frame:)` is deprecated and a
-//  scene-less window never lays out, so a hierarchy hosted in one would report
-//  `view.window == nil` and every assertion here would pass vacuously.
+//  observed. This file observes them, in a ``HostedWindow``.
 //
 
 import Foundation
@@ -33,8 +29,6 @@ import UIKit
 @Suite("Limited library presenter")
 @MainActor
 struct LimitedLibraryPresenterTests {
-    private static let settleBudget = Duration.seconds(5)
-
     @Test("a presenter no screen has claimed has nothing to present from")
     func noAnchorMeansNoPresenter() {
         #expect(LimitedLibraryPresenter().presentingViewController == nil)
@@ -67,12 +61,13 @@ struct LimitedLibraryPresenterTests {
 
     @Test("an anchor on screen is the controller the picker is raised from")
     func anAnchorInAWindowIsThePresenter() throws {
-        let host = try Host()
-        defer { host.dismiss() }
+        let root = UIViewController()
+        let window = try HostedWindow(controller: root)
+        defer { window.dismiss() }
         let presenter = LimitedLibraryPresenter()
-        presenter.anchor = host.root
+        presenter.anchor = root
 
-        #expect(presenter.presentingViewController === host.root)
+        #expect(presenter.presentingViewController === root)
     }
 
     /// The defensive walk in `presentingViewController`. Nothing in the app
@@ -93,16 +88,17 @@ struct LimitedLibraryPresenterTests {
         arguments: [UIModalPresentationStyle.fullScreen, .pageSheet]
     )
     func presentationWalksPastWhatIsAlreadyUp(style: UIModalPresentationStyle) async throws {
-        let host = try Host()
-        defer { host.dismiss() }
+        let root = UIViewController()
+        let window = try HostedWindow(controller: root)
+        defer { window.dismiss() }
         let presenter = LimitedLibraryPresenter()
-        presenter.anchor = host.root
+        presenter.anchor = root
 
         let alreadyUp = UIViewController()
         alreadyUp.modalPresentationStyle = style
-        await host.present(alreadyUp, from: host.root)
+        await Self.present(alreadyUp, from: root)
 
-        #expect(host.root.presentedViewController === alreadyUp)
+        #expect(root.presentedViewController === alreadyUp)
         #expect(
             presenter.presentingViewController === alreadyUp,
             "presenting from a controller that is already presenting does nothing"
@@ -118,22 +114,23 @@ struct LimitedLibraryPresenterTests {
     /// present again is the silent failure above.
     @Test("the anchor modifier resolves to the presented screen, not the root")
     func theAnchorResolvesInsideThePresentedScreen() async throws {
-        let host = try Host()
-        defer { host.dismiss() }
+        let root = UIViewController()
+        let window = try HostedWindow(controller: root)
+        defer { window.dismiss() }
         let presenter = LimitedLibraryPresenter()
 
         let screen = UIHostingController(
             rootView: Color.clear.limitedLibraryAnchor(presenter)
         )
         screen.modalPresentationStyle = .fullScreen
-        await host.present(screen, from: host.root)
-        await host.settle(until: "the anchor to reach the presenter") {
+        await Self.present(screen, from: root)
+        await window.settle(until: "the anchor to reach the presenter") {
             presenter.presentingViewController != nil
         }
 
         let resolved = try #require(presenter.presentingViewController)
-        #expect(resolved.view.window === host.window, "an anchor off screen cannot present")
-        #expect(resolved !== host.root, "the root is already presenting and would decline")
+        #expect(resolved.view.window === window.window, "an anchor off screen cannot present")
+        #expect(resolved !== root, "the root is already presenting and would decline")
         #expect(
             resolved === screen || resolved.isDescendant(of: screen),
             "the picker has to be raised from inside the screen that asked for it"
@@ -163,75 +160,13 @@ struct LimitedLibraryPresenterTests {
         #expect(presenter.presentingViewController == nil)
     }
 
-    /// A window built from the host app's own scene, because a scene-less
-    /// window never lays out and every `view.window` assertion here would then
-    /// be vacuously `nil`.
-    @MainActor
-    private struct Host {
-        private static let width: CGFloat = 390
-        private static let height: CGFloat = 844
-
-        let window: UIWindow
-        let root: UIViewController
-
-        init() throws {
-            let scene = try #require(
-                UIApplication.shared.connectedScenes
-                    .lazy
-                    .compactMap { $0 as? UIWindowScene }
-                    .first,
-                "app-hosted tests run inside the app, which has a scene"
-            )
-            window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: Self.width, height: Self.height)
-            root = UIViewController()
-            root.view.backgroundColor = .clear
-            window.rootViewController = root
-            window.isHidden = false
-            window.layoutIfNeeded()
-        }
-
-        /// Waits on the presentation itself rather than on a duration:
-        /// `present` calls back when the transition has finished, which is the
-        /// positive effect the assertions need.
-        func present(_ controller: UIViewController, from presenter: UIViewController) async {
-            await withCheckedContinuation { continuation in
-                presenter.present(controller, animated: false) {
-                    continuation.resume()
-                }
+    /// Waits on the presentation itself rather than on a duration: `present`
+    /// calls back when the transition has finished.
+    private static func present(_ controller: UIViewController, from presenter: UIViewController) async {
+        await withCheckedContinuation { continuation in
+            presenter.present(controller, animated: false) {
+                continuation.resume()
             }
-        }
-
-        /// Pumps SwiftUI until `condition` holds. Both halves are needed:
-        /// a yield never makes a hosted hierarchy lay out, and
-        /// `layoutIfNeeded()` never lets the main actor run work a body
-        /// scheduled. Waiting on a named effect rather than on a pass count is
-        /// the argument ``settleDelegateHop(until:)`` makes.
-        func settle(
-            until description: Comment,
-            sourceLocation: SourceLocation = #_sourceLocation,
-            condition: @MainActor () -> Bool
-        ) async {
-            let deadline = ContinuousClock.now + LimitedLibraryPresenterTests.settleBudget
-            while ContinuousClock.now < deadline {
-                await Task.yield()
-                window.rootViewController?.view.setNeedsLayout()
-                window.layoutIfNeeded()
-                if condition() { return }
-                guard await settlePollTick() else { break }
-            }
-            Issue.record(
-                Comment(rawValue: "Timed out waiting for \(description.rawValue)."),
-                sourceLocation: sourceLocation
-            )
-        }
-
-        /// A hosted window left behind keeps a live hierarchy alive across the
-        /// rest of the run, and anything it is presenting with it.
-        func dismiss() {
-            root.dismiss(animated: false)
-            window.isHidden = true
-            window.rootViewController = nil
         }
     }
 }

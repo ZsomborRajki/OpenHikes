@@ -59,39 +59,24 @@ struct HikeTitleEditorIsolationTests {
     /// What a rename types, one keystroke at a time.
     private static let keystrokes = ["R", "Re", "Ren", "Rena"]
 
-    private func host(_ view: some View, in container: ModelContainer) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view.modelContainer(container))
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
+    private func host(_ view: some View, in container: ModelContainer) throws -> HostedWindow {
+        try HostedWindow(view.modelContainer(container))
     }
 
     /// The text the hosted field is showing, or `nil` before there is one.
-    private func fieldText(in window: UIWindow) -> String? {
+    private func fieldText(in window: HostedWindow) -> String? {
         func field(in view: UIView) -> UITextField? {
             if let textField = view as? UITextField { return textField }
             return view.subviews.lazy.compactMap(field(in:)).first
         }
-        window.layoutIfNeeded()
-        return window.rootViewController.flatMap { field(in: $0.view) }?.text
+        return window.root.flatMap { field(in: $0.view) }?.text
     }
 
     /// Types each keystroke into the draft and waits for the field to show it.
-    private func type(into interaction: HikeDetailInteraction, in window: UIWindow) async {
+    private func type(into interaction: HikeDetailInteraction, in window: HostedWindow) async {
         for text in Self.keystrokes {
             interaction.titleDraft = text
-            await settleDelegateHop(until: "the field shows \"\(text)\"") {
+            await window.settle(until: "the field shows \"\(text)\"") {
                 fieldText(in: window) == text
             }
         }
@@ -103,8 +88,8 @@ struct HikeTitleEditorIsolationTests {
         let interaction = HikeDetailInteraction()
         let counter = BodyCounter()
         let window = try host(InlineFieldProbe(interaction: interaction, counter: counter), in: container)
-        defer { dismiss(window) }
-        await settleDelegateHop(until: "the field is on screen") { fieldText(in: window) != nil }
+        defer { window.dismiss() }
+        await window.settle(until: "the field is on screen") { fieldText(in: window) != nil }
         let before = counter.count
         #expect(before > 0, "precondition: the probe rendered at all")
 
@@ -124,8 +109,8 @@ struct HikeTitleEditorIsolationTests {
         interaction.isEditingTitle = true
         let counter = BodyCounter()
         let window = try host(EditorProbe(hike: hike, interaction: interaction, counter: counter), in: container)
-        defer { dismiss(window) }
-        await settleDelegateHop(until: "the field is on screen") { fieldText(in: window) != nil }
+        defer { window.dismiss() }
+        await window.settle(until: "the field is on screen") { fieldText(in: window) != nil }
         let before = counter.count
         #expect(before > 0, "precondition: the probe rendered at all")
 

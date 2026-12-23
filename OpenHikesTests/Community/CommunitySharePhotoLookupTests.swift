@@ -37,13 +37,10 @@ struct CommunitySharePhotoLookupTests {
         let first = try #require(await Self.storedPhoto(at: 0, in: sandbox))
         hike.photos.append(first)
         let state = LookupState()
-        let window = try Self.host(LookupProbe(hike: hike, store: sandbox.store, state: state))
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
-        }
+        let window = try HostedWindow(LookupProbe(hike: hike, store: sandbox.store, state: state))
+        defer { window.dismiss() }
 
-        await settleDelegateHop(until: "the disk answered for the photograph the form opened with") {
+        await window.settle(until: "the disk answered for the photograph the form opened with") {
             state.files == .answered([first.id])
         }
         // Struck off on the strip: the choice moves, and the photographs
@@ -54,7 +51,7 @@ struct CommunitySharePhotoLookupTests {
         let landed = try #require(await Self.storedPhoto(at: 1, in: sandbox))
         hike.photos.append(landed)
 
-        await settleDelegateHop(until: "the disk answered for the photograph that landed") {
+        await window.settle(until: "the disk answered for the photograph that landed") {
             state.files == .answered([first.id, landed.id])
         }
         let tally = CommunitySharePhotoTally(
@@ -85,18 +82,6 @@ struct CommunitySharePhotoLookupTests {
                 coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8)
             )
         }.value
-    }
-
-    private static func host(_ view: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
     }
 }
 

@@ -38,28 +38,19 @@ struct PlaceCardScrollTests {
     @Test("shrinking or changing the place restores its title", arguments: [true, false])
     func restoresTop(shrinking: Bool) async throws {
         let state = PlaceCardScrollProbeState()
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 300)
-        window.rootViewController = UIHostingController(rootView: PlaceCardScrollProbe(state: state))
-        window.isHidden = false
-        defer {
-            window.isHidden = true
-            window.rootViewController = nil
+        let window = try HostedWindow(PlaceCardScrollProbe(state: state), size: CGSize(width: 390, height: 300))
+        defer { window.dismiss() }
+        await window.settle(until: "the card has a scrollable body") {
+            scrollView(in: window.window)?.contentSize.height ?? 0 > 1000
         }
-        await settleDelegateHop(until: "the card has a scrollable body") {
-            window.layoutIfNeeded()
-            return scrollView(in: window)?.contentSize.height ?? 0 > 1000
-        }
-        let scroll = try #require(scrollView(in: window))
+        let scroll = try #require(scrollView(in: window.window))
         scroll.setContentOffset(CGPoint(x: 0, y: 500), animated: false)
         #expect(scroll.contentOffset.y > 400, "precondition: the title has scrolled above the viewport")
 
         if shrinking { state.allowsScrolling = false } else { state.selection += 1 }
 
-        await settleDelegateHop(until: "the card returns to its title and actions") {
-            window.layoutIfNeeded()
-            return scroll.contentOffset.y <= 1
+        await window.settle(until: "the card returns to its title and actions") {
+            scroll.contentOffset.y <= 1
         }
         #expect(scroll.contentOffset.y <= 1)
         #expect(scroll.isScrollEnabled == !shrinking)

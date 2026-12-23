@@ -116,37 +116,8 @@ struct WeatherPlaceLookupTests {
         )
     }
 
-    private func host(_ weather: WeatherManager, counter: BodyCounter = BodyCounter()) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: LookupProbe(weather: weather, counter: counter))
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
-    }
-
-    /// Waits for `condition`, laying the window out at every check: a window
-    /// a suite hosts beside the app's can skip a view's actions on a pass
-    /// nothing lays it out for (`MapSearchFieldIsolationTests`).
-    private func settle(
-        _ window: UIWindow,
-        until description: Comment,
-        sourceLocation: SourceLocation = #_sourceLocation,
-        _ condition: @escaping @MainActor () -> Bool
-    ) async {
-        await settleDelegateHop(until: description, sourceLocation: sourceLocation) {
-            window.rootViewController?.view.setNeedsLayout()
-            window.layoutIfNeeded()
-            return condition()
-        }
+    private func host(_ weather: WeatherManager, counter: BodyCounter = BodyCounter()) throws -> HostedWindow {
+        try HostedWindow(LookupProbe(weather: weather, counter: counter))
     }
 }
 
@@ -163,15 +134,15 @@ extension WeatherPlaceLookupTests {
         let fetched = Date.now
         manager.applyUITestSnapshot(reading(capturedAt: fetched), subject: arizona)
         let window = try host(manager)
-        defer { dismiss(window) }
-        await settle(window, until: "the sheet asked where Arizona's reading is from") {
+        defer { window.dismiss() }
+        await window.settle(until: "the sheet asked where Arizona's reading is from") {
             manager.forecastTimeZone?.identifier == "America/Phoenix"
         }
 
         let utah = arizona.moved(to: Self.hildale)
         manager.focus(on: utah, willRequest: true)
         manager.applyUITestSnapshot(reading(capturedAt: fetched.addingTimeInterval(60)), subject: utah)
-        await settle(window, until: "the sheet asked where Utah's reading is from") {
+        await window.settle(until: "the sheet asked where Utah's reading is from") {
             manager.forecastTimeZone?.identifier == "America/Denver"
         }
 
@@ -191,8 +162,8 @@ extension WeatherPlaceLookupTests {
         let manager = manager()
         manager.focus(on: arizona, willRequest: true)
         let window = try host(manager)
-        defer { dismiss(window) }
-        await settle(window, until: "the sheet asked about the trail for its title") {
+        defer { window.dismiss() }
+        await window.settle(until: "the sheet asked about the trail for its title") {
             manager.cityName == "Colorado City"
         }
 
@@ -200,7 +171,7 @@ extension WeatherPlaceLookupTests {
         manager.focus(on: arizona.moved(to: Self.midway), willRequest: true)
         manager.focus(on: utah, willRequest: true)
         manager.applyUITestSnapshot(reading(capturedAt: .now), subject: utah)
-        await settle(window, until: "the sheet asked where Utah's reading is from") {
+        await window.settle(until: "the sheet asked where Utah's reading is from") {
             manager.forecastTimeZone?.identifier == "America/Denver"
         }
 
@@ -219,8 +190,8 @@ extension WeatherPlaceLookupTests {
         manager.applyUITestSnapshot(reading(capturedAt: fetched), subject: arizona)
         let counter = BodyCounter()
         let window = try host(manager, counter: counter)
-        defer { dismiss(window) }
-        await settle(window, until: "the sheet asked where Arizona's reading is from") {
+        defer { window.dismiss() }
+        await window.settle(until: "the sheet asked where Arizona's reading is from") {
             manager.forecastTimeZone?.identifier == "America/Phoenix"
         }
         let before = counter.count
@@ -228,7 +199,7 @@ extension WeatherPlaceLookupTests {
         let utah = arizona.moved(to: Self.hildale)
         manager.focus(on: utah, willRequest: true)
         manager.applyUITestSnapshot(reading(capturedAt: fetched.addingTimeInterval(60)), subject: utah)
-        await settle(window, until: "the sheet asked where Utah's reading is from") {
+        await window.settle(until: "the sheet asked where Utah's reading is from") {
             manager.forecastTimeZone?.identifier == "America/Denver"
         }
 

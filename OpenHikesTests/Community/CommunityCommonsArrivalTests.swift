@@ -140,7 +140,7 @@ struct CommunityCommonsArrivalTests {
     }
 
     /// The preview in a window of its own, built as ``MapSheet`` builds it.
-    private func host(_ commons: SteppedCommons) throws -> UIWindow {
+    private func host(_ commons: SteppedCommons) throws -> HostedWindow {
         let screen = CommunityHikeView(
             session: presentation.communityPreview(of: listing),
             transport: MergedCommunityTransport(
@@ -155,23 +155,7 @@ struct CommunityCommonsArrivalTests {
             onOpenPhoto: { [opened] photos, index in opened.calls.append((photos, index)) },
             remainsPushed: { [presentation, listing] in presentation.isPresentingCommunityHike(listing) }
         )
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(
-            rootView: NavigationStack { screen }.modelContainer(container)
-        )
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    static func takeDown(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
+        return try HostedWindow(NavigationStack { screen }.modelContainer(container))
     }
 
     static func detail(of session: CommunityPreviewSession) -> CommunityHikeDetail? {
@@ -184,10 +168,10 @@ struct CommunityCommonsArrivalTests {
         let commons = SteppedCommons(photos: Self.photos)
         let session = presentation.communityPreview(of: listing)
         let window = try host(commons)
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
         var steps = commons.checkpoints.stream.makeAsyncIterator()
 
-        await settleDelegateHop(until: "the route is up, and Commons is being asked") {
+        await window.settle(until: "the route is up, and Commons is being asked") {
             Self.detail(of: session) != nil && session.commonsArrivals?.isSearching == true
         }
         #expect(session.commonsArrivals?.owed.isEmpty == true, "no placeholders before anybody knows how many")
@@ -206,7 +190,7 @@ struct CommunityCommonsArrivalTests {
         #expect(browser.photoPins.count == 2, "each photograph's pin stands as soon as it joins the strip")
 
         await commons.lastStepGoes.open()
-        await settleDelegateHop(until: "the answer is in, and nothing says photographs are coming") {
+        await window.settle(until: "the answer is in, and nothing says photographs are coming") {
             session.commonsArrivals == nil
         }
         #expect(Self.detail(of: session)?.commonsPhotos == Self.photos)
@@ -218,9 +202,9 @@ struct CommunityCommonsArrivalTests {
         let commons = SteppedCommons(photos: Self.photos, failsAfterPick: true)
         let session = presentation.communityPreview(of: listing)
         let window = try host(commons)
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
         var steps = commons.checkpoints.stream.makeAsyncIterator()
-        await settleDelegateHop(until: "the route is up, and Commons is being asked") {
+        await window.settle(until: "the route is up, and Commons is being asked") {
             Self.detail(of: session) != nil && session.commonsArrivals != nil
         }
 
@@ -229,7 +213,7 @@ struct CommunityCommonsArrivalTests {
         #expect(session.commonsArrivals?.owed == [0, 1, 2])
 
         await commons.lastStepGoes.open()
-        await settleDelegateHop(until: "the failure has taken the loading state down") {
+        await window.settle(until: "the failure has taken the loading state down") {
             session.commonsArrivals == nil
         }
         #expect(Self.detail(of: session)?.commonsPhotos.isEmpty == true)
@@ -244,9 +228,9 @@ struct CommunityCommonsArrivalTests {
         let commons = SteppedCommons(photos: Self.photos)
         let session = presentation.communityPreview(of: listing)
         let window = try host(commons)
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
         var steps = commons.checkpoints.stream.makeAsyncIterator()
-        await settleDelegateHop(until: "the route is up, and Commons is being asked") {
+        await window.settle(until: "the route is up, and Commons is being asked") {
             Self.detail(of: session) != nil && session.commonsArrivals?.isSearching == true
         }
         await commons.searchEnds.open()
@@ -260,7 +244,7 @@ struct CommunityCommonsArrivalTests {
         #expect(browser.photoPins.first { $0.fileURL == first }?.index == 0)
 
         await contributions.open()
-        await settleDelegateHop(until: "the contributed set has landed ahead of the Commons photographs") {
+        await window.settle(until: "the contributed set has landed ahead of the Commons photographs") {
             Self.detail(of: session)?.contributions.isEmpty == false
         }
         #expect(
@@ -272,7 +256,7 @@ struct CommunityCommonsArrivalTests {
         #expect(tapped.photos[tapped.index].fileURL == first, "the pin opens the photograph it stands for")
 
         await commons.lastStepGoes.open()
-        await settleDelegateHop(until: "the last Commons photograph has landed") { session.commonsArrivals == nil }
+        await window.settle(until: "the last Commons photograph has landed") { session.commonsArrivals == nil }
         let everything = Self.contribution.photoFileURLs + Self.photos.map(\.fileURL)
         #expect(
             gallery.photos(otherwise: []).map(\.fileURL) == everything,

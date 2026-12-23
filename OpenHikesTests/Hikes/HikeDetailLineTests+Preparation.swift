@@ -76,12 +76,12 @@ extension HikeDetailLineTests {
     }()
 
     /// How tall the card is: what a section that comes or goes changes.
-    private static func cardHeight(in window: UIWindow) throws -> CGFloat {
-        window.layoutIfNeeded()
+    private static func cardHeight(in window: HostedWindow) throws -> CGFloat {
+        window.render()
         func scrollViews(in view: UIView) -> [UIScrollView] {
             ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollViews(in:))
         }
-        return try #require(scrollViews(in: window).map(\.contentSize.height).max())
+        return try #require(scrollViews(in: window.window).map(\.contentSize.height).max())
     }
 
     /// A paused hike's screen with its line built, and the controller its
@@ -89,14 +89,14 @@ extension HikeDetailLineTests {
     private func opened(
         preparing held: HeldPreparation,
         configure: (Hike) -> Void
-    ) async throws -> (hike: Hike, window: UIWindow, capture: PhotoCaptureController) {
+    ) async throws -> (hike: Hike, window: HostedWindow, capture: PhotoCaptureController) {
         let hike = Fixture.hike(in: container.mainContext, route: Self.pausedRoute, configure: configure)
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         await select(hike)
         let capture = PhotoCaptureController()
         let window = try host(hike, withHikesList: false, photoCapture: capture, preparing: held.prepare)
-        await settleDelegateHop(until: "the screen has built its profile") { Self.trailhead(of: capture) != nil }
-        window.layoutIfNeeded()
+        await window.settle(until: "the screen has built its profile") { Self.trailhead(of: capture) != nil }
+        window.render()
         return (hike, window, capture)
     }
 
@@ -127,20 +127,20 @@ extension HikeDetailLineTests {
             Self.followOff(hike)
             hike.tintHex = "#FF00FF"
         }
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
         try #require(try Self.tintedPixels(of: window) > 0, "the premise: the graph is drawn")
         let height = try Self.cardHeight(in: window)
 
         held.arm()
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 0.5))
-        await settleDelegateHop(until: "the new line's build is held") { held.isHolding }
+        await window.settle(until: "the new line's build is held") { held.isHolding }
 
         #expect(try Self.tintedPixels(of: window) == 0, "the old line's graph is gone")
         #expect(Self.trailhead(of: capture) == nil, "and so is its profile")
         #expect(try Self.cardHeight(in: window) == height, "the old line's figures and segments are still up")
 
         held.open()
-        await settleDelegateHop(until: "the new line's profile is there") {
+        await window.settle(until: "the new line's profile is there") {
             Self.isOnMovedRoute(Self.trailhead(of: capture))
         }
         #expect(try Self.tintedPixels(of: window) > 0, "the new line's graph")
@@ -152,7 +152,7 @@ extension HikeDetailLineTests {
         let held = HeldPreparation()
         defer { held.open() }
         let (hike, window, _) = try await opened(preparing: held, configure: Self.followOff)
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
         try #require(model.walkSession.start(
             hike: hike,
             profile: RouteProfile(route: Self.pausedRoute),
@@ -161,7 +161,7 @@ extension HikeDetailLineTests {
 
         held.arm()
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 0.5))
-        await settleDelegateHop(until: "the new line's build is held") { held.isHolding }
+        await window.settle(until: "the new line's build is held") { held.isHolding }
         // Follow turned on matches the latest fix at once, here one on the old
         // line. The pin it clears first says that it has run.
         let onTheOldLine = CLLocation(
@@ -174,8 +174,7 @@ extension HikeDetailLineTests {
         model.locationManager.locationManager(CLLocationManager(), didUpdateLocations: [onTheOldLine])
         highlight.move(to: CLLocationCoordinate2D(latitude: 10, longitude: 10))
         hike.autoFollowEnabled = true
-        window.layoutIfNeeded()
-        await settleDelegateHop(until: "Follow has taken the pin") { self.highlight.coordinate == nil }
+        await window.settle(until: "Follow has taken the pin") { self.highlight.coordinate == nil }
 
         let record = try #require(model.walkSession.record, "the walk is still under way")
         #expect(record.lastFollowedDistanceMeters == nil, "nothing was matched against the line that is gone")
@@ -191,18 +190,18 @@ extension HikeDetailLineTests {
         let capture = PhotoCaptureController()
         held.arm()
         let window = try host(hike, withHikesList: false, photoCapture: capture, preparing: held.prepare)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the first line's build is held") { held.isHolding }
+        defer { window.dismiss() }
+        await window.settle(until: "the first line's build is held") { held.isHolding }
 
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 0.5))
-        await settleDelegateHop(until: "the newer line is on screen") { Self.isOnMovedRoute(self.highlight.coordinate) }
+        await window.settle(until: "the newer line is on screen") { Self.isOnMovedRoute(self.highlight.coordinate) }
 
         // The late result, and then a third line's build, which is held only
         // once the late one has been taken or dropped.
         held.open()
         held.arm()
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 1))
-        await settleDelegateHop(until: "the third line's build is held") { held.isHolding }
+        await window.settle(until: "the third line's build is held") { held.isHolding }
         #expect(Self.isOnMovedRoute(highlight.coordinate), "the late result put no pin on the first line")
         #expect(Self.trailhead(of: capture) == nil, "and is not on screen")
     }
@@ -213,7 +212,7 @@ extension HikeDetailLineTests {
             Self.followOff(hike)
             hike.tintHex = "#FF00FF"
         }
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
         let height = try Self.cardHeight(in: window)
 
         lineFetches.fail(true)
@@ -221,7 +220,7 @@ extension HikeDetailLineTests {
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { $0.replaceRoute(with: moved) }
         model.selectedLine.refresh()
         await model.selectedLine.refreshing?.value
-        window.layoutIfNeeded()
+        window.render()
 
         let trailhead = try #require(Self.trailhead(of: capture), "the profile is still there")
         #expect(!Self.isOnMovedRoute(trailhead))
@@ -230,7 +229,7 @@ extension HikeDetailLineTests {
 
         lineFetches.fail(false)
         model.selectedLine.refresh()
-        await settleDelegateHop(until: "the refresh has read the new line") {
+        await window.settle(until: "the refresh has read the new line") {
             Self.isOnMovedRoute(Self.trailhead(of: capture))
         }
     }

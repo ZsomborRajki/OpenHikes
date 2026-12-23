@@ -11,7 +11,6 @@ import Foundation
 @testable import OpenHikes
 import SwiftUI
 import Testing
-import UIKit
 
 @MainActor
 @Suite("Offline Maps' outlines follow the list")
@@ -30,7 +29,7 @@ struct OfflineCountriesScreenOutlinesTests {
         return country
     }
 
-    private func host(_ countries: OfflineCountries) throws -> UIWindow {
+    private func host(_ countries: OfflineCountries) throws -> HostedWindow {
         let screen = OfflineCountriesScreen(
             countries: countries,
             locationManager: LocationManager(manager: DormantLocationSource()),
@@ -38,35 +37,7 @@ struct OfflineCountriesScreenOutlinesTests {
             presentation: SheetPresentation(),
             list: OfflineCountriesListState()
         )
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: NavigationStack { screen })
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func close(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
-    }
-
-    /// Waits for the outlines, laying the window out at every look: a hosted
-    /// window left to itself can run a body and drop its `onChange`.
-    private func settle(
-        _ window: UIWindow,
-        until effect: Comment,
-        _ condition: @escaping @MainActor () -> Bool
-    ) async {
-        await settleDelegateHop(until: effect) {
-            window.rootViewController?.view.setNeedsLayout()
-            window.layoutIfNeeded()
-            return condition()
-        }
+        return try HostedWindow(NavigationStack { screen })
     }
 
     /// The screen reads the list as it comes up, and that read is held until
@@ -81,12 +52,12 @@ struct OfflineCountriesScreenOutlinesTests {
                 harness.server.serve(OfflineCountryFixture.manifest(after))
                 harness.server.hold()
                 let window = try host(harness.countries)
-                defer { close(window) }
-                await settle(window, until: "the screen holds the map") { outlines.isActive }
+                defer { window.dismiss() }
+                await window.settle(until: "the screen holds the map") { outlines.isActive }
                 #expect(outlines.countries == before)
 
                 harness.server.release()
-                await settle(window, until: "the list read is outlined") { outlines.countries == after }
+                await window.settle(until: "the list read is outlined") { outlines.countries == after }
             }
         }
     }
@@ -97,16 +68,16 @@ struct OfflineCountriesScreenOutlinesTests {
             let harness = await OfflineCountryHarness.make(in: directory, offering: [slovenia])
             let outlines = harness.countries.outlines
             let window = try host(harness.countries)
-            defer { close(window) }
-            await settle(window, until: "the list is outlined") { outlines.countries == [slovenia] }
+            defer { window.dismiss() }
+            await window.settle(until: "the list is outlined") { outlines.countries == [slovenia] }
             #expect(outlines.installedIDs.isEmpty)
 
             harness.countries.download(slovenia)
             try harness.land([.basemap: basemap])
-            await settle(window, until: "the area is filled") { outlines.installedIDs == ["SI"] }
+            await window.settle(until: "the area is filled") { outlines.installedIDs == ["SI"] }
 
             harness.countries.delete("SI")
-            await settle(window, until: "the area is no longer filled") { outlines.installedIDs.isEmpty }
+            await window.settle(until: "the area is no longer filled") { outlines.installedIDs.isEmpty }
         }
     }
 }

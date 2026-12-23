@@ -100,50 +100,12 @@ private struct InlineSheetProbe: View {
 struct MapSearchFieldIsolationTests {
     private static let keystrokes = ["Kön", "Köni", "König", "Königs"]
 
-    /// Built from the host app's own scene, as `SheetQueryIsolationTests`
-    /// builds its window: a scene-less window never lays out.
-    private func host(_ view: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
-    }
-
-    /// Lays the hosted window out from here, on every look at a condition, as
-    /// `HikeTitleEditorIsolationTests` does with its field.
-    ///
-    /// Left to UIKit's own passes, this window ran every body but, on some
-    /// passes, no `onChange` action at all: the list drew "König" and the
-    /// field's body ran with it, but the field's `onChange` never fired, and
-    /// the completer was still at "Köni" five seconds later, so the test
-    /// failed on most runs. A bare `Text` with an `onChange` of its own beside
-    /// the field lost exactly the same keystrokes, and typing through the
-    /// `UITextField` instead of writing the text lost them too, so it is how
-    /// the window is hosted, not the field. Laid out from here, every action
-    /// runs.
-    private func layOut(_ window: UIWindow) {
-        window.rootViewController?.view.setNeedsLayout()
-        window.layoutIfNeeded()
-    }
-
     /// Types each keystroke and waits until the list has drawn it.
-    private func type(into parts: SearchParts, in window: UIWindow) async {
+    private func type(into parts: SearchParts, in window: HostedWindow) async {
         for text in Self.keystrokes {
             parts.presentation.searchText = text
-            await settleDelegateHop(until: "the list to draw \"\(text)\"") {
-                layOut(window)
-                return parts.list.queries.last == text
+            await window.settle(until: "the list to draw \"\(text)\"") {
+                parts.list.queries.last == text
             }
         }
     }
@@ -151,16 +113,15 @@ struct MapSearchFieldIsolationTests {
     @Test("typing re-runs the field and the list, and not the sheet around them")
     func typingLeavesTheSheetAlone() async throws {
         let parts = SearchParts()
-        let window = try host(IsolatedSheetProbe(parts: parts))
-        defer { dismiss(window) }
-        await settleDelegateHop(until: "the probe to render") { !parts.list.queries.isEmpty }
+        let window = try HostedWindow(IsolatedSheetProbe(parts: parts))
+        defer { window.dismiss() }
+        await window.settle(until: "the probe to render") { !parts.list.queries.isEmpty }
         let sheetBefore = parts.sheetPasses.count
         #expect(sheetBefore > 0, "precondition: the probe rendered at all")
 
         await type(into: parts, in: window)
-        await settleDelegateHop(until: "the field to hand the last keystroke to the completer") {
-            layOut(window)
-            return parts.recorder.fragmentsAsked.last == Self.keystrokes.last
+        await window.settle(until: "the field to hand the last keystroke to the completer") {
+            parts.recorder.fragmentsAsked.last == Self.keystrokes.last
         }
         #expect(
             parts.recorder.fragmentsAsked == Self.keystrokes,
@@ -179,9 +140,9 @@ struct MapSearchFieldIsolationTests {
     @Test("a query read in the sheet's own body re-runs the sheet on every keystroke")
     func inlineReadRerunsTheSheet() async throws {
         let parts = SearchParts()
-        let window = try host(InlineSheetProbe(parts: parts))
-        defer { dismiss(window) }
-        await settleDelegateHop(until: "the probe to render") { !parts.list.queries.isEmpty }
+        let window = try HostedWindow(InlineSheetProbe(parts: parts))
+        defer { window.dismiss() }
+        await window.settle(until: "the probe to render") { !parts.list.queries.isEmpty }
         let sheetBefore = parts.sheetPasses.count
 
         await type(into: parts, in: window)

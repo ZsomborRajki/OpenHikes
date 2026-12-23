@@ -33,9 +33,6 @@ struct RecordingPhotoPinTests {
     private static let bend = CLLocationCoordinate2D(latitude: 47.6301, longitude: 12.8802)
     private static let summit = CLLocationCoordinate2D(latitude: 47.6412, longitude: 12.8955)
     private static let start = Date(timeIntervalSince1970: 1_700_000_000)
-    /// The same budget ``settleDelegateHop(until:)`` uses, and generous for
-    /// the same reason: it is only ever paid by a test that is about to fail.
-    private static let settleBudget = Duration.seconds(5)
 
     @Test("the photos already taken on a walk stand on its live track")
     func theDraftsPhotosArePinnedWhileRecording() async throws {
@@ -47,8 +44,8 @@ struct RecordingPhotoPinTests {
         scene.recorder.currentHike = scene.hike
 
         let window = try scene.host()
-        defer { scene.dismiss(window) }
-        await scene.settle(window, until: "the draft's photos to reach the map") {
+        defer { window.dismiss() }
+        await window.settle(until: "the draft's photos to reach the map") {
             !scene.photoPins.pins.isEmpty
         }
 
@@ -69,14 +66,14 @@ struct RecordingPhotoPinTests {
         scene.recorder.currentHike = scene.hike
 
         let window = try scene.host()
-        defer { scene.dismiss(window) }
-        await scene.settle(window, until: "the first photo to reach the map") {
+        defer { window.dismiss() }
+        await window.settle(until: "the first photo to reach the map") {
             scene.photoPins.pins.count == 1
         }
 
         let taken = Self.photo(at: Self.summit, offset: 1200)
         scene.hike.addPhoto(taken)
-        await scene.settle(window, until: "the new photo to reach the map") {
+        await window.settle(until: "the new photo to reach the map") {
             scene.photoPins.pins.count == 2
         }
 
@@ -93,8 +90,8 @@ struct RecordingPhotoPinTests {
         scene.recorder.currentHike = scene.hike
 
         let window = try scene.host()
-        defer { scene.dismiss(window) }
-        await scene.settle(window, until: "the photo to reach the map") {
+        defer { window.dismiss() }
+        await window.settle(until: "the photo to reach the map") {
             !scene.photoPins.pins.isEmpty
         }
 
@@ -114,14 +111,14 @@ struct RecordingPhotoPinTests {
         scene.recorder.currentHike = scene.hike
 
         let window = try scene.host()
-        defer { scene.dismiss(window) }
-        await scene.settle(window, until: "the photo to reach the map") {
+        defer { window.dismiss() }
+        await window.settle(until: "the photo to reach the map") {
             !scene.photoPins.pins.isEmpty
         }
 
         scene.recorder.currentHike = nil
 
-        await scene.settle(window, until: "the pins to leave the map") {
+        await window.settle(until: "the pins to leave the map") {
             scene.photoPins.pins.isEmpty
         }
     }
@@ -135,14 +132,14 @@ struct RecordingPhotoPinTests {
         scene.hike.addPhoto(Self.photo(at: Self.bend, offset: 0))
 
         let window = try scene.host()
-        defer { scene.dismiss(window) }
-        await scene.settle(window, until: "the recording screen to lay out") {
-            window.rootViewController?.view.subviews.isEmpty == false
+        defer { window.dismiss() }
+        await window.settle(until: "the recording screen to lay out") {
+            window.root?.view.subviews.isEmpty == false
         }
         #expect(scene.photoPins.pins.isEmpty)
 
         scene.recorder.currentHike = scene.hike
-        await scene.settle(window, until: "starting the walk to publish its pins") {
+        await window.settle(until: "starting the walk to publish its pins") {
             !scene.photoPins.pins.isEmpty
         }
     }
@@ -178,19 +175,9 @@ struct RecordingPhotoPinTests {
             recorder = HikeRecorder(container: container, automaticallyRecovers: false)
         }
 
-        /// The window is built from the host app's own scene — both unit
-        /// bundles are app-hosted, so there is always one — because
-        /// `UIWindow(frame:)` is deprecated and a scene-less window never lays
-        /// out.
-        func host() throws -> UIWindow {
-            let scene = try #require(
-                UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-                "app-hosted tests run inside the app, which has a scene"
-            )
-            let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-            window.rootViewController = UIHostingController(
-                rootView: RecordingView(
+        func host() throws -> HostedWindow {
+            try HostedWindow(
+                RecordingView(
                     recorder: recorder,
                     entry: RecordingEntry(
                         isLive: { false },
@@ -206,45 +193,6 @@ struct RecordingPhotoPinTests {
                 )
                     .modelContainer(container)
             )
-            window.isHidden = false
-            window.layoutIfNeeded()
-            return window
-        }
-
-        /// Pumps SwiftUI until `condition` holds.
-        ///
-        /// Both halves are needed and neither is enough on its own: a yield
-        /// never makes a hosted hierarchy lay out, and `layoutIfNeeded()`
-        /// never lets the main actor run the work a body scheduled. Waiting on
-        /// a named effect rather than a fixed number of passes is the same
-        /// argument ``settleDelegateHop(until:)`` makes — a pass count buys an
-        /// amount of progress that depends on how loaded the machine is.
-        func settle(
-            _ window: UIWindow,
-            until description: Comment,
-            sourceLocation: SourceLocation = #_sourceLocation,
-            condition: @MainActor () -> Bool
-        ) async {
-            let deadline = ContinuousClock.now + RecordingPhotoPinTests.settleBudget
-            while ContinuousClock.now < deadline {
-                await Task.yield()
-                window.rootViewController?.view.setNeedsLayout()
-                window.layoutIfNeeded()
-                if condition() { return }
-                guard await settlePollTick() else { break }
-            }
-            Issue.record(
-                Comment(rawValue: "Timed out waiting for \(description.rawValue)."),
-                sourceLocation: sourceLocation
-            )
-        }
-
-        /// Teardown, for the same reason `MapCoordinatorTests` detaches its
-        /// map: a hosted window left behind keeps a live hierarchy — and, here,
-        /// a live claim on the map's pins — alive across the rest of the run.
-        func dismiss(_ window: UIWindow) {
-            window.isHidden = true
-            window.rootViewController = nil
         }
     }
 }

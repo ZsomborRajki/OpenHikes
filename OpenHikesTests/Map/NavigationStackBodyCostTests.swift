@@ -18,7 +18,7 @@ import Testing
 /// something, the passes of the screen the stack pushes.
 private struct NavigationStackProbe: View {
     let counter: BodyCounter
-    let pushedCounter: BodyCounter
+    let pushed: PushedScreen
     let presentation: SheetPresentation
 
     var body: some View {
@@ -26,51 +26,33 @@ private struct NavigationStackProbe: View {
         return NavigationStack(path: presentation.pathBinding) {
             Text(verbatim: "root")
                 .navigationDestination(for: SheetRoute.self) { _ in
-                    PushedProbe(counter: pushedCounter)
+                    PushedProbe(screen: pushed)
                 }
         }
     }
 }
 
-/// The screen a push puts up, which counts that it was drawn.
+/// What the screen a push puts up has done: how often it was drawn, and
+/// whether it is up now.
+private final class PushedScreen {
+    let counter = BodyCounter()
+    var isUp = false
+}
+
 private struct PushedProbe: View {
-    let counter: BodyCounter
+    let screen: PushedScreen
 
     var body: some View {
-        counter.record()
+        screen.counter.record()
         return Text(verbatim: "pushed")
+            .onAppear { screen.isUp = true }
+            .onDisappear { screen.isUp = false }
     }
 }
 
 @MainActor
 @Suite("Navigation stack body cost")
 struct NavigationStackBodyCostTests {
-    private func host(_ view: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    private func settle(_ window: UIWindow) async {
-        for _ in 0..<10 {
-            await Task.yield()
-            window.rootViewController?.view.setNeedsLayout()
-            window.layoutIfNeeded()
-        }
-    }
-
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
-    }
-
     /// What a push actually costs the view that holds the stack: nothing.
     ///
     /// This expected one pass per push, put down to the stack reading the
@@ -92,22 +74,23 @@ struct NavigationStackBodyCostTests {
     func pushingCostsTheEnclosingBodyNothing() async throws {
         let presentation = SheetPresentation(detent: .large)
         let counter = BodyCounter()
-        let pushedCounter = BodyCounter()
-        let window = try host(
-            NavigationStackProbe(counter: counter, pushedCounter: pushedCounter, presentation: presentation)
+        let pushed = PushedScreen()
+        let window = try HostedWindow(
+            NavigationStackProbe(counter: counter, pushed: pushed, presentation: presentation)
         )
-        defer { dismiss(window) }
-        await settle(window)
+        defer { window.dismiss() }
+        await window.settle(until: "the stack is up") { counter.count > 0 }
 
         let before = counter.count
         #expect(before > 0, "precondition: the probe rendered at all")
 
         presentation.path = [.recording]
-        await settle(window)
-        #expect(pushedCounter.count > 0, "precondition: the stack pushed the screen the path asked for")
+        await window.settle(until: "the stack pushed the screen the path asked for") {
+            pushed.counter.count > 0 && pushed.isUp
+        }
 
         presentation.path = []
-        await settle(window)
+        await window.settle(until: "the stack popped the screen") { !pushed.isUp }
 
         #expect(
             counter.count == before,

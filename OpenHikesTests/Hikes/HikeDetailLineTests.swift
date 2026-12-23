@@ -180,7 +180,7 @@ final class HikeDetailLineTests {
         trailGraphProvider: (any TrailGraphProviding)? = nil,
         photoCapture: PhotoCaptureController? = nil,
         preparing: @escaping PrepareContent = HikeDetailPreparation.prepare(reading:)
-    ) throws -> UIWindow {
+    ) throws -> HostedWindow {
         let detail = HikeDetailView(
             hike: hike,
             highlight: highlight,
@@ -207,28 +207,14 @@ final class HikeDetailLineTests {
 
     /// A window drawing `root` inside the model and the container, as the app
     /// has it.
-    func window(hosting root: some View) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(rootView: root.modelContainer(container).environment(model))
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
-
-    static func takeDown(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
+    func window(hosting root: some View) throws -> HostedWindow {
+        try HostedWindow(root.modelContainer(container).environment(model))
     }
 
     /// Makes `save` and waits for the refresh it gives `hike` in the main
     /// context, then lays the window out, so every body that refresh
     /// invalidated has been evaluated again.
-    func save(refreshing hike: Hike, in window: UIWindow, _ saving: () async throws -> Void) async throws {
+    func save(refreshing hike: Hike, in window: HostedWindow, _ saving: () async throws -> Void) async throws {
         let refreshed = SelectedLine.Write()
         withObservationTracking {
             _ = hike.title
@@ -236,12 +222,12 @@ final class HikeDetailLineTests {
             refreshed.raise()
         }
         try await saving()
-        await settleDelegateHop(until: "the save has refreshed the hike") { refreshed.isRaised }
-        await settleDelegateHop(until: "the store watch has checked the save") {
+        await window.settle(until: "the save has refreshed the hike") { refreshed.isRaised }
+        await window.settle(until: "the store watch has checked the save") {
             self.model.selectedLineStoreWatch.isSettled
         }
         await model.selectedLine.refreshing?.value
-        window.layoutIfNeeded()
+        window.render()
     }
 
     @Test("the screen draws the line the store holds, from the read the map's readers share")
@@ -264,8 +250,8 @@ final class HikeDetailLineTests {
         await select(hike)
 
         let window = try host(hike, withHikesList: false)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has built its profile") { self.highlight.coordinate != nil }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has built its profile") { self.highlight.coordinate != nil }
 
         #expect(Self.isOnMovedRoute(highlight.coordinate), "the store's line, which the map's readers read")
     }
@@ -279,13 +265,13 @@ final class HikeDetailLineTests {
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         await select(hike)
         let window = try host(hike, withHikesList: true)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has built its profile") { self.highlight.coordinate != nil }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has built its profile") { self.highlight.coordinate != nil }
         try #require(!Self.isOnMovedRoute(highlight.coordinate))
 
         let moved = Self.movedRoute
         try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { $0.replaceRoute(with: moved) }
-        await settleDelegateHop(until: "the screen has built its profile again, on the new line") {
+        await window.settle(until: "the screen has built its profile again, on the new line") {
             Self.isOnMovedRoute(self.highlight.coordinate)
         }
     }
@@ -301,15 +287,15 @@ final class HikeDetailLineTests {
         try await RemoteChangeLog.save(container.mainContext, settling: shown)
         await select(shown)
         let window = try host(shown, withHikesList: true)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has built its profile") { self.highlight.coordinate != nil }
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has built its profile") { self.highlight.coordinate != nil }
 
         await select(imported)
         let importedRead = model.selectedLine.read(of: imported)
         // A new line for the shown hike, which has its screen build again.
         shown.replaceRoute(with: Self.movedRoute)
         try await RemoteChangeLog.save(container.mainContext, settling: shown)
-        await settleDelegateHop(until: "the screen has built its profile on the new line") {
+        await window.settle(until: "the screen has built its profile on the new line") {
             Self.isOnMovedRoute(self.highlight.coordinate)
         }
         await model.autoSaveController.waitForActivation()
@@ -333,16 +319,15 @@ final class HikeDetailLineTests {
         await select(hike)
 
         let window = try host(hike, withHikesList: false)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has placed the pin for its line") {
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has placed the pin for its line") {
             self.highlight.coordinate?.latitude != elsewhere.latitude
         }
         #expect(highlight.coordinate == nil, "no pin at the trailhead with Follow on")
 
         // The switch hands the pin back to the line, at its start.
         hike.autoFollowEnabled = false
-        window.layoutIfNeeded()
-        await settleDelegateHop(until: "Follow off has put the pin on the line") { self.highlight.coordinate != nil }
+        await window.settle(until: "Follow off has put the pin on the line") { self.highlight.coordinate != nil }
         let start = try #require(Fixture.ridgeRoute.first)
         #expect(
             start.latitude.isApproximatelyEqual(to: highlight.coordinate?.latitude ?? .nan, absoluteTolerance: 1e-9),
@@ -361,8 +346,8 @@ final class HikeDetailLineTests {
         await select(hike)
 
         let window = try host(hike, withHikesList: false)
-        defer { Self.takeDown(window) }
-        await settleDelegateHop(until: "the screen has taken the last hike's pin away") {
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has taken the last hike's pin away") {
             self.highlight.coordinate == nil
         }
         #expect(highlight.coordinate == nil, "no pin left over from the last hike")
@@ -370,12 +355,12 @@ final class HikeDetailLineTests {
 
     /// The screen open on a long line the main context has never read, with
     /// the hikes list's query beside it, as the sheet has it.
-    private func openOnALongLine() async throws -> (hike: Hike, window: UIWindow) {
+    private func openOnALongLine() async throws -> (hike: Hike, window: HostedWindow) {
         let hike = try hikeSavedElsewhere(route: Self.longRoute(points: Self.longPoints))
         await select(hike)
         let window = try host(hike, withHikesList: true)
-        await settleDelegateHop(until: "the screen has built its profile") { self.highlight.coordinate != nil }
-        window.layoutIfNeeded()
+        await window.settle(until: "the screen has built its profile") { self.highlight.coordinate != nil }
+        window.render()
         return (hike, window)
     }
 
@@ -396,7 +381,7 @@ final class HikeDetailLineTests {
     @Test("opening the screen decodes none of its line on the main actor")
     func openingDecodesNothing() async throws {
         let (hike, window) = try await openOnALongLine()
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
 
         let read = Self.mainActorRead(of: hike)
         #expect(read.points == Self.longPoints)
@@ -410,7 +395,7 @@ final class HikeDetailLineTests {
         let neighbor = Fixture.hike(in: container.mainContext, title: "Neighbor", route: Fixture.loopRoute)
         try await RemoteChangeLog.save(container.mainContext, settling: neighbor)
         let (hike, window) = try await openOnALongLine()
-        defer { Self.takeDown(window) }
+        defer { window.dismiss() }
 
         try await save(refreshing: hike, in: window) {
             neighbor.tintHex = "#FF00FF"

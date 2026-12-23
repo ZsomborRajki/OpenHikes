@@ -21,15 +21,6 @@ import SwiftData
 import SwiftUI
 import Testing
 
-/// Counts `body` evaluations. A class so the count survives the value-type
-/// copies SwiftUI makes of the view itself.
-@MainActor
-final class BodyCounter {
-    private(set) var count = 0
-
-    func record() { count += 1 }
-}
-
 /// The shape `MapSheet` had: the query and the chrome in one body, so anything
 /// that invalidates the query re-runs all of it.
 private struct BroadQueryProbe: View {
@@ -61,42 +52,19 @@ private struct NarrowQueryProbe: View {
 @MainActor
 @Suite("Sheet query isolation")
 struct SheetQueryIsolationTests {
-    /// Hosts a view in a real window and lets SwiftUI settle. Nothing about a
-    /// `@Query` update is synchronous, so the count is only meaningful after
-    /// the run loop has had the chance to deliver it.
-    ///
-    /// The window is built from the host app's own scene — both unit bundles
-    /// are app-hosted, so there is always one — because `UIWindow(frame:)` is
-    /// deprecated and a scene-less window never lays out.
-    private func host(_ view: some View, in container: ModelContainer) throws -> UIWindow {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first,
-            "app-hosted tests run inside the app, which has a scene"
-        )
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        window.rootViewController = UIHostingController(
-            rootView: view.modelContainer(container)
-        )
-        window.isHidden = false
-        window.layoutIfNeeded()
-        return window
-    }
+    /// The widths a drag writes, one touch at a time.
+    private static let dragged = Array(stride(from: 3.0, through: 8.0, by: 1.0))
 
-    private func settle(_ window: UIWindow) async {
-        for _ in 0..<10 {
-            await Task.yield()
-            window.rootViewController?.view.setNeedsLayout()
-            window.layoutIfNeeded()
+    /// Writes each width and waits for the pass `counter` is charged for it,
+    /// so that no two writes are folded into one.
+    private func drag(_ hike: Hike, in window: HostedWindow, charging counter: BodyCounter) async {
+        for width in Self.dragged {
+            let before = counter.count
+            hike.routeWidth = width
+            await window.settle(until: "the query's view re-ran for a width of \(width)") {
+                counter.count > before
+            }
         }
-    }
-
-    /// Teardown, for the same reason `MapCoordinatorTests` detaches its map:
-    /// a hosted window left behind keeps a live SwiftData observation and a
-    /// hosting controller alive across the rest of the run.
-    private func dismiss(_ window: UIWindow) {
-        window.isHidden = true
-        window.rootViewController = nil
     }
 
     /// The premise. A slider drag in the hike detail view writes `routeWidth`
@@ -107,20 +75,17 @@ struct SheetQueryIsolationTests {
         let container = try Fixture.modelContainer()
         let hike = Fixture.hike(in: container.mainContext)
         let counter = BodyCounter()
-        let window = try host(BroadQueryProbe(counter: counter), in: container)
-        defer { dismiss(window) }
-        await settle(window)
+        let window = try HostedWindow(BroadQueryProbe(counter: counter).modelContainer(container))
+        defer { window.dismiss() }
+        await window.settle(until: "the query drew the hike") { counter.count > 0 }
 
         let before = counter.count
         #expect(before > 0, "precondition: the probe rendered at all")
 
-        for width in stride(from: 3.0, through: 8.0, by: 1.0) {
-            hike.routeWidth = width
-            await settle(window)
-        }
+        await drag(hike, in: window, charging: counter)
 
         #expect(
-            counter.count > before,
+            counter.count >= before + Self.dragged.count,
             "SwiftData has no per-property granularity: this is the cost the sheet used to pay"
         )
     }
@@ -134,19 +99,21 @@ struct SheetQueryIsolationTests {
         let hike = Fixture.hike(in: container.mainContext)
         let outer = BodyCounter()
         let inner = BodyCounter()
-        let window = try host(NarrowQueryProbe(outerCounter: outer, innerCounter: inner), in: container)
-        defer { dismiss(window) }
-        await settle(window)
+        let window = try HostedWindow(
+            NarrowQueryProbe(outerCounter: outer, innerCounter: inner).modelContainer(container)
+        )
+        defer { window.dismiss() }
+        await window.settle(until: "the query drew the hike") { inner.count > 0 }
 
         let outerBefore = outer.count
         let innerBefore = inner.count
 
-        for width in stride(from: 3.0, through: 8.0, by: 1.0) {
-            hike.routeWidth = width
-            await settle(window)
-        }
+        await drag(hike, in: window, charging: inner)
 
-        #expect(inner.count > innerBefore, "precondition: the writes really did invalidate the query")
+        #expect(
+            inner.count >= innerBefore + Self.dragged.count,
+            "precondition: the writes really did invalidate the query"
+        )
         #expect(
             outer.count == outerBefore,
             "the parent reads no hike, so a hike write must not re-evaluate it"
