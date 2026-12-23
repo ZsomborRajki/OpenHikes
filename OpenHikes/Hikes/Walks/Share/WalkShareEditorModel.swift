@@ -20,10 +20,6 @@ import UIKit
 
 @Observable
 final class WalkShareEditorModel {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor: see ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     let card: WalkShareCard
     private(set) var layout: WalkShareLayout
 

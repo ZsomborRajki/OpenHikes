@@ -51,9 +51,6 @@ nonisolated enum AppReviewPolicy {
 
 @MainActor
 final class AppReviewPrompt {
-    /// See ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// What the prompt was asked for after, for the log.
     enum Moment {
         case recordingNamed

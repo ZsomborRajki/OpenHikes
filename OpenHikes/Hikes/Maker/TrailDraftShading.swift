@@ -31,10 +31,6 @@ import OpenHikesData
 /// drawing: closing the maker forgets them.
 @Observable
 final class TrailDraftShading {
-    /// Non-isolated, so that releasing the last reference never requires the
-    /// main actor.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Bumped on every change to what the map should draw. The map observes
     /// this alone and reads ``stretches(for:)`` in the same pass.
     private(set) var revision = 0

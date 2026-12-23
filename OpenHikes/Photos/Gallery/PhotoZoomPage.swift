@@ -254,10 +254,6 @@ final class PhotoZoomScrollView: UIScrollView, UIScrollViewDelegate {
 /// UIKit in the frame it is asked for, where a flag read by a SwiftUI body
 /// would be a frame late, with two of the same photograph on screen.
 final class PhotoGalleryPages {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Weak, so a page the pager has let go of is gone from here with it.
     private let views = NSHashTable<PhotoZoomScrollView>.weakObjects()
 

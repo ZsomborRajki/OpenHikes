@@ -57,10 +57,6 @@ final class PhotoGallery {
         let number: Int
     }
 
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// The photographs on screen this can fly out of and back into.
     @ObservationIgnored let sources = PhotoGallerySources()
     /// The pages the gallery has built, for the stage to fly a picture out of.

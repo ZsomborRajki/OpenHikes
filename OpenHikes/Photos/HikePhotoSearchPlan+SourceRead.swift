@@ -22,10 +22,8 @@ import OpenHikesData
 import SwiftData
 
 nonisolated extension HikePhotoSearchPlan {
-    /// Nonisolated, because a release off the main actor would trap — see
-    /// ``LocationManager``'s deinit. What a search reads its ``Source`` from: a
-    /// hike named on its own actor, so that the reading itself can happen off
-    /// it.
+    /// What a search reads its ``Source`` from: a hike named on its own actor, so
+    /// that the reading itself can happen off it.
     enum SourceRead: Sendable {
         /// A row its context has saved, fetched by its identifier.
         case saved(PersistentIdentifier, in: ModelContainer)

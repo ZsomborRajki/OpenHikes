@@ -46,9 +46,6 @@ final class HikePlaceDraft {
     private(set) var symbol: TrailPlaceSymbol? = HikePlaceDraft.defaultKind
     var note = ""
 
-    /// See ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Changes the kind, and the name with it while the name is still the old
     /// kind's own. A name the hiker typed stays.
     func setKind(_ kind: TrailPlaceSymbol?) {

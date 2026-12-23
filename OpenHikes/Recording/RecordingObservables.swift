@@ -13,8 +13,6 @@ import OpenHikesShared
 
 @Observable
 final class RecordingStats {
-    nonisolated deinit { /* intentionally ignored */ }
-
     var distanceMeters = 0.0
     var pointCount = 0
     var horizontalAccuracy: Double?
@@ -81,8 +79,6 @@ final class RecordingStats {
 
 @Observable
 final class RecordingTrace {
-    nonisolated deinit { /* intentionally ignored */ }
-
     static let chunkSize = 256
 
     /// The sealed line: each chunk full, or cut short where the recording was

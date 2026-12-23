@@ -346,8 +346,6 @@ final class StubCountryDownloader: OfflineCountryDownloading {
         self.store = store
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     @discardableResult func start(_ key: OfflineCountryDownloadKey, from url: URL, resumeData: Data?) -> Int {
         let task = requests.count + 1
         requests.append(Request(key: key, resumeData: resumeData, task: task))

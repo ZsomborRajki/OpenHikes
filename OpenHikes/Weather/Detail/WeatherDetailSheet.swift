@@ -56,10 +56,6 @@ import SwiftUI
 /// sheet costs the root view nothing. ``MapControlModals`` holds it.
 @Observable
 final class WeatherDetailPresentation {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     private(set) var isPresented = false
 
     /// The flag, for ``MapControlModals/binding(_:for:)`` to drive

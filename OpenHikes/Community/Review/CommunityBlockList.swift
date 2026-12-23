@@ -26,10 +26,6 @@ import os
 @MainActor
 @Observable
 final class CommunityBlockList {
-    /// Non-isolated so releasing the last reference never requires proving we
-    /// are on the main actor (see ``LocationManager``'s deinit).
-    nonisolated deinit { /* intentionally empty */ }
-
     /// One blocked author, as the device remembers them.
     nonisolated struct BlockedAuthor: Codable, Hashable, Identifiable, Sendable {
         /// The creator CloudKit stamped on the submission, and the only field

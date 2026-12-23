@@ -66,10 +66,6 @@ final class ShownLibrary<Value: Equatable & Sendable> {
     /// (``StoreSaves/wakes``).
     var wakes: Int { follows.last?.wakes ?? 0 }
 
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``RouteStyle``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Keeps ``value`` true to the library in `container` for as long as the
     /// calling task runs.
     func follow(

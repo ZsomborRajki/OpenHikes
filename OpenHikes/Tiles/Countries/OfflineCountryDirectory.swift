@@ -400,10 +400,6 @@ final class OfflineCountryDirectoryCache {
         self.measure = measure
     }
 
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Prepares the directory of `key` from `source`, and puts it on screen
     /// unless the task was cancelled, a later key was asked for, or `isCurrent`
     /// says the model's list has moved on since.

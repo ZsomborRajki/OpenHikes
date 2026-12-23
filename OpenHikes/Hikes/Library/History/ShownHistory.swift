@@ -18,8 +18,4 @@ final class ShownHistory {
     /// An object of its own, so that a read landing wakes no view that asks
     /// only about the switch.
     let library = ShownLibrary<LibraryHistory>()
-
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``RouteStyle``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
 }

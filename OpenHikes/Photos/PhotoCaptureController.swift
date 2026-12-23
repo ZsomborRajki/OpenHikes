@@ -20,10 +20,6 @@ import OpenHikesData
 
 @Observable
 final class PhotoCaptureController {
-    /// Nonisolated, because a release off the main actor would trap — see
-    /// ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Where on the trail a photo goes, given the moment the camera says its
     /// shutter fired, or `nil` when it said nothing readable or the photo came
     /// from the picker.

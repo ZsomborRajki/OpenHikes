@@ -114,10 +114,6 @@ final class PhotoGalleryAnchorView: UIView {
 
 /// Every photograph on screen a gallery could fly out of.
 final class PhotoGallerySources {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Weak, so a tile scrolled out of a lazy strip is gone from here with it.
     private let anchors = NSHashTable<PhotoGalleryAnchorView>.weakObjects()
     /// The one the hiker touched, when that is known — see ``willOpen(from:)``.

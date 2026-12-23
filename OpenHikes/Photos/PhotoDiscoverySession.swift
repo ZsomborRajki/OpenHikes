@@ -21,10 +21,6 @@ import OpenHikesData
 
 @Observable
 final class PhotoDiscoverySession: SheetSession {
-    /// Nonisolated, because a release off the main actor would trap — see
-    /// ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Whether the sheet is up over the hike's screen.
     var isPresented = false
     /// The search, what it found and what the hiker chose, reset by ``start()``

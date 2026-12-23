@@ -88,8 +88,6 @@ final class CommunityCommonsPhotos {
         if source != nil { StagedFiles.sweep(root, keeping: launch) }
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// What the map draws: the photographs, while the *Photos* chip is on and
     /// the maker is not up.
     var shown: [CommonsPhoto] {

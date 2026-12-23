@@ -53,8 +53,6 @@ final class TrailDraftPhotoCopy {
         self.save = save
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Copies the photographs in `found` that `route` passes onto `hike`, and
     /// holds whatever it misses for the alert. Answers the task so that a suite
     /// can wait on it.

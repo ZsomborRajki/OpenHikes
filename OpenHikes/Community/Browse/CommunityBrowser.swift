@@ -51,10 +51,6 @@ nonisolated private struct CommunityTitleRequest: Equatable, Sendable {
 @MainActor
 @Observable
 final class CommunityBrowser {
-    /// Non-isolated so releasing the last reference never requires proving we
-    /// are on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     @ObservationIgnored private static let logger = Logger(
         subsystem: "OpenHikes",
         category: "Community"

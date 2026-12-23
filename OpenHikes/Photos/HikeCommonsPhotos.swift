@@ -265,8 +265,6 @@ private extension HikeCommonsPhotos {
             self.save = save
         }
 
-        nonisolated deinit { /* intentionally empty */ }
-
         func copy(from source: any CommonsPhotoSourcing, into directory: URL) async {
             let found: [CommonsPhoto]
             do {

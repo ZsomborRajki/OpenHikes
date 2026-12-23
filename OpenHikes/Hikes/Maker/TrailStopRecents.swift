@@ -76,8 +76,6 @@ final class TrailStopRecents {
         entries = defaults.map(Self.load(from:)) ?? []
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Puts a picked place at the top, taking out an older entry for the same
     /// place. Refused for a pick with no name.
     func record(_ pick: TrailStopSearchPick) {

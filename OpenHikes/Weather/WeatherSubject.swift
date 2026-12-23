@@ -164,8 +164,6 @@ nonisolated extension WeatherSubject: Codable {
 /// not blanked as the hiker looks at it.
 @Observable
 final class WeatherFocus {
-    nonisolated deinit { /* intentionally empty */ }
-
     /// How near a trail's coordinate the hiker has to be for the subject to
     /// follow them. Within 25 km the forecast is much the same, and nobody
     /// browsing a trail in another country is that near. A distance and not a

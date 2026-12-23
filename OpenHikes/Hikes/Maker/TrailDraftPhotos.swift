@@ -68,8 +68,6 @@ final class TrailDraftPhotos {
         StagedFiles.sweep(root, keeping: directory)
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Whether this launch can ask at all.
     var isAvailable: Bool { source != nil }
 

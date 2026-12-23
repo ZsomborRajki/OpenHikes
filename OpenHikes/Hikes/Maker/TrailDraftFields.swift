@@ -22,10 +22,6 @@ import SwiftUI
 /// save it was typed for.
 @Observable
 final class TrailDraftName {
-    /// Non-isolated, so that releasing the last reference never requires the
-    /// main actor.
-    nonisolated deinit { /* intentionally empty */ }
-
     var text = ""
 
     func clear() {

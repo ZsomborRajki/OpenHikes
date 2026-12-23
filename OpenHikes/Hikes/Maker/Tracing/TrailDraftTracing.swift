@@ -24,10 +24,6 @@ import Foundation
 
 @Observable
 final class TrailDraftTracing {
-    /// Non-isolated, so that releasing the last reference never requires the
-    /// main actor.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Whether a finger on the maker's map draws a line.
     private(set) var isOn = false
 

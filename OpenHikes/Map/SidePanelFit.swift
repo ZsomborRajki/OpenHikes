@@ -27,9 +27,6 @@ import SwiftUI
 
 @Observable
 final class SidePanelFit {
-    /// Nonisolated for the reason ``LocationManager``'s is.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// The coordinate space each of the sheet's screens is laid out in, which its
     /// scroll view measures itself against.
     ///

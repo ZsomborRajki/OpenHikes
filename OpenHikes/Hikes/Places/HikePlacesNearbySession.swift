@@ -18,9 +18,6 @@ import OpenHikesData
 
 @Observable
 final class HikePlacesNearbySession: SheetSession {
-    /// See ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     let search = HikePlacesAroundSearch()
     /// What the rows are measured from: the hiker as the screen opened, or the
     /// middle of the first search where there was no fix.

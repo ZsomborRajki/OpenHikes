@@ -94,8 +94,6 @@ nonisolated struct DisplayedRoute: Equatable, Sendable {
 /// handed the old one again.
 @Observable
 final class DisplayedRouteCoordinateCache {
-    nonisolated deinit { /* intentionally empty */ }
-
     typealias Build = @Sendable (_ id: UUID, _ route: [RouteCoordinate], _ revision: Int) -> DisplayedRoute
 
     /// The one property the root body observes: written when a projection lands
@@ -209,11 +207,6 @@ final class DisplayedRouteCoordinateCache {
 /// beside it.
 @Observable
 final class RouteStyle {
-    /// Nonisolated because dropping one off the main actor, as Swift Testing's
-    /// cooperative pool does with a suite's, traps in `MainActor.assumeIsolated`.
-    /// Nothing here needs the actor.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// `Hike.tint`'s own fallback and `Hike`'s own initial width.
     static let defaultTint: Color = .green
     static let defaultWidth: Double = 3

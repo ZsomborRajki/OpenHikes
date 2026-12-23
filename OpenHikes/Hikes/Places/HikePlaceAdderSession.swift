@@ -19,9 +19,6 @@ import SwiftUI
 
 @Observable
 final class HikePlaceAdderSession: SheetSession {
-    /// See ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// A reference of its own, so a keystroke changes the name and not the
     /// session: see ``HikePlaceDraft``.
     let draft = HikePlaceDraft()

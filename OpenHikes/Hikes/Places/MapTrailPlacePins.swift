@@ -80,8 +80,6 @@ final class TrailPlacePinController {
         showsPins = !(defaults?.bool(forKey: SettingsKey.trailPlacePinsHidden) ?? false)
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Claims the map's place pins for a screen, returning the token that
     /// withdraws them. `depth` is how deep in the sheet's stack the screen is.
     @discardableResult func attach(

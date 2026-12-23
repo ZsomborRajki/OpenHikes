@@ -21,10 +21,6 @@ import OpenHikesData
 
 @Observable
 final class CommunityHikeReviewSession: SheetSession {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor (see ``LocationManager``'s deinit).
-    nonisolated deinit { /* intentionally empty */ }
-
     /// What has arrived, what is struck off and the decision under way.
     let decisions: CommunityReviewDecisions<CommunityHikeDetail>
     /// The title as it will be published, which starts as the one that was

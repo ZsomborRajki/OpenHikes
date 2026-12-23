@@ -114,8 +114,6 @@ final class TrailPointFinder {
         self.filter = filter
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Where an answer goes: set by the maker's controller, and by each places
     /// screen as it claims the map, which takes it back with `nil`.
     func onFound(_ deliver: (([TrailPlace]) -> Void)?) {

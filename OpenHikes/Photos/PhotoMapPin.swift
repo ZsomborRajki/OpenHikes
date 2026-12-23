@@ -124,10 +124,6 @@ nonisolated struct PinSelection: Equatable, Sendable {
 /// see ``ScreenClaims``.
 @Observable
 final class PhotoMapPinController {
-    /// Nonisolated, because a release off the main actor would trap — see
-    /// ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     private(set) var pins: [PhotoMapPin] = []
 
     /// Which pin the map should open the callout on, if any.
