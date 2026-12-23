@@ -282,7 +282,8 @@ nonisolated final class StubPhotoLibraryWriter: PhotoLibraryWriting {
         let capturedAt: Date
         let latitude: Double?
         let longitude: Double?
-        let byteCount: Int
+        let data: Data
+        var byteCount: Int { data.count }
         /// When the library was actually asked — which is what a copy carrying
         /// no creation date ends up dated by.
         let filedAt: Date
@@ -332,7 +333,7 @@ nonisolated final class StubPhotoLibraryWriter: PhotoLibraryWriting {
             fileExtension: fileExtension,
             capturedAt: capturedAt,
             coordinate: coordinate,
-            byteCount: data.count
+            data: data
         )
         if let asset { await afterCreation?(asset) }
         return asset
@@ -346,7 +347,7 @@ nonisolated final class StubPhotoLibraryWriter: PhotoLibraryWriting {
         fileExtension: String,
         capturedAt: Date,
         coordinate: CLLocationCoordinate2D?,
-        byteCount: Int
+        data: Data
     ) -> String? {
         recorded.withLock { saves in
             let createdAsset = refuses ? nil : "mirrored-\(saves.count + 1)"
@@ -356,7 +357,7 @@ nonisolated final class StubPhotoLibraryWriter: PhotoLibraryWriting {
                     capturedAt: capturedAt,
                     latitude: coordinate?.latitude,
                     longitude: coordinate?.longitude,
-                    byteCount: byteCount,
+                    data: data,
                     filedAt: .now,
                     onMainThread: Thread.isMainThread,
                     createdAsset: createdAsset

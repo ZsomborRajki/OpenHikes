@@ -9,8 +9,9 @@
 //  the opposite of the one ``HikePhotoStore/exportCopy(of:maxPixelSize:quality:named:into:)``
 //  makes for publishing. The reasoning is the same as the archive's: these
 //  pixels live in exactly one place, so handing back anything lossier than the
-//  file being shared is not a share. The full EXIF block travels with it,
-//  camera GPS included — this is the hiker's own photograph going somewhere
+//  file being shared is not a share. The full EXIF block travels with it: an
+//  imported photo's own, camera GPS included, and the time and place the app
+//  stamps into one it takes — this is the hiker's own photograph going somewhere
 //  the hiker picked, and the app does not get to decide that a picture of a
 //  trail they walked is too revealing to send to whoever they meant to send it
 //  to. Publishing to strangers is the case that strips it, and it still does.
