@@ -98,8 +98,8 @@ struct HikeDetailView: View {
     /// The takedown form about the photographs, which names other records than
     /// ``isWithdrawingFromCommunity`` does.
     @State var isWithdrawingPhotosFromCommunity = false
-    /// The answer to *Check Whether It's Still Live*, non-`nil` while its
-    /// alert is up.
+    /// The answer to *Check Whether It's Still Live* or *Still Waiting*,
+    /// non-`nil` while its alert is up.
     @State var publicationLiveness: CommunityLivenessAnswer?
     /// Not a case of ``publicationLiveness``: *Reset* is a button of the alert
     /// that state presents, and SwiftUI opens no alert for an answer written

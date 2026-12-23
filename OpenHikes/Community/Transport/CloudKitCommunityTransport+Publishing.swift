@@ -118,6 +118,55 @@ nonisolated extension CloudKitCommunityTransport {
         return record
     }
 
+    @concurrent
+    func holdsSubmission(_ submissionID: String) async throws -> Bool {
+        try await Self.holdsSubmission(
+            submissionID,
+            in: CloudKitReviewDatabase(containerIdentifier: containerIdentifier)
+        )
+    }
+
+    /// ``holdsSubmission(_:)`` against `database`: the public one in the app, a
+    /// script in a suite.
+    ///
+    /// By record name and never a query, which can lag behind a save. The two
+    /// names a publication takes are asked for as well, so that a published
+    /// record standing without its submission is not read as nothing.
+    ///
+    /// Only a record's own `unknownItem` counts as *not there*. An error for the
+    /// whole request is no answer, whatever its code.
+    @concurrent
+    static func holdsSubmission(
+        _ submissionID: String,
+        in database: some CommunityReviewDatabase
+    ) async throws -> Bool {
+        let ids = [
+            submissionID,
+            CommunitySchema.Listing.recordName(forSubmission: submissionID),
+            CommunitySchema.Contribution.recordName(forSubmission: submissionID),
+        ].map { CKRecord.ID(recordName: $0) }
+        do {
+            let results = try await database.records(for: ids, desiredKeys: [])
+            var unanswered: (any Error)?
+            for id in ids {
+                switch results[id] {
+                case .success:
+                    return true
+                case .failure(let error) where (error as? CKError)?.code == .unknownItem:
+                    continue
+                case .failure(let error):
+                    unanswered = error
+                case nil:
+                    unanswered = CKError(.internalError)
+                }
+            }
+            if let unanswered { throw unanswered }
+            return false
+        } catch {
+            throw Self.thrown(from: error, while: "checking whether an upload is still there")
+        }
+    }
+
     /// Whether a failed save of a new record means one of its name is already
     /// there.
     ///

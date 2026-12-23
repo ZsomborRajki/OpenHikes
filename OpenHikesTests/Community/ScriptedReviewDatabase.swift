@@ -67,6 +67,9 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
         var noticePagesRead = 0
         /// What every fetch by ID throws from now on, if anything.
         var refusedFetches: (any Error)?
+        /// What a fetch answers about one record by itself, by name: an error,
+        /// or `nil` for nothing at all.
+        var scriptedItems: [String: CKError?] = [:]
         /// Whether a notice query cancels the task that asked it, and still
         /// answers: a reviewer leaving while the request was on the wire.
         var cancelsOnNoticeQuery = false
@@ -115,6 +118,16 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
     /// Fails every fetch by ID from now on with `error`.
     func refuseFetches(with error: any Error) {
         state.withLock { $0.refusedFetches = error }
+    }
+
+    /// Answers every fetch of `recordName` with `error` for that record alone.
+    func refuseFetch(of recordName: String, with error: CKError) {
+        state.withLock { _ = $0.scriptedItems.updateValue(error, forKey: recordName) }
+    }
+
+    /// Leaves `recordName` out of every fetch's answer.
+    func leaveOut(_ recordName: String) {
+        state.withLock { _ = $0.scriptedItems.updateValue(nil, forKey: recordName) }
     }
 
     /// Cancels the asking task during every notice query from now on, and
@@ -172,7 +185,9 @@ nonisolated final class ScriptedReviewDatabase: CommunityReviewDatabase {
             if let refusal = held.refusedFetches { throw refusal }
             var found: [CKRecord.ID: Result<CKRecord, any Error>] = [:]
             for id in ids {
-                if let record = held.records.first(where: { $0.recordID == id })?.copy() as? CKRecord {
+                if let scripted = held.scriptedItems[id.recordName] {
+                    found[id] = scripted.map { .failure($0) }
+                } else if let record = held.records.first(where: { $0.recordID == id })?.copy() as? CKRecord {
                     for key in record.allKeys() where !desiredKeys.contains(key) { record[key] = nil }
                     held.handedOut.append(record)
                     found[id] = .success(record)

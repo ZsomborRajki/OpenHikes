@@ -160,6 +160,15 @@ nonisolated protocol CommunityTransporting: Sendable {
     @concurrent
     func publication(of submissionID: String) async throws -> CommunityListing?
 
+    /// Whether the server still holds the hike or the photographs uploaded as
+    /// `submissionID`, or anything published from them.
+    ///
+    /// `false` only when the server said that each of those records does not
+    /// exist. Every other answer throws, because a hiker may forget the upload
+    /// on a `false` (``CommunityWaitingCheck``).
+    @concurrent
+    func holdsSubmission(_ submissionID: String) async throws -> Bool
+
     /// Published hikes that start within `area`'s radius of its center, nearest
     /// first, and, when `scope` asks, the curated routes in the part of the map
     /// `area` saw.

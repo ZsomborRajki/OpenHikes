@@ -41,7 +41,7 @@ struct CommunityShareButtonAppearance {
                 hint: String(
                     localized: """
                     Sent. It appears for other hikers once a person has checked it. \
-                    Opens a request to withdraw it.
+                    Check whether it’s still waiting, or ask for it to be taken down.
                     """
                 )
             )
@@ -112,7 +112,7 @@ struct CommunityShareButtonAppearance {
                 hint: String(
                     localized: """
                     Sent. They appear on the trail once a person has checked them. \
-                    Opens a request to withdraw them.
+                    Check whether they’re still waiting, or ask for them to be taken down.
                     """
                 )
             )

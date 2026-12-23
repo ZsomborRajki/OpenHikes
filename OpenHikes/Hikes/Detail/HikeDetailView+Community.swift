@@ -88,19 +88,19 @@ extension HikeDetailView {
                     }
                 }
                 .alert(
-                    publicationLiveness.map(Self.livenessTitle) ?? "",
+                    publicationLiveness?.title ?? "",
                     isPresented: $publicationLiveness.isPresent(),
                     presenting: publicationLiveness
                 ) { answer in
-                    if answer == .takenDown {
-                        // Destructive, because it forgets the two record names
-                        // a removal request quotes.
+                    if answer.offersReset {
+                        // Destructive, because it forgets the record names a
+                        // removal request quotes.
                         Button("Reset", role: .destructive) {
-                            resetPublication()
+                            reset(after: answer)
                         }
                         .accessibilityIdentifier("community-liveness-reset-button")
                         Button("Cancel", role: .cancel) {
-                            // The hike keeps reading published.
+                            // The hike keeps reading as it did.
                         }
                     } else {
                         Button("OK", role: .cancel) {
@@ -108,7 +108,7 @@ extension HikeDetailView {
                         }
                     }
                 } message: { answer in
-                    Text(Self.livenessMessage(answer))
+                    Text(answer.message)
                 }
                 // An alert of its own: see ``isShowingResetRefusal``.
                 .alert("Couldn’t reset", isPresented: $isShowingResetRefusal) {
@@ -130,12 +130,12 @@ extension HikeDetailView {
         switch tap {
         case .shareForm:
             communityButton(appearance) { isSharingToCommunity = true }
-        case .withdrawalForm:
-            communityButton(appearance) { isWithdrawingFromCommunity = true }
+        case .waitingMenu:
+            communityMenu(appearance) { waitingMenuItems(transport) }
         case .photoForm(let target):
             communityButton(appearance) { contributionTarget = target }
-        case .photoWithdrawalForm:
-            communityButton(appearance) { isWithdrawingPhotosFromCommunity = true }
+        case .waitingPhotosMenu:
+            communityMenu(appearance) { waitingPhotosMenuItems(transport) }
         case .publishedMenu(let contribution):
             communityMenu(appearance) { publishedMenuItems(contribution, transport) }
         case .photographsMenu(let target):
@@ -166,6 +166,38 @@ extension HikeDetailView {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
+    }
+
+    /// For a hike that was sent and not seen live. The check is there because
+    /// nothing tells this device that a submission is gone: without it the hike
+    /// would read *waiting for review* for ever, and refuse to be shared again.
+    @ViewBuilder
+    private func waitingMenuItems(_ transport: any CommunityTransporting) -> some View {
+        Button("Check Whether It’s Still Waiting", systemImage: "arrow.clockwise") {
+            checkWhetherStillWaiting(.route, transport)
+        }
+        .accessibilityIdentifier("community-waiting-check-button")
+        Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
+            isWithdrawingFromCommunity = true
+        }
+        .accessibilityIdentifier("community-withdraw-button")
+    }
+
+    /// ``waitingMenuItems(_:)`` about the photographs.
+    @ViewBuilder
+    private func waitingPhotosMenuItems(_ transport: any CommunityTransporting) -> some View {
+        waitingPhotosCheckButton(transport)
+        Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark") {
+            isWithdrawingPhotosFromCommunity = true
+        }
+        .accessibilityIdentifier("community-photo-withdraw-button")
+    }
+
+    private func waitingPhotosCheckButton(_ transport: any CommunityTransporting) -> some View {
+        Button("Check Whether Photos Are Still Waiting", systemImage: "arrow.clockwise") {
+            checkWhetherStillWaiting(.photos, transport)
+        }
+        .accessibilityIdentifier("community-photos-waiting-check-button")
     }
 
     /// For an upload the review queue was never told about: send the notice,
@@ -263,6 +295,9 @@ extension HikeDetailView {
             }
             .accessibilityIdentifier("community-add-photos-button")
         }
+        if contribution == .awaitingReview {
+            waitingPhotosCheckButton(transport)
+        }
         if contribution != .notShared {
             Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark") {
                 isWithdrawingPhotosFromCommunity = true
@@ -323,21 +358,49 @@ extension HikeDetailView {
         }
     }
 
+    /// Spends up to two requests on where a waiting upload has got to.
+    /// ``CommunityWaitingCheck/Standing/notWaiting`` says nothing, for the
+    /// reason ``checkWhetherStillLive(_:)`` gives.
+    private func checkWhetherStillWaiting(
+        _ kind: CommunityUploadKind,
+        _ transport: any CommunityTransporting
+    ) {
+        Task {
+            do {
+                switch try await CommunityWaitingCheck.standing(of: kind, hike: hike, transport: transport) {
+                case .gone(let submissionID): publicationLiveness = .gone(kind, submissionID: submissionID)
+                case .notWaiting: publicationLiveness = nil
+                case .published: publicationLiveness = .published(kind)
+                case .waiting: publicationLiveness = .waiting(kind)
+                }
+            } catch {
+                publicationLiveness = .failed
+            }
+        }
+    }
+
     /// *Reset*, and the sentence a refused save gets, since nothing on screen
     /// changes with one.
     ///
-    /// ``CommunityPublicationCheck/forgetPublication(_:save:)`` also answers
-    /// `false` for a hike that is gone or has nothing left to forget, as one
-    /// reset on another device has. *Couldn’t reset* would be untrue of that
-    /// one.
-    private func resetPublication() {
-        let reset = CommunityPublicationCheck.forgetPublication(hike, save: Self.resetSave)
-        guard !reset, hike.isAttached else { return }
-        let publication = CommunityPublicationState(
-            submissionID: hike.communitySubmissionID,
-            listingID: hike.communityListingID
-        )
-        guard publication != .notShared else { return }
+    /// Forgetting also answers `false` for a hike that is gone or has nothing
+    /// left to forget, as one reset on another device has. *Couldn’t reset*
+    /// would be untrue of that one.
+    private func reset(after answer: CommunityLivenessAnswer) {
+        let wasRefused: Bool
+        switch answer {
+        case let .gone(kind, submissionID):
+            let reset = CommunityWaitingCheck.forget(kind, submissionID: submissionID, of: hike, save: Self.resetSave)
+            wasRefused = !reset && kind.isWaiting(for: submissionID, on: hike)
+        case .takenDown:
+            let reset = CommunityPublicationCheck.forgetPublication(hike, save: Self.resetSave)
+            wasRefused = !reset && hike.isAttached && CommunityPublicationState(
+                submissionID: hike.communitySubmissionID,
+                listingID: hike.communityListingID
+            ) != .notShared
+        case .failed, .live, .published, .waiting:
+            return
+        }
+        guard wasRefused else { return }
         // A turn later: a presentation asked for while the alert is being
         // dismissed is dropped.
         Task { isShowingResetRefusal = true }
@@ -353,45 +416,7 @@ extension HikeDetailView {
         return { try $0.save() }
     }
 
-    /// Never *rejected*, for the reason the share button's label never is.
-    private static func livenessTitle(_ answer: CommunityLivenessAnswer) -> String {
-        switch answer {
-        case .live: String(localized: "Still published")
-        case .takenDown: String(localized: "No longer published")
-        case .failed: String(localized: "Couldn’t check")
-        }
-    }
-
-    /// The taken-down message says what *Reset* costs before it is tapped: the
-    /// hiker cannot ask for the hike back afterwards.
-    private static func livenessMessage(_ answer: CommunityLivenessAnswer) -> String {
-        switch answer {
-        case .live:
-            String(localized: "This hike is still live, so you can add photos to it.")
-        case .takenDown:
-            String(
-                localized: """
-                This hike isn’t in the community list any more. Resetting lets you \
-                share it again, but forgets the details needed to ask for its removal.
-                """
-            )
-        case .failed:
-            String(localized: "Couldn’t reach the community list, so nothing changed. Try again when you’re online.")
-        }
-    }
-
     private static var resetRefusalMessage: String {
         String(localized: "Couldn’t save the reset, so nothing changed. Check again from the same menu to retry.")
     }
-}
-
-/// What *Check Whether It's Still Live* came back with:
-/// ``CommunityPublicationCheck/Liveness``, and a failure, which the check
-/// throws.
-enum CommunityLivenessAnswer: Equatable, Sendable {
-    /// The question could not be put.
-    case failed
-    case live
-    /// The only answer that offers an action.
-    case takenDown
 }

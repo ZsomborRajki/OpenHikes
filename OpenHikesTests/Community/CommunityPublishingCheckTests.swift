@@ -158,6 +158,18 @@ struct CommunityPublishingCheckTests {
         #expect(eligibility.photoTarget == nil)
     }
 
+    @Test("a waiting hike that was reset no longer refuses a new recording of its trail")
+    func resetHikeStopsCounting() async throws {
+        let context = try Fixture.modelContext()
+        let sent = Self.hike(in: context, title: "Sent yesterday", route: Self.line(), submissionID: "sub-1")
+        let again = Self.hike(in: context, title: "Same walk", route: Self.line())
+        #expect(try await !Self.eligibility(of: again, in: context).isEligible)
+
+        #expect(CommunityWaitingCheck.forget(.route, submissionID: "sub-1", of: sent))
+
+        #expect(try await Self.eligibility(of: again, in: context) == .eligible)
+    }
+
     /// A different trail in the same valley is a different trail.
     @Test("another walk nearby is not a duplicate")
     func nearbyIsNotDuplicate() async throws {

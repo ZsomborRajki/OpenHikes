@@ -32520,6 +32520,230 @@
         }
       }
     },
+    "Check Whether It’s Still Waiting" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkontrolovat, zda stále čeká"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen, ob sie noch wartet"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έλεγχος αν είναι ακόμη σε αναμονή"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar si sigue pendiente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier si elle est toujours en attente"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provjeri čeka li još"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ellenőrzés, hogy még vár-e"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica se è ancora in attesa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ審査待ちか確認"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer of ze nog wacht"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdź, czy nadal oczekuje"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar se Ainda Está Aguardando"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar se ainda está a aguardar"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificați dacă mai este în așteptare"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить, ожидает ли еще"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollera om den fortfarande väntar"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hâlâ Bekleyip Beklemediğini Denetle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перевірити, чи досі очікує"
+          }
+        }
+      }
+    },
+    "Check Whether Photos Are Still Waiting" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkontrolovat, zda fotky stále čekají"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen, ob die Fotos noch warten"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έλεγχος αν οι φωτογραφίες είναι ακόμη σε αναμονή"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar si las fotos siguen pendientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier si les photos sont toujours en attente"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provjeri čekaju li fotografije još"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ellenőrzés, hogy a fotók még várnak-e"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica se le foto sono ancora in attesa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真がまだ審査待ちか確認"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer of de foto’s nog wachten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdź, czy zdjęcia nadal oczekują"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar se as Fotos Ainda Estão Aguardando"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar se as fotografias ainda estão a aguardar"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificați dacă pozele mai sunt în așteptare"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить, ожидают ли еще фото"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollera om bilderna fortfarande väntar"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğrafların Hâlâ Bekleyip Beklemediğini Denetle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перевірити, чи фото досі очікують"
+          }
+        }
+      }
+    },
     "Check your connection and try again." : {
       "localizations" : {
         "cs" : {
@@ -78369,6 +78593,118 @@
         }
       }
     },
+    "No longer waiting for review" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Už nečeká na kontrolu"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartet nicht mehr auf Prüfung"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν είναι πλέον σε αναμονή αξιολόγησης"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no está pendiente de revisión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus en attente de vérification"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Više ne čeka pregled"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Már nem vár ellenőrzésre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non più in attesa di revisione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "審査待ちではなくなりました"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wacht niet meer op beoordeling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie oczekuje już na sprawdzenie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não está mais aguardando revisão"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já não está a aguardar revisão"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu mai este în așteptarea verificării"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше не на проверке"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Väntar inte längre på granskning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artık inceleme beklemiyor"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Більше не очікує на перевірку"
+          }
+        }
+      }
+    },
     "No mail app answered" : {
       "localizations" : {
         "cs" : {
@@ -98591,6 +98927,118 @@
         }
       }
     },
+    "Photos no longer waiting for review" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotky už nečekají na kontrolu"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos warten nicht mehr auf Prüfung"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Οι φωτογραφίες δεν είναι πλέον σε αναμονή αξιολόγησης"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las fotos ya no están pendientes de revisión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos plus en attente de vérification"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotografije više ne čekaju pregled"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fotók már nem várnak ellenőrzésre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto non più in attesa di revisione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真は審査待ちではなくなりました"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto’s wachten niet meer op beoordeling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zdjęcia nie oczekują już na sprawdzenie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As fotos não estão mais aguardando revisão"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As fotografias já não estão a aguardar revisão"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozele nu mai sunt în așteptarea verificării"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото больше не ожидают проверки"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilderna väntar inte längre på granskning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotoğraflar artık inceleme beklemiyor"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фото більше не очікують на перевірку"
+          }
+        }
+      }
+    },
     "Photos Not Added" : {
       "localizations" : {
         "cs" : {
@@ -117964,226 +118412,226 @@
         }
       }
     },
-    "Sent. It appears for other hikers once a person has checked it. Opens a request to withdraw it." : {
+    "Sent. It appears for other hikers once a person has checked it. Check whether it’s still waiting, or ask for it to be taken down." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odesláno. Ostatním turistům se túra zobrazí, jakmile ji zkontroluje člověk. Otevře žádost o její odstranění."
+            "value" : "Odesláno. Ostatním turistům se túra zobrazí, jakmile ji zkontroluje člověk. Zkontrolujte, zda stále čeká, nebo požádejte o její odstranění."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesendet. Sie erscheint für andere, sobald eine Person sie geprüft hat. Öffnet eine Anfrage, um sie zurückzuziehen."
+            "value" : "Gesendet. Sie erscheint für andere, sobald eine Person sie geprüft hat. Prüfe, ob sie noch wartet, oder bitte darum, sie zu entfernen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Στάλθηκε. Εμφανίζεται σε άλλους πεζοπόρους μόλις την ελέγξει ένας άνθρωπος. Ανοίγει αίτημα απόσυρσής της."
+            "value" : "Στάλθηκε. Εμφανίζεται σε άλλους πεζοπόρους μόλις την ελέγξει ένας άνθρωπος. Ελέγξτε αν είναι ακόμη σε αναμονή ή ζητήστε να αφαιρεθεί."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviada. Aparecerá para otras personas cuando alguien la haya revisado. Abre una solicitud para retirarla."
+            "value" : "Enviada. Aparecerá para otras personas cuando alguien la haya revisado. Comprueba si sigue pendiente o pide que se retire."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyée. Elle apparaîtra pour les autres une fois vérifiée par une personne. Ouvre une demande de retrait."
+            "value" : "Envoyée. Elle apparaîtra pour les autres une fois vérifiée par une personne. Vérifiez si elle est toujours en attente, ou demandez son retrait."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poslano. Prikazat će se drugim planinarima nakon što je netko pregleda. Otvara zahtjev za njezino povlačenje."
+            "value" : "Poslano. Prikazat će se drugim planinarima nakon što je netko pregleda. Provjerite čeka li još ili zatražite njezino uklanjanje."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elküldve. Akkor jelenik meg a többi túrázónak, amikor egy ember ellenőrizte. Kérést nyit a visszavonására."
+            "value" : "Elküldve. Akkor jelenik meg a többi túrázónak, amikor egy ember ellenőrizte. Ellenőrizze, hogy még vár-e, vagy kérje az eltávolítását."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inviata. Sarà visibile nella community dopo il controllo di una persona. Apre una richiesta per ritirarla."
+            "value" : "Inviata. Sarà visibile nella community dopo il controllo di una persona. Verifica se è ancora in attesa, oppure chiedi che venga rimossa."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送信済みです。担当者の確認が済むと、ほかのハイカーに表示されます。取り下げの依頼を開きます。"
+            "value" : "送信済みです。担当者の確認が済むと、ほかのハイカーに表示されます。まだ審査待ちか確認するか、取り下げを依頼してください。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verstuurd. Ze verschijnt voor andere wandelaars zodra iemand haar heeft bekeken. Opent een verzoek om haar in te trekken."
+            "value" : "Verstuurd. Ze verschijnt voor andere wandelaars zodra iemand haar heeft bekeken. Controleer of ze nog wacht, of vraag om haar offline te halen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wysłano. Wędrówka pojawi się u innych osób, gdy sprawdzi ją człowiek. Otwiera prośbę o jej wycofanie."
+            "value" : "Wysłano. Wędrówka pojawi się u innych osób, gdy sprawdzi ją człowiek. Sprawdź, czy nadal oczekuje, albo poproś o jej usunięcie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviada. Ela aparece para outras pessoas depois que alguém a verificar. Abre um pedido para retirá-la."
+            "value" : "Enviada. Ela aparece para outras pessoas depois que alguém a verificar. Verifique se ainda está aguardando ou peça a remoção dela."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviada. Aparece para outras pessoas depois de uma pessoa a verificar. Abre um pedido para a retirar."
+            "value" : "Enviada. Aparece para outras pessoas depois de uma pessoa a verificar. Verifique se ainda está a aguardar ou peça a sua remoção."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trimisă. Va apărea pentru ceilalți drumeți după ce o persoană o verifică. Deschide o cerere de retragere."
+            "value" : "Trimisă. Va apărea pentru ceilalți drumeți după ce o persoană o verifică. Verificați dacă mai este în așteptare sau solicitați retragerea ei."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Отправлено. Поход появится у других туристов, когда его проверит человек. Открывает запрос на его отзыв."
+            "value" : "Отправлено. Поход появится у других туристов, когда его проверит человек. Проверьте, ожидает ли он еще, или попросите снять его с публикации."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skickad. Den visas för andra vandrare när en person har granskat den. Öppnar en begäran om att dra tillbaka den."
+            "value" : "Skickad. Den visas för andra vandrare när en person har granskat den. Kontrollera om den fortfarande väntar, eller be om att den tas ned."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gönderildi. Bir kişi inceledikten sonra diğer yürüyüşçülere görünür. Geri çekme isteği açar."
+            "value" : "Gönderildi. Bir kişi inceledikten sonra diğer yürüyüşçülere görünür. Hâlâ bekleyip beklemediğini denetleyin ya da yayından kaldırılmasını isteyin."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Надіслано. Похід стане видимим іншим туристам, щойно його перевірить людина. Відкриває запит на його відкликання."
+            "value" : "Надіслано. Похід стане видимим іншим туристам, щойно його перевірить людина. Перевірте, чи він досі очікує, або попросіть зняти його з публікації."
           }
         }
       }
     },
-    "Sent. They appear on the trail once a person has checked them. Opens a request to withdraw them." : {
+    "Sent. They appear on the trail once a person has checked them. Check whether they’re still waiting, or ask for them to be taken down." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odesláno. U trasy se fotky zobrazí, jakmile je zkontroluje člověk. Otevře žádost o jejich odstranění."
+            "value" : "Odesláno. U trasy se fotky zobrazí, jakmile je zkontroluje člověk. Zkontrolujte, zda stále čekají, nebo požádejte o jejich odstranění."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesendet. Sie erscheinen auf dem Weg, sobald eine Person sie geprüft hat. Öffnet eine Anfrage, um sie zurückzuziehen."
+            "value" : "Gesendet. Sie erscheinen auf dem Weg, sobald eine Person sie geprüft hat. Prüfe, ob sie noch warten, oder bitte darum, sie zu entfernen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Στάλθηκαν. Εμφανίζονται στο μονοπάτι μόλις τις ελέγξει ένας άνθρωπος. Ανοίγει αίτημα απόσυρσής τους."
+            "value" : "Στάλθηκαν. Εμφανίζονται στο μονοπάτι μόλις τις ελέγξει ένας άνθρωπος. Ελέγξτε αν είναι ακόμη σε αναμονή ή ζητήστε να αφαιρεθούν."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviadas. Aparecerán en el sendero cuando alguien las haya revisado. Abre una solicitud para retirarlas."
+            "value" : "Enviadas. Aparecerán en el sendero cuando alguien las haya revisado. Comprueba si siguen pendientes o pide que se retiren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyées. Elles apparaîtront sur le sentier une fois vérifiées par une personne. Ouvre une demande de retrait."
+            "value" : "Envoyées. Elles apparaîtront sur le sentier une fois vérifiées par une personne. Vérifiez si elles sont toujours en attente, ou demandez leur retrait."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Poslano. Prikazat će se na stazi nakon što ih netko pregleda. Otvara zahtjev za njihovo povlačenje."
+            "value" : "Poslano. Prikazat će se na stazi nakon što ih netko pregleda. Provjerite čekaju li još ili zatražite njihovo uklanjanje."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elküldve. Akkor jelennek meg az útvonalon, amikor egy ember ellenőrizte őket. Kérést nyit a visszavonásukra."
+            "value" : "Elküldve. Akkor jelennek meg az útvonalon, amikor egy ember ellenőrizte őket. Ellenőrizze, hogy még várnak-e, vagy kérje az eltávolításukat."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inviate. Compariranno sul sentiero dopo il controllo di una persona. Apre una richiesta per ritirarle."
+            "value" : "Inviate. Compariranno sul sentiero dopo il controllo di una persona. Verifica se sono ancora in attesa, oppure chiedi che vengano rimosse."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送信済みです。担当者の確認が済むと、トレイルに表示されます。取り下げの依頼を開きます。"
+            "value" : "送信済みです。担当者の確認が済むと、トレイルに表示されます。まだ審査待ちか確認するか、取り下げを依頼してください。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verstuurd. Ze verschijnen bij het pad zodra iemand ze heeft bekeken. Opent een verzoek om ze in te trekken."
+            "value" : "Verstuurd. Ze verschijnen bij het pad zodra iemand ze heeft bekeken. Controleer of ze nog wachten, of vraag om ze offline te halen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wysłano. Zdjęcia pojawią się na szlaku, gdy sprawdzi je człowiek. Otwiera prośbę o ich wycofanie."
+            "value" : "Wysłano. Zdjęcia pojawią się na szlaku, gdy sprawdzi je człowiek. Sprawdź, czy nadal oczekują, albo poproś o ich usunięcie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviadas. Elas aparecem na trilha depois que alguém as verificar. Abre um pedido para retirá-las."
+            "value" : "Enviadas. Elas aparecem na trilha depois que alguém as verificar. Verifique se ainda estão aguardando ou peça a remoção delas."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviadas. Aparecem no trilho depois de uma pessoa as verificar. Abre um pedido para as retirar."
+            "value" : "Enviadas. Aparecem no trilho depois de uma pessoa as verificar. Verifique se ainda estão a aguardar ou peça a sua remoção."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trimise. Vor apărea pe traseu după ce o persoană le verifică. Deschide o cerere de retragere."
+            "value" : "Trimise. Vor apărea pe traseu după ce o persoană le verifică. Verificați dacă mai sunt în așteptare sau solicitați retragerea lor."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Отправлено. Фото появятся на тропе, когда их проверит человек. Открывает запрос на их отзыв."
+            "value" : "Отправлено. Фото появятся на тропе, когда их проверит человек. Проверьте, ожидают ли они еще, или попросите снять их с публикации."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skickade. De visas på leden när en person har granskat dem. Öppnar en begäran om att dra tillbaka dem."
+            "value" : "Skickade. De visas på leden när en person har granskat dem. Kontrollera om de fortfarande väntar, eller be om att de tas ned."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gönderildi. Bir kişi inceledikten sonra parkurda görünürler. Bunları geri çekme isteği açar."
+            "value" : "Gönderildi. Bir kişi inceledikten sonra parkurda görünürler. Hâlâ bekleyip beklemediklerini denetleyin ya da yayından kaldırılmalarını isteyin."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Надіслано. Фото зʼявляться на стежці, щойно їх перевірить людина. Відкриває запит на їх відкликання."
+            "value" : "Надіслано. Фото зʼявляться на стежці, щойно їх перевірить людина. Перевірте, чи вони досі очікують, або попросіть зняти їх з публікації."
           }
         }
       }
@@ -133772,6 +134220,230 @@
         }
       }
     },
+    "The copies you sent are no longer there. Your own photos haven’t changed, and resetting lets you add photos to the trail again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie, které jste odeslali, už neexistují. Vaše vlastní fotky se nezměnily a po resetování budete moci k trase znovu přidat fotky."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kopien, die du gesendet hast, sind nicht mehr vorhanden. Deine eigenen Fotos sind unverändert, und durch das Zurücksetzen kannst du dem Weg erneut Fotos hinzufügen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Τα αντίγραφα που στείλατε δεν υπάρχουν πλέον. Οι δικές σας φωτογραφίες δεν άλλαξαν και η επαναφορά σάς επιτρέπει να προσθέσετε ξανά φωτογραφίες στο μονοπάτι."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las copias que enviaste ya no están. Tus fotos no han cambiado, y al restablecer puedes volver a añadir fotos al sendero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les copies que vous avez envoyées n’existent plus. Vos photos n’ont pas changé, et réinitialiser vous permet d’ajouter à nouveau des photos au sentier."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopije koje ste poslali više ne postoje. Vaše se fotografije nisu promijenile, a ponovnim postavljanjem možete stazi ponovno dodati fotografije."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az elküldött másolatok már nincsenek meg. A saját fotói nem változtak, és az alaphelyzetbe állítással újra adhat fotókat az útvonalhoz."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le copie che hai inviato non ci sono più. Le tue foto non sono cambiate e, ripristinando, puoi aggiungere di nuovo foto al sentiero."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信したコピーはもうありません。お手元の写真は変更されておらず、リセットするとトレイルに再び写真を追加できるようになります。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kopieën die je hebt verstuurd, zijn er niet meer. Je eigen foto’s zijn niet veranderd, en opnieuw instellen laat je weer foto’s aan het pad toevoegen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysłanych kopii już nie ma. Twoje zdjęcia się nie zmieniły, a po zresetowaniu możesz ponownie dodać zdjęcia do szlaku."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As cópias que você enviou não existem mais. Suas fotos não mudaram, e redefinir permite adicionar fotos à trilha novamente."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As cópias que enviou já não existem. As suas fotografias não mudaram, e repor permite voltar a adicionar fotografias ao trilho."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiile pe care le-ați trimis nu mai există. Pozele dvs. nu s-au schimbat, iar resetarea vă permite să adăugați din nou poze la traseu."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправленных копий больше нет. Ваши фото не изменились, и после сброса к тропе снова можно добавить фото."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiorna du skickade finns inte kvar. Dina egna bilder har inte ändrats, och om du återställer kan du lägga till bilder till leden igen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderdiğiniz kopyalar artık yok. Kendi fotoğraflarınız değişmedi ve sıfırlamak parkura yeniden fotoğraf eklemenize olanak tanır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надісланих копій більше немає. Ваші фото не змінилися, і після скидання до стежки знову можна додати фото."
+          }
+        }
+      }
+    },
+    "The copy you sent is no longer there. Your own hike hasn’t changed, and resetting lets you share it again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie, kterou jste odeslali, už neexistuje. Vaše vlastní túra se nezměnila a resetováním ji budete moci sdílet znovu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kopie, die du gesendet hast, ist nicht mehr vorhanden. Deine eigene Wanderung ist unverändert, und durch das Zurücksetzen kannst du sie erneut teilen."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το αντίγραφο που στείλατε δεν υπάρχει πλέον. Η δική σας πεζοπορία δεν άλλαξε και η επαναφορά σάς επιτρέπει να την κοινοποιήσετε ξανά."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia que enviaste ya no está. Tu excursión no ha cambiado, y al restablecerla puedes volver a compartirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copie que vous avez envoyée n’existe plus. Votre randonnée n’a pas changé, et réinitialiser vous permet de la partager à nouveau."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopija koju ste poslali više ne postoji. Vaša se tura nije promijenila, a ponovnim postavljanjem možete je ponovno podijeliti."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az elküldött másolat már nincs meg. A saját túrája nem változott, és az alaphelyzetbe állítással újra megoszthatja."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia che hai inviato non c’è più. La tua escursione non è cambiata e, ripristinandola, puoi condividerla di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信したコピーはもうありません。お手元のハイキングは変更されておらず、リセットすると再び共有できるようになります。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De kopie die je hebt verstuurd, is er niet meer. Je eigen wandeling is niet veranderd, en opnieuw instellen laat je haar weer delen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wysłanej kopii już nie ma. Twoja wędrówka się nie zmieniła, a po zresetowaniu możesz udostępnić ją ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cópia que você enviou não existe mais. Sua trilha não mudou, e redefinir permite compartilhá-la novamente."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cópia que enviou já não existe. A sua caminhada não mudou, e repor permite voltar a partilhá-la."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia pe care ați trimis-o nu mai există. Drumeția dvs. nu s-a schimbat, iar resetarea vă permite să o partajați din nou."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправленной копии больше нет. Ваш поход не изменился, и после сброса им можно поделиться снова."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopian du skickade finns inte kvar. Din egen vandring har inte ändrats, och om du återställer kan du dela den igen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderdiğiniz kopya artık yok. Kendi yürüyüşünüz değişmedi ve sıfırlamak onu yeniden paylaşmanıza olanak tanır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надісланої копії більше немає. Ваш похід не змінився, і після скидання його можна поширити знову."
+          }
+        }
+      }
+    },
     "The copy you sent to the community stays where it is; deleting this hike does not withdraw it." : {
       "localizations" : {
         "cs" : {
@@ -136684,114 +137356,114 @@
         }
       }
     },
-    "The photos are deleted for good. The hiker is not told, and their app goes on reading “waiting for review”. The trail itself is not touched." : {
+    "The photos are deleted for good. The hiker is not told, and their app goes on reading “waiting for review” until they check. The trail itself is not touched." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotky budou natrvalo smazány. Turista se to nedozví a jeho aplikace bude dál ukazovat „čeká na kontrolu“. Samotné trasy se to nedotkne."
+            "value" : "Fotky budou natrvalo smazány. Turista se to nedozví a jeho aplikace bude dál ukazovat „čeká na kontrolu“, dokud si stav nezkontroluje. Samotné trasy se to nedotkne."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Fotos werden endgültig gelöscht. Die Person wird nicht benachrichtigt, und ihre App zeigt weiterhin „Wartet auf Prüfung“. Der Weg selbst bleibt unberührt."
+            "value" : "Die Fotos werden endgültig gelöscht. Die Person wird nicht benachrichtigt, und ihre App zeigt weiterhin „Wartet auf Prüfung“, bis sie nachsieht. Der Weg selbst bleibt unberührt."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Οι φωτογραφίες διαγράφονται οριστικά. Ο πεζοπόρος δεν ειδοποιείται και η εφαρμογή του συνεχίζει να γράφει «σε αναμονή αξιολόγησης». Το ίδιο το μονοπάτι δεν επηρεάζεται."
+            "value" : "Οι φωτογραφίες διαγράφονται οριστικά. Ο πεζοπόρος δεν ειδοποιείται και η εφαρμογή του συνεχίζει να γράφει «σε αναμονή αξιολόγησης» μέχρι να το ελέγξει. Το ίδιο το μονοπάτι δεν επηρεάζεται."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las fotos se eliminan para siempre. No se avisa a la persona, y su app sigue mostrando «Pendiente de revisión». El sendero en sí no se modifica."
+            "value" : "Las fotos se eliminan para siempre. No se avisa a la persona, y su app sigue mostrando «Pendiente de revisión» hasta que lo compruebe. El sendero en sí no se modifica."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les photos sont définitivement supprimées. La personne n’est pas avertie, et son app continue d’afficher « En attente de vérification ». Le sentier lui-même n’est pas modifié."
+            "value" : "Les photos sont définitivement supprimées. La personne n’est pas avertie, et son app continue d’afficher « En attente de vérification » jusqu’à ce qu’elle vérifie. Le sentier lui-même n’est pas modifié."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotografije se trajno brišu. Planinar nije obaviješten, a njegova aplikacija i dalje prikazuje “Čeka pregled”. Sama staza ostaje netaknuta."
+            "value" : "Fotografije se trajno brišu. Planinar nije obaviješten, a njegova aplikacija i dalje prikazuje “Čeka pregled” dok to ne provjeri. Sama staza ostaje netaknuta."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A fotók végleg törlődnek. A túrázó nem kap értesítést, és az appjában továbbra is az „ellenőrzésre vár” felirat látszik. Magát az útvonalat ez nem érinti."
+            "value" : "A fotók végleg törlődnek. A túrázó nem kap értesítést, és az appjában továbbra is az „ellenőrzésre vár” felirat látszik, amíg meg nem nézi. Magát az útvonalat ez nem érinti."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le foto vengono eliminate definitivamente. La persona non viene avvisata, e la sua app continua a mostrare «in attesa di revisione». Il sentiero in sé non viene toccato."
+            "value" : "Le foto vengono eliminate definitivamente. La persona non viene avvisata, e la sua app continua a mostrare «in attesa di revisione» finché non verifica. Il sentiero in sé non viene toccato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "写真は完全に削除されます。ハイカーには通知されず、そのアプリには“審査待ち”と表示され続けます。トレイル自体には影響しません。"
+            "value" : "写真は完全に削除されます。ハイカーには通知されず、本人が確認するまで、アプリには“審査待ち”と表示され続けます。トレイル自体には影響しません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De foto’s worden definitief verwijderd. De wandelaar krijgt geen bericht, en zijn of haar app blijft ‘wacht op beoordeling’ tonen. Het pad zelf blijft ongemoeid."
+            "value" : "De foto’s worden definitief verwijderd. De wandelaar krijgt geen bericht, en zijn of haar app blijft ‘wacht op beoordeling’ tonen tot hij of zij het controleert. Het pad zelf blijft ongemoeid."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zdjęcia zostaną trwale usunięte. Osoba, która je wysłała, nie dostanie o tym informacji, a jej aplikacja nadal będzie pokazywać „Oczekuje na sprawdzenie”. Sam szlak pozostanie nietknięty."
+            "value" : "Zdjęcia zostaną trwale usunięte. Osoba, która je wysłała, nie dostanie o tym informacji, a jej aplikacja nadal będzie pokazywać „Oczekuje na sprawdzenie”, dopóki tego nie sprawdzi. Sam szlak pozostanie nietknięty."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As fotos são apagadas para sempre. A pessoa não é avisada, e o app dela continua mostrando “aguardando revisão”. A trilha em si não é afetada."
+            "value" : "As fotos são apagadas para sempre. A pessoa não é avisada, e o app dela continua mostrando “aguardando revisão” até ela verificar. A trilha em si não é afetada."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As fotografias são apagadas definitivamente. A pessoa não é avisada, e a aplicação dela continua a mostrar “a aguardar revisão”. O trilho em si não é afetado."
+            "value" : "As fotografias são apagadas definitivamente. A pessoa não é avisada, e a aplicação dela continua a mostrar “a aguardar revisão” até ela verificar. O trilho em si não é afetado."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozele sunt șterse definitiv. Persoana care le-a trimis nu este anunțată, iar aplicația ei afișează în continuare „În așteptarea verificării”. Traseul în sine nu este modificat."
+            "value" : "Pozele sunt șterse definitiv. Persoana care le-a trimis nu este anunțată, iar aplicația ei afișează în continuare „În așteptarea verificării” până când verifică. Traseul în sine nu este modificat."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Фото удаляются безвозвратно. Туристу об этом не сообщается, и его приложение по-прежнему показывает «На проверке». Сама тропа не затрагивается."
+            "value" : "Фото удаляются безвозвратно. Туристу об этом не сообщается, и его приложение по-прежнему показывает «На проверке», пока он не проверит. Сама тропа не затрагивается."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bilderna raderas permanent. Vandraren meddelas inte, och deras app fortsätter att visa ”väntar på granskning”. Själva leden påverkas inte."
+            "value" : "Bilderna raderas permanent. Vandraren meddelas inte, och deras app fortsätter att visa ”väntar på granskning” tills de kontrollerar. Själva leden påverkas inte."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotoğraflar kalıcı olarak silinir. Yürüyüşçüye haber verilmez ve uygulaması “inceleme bekliyor” göstermeyi sürdürür. Parkurun kendisine dokunulmaz."
+            "value" : "Fotoğraflar kalıcı olarak silinir. Yürüyüşçüye haber verilmez ve kendisi denetleyene kadar uygulaması “inceleme bekliyor” göstermeyi sürdürür. Parkurun kendisine dokunulmaz."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Фото буде видалено назавжди. Людина, яка їх надіслала, про це не дізнається, і її програма й далі показуватиме «Очікує на перевірку». Сама стежка залишиться без змін."
+            "value" : "Фото буде видалено назавжди. Людина, яка їх надіслала, про це не дізнається, і її програма й далі показуватиме «Очікує на перевірку», доки вона не перевірить. Сама стежка залишиться без змін."
           }
         }
       }
@@ -138028,114 +138700,114 @@
         }
       }
     },
-    "The route and photographs are deleted for good. The hiker is not told, and their app goes on reading “waiting for review”." : {
+    "The route and photographs are deleted for good. The hiker is not told, and their app goes on reading “waiting for review” until they check." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trasa a fotografie budou natrvalo smazány. Turista se to nedozví a jeho aplikace bude dál ukazovat „čeká na kontrolu“."
+            "value" : "Trasa a fotografie budou natrvalo smazány. Turista se to nedozví a jeho aplikace bude dál ukazovat „čeká na kontrolu“, dokud si stav nezkontroluje."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Route und die Fotos werden endgültig gelöscht. Die Person wird nicht benachrichtigt, und ihre App zeigt weiterhin „Wartet auf Prüfung“."
+            "value" : "Die Route und die Fotos werden endgültig gelöscht. Die Person wird nicht benachrichtigt, und ihre App zeigt weiterhin „Wartet auf Prüfung“, bis sie nachsieht."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Η διαδρομή και οι φωτογραφίες διαγράφονται οριστικά. Ο πεζοπόρος δεν ειδοποιείται και η εφαρμογή του συνεχίζει να γράφει «σε αναμονή αξιολόγησης»."
+            "value" : "Η διαδρομή και οι φωτογραφίες διαγράφονται οριστικά. Ο πεζοπόρος δεν ειδοποιείται και η εφαρμογή του συνεχίζει να γράφει «σε αναμονή αξιολόγησης» μέχρι να το ελέγξει."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La ruta y las fotografías se eliminan para siempre. No se avisa a la persona, y su app sigue mostrando «Pendiente de revisión»."
+            "value" : "La ruta y las fotografías se eliminan para siempre. No se avisa a la persona, y su app sigue mostrando «Pendiente de revisión» hasta que lo compruebe."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’itinéraire et les photos sont définitivement supprimés. La personne n’est pas avertie, et son app continue d’afficher « En attente de vérification »."
+            "value" : "L’itinéraire et les photos sont définitivement supprimés. La personne n’est pas avertie, et son app continue d’afficher « En attente de vérification » jusqu’à ce qu’elle vérifie."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ruta i fotografije trajno se brišu. Planinar nije obaviješten, a njegova aplikacija i dalje prikazuje “Čeka pregled”."
+            "value" : "Ruta i fotografije trajno se brišu. Planinar nije obaviješten, a njegova aplikacija i dalje prikazuje “Čeka pregled” dok to ne provjeri."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az útvonal és a fényképek végleg törlődnek. A túrázó nem kap értesítést, és az appjában továbbra is az „ellenőrzésre vár” felirat látszik."
+            "value" : "Az útvonal és a fényképek végleg törlődnek. A túrázó nem kap értesítést, és az appjában továbbra is az „ellenőrzésre vár” felirat látszik, amíg meg nem nézi."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il percorso e le fotografie vengono eliminati definitivamente. La persona non viene avvisata, e la sua app continua a mostrare «in attesa di revisione»."
+            "value" : "Il percorso e le fotografie vengono eliminati definitivamente. La persona non viene avvisata, e la sua app continua a mostrare «in attesa di revisione» finché non verifica."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ルートと写真は完全に削除されます。ハイカーには通知されず、そのアプリには“審査待ち”と表示され続けます。"
+            "value" : "ルートと写真は完全に削除されます。ハイカーには通知されず、本人が確認するまで、アプリには“審査待ち”と表示され続けます。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De route en foto’s worden definitief verwijderd. De wandelaar krijgt geen bericht, en zijn of haar app blijft ‘wacht op beoordeling’ tonen."
+            "value" : "De route en foto’s worden definitief verwijderd. De wandelaar krijgt geen bericht, en zijn of haar app blijft ‘wacht op beoordeling’ tonen tot hij of zij het controleert."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trasa i zdjęcia zostaną trwale usunięte. Osoba, która je wysłała, nie dostanie o tym informacji, a jej aplikacja nadal będzie pokazywać „Oczekuje na sprawdzenie”."
+            "value" : "Trasa i zdjęcia zostaną trwale usunięte. Osoba, która je wysłała, nie dostanie o tym informacji, a jej aplikacja nadal będzie pokazywać „Oczekuje na sprawdzenie”, dopóki tego nie sprawdzi."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A rota e as fotografias são apagadas para sempre. A pessoa não é avisada, e o app dela continua mostrando “aguardando revisão”."
+            "value" : "A rota e as fotografias são apagadas para sempre. A pessoa não é avisada, e o app dela continua mostrando “aguardando revisão” até ela verificar."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O percurso e as fotografias são apagados definitivamente. A pessoa não é avisada, e a aplicação dela continua a mostrar “a aguardar revisão”."
+            "value" : "O percurso e as fotografias são apagados definitivamente. A pessoa não é avisada, e a aplicação dela continua a mostrar “a aguardar revisão” até ela verificar."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ruta și pozele sunt șterse definitiv. Persoana care le-a trimis nu este anunțată, iar aplicația ei afișează în continuare „În așteptarea verificării”."
+            "value" : "Ruta și pozele sunt șterse definitiv. Persoana care le-a trimis nu este anunțată, iar aplicația ei afișează în continuare „În așteptarea verificării” până când verifică."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Маршрут и фото удаляются безвозвратно. Туристу об этом не сообщается, и его приложение по-прежнему показывает «На проверке»."
+            "value" : "Маршрут и фото удаляются безвозвратно. Туристу об этом не сообщается, и его приложение по-прежнему показывает «На проверке», пока он не проверит."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rutten och fotografierna raderas permanent. Vandraren meddelas inte, och deras app fortsätter att visa ”väntar på granskning”."
+            "value" : "Rutten och fotografierna raderas permanent. Vandraren meddelas inte, och deras app fortsätter att visa ”väntar på granskning” tills de kontrollerar."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rota ve fotoğraflar kalıcı olarak silinir. Yürüyüşçüye haber verilmez ve uygulaması “inceleme bekliyor” göstermeyi sürdürür."
+            "value" : "Rota ve fotoğraflar kalıcı olarak silinir. Yürüyüşçüye haber verilmez ve kendisi denetleyene kadar uygulaması “inceleme bekliyor” göstermeyi sürdürür."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Маршрут і фото буде видалено назавжди. Людина, яка їх надіслала, про це не дізнається, і її програма й далі показуватиме «Очікує на перевірку»."
+            "value" : "Маршрут і фото буде видалено назавжди. Людина, яка їх надіслала, про це не дізнається, і її програма й далі показуватиме «Очікує на перевірку», доки вона не перевірить."
           }
         }
       }

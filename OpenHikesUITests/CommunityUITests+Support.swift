@@ -73,6 +73,9 @@ nonisolated enum SeededCommunityScenario: String {
     case curatedAlone = "curatedAlone"
     /// ``curatedAlone`` for one search, and no signal for every one after it.
     case curatedThenUnreachable = "curatedThenUnreachable"
+    /// ``seeded``, with a reviewer who has said no, so a shared hike turns out
+    /// to be gone.
+    case declined = "declined"
     case empty = "empty"
     case failing = "failing"
     /// ``seeded``, with a reviewer who has said yes, so a shared hike turns out

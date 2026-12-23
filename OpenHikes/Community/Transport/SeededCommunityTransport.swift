@@ -41,6 +41,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         /// ``curatedAlone`` for one search, and then no signal: every search
         /// after the first fails over the routes it found.
         case curatedThenUnreachable = "curatedThenUnreachable"
+        /// ``seeded``, and a reviewer who has said no: what this launch uploads
+        /// is gone when it is asked about.
+        case declined = "declined"
         /// Nothing published anywhere near here.
         case empty = "empty"
         /// Every read fails.
@@ -396,7 +399,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     /// One read's worth of answer, or the failure the scenario promises.
     private func answer(_ listings: [CommunityListing]) throws -> [CommunityListing] {
         switch scenario {
-        case .seeded, .published, .reviewing, .curated, .takenDown, .showcase, .commons: listings
+        case .seeded, .published, .reviewing, .curated, .declined, .takenDown, .showcase, .commons: listings
         case .empty, .curatedAlone: []
         // The merge draws the routes over this failure for as long as there are
         // any.

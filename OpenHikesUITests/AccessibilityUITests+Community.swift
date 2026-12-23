@@ -15,6 +15,7 @@ extension AccessibilityUITests {
         let app = shareTheImportedHike(scenario: .seeded)
 
         tapWhenReady(element("community-share-button", in: app))
+        tapWhenReady(element("community-withdraw-button", in: app))
         XCTAssertTrue(
             element("community-withdrawal-note", in: app)
                 .waitForExistence(timeout: UITestTimeout.existence),
@@ -38,7 +39,6 @@ extension AccessibilityUITests {
         popScreen(in: app)
         openHikeDetail(in: app)
 
-        // Only a published hike's control offers a menu.
         tapWhenReady(element("community-share-button", in: app))
         let withdraw = element("community-withdraw-button", in: app)
         XCTAssertTrue(

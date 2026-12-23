@@ -37,7 +37,7 @@ nonisolated enum CommunityContributionState: CommunityUploadState {
 enum CommunityContributionCheck {
     /// Brings `hike`'s ``Hike/communityPhotoContributionID`` up to date, by the
     /// rules of
-    /// ``CommunityUploadCheck/refreshUploadResult(of:submission:result:asking:reportingFailureAs:save:)``.
+    /// ``CommunityUploadCheck/refreshUploadResult(of:on:asking:save:)``.
     ///
     /// - Returns: Whether anything was written.
     @discardableResult static func refresh(
@@ -46,14 +46,9 @@ enum CommunityContributionCheck {
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Bool {
         await CommunityUploadCheck.refreshUploadResult(
-            of: hike,
-            submission: \.communityPhotoSubmissionID,
-            result: \.communityPhotoContributionID,
+            of: .photos,
+            on: hike,
             asking: { try await transport.contribution(of: $0) },
-            reportingFailureAs: .init(
-                couldNotAsk: "Could not check whether contributed photos are published",
-                couldNotRecord: "Saw contributed photos go live but could not record it locally"
-            ),
             save: save
         )
     }

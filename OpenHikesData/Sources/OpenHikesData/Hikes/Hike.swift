@@ -101,17 +101,19 @@ public final class Hike {
 
     /// The listing this hike's submission became, or `nil` while none has been
     /// seen. Beside a ``communitySubmissionID``, `nil` reads *waiting for
-    /// review* and never *rejected*: a declined submission leaves nothing that
-    /// says so.
+    /// review* and never *rejected*: a declined submission is gone, and leaves
+    /// nothing that says why.
     ///
     /// Remembered once seen and not asked again, which would cost a request at
     /// every opening of the hike, so a takedown leaves it stale until the hiker
     /// taps *Check Whether It's Still Live*
     /// (``CommunityPublicationCheck/liveness(of:transport:)``). Only the reset
     /// after that clears it, together with the submission
-    /// (``CommunityPublicationCheck/forgetPublication(_:save:)``). The two are
-    /// one answer about one submission, so whatever writes both does it in one
-    /// commit. Mirrored for the reason the submission is.
+    /// (``CommunityPublicationCheck/forgetPublication(_:save:)``). The reset
+    /// after *Check Whether It's Still Waiting* clears the submission alone
+    /// (``CommunityWaitingCheck``). The two are one answer about one submission,
+    /// so whatever writes both does it in one commit. Mirrored for the reason
+    /// the submission is.
     public var communityListingID: String?
 
     /// The public-database photo submission this hike's pictures were offered
@@ -129,9 +131,9 @@ public final class Hike {
     /// while none has been seen, which reads *waiting for review* and never
     /// *rejected*, as ``communityListingID`` does.
     ///
-    /// Written by ``CommunityContributionCheck`` alone, and cleared alongside
-    /// ``communityPhotoSubmissionID`` whenever a second set is sent, so the two
-    /// never describe different uploads.
+    /// Written by ``CommunityContributionCheck`` and ``CommunityWaitingCheck``,
+    /// and cleared whenever a second set is sent, so that it and
+    /// ``communityPhotoSubmissionID`` never describe different uploads.
     public var communityPhotoContributionID: String?
 
     /// The published listing this hike was imported from, or `nil` for a hike

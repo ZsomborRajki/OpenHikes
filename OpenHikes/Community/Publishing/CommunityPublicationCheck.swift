@@ -12,7 +12,6 @@
 
 import Foundation
 import OpenHikesData
-import os
 import SwiftData
 
 /// How far along a hike is towards being visible to other people:
@@ -34,10 +33,8 @@ nonisolated enum CommunityPublicationState: CommunityUploadState {
 /// Asks whether a submission has been published, and remembers a yes.
 @MainActor
 enum CommunityPublicationCheck {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
-
     /// Brings `hike`'s ``Hike/communityListingID`` up to date, by the rules of
-    /// ``CommunityUploadCheck/refreshUploadResult(of:submission:result:asking:reportingFailureAs:save:)``.
+    /// ``CommunityUploadCheck/refreshUploadResult(of:on:asking:save:)``.
     ///
     /// - Returns: Whether anything was written.
     @discardableResult static func refresh(
@@ -46,15 +43,10 @@ enum CommunityPublicationCheck {
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Bool {
         await CommunityUploadCheck.refreshUploadResult(
-            of: hike,
-            submission: \.communitySubmissionID,
-            result: \.communityListingID,
+            of: .route,
+            on: hike,
             // Only the id: the rest of the listing is the public copy's.
             asking: { try await transport.publication(of: $0)?.id },
-            reportingFailureAs: .init(
-                couldNotAsk: "Could not check whether a hike is published",
-                couldNotRecord: "Saw a hike go live but could not record it locally"
-            ),
             save: save
         )
     }
@@ -95,52 +87,13 @@ enum CommunityPublicationCheck {
     /// sent. Only for a listing that was just seen to be gone, because what
     /// goes is the two record names a removal request quotes.
     ///
-    /// - **Both columns, never one.** With only the listing cleared, the hike
-    ///   would read *waiting for review* about a submission that is gone, and
-    ///   would go on counting as shared
-    ///   (``CommunityPublishingCheck/alreadyShared(in:excluding:fetch:)``).
-    /// - **The device-local marker goes too** (``Hike/unqueuedSubmissionID``),
-    ///   or it would read as a debt again and offer *Finish Sending* for a
-    ///   submission this hike has forgotten.
-    /// - **The photograph columns stay.** They are about records of their own,
-    ///   which can outlive the trail.
-    ///
-    /// - Returns: Whether the hike was reset and the reset saved. A refused
-    ///   save puts everything back.
+    /// - Returns: Whether the hike was reset and the reset saved
+    ///   (``CommunityUploadCheck/forget(_:of:save:)``).
     @discardableResult static func forgetPublication(
         _ hike: Hike,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> Bool {
-        guard hike.isAttached,
-              hike.communitySubmissionID != nil || hike.communityListingID != nil,
-              let context = hike.modelContext
-        else { return false }
-
-        let submissionID = hike.communitySubmissionID
-        let listingID = hike.communityListingID
-        let unqueuedSubmissionID = hike.unqueuedSubmissionID
-        hike.communitySubmissionID = nil
-        hike.communityListingID = nil
-        if unqueuedSubmissionID != nil { hike.unqueuedSubmissionID = nil }
-        do {
-            try save(context)
-        } catch {
-            // Put back by hand, because `context.rollback()` would also discard
-            // what else the hiker has changed. Left cleared, the next save
-            // would make the refused reset last, and nothing asks again about a
-            // hike without a submission.
-            hike.communitySubmissionID = submissionID
-            hike.communityListingID = listingID
-            if unqueuedSubmissionID != nil { hike.unqueuedSubmissionID = unqueuedSubmissionID }
-            logger.error(
-                """
-                Could not forget a hike's publication locally: \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
-            return false
-        }
-        return true
+        CommunityUploadCheck.forget(.route, of: hike, save: save)
     }
 }
 

@@ -199,6 +199,11 @@ nonisolated extension MergedCommunityTransport {
     }
 
     @concurrent
+    func holdsSubmission(_ submissionID: String) async throws -> Bool {
+        try await published.holdsSubmission(submissionID)
+    }
+
+    @concurrent
     func reviewQueue() async throws -> CommunityReviewBatch {
         try await published.reviewQueue()
     }

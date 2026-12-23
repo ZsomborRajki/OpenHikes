@@ -59,10 +59,10 @@ struct SeededCommunityTransportTests {
     /// answers is which *screens* a scenario can reach — and a scenario that
     /// silently stopped serving rows would leave the suites that name it green
     /// against an empty list.
-    @Test("six scenarios serve rows, one serves a queue and five serve curated trails")
+    @Test("seven scenarios serve rows, one serves a queue and five serve curated trails")
     func scenarioCapabilities() {
         let serving = SeededCommunityTransport.Scenario.allCases.filter(\.servesListings)
-        #expect(Set(serving) == [.seeded, .published, .reviewing, .curated, .showcase, .commons])
+        #expect(Set(serving) == [.seeded, .published, .declined, .reviewing, .curated, .showcase, .commons])
 
         let queueing = SeededCommunityTransport.Scenario.allCases.filter(\.servesQueue)
         #expect(queueing == [.reviewing])

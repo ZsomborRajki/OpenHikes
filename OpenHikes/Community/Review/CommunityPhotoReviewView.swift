@@ -68,8 +68,8 @@ struct CommunityPhotoReviewView: View {
                 declineQuestion: "Decline these photos?",
                 declineWarning: """
                 The photos are deleted for good. The hiker is not told, and their \
-                app goes on reading “waiting for review”. The trail itself is not \
-                touched.
+                app goes on reading “waiting for review” until they check. The \
+                trail itself is not touched.
                 """,
                 isConfirmingDecline: Bindable(decisions).isConfirmingDecline,
                 decisionFailure: Bindable(decisions).decisionFailure,

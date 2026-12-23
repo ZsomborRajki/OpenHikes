@@ -11,7 +11,7 @@ nonisolated extension SeededCommunityTransport.Scenario {
     /// Whether the published hikes this scenario lists can be opened.
     /// ``takenDown`` lists hikes and opens none.
     var servesListings: Bool {
-        [.seeded, .published, .reviewing, .curated, .showcase, .commons].contains(self)
+        [.seeded, .published, .declined, .reviewing, .curated, .showcase, .commons].contains(self)
     }
 
     /// Whether OpenStreetMap's half of the list has anything in it. A launch
