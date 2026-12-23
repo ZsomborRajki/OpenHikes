@@ -22,32 +22,24 @@ import SwiftData
 extension TrailWalkSession {
     private static let launchLogger = Logger(subsystem: "OpenHikes", category: "TrailWalk")
 
-    /// The open walk to settle, and its hike.
-    ///
-    /// A walk whose hike is missing is passed over and left on its row: the
-    /// hike can come back, and ``OpenHikesModel/reclaimOrphanedLocalStates(in:)``
-    /// takes the row if it does not. A hike whose fetch throws makes the whole
-    /// answer unreadable.
-    func openWalkAtLaunch(now: Date) -> (walk: OpenHikesModel.OpenWalkAtLaunch, hike: Hike?) {
-        var hikes: [UUID: Hike] = [:]
-        let walk = OpenHikesModel.openWalkAtLaunch(now: now) {
-            do {
-                return try context.fetch(FetchDescriptor<HikeLocalState>()).filter { state in
-                    guard state.walkInProgress != nil else { return false }
-                    hikes[state.hikeID] = try fetchWalkedHike(context, state.hikeID)
-                    return hikes[state.hikeID] != nil
-                }
-            } catch {
-                Self.launchLogger.error(
-                    "Left the open walk as found, unreadable: \(error.localizedDescription, privacy: .public)"
-                )
-                throw error
-            }
+    /// A fetch that throws touches nothing; only one that answered with no hike
+    /// clears the walk, as orphaned.
+    func walkedHikeAtLaunch(_ id: UUID, on state: HikeLocalState) -> Hike? {
+        let found: Hike?
+        do {
+            found = try fetchWalkedHike(context, id)
+        } catch {
+            Self.launchLogger.error(
+                "Left the open walk as found, its hike unreadable: \(error.localizedDescription, privacy: .public)"
+            )
+            owesLaunchRestore = true
+            return nil
         }
-        switch walk {
-        case .absent, .unreadable: return (walk, nil)
-        case let .resume(state, _), let .abandon(state, _): return (walk, hikes[state.hikeID])
+        guard let found else {
+            clearOrphanedWalk(on: state)
+            return nil
         }
+        return found
     }
 
     /// What ``fetchWalkedHike`` is unless a suite replaces it. Handed the
@@ -64,5 +56,17 @@ extension TrailWalkSession {
         guard owesLaunchRestore else { return true }
         restoreAtLaunch()
         return !owesLaunchRestore
+    }
+
+    /// Clears a walk whose hike is no longer in the store. A hike deleted on
+    /// another device cannot touch this sidecar, so the column outlives it.
+    ///
+    /// Left uncleared it would be picked again at every launch, as the newest
+    /// open walk, and a genuine one on another hike never adopted. The row is
+    /// not deleted here: ``OpenHikesModel/reclaimOrphanedLocalStates(in:)``
+    /// owns that.
+    func clearOrphanedWalk(on state: HikeLocalState) {
+        state.walkInProgress = nil
+        save(reason: "clearing an orphaned walk")
     }
 }

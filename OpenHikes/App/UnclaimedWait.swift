@@ -38,9 +38,10 @@ nonisolated struct UnclaimedWait: Sendable {
 
     /// Writes down that a sweep found `unclaimed` now, and forgets the rest.
     ///
-    /// - Returns: The ones whose wait is over: none when it could not be written
-    ///   down, which starts every wait over. What was there before may name
-    ///   something claimed since.
+    /// - Returns: The ones whose wait is over. They are forgotten too, so that a
+    ///   file written again under the same name does not take over the wait.
+    ///   None when it could not be written down, which starts every wait over:
+    ///   what was there before may name something claimed since.
     func over(for unclaimed: Set<String>, at now: Date) -> Set<String> {
         guard !unclaimed.isEmpty else {
             try? FileManager.default.removeItem(at: file)
@@ -48,12 +49,12 @@ nonisolated struct UnclaimedWait: Sendable {
         }
         let earlier = (try? Data(contentsOf: file))
             .flatMap { try? JSONDecoder().decode([String: Sighting].self, from: $0) } ?? [:]
-        var sightings: [String: Sighting] = [:]
-        for name in unclaimed {
+        let sightings = unclaimed.reduce(into: [String: Sighting]()) { sightings, name in
             sightings[name] = earlier[name]?.again(at: now) ?? Sighting(last: now)
         }
+        let waiting = sightings.filter { $0.value.waited < Self.beforeDeleting }
         do {
-            try JSONEncoder().encode(sightings).write(to: file, options: .atomic)
+            try JSONEncoder().encode(waiting).write(to: file, options: .atomic)
         } catch {
             OpenHikesModel.sweepLogger.error(
                 "Could not keep what a sweep found unclaimed: \(error.localizedDescription, privacy: .public)"
@@ -61,6 +62,6 @@ nonisolated struct UnclaimedWait: Sendable {
             try? FileManager.default.removeItem(at: file)
             return []
         }
-        return Set(sightings.filter { $0.value.waited >= Self.beforeDeleting }.keys)
+        return unclaimed.subtracting(waiting.keys)
     }
 }

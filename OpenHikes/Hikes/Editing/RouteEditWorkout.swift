@@ -78,11 +78,8 @@ enum RouteEditWorkout {
         return hikeIDs.map { replace(of: $0, through: health) }
     }
 
-    /// Nothing is taken out or forgotten for a hike that is missing: it can come
-    /// back (``UnclaimedWait``), and nothing could be written in its place.
     private static func replaceInTurn(of hikeID: UUID, through health: Health) async {
         guard HikeWorkoutExport.isEnabled(in: health.defaults),
-              !HikeWorkoutExport.hikeIsGone(hikeID, in: health.container.mainContext),
               let owed = await owedLine(of: hikeID, in: health.container) else { return }
         guard let request = await request(for: hikeID, owed: owed, health) else {
             forgetOwed(owed.filing, of: hikeID, in: health.container)

@@ -159,33 +159,6 @@ struct RouteEditWorkoutRetryTests {
         #expect(RouteEditWorkout.retryOwed(through: harness.health).isEmpty)
     }
 
-    /// Signing out of iCloud takes the hike off the device and leaves its
-    /// sidecar, and signing in again brings the hike back.
-    @Test("a hike that is missing for a while keeps its workout, and what it is owed")
-    func aMissingHikeKeepsItsWorkout() async throws {
-        let harness = try Harness()
-        harness.writer.deleteFailure = .unavailable
-        try await harness.replace(with: Self.trimmed, distanceMeters: 660)
-        harness.writer.deleteFailure = nil
-        let context = harness.container.mainContext
-        let hikeID = harness.hike.id
-        context.delete(harness.hike)
-        try context.save()
-        let asked = harness.writer.deletedToReplace.count
-
-        let retries = RouteEditWorkout.retryOwed(through: harness.health)
-        #expect(retries.count == 1, "precondition: the sidecar outlived the hike")
-        for task in retries { await task.value }
-        #expect(harness.writer.deletedToReplace.count == asked, "nothing is taken out of Health")
-        #expect(harness.writer.written.isEmpty)
-
-        context.insert(Hike(title: "Back again", distanceMeters: 660, id: hikeID, route: Self.trimmed))
-        try context.save()
-        await harness.retry()
-        #expect(harness.writer.deletedToReplace.count == asked + 1)
-        #expect(harness.writer.written.map(\.route) == [Self.trimmed])
-    }
-
     @Test("with the switch off nothing is retried, and the line stays owed for when it is on")
     func theSwitchHoldsTheRetry() async throws {
         let harness = try Harness()

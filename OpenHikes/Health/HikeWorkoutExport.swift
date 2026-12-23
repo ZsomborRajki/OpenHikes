@@ -56,7 +56,12 @@ enum HikeWorkoutExport {
     ) async -> Outcome {
         let context = container.mainContext
         let hikeID = request.hikeID
-        if hikeIsGone(hikeID, in: context) { return .refused }
+        let countHikes = {
+            var descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
+            descriptor.fetchLimit = 1
+            return try context.fetchCount(descriptor)
+        }
+        if hikeIsGone(counting: countHikes) { return .refused }
         do {
             try HikeLocalState.forHike(hikeID, in: context).wroteToHealth = true
             try context.save()
@@ -81,7 +86,7 @@ enum HikeWorkoutExport {
                 """
             )
         }
-        if hikeIsGone(hikeID, in: context) {
+        if hikeIsGone(counting: countHikes) {
             await withdraw(hikeID, from: writer)
         }
         return outcome
@@ -219,14 +224,6 @@ enum HikeWorkoutExport {
                 """
             )
             return true
-        }
-    }
-
-    static func hikeIsGone(_ hikeID: UUID, in context: ModelContext) -> Bool {
-        hikeIsGone {
-            var descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
-            descriptor.fetchLimit = 1
-            return try context.fetchCount(descriptor)
         }
     }
 

@@ -40,6 +40,7 @@ struct UnclaimedWaitTests {
             #expect(launch(wait, finding: ["a"], onDay: Double(day)).isEmpty)
         }
         #expect(launch(wait, finding: ["a", "new"], onDay: 30) == ["a"])
+        #expect(launch(wait, finding: ["a", "new"], onDay: 31).isEmpty, "and is waited for afresh")
     }
 
     @Test("one claim in between starts the wait over", arguments: [Set<String>(), ["b"]])
@@ -99,7 +100,7 @@ struct UnclaimedWaitTests {
         let wait = try UnclaimedWait.scratch()
         for day in [0.0, 7, 14, 21, 28] { _ = launch(wait, finding: ["claimed", "other"], onDay: day) }
 
-        #expect(launch(wait, finding: ["other"], onDay: .infinity).isEmpty)
+        #expect(launch(wait, finding: ["other", "new"], onDay: .infinity).isEmpty)
 
         for day in [30.0, 37, 44, 51, 58] {
             #expect(launch(wait, finding: ["claimed", "other"], onDay: day).isEmpty)

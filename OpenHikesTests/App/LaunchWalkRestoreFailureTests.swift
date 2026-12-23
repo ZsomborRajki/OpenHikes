@@ -97,8 +97,8 @@ struct LaunchWalkRestoreFailureTests {
     }
 
     /// The step after the sidecar keeps its promise too: a walked hike whose
-    /// fetch throws is not a hike that is missing, so the restore stays owed,
-    /// and neither the walk to resume nor the one to abandon is touched.
+    /// fetch throws is not a hike that is gone, so neither the walk to resume
+    /// nor the one to abandon is cleared as orphaned.
     @Test(
         "a hike fetch that throws leaves the open walk open",
         arguments: [false, true]
@@ -115,14 +115,13 @@ struct LaunchWalkRestoreFailureTests {
 
         #expect(session.walkedHikeID == nil, "a walk on a hike it could not read is not adopted")
         #expect(hike.walkInProgress == before, "the open walk is left exactly as it was found")
-        #expect(!session.settleOwedLaunchRestore())
 
         // The control, in the same test: a fetch that answered with no hike
-        // owes nothing, and leaves the walk for the hike's return.
+        // is the orphan the restore does clear.
         session.fetchWalkedHike = { _, _ in nil }
-        #expect(session.settleOwedLaunchRestore())
+        session.restoreAtLaunch()
         #expect(session.walkedHikeID == nil)
-        #expect(hike.walkInProgress == before)
+        #expect(hike.walkInProgress == nil, "a walk whose hike is gone is cleared")
     }
 
     /// A walk left as found is still the hiker's, so nothing starts a walk

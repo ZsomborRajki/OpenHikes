@@ -386,8 +386,8 @@ final class TrailWalkSession {
     /// cleared no trail can start one.
     ///
     /// Nothing is written: the hike is detached, and
-    /// ``OpenHikesModel/reclaimOrphanedLocalStates(in:)`` takes the row in
-    /// time.
+    /// ``OpenHikesModel/reclaimOrphanedLocalStates(in:)`` takes the row at
+    /// launch.
     private func discardWalkIfHikeGone() {
         guard let record, walkedHike?.isAttached == false else { return }
         discardWalk(forDeletedHike: record.hikeID)
@@ -473,18 +473,19 @@ final class TrailWalkSession {
     func restoreAtLaunch(now launch: Date? = nil) {
         let now = launch ?? clock()
         owesLaunchRestore = false
-        let found = openWalkAtLaunch(now: now)
-        switch found.walk {
+        switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: {
+            try context.fetch(FetchDescriptor<HikeLocalState>())
+        }) {
         case .absent:
             return
         case .unreadable:
             owesLaunchRestore = true
-        case let .abandon(_, stale):
-            guard let hike = found.hike else { return }
+        case let .abandon(state, stale):
+            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state) else { return }
             restore(stale, hike: hike)
             finish(reason: .abandoned, at: now)
-        case let .resume(_, open):
-            guard let hike = found.hike else { return }
+        case let .resume(state, open):
+            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state) else { return }
             adopt(open, hike: hike)
             tracker?.walkDidStart(hikeID: hike.id)
             // The line may have been edited on another device meanwhile. After

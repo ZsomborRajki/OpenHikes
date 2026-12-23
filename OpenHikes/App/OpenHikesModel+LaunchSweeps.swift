@@ -6,14 +6,14 @@
 //  anything. Photo and tile deletion is fire-and-forget, so termination can
 //  leave a file on disk with nothing pointing at it.
 //
-//  **A fetch that fails sweeps nothing**, because
+//  **A claim set from a failed fetch would delete everything**, because
 //  `TileCache.trimCache(claimedBy:)` and
-//  `HikePhotoStore.reclaimOrphans(claimedBy:)` cannot tell its empty claim set
-//  from an honest one.
+//  `HikePhotoStore.reclaimOrphans(claimedBy:)` cannot tell it from an honestly
+//  empty one. So a fetch that fails sweeps nothing.
 //
-//  **A fetch that succeeds and finds no hike proves no deletion either.**
-//  Photo files and `HikeLocalState` rows go only after an ``UnclaimedWait``,
-//  and a tile is claimed by a row, whether or not its hike is here.
+//  **A fetch that succeeds and finds no hike proves no deletion either.** So a
+//  photo file, which nothing can bring back, goes only after an
+//  ``UnclaimedWait``.
 //
 //  Each rule is `static` and is handed its fetch, because nothing makes a
 //  `ModelContext` throw on demand. Without that seam a `guard` here could
@@ -36,13 +36,14 @@ extension OpenHikesModel {
 /// What authorizes the two claim-based sweeps to delete anything. These throw
 /// rather than return an empty set, so a caller can only spend claims it has.
 extension OpenHikesModel {
-    /// Every key any hike's row holds, one whose hike is missing included: a
-    /// tile evicted under it would still fill the hike's auto-save quota when
-    /// it comes back.
+    /// Every hike that is holding tiles, as the ownership records a trim is
+    /// measured against. Two reads can fail here, the fetch and the
+    /// device-local sidecar each claim is stored in, and
+    /// ``TileOwnership/claims(of:)`` propagates both.
     static func tileClaims(
-        fetchingLocalStates fetch: () throws -> [HikeLocalState]
-    ) rethrows -> Set<String> {
-        Set(try fetch().flatMap(\.autoSavedTileKeys))
+        fetchingHikes fetch: () throws -> [Hike]
+    ) throws -> [TileOwnership] {
+        try TileOwnership.claims(of: fetch())
     }
 
     /// Every file name any hike's photos occupy, thumbnails included: one left
@@ -105,7 +106,7 @@ extension OpenHikesModel {
         // Auto-save can have tiles on disk that no manifest claims yet.
         autoSaveController.flushPendingKeys()
         Self.trimTileCache(TileCache.shared) {
-            try modelContext.fetch(FetchDescriptor<HikeLocalState>())
+            try modelContext.fetch(FetchDescriptor<Hike>())
         }
     }
 
@@ -114,12 +115,12 @@ extension OpenHikesModel {
     static func trimTileCache(
         _ cache: TileCache,
         limit: Int64 = TileCache.cacheByteLimit,
-        fetchingLocalStates fetch: () throws -> [HikeLocalState]
+        fetchingHikes fetch: () throws -> [Hike]
     ) {
-        guard let claims = try? tileClaims(fetchingLocalStates: fetch) else { return }
+        guard let claims = try? tileClaims(fetchingHikes: fetch) else { return }
 
         TileCache.scheduleMaintenance {
-            cache.trimCache(claimedBy: claims, limit: limit)
+            cache.trimCache(claimedBy: claims.claimedKeys, limit: limit)
         }
     }
 
@@ -152,15 +153,15 @@ extension OpenHikesModel {
         store.reclaimOrphans(claimedBy: claimed, now: now)
     }
 
-    /// Deletes ``HikeLocalState`` rows whose hike has been out of the store for
-    /// long enough.
+    /// Deletes ``HikeLocalState`` rows whose hike is no longer in the store.
     ///
     /// The two stores cannot be related, so nothing cascades, and only a
     /// deletion made on this device reaches ``Hike/deleteLocalState()``. A
-    /// hike deleted on another device leaves its row here, unreachable.
+    /// hike deleted on another device leaves its row here, unreachable, with a
+    /// `walkInProgress` that ``openWalkAtLaunch(now:fetchingLocalStates:)``
+    /// would choose over every real one.
     func reclaimOrphanedLocalStates(in modelContext: ModelContext) {
         Self.reclaimOrphanedLocalStates(
-            after: UnclaimedWait(file: .applicationSupportDirectory.appending(path: "UnclaimedLocalStates.json")),
             fetchingHikes: { try modelContext.fetch(FetchDescriptor<Hike>()) },
             fetchingLocalStates: { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) },
             deleting: { orphans in
@@ -170,20 +171,16 @@ extension OpenHikesModel {
         )
     }
 
-    /// - Returns: the rows deleted: none for a refused fetch, no orphan whose
-    ///   wait is over, or a commit the store would not take.
+    /// - Returns: the rows deleted: none for a refused fetch, no orphans, or a
+    ///   commit the store would not take.
     @discardableResult static func reclaimOrphanedLocalStates(
-        after wait: UnclaimedWait,
-        now: Date = .now,
         fetchingHikes fetchHikes: () throws -> [Hike],
         fetchingLocalStates fetchStates: () throws -> [HikeLocalState],
         deleting delete: ([HikeLocalState]) throws -> Void
     ) -> [HikeLocalState] {
         guard let hikes = try? fetchHikes(), let states = try? fetchStates() else { return [] }
         let live = Set(hikes.map(\.id))
-        let unclaimed = states.filter { !live.contains($0.hikeID) }
-        let due = wait.over(for: Set(unclaimed.map(\.hikeID.uuidString)), at: now)
-        let orphans = unclaimed.filter { due.contains($0.hikeID.uuidString) }
+        let orphans = states.filter { !live.contains($0.hikeID) }
         guard !orphans.isEmpty else { return [] }
         do {
             try delete(orphans)

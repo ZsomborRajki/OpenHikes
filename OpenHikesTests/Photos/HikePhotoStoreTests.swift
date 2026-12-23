@@ -318,6 +318,26 @@ struct HikePhotoStoreTests {
         #expect(!FileManager.default.fileExists(atPath: thumbnail.path))
     }
 
+    /// A Commons copy is downloaded again under the name it had, and its hike
+    /// can be missing at the very next launch.
+    @Test("a file written again under a swept name waits afresh")
+    func reclaimSparesAFileWrittenAgain() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let file = sandbox.store.directory.appending(path: "\(UUID().uuidString).jpeg")
+        try FileManager.default.createDirectory(at: sandbox.store.directory, withIntermediateDirectories: true)
+        try Data("first".utf8).write(to: file)
+        let launches = UnclaimedWait.launchesUntilOver()
+        for launch in launches {
+            await offMain { _ = sandbox.store.reclaimOrphans(claimedBy: [], now: launch) }
+        }
+        try #require(!FileManager.default.fileExists(atPath: file.path))
+        try Data("again".utf8).write(to: file)
+        let next = try #require(launches.last).addingTimeInterval(UnclaimedWait.longestStep)
+
+        #expect(await offMain { sandbox.store.reclaimOrphans(claimedBy: [], now: next) } == 0)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test("a sweep of a store that has never written anything is not an error")
     func reclaimToleratesAnAbsentDirectory() async {
         let sandbox = PhotoStoreSandbox()
