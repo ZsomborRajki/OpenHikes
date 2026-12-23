@@ -24,11 +24,9 @@
 # `$(CONFIGURATION)` == Release would fail the Release *simulator* build the
 # `release-build` job runs on pull requests.
 #
-# So it is a thing a person runs before pressing Archive, and it is named in
-# *Build and test* beside the tag convention for the same reason — the archive
-# checklist was one step long and this is the second. The TestFlight workflow
-# is that person on a runner: it runs this on the file it wrote, and again on
-# the copy inside the archived app.
+# So it is a thing a person runs before pressing Archive. The TestFlight
+# workflow is that person on a runner (*Releasing* in `OPERATIONS.md`): it runs
+# this on the file it wrote, and again on the copy inside the archived app.
 #
 # The placeholder case is the likelier mistake than the missing file: copying
 # `Secrets.example.plist` into place and not filling it in leaves a file that

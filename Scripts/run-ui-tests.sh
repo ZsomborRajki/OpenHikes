@@ -95,16 +95,15 @@ default_test="testASnappedRecordingIsSavedThenCheckedInEditRoute"
 # Four, not "one per core". xcodebuild spreads whole *classes*, so the floor of
 # a parallel run is the longest single class. When this was three, that floor
 # was RecordingUITests at 274s of a 787s serial `--all`, which three workers
-# already reached. The suite has since grown to some 3,300s of tests across 18
-# classes, and the longest, AccessibilityUITests, is 474s, well under a
-# quarter of it. So a fourth worker now shortens the run. Measured on a
-# 16-core M-series machine on 2026-09-27, same device, same idle machine: the
-# tests finished after 18.5 minutes on three clones and 15.1 on four, each
-# clone carrying 815-870s of tests, and no test ran slower for the extra
-# simulator. Five or more is unmeasured: each one is another simulator booting
-# alongside the rest, which is what the retries and `serial_tests` below exist
-# for. It is what a bare `--all` uses; `--parallel N` overrides it and
-# `--serial` turns it off.
+# already reached. By 2026-09-27 the suite had grown to some 3,300s of tests,
+# and the longest class, AccessibilityUITests, was 474s, well under a quarter
+# of it. So a fourth worker shortens the run. Measured that day on a 16-core
+# M-series machine, same device, same idle machine: the tests finished after
+# 18.5 minutes on three clones and 15.1 on four, each clone carrying 815-870s
+# of tests, and no test ran slower for the extra simulator. Five or more is
+# unmeasured: each one is another simulator booting alongside the rest, which
+# is what the retries and `serial_tests` below exist for. It is what a bare
+# `--all` uses; `--parallel N` overrides it and `--serial` turns it off.
 default_parallel_workers=4
 
 device="${OPENHIKES_SIMULATOR_NAME:-iPhone 18 Pro}"

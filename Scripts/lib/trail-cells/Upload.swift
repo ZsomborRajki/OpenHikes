@@ -33,13 +33,6 @@
 //  nothing, because the app reads only squares that are the whole world.
 //  `--replace-world` is for the day that is really meant.
 //
-//  ## Each set keeps to its own names
-//
-//  A name a manifest lists that is not one of its own set's squares is left
-//  alone, never deleted: a tool from before there were two sets could have
-//  written the layer's names into the day hikes' manifest. And a build that
-//  lists a square of the other set's is refused.
-//
 //  On that day the first write is also what says the squares are no longer
 //  the whole world, **before the first square is deleted** and whether or not
 //  the list gains a name. Left for the last write, the flag would stand over
@@ -48,6 +41,13 @@
 //  days, and an upload interrupted before its last step would leave the flag
 //  standing for good. ``Plan/opening`` is that first write, decided with the
 //  rest of the plan so that a dry run can say it.
+//
+//  ## Each set keeps to its own names
+//
+//  A name a manifest lists that is not one of its own set's squares is left
+//  alone, never deleted: an earlier tool could have written the layer's names
+//  into the day hikes' manifest. And a build that lists a square of another
+//  set's is refused.
 //
 
 import Foundation
