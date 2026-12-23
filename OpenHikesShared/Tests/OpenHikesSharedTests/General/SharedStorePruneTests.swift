@@ -150,8 +150,9 @@ struct SharedStorePruneTests {
             SharedStore.removeBasemapImages(named: [])
             #expect(try contents(of: "basemaps", in: root) == Set(Self.allImages))
 
-            SharedStore.removeBasemapImages(named: ["stray.png", "never-written.png"])
-            #expect(try contents(of: "basemaps", in: root) == Set(Self.allImages).subtracting(["stray.png"]))
+            let named: Set = ["stray.png", Self.droppedImages[0]]
+            SharedStore.removeBasemapImages(named: named.union(["never-written.png"]))
+            #expect(try contents(of: "basemaps", in: root) == Set(Self.allImages).subtracting(named))
         }
     }
 

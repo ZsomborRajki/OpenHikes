@@ -3,7 +3,8 @@
 //  OpenHikesSharedTests
 //
 //  The App Group contract between OpenHikes and OpenWidgetExtension. Broken,
-//  it shows as a blank widget and never as a crash.
+//  it shows as a blank widget and never as a crash. `SharedStoreFilesTests`
+//  takes every kind of file through the faults they share.
 //
 
 import Foundation
@@ -49,29 +50,17 @@ struct SharedStoreTests {
         }
     }
 
-    // MARK: Absent, corrupt and cleared
-
-    @Test("nothing written yet reads as nothing, rather than throwing")
-    func loadingBeforeAnySave() throws {
+    /// A widget pinned to one trail keeps its map while another is selected.
+    @Test("saving one trail's set leaves another trail's set in place")
+    func setsForTwoTrailsCoexist() throws {
         try withSharedStoreSandbox { _ in
-            #expect(SharedStore.load() == nil)
-            #expect(SharedStore.loadRecording() == nil)
-            #expect(SharedStore.loadBasemapSet(for: UUID()) == nil)
-            #expect(SharedStore.basemapImageData(named: "missing.png") == nil)
-            let pending = try SharedStore.loadPendingRecordingFixes()
-            #expect(pending.isEmpty)
-        }
-    }
+            let pinned = SharedStoreSandbox.basemapSet()
+            let selected = SharedStoreSandbox.basemapSet()
+            SharedStore.saveBasemapSet(pinned)
+            SharedStore.saveBasemapSet(selected)
 
-    /// The widget cannot recover from a torn file, so it reads as one never
-    /// written, and only the diagnostic tells the two apart.
-    @Test("a truncated file reads as nothing, rather than throwing")
-    func loadingTruncatedBytes() throws {
-        try withSharedStoreSandbox { root in
-            let encoded = try JSONEncoder().encode(SharedStoreSandbox.trailSnapshot())
-            let half = encoded.prefix(encoded.count / 2)
-            try Data(half).write(to: root.appendingPathComponent(SharedStoreSandbox.trailFileName))
-            #expect(SharedStore.load() == nil)
+            #expect(SharedStore.loadBasemapSet(for: pinned.hikeID) == pinned)
+            #expect(SharedStore.loadBasemapSet(for: selected.hikeID) == selected)
         }
     }
 
@@ -89,76 +78,91 @@ struct SharedStoreTests {
         }
     }
 
-    @Test("clearing removes the trail the widget was drawing")
-    func clearingRemovesTheTrail() throws {
+    // MARK: Basemap images
+
+    @Test("a manifest whose images are all on disk is trusted")
+    func completeManifestIsTrusted() throws {
         try withSharedStoreSandbox { _ in
-            SharedStore.save(SharedStoreSandbox.trailSnapshot())
-            try #require(SharedStore.load() != nil)
-            SharedStore.clear()
-            #expect(SharedStore.load() == nil)
-        }
-    }
+            let set = SharedStoreSandbox.basemapSet(fileNames: ["a.png", "b.png"])
+            for image in set.images {
+                SharedStore.writeBasemapImage(Data("png".utf8), named: image.fileName)
+            }
 
-    /// Deselection is not a reason to take a map away: a widget pinned to the
-    /// trail being left is still drawing it. Which sets go is the renderer's
-    /// call, because it is the side that knows what is pinned — see
-    /// `TrailBasemapRenderer.invalidate()`.
-    @Test("clearing the selected trail leaves the rendered basemaps alone")
-    func clearingSparesBasemaps() throws {
-        try withSharedStoreSandbox { _ in
-            let set = SharedStoreSandbox.basemapSet()
-            SharedStore.saveBasemapSet(set)
-            SharedStore.writeBasemapImage(Data("png".utf8), named: set.images[0].fileName)
-            try #require(SharedStore.hasAllBasemapImages(in: set))
-
-            SharedStore.clear()
-
-            #expect(SharedStore.loadBasemapSet(for: set.hikeID) == set)
             #expect(SharedStore.hasAllBasemapImages(in: set))
         }
     }
 
-    /// `clear()` is scoped to the *tracked trail*, not to the container: a
-    /// hiker deselecting a hike mid-walk must not lose the recording their
-    /// phone is still capturing. Nothing else asserts the boundary, and the
-    /// two live one line apart.
-    @Test("clearing the trail leaves a live recording alone")
-    func clearingSparesTheRecording() throws {
+    @Test("a manifest that outlived one of its images is not trusted")
+    func manifestMissingAnImageIsNotTrusted() throws {
         try withSharedStoreSandbox { _ in
-            let recording = SharedStoreSandbox.recordingSnapshot()
-            SharedStore.save(SharedStoreSandbox.trailSnapshot())
-            try SharedStore.saveRecording(recording)
+            let set = SharedStoreSandbox.basemapSet(fileNames: ["a.png", "b.png"])
+            SharedStore.writeBasemapImage(Data("png".utf8), named: "a.png")
 
-            SharedStore.clear()
+            #expect(SharedStore.hasAllBasemapImages(in: set) == false)
+        }
+    }
 
-            #expect(SharedStore.load() == nil)
-            #expect(SharedStore.loadRecording() == recording)
+    /// Trusted, a render that produced nothing would never be tried again.
+    @Test("a manifest advertising no images at all is not trusted")
+    func emptyManifestIsNotTrusted() throws {
+        try withSharedStoreSandbox { _ in
+            #expect(SharedStore.hasAllBasemapImages(in: SharedStoreSandbox.basemapSet(fileNames: [])) == false)
+        }
+    }
+
+    @Test("the first image write creates the directory it needs")
+    func firstWriteCreatesTheDirectory() throws {
+        try withSharedStoreSandbox { root in
+            let directory = root.appendingPathComponent(
+                SharedStoreSandbox.basemapDirectoryName,
+                isDirectory: true
+            )
+            try #require(!FileManager.default.fileExists(atPath: directory.path))
+            #expect(SharedStore.basemapImageData(named: "a.png") == nil)
+
+            #expect(SharedStore.writeBasemapImage(Data("png".utf8), named: "a.png"))
+            #expect(SharedStore.basemapImageData(named: "a.png") == Data("png".utf8))
+        }
+    }
+
+    // MARK: Two processes
+
+    /// What `SharedStoreFilesTests.everyWriteIsAtomic` proves by the file's
+    /// number, watched from the reader's side. Every write shrinks or grows the
+    /// file, which is when one in place tears worst.
+    ///
+    /// The loops are bounded because neither side suspends: a reader spinning
+    /// until the writer is done would never let it run on a single core.
+    @Test("a reader beside a writer never sees a mix of old and new bytes")
+    func concurrentReaderSeesWholeSnapshots() async throws {
+        try await withSharedStoreSandbox { root in
+            let url = root.appendingPathComponent(SharedStoreSandbox.trailFileName)
+            let big = SharedStoreSandbox.trailSnapshot(title: "Big", pointCount: 4000)
+            let small = SharedStoreSandbox.trailSnapshot(title: "Small", pointCount: 2)
+            SharedStore.save(big)
+
+            async let writes: Int = {
+                for index in 0 ..< 400 { SharedStore.save(index.isMultiple(of: 2) ? small : big) }
+                return 400
+            }()
+            async let observations: [String?] = {
+                (0 ..< 600).map { _ in SharedStore.load()?.title }
+            }()
+
+            let (written, seen) = await (writes, observations)
+            #expect(written == 400)
+            #expect(seen.count == 600)
+            #expect(seen.allSatisfy { $0 == "Big" || $0 == "Small" })
+
+            // A torn file has to fail the check above, or passing it says
+            // nothing.
+            let encoded = try JSONEncoder().encode(big)
+            try Data(encoded.prefix(encoded.count / 2)).write(to: url)
+            #expect(SharedStore.load()?.title == nil)
         }
     }
 
     // MARK: No container
-
-    /// The state of a target whose App Group capability has not been wired up.
-    /// Every read answers `nil` and every write is a no-op, so the app runs
-    /// without a widget rather than not running; the recording APIs are the
-    /// exception and say so, because a fix that was never persisted is data
-    /// loss and the caller has to know.
-    @Test("with no container the reads answer nothing and the writes do nothing")
-    func noContainerDegradesRatherThanCrashing() {
-        withoutSharedStoreContainer {
-            #expect(SharedStore.appGroupContainerURL() == nil)
-
-            SharedStore.save(SharedStoreSandbox.trailSnapshot())
-            SharedStore.saveBasemapSet(SharedStoreSandbox.basemapSet())
-            SharedStore.clear()
-
-            #expect(SharedStore.load() == nil)
-            #expect(SharedStore.loadRecording() == nil)
-            #expect(SharedStore.loadBasemapSet(for: UUID()) == nil)
-            #expect(SharedStore.writeBasemapImage(Data("png".utf8), named: "a.png") == false)
-            #expect(SharedStore.hasAllBasemapImages(in: SharedStoreSandbox.basemapSet()) == false)
-        }
-    }
 
     @Test("with no container the recording APIs say so rather than losing a fix silently")
     func noContainerThrowsFromTheRecordingAPIs() {

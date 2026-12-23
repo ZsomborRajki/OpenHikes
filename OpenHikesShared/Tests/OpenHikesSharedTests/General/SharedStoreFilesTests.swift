@@ -122,6 +122,24 @@ struct SharedStoreFilesTests {
         }
     }
 
+    /// The longest write in the container. Half an image is drawn as a broken
+    /// map, where a missing one leaves the line alone.
+    @Test("rewriting a basemap image swaps the file rather than rewriting it in place")
+    func basemapImageWriteReplacesTheFile() throws {
+        try withSharedStoreSandbox { root in
+            let url = root.appending(path: SharedStoreSandbox.basemapDirectoryName).appending(path: "a.png")
+            #expect(SharedStore.writeBasemapImage(Data(repeating: 0xAB, count: 64_000), named: "a.png"))
+            let held = try FileHandle(forReadingFrom: url)
+            defer { try? held.close() }
+            let before = try fileNumber(of: url)
+
+            #expect(SharedStore.writeBasemapImage(Data(repeating: 0xCD, count: 32), named: "a.png"))
+
+            #expect(try fileNumber(of: url) != before)
+            #expect(SharedStore.basemapImageData(named: "a.png")?.count == 32)
+        }
+    }
+
     @Test("a payload that cannot be encoded writes nothing and makes no folder")
     func unencodablePayloadWritesNothing() throws {
         try withSharedStoreSandbox { root in
@@ -192,11 +210,12 @@ struct SharedStoreFilesTests {
         }
     }
 
-    @Test("a versioned file of another version is refused and reported once", arguments: Kind.versioned, [0, 2])
+    @Test("a versioned file of another version is refused, reported once and kept", arguments: Kind.versioned, [0, 2])
     func otherVersion(kind: Kind, version: Int) throws {
         try withSharedStoreSandbox { root in
             try kind.save()
             try edit(kind, in: root) { $0["schemaVersion"] = version }
+            let before = try Data(contentsOf: kind.url(in: root))
 
             let (loaded, diagnostics) = withSharedStoreDiagnostics { kind.loads() }
 
@@ -204,6 +223,7 @@ struct SharedStoreFilesTests {
             #expect(diagnostics == [
                 .unsupportedSchemaVersion(file: kind.fileName, found: version, supported: 1),
             ])
+            #expect(try Data(contentsOf: kind.url(in: root)) == before)
         }
     }
 
@@ -250,6 +270,7 @@ struct SharedStoreFilesTests {
                     #expect(!kind.loads())
                 }
                 #expect(SharedStore.basemapImageData(named: "a.png") == nil)
+                #expect(!SharedStore.hasAllBasemapImages(in: SharedStoreSandbox.basemapSet()))
                 #expect(!SharedStore.writeBasemapImage(Data("png".utf8), named: "a.png"))
                 SharedStore.clear()
                 SharedStore.clearTrailSnapshot(for: Kind.hikeID)
@@ -279,6 +300,7 @@ struct SharedStoreFilesTests {
         for (kind, clear) in clears {
             try withSharedStoreSandbox { root in
                 for each in Kind.allCases { try each.save() }
+                SharedStore.writeBasemapImage(Data("png".utf8), named: "a.png")
                 let before = try files(in: root)
 
                 try clear()
