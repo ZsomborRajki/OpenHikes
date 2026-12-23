@@ -2,8 +2,8 @@
 //  MapModesUITests+Appearance.swift
 //  OpenHikesUITests
 //
-//  The map chosen on *Map Modes* follows the phone's appearance, across the
-//  trip out of the app that a hiker makes to change it.
+//  The map follows the phone's appearance, across the trip out of the app a
+//  hiker makes to change it.
 //
 
 import XCTest
@@ -36,7 +36,8 @@ extension MapModesUITests {
     }
 
     /// The first launch on a dark phone draws OpenHikes Dark. The light card
-    /// chosen there was meant, and stays through a turn of the phone.
+    /// chosen there was meant, and stays through a change of appearance and
+    /// back.
     @MainActor
     func testADarkPhoneStartsOnTheDarkMapAndKeepsALightOneChosenThere() {
         keepAppearance()

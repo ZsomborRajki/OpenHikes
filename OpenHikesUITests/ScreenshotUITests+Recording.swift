@@ -2,10 +2,7 @@
 //  ScreenshotUITests+Recording.swift
 //  OpenHikesUITests
 //
-//  App Store frame 02, a recording under way, in a file of its own for the
-//  reason most frames have one: `ScreenshotUITests.swift` is at the length
-//  the linter allows, and an extension keeps it inside the one suite
-//  `Scripts/screenshots.sh` runs.
+//  App Store frame 02, a recording under way.
 //
 
 import CoreLocation
@@ -13,40 +10,27 @@ import XCTest
 
 extension ScreenshotUITests {
     /// Where the walker is when the frame is shot: a few metres on from the
-    /// last point the seeded recording holds, along the fixture's own line,
-    /// at its height. Close enough to the last point that the recorder takes
-    /// it as the next step of the same walk.
+    /// last point the seeded recording holds, along the fixture's line and at
+    /// its height, so that the recorder takes it as the next step of the same
+    /// walk.
     private static let walkerLatitude = 47.578153
     private static let walkerLongitude = 12.968470
     private static let walkerCoordinate = CLLocationCoordinate2D(latitude: walkerLatitude, longitude: walkerLongitude)
     private static let walkerAltitude: CLLocationDistance = 1322
 
     /// Fewer points than the seeded stretch holds, so a count above it means
-    /// the recording on screen is the recovered one rather than a new one.
+    /// the recording on screen is the recovered one and not a new one.
     private static let recoveredPointFloor = 100
     private static let recordingFrameMargin: CGFloat = 0.07
     private static let recordingPanPress: TimeInterval = 0.1
     private static let recordingMinimumPan: CGFloat = 20
 
-    /// A recording two hours in, half way up the climb to the alm.
+    /// A recording two hours in: `--ui-test-seed-recording` leaves its journal,
+    /// and the recorder's recovery resumes it. See `SeededRecordingFixture`.
     ///
-    /// The figures are the whole point of the screen, so the recording is a
-    /// real one rather than one just started: `--ui-test-seed-recording`
-    /// leaves the journal of the walk's first four kilometres, with the
-    /// file's own clock and heights, and the recorder's recovery resumes it —
-    /// see `SeededRecordingFixture`. The frame used to walk twenty fixes in
-    /// here, 22 m apart every four seconds, and read 18 km/h, no climb, and a
-    /// line along a village street.
-    ///
-    /// The recording's capsule on the map is what opens it, as it opens a
-    /// recording for a hiker — and is waited on, because it is there only
-    /// once the recovery has the recording under way again.
-    ///
-    /// Second in the set, because recording is what a hiking app is opened
-    /// for, and on OpenHikes Terrain Dark: under the dark sheet the frame is
-    /// one dark picture with the red line lit in it, beside the pale hero in
-    /// a search result. The map is chosen before the recording is opened,
-    /// while its button is still on the map.
+    /// The recording's capsule on the map opens it, and is waited on because it
+    /// is there only once the recovery has the recording under way. The map is
+    /// chosen before that, while the *Map Modes* button is still on it.
     @MainActor
     func testCapturesRecordingAHike() {
         let app = makeApp(arguments: Self.arguments([
@@ -55,9 +39,8 @@ extension ScreenshotUITests {
             "--ui-test-seed-recording=\(Self.routeFixture)",
             Self.routeHueArgument,
         ]))
-        // No `resetAuthorizationStatus`: the script grants location before the
-        // run, so no prompt lands on this frame's first gesture. The monitor
-        // stays for a run started some other way.
+        // No `resetAuthorizationStatus`, for the reason the followed trail's
+        // frame gives.
         addLocationPermissionMonitor()
         XCUIDevice.shared.location = XCUILocation(
             location: CLLocation(
@@ -89,8 +72,7 @@ extension ScreenshotUITests {
             },
             "the recording screen should be the recovered walk's"
         )
-        // The recovery says so, truthfully, in an orange card over the
-        // figures. A hiker closes it once; the frame is of the screen after.
+        // The recovery's notice stands over the figures until it is closed.
         let notice = element("recording-recovery-dismiss", in: app)
         XCTAssertTrue(notice.waitForExistence(timeout: UITestTimeout.existence), "a resumed recording says so")
         notice.tap()
@@ -99,15 +81,12 @@ extension ScreenshotUITests {
         capture(as: .recording, of: app)
     }
 
-    /// Fits the red stroke into the map above the measured sheet. Collapsing
-    /// it temporarily exposes the map's center for two-finger zoom-out taps;
-    /// the original detent is restored before the capture.
+    /// Fits the red line into the map above the sheet.
     ///
-    /// The sheet is not lowered for the fingers' sake alone, so leaving it up
-    /// and tapping the map above it does not do. The walker's dot stands
-    /// under the sheet's top edge, and each zoom draws the line in towards
-    /// it: tried on the 6.9" phone, the taps left no red above the sheet to
-    /// measure.
+    /// The sheet is lowered while the map is zoomed out, and put back before
+    /// the capture. The walker's dot stands under its top edge and each zoom
+    /// draws the line in towards it, so with the sheet up there is soon no red
+    /// above it to measure.
     @MainActor
     private func frameRecordedLine(in app: XCUIApplication) {
         let window = windowFrame(of: app)
@@ -151,8 +130,8 @@ extension ScreenshotUITests {
     ) {
         let dx = target.midX - bounds.midX
         let dy = target.midY - bounds.midY
-        // A correction shorter than MapKit's touch slop becomes a tap.
-        // Another zoom creates enough slack to frame the line without one.
+        // A correction shorter than MapKit's touch slop becomes a tap. Another
+        // zoom makes room enough to frame the line without one.
         guard hypot(dx, dy) >= Self.recordingMinimumPan else {
             zoomRecordingMapOut(in: app)
             return

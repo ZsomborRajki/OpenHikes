@@ -2,21 +2,16 @@
 //  SettingsUITests.swift
 //  OpenHikesUITests
 //
-//  The settings screen and what it governs, with what the map chosen on *Map
-//  Modes* is allowed to do, and the toggles that outlive the screen they are
-//  set on.
+//  The settings screen and what it governs, what the chosen map lets a hike be
+//  kept offline with, and the switches that outlive the screen they are set on.
 //
 
 import XCTest
 
 nonisolated final class SettingsUITests: XCTestCase {
-    /// OpenStreetMap's tile policy forbids a bulk download, and the detail
-    /// screen is where that policy is either honoured or quietly broken.
-    ///
-    /// The button is absent rather than disabled, which is the stronger
-    /// statement: there is nothing to press. Asserting it here means the
-    /// policy is checked against the screen a user would use to violate it,
-    /// not only against the flag it is read from.
+    /// A hike's screen offers no download of the map around it: OpenStreetMap's
+    /// tiles are never downloaded in bulk, and the OpenHikes map is kept by
+    /// country.
     @MainActor
     func testOffersNoBulkDownloadOnOpenStreetMap() {
         let app = launchApp(
@@ -45,23 +40,16 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// The Apple Maps option's whole promise is negative: with it selected
-    /// there is no bulk download to press and nothing for auto-save to keep,
-    /// because nothing draws a tile that either could act on. Asserted on the
-    /// screen a user would reach for them, for the same reason the OSM policy
-    /// above is — the flags behind both are pinned in `TileProviderTests`, but
-    /// a control left on screen is what a user would actually experience.
+    /// Nothing draws a tile over Apple Maps, so there is none to download or
+    /// save, and the hike's screen says so.
     @MainActor
     func testSystemBaseMapOffersNoTileControls() {
         assertOffersNoTileControls(selecting: "apple_maps", named: "Apple Maps")
     }
 
-    /// The same for Apple's satellite map, which fetches no tile of ours
-    /// either — and which, unlike Apple Maps, cannot be kept offline at all,
-    /// so a download button there would be a promise nothing could keep.
-    ///
-    /// The hiking routes are on over it, and they add nothing to save: the
-    /// app draws them from squares the layer keeps for itself, not from tiles.
+    /// The same for Apple's satellite map. The hiking routes are on over it and
+    /// add nothing to save: the app draws them from squares the layer keeps for
+    /// itself.
     @MainActor
     func testSatelliteMapOffersNoTileControls() {
         assertOffersNoTileControls(selecting: "apple_satellite", named: "Apple Satellite")
@@ -93,20 +81,17 @@ nonisolated final class SettingsUITests: XCTestCase {
             element("offline-download-button", in: app).exists,
             "a map that fetches no tiles has nothing to download"
         )
-        // The note under the card names the map that is selected — not
-        // Apple Maps whichever of the two it is.
+        // The note has to name the selected map, whichever of the two it is.
         let note = app.staticTexts
             .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name) uses no downloadable tiles"))
             .firstMatch
         XCTAssertTrue(note.exists, "the note should name \(name)")
     }
 
-    /// *Auto-Save Tiles* is one switch on Settings' storage page, off until
-    /// the hiker turns it on, and a map with no download of its own is where a
-    /// hiker who has
-    /// not found it has no map offline. So the hike says where it is, and
-    /// says instead that it is saving once the switch is on, with the hike
-    /// still selected under the sheet: nothing announces the selection again
+    /// *Auto-Save Tiles* is one switch on Settings' storage page, off until the
+    /// hiker turns it on. Over a map with no download of its own the hike says
+    /// where the switch is, and once it is on, that it is saving. The hike
+    /// stays selected under the sheet, so nothing announces the selection again
     /// for the switch.
     @MainActor
     func testAutoSaveIsOneSwitchInSettingsThatTheHikePointsTo() {
@@ -148,19 +133,11 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// The settings toggle, flipped and then found still flipped after the
-    /// screen has been left and re-entered.
+    /// A switch still holds its value once the screen has been left and opened
+    /// again. Not Background Trail Tracking, which asks for location
+    /// authorization.
     ///
-    /// One toggle rather than two since the cellular switch was removed —
-    /// what the app puts on the radio is decided from live conditions now, not
-    /// from a stored preference. Background Trail Tracking is not a substitute
-    /// here: flipping it asks for location authorization.
-    ///
-    /// Within one launch, deliberately: UI-testing defaults are wiped at
-    /// startup, so a relaunch could never show anything but the default and an
-    /// assertion across one would be testing the harness. Push and pop is the
-    /// part that is the app's — `@AppStorage` writing through on a screen that
-    /// has been torn down and rebuilt.
+    /// Within one launch, because UI-testing defaults are wiped at startup.
     @MainActor
     func testSettingsTogglesHoldTheirValue() {
         let app = launchApp()
@@ -190,15 +167,12 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// The privacy policy and the terms, reached from Settings alone.
+    /// The privacy policy and the terms, reached from Settings alone. App
+    /// Review 5.1.1(i) fails a binary whose policy is not linked inside the
+    /// app, and a hiker need never open the subscription's screen, which links
+    /// both. A hiker who publishes a hike agrees to the terms.
     ///
-    /// App Review 5.1.1(i) fails a binary whose policy is not linked inside the
-    /// app, and the subscription's screen, which links both, is one a hiker
-    /// need never open. The terms belong here for a sharper version of the
-    /// same reason: they are what a hiker agrees to by publishing a hike.
-    ///
-    /// Neither link is tapped. A `Link` hands the URL to Safari, which takes
-    /// the test out of the app for an assertion about a web page.
+    /// Neither link is tapped, because Safari takes the test out of the app.
     @MainActor
     func testPrivacyPolicyIsReachableWithoutTheSupportScreen() {
         let app = launchApp()
@@ -215,13 +189,10 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// Settings' row is the way to OpenHikes Pro, and to **Restore
-    /// Purchases** for a subscriber reinstalling. It says the subscription is
-    /// optional. What the screen says is not read here: StoreKit draws it only
-    /// once it has the product, which a UI run need not get.
-    ///
-    /// Tapped, rather than merely present — a row that opens nothing is a dead
-    /// end.
+    /// Settings' row is the way to OpenHikes Pro, and to **Restore Purchases**
+    /// for a subscriber reinstalling. It says the subscription is optional.
+    /// What the screen says is not read here: StoreKit draws it only once it
+    /// has the product, which a UI run need not get.
     @MainActor
     func testProIsOptionalAndReachable() {
         let app = launchApp()
@@ -243,10 +214,9 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// The support screen is for buying, so a subscriber's row does not open
-    /// it: `ProSupportView` dismisses itself the moment the store answers, so
-    /// opening it would flash a sheet shut in their face. The same row, in
-    /// the same place, says *Subscribed* and opens the App Store's sheet.
+    /// A subscriber's row says *Subscribed* and opens the App Store's sheet.
+    /// `ProSupportView` dismisses itself for a subscriber, so opening it would
+    /// flash a sheet shut in their face.
     @MainActor
     func testASubscribersProRowManagesTheSubscription() {
         let app = launchApp(arguments: ["--ui-test-pro-subscription"])
@@ -265,9 +235,7 @@ nonisolated final class SettingsUITests: XCTestCase {
     }
 
     /// The menu is the whole of Settings' first screen: every page a launch
-    /// lists is a row that can be tapped without scrolling. It was eleven
-    /// sections about three screens long, and what it promises now is that
-    /// nothing has to be looked for.
+    /// lists is a row that can be tapped without scrolling.
     @MainActor
     func testTheMenuFitsOneScreen() {
         let app = launchApp()
@@ -285,9 +253,9 @@ nonisolated final class SettingsUITests: XCTestCase {
         )
     }
 
-    /// Every row opens the page it names and comes back to the menu, with
-    /// one of the page's own controls on it: a row that pushed the wrong
-    /// page would still carry a bar with a title.
+    /// Every row opens the page it names, with one of the page's own controls
+    /// on it: a row that pushed the wrong page would still have a bar with a
+    /// title.
     @MainActor
     func testEveryPageOpensFromTheMenu() throws {
         let app = launchApp()

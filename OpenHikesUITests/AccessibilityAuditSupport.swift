@@ -2,36 +2,24 @@
 //  AccessibilityAuditSupport.swift
 //  OpenHikesUITests
 //
-//  The `performAccessibilityAudit` plumbing, and the argument for every issue
-//  it is told to ignore.
-//
-//  Shared rather than private to one class because the sweep is run per screen
-//  — the audit only ever sees what is on screen at the time — and those
-//  screens are spread across more than one suite. Kept out of
-//  `UITestSupport.swift` because the exclusions below are a long argument in
-//  their own right, and burying them among launch helpers is how one of them
-//  would come to be widened without one.
+//  The accessibility audit every sweep runs, and the argument for each issue it
+//  ignores. Leaving out another audit needs an argument as good beside it.
 //
 
 import XCTest
 
-/// The sweep's configuration and its filters, as a namespace rather than a
-/// base class: a suite reaches them through `audit(_:for:file:line:)` below,
-/// and nothing here needs an instance.
 nonisolated enum AccessibilityAudit {
-    /// Three audits are excluded, all because they report things this app does
-    /// not own.
+    /// Three audits are left out, because what they report is not the app's.
     ///
-    /// - `.contrast` reads rendered pixels, and every sheet control here sits
-    ///   on a live glass background over an arbitrary map — the measured ratio
-    ///   is whatever tiles happen to be underneath.
+    /// - `.contrast` reads rendered pixels, and every control on the sheet sits
+    ///   on glass over a map, so the ratio it measures is that of whatever
+    ///   tiles are underneath.
     /// - `.textClipped` measures MapKit's own attribution and scale views.
-    /// - `.dynamicType` reports SwiftUI nodes whose font it cannot introspect,
-    ///   including a navigation bar's system "Done" button and `Form` section
-    ///   footers — text this app neither styles nor sizes. Every font it does
-    ///   set is a semantic one or a `@ScaledMetric`
-    ///   size, which scale; the only fixed sizes are decorative glyphs inside
-    ///   fixed frames, already hidden from VoiceOver. ``StatStrip`` and ``StatRow`` cover the case that actually mattered.
+    /// - `.dynamicType` reports SwiftUI nodes whose font it cannot read, a
+    ///   navigation bar's system buttons and a `Form`'s footers among them,
+    ///   which the app neither styles nor sizes. The fonts the app sets are
+    ///   semantic or a `@ScaledMetric` size, and scale. Its fixed sizes are
+    ///   decorative glyphs in fixed frames, hidden from VoiceOver.
     static let types: XCUIAccessibilityAuditType = .all
         .subtracting(.contrast)
         .subtracting(.textClipped)
@@ -41,14 +29,8 @@ nonisolated enum AccessibilityAudit {
         "trail-map",
     ]
 
-    /// Enough to find the view again — the compact description alone names the
-    /// problem but not the control.
-    ///
-    /// The fallbacks matter as much as the identifier does. An issue the audit
-    /// cannot attribute to any element used to report as "an unidentifiable
-    /// element" and nothing else, which named neither the view nor the screen
-    /// region and left the only way forward a guess; the type and the frame
-    /// are what turn that back into something locatable.
+    /// What it takes to find the view again. The type and the frame are there
+    /// for an issue the audit attributes to no identifier, or to no element.
     @MainActor
     static func report(_ issue: XCUIAccessibilityAuditIssue) -> String {
         let element = issue.element
@@ -71,34 +53,20 @@ nonisolated enum AccessibilityAudit {
             """
     }
 
-    /// Issues raised against views the app does not build. MapKit draws its own
-    /// compass, scale, attribution label and annotation views inside
-    /// ``MapView``, and their sizes and labels are not ours to set.
+    /// Whether an issue is about something the app does not build.
     ///
-    /// The audit names the offending view's class in its detailed description,
-    /// which is the only handle an out-of-process test has on it: those views
-    /// carry no identifier, and the map itself is the only element of ours they
-    /// can be attributed to.
+    /// MapKit draws its own compass, scale, attribution and annotation views
+    /// inside ``MapView``. They carry no identifier, so the only handle on them
+    /// is their class, which the detailed description names, or the map they
+    /// are attributed to.
     ///
-    /// The second clause covers the map's *tiles* rather than its subviews.
-    /// Element detection reads rendered pixels, and an OpenStreetMap raster
-    /// tile has town and road names drawn into it — text with no element
-    /// behind it anywhere, because it is a picture of text. While the map is
-    /// the front screen those issues are attributed to `trail-map` and the
-    /// first clause catches them. Behind a presented sheet it is not in the
-    /// accessibility tree at all, so the audit reports them with no element to
-    /// attribute them to, and they arrive here as an unnamed "potentially
-    /// inaccessible text".
-    ///
-    /// That combination — element detection, and no element at all — is only
-    /// reachable for something outside the tree, which the app's own frontmost
-    /// content never is. It stays narrow for that reason: a `Text` this app
-    /// forgot to expose is still attributed to the SwiftUI element that drew
-    /// it and is still reported.
-    ///
-    /// This is the same argument `.contrast` is excluded wholesale under —
-    /// both read pixels, and the pixels behind this app's sheets are an
-    /// arbitrary map.
+    /// Element detection with no element is the map's tiles. It reads rendered
+    /// pixels, and a tile has names drawn into it: text with no element behind
+    /// it, because it is a picture of text. Behind a presented sheet the map is
+    /// not in the accessibility tree, so those issues arrive with no element at
+    /// all. Nothing of the app's arrives like that: a `Text` the app forgot to
+    /// expose is still attributed to the element that drew it, and still
+    /// reported.
     @MainActor
     static func isSystemOwned(
         _ issue: XCUIAccessibilityAuditIssue
@@ -117,8 +85,7 @@ nonisolated enum AccessibilityAudit {
 }
 
 extension XCTestCase {
-    /// Runs the sweep and reports every issue at once, rather than failing on
-    /// the first.
+    /// Runs the audit and reports every issue at once, not the first alone.
     @MainActor
     func audit(
         _ app: XCUIApplication,
@@ -131,9 +98,7 @@ extension XCTestCase {
             if !AccessibilityAudit.isSystemOwned(issue) {
                 reports.append(AccessibilityAudit.report(issue))
             }
-            // Always "handled": an issue is either collected above or
-            // deliberately ignored, and reporting them together beats failing
-            // on whichever the sweep happened to reach first.
+            // Always handled: a reported issue has been collected above.
             return true
         }
         guard reports.isEmpty else {
@@ -148,9 +113,9 @@ extension XCTestCase {
     }
 }
 
-/// The pages Settings' menu pushes, each by the identifier of its row and the
-/// title the bar over it carries. The blocks' page is here too, though its
-/// row is drawn only once somebody is blocked.
+/// The pages Settings' menu pushes, each by its row's identifier and the title
+/// in the bar over it. The row of the blocks' page is drawn only once somebody
+/// is blocked.
 nonisolated enum SettingsPage: String, CaseIterable {
     case about = "settings-about"
     case appIcon = "settings-app-icon"

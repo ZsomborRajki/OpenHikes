@@ -3,7 +3,7 @@
 //  OpenHikesUITests
 //
 //  *App Icon* in Settings, for a hiker with OpenHikes Pro and for one without.
-//  The icon is kept in memory in every launch here (`SeededAppIcon`), so the
+//  Every launch here keeps the icon in memory (`SeededAppIcon`), so the
 //  simulator's own never changes.
 //
 

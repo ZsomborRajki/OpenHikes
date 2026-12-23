@@ -2,13 +2,9 @@
 //  SettingsUITests+CommonsPhotos.swift
 //  OpenHikesUITests
 //
-//  *Add Photos from Wikimedia Commons* on the Photos settings page: on until
-//  the hiker turns it off, off keeps a hike's strip empty, and turned on again
-//  the next opening asks — see `SettingsSwitch.commonsPhotos`.
-//
-//  `--ui-test-hike-commons` stands the seeded source in for Commons, so the
-//  strip fills within a moment of the line landing when the switch lets it.
-//
+//  *Add Photos from Wikimedia Commons* on the Photos settings page: see
+//  `SettingsSwitch.commonsPhotos`. `--ui-test-hike-commons` stands the seeded
+//  source in for Commons.
 
 import XCTest
 
@@ -25,9 +21,9 @@ extension SettingsUITests {
 
         setCommonsSwitch(to: false, expectingDefault: true, in: app)
 
-        // Twice: the second opening shows whatever the first could have
-        // added while the list was put back, so an empty strip there is not
-        // one caught before a question finished.
+        // Twice: the second opening shows whatever the first could have added
+        // while the list was put back, so an empty strip there is not one
+        // caught before a question finished.
         for _ in 1...2 {
             openHikeDetail(in: app, titled: Self.seededTitle)
             XCTAssertTrue(
@@ -49,8 +45,8 @@ extension SettingsUITests {
         )
     }
 
-    /// Opens the Photos page, checks the switch reads `expectingDefault`,
-    /// flips it to `isOn`, and closes Settings.
+    /// Opens the Photos page, checks that the switch reads `before`, flips it
+    /// to `isOn`, and closes Settings.
     @MainActor
     private func setCommonsSwitch(to isOn: Bool, expectingDefault before: Bool, in app: XCUIApplication) {
         openSettingsPage(.healthAndPhotos, in: app)
@@ -62,8 +58,8 @@ extension SettingsUITests {
         closeSettings(fromPage: true, in: app)
     }
 
-    /// The line under the photo strip, drawn once the hike's line has landed:
-    /// one wording for a line with times, another for one without.
+    /// The line under the photo strip, drawn once the hike's line has landed,
+    /// with one wording for a line with times and another for one without.
     @MainActor
     private func photoCaption(in app: XCUIApplication) -> XCUIElement {
         app.staticTexts.matching(

@@ -2,15 +2,11 @@
 //  TrailMakerUITests+Drawing.swift
 //  OpenHikesUITests
 //
-//  Drawing a route with a finger: the button on the map, a line that fills
-//  the route, and the second finger that gives the map back its pinch.
+//  Drawing a route with a finger, from the glass to the rows of the route.
 //
 //  Under automation nothing routes and no graph is read, so a drawn line is
-//  kept as the stops it passes — its two ends, on a straight drag. Which
-//  paths a line follows is arithmetic over coordinates, asserted in
-//  `TrailStrokeMatcherTests`; what is driven here is the wiring a suite
-//  cannot reach, from a finger on the glass to the rows of the route.
-//
+//  kept as the stops it passes: its two ends, on a straight drag. Which paths a
+//  line follows is `TrailStrokeMatcherTests`'.
 
 import XCTest
 
@@ -18,33 +14,30 @@ extension TrailMakerUITests {
     // Spots on the window, as fractions of it.
     // swiftlint:disable no_magic_numbers
 
-    /// Where the drawn line begins and ends: in the top half of the map,
-    /// clear of the sheet and of the controls on either edge, as
-    /// ``TrailMakerUITests``'s presses are.
+    /// Where the drawn line begins and ends: in the top half of the map, clear
+    /// of the sheet and of the controls on either edge.
     private static let strokeStart = CGVector(dx: 0.35, dy: 0.30)
     private static let strokeEnd = CGVector(dx: 0.65, dy: 0.18)
     /// A stop put down before a line is drawn, well clear of the line.
     private static let markSpot = CGVector(dx: 0.50, dy: 0.42)
-    /// Long enough for the map's own recognizers to have given the touch up
-    /// to the drawing, and well short of the press that drops a pin.
+    /// Long enough for the map's own recognizers to have given the touch up to
+    /// the drawing, and well short of the press that drops a pin.
     private static let strokeLiftDuration: TimeInterval = 0.1
     /// Where two fingers pinch: between the stroke's spots, above the mark.
     private static let pinchSpot = CGVector(dx: 0.50, dy: 0.27)
-    /// How far each finger of the pinch travels, in points: several times
-    /// what a finger moves before it is drawing, and enough to zoom the
+    /// How far each finger of the pinch travels, in points: enough to zoom the
     /// mark out from under its spot.
     private static let pinchTravel: CGFloat = 96
-    /// How long after the first finger the second lands: the first is past
-    /// its half-way point by then.
+    /// How long after the first finger the second lands: the first is past its
+    /// half-way point by then.
     private static let secondFingerDelay = 0.35
 
     // swiftlint:enable no_magic_numbers
 
-    /// The button is the maker's, and stands where the record button does:
-    /// on the map's leading edge, above the credit line. The credit line
-    /// rides on the sheet, and the maker's sheet stands taller than the
-    /// library's, so the height is measured from the line and never from
-    /// the window.
+    /// The button is the maker's, and stands on the map's leading edge above
+    /// the credit line, where the record button does. The credit line rides on
+    /// the sheet, and the maker's sheet stands taller than the library's, so
+    /// the height is measured from the line and not from the window.
     @MainActor
     func testTheDrawButtonIsOfferedInTheMaker() {
         let app = launchApp()
@@ -71,8 +64,8 @@ extension TrailMakerUITests {
         )
     }
 
-    /// The feature end to end: turn drawing on, draw a line, and the route's
-    /// two fields are filled with nothing else pressed.
+    /// Turn drawing on, draw a line, and the route's two fields are filled with
+    /// nothing else pressed.
     @MainActor
     func testDrawingALineFillsTheStartAndTheDestination() {
         let app = launchApp()
@@ -115,10 +108,9 @@ extension TrailMakerUITests {
         XCTAssertTrue(waitUntil { !element("trail-draft-drawing-hint", in: app).exists })
     }
 
-    /// One finger means one thing: while it draws, the map under it stays
-    /// where it was. A stop put down first is the mark that shows it: a
-    /// press that finds the stop under it opens the stop's card, and one
-    /// that finds open map drops a pin and offers to add it.
+    /// While a finger draws, the map under it stays where it was. A stop put
+    /// down first shows it: a press that finds the stop under it opens the
+    /// stop's card, and one that finds open map drops a pin.
     @MainActor
     func testADrawingFingerDoesNotMoveTheMap() {
         let app = launchApp()
@@ -149,11 +141,10 @@ extension TrailMakerUITests {
         )
     }
 
-    /// Two fingers are the map's, however they arrive. A hand rarely lands
-    /// both at once: one comes down, is already moving, and the other
-    /// follows. The line under the first is given up and nothing of it
-    /// reaches the route, which has no undo to take it back with, and the
-    /// map zooms as it does with drawing off.
+    /// Two fingers are the map's, however they arrive. A hand rarely lands both
+    /// at once: one is already moving when the other follows. The line under
+    /// the first is given up and nothing of it reaches the route, and the map
+    /// zooms as it does with drawing off.
     @MainActor
     func testASecondFingerTakesTheMapBackFromADrawingFinger() {
         let app = launchApp()
@@ -175,8 +166,8 @@ extension TrailMakerUITests {
             on: display
         ))
 
-        // Drawing off again is what must follow the gesture, so whatever
-        // the first finger's line was going to add is on the route by now.
+        // Drawing off again is what must follow the gesture, so whatever the
+        // first finger's line was going to add is on the route by now.
         draw.tap()
         XCTAssertTrue(waitUntil { !draw.isSelected })
         XCTAssertTrue(element("trail-draft-point-1", in: app).exists)
@@ -192,7 +183,6 @@ extension TrailMakerUITests {
         XCTAssertFalse(element("trail-place-remove-stop", in: app).exists)
     }
 
-    /// One straight drag between the two spots.
     @MainActor
     private func drawLine(on map: XCUIElement) {
         map.coordinate(withNormalizedOffset: Self.strokeStart).press(

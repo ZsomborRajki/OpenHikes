@@ -2,32 +2,18 @@
 //  ScreenshotUITests.swift
 //  OpenHikesUITests
 //
-//  The App Store screenshots, captured by driving the app rather than by
-//  posing it.
+//  The App Store screenshots, each of them the shipping screen, reached the way
+//  a hiker reaches it. A frame that needed a code path of its own would be a
+//  picture of something nobody can get to.
 //
-//  Every frame below is the shipping screen, reached the way a hiker reaches
-//  it, filled by the launch fixtures `AppLaunchEnvironment` already parses for
-//  the functional suites. Nothing here draws a mock: the route is a real
-//  OpenStreetMap relation with real heights on it, the statistics are computed
-//  by `RouteProfile`, the nearby list is the real merge of published hikes and
-//  waymarked routes, and the photographs go in through `HikePhotoImport`. A
-//  screenshot that needed a special code path would be a picture of something
-//  the customer cannot get to.
+//  What each frame shows and is staged with is in `Screenshots/README.md`.
+//  `Scripts/screenshots.sh` alone runs this class, because it sets up the
+//  device, the status bar, the appearance, the photo library and the location
+//  grant the frames assume.
 //
-//  **This class is deliberately absent from `suites` in
-//  `Scripts/run-ui-tests.sh`,** for the reason `measurement_tests` is excluded
-//  from `--all`: it asserts almost nothing and exists to produce files.
-//  `Scripts/screenshots.sh` names it explicitly, and is the only thing that
-//  should run it — it sets the status bar, the device, its dark appearance,
-//  the photo library and the location grant the frames below assume.
-//
-//  ## Why the assertions are thin but not absent
-//
-//  A screenshot run that silently captured the wrong screen would hand over a
-//  folder of plausible PNGs, and the mistake would be found in App Review. So
-//  each frame waits for something that only exists on the screen it is meant
-//  to be, and fails the run rather than shooting whatever was there. The
-//  waits are the assertion; the capture is the output.
+//  **The waits are the assertions.** Each frame waits for something that is
+//  only on the screen it is meant to be, because a run that shot the wrong
+//  screen would hand over a folder of plausible pictures.
 //
 
 import CoreLocation
@@ -36,61 +22,46 @@ import XCTest
 nonisolated final class ScreenshotUITests: XCTestCase {
     @MainActor private var resolvedDisplay: ScreenshotDisplay?
 
-    /// How many times ``revealCommunityPins(in:atLeast:)`` re-measures and
-    /// pans before giving up.
+    /// How many times ``revealCommunityPins(in:atLeast:)`` measures and pans
+    /// before giving up.
     private static let centeringPasses = 5
 
-    /// How many community pins the nearby frame has to have on screen. Two,
-    /// because one pin says "a hike is here" and two say "the list and the map
-    /// are the same answer", which is what the screen is for.
+    /// How many community pins the nearby frame has to have on screen. One pin
+    /// says a hike is here, and two that the list and the map are the same
+    /// answer.
     private static let minimumVisiblePins = 2
 
     /// Where the walk's middle is aimed, as a share of the screen width.
-    ///
-    /// Centred. It was biased left for a while, to rescue a trailhead that
-    /// kept hanging off the right edge — which turned out to be a pinch
-    /// turning the map a few degrees off north rather than anything about
-    /// where the pins are. See ``zoomMapInOneStep(in:)``.
     private static let heroRouteCenterX: CGFloat = 0.5
 
-    /// Where the walk's middle is aimed, as a share of the screen height.
-    /// A little above centre. The callout is drawn above its pin and wants
-    /// the room, but the collapsed sheet only takes the last tenth — and
-    /// aiming at 0.55 or 0.46 left the walk low, its finish among the camera
-    /// buttons; 0.385 pushed the trailhead up under the status bar.
+    /// And of its height. A little above the middle, for the callout over its
+    /// pin: any lower and the walk's finish is among the map's buttons, any
+    /// higher and the trailhead is under the status bar.
     private static let heroRouteCenter: CGFloat = 0.42
-    /// Close enough to centred to leave alone, as a share of the screen. A
-    /// drag is not pixel-exact, so a pass that chased the last percent would
-    /// spend a gesture to move the map by nothing.
+    /// Close enough to the middle to leave alone, as a share of the screen,
+    /// since a drag is not exact to the pixel.
     private static let centeringTolerance: CGFloat = 0.012
     /// Where a map-panning drag starts: clear of the pins, the sheet and the
-    /// map controls in every corner.
+    /// map's controls.
     private static let dragAnchor = (dx: CGFloat(0.72), dy: CGFloat(0.30))
-    /// Where the hero frame double-taps to zoom: level with the walk's middle
-    /// and a fifth of the screen east of it, which is open water on the
-    /// Königssee — nothing there for the tap to select. Off the line on
-    /// purpose, because a tap on the drawn route opens its hike.
+    /// Where the hero frame double-taps to zoom: on the lake, a fifth of the
+    /// screen east of the walk's middle, because a tap on the drawn route opens
+    /// its hike.
     private static let zoomTapPoint = CGVector(dx: heroRouteCenterX + 0.2, dy: heroRouteCenter)
 
-    /// Long enough for the drag to be taken as a drag rather than a tap, and
-    /// for a map held that long at the end of one to stay where it was put.
+    /// Long enough for a drag not to be taken for a tap, and for a map held
+    /// that long at its end to stay where it was put.
     private static let dragPressDuration = 0.1
-    /// How far a finger travels over a map before MapKit takes it for a pan,
-    /// in points. See ``panMap(_:from:to:)``.
+    /// How far a finger travels before MapKit takes it for a pan, in points:
+    /// see ``panMap(_:from:to:)``.
     private static let panSlop: CGFloat = 10
 
     // MARK: - Frames
 
-    /// The hike's own screen at its full height: the profile coloured by its
-    /// steepness, the figures, the name, what can be done with it, and the
-    /// photographs taken along it.
+    /// Frame 08, the hike's own screen at its full height.
     ///
-    /// Through the real library and the real matcher: see
-    /// ``importDiscoveredPhotos(in:selecting:)``.
-    ///
-    /// Deliberately no `--ui-test-photo-library`: that argument installs the
-    /// stand-in library, which is the right thing for every other suite in
-    /// this bundle and exactly wrong here.
+    /// Without `--ui-test-photo-library`, which would put a stand-in in place
+    /// of the real library: see ``importDiscoveredPhotos(in:selecting:)``.
     @MainActor
     func testCapturesPhotosAlongTheTrail() throws {
         let app = launchApp(arguments: Self.arguments([
@@ -102,36 +73,26 @@ nonisolated final class ScreenshotUITests: XCTestCase {
         openHikeDetail(in: app, titled: Self.routeTitle)
         try importDiscoveredPhotos(in: app)
         // Beside the map the import leaves the panel scrolled to its
-        // photographs. On the open iPhone Duo no tap on the chart moved its
-        // tracker from there, and from the panel's top they do.
+        // photographs. On the open iPhone Duo no tap on the chart moves its
+        // tracker from there, and from the panel's top it does.
         if isPanelBesideTheMap(in: app) { positionLandscapeHikeHeader(in: app) }
-        // The tracker to the alm, so the chart points at somewhere and the
-        // readout over it names a height and a distance rather than the
-        // trailhead's.
+        // On the alm, so that the readout over the chart names a height and a
+        // distance and not the trailhead's.
         selectChartProgress(48, in: app)
         positionScreenshotGallery(in: app)
         capture(as: .photos, of: app)
     }
 
-    /// The nearby list: published hikes and waymarked OpenStreetMap routes in
-    /// one answer, with the pins that say where they are.
+    /// Frame 03, the nearby list and its pins.
     ///
-    /// `--ui-test-expanded-sheet` rests the sheet at its *middle* detent, and
-    /// that is the whole of the sheet handling this frame needs: the
-    /// *My Hikes | Community* picker only exists once the sheet is past its
-    /// compact detent, and the middle detent still leaves the top half of the
-    /// screen as map for the pins to stand in. The frame is not dragged any
-    /// lower deliberately — the list is most of what this screenshot is of,
-    /// and ``revealCommunityPins(in:atLeast:)`` pans the pins into the band
-    /// above the sheet rather than making the band bigger. Beside the side
-    /// panel, in a window with room for one, the same pan aims at the map the
-    /// panel leaves open.
+    /// The sheet stays at its middle detent: the *My Hikes | Community* picker
+    /// is not there at the compact one, and
+    /// ``revealCommunityPins(in:atLeast:)`` pans the pins into the band above
+    /// it.
     ///
-    /// The `showcase` database rather than the seeded one the suites use:
-    /// theirs draws straight steps and squares a test can predict, which on a
-    /// map of real paths is exactly what reads as fake. This one's lines are
-    /// mapped paths around the Königssee — see `SeededCommunityShowcase.swift`
-    /// — and the hiker is put in Schönau beside them.
+    /// The `showcase` database, because the lines in the suites' own are
+    /// straight steps and squares, which look made up on a map of real paths:
+    /// see `SeededCommunityShowcase.swift`.
     @MainActor
     func testCapturesNearbyTrails() {
         let app = makeApp(arguments: Self.arguments([
@@ -156,21 +117,9 @@ nonisolated final class ScreenshotUITests: XCTestCase {
         capture(as: .nearby, of: app)
     }
 
-    /// *Map Modes*, open over the walk: every map it can be drawn on, each
-    /// card a picture of the same valley, under the map they change.
-    ///
-    /// The frame that names the four maps the rest of the set is drawn on.
-    /// They are the first four cards, which is as many as the 6.9" phone's
-    /// row shows: OpenHikes, OpenHikes Dark, OpenHikes Terrain and OpenHikes
-    /// Terrain Dark. See ``showRouteUnderMapModes(in:)`` for how the walk is
-    /// kept in sight.
-    ///
-    /// It is also the one frame with the hiking routes drawn on its map,
-    /// under the card that names them: every waymarked route OpenStreetMap
-    /// has, in its network's colour, with its sign. A hiker's map has them
-    /// from the first launch. The other frames leave them out, as *Clean
-    /// Map* does, because each is a picture of one walk, and a web of other
-    /// lines round it is what the eye goes to first.
+    /// Frame 05, *Map Modes* open over the walk. The four OpenHikes maps are
+    /// the first four cards, as many as the 6.9" phone's row shows. See
+    /// ``showRouteUnderMapModes(in:)`` for how the walk is kept in sight.
     @MainActor
     func testCapturesChoosingTheMap() {
         let app = launchApp(arguments: Self.arguments([
@@ -184,13 +133,7 @@ nonisolated final class ScreenshotUITests: XCTestCase {
         capture(as: .mapModes, of: app)
     }
 
-    /// The weather where the hiker is: now, the next hours and the week,
-    /// from the badge every map frame carries in its corner.
-    ///
-    /// The sheet as it opens, which is the part a hiker reads before setting
-    /// out. The reading is `--ui-test-weather`'s, since no test launch asks
-    /// WeatherKit, and Apple's mark and its legal link stand at the top of
-    /// it as WeatherKit's terms ask of a shipping one.
+    /// Frame 09, the weather sheet as the badge opens it.
     @MainActor
     func testCapturesTheWeather() {
         let app = launchApp(arguments: Self.arguments([
@@ -219,25 +162,16 @@ nonisolated final class ScreenshotUITests: XCTestCase {
     }
 }
 
-/// The gestures and lookups the frames above are built from.
-///
-/// An extension in the same file rather than a second file, which is what
-/// `single_test_class` and `type_body_length` between them leave: the class
-/// itself is at the 300-line limit, and these are its members — `private`
-/// still reaches the class's own state from here.
+/// The gestures and lookups the frames are built from.
 extension ScreenshotUITests {
     // MARK: - Support
 
-    // Here rather than in the class body, where `test_case_accessibility`
-    // would have them private: the frames in the other
-    // `ScreenshotUITests+*.swift` files read them from their own.
+    // Out of the class body, because `test_case_accessibility` would have these
+    // private there, and the frames in the other files use them.
 
-    /// Written beside the run so `Scripts/screenshots.sh` can lift them out of
-    /// the `.xcresult` by name. Numbered in the order the listing shows them,
-    /// because App Store Connect orders screenshots by upload order and the
-    /// first three are the ones that appear in search results: the map at its
-    /// best, the thing a hiking app is opened for, and where to walk next.
-    /// The order is argued in `Screenshots/README.md`.
+    /// The frames by the names `Scripts/screenshots.sh` lifts them out of the
+    /// `.xcresult` under. The numbers are the listing's order, because App
+    /// Store Connect orders screenshots as they are uploaded.
     enum Frame: String {
         case terrain = "01-the-trail-in-3d"
         case recording = "02-recording-a-hike"
@@ -251,85 +185,63 @@ extension ScreenshotUITests {
         case share = "10-share-a-hike"
     }
 
-    /// What every frame launches with: the sheet at its middle detent, and
-    /// the OpenHikes maps from the tile server.
+    /// What every frame launches with: the sheet at its middle detent, and the
+    /// maps from the tile server.
     static func arguments(_ own: [String]) -> [String] {
         ["--ui-test-expanded-sheet", tileServerArgument] + own
     }
 
-    /// Chooses `frame`'s map on *Map Modes*, as a hiker does. Nothing for a
-    /// frame on OpenHikes Dark, which every launch starts on: the set is shot
-    /// in dark appearance, and the map suits the phone until one is chosen.
+    /// Chooses `frame`'s map on *Map Modes*. Nothing to do on OpenHikes Dark,
+    /// which every launch here starts on: the set is shot in dark appearance,
+    /// and the map suits the phone until one is chosen.
     @MainActor
     func showMap(of frame: Frame, in app: XCUIApplication) {
         guard frame.map != .dark else { return }
         selectMap(frame.map.rawValue, in: app)
     }
 
-    /// The fixture route: OpenStreetMap relation 222517, heights from Stadia,
-    /// a synthesised walking clock. See the file's `<metadata>`.
+    /// *The route* in `Screenshots/README.md` has what it is.
     static let routeFixture = "KoenigsseeRinnkendlsteig"
-    /// The `<trk><name>` the fixture imports under — `GPXImport` titles a hike
-    /// from the first track's name, so this and the file have to agree.
+    /// The fixture's `<trk><name>`, which `GPXImport` titles the hike with.
     static let routeTitle = "Königssee – Kühroint – Rinnkendlsteig – St. Bartholomä"
 
-    /// One colour for the walk in every frame that imports it — see
-    /// `AppLaunchEnvironment.routeHue`. Indigo: a hue none of the route's own
-    /// steepness colours come near, from green through red to black, so the
-    /// photo pins and the start dot stand off the line rather than into it.
+    /// One hue for the walk in every frame: indigo, which none of the route's
+    /// steepness colors come near. See `AppLaunchEnvironment.routeHue`.
     static let routeHueArgument = "--ui-test-route-hue=0.68"
 
-    /// The OpenHikes map as a hiker gets it, drawn from the tile server's
-    /// vector archives, in every frame — see
-    /// `AppLaunchEnvironment.asksTileServer`. Without it a test launch draws
-    /// openstreetmap.org's raster tiles in its place.
+    /// See `AppLaunchEnvironment.asksTileServer`. Without it no OpenHikes map
+    /// is drawn from its own tiles.
     static let tileServerArgument = "--ui-test-tile-server"
 
-    /// The hiking-routes layer, drawn from the tile server's squares, for
-    /// the one frame that names it — see
-    /// `AppLaunchEnvironment.asksHikingRoutes`. Without it no test launch
+    /// See `AppLaunchEnvironment.asksHikingRoutes`. Without it no test launch
     /// draws a route, whatever *Map Modes* has selected.
     static let hikingRoutesArgument = "--ui-test-hiking-routes"
 
-    /// The middle of Schönau am Königssee, where the frames that need a hiker
-    /// somewhere put them: beside the landing, at the foot of the walk.
+    /// The middle of Schönau am Königssee, beside the landing at the foot of
+    /// the walk.
     static let schoenau = CLLocationCoordinate2D(latitude: 47.592975, longitude: 12.987199)
 
-    /// Which of the stamped photographs the hero pins to its map.
-    ///
-    /// Four rather than all of them, spread across the walk. The stamper
-    /// spaces every photograph it is given evenly along the track, so eight of
-    /// them at the zoom that fits a ten-kilometre route draw as one unbroken
-    /// column of markers — and the trail the frame is *of* is behind it. Four
-    /// leaves the line showing between them and still reads as "photographs
-    /// all along the walk". They are also what the framing measures: the line
-    /// is drawn rather than exposed, and the pins are the part of it XCUITest
-    /// can see.
+    /// Which of the stamped photographs the hero pins to its map. They are
+    /// spaced evenly along the walk, so all eight would stand as one column of
+    /// markers over the line. Four leave it showing, and still reach from end
+    /// to end, which the framing needs: the pins are the only part of the route
+    /// XCUITest can measure.
     static let pinnedPhotoIndexes = [0, 2, 5, 7]
 
     /// Whether `Scripts/screenshots.sh` seeded this simulator's photo library
-    /// and granted access to it.
+    /// and granted access to it, which only the script can say:
+    /// `Screenshots/Stamped` is not in the repository.
     ///
-    /// Told rather than discovered, and the telling is the point.
-    /// `Screenshots/Stamped` holds the hiker's own photographs and is
-    /// deliberately not in the repository — see `.gitignore` and
-    /// `Screenshots/README.md` — so the frames that drive the real library
-    /// have a fixture that most machines running this bundle do not
-    /// have. Without this they failed there: a bare `xcodebuild test`, or
-    /// ⌘U in Xcode, went red on a missing photograph rather than on
-    /// anything the branch had done.
+    /// The frames that need the library skip without it. They would fail on any
+    /// other machine, and one that passed without its photographs would no
+    /// longer be checked.
     ///
-    /// A *skip* rather than a softer assertion, because the alternative is
-    /// worse in the other direction: a test that quietly passes when its
-    /// fixture is absent is a frame that stops being checked the day the
-    /// library stops being seeded. `TEST_RUNNER_` is xcodebuild's own prefix
-    /// for this — it strips it and hands the rest to the runner — so the
-    /// script says *yes* and nothing else can.
+    /// xcodebuild strips its own `TEST_RUNNER_` prefix and hands the rest of
+    /// the name to the runner.
     static var hasStampedLibrary: Bool {
         ProcessInfo.processInfo.environment["OPENHIKES_STAMPED_LIBRARY"] == "1"
     }
 
-    /// What a machine without the fixture is told, which is how to get it.
     static let noStampedLibrary = """
         No stamped photo library on this simulator. These frames import \
         photographs through the real library, which \
@@ -339,14 +251,8 @@ extension ScreenshotUITests {
         """
 
     /// Attaches the stamped library photographs to the open hike, through the
-    /// real discovery sheet.
-    ///
-    /// Not `--ui-test-seed-photos`: that fixture draws gradients and scattered
-    /// shapes on purpose — it was built to give a decode something
-    /// incompressible to measure — and a store listing needs photographs of a
-    /// mountain. `Scripts/screenshots.sh` puts stamped JPEGs in the
-    /// simulator's library and grants access to it before this runs, so what
-    /// the sheet offers here is what `LibraryPhotoMatch` made of them.
+    /// real discovery sheet. Not with `--ui-test-seed-photos`, which draws
+    /// gradients and shapes.
     @MainActor
     func importDiscoveredPhotos(
         in app: XCUIApplication,
@@ -370,15 +276,12 @@ extension ScreenshotUITests {
             element("discovered-photo-0", in: app).exists,
             "and each of them should be a reviewable tile"
         )
-        // Empty means "whatever the sheet already has selected", which is all
-        // of them — an empty array rather than an optional one, which
-        // `discouraged_optional_collection` forbids and which would say the
-        // same thing here anyway.
+        // Empty means what the sheet has selected already, which is all of
+        // them.
         if !indexes.isEmpty {
-            // The sheet opens with everything selected, so the subset is
-            // reached by clearing and re-picking rather than by unpicking the
-            // rest — one gesture instead of "all but four", and it does not
-            // change meaning when the library gains a photograph.
+            // The sheet opens with everything selected, so a few are reached by
+            // clearing and picking them, which means the same however many
+            // photographs the library has.
             element("photo-discovery-select-all-button", in: app).tap()
             for index in indexes {
                 let tile = element("discovered-photo-\(index)", in: app)
@@ -391,11 +294,9 @@ extension ScreenshotUITests {
         }
         element("photo-discovery-add-button", in: app).tap()
 
-        // A partial selection leaves the sheet standing, and that is the
-        // sheet behaving correctly: it dismisses itself only when the import
-        // emptied `matches`, so taking four of eight leaves four still worth
-        // reviewing. Everything behind it — the Zoom button the hero frame
-        // needs — is unreachable until it is closed.
+        // The sheet dismisses itself only once nothing is left to import, so
+        // taking four of eight leaves it standing over the *Zoom* button the
+        // hero frame needs.
         if !indexes.isEmpty {
             let done = element("photo-discovery-done-button", in: app)
             XCTAssertTrue(
@@ -412,26 +313,11 @@ extension ScreenshotUITests {
         )
     }
 
-    /// Pans the map until at least `atLeast` community pins are standing in
-    /// the open map — see ``openMapArea(in:)``.
+    /// Pans the map until at least `atLeast` community pins stand in the open
+    /// map: see ``openMapArea(in:)``.
     ///
-    /// A loop, because one pan does not settle it: each pass moves the map,
-    /// which changes which annotations MapKit has views for, which changes the
-    /// box the next pass measures. Panning towards the measured middle
-    /// converges; two fixed passes did not, and overshot to nothing on screen.
-    ///
-    /// Zooming out here was tried
-    /// and made things worse: `XCUIElement.pinch` pivots on the element's
-    /// centre, the map element spans the whole window, and once the sheet has
-    /// been dragged down that centre is *on the sheet* — so every "zoom out"
-    /// dragged the sheet back to full height and hid the map it was trying to
-    /// reveal.
-    ///
-    /// What makes the pins visible instead is the fixture: the seeded hikes
-    /// used to start within ninety metres of each other and these pins are
-    /// allowed to declutter — see `MapCommunityAnnotations.swift` — so all
-    /// three drew as one marker. They are spread a kilometre apart now. See
-    /// `SeededCommunityTransport.listingSpreadLatitude`.
+    /// A loop, because each pan changes which annotations MapKit has views for,
+    /// and with them the box the next pass measures.
     @MainActor
     private func revealCommunityPins(in app: XCUIApplication, atLeast minimum: Int) {
         for _ in 0..<Self.centeringPasses {
@@ -450,44 +336,35 @@ extension ScreenshotUITests {
     }
 
     /// How much ground the nearby frame's open map has to show, in square
-    /// kilometres, before it stops stepping out from where the map opens on
-    /// the hiker: from the streets of Schönau to the end of the lake, which
-    /// is the scale a walk up to the alm and one round the landing both read
-    /// at.
+    /// kilometres, before it stops stepping out from where the map opens: from
+    /// Schönau to the end of the lake, the scale both walks read at.
     ///
-    /// Ground rather than a count of steps, because the map opens on the
-    /// same ground whatever it is drawn on, and a display with more points
-    /// draws it closer. Measured: one step takes the 6.9" phone to 33 km²
-    /// and an iPad held upright to 40. One step further on the phone put the
-    /// whole valley on screen and the lines went thin.
+    /// Ground and not a count of steps, because a display with more points
+    /// draws the same ground closer. Measured: one step takes the 6.9" phone to
+    /// 33 km² and an upright iPad to 40, and one more on the phone leaves the
+    /// lines too thin.
     static let nearbyGround = 15.0
-    /// The most steps out it takes to get there, on any display.
+    /// The most steps out it takes, on any display.
     static let nearbyZoomOutLimit = 3
 
-    /// The walks the nearby frame centres on, by the titles the `showcase`
-    /// database gives them. Its two waymarked routes are pinned at the middle
-    /// of their own lines, kilometres off to the west and the south-east, and
-    /// framing all four put the northmost pin under *Search this area*.
+    /// The walks the nearby frame centers on, by their titles in the `showcase`
+    /// database. Its waymarked routes are pinned kilometres off to the west and
+    /// the south-east, and framing all four puts the northmost pin under
+    /// *Search this area*.
     static let nearbyWalkTitles = ["Kührointalm and Back", "Malerwinkel Loop"]
 
-    /// Zooms the map out around a community pin, with MapKit's own two-finger
-    /// tap, and pans the published walks' pins into the middle of the open
-    /// map, with their lines running south from them.
+    /// Zooms the map out around a community pin with MapKit's two-finger tap,
+    /// and pans the published walks' pins into the middle of the open map.
     ///
-    /// On a pin rather than on the map, because the map element spans the
-    /// window and its centre is under the sheet — the reason the pinch was
-    /// given up above. A pin stands in the band above it, and the tap reaches
-    /// the map's own recognizer through it; a two-finger tap selects nothing.
-    /// A tap rather than a pinch for the reason the hero frame gives: it
-    /// zooms and does not turn the map.
+    /// On a pin, because the middle of the map element is under the sheet,
+    /// where a gesture made on the element would land. The tap reaches the map
+    /// through the pin, and selects nothing. A tap and not a pinch, for the
+    /// reason ``zoomMapInOneStep(in:)`` gives.
     ///
-    /// Not on an open iPhone Duo, where the app is on a screen that is not
-    /// `XCUIScreen.main`. XCUITest measures a two-finger gesture against the
-    /// main screen's windows as well, and there that is the folded-away cover
-    /// display: a window of its size over the inner display's top-leading
-    /// corner, which left the pins there too little unoccluded room for two
-    /// fingers, and the gesture failed every time. The inner display shows
-    /// half as much map again as the 6.9" phone without the step.
+    /// Not on an open iPhone Duo: XCUITest measures a two-finger gesture
+    /// against the main screen's windows too, and there that is the folded-away
+    /// cover display, which leaves the pins too little room for two fingers.
+    /// The inner display shows enough ground without the step.
     @MainActor
     func frameCommunityPins(in app: XCUIApplication) {
         let zoomOutLimit = screenshotDisplay(in: app).screen == XCUIScreen.main ? Self.nearbyZoomOutLimit : 0
@@ -496,22 +373,14 @@ extension ScreenshotUITests {
                   let pin = visibleCommunityPins(in: app).first else { break }
             pin.twoFingerTap()
         }
-        // Once. A second pass is a correction of a few points, short enough
-        // for the map to take as a tap — and a tap on a line opens that hike,
-        // which is how one run photographed AV Weg 493's screen instead.
+        // Once: a second pass would be a few points, short enough for the map
+        // to take as a tap, and a tap on a line opens that hike.
         centerCommunityPins(in: app, titled: Self.nearbyWalkTitles)
     }
 
-    /// Pans the map so the community pins — or the ones with `titles`, when it
-    /// is given — sit in the middle of the open map: see ``openMapArea(in:)``.
-    ///
-    /// They are not there on their own. The sheet rests at its middle detent
-    /// here and the pins landed six points *under* its top edge — on the map,
-    /// in the tree, and not in the picture. The same measured pan the hero
-    /// frame uses on the photo pins, aimed at the middle of the open map
-    /// rather than at the middle of the screen, because half the screen is
-    /// sheet — or, in a window with room for the side panel, part of it is
-    /// panel.
+    /// Pans the map so that the community pins, or the ones with `titles`, sit
+    /// in the middle of the open map and not of the screen, part of which is
+    /// sheet or panel.
     @MainActor
     private func centerCommunityPins(in app: XCUIApplication, titled titles: [String] = []) {
         let map = mapElement(in: app)
@@ -527,8 +396,7 @@ extension ScreenshotUITests {
         let dy = (area.midY - bounds.midY) / window.height
         guard abs(dx) > Self.centeringTolerance || abs(dy) > Self.centeringTolerance else { return }
 
-        // The anchor has to be in the open map too: a drag that starts on the
-        // sheet drags the sheet.
+        // In the open map too: a drag that starts on the sheet drags the sheet.
         let anchor = CGPoint(x: area.minX + area.width * 0.75, y: area.minY + area.height * 0.6)
         let margin = CGSize(width: window.width * 0.05, height: window.height * 0.05)
         let landing = CGPoint(
@@ -538,10 +406,8 @@ extension ScreenshotUITests {
         panMap(map, from: anchor, to: landing)
     }
 
-    /// The community pins that are actually on screen, in the open map.
-    ///
-    /// `exists` is not the question: an annotation the map has scrolled off,
-    /// or one behind the sheet, is in the tree and is not in the picture.
+    /// The community pins on screen in the open map. `exists` does not say so:
+    /// an annotation scrolled off the map or behind the sheet is in the tree.
     @MainActor
     private func visibleCommunityPins(in app: XCUIApplication) -> [XCUIElement] {
         let area = openMapArea(in: app)
@@ -555,14 +421,13 @@ extension ScreenshotUITests {
             }
     }
 
-    /// The part of the window where the map shows with nothing over it:
-    /// beside the side panel, which is what a window with room for one draws
-    /// the sheet's contents as, and above the sheet otherwise.
+    /// The part of the window where the map shows with nothing over it: beside
+    /// the side panel in a window with room for one, and above the sheet
+    /// otherwise.
     ///
-    /// A sheet that cannot be found must not silently mean "the map is a
-    /// zero-height strip at the top", which is what reading `.frame` off a
-    /// missing element gives — and which filters out every pin on screen
-    /// while looking exactly like a map that has none.
+    /// A sheet that cannot be found leaves the whole window open. The `.frame`
+    /// of a missing element would make the open map a strip of no height, which
+    /// looks like a map with no pins.
     @MainActor
     func openMapArea(in app: XCUIApplication) -> CGRect {
         let window = windowFrame(of: app)
@@ -576,9 +441,8 @@ extension ScreenshotUITests {
         return CGRect(x: window.minX, y: window.minY, width: window.width, height: sheetTop - window.minY)
     }
 
-    /// Whether the sheet's contents stand beside the map, as a panel, rather
-    /// than over it as a sheet with detents: on the open iPhone Duo and on an
-    /// iPad.
+    /// Whether the sheet's contents stand beside the map as a panel, as on the
+    /// open iPhone Duo and an iPad.
     @MainActor
     func isPanelBesideTheMap(in app: XCUIApplication) -> Bool {
         element("map-side-panel", in: app).exists
@@ -587,16 +451,11 @@ extension ScreenshotUITests {
     /// Pans the map by the vector from `start` to `end`, both in the window,
     /// and leaves it there.
     ///
-    /// Two things kept a pan from landing where it was aimed, and each cost
-    /// the hero frame a second pan to take back what the first got wrong:
-    ///
-    /// - A map let go of at speed coasts on. Its pan after the zoom landed
-    ///   60% past its aim, 0.13 of the screen one way and then 0.08 back. So
-    ///   the drag is drawn slowly and held before it lets go.
-    /// - MapKit spends the first ``panSlop`` points of a drag telling it from
-    ///   a tap, and moves the map by the rest: a 57.7-point drag moved it
-    ///   47.7. So the finger goes down that far behind `start`, and the map
-    ///   moves by the whole vector.
+    /// - A map let go of at speed coasts on, by as much as 60% past its aim. So
+    ///   the drag is slow, and held before it lets go.
+    /// - MapKit spends the first ``panSlop`` points of a drag telling it from a
+    ///   tap, and moves the map by the rest. So the finger goes down that far
+    ///   behind `start`.
     @MainActor
     func panMap(_ map: XCUIElement, from start: CGPoint, to end: CGPoint) {
         let length = hypot(end.x - start.x, end.y - start.y)
@@ -614,7 +473,7 @@ extension ScreenshotUITests {
     }
 
     /// `point`, in the window, as a coordinate of `element`: absolute, where a
-    /// normalized offset is a share of whatever size `element` is.
+    /// normalized offset is a share of the element's size.
     @MainActor
     func coordinate(at point: CGPoint, on element: XCUIElement) -> XCUICoordinate {
         let frame = element.frame
@@ -622,14 +481,9 @@ extension ScreenshotUITests {
             .withOffset(CGVector(dx: point.x - frame.minX, dy: point.y - frame.minY))
     }
 
-    /// The box `pins` occupy, ignoring the ones that are not really anywhere.
-    ///
-    /// MapKit does not lay out an annotation view for an annotation that is
-    /// well off screen, and XCUITest reports those as a zero rect at the
-    /// origin. Unioned in, one of them drags the box up to the top-left
-    /// corner — so a pan that aims the box's middle at the middle of the map
-    /// aims at a point no pin is near, which is how this frame ended up with
-    /// one pin on screen instead of three.
+    /// The box `pins` occupy, without the ones that are not anywhere. XCUITest
+    /// reports an annotation well off screen as a zero rect at the origin, and
+    /// one of those would draw the box up into the top-left corner.
     @MainActor
     static func bounds(of pins: [XCUIElement]) -> CGRect? {
         let real = pins.map(\.frame).filter { $0.width > 0 && $0.height > 0 }
@@ -637,8 +491,8 @@ extension ScreenshotUITests {
         return real.dropFirst().reduce(first) { $0.union($1) }
     }
 
-    /// The map itself, for the gestures that frame it and for reading its
-    /// frame and camera. `MKMapView` is exposed as a `.map` element.
+    /// The map itself, for the gestures that frame it and for its frame and
+    /// camera.
     @MainActor
     func mapElement(in app: XCUIApplication) -> XCUIElement {
         let map = app.maps.firstMatch
@@ -651,14 +505,9 @@ extension ScreenshotUITests {
 
     /// Zooms the map in by one step, with MapKit's own double tap.
     ///
-    /// Not `XCUIElement.pinch`. A pinch is a two-finger gesture and MapKit
-    /// reads a little rotation out of it, which is not cosmetic here: turned
-    /// a few degrees, a walk six kilometres north-to-south and under two wide
-    /// draws as a diagonal that fits the frame at no zoom. This frame used to
-    /// pinch, then tap MapKit's compass to turn the map back, then pan twice
-    /// more to recover what the turn had moved — three gestures spent undoing
-    /// one. A double tap zooms and does nothing else, so there is nothing to
-    /// undo, and the assertion below says so rather than quietly correcting it.
+    /// Never `XCUIElement.pinch`: MapKit reads a little rotation out of a
+    /// pinch, and a few degrees off north a walk six kilometres from north to
+    /// south and under two wide fits the frame at no zoom.
     @MainActor
     private func zoomMapInOneStep(in app: XCUIApplication) {
         mapElement(in: app).coordinate(withNormalizedOffset: Self.zoomTapPoint).doubleTap()
@@ -669,7 +518,7 @@ extension ScreenshotUITests {
     }
 
     /// Frames the whole route in the open map, with the sheet out of its way
-    /// and the photo pins standing along it — what the hero is tilted from.
+    /// and the photo pins along it: what the hero is tilted from.
     @MainActor
     func showWholeRouteOnTheMap(in app: XCUIApplication) {
         let zoom = app.buttons["Zoom"]
@@ -686,27 +535,17 @@ extension ScreenshotUITests {
         expandRouteIntoTheFreedSpace(in: app)
     }
 
-    /// Re-frames the route to use the space collapsing the sheet just freed.
+    /// Frames the route again, in the space that lowering the sheet has freed.
+    /// The app fits a route above a sheet at its middle detent, wherever the
+    /// sheet is (`MapCoordinator+RouteFitting.swift`), so *Zoom* leaves it a
+    /// quarter of the screen.
     ///
-    /// The app cannot be asked to do this, and that is a deliberate design
-    /// rather than a gap: every camera move measures the sheet at its *middle*
-    /// detent — see `MapCoordinator+RouteFitting.swift` — and every path that
-    /// moves the camera puts the sheet there first. So *Zoom* fits the route
-    /// into the strip above a half-height sheet, which on this device is 80 pt
-    /// of padding either side of a 251 pt window: about a quarter of the
-    /// screen. Correct for the app, too small for a hero frame.
+    /// Pan, zoom, pan. A zoom doubles every distance from the point it is
+    /// anchored on, so zooming first would drive the line off the top edge.
     ///
-    /// Pan, zoom, pan. The route ends up a fifth of the way down, and a zoom
-    /// doubles every distance from the point it is anchored on — so zooming
-    /// first drives the line off the top edge. The route's middle is panned
-    /// to where the frame wants it, the map zoomed one step beside it, and
-    /// the doubled offset that leaves is panned back out.
-    ///
-    /// Beside the map there is nothing to expand into. A window with room for
-    /// the side panel draws the sheet's contents as one at its full height, which
-    /// *Zoom* already fits the route beside — the panel is the one thing the
-    /// focus area measures there — so the route has the whole open map, and
-    /// one more step would push its ends off it.
+    /// Beside the map there is nothing to expand into: *Zoom* already fits the
+    /// route to the whole open map there, and one more step would push its ends
+    /// off it.
     @MainActor
     private func expandRouteIntoTheFreedSpace(in app: XCUIApplication) {
         if isPanelBesideTheMap(in: app) {
@@ -715,13 +554,12 @@ extension ScreenshotUITests {
         }
         centerPhotoPins(in: app)
         zoomMapInOneStep(in: app)
-        // Measured again after it, and panned again only if that says so: a
-        // pass inside ``centeringTolerance`` spends no gesture.
+        // The second pass spends no gesture inside ``centeringTolerance``.
         centerPhotoPins(in: app)
         centerPhotoPins(in: app)
     }
 
-    /// This hike's photo pins, top to bottom.
+    /// The hike's photo pins, top to bottom.
     @MainActor
     func photoPins(in app: XCUIApplication) -> [XCUIElement] {
         app.descendants(matching: .any)
@@ -730,18 +568,11 @@ extension ScreenshotUITests {
             .sorted { $0.frame.minY < $1.frame.minY }
     }
 
-    /// Pans the map so the photo pins — which stand along the route, and are
-    /// the only part of it XCUITest can measure — sit in the middle of it.
+    /// Pans the map so that the photo pins, the only part of the route XCUITest
+    /// can measure, sit in the middle of it.
     ///
-    /// Measured rather than assumed. The first version of this panned by a
-    /// constant worked out from the fit's own arithmetic, and it was wrong in
-    /// practice: it left the walk in the bottom-left corner, because a drag
-    /// does not move the map by exactly the vector it is given and the error
-    /// is then multiplied by the zoom.
-    ///
-    /// The drag starts from an empty corner of the map rather than from the
-    /// pins themselves: a press that begins on a pin drags the pin's callout
-    /// rather than the map under it.
+    /// The drag starts on empty map: a press that begins on a pin drags its
+    /// callout and not the map.
     @MainActor
     private func centerPhotoPins(in app: XCUIApplication) {
         let map = mapElement(in: app)
@@ -761,30 +592,23 @@ extension ScreenshotUITests {
         panMap(map, from: anchor, to: landing)
     }
 
-    /// Drags the sheet down to its compact detent and waits for it to land —
-    /// and does nothing beside the map, where the sheet's contents are a panel
-    /// with no detents and no grabber, standing at the window's full height
-    /// beside a map that is already all open.
+    /// Drags the sheet down to its compact detent and waits for it to land.
+    /// Nothing to do beside the map, where the panel has no detents.
     @MainActor
     func collapseSheet(in app: XCUIApplication) {
         if isPanelBesideTheMap(in: app) { return }
         dragSheet(to: .compact, in: app, by: screenshotSheetGrabber(in: app))
     }
 
-    /// Attaches the screen `app` is showing on to the result bundle under
-    /// `frame`'s name.
-    ///
-    /// A screen rather than `app.screenshot()`, because the app's own
-    /// screenshot is clipped to the app's frame and loses the status bar —
-    /// and that is a part of the picture App Store Connect expects to be
-    /// there. The app is asked only which screen that is.
+    /// Attaches the screen `app` is on to the result bundle, under `frame`'s
+    /// name. Not `app.screenshot()`, which is clipped to the app's frame and
+    /// loses the status bar.
     @MainActor
     func capture(as frame: Frame, of app: XCUIApplication) {
-        // Once, here, for every frame with a map in it, and as strictly as
-        // that frame's own map allows. The tilted frame's last move leaves
-        // its map settled: see `drawMapBackFromItsFarEdge(in:)`. Map Modes
-        // and the weather wait for their whole screen, and the hike's screen
-        // and the share card show no map to wait for.
+        // Every frame with a map in it waits for its tiles here, as strictly as
+        // its map allows. The tilted frame's last move leaves its map settled:
+        // see `drawMapBackFromItsFarEdge(in:)`. *Map Modes* and the weather
+        // wait for their whole screen, and the other two show no map.
         switch frame {
         case .nearby:
             settleScreenshotMapTiles(in: app, on: frame.map, rejectSmallLoadingPatches: true)
@@ -798,13 +622,10 @@ extension ScreenshotUITests {
         attachScreenshotEvidence(named: frame.rawValue, in: app)
     }
 
-    /// The screen whose size is the app's window's.
-    ///
-    /// `XCUIScreen.main` on every iPhone but one. An iPhone Duo has two
-    /// screens, and `main` is its cover display whether the device is closed
-    /// or open — so a frame shot from it with the device open is black. The
-    /// window is measured rather than `app.frame`, which on the Duo's inner
-    /// display keeps that display's portrait size after it has turned.
+    /// The screen whose size is the app's window's. On an iPhone Duo
+    /// `XCUIScreen.main` is the cover display whether the device is closed or
+    /// open, so a frame shot from it with the device open is black. The window
+    /// is measured for the reason ``windowFrame(of:)`` gives.
     @MainActor
     func screenshotDisplay(in app: XCUIApplication) -> ScreenshotDisplay {
         let window = app.windows.firstMatch

@@ -2,9 +2,9 @@
 //  ScreenshotUITests+Alignment.swift
 //  OpenHikesUITests
 //
-//  Title and footer framing share the same bounded drag loop. Stop if the
-//  scroll limit leaves the element unchanged, retaining the actual display
-//  as evidence instead of spending every remaining gesture on that limit.
+//  One bounded drag loop for lining a title or a footer up in the viewport. It
+//  stops once a drag leaves the element where it was, which is the scroll
+//  limit, and keeps a picture of it.
 //
 
 import XCTest
