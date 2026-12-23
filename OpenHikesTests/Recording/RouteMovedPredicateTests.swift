@@ -131,67 +131,76 @@ struct RouteMovedPredicateTests {
     /// tests above pin the rule; this pins that preparation still reads it,
     /// so a copy with its own threshold or count check fails here.
     @Test("a save keeps the raw trace exactly when review calls the leg moved")
-    func saveAgreesWithReview() throws {
-        let fixes = Array(raw.prefix(2))
+    func saveAgreesWithReview() async throws {
         let threshold = RouteReviewSection.movedThresholdMeters
 
-        let under = try verdicts(
-            matched: Array(displaced(by: threshold / 2).prefix(2)),
-            fixes: fixes
-        )
+        let under = try await verdicts(along: trail(metersEast: threshold / 2))
         #expect(!under.reviewed)
         #expect(under.saved == under.reviewed)
 
-        let past = try verdicts(
-            matched: Array(displaced(by: threshold * 2).prefix(2)),
-            fixes: fixes
-        )
+        let past = try await verdicts(along: trail(metersEast: threshold * 2))
         #expect(past.reviewed)
         #expect(past.saved == past.reviewed)
 
         // One point more than the fixes, and every pair the two share still
         // lines up within the threshold: only the count rule calls it moved.
-        let last = fixes[1]
-        let extra = try verdicts(
-            matched: fixes + [
-                point(last.latitude + threshold / 2 / metersPerDegree, last.longitude, at: 61),
-            ],
-            fixes: fixes
+        let extra = try await verdicts(
+            along: trail(metersEast: 0, bendingBeforeTheLastFixBy: threshold / 2)
         )
+        #expect(extra.drawn == 3)
         #expect(extra.reviewed)
         #expect(extra.saved == extra.reviewed)
     }
 
-    /// What review and the save each make of one leg drawn as `matched`
-    /// across `fixes`: whether review calls it moved, and whether the
-    /// prepared hike keeps a raw trace.
+    /// A trail running north past the first two fixes, `metersEast` of them,
+    /// with a node of its own `meters` short of the second.
+    private func trail(metersEast: Double, bendingBeforeTheLastFixBy meters: Double? = nil) -> TrailGraph {
+        let longitude = raw[0].longitude
+            + metersEast / (metersPerDegree * cos(raw[0].latitude * .pi / 180))
+        let latitudes = [
+            raw[0].latitude - 0.0005,
+            meters.map { raw[1].latitude - $0 / metersPerDegree },
+            raw[1].latitude + 0.0005,
+        ].compactMap(\.self)
+        let nodes = latitudes.enumerated().map { index, latitude in
+            TrailGraphNode(
+                id: Int64(index + 1),
+                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+            )
+        }
+        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { index, ends in
+            TrailGraphEdge(
+                id: TrailGraphEdgeID(wayID: 10, segmentIndex: index),
+                fromNodeID: ends.0.id,
+                toNodeID: ends.1.id,
+                lengthMeters: RouteGeometry.distanceMeters(from: ends.0.coordinate, to: ends.1.coordinate),
+                name: "Ridge Path",
+                hikingRouteName: nil,
+                sacScale: nil,
+                trailVisibility: nil,
+                access: nil,
+                surface: nil
+            )
+        }
+        return TrailGraph(nodes: nodes, edges: edges)
+    }
+
+    /// What review and the save each make of the first two fixes matched onto
+    /// `graph`: whether review calls their leg moved, whether the prepared
+    /// hike keeps a raw trace, and how many points the leg was drawn with.
     private func verdicts(
-        matched: [RecordingPoint],
-        fixes: [RecordingPoint]
-    ) throws -> (reviewed: Bool, saved: Bool) {
-        let leg = TrailMatchLeg(
-            index: 0,
-            defaultPoints: matched,
-            rawPoints: fixes,
-            alternatives: [],
-            trailNames: ["Ridge Path"]
-        )
-        let match = TrailMatchResult(
-            points: matched,
-            matchedLegCount: 1,
-            ambiguousLegCount: 0,
-            matchedTrailName: "Ridge Path",
-            currentTrail: nil,
-            didMoveRoute: false,
-            ambiguities: [],
-            legs: [leg]
-        )
-        let prepared = try RecordingPreparation.prepareResolved(
-            points: fixes,
+        along graph: TrailGraph
+    ) async throws -> (reviewed: Bool, saved: Bool, drawn: Int) {
+        let prepared = try await RecordingPreparation.forSave(
+            points: Array(raw.prefix(2)),
             startedAt: start,
-            matchResult: match,
-            choices: [0: .matched]
+            graph: graph,
+            gapDistances: [:]
         )
-        return (RouteReviewSection.legMoved(leg), !prepared.rawRoute.isEmpty)
+        let match = try #require(prepared.matchResult)
+        // A leg the matcher left alone would agree with the save about nothing.
+        #expect(match.matchedLegCount == 1)
+        let leg = try #require(match.legs.first)
+        return (RouteReviewSection.legMoved(leg), !prepared.rawRoute.isEmpty, leg.defaultPoints.count)
     }
 }
