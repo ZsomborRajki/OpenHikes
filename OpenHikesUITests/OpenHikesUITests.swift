@@ -322,14 +322,24 @@ nonisolated final class OpenHikesUITests: XCTestCase {
         )
     }
 
-    /// The weather badge, stubbed because WeatherKit needs a network, a
+    /// The weather badge, and the sheet it opens: the reading, the week
+    /// ahead, and *Done*. Stubbed because WeatherKit needs a network, a
     /// signed entitlement and real weather to agree with a test.
     ///
     /// What the stub replaces is the forecast; the badge, its glass and its
     /// spoken value are the shipping ones, and the value is where the number
     /// and the condition are actually put into words.
+    ///
+    /// The wind is the panel to assert, because it is the only one assembled
+    /// by this app rather than handed to a formatter — and its compass point
+    /// rather than its speed, whose unit is regional, while "NW" is the app's
+    /// own word for a bearing the fixture pins at 315°.
+    ///
+    /// The week is asserted by what its first row says. How many days there
+    /// are is `WeatherDailyForecastTests`', where it is a number rather than a
+    /// count of what happens to be on screen.
     @MainActor
-    func testShowsTheWeatherBadge() {
+    func testTheWeatherBadgeOpensTheWholeReading() {
         let app = launchApp(arguments: ["--ui-test-weather"])
 
         let badge = element("weather-badge", in: app)
@@ -347,31 +357,11 @@ nonisolated final class OpenHikesUITests: XCTestCase {
             spoken?.contains(Self.stubbedWeatherUnit) ?? false,
             "and should spell the unit out rather than leaving a bare number"
         )
-    }
 
-    /// What the badge opens, which nothing had ever tapped.
-    ///
-    /// The sheet used to draw the same three facts the capsule does, so a
-    /// hiker who tapped it to ask a question was shown the thing they tapped,
-    /// larger. It now carries everything the one `.current` request already
-    /// answered with — and the wind's panel is the one to assert, because it
-    /// is the only one assembled by this app rather than handed to a
-    /// formatter: a speed, a compass point, and a gust only when there is
-    /// one.
-    ///
-    /// The compass point rather than the speed, deliberately. The unit is
-    /// regional and this runner's region is not a fact a test may depend on —
-    /// see ``WeatherConditionsFormatTests`` — while "NW" is the app's own
-    /// word for a bearing the fixture pins at 315°.
-    @MainActor
-    func testTheWeatherBadgeOpensTheWholeReading() {
-        let app = launchApp(arguments: ["--ui-test-weather"])
-
-        tapWhenReady(element("weather-badge", in: app))
-
+        badge.tap()
+        let conditions = element("weather-detail-conditions", in: app)
         XCTAssertTrue(
-            element("weather-detail-conditions", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
+            conditions.waitForExistence(timeout: UITestTimeout.existence),
             "tapping the badge should open the reading it came from"
         )
         let wind = element("weather-detail-wind", in: app)
@@ -385,11 +375,28 @@ nonisolated final class OpenHikesUITests: XCTestCase {
             "the wind should say which way it is coming from"
         )
 
-        tapWhenReady(element("weather-detail-done", in: app))
+        // Scrolled to: a warning's panel goes in above the days, and a
+        // shorter screen has less room.
+        let firstDay = element("weather-detail-day", in: app)
         XCTAssertTrue(
-            waitUntil(timeout: UITestTimeout.navigation) {
-                !element("weather-detail-conditions", in: app).exists
-            },
+            scrollIntoView(firstDay, in: app),
+            "the sheet should carry a daily forecast below the reading"
+        )
+        XCTAssertEqual(
+            firstDay.label,
+            "Today",
+            "the strip keeps the day in progress, and names it rather than dating it"
+        )
+        XCTAssertTrue(
+            (firstDay.value as? String)?.contains("High") ?? false,
+            "a day row should say the range the day will reach, not just its sky"
+        )
+
+        tapWhenReady(element("weather-detail-done", in: app))
+        // The day as well: it was in reach a moment ago, whatever the scroll
+        // did to the reading at the top.
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.navigation) { !conditions.exists && !firstDay.exists },
             "the sheet should close on Done"
         )
     }
@@ -419,54 +426,4 @@ nonisolated final class OpenHikesUITests: XCTestCase {
     /// the same reading in Fahrenheit.
     private static let stubbedWeatherCondition = "Partly Cloudy"
     private static let stubbedWeatherUnit = "degrees"
-}
-
-// MARK: - The week ahead
-
-/// The day strip's test, in a same-file extension rather than in the class
-/// above, which sits at `type_body_length`'s 300 lines. The rule excludes
-/// extensions deliberately — see `excluded_types` under `type_body_length` in
-/// `.swiftlint.yml`.
-extension OpenHikesUITests {
-    /// The week the sheet was carrying all along.
-    ///
-    /// Ten days of `.daily` arrived on every fetch and nine were dropped, so
-    /// the app could say what the weather is doing now and could not answer
-    /// the question a hiker brings to a hiking app, which is which day this
-    /// week to walk. The days' panel is that data drawn.
-    ///
-    /// **Scrolled to rather than assumed on screen.** The panel is the
-    /// second on the sheet and stands above the fold on the phone CI names,
-    /// but a warning's panel goes in above it and a shorter screen has less
-    /// room, and where the first row lands is not what this asserts.
-    ///
-    /// What the row says is the assertion. The horizon is covered by
-    /// `WeatherDailyForecastTests`, where it is a number rather than a count
-    /// of what happens to be on screen.
-    @MainActor
-    func testTheWeatherSheetCarriesTheWeekAhead() {
-        let app = launchApp(arguments: ["--ui-test-weather"])
-
-        tapWhenReady(element("weather-badge", in: app))
-        XCTAssertTrue(
-            element("weather-detail-conditions", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "tapping the badge should open the reading it came from"
-        )
-
-        let firstDay = element("weather-detail-day", in: app)
-        XCTAssertTrue(
-            scrollIntoView(firstDay, in: app),
-            "the sheet should carry a daily forecast below the reading"
-        )
-        XCTAssertEqual(
-            firstDay.label,
-            "Today",
-            "the strip keeps the day in progress, and names it rather than dating it"
-        )
-        XCTAssertTrue(
-            (firstDay.value as? String)?.contains("High") ?? false,
-            "a day row should say the range the day will reach, not just its sky"
-        )
-    }
 }

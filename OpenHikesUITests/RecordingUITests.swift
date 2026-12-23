@@ -12,25 +12,9 @@
 //  own through `Scripts/run-ui-tests.sh --suite RecordingUITests --all`.
 //
 
-import CoreLocation
 import XCTest
 
 nonisolated final class RecordingUITests: XCTestCase {
-    @MainActor
-    func testSimulatedLocationStartsRecording() {
-        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
-        startRecording(in: app)
-
-        setSimulatedLocation(
-            CLLocationCoordinate2D(latitude: 47.718598, longitude: 12.831420)
-        )
-        let phase = element("recording-phase", in: app)
-        XCTAssertTrue(
-            phase.waitForExistence(timeout: UITestTimeout.navigation)
-        )
-        expectPhase(phase, contains: "Recording")
-    }
-
     /// Pausing stops the recording without ending it, and resuming picks it
     /// back up — a distinction the phase label is the only report of.
     ///
@@ -66,28 +50,13 @@ nonisolated final class RecordingUITests: XCTestCase {
         expectPhase(phase, contains: "Recording")
     }
 
-    /// Discarding leaves nothing behind — not a hike, and not the draft row
-    /// the recorder inserts the moment a recording starts.
+    /// Discarding leaves nothing behind: not a hike, not the draft row the
+    /// recorder inserts the moment a recording starts, and not a change to
+    /// the sheet's chrome.
     ///
-    /// That draft is a real persisted `Hike` with `isRecording` set, which is
-    /// what makes this worth asserting: "no hike was saved" and "the list is
-    /// empty" are two different claims, and only the second catches a discard
-    /// that forgot the draft.
-    @MainActor
-    func testDiscardingARecordingSavesNothing() {
-        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
-        startRecording(in: app)
-        pauseALine(in: app)
-        discardByStopping(in: app)
-
-        XCTAssertTrue(
-            app.staticTexts["No hikes yet"]
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "a discarded recording should leave the list as it found it"
-        )
-    }
-
-    /// The sheet's chrome sits where it did before a walk was started.
+    /// That draft is a real persisted `Hike` with `isRecording` set, so the
+    /// claim to make is that the list is empty. That no hike was saved would
+    /// still be true of a discard that forgot the draft.
     ///
     /// The recording screen has a navigation bar and the sheet's own root has
     /// none, so popping one takes the bar with it. When the bar stays behind
@@ -117,7 +86,8 @@ nonisolated final class RecordingUITests: XCTestCase {
 
         XCTAssertTrue(
             app.staticTexts["No hikes yet"]
-                .waitForExistence(timeout: UITestTimeout.existence)
+                .waitForExistence(timeout: UITestTimeout.existence),
+            "a discarded recording should leave the list as it found it"
         )
         XCTAssertTrue(
             search.waitForExistence(timeout: UITestTimeout.navigation)

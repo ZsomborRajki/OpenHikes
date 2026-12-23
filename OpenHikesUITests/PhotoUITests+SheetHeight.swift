@@ -12,7 +12,7 @@
 //
 //  Two waits rather than one, and the difference is the point. One test drags
 //  the sheet to the bottom itself and asserts that it went; the photo-on-map
-//  tests assert where the *app* puts it, which is its middle detent — the
+//  test asserts where the *app* puts it, which is its middle detent — the
 //  height every camera move frames against, see
 //  `MapCoordinator+RouteFitting.swift`.
 //

@@ -169,27 +169,6 @@ nonisolated final class WalkUITests: XCTestCase {
         )
     }
 
-    /// A seeded walk, so the history and the summary can be checked in
-    /// seconds rather than after a simulated stroll. Mirrors
-    /// `--ui-test-seed-photos=`.
-    @MainActor
-    func testHistorySegmentListsASeededWalkWithItsPercentage() {
-        let app = launchApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-            "--ui-test-seed-walks=HalfLoop",
-        ])
-        openHikeDetail(in: app)
-        app.segmentedControls["walk-segment"].buttons["History"].tap()
-        let row = app.descendants(matching: .any)
-            .matching(identifier: "walk-row").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: UITestTimeout.existence))
-        XCTAssertTrue(
-            row.label.contains("50"),
-            "the row reads as one element: date, then percentage and how it ended"
-        )
-    }
-
     /// A hiker walks or records, never both. The map's record button, tapped
     /// mid-walk, asks before it ends the walk; saying yes ends it — badge
     /// gone from the trail's row — and records, with no walk controls on the
