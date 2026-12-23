@@ -116,6 +116,8 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         guard let mapView = recognizer.view as? MKMapView else { return true }
         let point = recognizer.location(in: mapView)
+        // A press on a control is the control's, whatever of the map is under it.
+        if recognizer is UILongPressGestureRecognizer, isOnControl(at: point, in: mapView) { return false }
         #if os(iOS)
         // A finger that paused along the line it is drawing takes hold of no
         // stop and drops no pin.
@@ -253,28 +255,42 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         return nearestLine(to: point, among: [routeOverlay], in: mapView) != nil
     }
 
-    /// Whether something on top of the map has a better claim to this tap. The
-    /// recognizer sees every touch, so this is all that stops a tap from opening
-    /// a hike as well as pressing a button.
-    ///
-    /// It walks up the hierarchy because a tap lands on a label inside a button
-    /// inside an annotation view. The app's own controls are named because they
-    /// are containers and not `UIControl`s, and the padding round their buttons
-    /// is theirs too. Every annotation claims its tap.
+    /// Whether something on top of the map has a better claim to this tap: a
+    /// control, or any annotation. The recognizer sees every touch, so this is
+    /// all that stops a tap from opening a hike as well as pressing a button.
     func isTapClaimed(at point: CGPoint, in mapView: MKMapView) -> Bool {
-        var view = mapView.hitTest(point, with: nil)
-        while let current = view, current !== mapView {
-            if current is MKAnnotationView { return true }
-            if current is UIControl { return true }
-            if isOwnControl(current) { return true }
-            view = current.superview
-        }
-        return false
+        views(at: point, in: mapView).contains { $0 is MKAnnotationView || isControl($0) }
     }
 
-    /// Whether `view` is one of the controls this map puts over its own drawing.
-    /// A new one joins the list.
-    private func isOwnControl(_ view: UIView) -> Bool {
+    /// Whether `point` is on a control over the map. Asked for a press, which
+    /// ``isTapClaimed(at:in:)`` would keep off a stop and a trim's handle: both
+    /// are annotations.
+    func isOnControl(at point: CGPoint, in mapView: MKMapView) -> Bool {
+        views(at: point, in: mapView).contains(where: isControl)
+    }
+
+    /// Whether `point` is on the dot that says where the hiker is.
+    func isOnUserLocation(at point: CGPoint, in mapView: MKMapView) -> Bool {
+        views(at: point, in: mapView).contains { ($0 as? MKAnnotationView)?.annotation is MKUserLocation }
+    }
+
+    /// The views over the map at `point`, innermost first: a touch lands on a
+    /// label inside a button inside an annotation view.
+    private func views(at point: CGPoint, in mapView: MKMapView) -> [UIView] {
+        var views: [UIView] = []
+        var view = mapView.hitTest(point, with: nil)
+        while let current = view, current !== mapView {
+            views.append(current)
+            view = current.superview
+        }
+        return views
+    }
+
+    /// Whether `view` is a control over the map. The app's own are named, because
+    /// they are containers and not `UIControl`s, and the padding round their
+    /// buttons is theirs too. A new one joins the list.
+    private func isControl(_ view: UIView) -> Bool {
+        if view is UIControl { return true }
         if view === trackingButton || view === areaSearchControl { return true }
         #if os(iOS)
         if view === photoControls || view === attributionView { return true }

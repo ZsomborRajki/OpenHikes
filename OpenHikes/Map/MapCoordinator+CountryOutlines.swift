@@ -187,6 +187,9 @@ extension MapView.Coordinator {
     /// A tap on the map while *Offline Maps* is up: the country under it.
     func handleCountryOutlineTap(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let outlines = countryOutlineMap.outlines, outlines.isActive else { return false }
+        // The hiker's own dot answers no tap, and stands on the country they are
+        // most likely to want.
+        guard !isTapClaimed(at: point, in: mapView) || isOnUserLocation(at: point, in: mapView) else { return false }
         return outlines.select(at: mapView.convert(point, toCoordinateFrom: mapView))
     }
 

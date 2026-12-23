@@ -2,9 +2,9 @@
 //  MapCoordinatorTests+ActivityCapsule.swift
 //  OpenHikesTests
 //
-//  What a tap on the map's activity capsule does to the map under it: nothing,
-//  the gaps between its buttons included, for as long as the capsule is up.
-//  See ``MapView/Coordinator/isTapClaimed(at:in:)``. And the opacity it comes
+//  What a finger on the map's activity capsule does to the map under it:
+//  nothing, the gaps between its buttons included, for as long as the capsule is
+//  up. See ``MapView/Coordinator/isOnControl(at:in:)``. And the opacity it comes
 //  back at with the sheet part of the way over it.
 //
 
@@ -96,6 +96,23 @@ extension MapCoordinatorTests {
 
         for gap in try gaps(in: host, on: map) {
             #expect(coordinator.isTapClaimed(at: gap, in: map))
+        }
+    }
+
+    @Test("a finger between the activity capsule's buttons draws no line")
+    func aStrokeDoesNotBeginBetweenTheCapsulesButtons() throws {
+        let activity = try CapsuleOverAWalk(clock: clock)
+        let coordinator = MapView.Coordinator()
+        let (map, host) = try makeMap(showing: activity.capsule, coordinator)
+        defer { detach(map) }
+        trailMaker.setEditing(true)
+        trailMaker.tracing.toggle()
+        let gaps = try gaps(in: host, on: map)
+        let above = CGPoint(x: gaps[0].x, y: host.convert(host.bounds, to: map).minY - 1)
+        #expect(coordinator.mayBeginTraceStroke(at: above, in: map), "precondition: a finger draws beside it")
+
+        for gap in gaps {
+            #expect(!coordinator.mayBeginTraceStroke(at: gap, in: map))
         }
     }
 
