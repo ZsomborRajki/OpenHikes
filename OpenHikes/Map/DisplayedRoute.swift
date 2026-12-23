@@ -13,7 +13,7 @@ import OpenHikesData
 import OpenHikesShared
 import SwiftUI
 
-struct DisplayedRoute: Equatable {
+nonisolated struct DisplayedRoute: Equatable, Sendable {
     let id: UUID
     let coordinates: [CLLocationCoordinate2D]
     /// The stretches of `coordinates` that were inferred rather than measured,
@@ -26,7 +26,8 @@ struct DisplayedRoute: Equatable {
     let runs: TrailRuns
     /// Which projection of the hike's line this is. *Edit Route* and mirroring
     /// replace a line under its hike's id, so the id alone cannot say whether the
-    /// map's polyline is still the right one.
+    /// map's polyline is still the right one. A cache's are never zero, the
+    /// revision of a route no cache projected.
     let revision: Int
 
     /// The defaults are a fully measured line with no pause.
@@ -46,8 +47,20 @@ struct DisplayedRoute: Equatable {
         self.revision = revision
     }
 
+    /// The line and the stretches the map draws differently, together, from one
+    /// walk of the route.
+    init(id: UUID, route: [RouteCoordinate], revision: Int) {
+        self.id = id
+        coordinates = route.map(\.clCoordinate)
+        inferredSegments = route.inferredSegments
+        pausedSegments = route.pausedSegments
+        runs = route.trailRuns
+        self.revision = revision
+    }
+
     /// The coordinates and what is derived from them change only with `id` or
-    /// `revision`, so comparing those spares a long diff on every update.
+    /// `revision`, so comparing those spares a long diff on every update. A line
+    /// projected under a revision already drawn would therefore reach nobody.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.id == rhs.id && lhs.revision == rhs.revision
     }
@@ -58,21 +71,14 @@ struct DisplayedRoute: Equatable {
     /// What it reads, `id`, `isRecording` and the cache, decides how often the
     /// root view runs, and `RouteAppearanceIsolationTests` observes that set.
     /// `route` is not in it.
+    @MainActor
     static func forSelection(
         _ hike: Hike?,
         cache: DisplayedRouteCoordinateCache,
         recordingPresented: Bool = false
     ) -> Self? {
-        guard !recordingPresented, let hike, !hike.isRecording,
-              let drawn = cache.drawnRoute(for: hike) else { return nil }
-        return Self(
-            id: hike.id,
-            coordinates: drawn.coordinates,
-            inferredSegments: drawn.inferredSegments,
-            pausedSegments: drawn.pausedSegments,
-            runs: drawn.runs,
-            revision: drawn.revision
-        )
+        guard !recordingPresented, let hike, !hike.isRecording else { return nil }
+        return cache.drawnRoute(for: hike)
     }
 }
 
@@ -83,41 +89,18 @@ struct DisplayedRoute: Equatable {
 ///
 /// The line comes from ``SelectedLine``, which also says when it has been
 /// replaced. Each projection carries the generation it was started under as
-/// its ``DrawnRoute/revision``, which tells the map its polyline is stale. The
+/// its ``DisplayedRoute/revision``, which tells the map its polyline is stale. The
 /// body registers nothing of the line: that would only add a pass that is
 /// handed the old one again.
 @Observable
 final class DisplayedRouteCoordinateCache {
     nonisolated deinit { /* intentionally empty */ }
 
-    nonisolated struct DrawnRoute: Sendable {
-        let coordinates: [CLLocationCoordinate2D]
-        let inferredSegments: [[CLLocationCoordinate2D]]
-        let pausedSegments: [[CLLocationCoordinate2D]]
-        let runs: TrailRuns
-        /// The generation the projection was started under. Never zero, the
-        /// revision of a ``DisplayedRoute`` no cache projected.
-        let revision: Int
-
-        /// The line and the stretches the map draws differently, together, from one
-        /// walk of the route.
-        init(route: [RouteCoordinate], revision: Int) {
-            coordinates = route.map(\.clCoordinate)
-            inferredSegments = route.inferredSegments
-            pausedSegments = route.pausedSegments
-            runs = route.trailRuns
-            self.revision = revision
-        }
-    }
-
-    struct Prepared {
-        let hikeID: UUID
-        let route: DrawnRoute
-    }
+    typealias Build = @Sendable (_ id: UUID, _ route: [RouteCoordinate], _ revision: Int) -> DisplayedRoute
 
     /// The one property the root body observes: written when a projection lands
     /// and when the selection clears.
-    private var prepared: Prepared?
+    private var prepared: DisplayedRoute?
 
     /// The hike the projection belongs to, or is being made for.
     @ObservationIgnored private var hikeID: UUID?
@@ -134,17 +117,17 @@ final class DisplayedRouteCoordinateCache {
     /// effect.
     @ObservationIgnored private(set) var preparation: Task<Void, Never>?
     /// What a projection is, as a seam so a suite can see which thread made it.
-    @ObservationIgnored private let build: @Sendable ([RouteCoordinate], Int) -> DrawnRoute
+    @ObservationIgnored private let build: Build
 
-    init(build: @escaping @Sendable ([RouteCoordinate], Int) -> DrawnRoute = DrawnRoute.init(route:revision:)) {
+    init(build: @escaping Build = DisplayedRoute.init(id:route:revision:)) {
         self.build = build
     }
 
     /// `hike`'s projection once it has landed, and nothing until then. A new line
     /// replaces the old one only when its own projection lands.
-    func drawnRoute(for hike: Hike) -> DrawnRoute? {
-        guard let prepared, prepared.hikeID == hike.id else { return nil }
-        return prepared.route
+    func drawnRoute(for hike: Hike) -> DisplayedRoute? {
+        guard let prepared, prepared.id == hike.id else { return nil }
+        return prepared
     }
 
     /// Starts projecting `hike`'s route, as `lines` reads it, or clears the cache
@@ -172,11 +155,11 @@ final class DisplayedRouteCoordinateCache {
         // rather than one this projection already holds.
         let write = watchLine(of: hike, in: lines)
         let line = lines.read(of: hike)
-        let makeDrawnRoute = build
+        let makeRoute = build
         preparation = Task { [weak self] in
-            let drawn = await Self.projectOffMain(line, revision: started, build: makeDrawnRoute)
+            let drawn = await Self.projectOffMain(line, id: id, revision: started, build: makeRoute)
             guard let self, started == generation, !write.isRaised else { return }
-            prepared = Prepared(hikeID: id, route: drawn)
+            prepared = drawn
         }
     }
 
@@ -200,12 +183,13 @@ final class DisplayedRouteCoordinateCache {
     @concurrent
     nonisolated static func projectOffMain(
         _ line: SelectedLine.Read,
+        id: UUID,
         revision: Int,
-        build: @Sendable ([RouteCoordinate], Int) -> DrawnRoute
-    ) async -> DrawnRoute {
+        build: Build
+    ) async -> DisplayedRoute {
         assertOffMainThread("Projecting the selected route must stay off the main thread")
         let route = await line.route
-        return build(route, revision)
+        return build(id, route, revision)
     }
 
     private func clear() {
@@ -214,9 +198,7 @@ final class DisplayedRouteCoordinateCache {
         projectedHike = nil
         routeWrite = SelectedLine.Write()
         preparation = nil
-        // `Prepared` is not `Equatable`, so Observation would notify the body for
-        // a `nil` written over `nil`.
-        if prepared != nil { prepared = nil }
+        prepared = nil
     }
 }
 

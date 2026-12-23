@@ -34,9 +34,9 @@ struct DisplayedRouteCoordinateCacheTests {
 
         var ranOnMainThread: [Bool] { threads.withLock { $0 } }
 
-        func build(_ route: [RouteCoordinate], revision: Int) -> DisplayedRouteCoordinateCache.DrawnRoute {
+        func build(id: UUID, route: [RouteCoordinate], revision: Int) -> DisplayedRoute {
             threads.withLock { $0.append(Thread.isMainThread) }
-            return DisplayedRouteCoordinateCache.DrawnRoute(route: route, revision: revision)
+            return DisplayedRoute(id: id, route: route, revision: revision)
         }
     }
 
@@ -278,6 +278,32 @@ struct DisplayedRouteCoordinateCacheTests {
         let refreshed = try #require(cache.drawnRoute(for: hike))
         #expect(refreshed.coordinates.count == 2)
         #expect(refreshed.revision != before.revision, "projected again, not handed back")
+    }
+
+    /// The clear writes `nil` whatever is there, so only Observation's filter
+    /// keeps a cache with nothing in it from re-running the root body.
+    @Test("a deselection reaches the root view once, and clearing an empty cache not at all")
+    func onlyAClearThatDropsALineIsHeard() async {
+        let hike = Hike(title: "Cached", distanceMeters: 1000, route: Self.originalRoute)
+        let cache = DisplayedRouteCoordinateCache()
+        let rootView = ObservationCounter { _ = DisplayedRoute.forSelection(hike, cache: cache) }
+
+        cache.prepare(for: nil)
+        await rootView.settle()
+        #expect(rootView.count == 0, "nothing was drawn, so nothing changed")
+
+        cache.prepare(for: hike)
+        await cache.preparation?.value
+        await rootView.settle()
+        #expect(rootView.count == 1, "the landing")
+
+        cache.prepare(for: nil)
+        await rootView.settle()
+        #expect(rootView.count == 2, "the line went")
+
+        cache.prepare(for: nil)
+        await rootView.settle()
+        #expect(rootView.count == 2, "…and was already gone")
     }
 
     @Test("the recording screen never draws the previously selected finished route")
