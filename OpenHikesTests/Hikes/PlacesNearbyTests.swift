@@ -134,9 +134,7 @@ struct PlacesNearbyTests {
         #expect(finder.search(in: area, along: [], avoiding: []))
         #expect(finder.isSearching)
         #expect(!finder.search(in: area, along: [], avoiding: []), "one request out at a time")
-        while finder.isSearching {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the search to land") { !finder.isSearching }
 
         #expect(source.areas == [area])
         #expect(delivered.map(\.name) == ["Spring"])

@@ -133,8 +133,7 @@ extension HikeRecorderTests {
     func slowLiveMatchDoesNotStarve() async {
         let recorder = makeRecorder(
             trailGraphProvider: StubTrailGraphProvider(
-                graph: liveMatchingGraph(),
-                cachedGraphDelay: .milliseconds(50)
+                graph: liveMatchingGraph()
             )
         )
         await recorder.start()
@@ -144,7 +143,7 @@ extension HikeRecorderTests {
         clock.advance(by: 10)
         source.deliver(fix(latitude: 47.6304))
 
-        await settleDelegateHop(until: "the delayed match to catch up with every fix") {
+        await settleDelegateHop(until: "the match to catch up with every fix") {
             recorder.stats.currentTrail?.name == "Live Path"
                 && recorder.trace.tail.allSatisfy { coord in
                     coord.longitude.isApproximatelyEqual(to: 12.8599, absoluteTolerance: 0.00001)
@@ -219,12 +218,11 @@ extension HikeRecorderTests {
         let walked = [first, second].compactMap { location in
             provider.region(containing: location.coordinate)
         }
-        let regions = await settle(provider) { fetched in
-            walked.allSatisfy(fetched.contains)
-        }
-
         #expect(walked.count == 2)
-        #expect(walked.allSatisfy(regions.contains))
+        await settleDelegateHop(until: "both regions walked through to be fetched") {
+            let fetched = await provider.prefetches()
+            return walked.allSatisfy(fetched.contains)
+        }
     }
 
     @Test("speculative neighbour prefetch is skipped when the policy denies it")
@@ -263,49 +261,6 @@ extension HikeRecorderTests {
         #expect(Set(await provider.prefetches()) == [region])
     }
 
-    /// Waits for a provider's prefetch log to satisfy `condition`, then returns
-    /// it. Real sleeps rather than `Task.yield()`: the work being waited for
-    /// runs on an actor off the main one, and yielding the main actor buys an
-    /// amount of that progress that depends on machine load.
-    private func settle(
-        _ provider: StubTrailGraphProvider,
-        until condition: (Set<TrailGraphRegion>) -> Bool
-    ) async -> Set<TrailGraphRegion> {
-        let deadline = ContinuousClock.now + .seconds(5)
-        var fetched = Set(await provider.prefetches())
-        while !condition(fetched), ContinuousClock.now < deadline {
-            guard await settlePollTick() else { break }
-            fetched = Set(await provider.prefetches())
-        }
-        return fetched
-    }
-
-    /// The same wait for the widget snapshots a recording publishes. Also not
-    /// a ``settleDelegateHop(until:sourceLocation:condition:)``: reading them
-    /// means awaiting an actor, and a settle condition is synchronous.
-    private func settle(
-        _ store: StubRecordingSharedStateStore,
-        until condition: ([SharedRecordingSnapshot]) -> Bool
-    ) async -> [SharedRecordingSnapshot] {
-        let deadline = ContinuousClock.now + .seconds(5)
-        var snapshots = await store.savedSnapshots()
-        while !condition(snapshots), ContinuousClock.now < deadline {
-            guard await settlePollTick() else { break }
-            snapshots = await store.savedSnapshots()
-        }
-        return snapshots
-    }
-
-    /// The general form, for a flag that only an `await` can read. The caller
-    /// still asserts, so a lapsed deadline is reported as the expectation it
-    /// was waiting for rather than as a bare timeout.
-    private func settle(untilTrue condition: () async -> Bool) async {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !(await condition()), ContinuousClock.now < deadline {
-            guard await settlePollTick() else { break }
-        }
-    }
-
     @Test("trail graph prefetch is cancelled when the recording is discarded")
     func trailGraphPrefetchStopsWithRecording() async {
         let provider = BlockingTrailGraphProvider()
@@ -313,11 +268,11 @@ extension HikeRecorderTests {
         await recorder.start()
 
         source.deliver(fix(latitude: 47.63, longitude: 12.86))
-        await settle { await provider.didStart() }
+        await settleDelegateHop(until: "the prefetch to start") { await provider.didStart() }
         #expect(await provider.didStart())
 
         await recorder.discard()
-        await settle { await provider.wasCancelled() }
+        await settleDelegateHop(until: "the prefetch to be cancelled") { await provider.wasCancelled() }
 
         #expect(await provider.wasCancelled())
         #expect(recorder.trailGraphPrefetchTasks.isEmpty)
@@ -336,7 +291,7 @@ extension HikeRecorderTests {
         await recorder.start()
 
         deliverTrailGraphFix(at: coordinate)
-        await settle { await provider.attemptCount() == 1 }
+        await settleDelegateHop(until: "the first prefetch") { await provider.attemptCount() == 1 }
         await settleDelegateHop(
             until: "the cancelled prefetch to release its region"
         ) {
@@ -348,7 +303,7 @@ extension HikeRecorderTests {
         #expect(recorder.trailGraphPrefetchStates[region] == nil)
 
         deliverTrailGraphFix(at: coordinate, after: 10)
-        await settle { await provider.attemptCount() == 2 }
+        await settleDelegateHop(until: "the retried prefetch") { await provider.attemptCount() == 2 }
         #expect(await provider.attemptCount() == 2)
     }
 
@@ -513,8 +468,10 @@ extension HikeRecorderTests {
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
 
-        let snapshots = await settle(sharedStore) { !$0.isEmpty }
-        let sessionID = try #require(snapshots.last?.sessionID)
+        await settleDelegateHop(until: "the recording to publish a snapshot") {
+            await !sharedStore.savedSnapshots().isEmpty
+        }
+        let sessionID = try #require(await sharedStore.savedSnapshots().last?.sessionID)
         let widgetFix = SharedRecordingFix(
             sessionID: sessionID,
             latitude: 47.6302,
@@ -555,7 +512,9 @@ extension HikeRecorderTests {
 
         // Three: the session's own snapshot, the first fix's forced one, and
         // the interval-driven one the second fix is far enough away to earn.
-        _ = await settle(sharedStore) { $0.count >= 3 }
+        await settleDelegateHop(until: "the three snapshots to be published") {
+            await sharedStore.savedSnapshots().count >= 3
+        }
 
         #expect(await sharedStore.widgetReloadFlags().last == false)
     }

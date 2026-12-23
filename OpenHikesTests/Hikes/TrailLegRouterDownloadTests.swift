@@ -352,8 +352,9 @@ struct TrailLegRouterDownloadTests {
         // Until the leg has joined the request from before, or read the area
         // without it: the request answers only once a leg that joined it
         // would be handed that answer.
-        while await provider.waiterCount(for: region) < 2, downloads.reads == 0 {
-            await Task.yield()
+        await settleDelegateHop(until: "the leg to join the request or read the area") {
+            if downloads.reads > 0 { return true }
+            return await provider.waiterCount(for: region) >= 2
         }
         server.answer()
         try await earlier.value

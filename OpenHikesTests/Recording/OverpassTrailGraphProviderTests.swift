@@ -249,10 +249,9 @@ struct OverpassTrailGraphProviderTests {
                 isDirectory: true
             )
         defer { try? FileManager.default.removeItem(at: directory) }
-        let recorder = OverpassRequestRecorder()
-        let transport: OverpassTrailGraphProvider.Transport = { request in
-            await recorder.record(request)
-            try await Task.sleep(for: .milliseconds(50))
+        let gate = TestGate()
+        let transport: OverpassTrailGraphProvider.Transport = { _ in
+            await gate.wait()
             return OverpassHTTPResponse(
                 data: Data(OverpassGraphFixture.alpineRoute.utf8),
                 statusCode: 200,
@@ -267,17 +266,18 @@ struct OverpassTrailGraphProviderTests {
             latitude: 47.63,
             longitude: 12.86
         )
+        let region = try #require(provider.region(containing: coordinate))
 
         let prefetch = Task {
             try await provider.prefetch(around: coordinate)
         }
-        for _ in 0..<100 {
-            if !(await recorder.requests).isEmpty { break }
-            await Task.yield()
+        await settleDelegateHop(until: "the request to go out") { gate.isHolding }
+        let read = Task { try await provider.cachedGraph(covering: [coordinate]) }
+        await settleDelegateHop(until: "the read to join the request") {
+            await provider.waiterCount(for: region) == 2
         }
-        let graph = try await provider.cachedGraph(
-            covering: [coordinate]
-        )
+        gate.open()
+        let graph = try await read.value
         try await prefetch.value
 
         #expect(graph?.edges.count == 1)
@@ -292,6 +292,7 @@ struct OverpassTrailGraphProviderTests {
             )
         defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = OverpassRequestRecorder()
+        let gate = TestGate()
         let clock = TestClock()
         let provider = OverpassTrailGraphProvider(
             directory: directory,
@@ -299,7 +300,7 @@ struct OverpassTrailGraphProviderTests {
         ) { request in
             await recorder.record(request)
             if (await recorder.requests).count > 1 {
-                try await Task.sleep(for: .milliseconds(50))
+                await gate.wait()
                 return OverpassHTTPResponse(
                     data: Data(#"{"elements":[]}"#.utf8),
                     statusCode: 200,
@@ -316,19 +317,20 @@ struct OverpassTrailGraphProviderTests {
             latitude: 47.63,
             longitude: 12.86
         )
+        let region = try #require(provider.region(containing: coordinate))
         try await provider.prefetch(around: coordinate)
         clock.advance(by: 31 * 24 * 60 * 60)
 
         let refresh = Task {
             try await provider.prefetch(around: coordinate)
         }
-        for _ in 0..<100 {
-            if (await recorder.requests).count == 2 { break }
-            await Task.yield()
+        await settleDelegateHop(until: "the refresh to go out") { gate.isHolding }
+        let read = Task { try await provider.cachedGraph(covering: [coordinate]) }
+        await settleDelegateHop(until: "the read to join the refresh") {
+            await provider.waiterCount(for: region) == 2
         }
-        let graph = try await provider.cachedGraph(
-            covering: [coordinate]
-        )
+        gate.open()
+        let graph = try await read.value
         try await refresh.value
 
         #expect(graph?.edges.isEmpty == true)

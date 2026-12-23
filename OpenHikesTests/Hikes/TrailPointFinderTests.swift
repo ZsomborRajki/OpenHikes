@@ -93,9 +93,7 @@ struct TrailPointFinderTests {
         avoiding placed: [TrailPlace] = []
     ) async {
         finder.search(along: route, avoiding: placed)
-        while finder.isSearching {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the search to land") { !finder.isSearching }
     }
 
     // MARK: - What a tap would ask
@@ -264,9 +262,7 @@ struct TrailPointFinderTests {
         #expect(finder.isSearching)
         finder.filter.setShows(false, .shelter)
         open.yield()
-        while finder.isSearching {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the search to land") { !finder.isSearching }
 
         #expect(delivered.names == ["Spring"])
     }

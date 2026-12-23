@@ -41,25 +41,8 @@ struct CommonsPhotoRefetchTests {
         waitingOn title: String,
         sourceLocation: SourceLocation = #_sourceLocation
     ) async {
-        await waitUntil("\(count) asks on \(title)", sourceLocation: sourceLocation) {
+        await settleDelegateHop(until: "\(count) asks on \(title)", sourceLocation: sourceLocation) {
             await refetch.waiterCount(for: title) >= count
-        }
-    }
-
-    /// Waits until `isDone` — an actor's contents need an `await`, which a
-    /// settle's condition cannot make, so this is the loop
-    /// `settlePollTick()` is shared for.
-    private static func waitUntil(
-        _ description: String,
-        sourceLocation: SourceLocation = #_sourceLocation,
-        _ isDone: () async -> Bool
-    ) async {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while await !isDone() {
-            guard ContinuousClock.now < deadline, await settlePollTick() else {
-                Issue.record("Timed out waiting for \(description)", sourceLocation: sourceLocation)
-                return
-            }
         }
     }
 
@@ -324,7 +307,7 @@ struct CommonsPhotoRefetchTests {
             for copy in copies {
                 group.addTask { await refetch.picture(of: copy) }
             }
-            await Self.waitUntil("\(turns) downloads out and the rest waiting") {
+            await settleDelegateHop(until: "\(turns) downloads out and the rest waiting") {
                 await refetch.downloadsWaitingForTurn == names.count - turns && commons.heldDownloadCount == turns
             }
             // The two waiting for a turn have not been asked for.

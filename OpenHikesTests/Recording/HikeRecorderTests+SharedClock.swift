@@ -14,18 +14,6 @@ import OpenHikesShared
 import Testing
 
 extension HikeRecorderTests {
-    /// Reading the stub means awaiting an actor, which a settle condition
-    /// cannot do; see `HikeRecorderTests+Sensors.swift`.
-    private func firstFixSnapshot(in store: StubRecordingSharedStateStore) async -> SharedRecordingSnapshot? {
-        let deadline = ContinuousClock.now + .seconds(5)
-        var snapshot = await store.savedSnapshots().last { $0.pointCount == 1 }
-        while snapshot == nil, ContinuousClock.now < deadline {
-            guard await settlePollTick() else { break }
-            snapshot = await store.savedSnapshots().last { $0.pointCount == 1 }
-        }
-        return snapshot
-    }
-
     @Test("the widget's snapshot carries the recorder's own clock, not the wall clock's")
     func sharedSnapshotCarriesTheRecordersClock() async throws {
         let uptime = TestClock(Date(timeIntervalSince1970: 1000))
@@ -48,7 +36,10 @@ extension HikeRecorderTests {
         clock.advance(by: 30)
         source.deliver(fix(latitude: 47.63))
 
-        let snapshot = try #require(await firstFixSnapshot(in: sharedStore))
+        await settleDelegateHop(until: "the first fix's snapshot to be published") {
+            await sharedStore.savedSnapshots().contains { $0.pointCount == 1 }
+        }
+        let snapshot = try #require(await sharedStore.savedSnapshots().last { $0.pointCount == 1 })
         #expect(snapshot.elapsedSeconds == 90)
         #expect(snapshot.recordedSeconds == 90)
         #expect(snapshot.clockStart == snapshot.updatedAt.addingTimeInterval(-90))

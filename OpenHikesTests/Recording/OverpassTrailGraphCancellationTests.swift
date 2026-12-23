@@ -119,9 +119,6 @@ private actor CallerOutcome {
 
 @Suite("Overpass trail graph cancellation")
 struct OverpassTrailGraphCancellationTests {
-    private static let pollInterval = Duration.milliseconds(5)
-    private static let waitBudget = Duration.seconds(10)
-
     @Test(
         "cancelling the last waiter stops the download and caches nothing",
         .timeLimit(.minutes(1))
@@ -147,12 +144,14 @@ struct OverpassTrailGraphCancellationTests {
         let region = try #require(provider.region(containing: coordinate))
 
         let prefetch = Task { try await provider.prefetch(around: coordinate) }
-        try await waitFor { await transport.startedCount == 1 }
-        try await waitFor { await provider.waiterCount(for: region) == 1 }
+        await settleDelegateHop(until: "the request to go out") { await transport.startedCount == 1 }
+        await settleDelegateHop(until: "the caller to wait on the download") {
+            await provider.waiterCount(for: region) == 1
+        }
 
         prefetch.cancel()
         let result = await prefetch.result
-        try await waitFor { await transport.cancelledCount == 1 }
+        await settleDelegateHop(until: "the request to hear of it") { await transport.cancelledCount == 1 }
 
         #expect(throws: (any Error).self) { try result.get() }
         #expect(await transport.completedCount == 0)
@@ -192,14 +191,16 @@ struct OverpassTrailGraphCancellationTests {
             await abandonedOutcome.record { try await provider.prefetch(around: coordinate) }
         }
         let kept = Task { try await provider.prefetch(around: coordinate) }
-        try await waitFor { await provider.waiterCount(for: region) == 2 }
+        await settleDelegateHop(until: "both callers to wait on the download") {
+            await provider.waiterCount(for: region) == 2
+        }
 
         abandoned.cancel()
         // The abandoned caller has to come back while the download it shared
         // is still held open. Waiting for it after the release would pass
         // against a caller stuck until the other one's download finished,
         // which is the bug: Stop's budget would then be somebody else's.
-        try await waitFor("the abandoned caller to finish") { await abandonedOutcome.hasFinished }
+        await settleDelegateHop(until: "the abandoned caller to finish") { await abandonedOutcome.hasFinished }
         #expect(await abandonedOutcome.wasCancelled)
         #expect(await transport.completedCount == 0)
         #expect(await provider.waiterCount(for: region) == 1)
@@ -246,7 +247,9 @@ struct OverpassTrailGraphCancellationTests {
         let region = try #require(provider.region(containing: coordinate))
 
         let kept = Task { try await provider.prefetch(around: coordinate) }
-        try await waitFor { await provider.waiterCount(for: region) == 1 }
+        await settleDelegateHop(until: "the caller to wait on the download") {
+            await provider.waiterCount(for: region) == 1
+        }
 
         let budget = AsyncGate()
         let stopOutcome = CallerOutcome()
@@ -260,12 +263,12 @@ struct OverpassTrailGraphCancellationTests {
                 }
             }
         }
-        try await waitFor("Stop's prefetch to join the download") {
+        await settleDelegateHop(until: "Stop's prefetch to join the download") {
             await provider.waiterCount(for: region) == 2
         }
 
         await budget.open()
-        try await waitFor("Stop's task group to exit") { await stopOutcome.hasFinished }
+        await settleDelegateHop(until: "Stop's task group to exit") { await stopOutcome.hasFinished }
         #expect(await transport.completedCount == 0)
         #expect(await transport.cancelledCount == 0)
         #expect(await provider.waiterCount(for: region) == 1)
@@ -283,23 +286,5 @@ struct OverpassTrailGraphCancellationTests {
         try FileManager.default
             .contentsOfDirectory(atPath: directory.path)
             .count { $0.hasSuffix(".json") }
-    }
-
-    /// Polls `condition` against a wall-clock deadline rather than for a fixed
-    /// number of iterations, for the reason `SettleSupport.swift` gives: a poll
-    /// count buys an amount of progress that depends on machine load, so under
-    /// a full-bundle run it expires early and reports a timeout as a fake
-    /// assertion failure.
-    private func waitFor(
-        _ description: String = "a condition",
-        sourceLocation: SourceLocation = #_sourceLocation,
-        _ condition: () async -> Bool
-    ) async throws {
-        let deadline = ContinuousClock.now + Self.waitBudget
-        while ContinuousClock.now < deadline {
-            if await condition() { return }
-            try await Task.sleep(for: Self.pollInterval)
-        }
-        Issue.record("Timed out waiting for \(description).", sourceLocation: sourceLocation)
     }
 }

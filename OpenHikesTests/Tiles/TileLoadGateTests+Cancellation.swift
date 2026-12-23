@@ -28,17 +28,6 @@ private actor AdmissionOrder {
 }
 
 extension TileLoadGateTests {
-    /// Polls the gate until `condition` holds or five seconds pass, and says
-    /// which.
-    private func waitForGate(_ condition: (TileLoadGate.TestState) -> Bool) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while ContinuousClock.now < deadline {
-            if condition(await gate.testState) { return true }
-            guard await settlePollTick() else { return false }
-        }
-        return condition(await gate.testState)
-    }
-
     /// Fills every slot, the download's share included.
     private func fillTheGate() async throws -> (total: Int, background: Int) {
         let (total, background) = await gate.budgets
@@ -62,8 +51,11 @@ extension TileLoadGateTests {
         #expect(await waitForAcquireAttempts(total + 1).backgroundWaiters == 1)
 
         waiter.cancel()
+        await settleDelegateHop(until: "the cancelled waiter to leave the queue") {
+            await gate.testState.backgroundWaiters == 0
+        }
         try #require(
-            await waitForGate { $0.backgroundWaiters == 0 },
+            await gate.testState.backgroundWaiters == 0,
             "a cancelled waiter kept its place until a slot came"
         )
         await #expect(throws: CancellationError.self) { try await waiter.value }
@@ -103,7 +95,10 @@ extension TileLoadGateTests {
         _ = await waitForAcquireAttempts(total + 4)
 
         cancelled.cancel()
-        try #require(await waitForGate { $0.backgroundWaiters == 2 }, "the cancelled waiter left the queue")
+        await settleDelegateHop(until: "the cancelled waiter to leave the queue") {
+            await gate.testState.backgroundWaiters == 2
+        }
+        try #require(await gate.testState.backgroundWaiters == 2, "the cancelled waiter left the queue")
         await #expect(throws: CancellationError.self) { try await cancelled.value }
 
         // A download's slot goes to the map, an interactive one to the tile

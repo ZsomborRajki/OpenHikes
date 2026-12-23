@@ -70,9 +70,7 @@ struct AsyncOnceTests {
             // only make this test pass when it should fail, never the reverse.
             // Run against the check-then-fill version this replaced, all 32
             // get inside the window and 32 builds run, so eight is enough.
-            while await builder.arrivedCount < 32 {
-                await Task.yield()
-            }
+            await settleDelegateHop(until: "every caller to announce itself") { await builder.arrivedCount == 32 }
             for _ in 0..<8 { await Task.yield() }
             await builder.open()
 
@@ -108,9 +106,7 @@ struct AsyncOnceTests {
         let once = AsyncOnce { await builder.build() }
 
         let cancelled = Task { await once.value }
-        while await builder.builds < 1 {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the build to begin") { await builder.builds == 1 }
         cancelled.cancel()
 
         await builder.open()

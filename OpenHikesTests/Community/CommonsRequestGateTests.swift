@@ -48,20 +48,14 @@ struct CommonsRequestGateTests {
 
     private struct Refused: Error {}
 
-    /// Waits until `count` requests wait at `gate` — an actor's contents need
-    /// an `await`, which a settle's condition cannot make, so this is the
-    /// loop `settlePollTick()` is shared for.
+    /// Waits until `count` requests wait at `gate`.
     private static func waitUntil(
         _ gate: CommonsRequestGate,
         holds count: Int,
         sourceLocation: SourceLocation = #_sourceLocation
     ) async {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while await gate.waitingCount < count {
-            guard ContinuousClock.now < deadline, await settlePollTick() else {
-                Issue.record("Timed out waiting for \(count) requests at the gate", sourceLocation: sourceLocation)
-                return
-            }
+        await settleDelegateHop(until: "\(count) requests at the gate", sourceLocation: sourceLocation) {
+            await gate.waitingCount >= count
         }
     }
 

@@ -78,18 +78,6 @@ struct TileRendererSavedTileTests {
         return CachingTileOverlayRenderer(overlay: overlay, gate: gate)
     }
 
-    /// Waits until `condition` holds or five seconds pass. Not a
-    /// ``settleDelegateHop(until:sourceLocation:condition:)``, because the
-    /// gate is an actor and a settle condition cannot `await`. The caller
-    /// still asserts, so a lapsed deadline is reported as the expectation it
-    /// was waiting for.
-    func settle(untilTrue condition: () async -> Bool) async {
-        let deadline = ContinuousClock.now + .seconds(5)
-        while !(await condition()), ContinuousClock.now < deadline {
-            guard await settlePollTick() else { break }
-        }
-    }
-
     /// Asks for one tile that is on no disk per slot the map can take, with
     /// every request held open, and returns the number of slots once each is
     /// held by a request on the wire. With no download running, that is all
@@ -99,7 +87,9 @@ struct TileRendererSavedTileTests {
         StubTileProtocol.holdResponses()
         let slots = await gate.budgets.total
         for column in 0..<slots { renderer.loadTileForTesting(at: Self.path(column)) }
-        await settle { await gate.inFlight.total == slots && StubTileProtocol.requestCount == slots }
+        await settleDelegateHop(until: "a request on the wire in every slot") {
+            await gate.inFlight.total == slots && StubTileProtocol.requestCount == slots
+        }
         #expect(await gate.inFlight.total == slots, "precondition: the loads hold every slot")
         #expect(StubTileProtocol.requestCount == slots, "precondition: each with a request open")
         return slots
@@ -109,7 +99,7 @@ struct TileRendererSavedTileTests {
     /// slot back, so nothing is still writing into the sandbox when it goes.
     func drain(_ gate: TileLoadGate) async {
         StubTileProtocol.releaseResponses()
-        await settle { await gate.inFlight.total == 0 }
+        await settleDelegateHop(until: "every load to give its slot back") { await gate.inFlight.total == 0 }
         #expect(await gate.inFlight.total == 0, "every load ends once its server answers")
     }
 
@@ -188,7 +178,7 @@ struct TileRendererSavedTileTests {
 
         let unstored = Self.path(slots)
         renderer.loadTileForTesting(at: unstored)
-        await settle { await gate.testState.interactiveWaiters == 1 }
+        await settleDelegateHop(until: "the load to queue for a slot") { await gate.testState.interactiveWaiters == 1 }
 
         #expect(await gate.testState.interactiveWaiters == 1, "it queues for a slot")
         #expect(StubTileProtocol.requestCount == slots, "and opens no request while it waits")
@@ -221,7 +211,9 @@ struct TileRendererSavedTileTests {
         await settleDelegateHop(until: "the saved copy to reach the memory tier the map draws from") {
             stub.cache.memoryImage(forKey: key) != nil && renderer.redrawCount(at: stale) == 1
         }
-        await settle { await gate.testState.interactiveWaiters == 1 }
+        await settleDelegateHop(until: "the refresh to queue for a slot") {
+            await gate.testState.interactiveWaiters == 1
+        }
         #expect(await gate.testState.interactiveWaiters == 1, "its refresh still queues for a slot")
         #expect(StubTileProtocol.requestCount == slots, "and asks nothing until one frees")
         #expect(try Self.modificationDate(of: file) == savedAt, "the saved copy is left on disk as it was meanwhile")

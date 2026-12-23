@@ -35,12 +35,11 @@ struct LocationPublishingTests {
     }
 
     @Test("reduced-accuracy fixes remain available for coarse features")
-    func reducedAccuracyIsPublishedButNotRouteMatched() async {
+    func reducedAccuracyIsPublishedButNotRouteMatched() {
         let manager = LocationManager()
         let approximate = location(horizontalAccuracy: 1500)
 
         manager.locationManager(CLLocationManager(), didUpdateLocations: [approximate])
-        await Task.yield()
 
         #expect(manager.coordinate?.latitude == approximate.coordinate.latitude)
         #expect(manager.coordinate?.longitude == approximate.coordinate.longitude)
@@ -55,33 +54,29 @@ struct LocationPublishingTests {
     /// whether to *offer* something at the hiker's position — see the maker's
     /// *My Location* rows. A rejected fix is not a fix.
     @Test("there is a fix only once a fix has been published")
-    func hasFixFollowsTheFirstPublishedFix() async {
+    func hasFixFollowsTheFirstPublishedFix() {
         let manager = LocationManager()
         #expect(!manager.hasFix)
 
         manager.locationManager(CLLocationManager(), didUpdateLocations: [location(horizontalAccuracy: -1)])
-        await Task.yield()
         #expect(!manager.hasFix)
 
         manager.locationManager(CLLocationManager(), didUpdateLocations: [location(horizontalAccuracy: 10)])
-        await Task.yield()
         #expect(manager.hasFix)
     }
 
     @Test("invalid and stale fixes are rejected")
-    func invalidAndStaleFixesAreRejected() async {
+    func invalidAndStaleFixesAreRejected() {
         let staleManager = LocationManager()
         let stale = location(
             horizontalAccuracy: 10,
             timestamp: .now.addingTimeInterval(-(LocationFixPolicy.foregroundMaximumAge + 1))
         )
         staleManager.locationManager(CLLocationManager(), didUpdateLocations: [stale])
-        await Task.yield()
 
         let invalidManager = LocationManager()
         let invalid = location(horizontalAccuracy: -1)
         invalidManager.locationManager(CLLocationManager(), didUpdateLocations: [invalid])
-        await Task.yield()
 
         #expect(staleManager.coordinate == nil)
         #expect(invalidManager.coordinate == nil)

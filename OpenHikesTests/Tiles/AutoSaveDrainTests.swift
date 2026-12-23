@@ -173,13 +173,9 @@ struct AutoSaveDrainTests {
         let key = tileKey(UUID().uuidString)
         try await persistTile(key: key)
 
-        for _ in 0..<200 where !hike.autoSavedTileKeys.contains(key) {
-            await Task.yield()
+        await settleDelegateHop(until: "the drain to fold the claimed tile in on its own") {
+            hike.autoSavedTileKeys.contains(key)
         }
-        #expect(
-            hike.autoSavedTileKeys.contains(key),
-            "the drain has to fold a claimed tile in on its own"
-        )
     }
 
     /// Returning to the foreground has to fold in whatever the suspension

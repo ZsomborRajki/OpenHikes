@@ -96,9 +96,6 @@ nonisolated private final class GatedTrailCellDatabase: TrailCellFetching, Senda
 
 @Suite("Trail graph square library cancellation")
 struct TrailGraphSquareLibraryCancellationTests {
-    private static let pollInterval = Duration.milliseconds(5)
-    private static let waitBudget = Duration.seconds(10)
-
     private static let region = TrailGraphSquareLibraryTests.region
 
     private static func makeDatabase() -> GatedTrailCellDatabase {
@@ -166,10 +163,10 @@ struct TrailGraphSquareLibraryCancellationTests {
         let hut = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86)
 
         let prefetch = Task { try await provider.prefetch(around: hut) }
-        try await waitFor("the request") { await database.gate.startedCount == 1 }
+        await settleDelegateHop(until: "the request") { await database.gate.startedCount == 1 }
 
         prefetch.cancel()
-        try await waitFor("the request to hear of it") { await database.gate.cancelledCount == 1 }
+        await settleDelegateHop(until: "the request to hear of it") { await database.gate.cancelledCount == 1 }
         await database.gate.release()
         let result = await prefetch.result
 
@@ -180,20 +177,5 @@ struct TrailGraphSquareLibraryCancellationTests {
         try await provider.prefetch(around: hut)
         #expect(await database.gate.completedCount == 1)
         #expect(await provider.hasCompleteCachedGraph(covering: [hut]))
-    }
-
-    /// Polls an actor-isolated condition against a wall-clock budget, for the
-    /// reason `OverpassTrailGraphCancellationTests.waitFor` gives.
-    private func waitFor(
-        _ description: String,
-        sourceLocation: SourceLocation = #_sourceLocation,
-        _ condition: () async -> Bool
-    ) async throws {
-        let deadline = ContinuousClock.now + Self.waitBudget
-        while ContinuousClock.now < deadline {
-            if await condition() { return }
-            try await Task.sleep(for: Self.pollInterval)
-        }
-        Issue.record("Timed out waiting for \(description).", sourceLocation: sourceLocation)
     }
 }

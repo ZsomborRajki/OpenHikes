@@ -206,7 +206,9 @@ extension TileRendererSavedTileTests {
         let key = Self.key(for: stale)
         try stub.place(in: stub.savedFile(for: key), agedByDays: Self.staleByDays)
         renderer.loadTileForTesting(at: stale)
-        await settle { await gate.testState.interactiveWaiters == 1 }
+        await settleDelegateHop(until: "the refresh to queue for a slot") {
+            await gate.testState.interactiveWaiters == 1
+        }
         #expect(await gate.testState.interactiveWaiters == 1, "precondition: the refresh is queued")
 
         stub.cache.memory.removeAllObjects()

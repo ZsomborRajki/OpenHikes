@@ -38,6 +38,22 @@ extension HikeDeletionTests {
         return hike
     }
 
+    /// That `writer` has been asked for nothing: an exported hike is deleted
+    /// next, and is the first one it hears of.
+    private func expectNextDeletionAsks(
+        _ writer: StubWorkoutWriter,
+        in context: ModelContext,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let next = try recordedHike(in: context)
+        let nextID = next.id
+        try HikeDeletion.delete([next], workouts: writer)
+        await settleDelegateHop(until: "Health to be asked for the next workout", sourceLocation: sourceLocation) {
+            writer.deleted.contains(nextID)
+        }
+        #expect(writer.deleted == [nextID], sourceLocation: sourceLocation)
+    }
+
     @Test("deleting a hike takes its workout out of Health")
     func deletingAHikeRemovesItsWorkout() async throws {
         let context = try Fixture.modelContext()
@@ -46,8 +62,7 @@ extension HikeDeletionTests {
         let writer = StubWorkoutWriter()
 
         try HikeDeletion.delete([hike], workouts: writer)
-        // The removal is fire-and-forget, the shape the write already takes.
-        await Task.yield()
+        await settleDelegateHop(until: "Health to be asked for the workout") { writer.deleted.contains(hikeID) }
 
         #expect(writer.deleted == [hikeID])
     }
@@ -64,7 +79,7 @@ extension HikeDeletionTests {
         let writer = StubWorkoutWriter()
 
         try HikeDeletion.delete([hike], workouts: writer)
-        await Task.yield()
+        await settleDelegateHop(until: "Health to be asked for the workout") { writer.deleted.contains(hikeID) }
 
         #expect(HikeLocalState.existing(for: hikeID, in: context) == nil)
         #expect(writer.deleted == [hikeID], "and the workout still went")
@@ -85,9 +100,8 @@ extension HikeDeletionTests {
                 throw HikeWorkoutFailure.unavailable
             }
         }
-        await Task.yield()
 
-        #expect(writer.deleted.isEmpty)
+        try await expectNextDeletionAsks(writer, in: context)
     }
 
     /// An imported hike never reached Health, so there is nothing to ask for.
@@ -99,9 +113,8 @@ extension HikeDeletionTests {
         let writer = StubWorkoutWriter()
 
         try HikeDeletion.delete([hike], workouts: writer)
-        await Task.yield()
 
-        #expect(writer.deleted.isEmpty)
+        try await expectNextDeletionAsks(writer, in: context)
     }
 
     /// A launch with no Health writer — a hosted suite, or a device with no
@@ -124,11 +137,12 @@ extension HikeDeletionTests {
     func survivesARefusalFromHealth() async throws {
         let context = try Fixture.modelContext()
         let hike = try recordedHike(in: context)
+        let hikeID = hike.id
         let writer = StubWorkoutWriter()
         writer.deleteFailure = .unavailable
 
         try HikeDeletion.delete([hike], workouts: writer)
-        await Task.yield()
+        await settleDelegateHop(until: "Health to be asked for the workout") { writer.deleted.contains(hikeID) }
 
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
@@ -143,8 +157,10 @@ extension HikeDeletionTests {
         let plain = Fixture.hike(in: context, title: "Imported Track")
         let writer = StubWorkoutWriter()
 
-        try HikeDeletion.delete([exported, plain], workouts: writer)
-        await Task.yield()
+        // The plain one first, so that it would be asked about before the wait
+        // below is over.
+        try HikeDeletion.delete([plain, exported], workouts: writer)
+        await settleDelegateHop(until: "Health to be asked for the workout") { writer.deleted.contains(exportedID) }
 
         #expect(writer.deleted == [exportedID])
     }

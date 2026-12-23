@@ -38,13 +38,15 @@ struct TileLoadGateTests {
     /// Waits until every spawned acquire has reached the actor and either
     /// entered or queued. Unlike a fixed sleep, this remains deterministic on
     /// a busy simulator.
-    func waitForAcquireAttempts(_ expected: Int) async -> TileLoadGate.TestState {
-        while true {
+    func waitForAcquireAttempts(
+        _ expected: Int,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async -> TileLoadGate.TestState {
+        await settleDelegateHop(until: "\(expected) acquires to reach the gate", sourceLocation: sourceLocation) {
             let state = await gate.testState
-            let attempts = state.total + state.interactiveWaiters + state.backgroundWaiters
-            if attempts == expected { return state }
-            await Task.yield()
+            return state.total + state.interactiveWaiters + state.backgroundWaiters == expected
         }
+        return await gate.testState
     }
 
     /// The whole point: one number bounds everything, whoever asked.
