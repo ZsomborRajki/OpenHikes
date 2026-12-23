@@ -9,70 +9,38 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # A pull request's newest push is the one worth testing. `main` goes on with
-  # the run it has: a merge that cancelled it would leave no commit there ever
-  # tested while merges keep coming. GitHub holds one more run waiting behind
-  # it, always the newest.
+  # On `main` the run in progress finishes: a merge that cancelled it would
+  # leave no commit there ever tested while merges keep coming. GitHub holds one
+  # more run waiting behind it, always the newest.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
-# The runner image is `xcode-27` rather than `macos-26`, and that is what
-# makes the two values below match a development machine. `macos-26`
-# tops out at Xcode 26.6, so for as long as this workflow ran there, CI
-# compiled the project with a different Swift than anybody who works on it —
-# see *CI* in `AGENTS.md` for what that cost.
-# The pin is Xcode 27.2, the newest Xcode `xcode-27` carries and the one a
-# release is built with (`testflight.yml`), whose Swift is 6.4 (a local Xcode
-# 27 matches it only while its own Swift is 6.4 too). So the tests compile and
-# run what an archive ships, the iOS 27.1 code behind a gate on the SDK
-# included (*CI* in `AGENTS.md`), on its iOS 27.2 runtime, whose Pro model is
-# `iPhone 18 Pro`. The image carries older runtimes with an `iPhone 18 Pro` of
-# their own, so the name is not a device: each job that needs one reads its
-# UDID back once, on the pinned Xcode's own runtime.
+# Xcode 27.2 is the newest the image has and the one a release is built with
+# (`testflight.yml`), so the tests run what an archive ships, the code behind a
+# gate on the SDK included (*CI* in `AGENTS.md`). The path is the versioned
+# symlink, because the image can rename the directory behind it.
 #
-# DEVELOPER_DIR names the versioned symlink and not the real directory, which
-# the image can rename under us, as it did when 27.0 left its release
-# candidate's name.
-# `.github/actions/verify-xcode` turns a pin this image does not have into one
-# readable error instead of a deep build-log failure in every job.
+# The image has an `iPhone 18 Pro` on more than one iOS runtime, so the name is
+# not a device: a job that uses one of them reads its UDID back once, on the
+# pinned Xcode's own runtime.
 #
-# The image is a *preview* one: GitHub warns of both instability and queueing
-# while its capacity is balanced. That is an accepted cost here, and the way
-# back is this block plus the `runs-on:` lines below.
+# `xcode-27` is a preview image: GitHub warns that it can be unstable and slow
+# to get a machine.
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
   IOS_SIMULATOR: iPhone 18 Pro
 
 jobs:
-  # Seven jobs below can fail this workflow — `quality`, `debug-build`,
-  # `unit-tests`, `release-build`, `archive`, `thread-sanitizer` and
-  # `accessibility-ui-tests`. None of them is a
-  # *required* check: `main`'s branch protection carries
-  # `required_pull_request_reviews`, `enforce_admins` and
-  # `required_conversation_resolution`, and no `required_status_checks` at
-  # all. So a red run here is an annotation rather than a block, and "fails
-  # the workflow" in this file means "reports red" — #182 and #185 both
-  # merged with `Thread sanitizer` red. This comment used to assert the
-  # opposite; naming the seven in the repository settings is the change that
-  # would make it true.
-  #
-  # The filtering below is a job-level `if:` rather than a `paths-ignore:` on
-  # the trigger, and that choice is what keeps the option open. A required
-  # check belonging to a workflow that never ran sits at "Expected" forever
-  # and blocks the merge outright, so a README typo would be stuck the day
-  # anybody ticked those seven boxes. A *job* skipped by an `if:` reports
-  # success instead, which is correct whether or not it is required.
+  # None of the jobs below is a required check, and each is skipped by an `if:`
+  # and not by `paths-ignore:`, so that it could become one (*CI* in
+  # `AGENTS.md`).
   #
   # Each job has an answer of its own, named by its id. Which paths spare which
-  # job, and why, is in Scripts/ci-changed-code.sh, and it fails towards
-  # running CI: a path nobody thought about starts everything, and one such
-  # file among a hundred others does too.
-  #
-  # Only `pull_request` is filtered. A push to `main` and a manual dispatch
-  # run everything, because the point of this is to spare review of a
-  # change that cannot break the app, not to leave `main` unverified.
+  # job, and why, is in Scripts/ci-changed-code.sh, and a path it does not name
+  # starts everything. Only a pull request is filtered: a push to `main` and a
+  # dispatched run start every job.
   changes:
     name: Detect what changed
     runs-on: ubuntu-latest
@@ -112,10 +80,9 @@ jobs:
             exit 0
           fi
 
-          # `--paginate` because the default page is 30 files: a large prose
-          # pull request would otherwise look docs-only on the strength of
-          # its first page. A renamed file is listed under its old name too,
-          # because the job it left behind is as affected as the one it joined.
+          # `--paginate`, because a page is 30 files. A renamed file is listed
+          # under its old name too, because the job it left behind is as
+          # affected as the one it joined.
           files="$(gh api --paginate \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files" \
             --jq '.[] | .filename, (.previous_filename // empty)')"
@@ -135,12 +102,9 @@ jobs:
 
       - uses: ./.github/actions/verify-xcode
 
-      # The version is the SwiftLintPlugins pin in Package.resolved, the
-      # SwiftLint the Xcode build's plugin runs, asked of the same script a
-      # developer lints with. The checksum is SwiftLint.pkg's at that version,
-      # so the plugin bump Dependabot opens fails here until it is replaced:
-      # the one hand edit a SwiftLint upgrade still needs, and the check that
-      # the installer is the one somebody looked at.
+      # The version is the SwiftLintPlugins pin in Package.resolved, which the
+      # Xcode build's plugin runs too. The checksum is SwiftLint.pkg's at that
+      # version, so a bump of the plugin fails here until somebody replaces it.
       - name: Install pinned SwiftLint
         run: |
           version="$(Scripts/lint.sh --pinned-version)"
@@ -156,23 +120,16 @@ jobs:
           sudo installer -pkg SwiftLint.pkg -target /
           rm SwiftLint.pkg
 
-      # The same script a developer runs locally, and the same one the
-      # opt-in pre-push hook runs — so a violation cannot be green in one
-      # place and red in another.
+      # The script a developer and the opt-in pre-push hook run.
       - name: Run strict SwiftLint
         run: Scripts/lint.sh
 
       - name: Check user-visible string extraction
         run: Scripts/check-string-extraction.sh
 
-      # SwiftLint sees no shell, and the smoke tests below run only the
-      # scripts on their list, along the paths their cases take. Parsing
-      # reaches every line of every script, so a syntax error fails the pull
-      # request rather than the next person to run that script.
-      #
-      # Every script here is bash, so `bash -n` parses them all; `sh -n` would
-      # reject the process substitution they use (the `done < <(list_tests)`
-      # in Scripts/run-ui-tests.sh, verified).
+      # The smoke tests below run only some of the scripts, along the paths
+      # their cases take, and this reaches every line of all of them. `bash -n`
+      # and not `sh -n`, which rejects the process substitution they use.
       - name: Check shell scripts parse
         run: |
           set -euo pipefail
@@ -187,13 +144,8 @@ jobs:
           done < <(find Scripts -name '*.sh' | sort)
           exit "$status"
 
-      # Parsing is not behaviour. Scripts/run-ui-tests.sh decides which
-      # simulator a run lands on and which tests it selects, and no suite in
-      # this repository can cover it — it is what runs the suites. It and the
-      # other scripts are run for real here, against stubbed xcrun, xcodebuild,
-      # swiftlint and periphery or against fixtures the harness writes, so
-      # nothing is built and no simulator is touched. The harness's header
-      # says when a script joins it.
+      # The scripts are run for real, against stubs and fixtures: no app is built
+      # and no simulator is touched.
       - name: Run script smoke tests
         run: Scripts/run-script-tests.sh
 
@@ -203,17 +155,9 @@ jobs:
           swift test --package-path OpenHikesShared -Xswiftc -warnings-as-errors \
             | xcbeautify --renderer github-actions --disable-logging
 
-      # The same suite against genuinely optimised code. This is the only place
-      # in the repository where a *test* runs against `-O` and whole-module
-      # optimisation: the two app-hosted bundles cannot, because their hundreds
-      # of `@testable import`s need ENABLE_TESTABILITY, and the seams they reach for —
-      # `AppLaunchEnvironment.Configuration(arguments:)`, `TileLoadGate`'s
-      # `testState` — are inside `#if DEBUG` and so do not exist in a Release build at all. Measured: 61
-      # compile errors across 8 test files, and the fix would be to ship the
-      # test seams. The package has no such seams and no such constraint.
-      #
-      # It costs seconds, not minutes, because the package is small and its
-      # one external dependency, swift-numerics, is linked by the tests alone.
+      # The two packages' Release runs are the only tests of optimized code. The
+      # app-hosted bundles do not compile in Release: their `@testable import`s
+      # need ENABLE_TESTABILITY, and the seams they use are inside `#if DEBUG`.
       - name: Test shared package in Release
         run: |
           set -o pipefail
@@ -221,12 +165,6 @@ jobs:
             -Xswiftc -warnings-as-errors \
             | xcbeautify --renderer github-actions --disable-logging
 
-      # The domain package, on the same terms: its suites are the app's that
-      # needed nothing but the models, and here they run on the host with no
-      # simulator. Unlike `OpenHikesShared`, whose one dependency is test-only,
-      # its library has external dependencies — swift-collections and
-      # swift-algorithms, pinned by its own Package.resolved to the versions
-      # the app resolves, which `Verify resolved packages` holds it to.
       - name: Test data package
         run: |
           set -o pipefail
@@ -247,10 +185,8 @@ jobs:
             -scheme OpenHikes \
             -skipPackagePluginValidation \
             -quiet
-          # The package suites above resolved against the packages' own
-          # lockfiles, and `swift test` rewrites one whose pin the manifest no
-          # longer allows, so a rewrite there fails the step as the app's does:
-          # the lockfile committed is the one the pins below are checked in.
+          # The packages' lockfiles as well, because `swift test` rewrites one
+          # whose pin the manifest no longer allows.
           git diff --exit-code -- \
             OpenHikes.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved \
             OpenHikesData/Package.resolved \
@@ -275,18 +211,14 @@ jobs:
 
       - uses: ./.github/actions/verify-xcode
 
-      # Piped through xcbeautify rather than run with -quiet: -quiet hides
-      # compiler warnings outright, while the github-actions renderer turns
-      # each one into an inline annotation on the pull request. xcbeautify
-      # 3.2.1 is preinstalled on this image and is the version Homebrew
-      # installs, so this output matches what Scripts/ produces locally.
-      # `set -o pipefail` is mandatory — Actions runs `bash -e`, which without
-      # it would report the formatter's success instead of xcodebuild's.
+      # xcbeautify's renderer turns each compiler warning into an annotation on
+      # the pull request, where -quiet would hide it. Without `pipefail` the
+      # step would report the formatter's success instead of xcodebuild's.
       #
-      # The destination is the generic one, so the app and its extensions are
-      # built for arm64 and x86_64. The test bundles are built for arm64 alone,
-      # which is what the runners' simulators are: EXCLUDED_ARCHS reaches
-      # every target, so each bundle's own value is found through its name.
+      # The app and its extensions are built for arm64 and x86_64, the test
+      # bundles for arm64 alone, which is what the runners' simulators are.
+      # EXCLUDED_ARCHS reaches every target, so each bundle's own value is found
+      # through its name.
       #
       # Only the tests read REQUIRE_ALL_SUITES, and coverage comes from the
       # scheme's test plan.
@@ -307,18 +239,15 @@ jobs:
             TEST_BUNDLE_EXCLUDED_ARCHS_OpenHikesUITests=x86_64 \
             | xcbeautify --renderer github-actions --disable-logging
 
-      # The build just extracted every localizable literal in all four targets,
-      # which is the one thing that can say whether the String Catalogs are
-      # complete: an English key is not compiled into the bundle, so no test
-      # can tell. It syncs copies, changes nothing in the checkout, and exits 2
-      # naming the catalog that is behind the source.
+      # The build has just extracted every localizable literal in all four
+      # targets. No test can do this check, because an English key is not
+      # compiled into the bundle.
       - name: Check the string catalogs are current
         run: Scripts/sync-string-catalogs.sh --check DerivedData
 
       # A tar, because an artifact keeps neither permissions nor symbolic
       # links. Only what a test run loads: the app with the two hosted bundles
-      # inside it, the UI tests' runner and the .xctestrun file that names
-      # them. What the build left beside them was for the compiler.
+      # inside it, the UI tests' runner and the .xctestrun file that names them.
       - name: Pack the test products
         run: |
           cd DerivedData/Build/Products
@@ -346,29 +275,18 @@ jobs:
     needs: [changes, debug-build]
     if: needs.changes.outputs.unit-tests == 'true'
     runs-on: xcode-27
-    # 45 rather than 30, on the job's own numbers. Over the 58 green runs from
-    # 2026-11-04 to 2026-11-16 it took 23.9 minutes median, 28.2 p90 and 29.5
-    # at the longest, and 14 of the 58 finished within three minutes of the
-    # 30-minute limit. The first run over it was `main` at 13a659f2 (run
-    # 43818110049), and it was not a finding: every app test had passed, and
-    # the limit fell while the widget tests were running.
-    #
-    # That was with a build of the app in it, which `debug-build` now does.
-    # What is left is the boot, the grant and the tests, and they all slow down
-    # together on a slow machine.
+    # 45: green runs take about 20 minutes (December 2026), and the boot, the
+    # grant and the tests all slow down together on a slow machine. Raise it
+    # when a green run comes close, not after a timeout.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/verify-xcode
 
-      # One device, named once by UDID and addressed by it in every step
-      # below: the `iPhone 18 Pro` on the runtime of the pinned Xcode's own
-      # SDK. The image also carries newer iOS runtimes, with an `iPhone 18 Pro`
-      # on 27.2 on some machines and not on others, so a destination by name
-      # asked for the newest runtime and found no such device on run
-      # 43910913375, and a boot by name could warm a device the tests did not
-      # use.
+      # One device, addressed by UDID in every step below: the `iPhone 18 Pro`
+      # on the pinned Xcode's own runtime. By name, a run can find no device on
+      # the newest runtime, and a boot can warm one the tests do not use.
       - name: Choose the simulator
         id: sim
         run: |
@@ -376,8 +294,7 @@ jobs:
           udid="$(sdk_simulator_udid "$IOS_SIMULATOR")"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
-      # What `debug-build` packed, unpacked where it was built. The
-      # .xctestrun file says what to run and against what, so nothing here
+      # The .xctestrun file says what to run and against what, so nothing here
       # reads the project or resolves a package.
       - name: Download the test products
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -390,21 +307,18 @@ jobs:
           mkdir -p DerivedData/Build/Products
           tar -xzf "$RUNNER_TEMP/test-products.tar.gz" -C DerivedData/Build/Products
 
-      # Booted as its own step so the first test launch does not pay for it.
-      # A cold simulator is a known source of "Early unexpected exit, operation
-      # never finished bootstrapping": the host app is killed by the watchdog
-      # that is timing its launch, and the run fails without a single test
-      # having reported anything.
+      # Booted before the tests, because on a cold simulator the watchdog that
+      # times the host app's launch kills it: "Early unexpected exit, operation
+      # never finished bootstrapping", and no test has reported anything.
       - name: Boot the simulator
         run: |
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
       # PhotosLibraryReaderTests asks the real PhotoKit for an asset, and on a
-      # device that has never answered, PhotoKit raises the permission alert
-      # itself and leaves it over the host app for the rest of the run. The
-      # grant is the same one Scripts/sim-pool.sh makes locally; a photos grant
-      # made before the app is installed survives the install.
+      # device that has never answered, the permission alert then stays over the
+      # host app for the rest of the run. A photos grant made before the app is
+      # installed survives the install.
       - name: Grant the photo library up front
         run: |
           xcrun simctl privacy "${{ steps.sim.outputs.udid }}" \
@@ -424,12 +338,8 @@ jobs:
             -resultBundlePath TestResults/UnitTests.xcresult \
             | xcbeautify --renderer github-actions --disable-logging
 
-      # xcbeautify understands Swift Testing's output, so a failing @Test keeps
-      # its issue text and its file:line and gains an inline annotation. What
-      # it does not print is anything at all for a failure it cannot parse — a
-      # crash or a hang yields no formatted line, not even `** TEST FAILED **`.
-      # The exit status still propagates through pipefail, so the job goes red
-      # either way, and this bundle is the backstop for exactly that case.
+      # xcbeautify prints nothing for a failure it cannot parse, such as a crash
+      # or a hang, and then this bundle is the only evidence.
       - name: Upload result bundle
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -438,38 +348,15 @@ jobs:
           path: TestResults/UnitTests.xcresult
           retention-days: 7
 
-      # `-enableCodeCoverage YES` on the test action above is what produces
-      # these numbers in CI; measured either way, the plan key changes nothing
-      # here. What `codeCoverage` in OpenHikes.xctestplan buys is a developer
-      # pressing ⌘U in Xcode getting the same report the gate reads, rather
-      # than an empty coverage tab and a surprise on the pull request.
+      # A floor, not a target. It is there to catch a real fall, such as a
+      # domain losing its tests, and sits far enough under what is measured (87%
+      # in December 2026) that one ordinary pull request does not fail on it.
+      # Raise it when the measured number rises. Lowering it to make a run pass
+      # is the one change this step exists to prevent.
       #
-      # The floor is a floor, not a target. What it measures read 78.60% when
-      # the floor was last moved; 76% sits far enough below that one ordinary
-      # pull request does not turn the build red on its own, and close enough
-      # that a real fall — a suite deleted, a domain stubbed out — does. Raise
-      # it when the measured number rises. Lowering it to make a run pass is
-      # the one change this step exists to prevent.
-      #
-      # What it measures is the app *minus* the files in COVERAGE_EXCLUSIONS,
-      # and that list is the correction to a gate which used to ask the wrong
-      # question. The test action above excludes `OpenHikesUITests`, the only
-      # suite that evaluates SwiftUI view bodies, so a screen this job cannot
-      # execute a line of counted against it exactly as if nobody had tested
-      # it. The number therefore fell as the app grew, whatever the tests did:
-      # over the two days before this changed, the app gained 2352 executable
-      # lines and 508 covered ones, and the percentage dropped 1.87 points —
-      # through the 55% floor — while not one suite was deleted or weakened.
-      #
-      # A gate that goes red for shipping a screen is a gate people learn to
-      # lower, so the fix is to stop measuring what this job cannot reach. What
-      # is left is the code the unit suites are actually responsible for, held
-      # to a floor worth having. The whole-target figure is still published on
-      # the job summary beside it, because that is the number that says how
-      # much of the app leans on a suite CI does not run.
-      #
-      # The argument for each excluded path, and the two rules that stop the
-      # list rotting into a general exemption, are in the list itself.
+      # The files in COVERAGE_EXCLUSIONS are not measured, for the reason at the
+      # head of that list. The job summary has the whole target's figure beside
+      # the measured one.
       - name: Check coverage against its floor
         env:
           COVERAGE_FLOOR: "76.0"
@@ -483,14 +370,9 @@ jobs:
             > TestResults/coverage.json
           Scripts/check-coverage-floor.sh TestResults/coverage.json
 
-  # The *simulator* again, at `-O` with whole-module optimisation, which is
-  # where a Release-only compile error or an optimiser-sensitive `@inlinable`
-  # mistake shows up. What it does not prove is behaviour: no test
-  # runs against Release here, `assertOffMainThread`'s one `assert` is compiled
-  # out, and `AppLaunchEnvironment.configuration` takes its `#else` branch and
-  # becomes `.production`. The `archive` job below covers the device SDK and
-  # the packaging path; the `quality` job covers optimised *behaviour*, for the
-  # one target that can be tested that way.
+  # The simulator at `-O` with whole-module optimization, which is where a
+  # Release-only compile error shows up. It proves nothing about behavior: only
+  # the packages' suites in `quality` run optimized.
   release-build:
     name: iOS Release build
     needs: changes
@@ -513,47 +395,27 @@ jobs:
             -skipPackagePluginValidation \
             | xcbeautify --renderer github-actions --disable-logging
 
-  # The only job that builds against the *device* SDK, and the only one that
-  # runs the install-and-package half of a build. Three things are unique to
-  # it, measured against the Release simulator build above:
+  # The only job that builds against the device SDK, and the only one that runs
+  # the install and packaging half of a build. What it alone proves:
   #
-  #   - arm64 for a real device, rather than a simulator slice built against
-  #     the simulator SDK.
-  #   - `ValidateEmbeddedBinary` on OpenWidgetExtension.appex, which runs once
-  #     here and zero times there. That is the check that enforces the rule the
-  #     repository documents — an embedded extension's device family has to
-  #     stay a subset of its host's. A subset is all it asks, so a widget left
-  #     on the iPhone alone passes it; `InfoPlistContractTests`, in the unit
-  #     tests, holds the widget's family equal to the app's.
-  #   - The `InstallationBuildProductsLocation` path: strip, SetOwnerAndGroup,
-  #     SetMode and bundle validation.
+  #   - The app compiles for a device's arm64, not a simulator's.
+  #   - `ValidateEmbeddedBinary`: the widget's device family is a subset of the
+  #     app's. `InfoPlistContractTests` holds the two equal.
+  #   - The install steps: strip, owner, mode and bundle validation.
   #
-  # (dSYM generation is *not* unique to it — Release already sets
-  # `dwarf-with-dsym`, and the simulator build emits them too.)
+  # It does not check entitlements. Unsigned, the archive carries none, so
+  # nothing here sees `aps-environment` become `production`.
   #
-  # One thing it deliberately does *not* prove, easy to assume it does:
-  # entitlement substitution. `CODE_SIGN_STYLE` is `Automatic`, so Xcode
-  # replaces `aps-environment = development` with `production` on archive —
-  # but only while signing. `CODE_SIGNING_ALLOWED=NO` skips
-  # `ProcessProductPackaging` entirely, and the archive this job produces
-  # carries no entitlements at all (verified: `codesign -d --entitlements`
-  # reports the app is not signed, and `aps-environment` appears nowhere in
-  # the bundle). Closing that would need a signing team and a provisioning
-  # profile in secrets, which is a different decision.
-  #
-  # No artifact: an unsigned archive cannot be exported, and its dSYMs (32 MB)
-  # match no shipped binary, so keeping them would be storage spent on
-  # something nothing can symbolicate.
+  # It uploads nothing: an unsigned archive cannot be exported, and its dSYMs
+  # match no shipped binary.
   archive:
     name: Unsigned iOS archive
     needs: changes
     if: needs.changes.outputs.archive == 'true'
     runs-on: xcode-27
     timeout-minutes: 30
-    # The release's Xcode, named here as well as at the top: `testflight.yml`
-    # archives with the newest one the image carries, so that code behind a
-    # gate on the SDK is compiled into what ships, and the step below holds
-    # this pin to that one even when the workflow's own moves.
+    # The release's Xcode, named here as well as at the top, so that the step
+    # below holds this job to it even when the workflow's own pin moves.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -561,8 +423,8 @@ jobs:
 
       - uses: ./.github/actions/verify-xcode
 
-      # Two pins in two files, which is one too many to trust: moved apart,
-      # this job would go on passing for an archive no release builds.
+      # Were the two pins to move apart, this job would go on passing for an
+      # archive no release builds.
       - name: Verify this is the Xcode a release is built with
         run: |
           release="$(sed -n 's/^  DEVELOPER_DIR: //p' .github/workflows/testflight.yml)"
@@ -586,13 +448,9 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             | xcbeautify --renderer github-actions --disable-logging
 
-      # An archive that "succeeds" without producing the app, without embedding
-      # the widget, or without its dSYMs is a green job that proves nothing —
-      # and all three are silent, since xcodebuild reports ARCHIVE SUCCEEDED
-      # either way. Scripts/check-archive.sh says what else it asserts: every
-      # product's translations, read off the project's languages, the device
-      # slice, the code only the newer SDK compiles, and no StoreKit
-      # configuration or UI-test fixture.
+      # xcodebuild reports ARCHIVE SUCCEEDED for an archive without the app, the
+      # widget or the dSYMs too. Scripts/check-archive.sh says what else it
+      # asserts.
       - name: Verify what the archive does and does not carry
         run: Scripts/check-archive.sh build/OpenHikes.xcarchive
 
@@ -601,96 +459,26 @@ jobs:
     needs: changes
     if: needs.changes.outputs.thread-sanitizer == 'true'
     runs-on: xcode-27
-    # 70 rather than 45, on the job's own numbers. Over the 38 green runs
-    # from 2026-11-19 to 2026-11-26 it took 34.6 minutes median, 41.6 p90,
-    # 43.1 p95 and 44.1 at the longest, and nine runs in the same span were
-    # killed at the 45-minute gate, the last of them `main` at 7dd1b698 (run
-    # 45825017739). That run was not a finding either: the same selection on
-    # that commit built in under two minutes on a developer's Mac and passed
-    # 1026 tests in 88 suites in 31 seconds, with no race. 70 keeps the
-    # headroom 45 had over the longest green of its time.
-    #
-    # 45 had replaced 30 the same way. Over the 159 green runs from
-    # 2026-09-18 to 2026-09-24 it took 15.2 minutes median, 20.5 p90, 22.4
-    # p95 and 28.8 at the longest, and three runs in that span hit the
-    # 30-minute gate, the last of them `main` at ffd78168 (run 36060337040),
-    # whose 709 tests in 65 suites passed two seconds before it fell.
-    #
-    # Both were measured with every suite of OpenHikesTests in the build, most
-    # of which is left out now. Almost none of the time is the tests, which is
-    # what to check before blaming a new suite: they are ~30 seconds, and the
-    # rest is one cold TSan build, which swings with the machine. So this
-    # number tracks the size of the project and the load on the runner pool,
-    # and it is raised on the drift, not on the first timeout.
+    # 70: green runs take about 20 minutes (December 2026), more than half of it
+    # the cold TSan build and the boot, which swing with the machine. Look there
+    # before blaming a new suite, and raise the limit when a green run comes
+    # close, not after a timeout.
     timeout-minutes: 70
     env:
-      # The one list of what this job runs: the build leaves the files of every
+      # What this job runs, written once: the build leaves the files of every
       # other suite out by it (Scripts/sanitized-sources.sh), and the test step
       # selects by it.
       #
-      # An allow-list rather than the whole target, and rather than
-      # `-skip-testing` on a few exclusions. Two reasons, in order:
+      # An allow-list of the suites whose code runs on more than one thread,
+      # among them the tile cache and its clients, the recorder and its journal,
+      # the community browser, the offline countries, the widget's App Group
+      # writes, and the lines MapKit draws on threads of its own. Add a suite
+      # with `async` tests, or one that calls a type off the main thread. Leave
+      # out suites that build an `MKMapView` per test: with TSan's memory use,
+      # the simulator kills the app part-way through.
       #
-      #   1. TSan's shadow memory multiplies every allocation, and the suites
-      #      that build an `MKMapView` per test — `MapCoordinatorTests` above
-      #      all — get the host app killed by the simulator part-way through a
-      #      run (`Test crashed with signal kill`, on a different test each
-      #      time and with no race reported). They are also main-actor
-      #      rendering code, so a sanitizer has nothing to find in them.
-      #   2. What is worth sanitizing is what actually runs concurrently:
-      #      `SerialAsyncQueue`'s FIFO-across-suspensions guarantee, the
-      #      `Mutex` that makes `TileCache`'s bump-then-delete atomic,
-      #      `AutoSaveTileStore`'s drain, the tile transport's in-flight
-      #      coalescing, `PendingRecordingFixStore`'s `flock`, the
-      #      `CLLocationManager` delegate hops through `onMainActor`,
-      #      `CloudSyncCoordinator`'s off-main seam, and the cross-process
-      #      App Group writes behind `WidgetFeedSuites`.
-      #
-      # The Community block is the newest concurrent code in the app and was
-      # absent from this list entirely — `CommunityBrowser`'s paging and
-      # debounced search, `CommunityPageBudget`, the `@concurrent` transport
-      # protocol and `SeededCommunityTransport` behind it, the preview
-      # downloads, the staging directory and the review queue. The rule for
-      # which Community suites are here is *the ones with `async` tests*, plus
-      # `CommunityPageBudgetTests` for the `@concurrent` type it covers; the
-      # rest of the domain — `CommunityListingTextTests`,
-      # `CommunityQueryPolicyTests`, `CommunityRouteOverlapTests` and the other
-      # pure value-type suites — is synchronous, so a sanitizer has no second
-      # thread to watch. Measured at 700 tests in 65 suites in 10.8 seconds
-      # locally, with no race reported.
-      #
-      # The vector map came after, and was absent the same way: the vector
-      # tile client and its archives, the hiking-routes layer's squares and
-      # renderer, the offline countries and the archives they are drawn out
-      # of, and the Map Modes cards, all drawn on the cache's threads and
-      # MapKit's. The rule is the Community block's — the suites with `async`
-      # tests — and `CatalogIconsTests` is one: it holds the lock that keeps
-      # two tiles from reading the asset catalog at once, which crashed the
-      # app when they did (`CatalogIcons`). Measured with them at 88 suites,
-      # with no race reported.
-      #
-      # The lines drawn over the map joined later. A line's outline follows
-      # the map, so it changes on the main thread while MapKit draws the line
-      # on its tile threads (`MapCoordinator+LineOutlines.swift`), and
-      # `BorderedPolylineRendererTests` and, for the selected hike's line,
-      # `DirectionalPolylineRendererTests` draw one on several threads at
-      # once while it changes. Measured with both at 90 suites, with no race
-      # reported; each renderer raced there before its outline took a lock.
-      #
-      # `xcodebuild` ignores an identifier it cannot resolve rather than
-      # rejecting it, so a suite added to this list and never run would look
-      # exactly like one that passes. The build refuses a name no file
-      # declares. Nested suites need their enclosing type — hence
-      # `WidgetFeedSuites`, which is the enclosing type for the suites that
-      # share the App Group file, and which is why 75 entries resolve to 88
-      # suites rather than 75.
-      #
-      # 88 is the guard, and the step after the run is what enforces it: an
-      # identifier that resolves to nothing changes nothing about the exit
-      # status, so the count has to be read out of the result bundle or it is
-      # not a guard at all. Deliberately not the *test* count, which rises
-      # whenever anyone writes a test — that one is checked as a floor, so a
-      # suite quietly vanishing is red while a suite gaining a test is not.
+      # A nested suite is selected by its enclosing type: `WidgetFeedSuites`
+      # runs every suite in its extensions.
       SANITIZED_SUITES: >-
         GPXImportTests
         GPXImportDateTests
@@ -772,12 +560,9 @@ jobs:
 
       - uses: ./.github/actions/verify-xcode
 
-      # A private device rather than the image's shared `iPhone 18 Pro`, and
-      # deleted again below. TSan's shadow memory is the heaviest thing this
-      # workflow asks a simulator to hold, and the failure it produces when the
-      # machine cannot hold it is not a test failure — it is the app dying
-      # before a single test runs. Starting from a device with no accumulated
-      # state is the cheapest way to not be that machine.
+      # A device of its own, deleted below. TSan's shadow memory is the heaviest
+      # thing this workflow asks a simulator to hold, and where it does not fit,
+      # the app dies before a test runs, so it starts with no accumulated state.
       - name: Create a private simulator
         id: sim
         run: |
@@ -788,16 +573,10 @@ jobs:
       # The scheme is the app and OpenHikesTests alone, without the UI and
       # widget bundles this job never runs.
       #
-      # `WidgetFeedSuites` is `.enabled(if: SharedStoreProbe.isAvailable)`, so
-      # on a runner that cannot reach the App Group container the one suite
-      # here that exercises cross-process writes does not run. The count gate
-      # below sees the shortfall, but it reads every shortfall as an
-      # identifier that stopped resolving — which sends whoever gets the red
-      # build looking for a typo in the list rather than for a dropped
-      # entitlement. `REQUIRE_ALL_SUITES` records the skip as a failure that
-      # names the container instead, and `SuitePreconditionTests` is the
-      # unconditional suite that reports it; without both, strict mode has
-      # nothing to run. `debug-build` builds the unit tests the same way.
+      # `WidgetFeedSuites` is skipped on a runner that cannot reach the App
+      # Group container, and the count below would read that as a name that no
+      # longer resolves. With `REQUIRE_ALL_SUITES`, `SuitePreconditionTests`
+      # fails instead and names the container.
       - name: Build the concurrency suites under TSan
         run: |
           set -o pipefail
@@ -822,29 +601,12 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}"
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
-      # The one xcodebuild call in this file that is deliberately not piped
-      # through xcbeautify. A ThreadSanitizer race is reported as a plain
-      # `WARNING: ThreadSanitizer: data race` block, which xcbeautify does not
-      # recognise and therefore drops in full — the report this job exists to
-      # produce would vanish, leaving a red run with no stack and no file. Raw
-      # output is the product here, so it stays raw.
+      # Raw output on purpose: xcbeautify drops ThreadSanitizer's race reports.
       #
-      # It found no races when it was widened to `SANITIZED_SUITES`. If a run goes red
-      # with no `data race` block in the log — a host-app SIGKILL landing on a
-      # different test each time, or an app that dies before any test starts —
-      # read the machine, not the code: that is what TSan's shadow memory looks
-      # like when it meets memory pressure. Run 33118716508 is the second
-      # shape: `ThreadSanitizer: SEGV`, then `pointer being freed was not
-      # allocated`, then `never finished bootstrapping`, with zero tests run
-      # and no race reported, while the same command on the same commit and the
-      # same Xcode passed locally with 391 tests in 35 suites in 9.7 seconds.
-      # That is the sanitizer runtime running out of room, not a finding.
-      #
-      # So exactly that shape — and nothing else — is retried below. A reported
-      # race fails the job on the spot, and so does a failing test; only a run
-      # that never reached its first test is attempted again. Widening this
-      # condition would turn the job into one that retries until it is green,
-      # which is worth less than no job at all.
+      # A red run with no `data race` in its log, whose app was killed part-way
+      # or never started, is the machine out of memory and not the code.
+      # Scripts/run-sanitized-tests.sh retries one that died before any test
+      # ran, and nothing else.
       - name: Run the concurrency suites under TSan
         run: |
           selection=()
@@ -866,31 +628,16 @@ jobs:
               -resultBundlePath TestResults/ThreadSanitizer.xcresult \
               -skipPackagePluginValidation
 
-      # `SANITIZED_SUITES` is an allow-list of identifiers `xcodebuild` never
-      # validates: one that resolves to nothing is dropped without a warning
-      # and the run still exits 0, which is a green job with less sanitizer
-      # coverage than it claims. The exit status cannot see that; the result
-      # bundle can, so the pinned count is asserted against what actually ran.
+      # xcodebuild ignores an identifier it cannot resolve and still exits 0, so
+      # what ran is counted in the result bundle.
       #
-      # Suites are exact in both directions. A fall means an identifier
-      # stopped matching — renamed, moved into an `extension`, misspelt. A
-      # rise means the list grew without this number growing with it, and the
-      # next fall would then be measured against a stale pin.
+      # The suite count is exact in both directions. A fall means a suite is no
+      # longer selected. A rise means this number has to follow, or the next
+      # fall would go unseen. A suite written into an extension of
+      # `WidgetFeedSuites` is one more here without a new line in the list.
       #
-      # The rise this number has to be raised for is usually not a new line
-      # in the list. `WidgetFeedSuites` is an enclosing type, and a
-      # suite written into an `extension WidgetFeedSuites` — as the nested
-      # Trail walk end boundary, background delivery, background tracking
-      # selection, proximity, region gate, foreground off-trail feed, walk
-      # moves, selected line and selected line import suites all are — is
-      # selected by a line that is already there. Selecting that one parent runs
-      # fourteen of the 88 suites, so adding a nested suite moves this number
-      # with no change to the list at all.
-      #
-      # Tests are a floor for the reason the comment above gives: some 960 run
-      # today, and 905 sits far enough below that removing a test does not
-      # turn the build red on its own, while a suite emptied out under a name
-      # that still resolves does. Raise it when the measured number rises.
+      # The test count is a floor, so that removing a test does not turn the
+      # build red and losing many does. Raise it when the measured number rises.
       - name: Check the sanitized selection actually ran
         env:
           EXPECTED_SUITES: "88"
@@ -920,62 +667,19 @@ jobs:
     if: needs.changes.outputs.accessibility-ui-tests == 'true'
     runs-on: xcode-27
     timeout-minutes: 90
-    # Gating. The trial this job was admitted on ran from 2026-08-15 to
-    # 2026-09-06 and produced 192 completed runs with zero failures, at the
-    # job level and at the step level both — the `if: failure()` upload below
-    # never once fired, over a span in which the thread sanitizer uploaded 22
-    # failure bundles. That is the number the trial was for, so it is written
-    # down here rather than left as a period nobody ended.
+    # 90: green runs take just under an hour (December 2026), nearly all of it
+    # the audits themselves, and the rest is for a slow machine. Raise it when a
+    # green run comes close, not after a timeout.
     #
-    # It is the post-retry rate: --retry below is
-    # `-retry-tests-on-failure -test-iterations 2`, so a test that failed once
-    # and passed on the second attempt is invisible in it, and permanently so,
-    # since the result bundle is only uploaded on failure. Post-retry is the
-    # rate that decides whether a red run should block, but it does not say
-    # how much slack the retry is absorbing. If that becomes worth knowing,
-    # upload the bundle unconditionally for a while and read the reruns out of
-    # it — do not infer it from a green job.
-    #
-    # This is also the slowest job in the workflow, and it has got slower
-    # twice. The numbers it was admitted on were 18m0s median, 21m34s p90 and
-    # 24m51s p99. Over the 26 runs that completed up to 2026-09-18 they were
-    # 25m24s median, 28m12s p90 and 29m54s longest — that longest one a *green*
-    # run finishing six seconds inside a 30-minute gate, with five of the 26
-    # within two minutes of it — and the gate went to 45.
-    #
-    # Over the 58 successful runs from 2026-09-17 to 2026-09-22 they are
-    # **27m26s median, 38m24s p90 and 43m56s longest**, and that longest is
-    # again a green run finishing 64 seconds inside its gate, with five of the
-    # 58 within five minutes of it. The five slowest are all from the last two
-    # days of that span, which is the shape to read rather than the median:
-    # this is drift and it is still going. So 60, chosen to sit clear of it for
-    # the same reason 45 was.
-    #
-    # The run that raised it is not the evidence for it; the next one is. **The
-    # first run after this change took 45m24s**, which the gate it replaced
-    # would have failed — on a green job, for a comment-only commit. Read that
-    # as the reason the note above says to raise a gate on the drift rather
-    # than on the first timeout.
-    #
-    # It drifted again. Over the 14 runs that passed from 2026-11-17 to
-    # 2026-11-19 it took **49m55s median, 57m14s p90 and 59m02s longest**, three
-    # of the 14 within five minutes of the gate, and on 2026-11-19 a run on
-    # `main` (44515257858) was stopped at 60m44s. The median has nearly doubled
-    # since September, as the project grew by the vector map and the offline
-    # countries, so 90: half an hour clear of the longest green run, where 60
-    # left the September one sixteen minutes.
-    #
-    # All of that was with a cold build of the app, the widget, the watch app
-    # and the UI bundle in it, some twenty minutes, which `debug-build` now
-    # does. What is left is booting the simulator, the grant and the tests.
+    # --retry gives a failed test a second attempt, and the result bundle is
+    # uploaded only on failure, so a flake that passed the second time is not
+    # visible here.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/verify-xcode
 
-      # Chosen as the unit-test job chooses its own, so both run on one runtime,
-      # and addressed by UDID in every step below: the image can have an
-      # `iPhone 18 Pro` on each of its runtimes, so the name can mean two.
+      # Chosen as the unit tests choose theirs, so that both run on one runtime.
       - name: Choose the simulator
         id: sim
         run: |
@@ -1001,11 +705,8 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
-      # testRecordingScreenIsReadable is the one test here that needs a fix
-      # delivered. The grant is keyed by bundle id, so it can be made before
-      # the test installs the app and no permission alert ever appears; the
-      # test keeps its interruption monitor for a simulator where it does not
-      # take.
+      # testRecordingScreenIsReadable needs a fix delivered. The grant is keyed
+      # by bundle id, so it can be made before the test installs the app.
       - name: Grant location up front
         run: |
           xcrun simctl privacy "${{ steps.sim.outputs.udid }}" \
@@ -1044,15 +745,12 @@ jobs:
             TestResults/AccessibilityLabelUITests.xcresult
           retention-days: 7
 
-# The functional UI automation is deliberately not run here. It drives a
-# simulator through real gestures and timing-sensitive waits, which a shared
-# runner makes slow and unreliable.
-#
-# `AccessibilityUITests` and `AccessibilityLabelUITests` are the exception
-# above: together they are the only automated guard on the VoiceOver contract,
-# a regression in which is invisible to a unit test and to a reviewer. They are
-# also the cheapest part of the bundle to run — all but two of their tests are
-# launch, tap and assert against an in-memory store and a bundled GPX, with no
-# location and no measurement.
+# The functional UI tests are not run here. They drive a simulator through real
+# gestures and timing-sensitive waits, which a shared runner makes slow and
+# unreliable. Run them locally:
 #
 #   Scripts/run-ui-tests.sh --all
+#
+# `AccessibilityUITests` and `AccessibilityLabelUITests` are the exception
+# above: they are the only automated guard on the VoiceOver contract, a
+# regression in which is invisible to a unit test and to a reviewer.

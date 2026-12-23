@@ -11,23 +11,19 @@ name: TestFlight
 # `build=<number>`, gh dispatches the run anyway and drops the build without
 # a warning.
 #
-# The version is stamped at build time rather than committed. `main` takes
-# changes only through pull requests, so a workflow cannot push a bump to it,
-# and a bump that waited on a pull request would put a review between "ship
-# this" and the upload. `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` on
-# the `xcodebuild` line reach all four shipping targets, because each
-# hand-written Info.plist reads them. The tag, not `project.pbxproj`, records
-# what shipped, and Scripts/release-version.sh counts builds from the tags.
+# The version is stamped at build time and never committed (*Releasing* in
+# OPERATIONS.md). `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` on the
+# `xcodebuild` line reach all four shipping targets, because each hand-written
+# Info.plist reads them.
 #
 # Every secret lives in the `testflight` environment, never at the repository
-# level. The environment has no branch rule, by the owner's choice, so a
+# level. The environment has no branch rule, by the owner's choice, so that a
 # release can come from any branch. The cost: a job reads an environment's
 # secrets just by naming it, so a workflow edited on any branch of this
 # repository, `ci.yml` included, could read them through its pull request. A
-# fork's pull request gets no secrets, and only the owner pushes branches
-# here, so that reach ends at the owner's own branches and agents. A
-# deployment branch rule on the environment is the way to narrow it, and
-# would end releases from other branches.
+# fork's pull request gets no secrets, and only the owner pushes branches here.
+# A deployment branch rule on the environment would narrow that, and would end
+# releases from other branches.
 #
 # The secrets, each set once:
 #
@@ -94,12 +90,10 @@ concurrency:
 permissions:
   contents: read
 
-# The newest Xcode the image carries. An API newer than an older Xcode's SDK
-# sits behind a gate on the SDK (*CI* in `AGENTS.md`), so an archive from that
-# Xcode builds, uploads and ships without it: the closed iPhone Duo's layout
-# was compiled out of every upload that way. `ci.yml`'s `archive` job builds
-# with this same Xcode and refuses to differ from it, so a release is never the
-# first build to compile what it ships.
+# The newest Xcode the image has, because an archive from an older one builds,
+# uploads and ships without the code behind a gate on the SDK (*CI* in
+# `AGENTS.md`). `ci.yml`'s `archive` job builds with this Xcode too and refuses
+# to differ from it, so a release is never the first build of what it ships.
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
