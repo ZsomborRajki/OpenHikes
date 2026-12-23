@@ -148,6 +148,45 @@ extension TrailWalkSessionTests {
         #expect(session.offTrailQuestion?.hikeID == walked.id)
     }
 
+    /// The feed drops the next fix as the same move, so nothing else may come
+    /// for a while.
+    @Test("a late fix from the rest still says a warning earned before it")
+    func aLateFixSaysAnEarnedWarning() async {
+        let harness = MovementReminderHarness.harness(clock: clock)
+        harness.notifier.refusesPosts = 1
+        let session = askingSession(harness)
+        let walked = hike()
+        walking(session, along: walked)
+        leaveTheTrail(session, hike: walked)
+        await harness.controller.settle()
+        #expect(harness.notifier.refusedPosts == 1)
+
+        #expect(session.pause())
+        clock.advance(by: 3600)
+        #expect(session.resume())
+        session.recordRouteDistance(
+            hikeID: walked.id,
+            offRouteMeters: Self.wellOff,
+            at: clock.now.addingTimeInterval(-60)
+        )
+        await harness.controller.settle()
+
+        #expect(harness.notifier.postedKinds == [.leftTheTrail])
+    }
+
+    @Test("a phone clock set back during a walk does not silence the question")
+    func aClockSetBackStillAsks() {
+        let harness = MovementReminderHarness.harness(clock: clock)
+        let session = askingSession(harness)
+        let walked = hike()
+        walking(session, along: walked)
+        clock.advance(by: -3600)
+
+        leaveTheTrail(session, hike: walked)
+
+        #expect(session.offTrailQuestion?.hikeID == walked.id)
+    }
+
     @Test("ending the walk puts the question away")
     func endingWithdrawsTheQuestion() {
         let harness = MovementReminderHarness.harness(clock: clock)
