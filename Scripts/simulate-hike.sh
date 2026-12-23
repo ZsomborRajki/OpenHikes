@@ -128,10 +128,6 @@ if [[ ! -f "$route" ]]; then
     echo "GPX route not found: $route" >&2
     exit 1
 fi
-xmllint --noout "$route" || {
-    echo "$route is not a readable GPX file." >&2
-    exit 1
-}
 # The zero test has to be numeric: a textual `== "0"` lets "0.0" and "00"
 # through, and both divide by zero when the playback loop derives its step.
 is_positive() {
@@ -155,14 +151,17 @@ if (( point_limit == 1 )); then
 fi
 
 waypoints="$(
-    xmllint --format "$route" 2>/dev/null \
+    xmllint --format "$route" \
         | sed -nE 's/^[[:space:]]*<trkpt lat="([^"]+)" lon="([^"]+)".*/\1,\2/p' \
         | if (( point_limit > 0 )); then
             sed -n "1,${point_limit}p"
         else
             cat
         fi
-)"
+)" || {
+    echo "$route is not a readable GPX file." >&2
+    exit 1
+}
 
 waypoint_count="$(printf '%s\n' "$waypoints" | sed '/^[[:space:]]*$/d' | wc -l | tr -d ' ')"
 if (( waypoint_count < 2 )); then

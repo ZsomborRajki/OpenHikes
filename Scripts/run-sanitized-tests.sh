@@ -26,7 +26,7 @@
 set -uo pipefail
 
 # shellcheck source=lib/args.sh
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/args.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/args.sh" || exit 1
 
 attempts=2
 
