@@ -28,6 +28,9 @@ struct MapAnnotationKeyCodingTests {
         ("CommunityMapAnnotation", CommunityMapAnnotation.self),
         ("CommunityPhotoMapAnnotation", CommunityPhotoMapAnnotation.self),
         ("CommunityPreviewHighlightAnnotation", CommunityPreviewHighlightAnnotation.self),
+        ("CommonsPhotoAnnotation", CommonsPhotoAnnotation.self),
+        ("CommunityCommonsPhotoAnnotation", CommunityCommonsPhotoAnnotation.self),
+        ("TrailDraftPhotoAnnotation", TrailDraftPhotoAnnotation.self),
         ("PhotoMapAnnotation", PhotoMapAnnotation.self),
         ("WalkTimeLeftAnnotation", WalkTimeLeftAnnotation.self),
     ]
