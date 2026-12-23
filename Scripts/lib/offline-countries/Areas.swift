@@ -58,31 +58,38 @@ enum Areas {
         case noRegions(String)
         /// Codes that are no area's.
         case unknown([String])
-        /// Codes of areas the server has no build of.
+        /// Codes the server lists no build of, whether an area's or not.
         case unlisted([String])
 
         var description: String {
             switch self {
             case let .noRegions(code): "Natural Earth has no states or provinces for \(code)"
             case let .unknown(codes):
-                "no area goes by \(codes.joined(separator: ", ")); Scripts/offline-countries.sh areas prints every code"
+                "no area goes by \(Self.quoted(codes)); Scripts/offline-countries.sh areas prints every code"
             case let .unlisted(codes):
-                "the server lists no build of \(codes.joined(separator: ", ")) to add to; Scripts/offline-countries.sh publish puts one up"
+                "the server lists no build of \(Self.quoted(codes)) to add to; "
+                    + "Scripts/offline-countries.sh areas prints every code, and publish puts up a build"
             }
+        }
+
+        /// In quotes, so that an empty code or a space in one shows.
+        private static func quoted(_ codes: [String]) -> String {
+            codes.map { "\"\($0)\"" }.joined(separator: ", ")
         }
     }
 
     /// The areas of `all` that `only`, codes with commas between them, names:
     /// one by its code, or every region of a split country by the country's.
-    /// All of them where it is `nil`. Codes that name none are thrown in
-    /// `failure`, because a run that left them out would read as done.
+    /// All of them where it is `nil`. Codes that name none, an empty one among
+    /// them, are thrown in `failure`, because a run that left them out would
+    /// read as done.
     static func named<Area: CodedArea>(
         _ only: String?,
         in all: [Area],
         orThrow failure: ([String]) -> Failure
     ) throws -> [Area] {
         guard let only else { return all }
-        let codes = only.split(separator: ",").map(String.init)
+        let codes = only.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
         let unmatched = codes.filter { code in !all.contains { $0.id == code || $0.group == code } }
         guard unmatched.isEmpty else { throw failure(unmatched) }
         return all.filter { area in codes.contains { area.id == $0 || area.group == $0 } }
