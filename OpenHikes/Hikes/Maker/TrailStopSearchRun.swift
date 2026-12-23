@@ -128,8 +128,8 @@ final class TrailStopSearchRun {
     func cancel() {
         task?.cancel()
         task = nil
-        if resolving != nil { resolving = nil }
-        if didFail { didFail = false }
+        resolving = nil
+        didFail = false
     }
 
     /// Runs one `MKLocalSearch` for a tapped completion and hands the answer to

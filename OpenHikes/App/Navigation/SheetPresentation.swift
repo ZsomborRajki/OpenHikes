@@ -720,14 +720,10 @@ final class SheetPresentation {
         for review in hikeReviews.release(keeping: isOnPath) { review.decisions.end() }
         for review in photoReviews.release(keeping: isOnPath) { review.end() }
         framedRoutes = framedRoutes.filter { stack.contains($0) }
-        let recording = storedPath.last == .recording
-        if isRecordingPresented != recording { isRecordingPresented = recording }
-        let hikeID: UUID? = if case let .hike(hike)? = storedPath.last { hike.id } else { nil }
-        if presentedHikeID != hikeID { presentedHikeID = hikeID }
-        let drafting = storedPath.last == .trailDraft
-        if isTrailDraftPresented != drafting { isTrailDraftPresented = drafting }
-        let pushed = !storedPath.isEmpty
-        if hasPushedScreen != pushed { hasPushedScreen = pushed }
+        isRecordingPresented = storedPath.last == .recording
+        presentedHikeID = if case let .hike(hike)? = storedPath.last { hike.id } else { nil }
+        isTrailDraftPresented = storedPath.last == .trailDraft
+        hasPushedScreen = !storedPath.isEmpty
         panelFit.show(depth: storedPath.count, keeping: kept)
     }
 
@@ -739,11 +735,8 @@ final class SheetPresentation {
     /// read while one is on screen.
     private func recomputeDetentFlags() {
         let isPanel = storedLayout == .sidePanel
-        let compact = !isPanel && storedDetent == Self.compactDetent
-        if isCompact != compact { isCompact = compact }
-        let full = isPanel || storedDetent == .large
-        if isFullHeight != full { isFullHeight = full }
-        let middle = !isPanel && storedDetent == .medium
-        if isAtMiddleDetent != middle { isAtMiddleDetent = middle }
+        isCompact = !isPanel && storedDetent == Self.compactDetent
+        isFullHeight = isPanel || storedDetent == .large
+        isAtMiddleDetent = !isPanel && storedDetent == .medium
     }
 }

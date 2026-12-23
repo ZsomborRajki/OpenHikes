@@ -267,10 +267,8 @@ final class TrailWalkSession {
         // pause is anchored where the hiker is.
         current.lastFollowedDistanceMeters = distance
         record = current
-        let fraction = current.coveredFraction
-        if coveredFraction != fraction { coveredFraction = fraction }
-        let left = Self.metersLeft(of: current)
-        if metersLeft != left { metersLeft = left }
+        coveredFraction = current.coveredFraction
+        metersLeft = Self.metersLeft(of: current)
         estimateFinish(at: now)
         if current.reachesEnd(atMatch: distance) {
             // A refused commit leaves the walk under way.

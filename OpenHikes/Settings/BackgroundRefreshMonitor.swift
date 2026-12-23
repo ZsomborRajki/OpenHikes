@@ -46,10 +46,7 @@ final class BackgroundRefreshMonitor {
         }
     }
 
-    /// Reads the status again, and publishes it only if it moved.
     func refresh() {
-        let next = read()
-        guard next != status else { return }
-        status = next
+        status = read()
     }
 }

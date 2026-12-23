@@ -113,7 +113,7 @@ extension WatchRecorder {
         autoPauseTimer?.cancel()
         autoPauseTimer = nil
         autoPause.reset()
-        if isAutoPaused { isAutoPaused = false }
+        isAutoPaused = false
     }
 }
 

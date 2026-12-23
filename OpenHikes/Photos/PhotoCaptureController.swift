@@ -205,9 +205,8 @@ final class PhotoCaptureController {
 
     private func refreshAvailability() {
         let available = subject != nil && hasHostScreen
-        if isAvailable != available { isAvailable = available }
-        let addsPlaces = available && (subject?.placeAnchor != nil || subject?.placeRequest != nil)
-        if canAddPlace != addsPlaces { canAddPlace = addsPlaces }
+        isAvailable = available
+        canAddPlace = available && (subject?.placeAnchor != nil || subject?.placeRequest != nil)
     }
 
     /// The hike a place added now belongs to, and where it would stand, read

@@ -132,7 +132,7 @@ final class CommunityCommonsPhotos {
     func clear() {
         task?.cancel()
         task = nil
-        if !photos.isEmpty { photos = [] }
+        photos = []
         StagedFiles.remove(directory)
         if let retired { StagedFiles.remove(retired) }
         retired = nil
@@ -183,7 +183,7 @@ final class CommunityCommonsPhotos {
         if let retired { StagedFiles.remove(retired) }
         retired = directory
         directory = target
-        if photos != found { photos = found }
+        photos = found
         revision += 1
     }
 }

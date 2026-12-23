@@ -234,13 +234,10 @@ final class PhotoMapPinController {
         publish()
     }
 
-    /// Publishes only a genuine change, so the same pins never wake the map.
     private func publish() {
         let claim = claims.active?.payload
         forgetShown(unlessFrom: claim)
-        let visible = hasHostScreen ? claim.map { pins(of: $0) } ?? [] : []
-        guard visible != pins else { return }
-        pins = visible
+        pins = hasHostScreen ? claim.map { pins(of: $0) } ?? [] : []
     }
 
     /// Lets go of the photograph shown on the map once the screen in force is

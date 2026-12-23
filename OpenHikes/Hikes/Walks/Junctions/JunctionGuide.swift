@@ -162,8 +162,7 @@ final class JunctionGuide {
     /// longer following.
     private func sync() {
         let walkedHikeID = walk.walkedHikeID
-        let offered = walkedHikeID != nil
-        if isOffered != offered { isOffered = offered }
+        isOffered = walkedHikeID != nil
         guard isOn, walk.phase == .following, let walkedHikeID else {
             stop()
             return

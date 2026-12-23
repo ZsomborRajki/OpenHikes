@@ -12,8 +12,8 @@
 //  not, because the runtime got there first.
 //
 //  That is a legitimate answer, but only while it stays true, and none of it
-//  is documented by Apple. So both halves are pinned here, on a type the tests
-//  own, where no app-side guard can hide the result:
+//  is documented by Apple. The app writes `Equatable` properties without
+//  comparing first, on the strength of it. So both halves are pinned here:
 //
 //  * an equal write to an `Equatable` `@Observable` property notifies nobody;
 //  * an equal write to a SwiftData `@Model` property notifies everybody.
@@ -31,6 +31,7 @@ import CoreLocation
 import OpenHikesData
 import SwiftUI
 import Testing
+import UIKit
 
 /// A bare coordinate-typed publisher, the shape `RouteHighlight` and
 /// `LocationManager` had before either compared for itself.
@@ -45,26 +46,77 @@ final class CoordinatePublisher {
     var coordinate: CLLocationCoordinate2D?
 }
 
-/// The three types ``RouteStyle`` publishes, on a class with no guards of its
-/// own — owned by the tests for the same reason ``CoordinatePublisher`` is.
-/// `RouteStyle`'s own equality checks would hide the runtime behaviour that
-/// makes them redundant, and it is that behaviour the map's quiet actually
-/// rests on.
+/// One property of each kind the app writes without comparing first.
+///
+/// ``Stage`` and ``Spot`` take the bundle's main-actor isolation, and with it
+/// their `Equatable` conformances, as `HikeRecorder.Phase` and
+/// `OffTrailQuestion` do: the generated setter has to see those too.
 @Observable
-final class AppearancePublisher {
-    var tint: Color = .green
-    var width: Double = 3
-    var pattern: RouteLinePattern = .solid
+final class EquatablePublisher {
+    enum Stage: Equatable {
+        case idle
+        case failed(Int)
+    }
+
+    struct Spot: Equatable {
+        var name: String
+        var meters: Double
+    }
+
+    var flag = true
+    var height: CGFloat = 12
+    var text = "hut"
+    var stage = Stage.failed(1)
+    var systemStatus = UIBackgroundRefreshStatus.available
+    var spot = Spot(name: "hut", meters: 1)
+    var optionalSpot: Spot? = Spot(name: "hut", meters: 1)
+    var emptySpot: Spot?
+    var spots = [Spot(name: "hut", meters: 1)]
+    var ids: Set<String> = ["SI"]
+    var object: UIColor? = .red
+    var metersByName = ["hut": 1.0]
+}
+
+/// One property of ``EquatablePublisher``, with a write that leaves it equal
+/// and one that does not.
+struct EquatableWrite {
+    let kind: String
+    let read: (EquatablePublisher) -> Void
+    let writeEqual: (EquatablePublisher) -> Void
+    let writeOther: (EquatablePublisher) -> Void
+
+    static let all = [
+        Self("a Bool", \.flag, equal: true, other: false),
+        Self("a CGFloat", \.height, equal: 12, other: 13),
+        Self("a String", \.text, equal: "hut", other: "peak"),
+        Self("an enum", \.stage, equal: .failed(1), other: .failed(2)),
+        Self("an imported enum", \.systemStatus, equal: .available, other: .denied),
+        Self("a struct", \.spot, equal: .init(name: "hut", meters: 1), other: .init(name: "hut", meters: 2)),
+        Self("an optional", \.optionalSpot, equal: .init(name: "hut", meters: 1), other: nil),
+        Self("a nil", \.emptySpot, equal: nil, other: .init(name: "hut", meters: 1)),
+        Self("an array", \.spots, equal: [.init(name: "hut", meters: 1)], other: []),
+        Self("a set", \.ids, equal: ["SI"], other: []),
+        Self("an object", \.object, equal: UIColor.red.withAlphaComponent(1), other: nil),
+    ]
+
+    init<Value>(
+        _ kind: String,
+        _ property: ReferenceWritableKeyPath<EquatablePublisher, Value>,
+        equal: Value,
+        other: Value
+    ) {
+        self.kind = kind
+        read = { _ = $0[keyPath: property] }
+        writeEqual = { $0[keyPath: property] = equal }
+        writeOther = { $0[keyPath: property] = other }
+    }
 }
 
 extension ObservationCostTests {
-    /// Observation filters a write that doesn't change an `Equatable` value.
-    /// So the hot paths' guards around `Double`/`Double?`/`CGFloat` state —
-    /// `TrackerState.showLiveMatch(at:on:)`'s and friends — are
-    /// belt-and-braces on this toolchain: an unguarded equal assignment costs
-    /// nothing either. Pinned because the comments around those guards say
-    /// so, and because a future guard removed on this evidence should fail
-    /// loudly here if the runtime ever changes back.
+    /// Observation filters a write that doesn't change an `Equatable` value, so
+    /// the hot paths write `Double`/`Double?` state on every fix without
+    /// comparing first (`TrackerState.showLiveMatch(at:on:)` and friends).
+    /// Pinned so that this fails loudly if the runtime ever changes back.
     @Test("an equal write to an Equatable property notifies nobody")
     func equalEquatableWriteIsFiltered() async {
         let tracker = TrackerState()
@@ -83,6 +135,38 @@ extension ObservationCostTests {
         tracker.trackerDistance = 200
         await distanceCounter.settle()
         #expect(distanceCounter.count == 1, "a real move must still reach the chart")
+    }
+
+    /// The same for every other kind of value the app writes that way.
+    @Test("an equal write notifies nobody, whatever the kind of value")
+    func equalWriteOfEveryKindIsFiltered() async {
+        for write in EquatableWrite.all {
+            let publisher = EquatablePublisher()
+            let counter = ObservationCounter { write.read(publisher) }
+            await counter.settle()
+
+            write.writeEqual(publisher)
+            await counter.settle()
+            #expect(counter.count == 0, "\(write.kind) written again")
+
+            write.writeOther(publisher)
+            await counter.settle()
+            #expect(counter.count == 1, "a real change to \(write.kind) must still get through")
+        }
+    }
+
+    /// Only an assignment is filtered. A change made in place, a subscript's
+    /// included, notifies even when it leaves the value equal, so
+    /// `WalkShareEditorModel.noteSize(_:of:)` has to compare for itself.
+    @Test("a change made in place notifies, equal or not")
+    func inPlaceWriteIsNotFiltered() async {
+        let publisher = EquatablePublisher()
+        let counter = ObservationCounter { _ = publisher.metersByName }
+        await counter.settle()
+
+        publisher.metersByName["hut"] = 1
+        await counter.settle()
+        #expect(counter.count == 1)
     }
 
     /// …but `CLLocationCoordinate2D` is not `Equatable`, so Observation has
@@ -121,11 +205,10 @@ extension ObservationCostTests {
         #expect(counter.count == 0)
     }
 
-    /// The same filtering, on the three types the map's route styling actually
-    /// publishes. `equalEquatableWriteIsFiltered` above covers `Double`; this
-    /// covers the `Color` and `RouteLinePattern` that ``RouteStyle`` publishes
-    /// alongside it, and it is what `RouteStyleTests` leans on when it claims
-    /// an unchanged appearance doesn't wake the map.
+    /// The same filtering, on ``RouteStyle`` itself: the `Color` and
+    /// `RouteLinePattern` it publishes beside a `Double`. It is what
+    /// `RouteStyleTests` leans on when it claims an unchanged appearance
+    /// doesn't wake the map.
     ///
     /// Two things here are load-bearing and neither is obvious. Filtering
     /// happens because these types are `Equatable` — a non-`Equatable` payload
@@ -135,22 +218,28 @@ extension ObservationCostTests {
     /// re-derived from `Hike.tintHex` on every notification still lands as an
     /// equal write rather than as a new value.
     @Test("an equal write to the map's appearance types notifies nobody")
-    func equalAppearanceWriteIsFiltered() async {
-        let appearance = AppearancePublisher()
-        appearance.tint = Color(hex: "#FF0000FF") ?? .green
-        appearance.pattern = .dashed
-        let tintCounter = ObservationCounter { _ = appearance.tint }
-        let patternCounter = ObservationCounter { _ = appearance.pattern }
+    func equalAppearanceWriteIsFiltered() async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context) { hike in
+            hike.tintHex = "#FF0000FF"
+            hike.routeLinePattern = .dashed
+        }
+        let restyled = Fixture.hike(in: context) { hike in
+            hike.tintHex = "#0000FFFF"
+            hike.routeLinePattern = .dotted
+        }
+        let style = RouteStyle()
+        style.follow(hike)
+        let tintCounter = ObservationCounter { _ = style.tint }
+        let patternCounter = ObservationCounter { _ = style.pattern }
         await tintCounter.settle()
 
-        appearance.tint = Color(hex: "#FF0000FF") ?? .green
-        appearance.pattern = .dashed
+        style.follow(hike)
         await tintCounter.settle()
         #expect(tintCounter.count == 0, "a Color rebuilt from the same hex is an equal write")
         #expect(patternCounter.count == 0)
 
-        appearance.tint = Color(hex: "#0000FFFF") ?? .green
-        appearance.pattern = .dotted
+        style.follow(restyled)
         await tintCounter.settle()
         #expect(tintCounter.count == 1, "a real recolour must still reach the renderer")
         #expect(patternCounter.count == 1)

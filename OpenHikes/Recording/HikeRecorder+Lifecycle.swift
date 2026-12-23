@@ -311,12 +311,7 @@ extension HikeRecorder {
         )
         stats.pointCount += 1
         stats.horizontalAccuracy = accepted.horizontalAccuracy
-        // Conditional, so that no body reading `phase` runs at fix rate:
-        // `@Observable` skips an equal write only while `Phase` is
-        // `Equatable`.
-        if phase != .recording {
-            phase = .recording
-        }
+        phase = .recording
         // After the accumulator has seen this point, so that a stop widens the
         // distance filter on the fix that proved it.
         updateEnergyProfile()

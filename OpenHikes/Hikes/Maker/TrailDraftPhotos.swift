@@ -108,13 +108,13 @@ final class TrailDraftPhotos {
     func cancelSearch() {
         task?.cancel()
         task = nil
-        if isSearching { isSearching = false }
+        isSearching = false
     }
 
     /// Forgets every photograph and deletes their files.
     func clear() {
         cancelSearch()
-        if !photos.isEmpty { photos = [] }
+        photos = []
         StagedFiles.remove(directory)
         directory = StagedFiles.freshDirectory(in: root)
     }

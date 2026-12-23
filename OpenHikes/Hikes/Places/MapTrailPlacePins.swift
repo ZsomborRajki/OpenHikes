@@ -128,15 +128,12 @@ final class TrailPlacePinController {
         publish()
     }
 
-    /// Records that the map has the placeholder at `coordinate` now. A
-    /// coordinate already held is dropped here, because
-    /// `CLLocationCoordinate2D` is not `Equatable` and Observation would wake
-    /// the form on every settle of the map.
+    /// Records that the map has the placeholder at `coordinate` now. Kept as a
+    /// ``HikePlaceSpot`` because `CLLocationCoordinate2D` is not `Equatable`,
+    /// and Observation would wake the form on every settle of the map.
     func movePlaceholder(to coordinate: CLLocationCoordinate2D) {
         guard let placeholderID else { return }
-        let moved = HikePlaceSpot(coordinate, id: placeholderID)
-        guard moved != placeholderMove else { return }
-        placeholderMove = moved
+        placeholderMove = HikePlaceSpot(coordinate, id: placeholderID)
     }
 
     /// Where the place about to be added at `spot` stands now.
@@ -157,8 +154,8 @@ final class TrailPlacePinController {
         let claimed = claims.active?.payload.rows ?? []
         let placeholder = claims.active?.payload.placeholder
         guard hasHostScreen else {
-            if placeholderID != nil { placeholderID = nil }
-            if !rows.isEmpty { rows = [] }
+            placeholderID = nil
+            rows = []
             return
         }
         var visible = showsPins ? claimed : []
@@ -167,8 +164,7 @@ final class TrailPlacePinController {
         // placeholder beside it would be two pins with one id.
         let pending = placeholder.flatMap { row in visible.contains { $0.id == row.id } ? nil : row }
         if let pending { visible.append(pending) }
-        if placeholderID != pending?.id { placeholderID = pending?.id }
-        guard visible != rows else { return }
+        placeholderID = pending?.id
         rows = visible
     }
 }

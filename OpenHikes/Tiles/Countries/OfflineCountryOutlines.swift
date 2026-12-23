@@ -34,7 +34,7 @@ final class OfflineCountryOutlines {
         nextToken += 1
         activeToken = nextToken
         self.onSelect = onSelect
-        if !isActive { isActive = true }
+        isActive = true
         return nextToken
     }
 
@@ -45,18 +45,18 @@ final class OfflineCountryOutlines {
         token: Int
     ) {
         guard activeToken == token else { return }
-        if countries != self.countries { self.countries = countries }
-        if installed != installedIDs { installedIDs = installed }
-        if selected != selectedID { selectedID = selected }
+        self.countries = countries
+        installedIDs = installed
+        selectedID = selected
     }
 
     func detach(token: Int) {
         guard activeToken == token else { return }
         activeToken = nil
         onSelect = nil
-        if !countries.isEmpty { countries = [] }
-        if selectedID != nil { selectedID = nil }
-        if isActive { isActive = false }
+        countries = []
+        selectedID = nil
+        isActive = false
     }
 
     /// Chooses the country under a tap on the map. Answers whether the tap was

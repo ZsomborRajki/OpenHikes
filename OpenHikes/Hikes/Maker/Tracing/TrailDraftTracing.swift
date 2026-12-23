@@ -91,7 +91,6 @@ final class TrailDraftTracing {
     /// Stops taking strokes: what the maker closing does, so that the next
     /// opening pans.
     func turnOff() {
-        guard isOn else { return }
         isOn = false
     }
 

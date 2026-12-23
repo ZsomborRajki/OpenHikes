@@ -211,7 +211,7 @@ final class HikePlacesAroundSearch {
             let rows = await Self.ordered(places, along: route)
             guard let self else { return }
             askedAbout.formUnion(merge(rows))
-            if phase != .found, !found.isEmpty { phase = .found }
+            if !found.isEmpty { phase = .found }
         }
     }
 

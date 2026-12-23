@@ -48,7 +48,7 @@ final class TrailDraft {
                 // A ranking asked for since, or a draft with nothing left to
                 // rank, has the last word.
                 guard request.revision == rankRevision else { continue }
-                if placeRows != rows { placeRows = rows }
+                placeRows = rows
             }
         }
     }
@@ -424,7 +424,7 @@ final class TrailDraft {
     ///   back.
     private func rebuildLegs(waitingOn drawn: [TrailLegChoice] = [], replacing replaced: [TrailLegEnds] = []) {
         // Too few points to return.
-        if returnsToStart, waypoints.count < Self.fewestPointsInALoop { returnsToStart = false }
+        if waypoints.count < Self.fewestPointsInALoop { returnsToStart = false }
         let resolved = legs.filter { !replaced.contains($0.ends) }.keyed(by: \.ends)
         let waiting = drawn.keyed(by: \.ends)
         var rebuilt: [TrailLeg] = []
@@ -454,8 +454,7 @@ final class TrailDraft {
     /// Brings ``slots`` up to the points and the open field. Every edit that
     /// can change them ends in `rebuildLegs`, which calls this.
     private func refreshSlots() {
-        let rows = TrailStopSlot.rows(for: waypoints, startIsOpen: startIsOpen)
-        if slots != rows { slots = rows }
+        slots = TrailStopSlot.rows(for: waypoints, startIsOpen: startIsOpen)
     }
 
     /// Drops every leg back to the straight line between its ends.
@@ -479,16 +478,13 @@ final class TrailDraft {
     }
 
     private func publish(_ rebuilt: [TrailLeg]) {
-        // Before the comparison, not after it: the memo has to see every
-        // settled shape, whether or not the array changed.
         memo.remember(rebuilt)
-        if legs != rebuilt { legs = rebuilt }
+        legs = rebuilt
         remeasure()
     }
 
     private func remeasure() {
-        let measured = Self.distances(along: legs, pointCount: waypoints.count)
-        if distancesAlongLine != measured { distancesAlongLine = measured }
+        distancesAlongLine = Self.distances(along: legs, pointCount: waypoints.count)
         rankPlaces()
     }
 
@@ -503,8 +499,7 @@ final class TrailDraft {
     private func rankPlaces() {
         rankRevision &+= 1
         guard !places.isEmpty, !legs.isEmpty else {
-            let rows = places.map { TrailPlaceRow(place: $0, anchor: nil) }
-            if placeRows != rows { placeRows = rows }
+            placeRows = places.map { TrailPlaceRow(place: $0, anchor: nil) }
             return
         }
         rankings.yield(PlaceRanking(places: places, legs: legs, revision: rankRevision))

@@ -164,7 +164,6 @@ final class WalkShareEditorModel {
     }
 
     func noteArranging(_ isArranging: Bool) {
-        guard self.isArranging != isArranging else { return }
         self.isArranging = isArranging
     }
 

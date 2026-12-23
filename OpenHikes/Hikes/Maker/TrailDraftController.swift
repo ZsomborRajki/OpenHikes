@@ -403,7 +403,7 @@ final class TrailDraftController {
     /// down.
     func dropPin(_ spot: TrailDraftDroppedPinSpot) {
         guard isEditing else { return }
-        if droppedPin != spot { droppedPin = spot }
+        droppedPin = spot
         select(.droppedPin)
     }
 
@@ -411,7 +411,6 @@ final class TrailDraftController {
     /// does once the pin is a stop.
     func removeDroppedPin() {
         if selection == .droppedPin { selection = nil }
-        guard droppedPin != nil else { return }
         droppedPin = nil
     }
 
@@ -558,9 +557,7 @@ final class TrailDraftController {
     }
 
     private func refreshAvailability() {
-        let available = !hasPushedScreen
-        guard isAvailable != available else { return }
-        isAvailable = available
+        isAvailable = !hasPushedScreen
     }
 
 }
