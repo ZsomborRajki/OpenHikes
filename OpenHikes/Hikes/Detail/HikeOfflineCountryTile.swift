@@ -2,25 +2,19 @@
 //  HikeOfflineCountryTile.swift
 //  OpenHikes
 //
-//  The hike screen's *Offline* tile on the OpenHikes map, which downloads
-//  whole countries rather than a trail's tiles (#1482): it finds the
-//  countries the trail passes through and offers the ones not yet down.
-//  The tile shows the download's progress while one is coming down, *Saved*
-//  once the whole trail is inside countries on the device, and *Partly
-//  Saved* once those it crosses are but some of it is in none there is to
-//  download (``OfflineRouteCoverage``). A download that stopped says why,
-//  and offers to try again from where it stopped.
+//  The hike screen's *Offline* tile on the OpenHikes map, which downloads the
+//  areas the trail passes through rather than its tiles. *Saved* is the whole
+//  trail inside areas on the device, and *Partly Saved* all of them down with
+//  some of it in none (``OfflineRouteCoverage``).
 //
-//  Reads the countries from the app's model in the environment, so the hike
-//  screen takes no new input; a preview, with no model, draws the tile
-//  disabled. Which countries a trail crosses is worked out off the main
-//  actor, once a line lands or the list changes, because it tests every
-//  walked leg of the line against the outlines near it. The list changing is
-//  ``OfflineCountries/catalogRevision``, not the areas' codes: a new build
-//  keeps its area's code. What the tile offers, and what a tap downloads, is
-//  each area as the list has it now, looked up by its code, so a dialog
-//  opened before the list moved on asks for no build the server has deleted
-//  (#1532).
+//  - Which areas a trail crosses is worked out off the main actor, because
+//    every walked leg is tested against the outlines near it.
+//  - It is keyed on ``OfflineCountries/catalogRevision`` and not on the areas'
+//    codes, which a new build keeps.
+//  - A tap downloads the area as the list has it now, looked up by its code, so
+//    a dialog opened before the list moved on never asks for a build the server
+//    has deleted.
+//  - With no model in the environment, as in a preview, the tile is disabled.
 //
 
 import OpenHikesData

@@ -1,28 +1,22 @@
 import Foundation
 import Observation
 
-/// User choices that outlive the portrait sheet / landscape panel host.
-/// The navigation session retains this object until the hike is popped.
+/// What outlives a turn of the phone: ``SheetPresentation`` keeps this until
+/// the hike is popped, while the sheet or the side panel hosting the screen is
+/// rebuilt.
 @Observable
 final class HikeDetailInteraction {
     var segment = HikeDetailSegment.details
     var isEditingTitle = false
     var titleDraft = ""
-    /// The hike's line, read off the main actor: here because the session
-    /// keeps this for as long as any screen about the hike is on the path, and
-    /// the screens pushed over the detail read the same line — see
-    /// ``ShownLine``.
+    /// Here because the screens pushed over the hike's own read the same line.
     let line = ShownLine()
-    /// *Find Photos of This Hike*: whether its sheet is up and the search
-    /// behind it, here so a turn of the phone keeps both — see
-    /// ``PhotoDiscoverySession``.
+    /// *Find Photos of This Hike*: whether its sheet is up, and the search
+    /// behind it.
     let photoDiscovery = PhotoDiscoverySession()
-    /// Wikimedia Commons' photographs, asked for once per opening of a hike
-    /// that has none, here so a turn of the phone does not ask again — see
-    /// ``HikeCommonsPhotos``.
+    /// Asked for once per opening of a hike that has none.
     let commonsPhotos = HikeCommonsPhotos()
-    /// *Share Picture*: the card of the hike's latest walk, here so a turn of
-    /// the phone keeps it — see ``WalkShareSession``.
+    /// *Share Picture*: the card of the hike's latest walk.
     let walkShare = WalkShareSession()
 }
 

@@ -2,17 +2,10 @@
 //  ElevationChartShade.swift
 //  OpenHikes
 //
-//  The elevation graph in the map line's colours.
-//
-//  With *Color By* on, the map draws the selected hike's line stretch by
-//  stretch on the ``RouteShade`` scale (``RouteShading``). The graph draws
-//  its profile in the same colours over the same stretches, so the red on the
-//  graph is the red on the map, and a hiker finds a climb on one by looking
-//  at the other, without scrubbing along the graph for it.
-//
-//  Nothing is measured here. The stretches are the map's own, each with how
-//  far along the route it runs, which is the graph's x-axis. This file turns
-//  them into the bands the graph's gradient is built from.
+//  The elevation graph in the map line's colours. With *Color By* on, the graph
+//  draws its profile over the map's own stretches (``RouteShading``) in the
+//  map's own colours, so a climb found on one is found on the other. Nothing is
+//  measured here.
 //
 
 import Foundation
@@ -29,11 +22,10 @@ nonisolated extension ElevationChartShade {
     enum Fill: Equatable, Sendable {
         /// A step of the map's scale.
         case shade(RouteShade)
-        /// The hike's own colour. Among the map's colours it is a stretch
-        /// nothing was measured along, as the map leaves one in the line's
-        /// colour.
+        /// The hike's own colour: among the map's, a stretch nothing was
+        /// measured along.
         case tint
-        /// No colour at all: a stretch of the trail one walk left out — see
+        /// No colour: a stretch one walk left out. See
         /// ``ElevationChartCoverage``.
         case muted
     }
@@ -45,16 +37,13 @@ nonisolated extension ElevationChartShade {
         let fill: Fill
     }
 
-    /// `stretches` as bands across a graph `totalMeters` wide, in order and
-    /// with no gap between them: what no stretch covers is filled with `gap`.
+    /// `stretches`, in route order, as bands across a graph `totalMeters`
+    /// wide, with `gap` between them.
     ///
-    /// The stretches come in route order and are held to the graph here, and
-    /// not trusted to it: they were measured along the line their owner read,
-    /// and for a moment after an edit the graph is still drawn from the line
-    /// before it. A stretch that reaches back over the one before it starts
-    /// where that one ends, one that runs past the end of the graph stops
-    /// there, and one left with no width is dropped. Two that meet in one
-    /// fill are one band, so the gradient has no stop where nothing changes.
+    /// Held to the graph and not trusted to it: just after an edit the graph
+    /// is still drawn from the line before. A stretch starts no earlier than
+    /// the last one ended and stops at the graph's end, and one left with no
+    /// width is dropped. Two that meet in one fill are one band.
     static func bands(
         of stretches: [(meters: ClosedRange<Double>, fill: Fill)],
         gap: Fill,
@@ -80,8 +69,8 @@ nonisolated extension ElevationChartShade {
         return bands
     }
 
-    /// The map's `shades` as bands, what lies between them in the hike's own
-    /// colour, or none when there is nothing to colour.
+    /// The map's `shades` as bands, with the hike's own colour between them, or
+    /// none when there is nothing to colour.
     static func bands(of shades: [Self], over totalMeters: Double) -> [Band] {
         let bands = Self.bands(of: shades.map { ($0.meters, .shade($0.shade)) }, gap: .tint, over: totalMeters)
         return bands.contains { $0.fill != .tint } ? bands : []
@@ -89,13 +78,12 @@ nonisolated extension ElevationChartShade {
 }
 
 extension RouteShading {
-    /// The stretches the map colours along `hikeID`'s line as it is now, for
-    /// the graph to draw in the same colours, or none: for another hike than
-    /// the one the map follows, with *Color By* off, and from the first write
-    /// to the line until it has been measured again.
+    /// The stretches the map colours along `hikeID`'s line, or none: for a
+    /// hike the map does not follow, with *Color By* off, and from a write to
+    /// the line until it has been measured again.
     ///
-    /// Reads ``revision``, which is the one thing here Observation tracks, so
-    /// a view that asks is drawn again when the answer changes.
+    /// Reads ``revision``, the one thing here Observation tracks, so a view
+    /// that asks is drawn again when the answer changes.
     func chartShades(for hikeID: UUID) -> [ElevationChartShade] {
         _ = revision
         guard self.hikeID == hikeID, describesCurrentLine else { return [] }

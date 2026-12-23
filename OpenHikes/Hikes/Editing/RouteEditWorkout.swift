@@ -2,99 +2,26 @@
 //  RouteEditWorkout.swift
 //  OpenHikes
 //
-//  The workout Health holds for a hike whose line was edited: taken out, and
-//  written again from the line the hike has now.
+//  Replaces the workout Health holds for a hike whose line was edited or
+//  reverted. Health cannot be read, so nothing would notice that the two
+//  disagree.
 //
-//  A recording saved with *Save to Health* on left a workout there, with the
-//  drive in it if the recording ran on through one. Cut off the hike and left
-//  in Health, the two would disagree for good — Health cannot be read, so
-//  nothing would ever notice — and the owner's decision is that an edit
-//  replaces it. A revert writes the original back the same way.
-//
-//  ## Only what this phone wrote, and only while the switch is on
-//
-//  ``HikeLocalState/wroteToHealth`` is device-local, so a hike edited on the
-//  iPad leaves the phone's workout alone: only the device that wrote one can
-//  find it again, by the hike's identifier. And the hiker's switch is read
-//  here as it is at every export (``HikeWorkoutExport/isEnabled(in:)``): with
-//  it off nothing is written to Health, a replacement included, and a workout
-//  that cannot be put back is not taken out.
-//
-//  ## Out before in, and not in unless out
-//
-//  Two workouts for one walk is the outcome every Health path here exists to
-//  prevent, so the new one is written only once the delete has answered. A
-//  delete that failed leaves the old workout, which is still a true record of
-//  the hike as it was saved. So the delete is the one a replacement makes
-//  (``HikeWorkoutWriting/deleteWorkoutToReplace(of:)``), which takes the
-//  workout out last and only once nothing after it can fail: the delete a
-//  hike's deletion makes can throw with the workout already gone.
-//
-//  ## Owed until it lands
-//
-//  The write can still fail once the old workout is out, or never be
-//  finished by this process, and then Health holds neither while the edited
-//  hike stays saved. So the line being written is filed on the hike's
-//  sidecar in the edit's own save (``file(_:distanceMeters:for:replacing:)``),
-//  and taken off once Health has the new workout, or refuses it for want of
-//  the hiker's leave (``HikeLocalState/owedWorkoutRoute``). An edit that
-//  cannot be saved files nothing and takes nothing out, and there is no
-//  moment when the hike holds the edit and its sidecar does not. Each
-//  return to the foreground makes every owed replacement again
-//  (``retryOwed(through:)``), out before in as ever, so a workout a failed
-//  write left behind is not doubled. A delete that failed leaves the line
-//  owed too: the workout it kept is the line before the edit.
-//
-//  ## A first write owed too
-//
-//  A hike's first write files its line in the same columns before Health
-//  hears anything, and leaves it owed when Health could not take it (#1990)
-//  — see *Owed until it lands* in `HikeWorkoutExport.swift`. So the retry
-//  here makes that one too, the same way: out before in, which takes out
-//  whatever a write that failed part way or never came back left in
-//  Health, and writes the line as a replacement would. An edit made while
-//  it is owed takes its place, as it takes an older edit's.
-//
-//  Except for a line Health was never asked for: the hike's mark
-//  (``HikeLocalState/wroteToHealth``) is set before any write begins, so a
-//  hike without it has nothing of this app's in Health to take out, and the
-//  delete is not made. That is what lets a hiker who said no in the meantime
-//  answer the write itself, which forgets the line as a refusal, rather than
-//  be asked by a delete that this app may not make, every time the app
-//  comes to the front.
-//
-//  ## Every edit files, the switch or not
-//
-//  An edit saved with the switch off asks Health nothing, and one whose hike
-//  owes nothing leaves its workout as it was. But a line already owed is a
-//  replacement half made: Health holds neither workout, and the retry waits
-//  for the switch. So the edit's line takes its place, or a line with no
-//  clock forgets it, whatever the switch says. Otherwise, once the switch
-//  was back on, the retry would write the older line over a hike that holds
-//  the newer one.
-//
-//  ## The newest line, and only its own taken off
-//
-//  A retry writes what is owed when its turn comes, never what was owed
-//  when it was asked for: every edit has filed its line by then, and a hike
-//  deleted since takes its sidecar with it. Every filing is new
-//  (``HikeLocalState/owedWorkoutFiling``), and a write takes off only the
-//  one it wrote, so a line an edit files while an older one is being
-//  written stays owed, and the turn behind writes it.
-//
-//  ## One at a time
-//
-//  Each visit to the editor fires off its own replacement, and the recording
-//  may still be writing the first workout. Two of them side by side would
-//  interleave their deletes and writes and leave two workouts, so each takes
-//  its turn on the recorder's ``HikeWorkoutQueue``.
-//
-//  ## Whose figures
-//
-//  The line's own, as the hike's screen reads them: its first and last stamp,
-//  its pauses (``HikeWorkoutPauses``), its distance, and the climb and
-//  descent ``RouteProfile`` adds up. The barometer's totals the first export
-//  carried were about the whole recording and cannot be cut.
+//  - Only this device's own workout (``HikeLocalState/wroteToHealth``), and
+//    only with *Save to Health* on. With it off Health is asked nothing, but a
+//    line already owed gives way to the edit's, or the retry would write the
+//    older one.
+//  - Out before in, so a walk never has two. The delete is
+//    ``HikeWorkoutWriting/deleteWorkoutToReplace(of:)``, which takes the
+//    workout out only once nothing after it can fail. One that throws leaves
+//    the line owed.
+//  - The line is filed on the hike's sidecar in the edit's own save, and comes
+//    off once Health has it or refuses it. Each return to the foreground writes
+//    what is owed, a hike's first write included.
+//  - A retry reads the line at its turn, and takes off only the filing it
+//    wrote: a line filed meanwhile stays owed.
+//  - One at a time, on the recorder's ``HikeWorkoutQueue``, or two interleave.
+//  - The figures are the edited line's. The barometer's are the whole
+//    recording's and cannot be cut.
 //
 
 import Foundation
@@ -106,44 +33,36 @@ import SwiftData
 enum RouteEditWorkout {
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "Health")
 
-    /// What a replacement needs of the app, which a launch with no Health
-    /// has none of — see ``OpenHikesModel/makeWorkoutWriter()``.
+    /// `nil` for a launch with no Health: see
+    /// ``OpenHikesModel/makeWorkoutWriter()``.
     struct Health {
         let writer: any HikeWorkoutWriting
-        /// The recorder's, which every other path into Health takes its
-        /// turn on too.
+        /// The recorder's, on which every path into Health takes its turn.
         let queue: HikeWorkoutQueue
         let container: ModelContainer
         let defaults: UserDefaults
         let weatherState: () -> WeatherBadgeState
     }
 
-    /// Whether `hike` has a workout of this phone's in Health that an edit
-    /// should replace.
+    /// Whether an edit should replace this phone's workout of `hike`.
     static func isOwed(for hike: Hike, in defaults: UserDefaults) -> Bool {
         hike.localState?.wroteToHealth == true && HikeWorkoutExport.isEnabled(in: defaults)
     }
 
-    /// Makes the replacement the hike `hikeID` owes, once everything asked
-    /// of Health for the hike before it has finished: the line its edit
-    /// filed in its save, or one filed since.
+    /// Makes the replacement `hikeID` owes, behind whatever is asked of Health
+    /// for it already. Fired off, as the recorder's export is.
     ///
-    /// Awaited by nobody: the caller has saved the hike and fires this off,
-    /// as the recorder fires its export.
-    ///
-    /// - Returns: The task that makes the replacement, for a suite to wait on.
+    /// - Returns: The task, for a suite to wait on.
     @discardableResult static func replace(of hikeID: UUID, through health: Health) -> Task<Void, Never> {
         health.queue.enqueue(for: hikeID) {
             await replaceInTurn(of: hikeID, through: health)
         }
     }
 
-    /// Makes again every replacement this phone still owes Health, and every
-    /// first write Health could not take — see *Owed until it lands* and *A
-    /// first write owed too* in this file's header. Each takes its turn
-    /// behind whatever is asked of Health for its hike already.
+    /// Makes again every replacement this phone still owes, and every first
+    /// write Health could not take.
     ///
-    /// - Returns: The tasks that make them, for a suite to wait on.
+    /// - Returns: The tasks, for a suite to wait on.
     @discardableResult static func retryOwed(through health: Health) -> [Task<Void, Never>] {
         guard HikeWorkoutExport.isEnabled(in: health.defaults) else { return [] }
         let owed = FetchDescriptor<HikeLocalState>(predicate: #Predicate { $0.owedWorkoutFiling != nil })
@@ -159,8 +78,6 @@ enum RouteEditWorkout {
         return hikeIDs.map { replace(of: $0, through: health) }
     }
 
-    /// What is owed now, read at the turn rather than when it was asked for,
-    /// put back out before in, and owed no more once Health has it.
     private static func replaceInTurn(of hikeID: UUID, through health: Health) async {
         guard HikeWorkoutExport.isEnabled(in: health.defaults),
               let owed = await owedLine(of: hikeID, in: health.container) else { return }
@@ -186,15 +103,14 @@ enum RouteEditWorkout {
         }
     }
 
-    /// When the walk `route` holds began and ended, or `nil` for a line
-    /// with no clock, which is no workout.
+    /// `nil` for a line with no clock, which is no workout.
     private static func span(of route: [RouteCoordinate]) -> (startedAt: Date, endedAt: Date)? {
         guard let startedAt = route.first(where: { $0.timestamp != nil })?.timestamp else { return nil }
         let endedAt = HikeWorkoutPauses.end(stoppedAt: nil, startedAt: startedAt, route: route)
         return endedAt > startedAt ? (startedAt, endedAt) : nil
     }
 
-    /// The workout `owed` becomes, or `nil` for a line with no clock.
+    /// `nil` for a line with no clock.
     private static func request(for hikeID: UUID, owed: OwedLine, _ health: Health) async -> HikeWorkoutRequest? {
         let route = owed.route
         guard let span = span(of: route) else { return nil }
@@ -212,8 +128,7 @@ enum RouteEditWorkout {
         )
     }
 
-    /// The line's climb and descent, added up off the main actor: a long
-    /// recording is twenty thousand points.
+    /// Off the main actor: a long recording is twenty thousand points.
     @concurrent
     nonisolated private static func relief(of route: [RouteCoordinate]) async -> RouteElevationSummary {
         RouteProfile(route: route).elevation
@@ -221,32 +136,27 @@ enum RouteEditWorkout {
 
     // MARK: What is owed
 
-    /// A line owed Health a workout of, an edit's replacement or a first
-    /// write that has not landed, the distance it carries, and which filing
-    /// it is.
+    /// An edit's replacement, or a first write that has not landed.
     nonisolated struct OwedLine: Sendable {
         let route: [RouteCoordinate]
         let distanceMeters: Double
         let filing: UUID
-        /// Whether Health has been asked to write the hike, and so may hold
-        /// something of this app's to take out first — see *A first write
-        /// owed too* in this file's header.
+        /// Whether Health may hold something of this app's to take out first.
+        /// Where it was never asked no delete is made: without the hiker's
+        /// leave it would fail at every return, and the write, whose refusal
+        /// forgets the line, would never be tried.
         let healthWasAsked: Bool
     }
 
-    /// The owed columns of a hike's sidecar as an edit found them.
+    /// The owed columns as an edit found them.
     struct Unfiled {
         let state: HikeLocalState
         let filing: UUID?
         let distanceMeters: Double
 
         /// Writes back what a refused edit's rollback left as the edit filed
-        /// it, and nothing the rollback took back — see *A refused save* in
-        /// `RouteEditSave.swift`.
-        ///
-        /// The line is read back from the store, which the refused save left
-        /// holding it, so that an edit reads an owed line on the main actor
-        /// only on the rare refusal whose rollback took nothing back.
+        /// it: see ``RouteEditSave``. The line is read from the store, which
+        /// still holds it, so that no other edit reads it on the main actor.
         func putBack() {
             guard state.owedWorkoutFiling != filing else { return }
             state.owedWorkoutRoute = filing == nil ? [] : storedRoute()
@@ -260,14 +170,11 @@ enum RouteEditWorkout {
         }
     }
 
-    /// Files `route` on `hike`'s sidecar as the line of the workout its
-    /// edit owes Health, for the edit's own save to commit — see *Owed until
-    /// it lands* and *Every edit files, the switch or not* in this file's
-    /// header. A line with no clock is no workout, and forgets one owed.
+    /// Files `route` as the line Health is owed, for the edit's own save to
+    /// commit. A line with no clock is no workout, and forgets one owed.
     ///
-    /// - Parameter replacing: Whether the edit replaces the hike's workout —
-    ///   see ``isOwed(for:in:)``. Without it, the line is filed only in
-    ///   place of one already owed.
+    /// - Parameter replacing: See ``isOwed(for:in:)``. Without it, the line is
+    ///   filed only in place of one already owed.
     /// - Returns: What the sidecar held, for a refused save to put back, or
     ///   `nil` when nothing changed.
     static func file(
@@ -297,11 +204,11 @@ enum RouteEditWorkout {
         state.owedWorkoutRoute = []
     }
 
-    /// Takes `filing`'s line off the hike's sidecar if it is still the one
-    /// owed: a line filed since is the turn behind's to write. A save that
-    /// fails leaves it owed, and a retry writes the same workout again, out
-    /// before in. A hike's first write takes its own off here too — see
-    /// ``HikeWorkoutExport/export(_:owing:with:filingInto:)``.
+    /// Only while `filing` is still the one owed: a line filed since is the
+    /// next turn's. A save that fails leaves it owed, and the retry writes the
+    /// same workout again.
+    /// ``HikeWorkoutExport/export(_:owing:with:filingInto:)`` takes a first
+    /// write off here too.
     static func forgetOwed(_ filing: UUID, of hikeID: UUID, in container: ModelContainer) {
         let context = container.mainContext
         guard let state = HikeLocalState.existing(for: hikeID, in: context),
@@ -319,10 +226,8 @@ enum RouteEditWorkout {
         }
     }
 
-    /// The line owed for `hikeID`, or `nil` when none is or it could not be
-    /// read. Read in a context of its own, off the main actor, because it is
-    /// a hike's whole line; the edit's save filed it before Health heard
-    /// anything.
+    /// `nil` when none is owed or it could not be read. In a context of its
+    /// own, off the main actor, because it is a hike's whole line.
     @concurrent
     nonisolated private static func owedLine(of hikeID: UUID, in container: ModelContainer) async -> OwedLine? {
         assertOffMainThread("Reading a line owed to Health must stay off the main thread")
@@ -350,9 +255,7 @@ enum RouteEditWorkout {
 }
 
 extension RouteEditWorkout.Health {
-    /// What a replacement needs, through `recorder`'s writer and its queue,
-    /// or `nil` on a launch with no Health — see
-    /// ``OpenHikesModel/makeWorkoutWriter()``.
+    /// `nil` on a launch with no Health.
     init?(recorder: HikeRecorder, container: ModelContainer, defaults: UserDefaults) {
         guard let writer = recorder.workoutWriter else { return nil }
         self.init(

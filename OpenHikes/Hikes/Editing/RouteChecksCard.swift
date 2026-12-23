@@ -3,18 +3,12 @@
 //  OpenHikes
 //
 //  The stretches of a recording the hiker can still answer for, on *Edit
-//  Route*: where trail matching moved the line onto a mapped trail, found
-//  more than one route it could have been, or bridged ground nothing was
-//  recorded across.
+//  Route*: where trail matching moved the line, found more than one route, or
+//  bridged ground nothing was recorded across. Each was saved the way that
+//  needs no answer (``RouteAssembly``), and the answer can be changed at any
+//  time, on any device.
 //
-//  These used to be asked one at a time before a recording was saved at all,
-//  on the recording's own screen. The recording is saved first now, with each
-//  stretch drawn the way that needs no answer, and this is where the answer
-//  can be changed: any time, on any device — see ``RouteAssembly``. The
-//  wording is that review's own.
-//
-//  Its own views for the reason everything on this screen is: a stretch's
-//  answer is read here and in the map, never by the screen's body.
+//  Views of their own, so that an answer is not read by the screen's body.
 //
 
 import OpenHikesData
@@ -47,9 +41,9 @@ struct RouteChecksCard: View {
     }
 }
 
-/// *Looks Good*: the line is right as it is, so the hike stops asking. There
-/// only while the hike asks and nothing has been changed, because Save says
-/// the same of a line that has.
+/// *Looks Good*: the line is right as it is, so the hike stops asking. Only
+/// while nothing has been changed, because Save says the same of a line that
+/// has.
 struct RouteLooksGoodButton: View {
     let session: RouteTrimSession
     /// Looks, at the sources the button was drawn over — see
@@ -59,7 +53,7 @@ struct RouteLooksGoodButton: View {
     var body: some View {
         if session.isOwedALook, !session.hasChanges {
             // Read as the button is drawn, so the tap names the checks on
-            // screen and not sources that land between this frame and it.
+            // screen and not ones that land before it.
             let shown = session.sourcesRevision
             Button("Looks Good", systemImage: "checkmark") { confirm(shown) }
                 .sectionActionButtonStyle()

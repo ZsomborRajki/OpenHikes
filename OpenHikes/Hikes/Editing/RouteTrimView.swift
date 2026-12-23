@@ -2,38 +2,24 @@
 //  RouteTrimView.swift
 //  OpenHikes
 //
-//  *Edit Route* on any hike — recorded, imported or drawn in the maker —
-//  pushed from the closing actions of its screen: drag either end of the line inward, take
-//  off a stretch that was not walked in one tap, answer for the stretches
-//  trail matching left a question on, change a stretch or the whole line,
-//  and put the original back.
+//  *Edit Route* on any hike: cut the ends, take off what was not walked, answer
+//  for the stretches matching left a question on, change a stretch or the whole
+//  line, and put the original back.
 //
-//  ## A walked line is never changed without saying so
+//  **A walked line is never changed without saying so.** A trim guesses nothing
+//  (``RouteTrim``). An answer is a line the recording itself came with
+//  (``RouteAssembly``). A stretch drawn along another path is a guess, so it is
+//  marked inferred, carries no times and is made only by hand (``RouteStep``).
+//  *Revert to Original* undoes all of it, on any of the hiker's devices.
 //
-//  Re-routing a line somebody walked replaces ground the hiker covered with
-//  a guess, which was the owner's reason for giving it no *Edit Route* at
-//  all. Three things answer that. A trim guesses nothing: every point it leaves
-//  is the point that was saved — see ``RouteTrim``. A stretch to check is no
-//  guess either: each of its answers is a line the recording itself came
-//  with — see ``RouteAssembly``. And a stretch drawn along another path,
-//  which is one, says so: it is marked inferred and carries no times, only
-//  the hiker's own hand makes it, and it is taken back with *Undo* — see
-//  ``RouteStep``. The line all of it was done to is kept beside the hike, so
-//  *Revert to Original* undoes the whole of it on any of the hiker's devices.
+//  **Pushed, not presented**, so the sheet keeps its detent and the line stays
+//  in view above it. The chart here and the handles there
+//  (`MapRouteTrim.swift`) move the same two cuts.
 //
-//  ## Pushed, not presented
-//
-//  For the reason *Route Style* is: the sheet keeps its detent and the line
-//  being cut stays on the map above it, with a handle on each end — see
-//  `MapRouteTrim.swift`. The chart here and the handles there move the same
-//  two cuts.
-//
-//  ## What this body reads
-//
-//  The hike's line, which changes when an edit lands, and nothing that moves
-//  with a drag: the cuts are read by the chart, the figures, the offers and
-//  the Save button, each a view of its own. The session is kept by
-//  ``SheetPresentation``, so a turn of the phone keeps the cuts.
+//  **This body reads nothing that moves with a drag.** The cuts are read by the
+//  chart, the figures, the offers and the Save button, each a view of its own.
+//  ``SheetPresentation`` keeps the session, so a turn of the phone keeps the
+//  cuts.
 //
 
 import CoreLocation
@@ -52,8 +38,8 @@ struct RouteTrimView: View {
     /// What an edit needs to replace the hike's workout, or `nil` on a launch
     /// with no Health.
     var health: RouteEditWorkout.Health?
-    /// Who draws a stretch along another path, and who knows where the
-    /// junctions are — see ``RouteReroute``.
+    /// Who draws a stretch along another path, and who knows the junctions:
+    /// see ``RouteReroute``.
     var routing: RouteReroute.Services?
     /// Brings the whole line into view above the sheet, the first time this
     /// screen appears.
@@ -100,9 +86,8 @@ struct RouteTrimView: View {
                 RouteTrimSaveButton(session: session, save: save)
             }
         }
-        // Keyed on the line itself and on what the hike remembers of its
-        // edits, so an edit that lands while this screen is up — here, or on
-        // the hiker's other device — starts over on it.
+        // An edit that lands while this screen is up, here or on the hiker's
+        // other device, starts it over on the new line.
         .task(id: RouteTrimLineKey(line, edit: hike.routeEditData)) {
             let drawn = line.current?.route ?? []
             guard drawn.count > 1 else { return }
@@ -142,13 +127,11 @@ struct RouteTrimView: View {
     }
 }
 
-/// What ``RouteTrimView``'s loading is keyed on: the line ``ShownLine`` has
-/// landed, compared as ``WalkSummaryRouteKey`` compares it and for the same
-/// reason.
+/// What the loading is keyed on: the line ``ShownLine`` has landed, compared
+/// as ``WalkSummaryRouteKey`` compares it and for the same reason.
 nonisolated struct RouteTrimLineKey: Equatable, Sendable {
     let route: [RouteCoordinate]
-    /// ``Hike/routeEditData``, which names the whole line the hike's is cut
-    /// from and the answers it stands under.
+    /// ``Hike/routeEditData``.
     let edit: Data?
 
     @MainActor
@@ -170,9 +153,8 @@ struct RouteTrimSaveButton: View {
     }
 }
 
-/// *Revert to Original*, while the line the editor opened on has an
-/// original to go back to — ``RouteTrimSession/hasOriginal``. Its own view so
-/// that read is its body's and not the screen's.
+/// *Revert to Original*, while there is an original to go back to. Its own
+/// view, so that ``RouteTrimSession/hasOriginal`` is not read by the screen.
 struct RouteRevertRow: View {
     let session: RouteTrimSession
     let revert: () -> Void
@@ -186,8 +168,7 @@ struct RouteRevertRow: View {
     }
 }
 
-/// *Revert to Original*, and the question it asks first. Its own view so the
-/// dialog's state belongs here and nowhere above.
+/// *Revert to Original*, and the question it asks first.
 struct RouteRevertButton: View {
     let session: RouteTrimSession
     let revert: () -> Void
@@ -221,8 +202,7 @@ struct RouteRevertButton: View {
 
 extension View {
     /// The alert for a save or a revert that did not land. A modifier of its
-    /// own so the binding it makes, and the read of the refusal, belong to it
-    /// and not to the screen.
+    /// own, so that the screen does not read the refusal.
     func routeEditRefusal(of session: RouteTrimSession) -> some View {
         modifier(RouteEditRefusalAlert(session: session))
     }

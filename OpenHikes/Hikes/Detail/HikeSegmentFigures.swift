@@ -2,11 +2,8 @@
 //  HikeSegmentFigures.swift
 //  OpenHikes
 //
-//  One segment of a hike in the words its row draws and speaks (#1470): how
-//  far, how long and how fast, and how much it climbed.
-//
-//  Apart from ``HikeSegmentList``, which is all body, so that the wording is
-//  where a hosted suite can read it.
+//  One segment of a hike in the words its row draws and speaks. Apart from
+//  ``HikeSegmentList``, so that a suite can read the wording.
 //
 
 import Foundation

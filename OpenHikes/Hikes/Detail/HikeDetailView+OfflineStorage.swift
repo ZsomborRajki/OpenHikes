@@ -2,7 +2,7 @@
 //  HikeDetailView+OfflineStorage.swift
 //  OpenHikes
 //
-//  Offline tile storage helpers for HikeDetailView.
+//  A hike's saved tiles, measured and deleted.
 //
 
 import CoreLocation
@@ -11,11 +11,9 @@ import SwiftData
 import SwiftUI
 
 nonisolated enum OfflineStorageMeasurement {
-    /// `@concurrent` keeps this in the caller's task, so cancelling the
-    /// measurement task in ``HikeDetailView/invalidateStoredBytesMeasurement()``
-    /// propagates straight into the loops below — no detached worker, no
-    /// hand-written cancellation handler — while the scan still runs on the
-    /// concurrent executor.
+    /// `@concurrent` keeps this in the caller's task, so
+    /// ``HikeDetailView/invalidateStoredBytesMeasurement()`` cancels the loops
+    /// below.
     @concurrent
     static func measure(
         route: [RouteCoordinate],
@@ -39,20 +37,16 @@ nonisolated enum OfflineStorageMeasurement {
 extension HikeDetailView {
     // MARK: Offline storage
 
-    /// Measures this hike's saved tiles off the main thread. Deliberately reads
-    /// only plain, cheap properties here (array references, not `.coordinates`,
-    /// which remaps the whole route) — everything expensive (tile-grid
-    /// enumeration across every download record, the keys `Set` union, and the
-    /// disk stat calls) happens inside ``OfflineStorageMeasurement``, which
-    /// runs on the concurrent executor. Auto-save manifest changes reach this
-    /// through ``scheduleStoredBytesRefresh()`` so a run of drains collapses
-    /// into one trailing measurement.
+    /// Measures this hike's saved tiles. Read only array references here: the
+    /// tile grids, the union of keys and the disk are
+    /// ``OfflineStorageMeasurement``'s, off the main actor. Auto-saved tiles
+    /// come through ``scheduleStoredBytesRefresh()``, so a run of them is one
+    /// measurement.
     ///
-    /// Along the line the screen read off the main actor (``ShownLine``),
-    /// never along `hike.route`, which on the main actor decodes the whole
-    /// line (#1252). A download recorded without its box is recomputed along
-    /// it, so until it has landed there is nothing to measure that by; the
-    /// preparation that reads it measures then.
+    /// Along the screen's ``ShownLine``, never `hike.route`. A download
+    /// recorded without its box is recomputed along the line, so before that
+    /// lands there is nothing to measure it by, and the preparation that reads
+    /// it measures then.
     func refreshStoredBytes() {
         guard let route = line.current?.route ?? (hike.offlineDownloads.isEmpty ? [] : nil) else {
             invalidateStoredBytesMeasurement()
@@ -88,22 +82,16 @@ extension HikeDetailView {
     }
 
     /// Where a download's verified coverage is recorded, bound to *this* hike
-    /// at the moment the download starts.
-    ///
-    /// The hike is captured rather than read back off the screen when the run
-    /// ends, because by then there may be no screen: dismissing this view
-    /// cancels nothing, so the run goes on writing durable tiles with its
-    /// `onChange` observer gone. One `HikeDetailView` can also outlive the
-    /// hike it was first drawn for, and coverage merged into whichever hike
-    /// the view is showing when the last tile lands is coverage claimed by
-    /// the wrong trail.
+    /// as the download starts. Leaving the screen cancels nothing, and one
+    /// `HikeDetailView` can outlive the hike it was drawn for, so a hike read
+    /// when the last tile lands could be the wrong one.
     var offlineDownloadClaim: OfflineTileDownloader.Claim {
         let target = hike
         return { record in try OfflineDownloadClaim.commit(record, for: target) }
     }
 
-    /// A fresh reader for each task lifetime. A stream cancelled by a push
-    /// stays terminated, while the detail's state survives for Back.
+    /// A fresh reader for each task: a stream cancelled by a push stays ended,
+    /// while the screen's state survives for Back.
     func storedBytesRefreshEvents() -> AsyncStream<Int> {
         storedBytesRefreshes.events(bufferingPolicy: .bufferingNewest(1))
     }
@@ -123,12 +111,9 @@ extension HikeDetailView {
         storedBytesMeasurementGeneration &+= 1
     }
 
-    /// Forgets this hike's downloads and auto-saved tiles, and deletes them
-    /// from disk once the store has accepted that it has.
-    ///
-    /// The order — and putting everything back when the commit is refused —
-    /// is ``StoredTileDeletion``'s. What is left here is the screen: the byte
-    /// row, the measurement behind it, and the alert.
+    /// Forgets this hike's tiles, and deletes them from disk once the store
+    /// has accepted it. The order, and what a refusal puts back, are
+    /// ``StoredTileDeletion``'s.
     func deleteStoredTiles() {
         switch StoredTileDeletion.delete(
             storedTilesOf: hike,
@@ -136,20 +121,15 @@ extension HikeDetailView {
             fetchingHikes: { try modelContext.fetch(FetchDescriptor<Hike>()) }
         ) {
         case let .committed(deletionPlan):
-            // Only now the coverage is really gone: a refusal has to leave the
-            // row describing the map the hike still has.
-            //
-            // The runs still in flight were stood down by the deletion, which
-            // reaches all of them; this is the button on *this* screen, whose
-            // last run may have finished long ago and still be saying so. A
-            // download's result is not a result any more once the map it
-            // produced has been deleted.
+            // Only once the coverage is gone: after a refusal the row still
+            // describes the map the hike has. The deletion has stopped the
+            // runs in flight. This clears the result this screen's own last
+            // run still shows.
             downloader.cancel()
             invalidateStoredBytesMeasurement()
             storedBytes = 0
-            // The key computation (tile-grid enumeration per download record)
-            // is real CPU work, so it happens inside the plan's `@concurrent`
-            // removal rather than here, mirroring ``refreshStoredBytes()``.
+            // Working out the keys is real CPU work, so it is inside the
+            // plan's `@concurrent` removal.
             Task(priority: .utility) {
                 await deletionPlan.removeExclusiveTiles(from: .shared)
             }

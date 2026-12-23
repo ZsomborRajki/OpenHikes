@@ -2,30 +2,22 @@
 //  HikeDetailView+Equatable.swift
 //  OpenHikes
 //
-//  When a pass of the sheet's navigation stack is allowed to rebuild the hike
-//  detail screen.
+//  When a pass of the sheet's navigation stack may rebuild the hike's screen.
 //
-//  `MapSheet` builds every pushed screen in one closure, and that closure
-//  reads the sheet's path: a screen's depth decides whose claim on the map is
-//  in force — see `ScreenClaims`. So every push and every pop over a hike, and
-//  every pass of the sheet itself — a drag between detents is one — hands this
-//  screen a new copy of itself. Its callbacks are closures, which SwiftUI
-//  cannot compare, so every copy was a different view, and each one re-ran this
-//  body and, through the `ScrollViewReader` it draws the card in, the whole
-//  card: pushing *Route Style* rebuilt the card it was pushed over, and popping
-//  back rebuilt it again.
+//  `MapSheet` builds every pushed screen in one closure that reads the sheet's
+//  path, so each push, each pop and each pass of the sheet (a drag between
+//  detents is one) hands this screen a new copy of itself. SwiftUI cannot
+//  compare closures, so without this every copy re-runs the body and the whole
+//  card.
 //
-//  The shape `MapSheet` and `MapSheetHikes` already have, and the closures are
-//  left out for the reason they give: each one appends to the sheet's path or
-//  calls a method on the sheet, so everything it reaches is storage that
-//  outlives any one copy of it, and an older closure does exactly what a newer
-//  one would. `prepareContent` is one only a suite sets. The trail graph, the
-//  community transport, the hike links and the watch link are left out too, for a
-//  plainer reason: each is a `let` of
-//  the one `OpenHikesModel`, fixed when it was built, and some of what stands behind
-//  them is a struct that has no identity to compare. Everything else is the same instance on every
-//  pass, compared by identity; its contents changing is something this body
-//  observes directly — as it observes the hike.
+//  - The callbacks are left out, as in `MapSheet` and `MapSheetHikes`: each one
+//    reaches only storage that outlives any one copy, so an older closure does
+//    what a newer one would. `prepareContent` is set only by a suite.
+//  - The trail graph, the community transport, the hike links and the watch
+//    link are left out: each is a `let` of the one `OpenHikesModel`, and some
+//    are structs with no identity to compare.
+//  - The rest are the same instances on every pass, compared by identity. This
+//    body observes their contents, and the hike's, directly.
 //
 
 import SwiftUI

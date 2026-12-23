@@ -2,18 +2,12 @@
 //  ElevationChartReadout.swift
 //  OpenHikes
 //
-//  The line over the elevation graph: the height under the tracker and how
-//  far along the trail it is, and beside them the lowest and the highest the
-//  trail reaches.
-//
-//  The first two were a callout over the tracker's point — see
-//  ``ElevationChartView``'s header for why it went. The last two were rows of
-//  the hike's statistics, six sections below the graph they describe.
+//  The line over the elevation graph: the height under the tracker and how far
+//  along the trail it is, and beside them the lowest and the highest the trail
+//  reaches.
 //
 //  Two views, because only one of them moves. ``ElevationReadoutPosition``
-//  reads the tracker, as the graph's marks do, so a scrub step or a fix
-//  redraws it and nothing beside it. The extremes are the profile's, and are
-//  drawn when the profile changes.
+//  reads the tracker, so a scrub step or a fix redraws it and not the extremes.
 //
 
 import OpenHikesData
@@ -23,19 +17,16 @@ struct ElevationChartReadout: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let profile: RouteProfile
-    /// Tracker/live-follow positions — see ``TrackerState``. Passed on, and
-    /// never read here.
+    /// Passed on, and never read here: see ``TrackerState``.
     let tracker: TrackerState
     /// See ``ElevationChartView/showsExtremes``.
     let showsExtremes: Bool
 
     var body: some View {
-        // Side by side, and at an accessibility text size the extremes go
-        // under the position rather than squeeze it, for the reason
-        // ``StatStrip`` becomes a column. Decided by the size and not by
-        // what fits: a `ViewThatFits` builds every arrangement it weighs, so
-        // the position would be two views reading the tracker, both drawn
-        // again on every scrub step.
+        // The extremes go under the position at an accessibility text size.
+        // Decided by the size and not by a `ViewThatFits`, which builds every
+        // arrangement it weighs: two views would read the tracker on every
+        // scrub step.
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 2) {
@@ -71,13 +62,11 @@ struct ElevationChartReadout: View {
     }
 }
 
-/// The room an ``ElevationChartView`` takes, with nothing in it: what a
-/// screen holds open while the line its graph is drawn from is read, so
-/// that nothing under the graph moves when it lands.
-///
-/// A line of the readout's own type over the plot's height, so it grows
-/// with the text size as the readout does. One line: at an accessibility
-/// size the readout is two, and the room is the smaller by the second.
+/// The room an ``ElevationChartView`` takes, with nothing in it, held open
+/// while the line is read so that nothing under the graph moves when it lands.
+/// A line of the readout's own type, so it grows with the text size. At an
+/// accessibility size the readout has two lines, and this is short by the
+/// second.
 struct ElevationChartRoom: View {
     var body: some View {
         VStack(alignment: .leading, spacing: ElevationChartView.readoutSpacing) {
@@ -93,13 +82,10 @@ struct ElevationChartRoom: View {
     }
 }
 
-/// The height under the tracker, and how far along the trail that is, in
-/// the sentence the graph speaks them in: the height in the weight of a
-/// figure, and "at 6.7 km" beside it. Without the word the two read as a
-/// pair of heights, and at the trailhead as "586 m 0 m".
+/// The height under the tracker, "at" how far along the trail it is. Without
+/// the word the two read as a pair of heights.
 ///
-/// Silent to VoiceOver: the graph is one element, and its value says both —
-/// see ``ElevationChartView``.
+/// Silent to VoiceOver: the graph is one element, whose value says both.
 private struct ElevationReadoutPosition: View {
     let profile: RouteProfile
     let tracker: TrackerState
@@ -122,9 +108,8 @@ private struct ElevationReadoutPosition: View {
     }
 }
 
-/// The lowest and the highest the trail reaches, each behind a glyph in
-/// place of a word, and spoken by the words the hike's statistics listed
-/// them under.
+/// The lowest and the highest the trail reaches, each behind a glyph, and
+/// spoken by name.
 private struct ElevationReadoutExtremes: View {
     let lowest: String
     let highest: String
@@ -139,13 +124,10 @@ private struct ElevationReadoutExtremes: View {
         .lineLimit(1)
     }
 
-    /// One figure, and the element that speaks it.
-    ///
-    /// The element is not the text. A line of caption is fourteen points
-    /// tall, which is too small a region to land on, for a finger exploring
-    /// by touch and for the audit that measures it. So the text is silent,
-    /// and an element the size of a tap target lies over it: an overlay may
-    /// be larger than what it lies over, and takes no room in the layout.
+    /// One figure, and the element that speaks it. A line of caption is
+    /// fourteen points tall, too small a region to land on, so the text is
+    /// silent and an element the size of a tap target lies over it. An overlay
+    /// takes no room in the layout.
     private func figure(_ value: String, systemImage: String, label: LocalizedStringKey) -> some View {
         HStack(spacing: 3) {
             Image(systemName: systemImage)

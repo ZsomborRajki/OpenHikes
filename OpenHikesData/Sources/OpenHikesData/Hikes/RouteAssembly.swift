@@ -4,45 +4,23 @@
 //
 //  What a saved recording's line was put together from: the stretches trail
 //  matching moved, bridged or could not decide, each with the other ways it
-//  could be drawn, and the stretches between them it left alone.
+//  could be drawn, and the stretches it left alone. Stop draws each the way
+//  that needs no answer (``RouteCheck/savedChoice``), and *Edit Route* asks
+//  later, on any of the hiker's devices.
 //
-//  ## Why a saved hike keeps this
+//  Rebuilt, never patched: ``line(saved:raw:)`` puts the whole line together
+//  from its pieces, by the rules Stop joins them by, so an answer changed and
+//  changed back gives the line there was.
 //
-//  A recording the matcher had touched used to stop before it was saved,
-//  until the hiker had answered for every such stretch. Stop now saves at
-//  once, with each stretch drawn the way that needs no answer (see
-//  ``RouteCheck/savedChoice``), and the question is kept with the hike for
-//  *Edit Route* to ask whenever the hiker looks. So the answer has to be
-//  changeable on a line that is already saved, on any of the hiker's
-//  devices, and that takes knowing which points of the line each stretch is.
+//  A stretch names its points in the saved line and in ``Hike/rawRoute`` by
+//  index. Only the alternatives are kept here, and they are bounded
+//  (``maximumAlternativeCoordinates``), because this travels in a field of the
+//  hike's record.
 //
-//  ## Rebuilt, never patched
-//
-//  ``line(saved:raw:)`` puts the whole line together again from its pieces
-//  under whatever choices stand now, exactly as the matcher's own result is
-//  resolved at Stop: piece after piece, the fix two pieces meet at written
-//  once (``isSameFix(_:_:)``). Nothing is cut out of a line and spliced, so
-//  changing an answer and changing it back gives the line there was. An
-//  assembly a 1.7 build saved is joined as that build joined it (``join``).
-//
-//  ## Where the other ways are kept
-//
-//  Not here, where they would be most of a long hike over again. A stretch
-//  as it was saved is in the line as it was saved, and the recorded fixes
-//  are the hike's ``Hike/rawRoute``: a stretch names its points in each by
-//  index. Only the routes offered across an ambiguous stretch exist nowhere
-//  else, and those are short, few and bounded
-//  (``maximumAlternativeCoordinates``), because this travels in a field of
-//  the hike's record and not as an asset.
-//
-//  ## A trace that has not come yet
-//
-//  Both lines are assets, and iCloud can bring the hike before the trace. A
-//  stretch drawn as its fixes then has nothing to be drawn from, and drawing
-//  it as it was saved instead would put the old line back under the new
-//  answer, for the next save to keep. So an answer is drawn only where
-//  ``canDraw(_:of:raw:)`` says it can be, and a line whose answers cannot
-//  all be (``isDrawable(raw:)``) is not edited until they can.
+//  iCloud can bring the hike before its trace. A stretch answered as its fixes
+//  then has nothing to be drawn from, and drawn as it was saved it would put
+//  the old line back under the new answer. So a line is edited only once it
+//  ``isDrawable(raw:)``.
 //
 
 import CoreLocation
@@ -50,7 +28,6 @@ import Foundation
 
 /// One stretch of a saved recording the hiker can still answer for.
 nonisolated public struct RouteCheck: Codable, Equatable, Identifiable, Sendable {
-    /// Why the stretch is one to check.
     public enum Kind: String, Codable, Sendable {
         /// More than one mapped route fits the fixes either side.
         case ambiguous = "ambiguous"
@@ -60,7 +37,6 @@ nonisolated public struct RouteCheck: Codable, Equatable, Identifiable, Sendable
         case snapped = "snapped"
     }
 
-    /// A way of drawing the stretch.
     public enum Choice: Codable, Hashable, Sendable {
         /// One of ``RouteCheck/alternatives``, by its id.
         case alternative(Int)
@@ -74,7 +50,7 @@ nonisolated public struct RouteCheck: Codable, Equatable, Identifiable, Sendable
     public struct Alternative: Codable, Equatable, Identifiable, Sendable {
         public var id: Int
         public var points: [RouteCoordinate]
-        /// The trails it follows, where they have names.
+        /// Those that have names.
         public var trailNames: [String]
 
         public init(id: Int, points: [RouteCoordinate], trailNames: [String] = []) {
@@ -86,27 +62,23 @@ nonisolated public struct RouteCheck: Codable, Equatable, Identifiable, Sendable
 
     public var id: Int
     public var kind: Kind
-    /// The trail the stretch was matched to, where it has a name.
+    /// Where it has a name.
     public var trailName: String?
     /// How long the recording went without a fix across it, for a gap.
     public var unobservedSeconds: Double?
-    /// Whether a mapped route was found across a gap. `true` for a stretch
-    /// that is not one.
+    /// `true` for a stretch that is not a gap.
     public var isBridged: Bool
-    /// How the stretch was drawn when the hike was saved: the answer that
-    /// needs no asking. An ambiguous stretch keeps the measurement, a
-    /// confident one the trail, and a gap the mapped route where there is
-    /// one.
+    /// The answer that needs no asking: the fixes for an ambiguous stretch,
+    /// the trail for a confident one, and for a gap the mapped route where
+    /// there is one.
     public var savedChoice: Choice
-    /// The stretch's points in the line as it was saved.
+    /// In the line as it was saved.
     public var savedRange: ClosedRange<Int>
-    /// The fixes it spans in the recorded trace.
+    /// In the recorded trace.
     public var rawRange: ClosedRange<Int>
     public var alternatives: [Alternative]
-    /// How the stretch is drawn now.
     public var choice: Choice
-    /// Whether the hiker has looked: answered for it, or said the line is
-    /// right as it is.
+    /// Whether the hiker has answered, or said the line is right as it is.
     public var isChecked: Bool
 
     public init(
@@ -133,9 +105,8 @@ nonisolated public struct RouteCheck: Codable, Equatable, Identifiable, Sendable
         isChecked = false
     }
 
-    /// Every way the stretch can be drawn, in the order it is offered. A gap
-    /// no mapped route crosses has one, which makes it a notice and not a
-    /// question.
+    /// In the order they are offered. A gap no mapped route crosses has one,
+    /// and is a notice and not a question.
     public var availableChoices: [Choice] {
         switch kind {
         case .snapped: [.matched, .gps]
@@ -144,12 +115,10 @@ nonisolated public struct RouteCheck: Codable, Equatable, Identifiable, Sendable
         }
     }
 
-    /// Whether there is anything to choose between.
     public var isQuestion: Bool { availableChoices.count > 1 }
 }
 
 nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
-    /// One piece of the line, in order.
     public enum Piece: Codable, Equatable, Sendable {
         /// A ``RouteCheck``, by its id.
         case check(Int)
@@ -157,18 +126,17 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         case kept(ClosedRange<Int>)
     }
 
-    /// Which first point of a piece is the point the line already ends
-    /// with, drawn again, and written once — see ``RouteAssembly/join``.
+    /// Which first point of a piece is the line's last one drawn again, and is
+    /// written once: see ``RouteAssembly/join``.
     public enum Join: String, Codable, Sendable {
-        /// The same fix, wherever each piece draws it — see
+        /// The same fix, wherever each piece draws it: see
         /// ``RouteAssembly/isSameFix(_:_:)``.
         case fix = "fix"
-        /// The same spot, within ``RouteAssembly/joinMeters``, and nothing
-        /// else: how a 1.7 build joined them.
+        /// The same spot, within ``RouteAssembly/joinMeters``: how a 1.7 build
+        /// joined them.
         case place = "place"
 
-        /// Whether `next`, the first point of a piece, is `last`, the point
-        /// the line already ends with.
+        /// Whether `next`, the first point of a piece, is `last`, the line's.
         public func joins(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
             switch self {
             case .fix:
@@ -180,19 +148,13 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         }
     }
 
-    /// The line rebuilt under the choices that stand.
     public struct Line: Equatable, Sendable {
         public let route: [RouteCoordinate]
-        /// Where each check's stretch is in ``route``, by its id.
+        /// In ``route``, by the check's id.
         public let checkRanges: [Int: ClosedRange<Int>]
-        /// Where each of the assembly's ``RouteAssembly/pieces`` is in
-        /// ``route``, in their order, or `nil` for one that drew nothing.
-        /// Two pieces share the fix they meet at — see
-        /// ``RouteAssembly/isSameFix(_:_:)`` — unless their points there say
-        /// nothing of when they were recorded and stand apart, when they are
-        /// joined by a leg of their own that neither piece holds. Joined by
-        /// place (``RouteAssembly/Join/place``), they share a point only
-        /// where both stand on it.
+        /// Each of ``RouteAssembly/pieces`` in ``route``, or `nil` for one
+        /// that drew nothing. Two pieces share the fix they meet at. Where
+        /// that is not one fix, a leg neither piece holds joins them.
         public let pieceRanges: [ClosedRange<Int>?]
 
         public init(
@@ -206,41 +168,30 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         }
     }
 
-    /// How many points the alternatives of one assembly may carry between
-    /// them. About a hundred bytes a point as JSON, in a record whose fields
-    /// have to add up to less than a megabyte.
+    /// Across all the alternatives of one assembly. A point is about a hundred
+    /// bytes of JSON, in a record whose fields must stay under a megabyte
+    /// together.
     public static let maximumAlternativeCoordinates = 1500
 
-    /// How near two pieces' meeting points have to stand to be one point
-    /// where neither says when it was recorded — see ``isSameFix(_:_:)`` —
-    /// and in an assembly joined by place (``Join/place``).
+    /// How near two meeting points stand to be one where neither says when it
+    /// was recorded, or in an assembly joined by place.
     public static let joinMeters = 0.05
 
     public var pieces: [Piece]
     public var checks: [RouteCheck]
-    /// How the pieces were joined when the line was saved, and so how
-    /// ``line(saved:raw:)`` joins them again: ``Join/fix`` for every assembly
-    /// Stop makes now.
+    /// How the pieces were joined when the line was saved: ``Join/fix`` for
+    /// every assembly Stop makes now.
     ///
-    /// A record a 1.7 build wrote says nothing of it: a reading of older data
-    /// that *Schema and migration policy* in AGENTS.md would not keep, kept
-    /// because data a build on the App Store wrote has to survive an update.
-    /// That build joined pieces by place, wrote a fix twice wherever a stretch
-    /// on the trail met one drawn as its fixes, and measured the hike's trim
-    /// and steps (see `RouteEdit`) along the line it put together so. Joined
-    /// by the fix, that line loses a connector of a few metres at each such
-    /// join: every cut and step past one moves along it, a step past the new
-    /// end is lost, and the line it saved no longer rebuilds as itself. So
-    /// such a record is joined by place, its doubled fixes with it, unless
-    /// the two joins draw it alike (``earlierJoin(pieces:checks:)``), when
-    /// nothing measured on it can move and the fix joins it.
+    /// A record a 1.7 build wrote does not say. That build joined by place and
+    /// wrote a fix twice where a stretch on the trail met one drawn as its
+    /// fixes, and the hike's trim and steps are measured along that line.
+    /// Joined by the fix it would be a few metres shorter at each such place,
+    /// and every cut and step past one would move. So such a record is joined
+    /// by place, unless both joins draw it alike
+    /// (``earlierJoin(pieces:checks:)``).
     ///
-    /// A 1.7 build knows only place, and reads a record this build wrote by
-    /// it too. Once an answer has changed here, its connectors come back on
-    /// that device, and a cut saved here past one stands a few metres off
-    /// there; nothing on this side can keep that build to a rule it does not
-    /// know. A record it writes again loses this key, and reads here by
-    /// what that build drew.
+    /// A 1.7 build reads this build's records by place as well, so there a cut
+    /// saved here can stand a few metres off.
     public var join: Join
 
     public init(pieces: [Piece], checks: [RouteCheck], join: Join = .fix) {
@@ -263,17 +214,11 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
             ?? Self.earlierJoin(pieces: pieces, checks: checks)
     }
 
-    /// How a record a 1.7 build wrote is joined — see ``join``. By the fix
-    /// where every answer stands as it was saved and each piece begins on
-    /// the point of the saved line the piece before it ends on: each piece
-    /// is then drawn from the saved line, every pair meets on the very same
-    /// point, both joins write it once, and the two lines are one. That
-    /// holds for every assembly Stop makes now, which a 1.7 build's *Looks
-    /// Good* writes again without this key, and for a 1.7 hike whose pieces
-    /// all met within a few centimetres. By place otherwise: a piece that
-    /// begins on the point after the last one's end is a fix that build
-    /// wrote twice, and an answer it changed was drawn, and measured on,
-    /// with its connectors.
+    /// How a record with no ``join`` is joined. By the fix where every answer
+    /// stands as it was saved and each piece begins on the saved point the one
+    /// before it ends on: the two joins then draw one line. That is so for
+    /// every assembly Stop makes now, which a 1.7 build's *Looks Good* writes
+    /// again without the key. By place otherwise.
     static func earlierJoin(pieces: [Piece], checks: [RouteCheck]) -> Join {
         guard checks.allSatisfy({ $0.choice == $0.savedChoice }) else { return .place }
         let checksByID = Dictionary(checks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -289,39 +234,33 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         return .fix
     }
 
-    /// How many stretches the hiker has not looked at yet.
+    /// Not looked at yet.
     public var uncheckedCount: Int { checks.count { !$0.isChecked } }
 
-    /// Whether every stretch is drawn the way it was saved.
     public var isAsSaved: Bool { checks.allSatisfy { $0.choice == $0.savedChoice } }
 
-    /// Every stretch back to the way it was saved, the hiker's looks kept.
+    /// Every stretch as it was saved, the hiker's looks kept.
     public var asSaved: Self {
         var reset = self
         for index in reset.checks.indices { reset.checks[index].choice = reset.checks[index].savedChoice }
         return reset
     }
 
-    /// Whether every stretch can be drawn the way it is answered from `raw`
-    /// — see ``canDraw(_:of:raw:)``.
+    /// Whether every answer can be drawn: see ``canDraw(_:of:raw:)``.
     public func isDrawable(raw: [RouteCoordinate]) -> Bool {
         checks.allSatisfy { Self.canDraw($0.choice, of: $0, raw: raw) }
     }
 
-    /// Whether `check` can be drawn under `choice` from the recorded trace
-    /// `raw`: as it was saved, always; as one of its alternatives, which
-    /// travel with it; as its fixes only where `raw` holds them — see the
-    /// file header.
+    /// As it was saved, always; as an alternative, which travels with it; as
+    /// its fixes, only where `raw` holds them.
     ///
-    /// A hike that kept no trace kept none because its saved line never left
-    /// it, so no stretch of it was saved as anything but its fixes, and
-    /// drawing one as its fixes is drawing it as it was saved.
+    /// A hike with no trace kept none because its line never left it, so none
+    /// of its stretches was saved as anything but its fixes.
     public static func canDraw(_ choice: RouteCheck.Choice, of check: RouteCheck, raw: [RouteCoordinate]) -> Bool {
         guard choice != check.savedChoice else { return true }
         switch choice {
         case .matched:
-            // Only ever the saved choice: a stretch saved as its fixes has
-            // no mapped trail kept for it.
+            // A stretch saved as its fixes keeps no mapped trail.
             return false
         case .alternative(let id):
             return check.alternatives.contains { $0.id == id && !$0.points.isEmpty }
@@ -330,17 +269,15 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         }
     }
 
-    /// The line under the choices that stand — see the file header.
+    /// The line under the choices that stand.
     ///
-    /// A stretch that cannot be drawn under its choice (see
-    /// ``canDraw(_:of:raw:)``) keeps the points it was saved with, so the
-    /// line is never shorter than it was; a caller about to keep the line
-    /// asks ``isDrawable(raw:)`` first.
+    /// A stretch that cannot be drawn under its choice keeps the points it was
+    /// saved with, so whoever is about to save the line asks
+    /// ``isDrawable(raw:)`` first.
     ///
     /// - Parameters:
-    ///   - saved: The line as it was saved at Stop.
-    ///   - raw: The recorded trace, or nothing where the hike kept none
-    ///     because its saved line never left it.
+    /// - saved: The line as Stop saved it.
+    /// - raw: The recorded trace, empty where the hike kept none.
     public func line(saved: [RouteCoordinate], raw: [RouteCoordinate]) -> Line {
         var route: [RouteCoordinate] = []
         route.reserveCapacity(saved.count)
@@ -359,7 +296,6 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         return Line(route: route, checkRanges: ranges, pieceRanges: pieceRanges)
     }
 
-    /// The points one check's stretch is drawn with under the choice it has.
     public static func stretch(
         of check: RouteCheck,
         saved: [RouteCoordinate],
@@ -368,7 +304,7 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         stretch(of: check, choosing: check.choice, saved: saved, raw: raw)
     }
 
-    /// The points one check's stretch would be drawn with under `choice`.
+    /// The points `check` would be drawn with under `choice`.
     public static func stretch(
         of check: RouteCheck,
         choosing choice: RouteCheck.Choice,
@@ -385,9 +321,8 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         case .gps:
             var fixes = slice(raw, check.rawRange)
             guard !fixes.isEmpty else { return savedStretch }
-            // A straight line across ground nobody observed is no measurement
-            // whichever way it was chosen, so it says so on the point it
-            // arrives at — see ``RouteProvenance``.
+            // A straight line across a gap is no measurement, even when it is
+            // chosen.
             if check.kind == .gap, fixes.count > 1 { fixes[fixes.count - 1].provenance = .inferred }
             return fixes
         }
@@ -398,65 +333,40 @@ nonisolated public struct RouteAssembly: Codable, Equatable, Sendable {
         return Array(points[range])
     }
 
-    /// Whether `next`, the first point of a stretch, is `last`, the point the
-    /// line already ends with, drawn again: the fix the two stretches meet
-    /// at, which the line writes once.
+    /// Whether `next`, the first point of a stretch, is `last`, the line's
+    /// own, drawn again. The one rule wherever a recording's line is joined:
+    /// Stop, the pieces it keeps and the rebuild here have to agree, or a
+    /// piece names points of another line.
     ///
-    /// The one rule for it wherever a recording's line is joined end to end:
-    /// the matcher's legs resolved at Stop, the pieces Stop keeps of them,
-    /// and the line put together again here. The three have to agree, or a
-    /// piece names points of some other line, and Stop keeps no assembly
-    /// that does not rebuild the line it saved.
+    /// The time a fix was recorded makes it one, because it can stand in two
+    /// places: on the trail in a matched stretch, and a few metres off in one
+    /// drawn as its fixes. Joined by place, both would be kept, with a leg of
+    /// no seconds between them. The line keeps `last`, whose
+    /// ``RouteCoordinate/provenance`` and ``RouteCoordinate/boundary`` say how
+    /// the fix was reached, except where the walk resumed
+    /// (``isResumedAt(_:_:)``).
     ///
-    /// A fix can stand in two places. A stretch the matcher moved onto the
-    /// trail draws it on the trail, and one drawn as its fixes draws it
-    /// where it was recorded, a few metres off: a confident stretch beside
-    /// an ambiguous one, or beside a gap nothing bridged, meets it like that
-    /// at each end. Both carry the time the fix was recorded, so that is
-    /// what makes them one. Matched by place alone, both were kept: a
-    /// connector nobody walked, a step of no seconds for anything that
-    /// divides by time, and a kink in the line. The line keeps the point it
-    /// already has, the one whose leg arrives at the fix, and so the one
-    /// whose ``RouteCoordinate/provenance`` and ``RouteCoordinate/boundary``
-    /// say how it was reached — except at a fix the walk resumed at
-    /// (``isResumedAt(_:_:)``), which the stretch after it draws.
-    ///
-    /// Without one time on both (a point drawn where nobody recorded the
-    /// hiker carries none), two points are one fix only where one stands on
-    /// the other, within ``joinMeters``, and they agree on whether a pause
-    /// arrives there, so a pause is never written over.
+    /// Without a time on both, they are one only within ``joinMeters`` and
+    /// where they agree on a pause, so a pause is never written over.
     public static func isSameFix(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
         if let recorded = last.timestamp, recorded == next.timestamp { return true }
         return last.isPauseBoundary == next.isPauseBoundary
             && RouteGeometry.distanceMeters(from: last.clCoordinate, to: next.clCoordinate) <= joinMeters
     }
 
-    /// Whether the fix two stretches meet at, `last` as the one before draws
-    /// it and `next` as the one after does, is where the walk resumed after
-    /// a pause, so that the line draws it as `next` does.
+    /// Whether the fix two stretches meet at is where the walk resumed after a
+    /// pause, so that the line draws it as `next` does.
     ///
-    /// Everywhere else the line keeps `last` (``isSameFix(_:_:)``), because
-    /// the fix ends walking as much as it begins it. A pause is no trail and
-    /// no distance (``RouteBoundary``), so the fix it arrives at begins the
-    /// walking after it and ends nothing. The paused leg before it is drawn
-    /// straight between whatever the walking either side drew, and that is
-    /// where its last point comes from. Kept, it held the walk after a pause
-    /// on the trail when that walk was handed back to its fixes, as much as
-    /// the candidate radius from where it was recorded, and changed that
-    /// walk's length. Both points say a pause arrives there.
-    ///
-    /// The matcher's legs resolved at Stop go by the same rule, so Stop and
-    /// the line put together again here agree. Where every answer stands as
-    /// it was saved, both stand where the matcher put the fix, so the line
-    /// Stop saves stands where it did.
+    /// That fix begins the walking after the pause and ends nothing. Kept as
+    /// `last`, it would hold that walk on the trail after its stretch was
+    /// handed back to its fixes, and change its length. The matcher's legs go
+    /// by the same rule at Stop.
     public static func isResumedAt(_ last: RouteCoordinate, _ next: RouteCoordinate) -> Bool {
         last.isPauseBoundary && next.isPauseBoundary
     }
 
     /// Appends `stretch`, writing the point it shares with the line's end
-    /// once — see ``isSameFix(_:_:)`` and ``isResumedAt(_:_:)``, or
-    /// ``Join/place`` for a 1.7 build's, which kept the line's end wherever
-    /// it joined.
+    /// once.
     ///
     /// - Returns: where the stretch begins in `route`, or `nil` for one with
     ///   no points.

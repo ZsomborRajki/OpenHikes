@@ -2,34 +2,20 @@
 //  RouteTrimSession.swift
 //  OpenHikes
 //
-//  One visit to *Edit Route* on a hike that was recorded or imported: the
-//  whole line it works on, where the two cuts stand on it, how each stretch
-//  to check is answered, and what the map draws of all three.
+//  One visit to *Edit Route*: the whole line it works on, where the two cuts
+//  stand on it, how each stretch to check is answered, and what the map draws
+//  of all three.
 //
-//  ## The whole line
+//  The line is not the one the hike has now but the one it was saved with,
+//  under the answers that stand, with the hike's trim as two cuts on it: see
+//  ``RouteEditSources``.
 //
-//  Not the line the hike has now but the one it was saved with, put together
-//  under the answers that stand, with the hike's trim as two cuts on it — see
-//  ``RouteEditSources``. Changing an answer puts the line together again and
-//  moves the cuts with the ground they stood on.
+//  ``SheetPresentation`` keeps a visit while the screen's route is on the path,
+//  so that a turn of the phone keeps the cuts. The pop ends it, which takes its
+//  handles off the map.
 //
-//  ## Whose it is
-//
-//  ``SheetPresentation`` keeps one for as long as the screen's route is on
-//  the path, for the reason it keeps every pushed screen's state: a turn of
-//  the phone builds the screen again in the other host, and the cuts a hiker
-//  placed must not go back to the ends. The pop that takes the screen away
-//  ends it, which is what takes its handles off the map.
-//
-//  ## Two readers, neither a screen's body
-//
-//  The cuts move at drag frequency, from the chart in the sheet and from the
-//  handles on the map. The map reads them directly (see `MapRouteTrim.swift`),
-//  and in the sheet only the leaf views that draw them do, so a drag redraws
-//  the chart, the figures and the Save button and nothing above them — see
-//  *Render isolation, in practice* in `AGENTS.md`. Both cuts are `Double`s,
-//  which Observation filters a same-value write of, so a handle held still
-//  wakes nothing.
+//  The cuts move at drag frequency. The map reads them directly, and in the
+//  sheet only the leaf views that draw them do.
 //
 
 import Algorithms
@@ -41,168 +27,139 @@ import RealModule
 
 @Observable
 final class RouteTrimSession {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
+    /// See ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }
 
-    /// The least a trim may leave: two handles closer than this are one
-    /// place, and a line that short is no hike.
+    /// The least a trim may leave.
     static let minimumKeptMeters = 50.0
-    /// How near its end a cut has to be to count as standing on it.
+    /// How near its end of the line a cut counts as standing on it.
     static let endToleranceMeters = 0.5
-    /// The least a stretch picked out may be: shorter than the least a trim
-    /// leaves, because a tangle of fixes at a rest is a stretch worth
-    /// straightening.
+    /// The least a stretch picked out may be. Less than a trim leaves, because
+    /// a tangle of fixes at a rest is worth straightening.
     static let minimumStretchMeters = 10.0
 
-    /// Moves when the whole line is put together anew — a load, or an answer
-    /// changed — which is rare; the map and the screen read ``line`` when it
-    /// does.
+    /// Moves when the whole line is put together anew, which is when the map
+    /// and the screen read ``line``.
     private(set) var lineRevision = 0
     @ObservationIgnored private(set) var line: RouteTrimLine?
-    /// What the visit works from. Kept to tell the same hike again from a
-    /// new one, and for what a save compares against.
+    /// Tells the same hike from a new one, and is what a save compares
+    /// against.
     @ObservationIgnored private(set) var sources: RouteEditSources?
-    /// Moves each time the visit starts over on new ``sources``: which of
-    /// them the screen is showing. *Looks Good* names the one it was drawn
-    /// over, so a look is never taken at sources that landed after the tap
-    /// — see ``confirmChecks(in:tappedOn:)``.
+    /// Moves each time the visit starts over on new ``sources``. *Looks Good*
+    /// names the one it was drawn over: see ``confirmChecks(in:tappedOn:)``.
     private(set) var sourcesRevision = 0
 
-    /// Where the kept line begins and ends, in metres along ``line``.
+    /// In metres along ``line``.
     private(set) var startMeters = 0.0
     private(set) var endMeters = 0.0
-    /// The pauses standing on the line's own two ends that the cuts take
-    /// off, which no distance along the line can say — see
-    /// ``RouteTrim/EndPauses``. Only an offer sets one
-    /// (``takeOff(_:at:)``); placing that handle by hand clears it.
+    /// The pauses on the line's own ends that the cuts take off, which no
+    /// distance can say: see ``RouteTrim/EndPauses``. Only ``takeOff(_:at:)``
+    /// sets one, and moving that handle by hand clears it.
     private(set) var pausesTakenOff: RouteTrim.EndPauses = []
 
-    /// What has been done to the whole line beyond its cuts, in the order it
-    /// was done — see ``RouteStep`` and `RouteTrimSession+Steps.swift`. The
-    /// hike's own when the visit opens.
+    /// What has been done to the whole line beyond its cuts, in order: see
+    /// ``RouteStep``. The hike's own when the visit opens.
     private(set) var steps: [RouteStep] = []
-    /// Whether the two handles are picking a stretch out rather than cutting
-    /// the ends off: what *Change a Stretch* turns on. The cuts the hiker
-    /// had placed are a step by then, so nothing reads the handles as cuts.
+    /// Whether the handles pick a stretch out. The cuts are a step by then, so
+    /// nothing reads the handles as cuts.
     private(set) var isSelectingStretch = false
-    /// Whether the line the cuts leave already ends where it began
-    /// (``RouteSteps/endsMeet(_:)``), so there is nothing to double back or
-    /// close. Written as the cuts move, and filtered when it stays the same,
-    /// so a handle dragged wakes the menu that reads it only when it turns.
+    /// Whether the line the cuts leave ends where it began
+    /// (``RouteSteps/endsMeet(_:)``), with nothing to double back or close.
+    /// Kept, not worked out, so a dragged handle wakes the menu that reads it
+    /// only when it turns.
     private(set) var keptEndsMeet = false
-    /// Whether the handles picking a stretch out have the whole line between
-    /// them, which is nothing to take out. Kept as ``keptEndsMeet`` is.
+    /// Whether the stretch picked out is the whole line, which cannot be taken
+    /// out. Kept as ``keptEndsMeet`` is.
     private(set) var picksWholeLine = false
-    /// Whether the start handle marks where a loop could begin instead: the
-    /// line is a loop, its start is cut and its end is not. Kept as
-    /// ``keptEndsMeet`` is, for the menu that reads it.
+    /// Whether the line is a loop cut at its start alone, so that it could
+    /// begin there instead. Kept as ``keptEndsMeet`` is.
     private(set) var canStartLoopAtCut = false
-    /// Whether a path is being asked for, which shows a spinner beside the
-    /// button that asked. Set only inside ``holdingSteps(_:)``: the buttons
-    /// are held by ``isMakingStep`` and do not ask this.
+    /// Whether a path is being asked for. Shows a spinner, and holds nothing:
+    /// ``isMakingStep`` does.
     var isRouting = false
-    /// Whether a step is being worked out and drawn, which holds every
-    /// control that changes the line: one change at a time, each made on
-    /// the line the one before it left — see ``holdingSteps(_:)``.
+    /// Whether a step is being worked out, which holds every control that
+    /// changes the line: each change is made on the line the one before it
+    /// left.
     private(set) var isMakingStep = false
 
-    /// The stretches to check, as the hiker has answered them. Empty for a
-    /// hike with none. An answer is here the moment it is given, and the
-    /// line catches up with it — see ``settled()``.
+    /// The stretches to check, as the hiker has answered them. An answer is
+    /// here at once, and the line catches up: see ``settled()``.
     private(set) var checks: [RouteCheck] = []
-    /// The stretch the hiker is looking at, which the map picks out.
+    /// The stretch the map picks out.
     private(set) var focusedCheckID: Int?
-    /// Whether the hike still asks for a look — see ``RouteEdit/isOwedALook``.
+    /// See ``RouteEdit/isOwedALook``.
     private(set) var isOwedALook = false
-    /// Whether the line the editor opened on has an original to go back to,
-    /// which is what *Revert to Original* is offered for. A record that no
-    /// longer describes the hike's line has none — see ``RouteEditSources``.
+    /// What *Revert to Original* is offered for. A record that no longer
+    /// describes the hike's line has none.
     private(set) var hasOriginal = false
-    /// How long the line the hike has now is, which the figures measure
-    /// what a save would take off, or give back, against.
+    /// The length of the line the hike has now, which the figures are measured
+    /// against.
     @ObservationIgnored private(set) var currentLengthMeters = 0.0
-    /// How long the line the hike has now was being recorded, carried
-    /// through its steps as a save carries the edited line's — see
-    /// ``EditedLine/recordedSeconds(of:cutTo:)``. What a save measures
-    /// the time it takes off the recording's own walk against.
+    /// Its recorded time, carried through its steps: see
+    /// ``EditedLine/recordedSeconds(of:cutTo:)``.
     @ObservationIgnored private(set) var currentRecordedSeconds: TimeInterval = 0
     /// How long each stretch is under each of its answers, by the stretch's
-    /// id: what tells two answers apart in the list.
+    /// id.
     @ObservationIgnored private(set) var choiceMeters: [Int: [RouteCheck.Choice: Double]] = [:]
-    /// The stretches of the hike's own line, as the map still draws it, that
-    /// an answer changed in this visit has replaced. The map covers them.
+    /// The stretches of the hike's own line that this visit has replaced. The
+    /// map still draws that line, so it covers them.
     @ObservationIgnored private(set) var staleStretches: [[CLLocationCoordinate2D]] = []
 
-    /// Whether a save or a revert is under way, which holds the buttons.
+    /// Holds the buttons.
     var isSaving = false
-    /// Why the last one did not land, while its alert is up.
+    /// Why the last save did not land, while its alert is up.
     var refusal: RouteEditRefusal?
 
-    /// The Health replacement the last save or revert started, if it owed
-    /// one — see ``RouteEditWorkout``. Kept so a suite can wait for it.
+    /// The Health replacement the last save started, kept for a suite to wait
+    /// on.
     @ObservationIgnored var workoutReplacement: Task<Void, Never>?
 
     @ObservationIgnored private weak var preview: RouteTrimPreview?
     @ObservationIgnored private(set) var isEnded = false
-    /// Which load is the newest, so an older one landing late is dropped,
-    /// and a rebuild that a load overtook with it.
+    /// Which load is the newest, so an older one that lands late is dropped.
     @ObservationIgnored private var loads = 0
-    /// The rebuild under way, if any, and which one is the newest — see
-    /// ``catchUp()``.
+    /// The rebuild under way, and which is the newest: see ``catchUp()``.
     @ObservationIgnored private var rebuilding: Task<Void, Never>?
     @ObservationIgnored private var rebuilds = 0
-    /// Where each cut was last placed, and on which line: by the hike's own
-    /// trim, or by hand. An answer moves a cut from here, never from where
-    /// the answer before it left the cut, so changing an answer and changing
-    /// it back puts the cut back where it was.
+    /// Where each cut was last placed, and on which line. An answer moves a
+    /// cut from here and not from where the last answer left it, so an answer
+    /// changed back puts the cut back.
     @ObservationIgnored private var anchors: [RouteTrimHandle: (line: RouteTrimLine, meters: Double)] = [:]
-    /// The ends the hike's own trim took something off when the visit
-    /// opened, which is what a save tells a moved end from a kept one by —
-    /// see ``EditedLine/ClockEnd``.
+    /// The ends already cut when the visit opened: see
+    /// ``EditedLine/ClockEnd``.
     @ObservationIgnored private(set) var cutWhenLoaded: Set<RouteTrimHandle> = []
-    /// Whether the line the hike has, which is the one the map draws for it,
-    /// is the whole line this visit opened on: nothing was cut off it before.
+    /// Whether nothing was cut off the line the map draws for the hike.
     @ObservationIgnored private var ownLineIsWhole = true
-    /// Whether the cuts the hiker had placed became a step only so a stretch
-    /// could be picked out, with nothing made on them since: leaving the
-    /// stretch alone gives them back as cuts.
+    /// Whether the cuts became a step only so a stretch could be picked out:
+    /// leaving the stretch alone gives them back as cuts.
     @ObservationIgnored private(set) var trimStepIsOnlyForTheStretch = false
-    /// Who draws a path, and who knows where the junctions are. `nil` on a
-    /// launch with neither, where a stretch can still be straightened or
-    /// taken out — see ``RouteReroute``.
+    /// `nil` on a launch with no router, where a stretch can still be
+    /// straightened or taken out: see ``RouteReroute``.
     @ObservationIgnored var routing: RouteReroute.Services?
-    /// How far along the line each junction it passes is, once that is
-    /// known: what a pull on the map is bounded by.
+    /// In metres along the line, once known: what bounds a pull on the map.
     @ObservationIgnored var junctionMeters: [Double] = []
     @ObservationIgnored private var junctionSearch: Task<Void, Never>?
 
     var totalMeters: Double { line?.totalMeters ?? 0 }
 
-    /// Whether either cut takes anything off the whole line.
     var isTrimmed: Bool { cuts(.start) || cuts(.end) }
 
     var keptRange: ClosedRange<Double> { startMeters...max(startMeters, endMeters) }
 
-    /// The cuts as a save would store them: `nil` while neither takes
-    /// anything off, which is no trim at all.
+    /// As a save stores them: `nil` while neither takes anything off.
     var trim: ClosedRange<Double>? { isTrimmed ? keptRange : nil }
 
-    /// The pieces of the line with the answers that stand now.
     var assembly: RouteAssembly? {
         guard var pieces = sources?.edit?.assembly else { return nil }
         pieces.checks = checks
         return pieces
     }
 
-    /// Whether a save would change the hike: a cut moved, an answer, or a
-    /// step made or undone. Not while a stretch is being picked out: what
-    /// is done to it comes first, or leaving it alone.
+    /// Whether a save would change the hike. Not while a stretch is being
+    /// picked out.
     var hasChanges: Bool {
-        // Read before anything can return: the Save button asks this before
-        // the line has loaded, and what it read then is all it is told of.
-        // With nothing read, it never heard that there was a line, or that a
-        // cut on it had moved.
+        // Read before anything can return: the Save button asks before the
+        // line has loaded, and Observation tells it only of what it read then.
         _ = lineRevision
         guard let sources, line != nil, !isSelectingStretch else { return false }
         return steps != (sources.edit?.routeSteps ?? [])
@@ -212,32 +169,27 @@ final class RouteTrimSession {
     }
 
     /// Whether the map has to draw the kept line itself, because the hike's
-    /// own line on it is not that line: an earlier trim cut ground off that
-    /// a handle can now be dragged back over, or the line is drawn under an
-    /// answer changed in this visit.
+    /// own line there is another: cut before, stepped, or answered otherwise.
     var drawsKeptLine: Bool {
         guard let sources, let line else { return false }
         return !ownLineIsWhole || line.steps != (sources.edit?.routeSteps ?? [])
             || line.choices != RouteTrimLine.choices(of: sources.edit?.assembly?.checks ?? [])
     }
 
-    /// The ways `check` can be drawn on this device, in the order it offers
-    /// them — see ``RouteEditSources/choices(of:)``.
+    /// See ``RouteEditSources/choices(of:)``.
     func choices(of check: RouteCheck) -> [RouteCheck.Choice] {
         sources?.choices(of: check) ?? check.availableChoices
     }
 
-    /// Whether two trims are the same cuts: both none, or each end within
-    /// ``endToleranceMeters`` of the other's. Internal for the stored-cuts
-    /// suite, which holds it to the boundary.
+    /// Whether two trims are the same cuts, each end within
+    /// ``endToleranceMeters``.
     static func isSame(_ one: ClosedRange<Double>?, _ other: ClosedRange<Double>?) -> Bool {
         guard let one, let other else { return one == nil && other == nil }
         return isSameEnd(one.lowerBound, other.lowerBound) && isSameEnd(one.upperBound, other.upperBound)
     }
 
-    /// Whether two cuts stand at one place on the line. Never for an end
-    /// that is not finite, even beside an equal one: `isApproximatelyEqual`
-    /// calls two equal infinities equal, and an infinite cut is no place.
+    /// Never for an end that is not finite: `isApproximatelyEqual` calls two
+    /// equal infinities equal.
     private static func isSameEnd(_ one: Double, _ other: Double) -> Bool {
         one.isFinite && other.isFinite
             && one.isApproximatelyEqual(to: other, absoluteTolerance: endToleranceMeters)
@@ -245,9 +197,8 @@ final class RouteTrimSession {
 
     // MARK: The line
 
-    /// Starts over on `sources`: the whole line under the hike's answers,
-    /// with the hike's trim as its cuts. The same sources again change
-    /// nothing, so coming back to the screen keeps what was moved.
+    /// Starts over on `sources`. The same ones again change nothing, so coming
+    /// back to the screen keeps what was moved.
     func load(_ sources: RouteEditSources) async {
         guard sources.current.count > 1, sources != self.sources else { return }
         if sources.isUnreadable {
@@ -265,8 +216,8 @@ final class RouteTrimSession {
         guard let measured = try? await RouteTrimLine.measuring(sources, under: saved, steps: made),
               !Task.isCancelled, mine == loads
         else { return }
-        // Everything measured before anything is shown: the list draws each
-        // answer's length the moment it has the answers.
+        // Before anything is shown: the list draws each answer's length as
+        // soon as it has the answers.
         let lengths = await Self.lengths(in: sources, measured: measured)
         guard !Task.isCancelled, mine == loads else { return }
         (currentLengthMeters, choiceMeters, currentRecordedSeconds) = lengths
@@ -294,8 +245,7 @@ final class RouteTrimSession {
         lookForJunctions()
     }
 
-    /// Reads where the new line's junctions are, for the next pull on the
-    /// map — see ``findJunctions()``. On its own time: nothing waits for it.
+    /// Nothing waits for it.
     private func lookForJunctions() {
         junctionSearch?.cancel()
         junctionSearch = Task { [weak self] in await self?.findJunctions() }
@@ -310,19 +260,16 @@ final class RouteTrimSession {
         }
     }
 
-    /// Whether the cut at `handle` takes anything off: it has left its end
-    /// of the line, or takes off the pause standing on it.
+    /// Whether the cut takes anything off, a pause on its end of the line
+    /// included.
     func cuts(_ handle: RouteTrimHandle) -> Bool {
-        // Picking a stretch out, the handles cut nothing.
         guard !isSelectingStretch else { return false }
         return handle.isCut(at: position(of: handle), alongWholeOf: totalMeters, takingOff: pausesTakenOff)
     }
 
-    /// Moves one cut, held at least ``minimumKeptMeters`` short of the other
-    /// and inside the line. A handle moved by hand stands where it was put,
-    /// so it no longer takes off a pause on its end. A touch that leaves it
-    /// where it was, as the chart's drag makes on the way down, moves
-    /// nothing.
+    /// Moves one cut, held short of the other and inside the line. A handle
+    /// moved by hand no longer takes off a pause on its end. One left where it
+    /// was moves nothing, as the chart's drag does on the way down.
     func move(_ handle: RouteTrimHandle, to meters: Double) {
         let total = totalMeters
         guard total > 0, meters.isFinite else { return }
@@ -339,8 +286,7 @@ final class RouteTrimSession {
         noteCuts()
     }
 
-    /// Says what the cuts now stand on, for what reads it rather than them —
-    /// see ``keptEndsMeet`` and ``picksWholeLine``.
+    /// Writes what is read in place of the cuts: see ``keptEndsMeet``.
     private func noteCuts() {
         guard let line, let start = keptSpot(of: .start), let end = keptSpot(of: .end) else { return }
         keptEndsMeet = RouteSteps.endsMeet(start.coordinate, end.coordinate)
@@ -350,9 +296,8 @@ final class RouteTrimSession {
             && pausesTakenOff.isEmpty
     }
 
-    /// Runs `change` as the one change to the line under way, holding every
-    /// control that would make another — see ``isMakingStep``. `nil` when
-    /// another is under way already.
+    /// Runs `change` as the one change under way: see ``isMakingStep``. `nil`
+    /// when another is.
     @discardableResult func holdingSteps<Result>(_ change: () async -> Result) async -> Result? {
         guard !isMakingStep else { return nil }
         isMakingStep = true
@@ -360,12 +305,11 @@ final class RouteTrimSession {
         return await change()
     }
 
-    /// Cuts `stretch` off the end of the line `handle` stands on: what the
-    /// offer under *Not on Foot* does — see ``RouteCarriedEnds``.
+    /// Cuts `stretch` off its end of the line, for the offer under *Not on
+    /// Foot*.
     ///
-    /// A drive that ends the line paused, with only the fix it took up again
-    /// on after it, has no length on the line, so its inner edge is the
-    /// line's own end. The cut stands there, and takes off the pause.
+    /// A drive with only the fix after it left has no length on the line, so
+    /// the cut stands on the line's end and takes off the pause.
     func takeOff(_ stretch: RouteCarriedEnds.Stretch, at handle: RouteTrimHandle) {
         let edge = Self.innerEdge(of: stretch, at: handle)
         move(handle, to: edge)
@@ -379,8 +323,7 @@ final class RouteTrimSession {
         }
     }
 
-    /// Whether the cut at `handle` already takes `stretch` off: it stands at
-    /// the stretch's inner edge or past it, and is a cut.
+    /// Whether the cut at `handle` already takes `stretch` off.
     func hasTakenOff(_ stretch: RouteCarriedEnds.Stretch, at handle: RouteTrimHandle) -> Bool {
         let edge = Self.innerEdge(of: stretch, at: handle)
         let isPast = switch handle {
@@ -390,7 +333,7 @@ final class RouteTrimSession {
         return isPast && cuts(handle)
     }
 
-    /// The edge of `stretch` the walk is on.
+    /// Where the walk begins or ends.
     private static func innerEdge(of stretch: RouteCarriedEnds.Stretch, at handle: RouteTrimHandle) -> Double {
         switch handle {
         case .start: stretch.range.upperBound
@@ -398,7 +341,7 @@ final class RouteTrimSession {
         }
     }
 
-    /// Slides one cut along the line towards where a finger is on the map.
+    /// Slides one cut along the line towards a finger on the map.
     func move(_ handle: RouteTrimHandle, toward coordinate: CLLocationCoordinate2D) {
         guard let meters = line?.distance(nearest: coordinate, around: position(of: handle)) else { return }
         move(handle, to: meters)
@@ -406,16 +349,16 @@ final class RouteTrimSession {
 
     // MARK: The map
 
-    /// Puts the cuts on the map. An ended session is never shown again: the
-    /// pop that ended it builds its screen once more on the way out.
+    /// An ended visit is never shown again: the pop that ended it builds its
+    /// screen once more on the way out.
     func show(on preview: RouteTrimPreview) {
         guard !isEnded else { return }
         self.preview = preview
         preview.present(self)
     }
 
-    /// Takes the cuts off the map, for good — see the file header — and
-    /// stops reading the line's junctions, which may be asking Overpass.
+    /// For good. Also stops the search for junctions, which may be asking
+    /// Overpass.
     func end() {
         isEnded = true
         junctionSearch?.cancel()
@@ -423,25 +366,21 @@ final class RouteTrimSession {
     }
 }
 
-// What a visit does beyond placing its two cuts. An extension rather than
-// more of the class for its length alone; in this file because it writes the
-// state the class keeps to itself.
+// In this file, because it writes the state the class keeps private.
 extension RouteTrimSession {
     // MARK: The stretches to check
 
-    /// Picks a stretch out on the map, or none.
+    /// `nil` for none.
     func focus(onCheck id: Int?) {
         guard focusedCheckID != id else { return }
         focusedCheckID = id
     }
 
-    /// Answers for a stretch. The answer stands at once; the whole line is
-    /// put together again under it, and each cut goes back to the ground
-    /// it was placed on — see ``anchors``.
+    /// The answer stands at once. The line is put together again under it, and
+    /// each cut goes back to the ground it was placed on: see ``anchors``.
     func choose(_ choice: RouteCheck.Choice, forCheck id: Int) async {
-        // An answer puts the line together again under the steps made on
-        // it, whose distances were measured on the line the old answer
-        // drew: with a step made, the answers stand.
+        // Not once a step is made: its distances were measured on the line the
+        // old answer drew.
         guard line != nil, !isSaving, !isMakingStep, steps.isEmpty,
               let index = checks.firstIndex(where: { $0.id == id }),
               checks[index].choice != choice,
@@ -452,10 +391,9 @@ extension RouteTrimSession {
         await catchUp()
     }
 
-    /// Puts the line together again under ``checks``, after any rebuild
-    /// already under way and never beside it. Each takes the answers as they
-    /// stand when it begins, so one given while another is being drawn is
-    /// not lost, and the last answer given is the one the line ends under.
+    /// Puts the line together again under ``checks``, after any rebuild under
+    /// way and never beside it. Each takes the answers as they stand when it
+    /// begins, so the line ends under the last one given.
     private func catchUp() async {
         rebuilds += 1
         let mine = rebuilds
@@ -464,16 +402,14 @@ extension RouteTrimSession {
             await previous?.value
             guard let self else { return }
             await rebuildUnderChecks()
-            // The newest lets ``settled()`` go; an older one leaves it
-            // waiting on the newest.
+            // Only the newest lets ``settled()`` go.
             if rebuilds == mine { rebuilding = nil }
         }
         rebuilding = next
         await next.value
     }
 
-    /// Waits until the line is drawn under every answer given: what Save and
-    /// *Looks Good* do first.
+    /// Waits until the line is drawn under every answer given.
     func settled() async {
         while let pending = rebuilding { await pending.value }
     }
@@ -492,16 +428,14 @@ extension RouteTrimSession {
         startMeters = min(max(start, 0), after.totalMeters)
         endMeters = min(max(end, startMeters), after.totalMeters)
         noteCuts()
-        // The junctions a pull is bounded by were measured along the line
-        // the old answer drew.
+        // They were measured along the line the old answer drew.
         junctionMeters = []
         lineRevision += 1
         lookForJunctions()
     }
 
-    /// The length of the hike's line, and of every stretch under every
-    /// answer it can take; and the recorded time of the hike's line, from
-    /// the whole line it was cut from, `measured`.
+    /// The recorded time comes from `measured`, the whole line the hike's was
+    /// cut from.
     @concurrent
     nonisolated private static func lengths(
         in sources: RouteEditSources,
@@ -519,7 +453,7 @@ extension RouteTrimSession {
     }
 
     /// Each stretch whose answer differs from the hike's, as the hike's own
-    /// line draws it. A handful of stretches, each a slice.
+    /// line draws it.
     private static func staleStretches(
         of assembly: RouteAssembly?,
         in sources: RouteEditSources
@@ -534,9 +468,8 @@ extension RouteTrimSession {
         }
     }
 
-    /// Takes `looked` as what the visit works from, where the hike's edit
-    /// record has changed under it and its line has not: the stretches'
-    /// looks, kept on the answers that stand in this visit.
+    /// Takes on an edit record that has changed under the visit while its line
+    /// has not: the stretches' looks, on the answers given here.
     func adopt(_ looked: RouteEditSources) {
         guard looked.current == sources?.current else { return }
         let stored = looked.edit?.assembly?.checks ?? []
@@ -551,18 +484,16 @@ extension RouteTrimSession {
 
     // MARK: Saving
 
-    /// The line the cuts and the answers leave, measured for a save — see
-    /// ``EditedLine``. `nil` while nothing has changed. Waits for the line
-    /// to be drawn under every answer given first.
+    /// What a save writes, or `nil` while nothing has changed.
     func editedLine() async -> EditedLine? {
         await settled()
-        // A line drawn under other answers than the ones it would be saved
-        // with is no line to keep.
+        // A line drawn under other answers than it would be saved with is not
+        // kept.
         guard let line, let sources, hasChanges, line.choices == RouteTrimLine.choices(of: checks),
               line.steps == steps, !isSelectingStretch
         else { return nil }
         var pieces = assembly
-        // A save is a look: the hiker has had every stretch in front of them.
+        // A save is a look at every stretch.
         for index in (pieces?.checks ?? []).indices { pieces?.checks[index].isChecked = true }
         let cuts = EditedLine.Cuts(range: trim, takingOff: pausesTakenOff)
         return await Self.edited(
@@ -577,14 +508,15 @@ extension RouteTrimSession {
 
     // MARK: Steps
 
-    /// Draws the line again with `next` made on it, and puts the cuts where
-    /// `cuts` says: on the line's ends unless a step that was a cut is being
-    /// given back as one. The one place ``steps`` changes after a load.
+    /// Draws the line again with `next` made on it. The one place ``steps``
+    /// changes after a load.
     ///
-    /// - Parameter isNewStep: whether the last of `next` is a step being
-    ///   made, which has to change the line it is made on to be kept.
+    /// - Parameter cuts: where the cuts go: the line's ends, unless a step
+    ///   that was a cut is given back as one.
+    /// - Parameter isNewStep: whether the last of `next` is being made, and so
+    ///   has to change the line to be kept.
     /// - Returns: whether the line was drawn. A load that overtook it, or a
-    ///   list that leaves the very line there was, changes nothing.
+    ///   list that leaves the same line, changes nothing.
     @discardableResult func redraw(
         with next: [RouteStep],
         cuts: EditedLine.Cuts = EditedLine.Cuts(),
@@ -600,15 +532,13 @@ extension RouteTrimSession {
         guard let after = try? await RouteTrimLine.measuring(sources, under: pieces, steps: next),
               loaded == loads
         else { return false }
-        // A step that does not fit the line leaves the line: it is not one
-        // to keep, whatever else it would have changed.
         if isNewStep, !after.applied.lastStepChangedLine { return false }
         guard after.route != before.route || next.count < steps.count || selectingStretch != isSelectingStretch else {
             return false
         }
-        // The hike's own line is still on the map under this one, and is
-        // not this one: what this one no longer has of it is covered. Worked
-        // out before anything changes, so nothing is seen half changed.
+        // What the hike's own line, still on the map, has and this one does
+        // not is covered. Worked out before anything changes, so nothing is
+        // seen half changed.
         let stale = next == (sources.edit?.routeSteps ?? [])
             ? Self.staleStretches(of: pieces, in: sources)
             : await Self.groundLeft(of: sources.current, by: after.route)
@@ -630,12 +560,10 @@ extension RouteTrimSession {
         return true
     }
 
-    /// The stretches of `current` that `line` does not go over as `current`
-    /// draws them: each run of its legs that `line` has no leg for, between
-    /// the same two points, walked or paused alike. A leg taken out as a
-    /// pause keeps both its points, and the hike's own line still strokes it
-    /// whole underneath. A line turned round or begun somewhere else leaves
-    /// none, and neither does one that only goes on further.
+    /// Each run of `current`'s legs that `line` has no leg for, between the
+    /// same two points and walked or paused alike: a leg taken out as a pause
+    /// keeps both its points, and still has to be covered. A line turned round
+    /// leaves none.
     @concurrent
     nonisolated private static func groundLeft(
         of current: [RouteCoordinate],
@@ -643,7 +571,7 @@ extension RouteTrimSession {
     ) async -> [[CLLocationCoordinate2D]] {
         let kept = Set(line.adjacentPairs().map { Leg($0, $1) })
         var runs: [[CLLocationCoordinate2D]] = []
-        // The legs left, by the index of the point each arrives at.
+        // By the index of the point each leg arrives at.
         var run: ClosedRange<Int>?
         func close() {
             guard let open = run else { return }
@@ -661,8 +589,7 @@ extension RouteTrimSession {
         return runs
     }
 
-    /// A leg of a line, whichever way it is walked, and whether a pause
-    /// opened it.
+    /// Whichever way it is walked, and whether a pause opened it.
     nonisolated private struct Leg: Hashable {
         struct Spot: Hashable, Comparable {
             let latitude: Double
@@ -685,7 +612,7 @@ extension RouteTrimSession {
         }
     }
 
-    /// Puts both handles on a stretch, where they are picking one out.
+    /// For handles that are picking a stretch out.
     func select(_ stretch: ClosedRange<Double>) {
         guard isSelectingStretch, let line else { return }
         startMeters = min(max(stretch.lowerBound, 0), line.totalMeters)
@@ -715,11 +642,11 @@ extension RouteTrimSession {
         )
     }
 
-    /// Where the cut at `handle` stands on the map, or `nil` with no line.
+    /// On the map, or `nil` with no line.
     func spot(of handle: RouteTrimHandle) -> RouteTrimLine.Spot? {
         guard let line else { return nil }
-        // A stretch picked out keeps a pause at either edge on its side —
-        // see `RouteStep.swift` — the pause on an end of the line included.
+        // A stretch keeps a pause at either edge on its side: see
+        // `RouteStep.swift`.
         let takesOffPause = isSelectingStretch || pausesTakenOff.contains(handle.endPause)
         return switch handle {
         case .start: line.startSpot(at: startMeters, takingOffPause: takesOffPause)
@@ -727,8 +654,8 @@ extension RouteTrimSession {
         }
     }
 
-    /// Where the kept line ends on the map: the cut at `handle`, or the
-    /// line's own end while the handles pick a stretch out and cut nothing.
+    /// Where the kept line ends: the cut, or the line's own end while the
+    /// handles cut nothing.
     func keptSpot(of handle: RouteTrimHandle) -> RouteTrimLine.Spot? {
         guard isSelectingStretch, let line else { return spot(of: handle) }
         return switch handle {
@@ -737,7 +664,7 @@ extension RouteTrimSession {
         }
     }
 
-    /// The clock at the cut at `handle`, or `nil` where the line has none.
+    /// `nil` where the line has no clock.
     func timestamp(of handle: RouteTrimHandle) -> Date? {
         line?.timestamp(
             of: handle,
@@ -747,24 +674,22 @@ extension RouteTrimSession {
     }
 }
 
-/// The trim the map draws, if a screen has one up: held in a reference type
-/// for the reason ``WalkHighlight`` is, so the map observes it directly and
-/// no SwiftUI view re-renders for a handle that moved.
+/// The trim the map draws, if a screen has one up. A reference type, so the
+/// map observes it and no view re-renders for a handle that moved.
 @Observable
 final class RouteTrimPreview {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
+    /// See ``LocationManager``'s deinit.
     nonisolated deinit { /* intentionally empty */ }
 
     private(set) var session: RouteTrimSession?
 
-    /// Called by ``RouteTrimSession/show(on:)`` and nothing else.
+    /// For ``RouteTrimSession/show(on:)`` alone.
     func present(_ session: RouteTrimSession) {
         guard self.session !== session else { return }
         self.session = session
     }
 
-    /// Called by ``RouteTrimSession/end()`` and nothing else.
+    /// For ``RouteTrimSession/end()`` alone.
     func withdraw(_ session: RouteTrimSession) {
         guard self.session === session else { return }
         self.session = nil

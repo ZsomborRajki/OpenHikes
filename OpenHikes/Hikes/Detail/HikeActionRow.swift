@@ -2,27 +2,15 @@
 //  HikeActionRow.swift
 //  OpenHikes
 //
-//  The row of equal buttons under a hike's title — the place-card row where
-//  Apple Maps puts Directions, Call and Website: Zoom, Follow, Offline and
-//  Share.
+//  The row of equal buttons under a hike's title: Zoom, Follow, Offline and
+//  Share. A view of its own, so the follow switch and the share payload redraw
+//  this row alone.
 //
-//  Its own view rather than a property of ``HikeDetailView``, so the follow
-//  switch's state and the share payload are read here and a flip of either
-//  redraws this row and nothing above it.
-//
-//  Starting a walk is not here. That is the navigation bar's
-//  ``WalkToggleButton``, which is on screen at every detent.
-//
-//  *Share* is a menu: the route as a file, the route with its photographs
-//  where there are any, the hike's latest walk as a picture, a link to it on
-//  openhikes.app, and the trail sent to the hiker's Apple Watch to keep. On a
-//  launch that can make no link, with no watch to send to and a hike with no
-//  photographs and no walks, it is the one file a tap sends — see
+//  *Share* is a menu while it has more than the file to offer: see
 //  ``shareTile``.
 //
-//  The line is the screen's, read off the main actor (``ShownLine``): this
-//  row is drawn again by every save to the store, and reading `hike.route`
-//  here decoded the whole line on the main actor each time (#1252).
+//  The line is the screen's (``ShownLine``). This row must not read
+//  `hike.route`: every save to the store draws it again.
 //
 
 import Foundation
@@ -33,41 +21,30 @@ import SwiftUI
 
 struct HikeActionRow<OfflineTile: View>: View {
     let hike: Hike
-    /// The hike's line as its screen read it. The tiles that need a line wait
-    /// for it to land, as the rest of the screen does.
+    /// The tiles that need a line wait for it to land.
     let line: ShownLine
-    /// Where the places are measured along the line, kept between passes,
-    /// or `nil` where there is no map — see ``HikePlaceRows``.
+    /// `nil` where there is no map: see ``HikePlaceRows``.
     var placeRows: HikePlaceRows?
-    /// Where a hike's links are made and stopped, or `nil` for a launch that
-    /// must not reach the public database — see
+    /// `nil` for a launch that must not reach the public database: see
     /// ``OpenHikesModel/makeHikeLinkPublisher()``.
     let hikeLinks: HikeLinkSharing?
-    /// The watch link, or `nil` for a launch with none — every hosted suite
-    /// and UI run, see ``OpenHikesModel/makeWatchLink(container:recorder:defaults:storageIsDurable:)``.
-    /// *Send to Apple Watch* is offered only while it has a watch with
-    /// OpenHikes on it.
+    /// `nil` for a launch with no watch link: see
+    /// ``OpenHikesModel/makeWatchLink(container:recorder:defaults:storageIsDurable:)``.
     let watch: WatchSessionCoordinator?
-    /// *Share Picture*: the card of the hike's latest walk, kept by the
-    /// hike's screens rather than here so a turn of the phone does not close
-    /// it — see ``WalkShareSession``.
+    /// Kept by the hike's screens, so that a turn of the phone does not close
+    /// *Share Picture*: see ``WalkShareSession``.
     @Bindable var share: WalkShareSession
     let onZoom: () -> Void
     /// ``OfflineDownloadButton``, or nothing for a map that cannot bulk
-    /// download. Handed in because the download belongs to the screen, which
-    /// owns the downloader and the tile source it captures.
+    /// download. The screen owns the downloader and the tile source it
+    /// captures.
     let offlineTile: OfflineTile
 
-    /// *Share Link* and *Stop Sharing Link* as this screen shows them. This
-    /// body only hands it on and writes where the tile is; the rest is read
-    /// by ``HikeLinkAlerts``.
+    /// Only handed on here: ``HikeLinkAlerts`` reads it.
     @State private var linkRequest = HikeLinkRequest()
-    /// The hike's links, which offer *Stop Sharing Link* while there are any.
-    /// Rows of their own rather than a column on the hike — see
-    /// ``HikeShareLink``.
+    /// *Stop Sharing Link* is offered while there are any.
     @Query private var links: [HikeShareLink]
-    /// How many times *Send to Apple Watch* was pressed on this screen, which
-    /// is what the success haptic is fired by.
+    /// Fires the success haptic.
     @State private var watchSends = 0
 
     init(
@@ -91,12 +68,11 @@ struct HikeActionRow<OfflineTile: View>: View {
         _links = Query(filter: HikeShareLink.sharing(hike.id))
     }
 
-    /// What the hike's links are doing, asked from this screen or one before
-    /// it, which turns the *Share* tile.
+    /// Whether asked from this screen or from one before it.
     private var linkActivity: HikeLinkSharing.Activity? { hikeLinks?.activity(of: hike.id) }
     private var isLinking: Bool { linkActivity != nil }
 
-    /// What VoiceOver says the tile is doing while it turns.
+    /// What VoiceOver says while the tile turns.
     private var linkActivityValue: String {
         switch linkActivity {
         case .sharing: String(localized: "Creating Link…")
@@ -107,18 +83,15 @@ struct HikeActionRow<OfflineTile: View>: View {
 
     private var hasRoute: Bool { line.pointCount > 1 }
 
-    /// The watch link while a paired watch has OpenHikes on it, which is
-    /// never on an iPad or a Mac, and the store is durable — see
-    /// ``WatchSessionCoordinator/offersSending``.
+    /// `nil` without a paired watch that has OpenHikes, or on a store that is
+    /// not durable: see ``WatchSessionCoordinator/offersSending``.
     private var sendingWatch: WatchSessionCoordinator? {
         guard let watch, watch.offersSending else { return nil }
         return watch
     }
 
     var body: some View {
-        // One glass sample for the row rather than one per tile, and the
-        // tiles blend into each other as the row tightens at large text
-        // sizes — see ``GlassStack``.
+        // One glass sample for the row: see ``GlassStack``.
         GlassStack(spacing: ActionTileMetrics.glassSpacing) {
             HStack(spacing: 12) {
                 zoomTile
@@ -127,29 +100,22 @@ struct HikeActionRow<OfflineTile: View>: View {
                 shareTile
             }
         }
-        // On the row rather than on the *Share* menu: an alert attached to a
-        // `Menu` is never presented.
+        // On the row: an alert attached to a `Menu` is never presented.
         .hikeLinkAlerts(linkRequest) {
             guard let hikeLinks else { return }
             Task { await linkRequest.stop(hike, through: hikeLinks) }
         }
-        // On the row for the same reason, and the whole of what a send says
-        // beside its announcement: the menu closes on the tap, and the next
-        // time it opens it offers to take the trail off again.
+        // On the row for the same reason: the menu closes on the tap.
         .sensoryFeedback(HapticMoment.outcomeSucceeded.feedback, trigger: watchSends)
-        // On the row for the same reason, and from the sheet's contents,
-        // never beside it — see *Present modals from inside the sheet's
-        // contents* in `AGENTS.md`. A rotation takes this row away with the
-        // cover still meant to be up, so only a dismissal that cleared the
+        // On the row for the same reason. A rotation takes this row away with
+        // the cover still meant to be up, so only a dismissal that cleared the
         // flag closes the session.
         .fullScreenCover(isPresented: $share.isPresented, onDismiss: share.closed) {
             WalkShareFlow(line: line, session: share)
         }
     }
 
-    /// The walk *Share Picture* is about: the hike's latest, since the
-    /// picture a hiker wants on the way home is of the walk just made. An
-    /// earlier one is shared from its own summary, under *History*.
+    /// The hike's latest walk. An earlier one is shared from its own summary.
     private var latestWalk: HikeWalk? {
         hike.walks?.max { $0.startedAt < $1.startedAt }
     }
@@ -162,10 +128,8 @@ struct HikeActionRow<OfflineTile: View>: View {
         .disabled(!hasRoute)
     }
 
-    /// Shows the live position on the chart and the map, and lets a matched
-    /// fix start a walk. Drawn filled while it is on, like the switch it is —
-    /// and it *is* a switch to VoiceOver, where its name stays the whole
-    /// phrase the visible *Follow* is short for.
+    /// Shows the live position, and lets a matched fix start a walk. VoiceOver
+    /// reads the whole phrase the visible *Follow* is short for.
     private var followTile: some View {
         Toggle(isOn: Bindable(hike).autoFollowEnabled) {
             Text("Follow This Trail")
@@ -175,25 +139,8 @@ struct HikeActionRow<OfflineTile: View>: View {
         .disabled(!hasRoute)
     }
 
-    /// *Share*: the route as a `.gpx` file, the route with its photographs
-    /// for a hike that has some, and a link to the hike on openhikes.app.
-    ///
-    /// A menu, each choice named for what it sends: the two files go to
-    /// different destinations, and a button that picked for the hiker would
-    /// take one of them away — see `HikeActionRow+Archive.swift`, where the
-    /// second was a row at the foot of the card, a screen away from the
-    /// button it is the other form of. The link is for a person rather than
-    /// an app: somebody without OpenHikes, or at a computer
-    /// (``HikeLinkRequest``).
-    ///
-    /// *Send to Apple Watch* is here too, while a paired watch has OpenHikes
-    /// on it: the trail goes to the hiker's own wrist rather than to a
-    /// person, which is still the hike leaving this screen for somewhere
-    /// else, and the place a hiker looks for that.
-    ///
-    /// A launch that can make no link, with no watch to send to, shares a
-    /// hike with no photographs at a tap, as it always did, because the menu
-    /// would hold one choice.
+    /// A menu, each choice named for what it sends, or a button that shares
+    /// the file where that is the only choice.
     @ViewBuilder private var shareTile: some View {
         let route = line.current?.route ?? []
         let sending = sendingWatch
@@ -217,8 +164,7 @@ struct HikeActionRow<OfflineTile: View>: View {
                 }
             } label: {
                 if isLinking {
-                    // Turning while a link is made, which takes a moment and
-                    // the network.
+                    // Making a link takes a moment and the network.
                     ActionTile {
                         ProgressView()
                         Text("Share").font(.caption2.weight(.medium))
@@ -232,7 +178,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             .accessibilityValue(linkActivityValue)
             .accessibilityIdentifier("hike-share-menu")
             .disabled(!hasRoute || isLinking)
-            // Where the share sheet points, as a popover on an iPad or a Mac.
+            // Where the share sheet points as a popover, on an iPad or a Mac.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 linkRequest.anchor = frame
             }
@@ -245,17 +191,11 @@ struct HikeActionRow<OfflineTile: View>: View {
         }
     }
 
-    /// Hands the route to the share sheet as a `.gpx` file — the export half
-    /// of the import this app already does.
+    /// Shares the route as a `.gpx` file.
     ///
-    /// The payload is a `Sendable` ``GPXExport/Track`` snapshot rather than the
-    /// `Hike`: `ShareLink` passes the exporter to the system, which calls it
-    /// off the main actor, where a `@Model` must not be read. Building the
-    /// snapshot is a retain of the route's storage, not a copy of it, and the
-    /// XML itself is written only once a destination is picked.
-    ///
-    /// The preview carries an icon so the sheet's header reads as the document
-    /// being sent rather than as a bare line of text.
+    /// The payload is a `Sendable` snapshot, because the system calls the
+    /// exporter off the main actor, where a `@Model` must not be read. The XML
+    /// is written only once a destination is picked.
     private func gpxLink(
         _ route: [RouteCoordinate],
         @ViewBuilder label: () -> some View
@@ -272,16 +212,13 @@ struct HikeActionRow<OfflineTile: View>: View {
             ),
             label: label
         )
-        // Named here for both of its forms: the tile says only *Share*.
+        // The tile alone says only *Share*.
         .accessibilityLabel("Share hike")
     }
 
-    /// *Share Picture*: the walk's figures and line over a photograph or the
-    /// map, arranged before it is sent — see ``WalkShareFlow``.
-    ///
-    /// Here as well as on the walk's own summary, which is three screens
-    /// down from the hike: a hiker looking to share what they just walked
-    /// looks under *Share*.
+    /// The walk's figures and line over a photograph or the map: see
+    /// ``WalkShareFlow``. Here too, because its own summary is three screens
+    /// down.
     private func pictureButton(of walk: HikeWalk) -> some View {
         Button {
             share.start(walk)
@@ -296,10 +233,8 @@ struct HikeActionRow<OfflineTile: View>: View {
         .accessibilityIdentifier("hike-share-picture")
     }
 
-    /// *Share Link*, and *Stop Sharing Link* once the hike has a link.
-    ///
-    /// The document is read from the line and places this screen holds when
-    /// the button is pressed, never in this body.
+    /// *Share Link*, and *Stop Sharing Link* once the hike has one. The
+    /// document is read when the button is pressed, never in this body.
     @ViewBuilder
     private func linkButtons(through sharing: HikeLinkSharing) -> some View {
         Button {
@@ -312,9 +247,8 @@ struct HikeActionRow<OfflineTile: View>: View {
             )
             linkRequest.share(hike, source: source, through: sharing)
         } label: {
-            // Said before the tap, under the choice, because a link is the
-            // one way of sharing here that puts the hike where anybody holding
-            // its address can read it.
+            // Said before the tap: this is the one choice that anybody holding
+            // the address can read.
             Label {
                 Text("Share Link")
                 Text("Anyone with the link can see this hike.")
@@ -334,14 +268,9 @@ struct HikeActionRow<OfflineTile: View>: View {
     }
 
     /// *Send to Apple Watch*, and *Remove from Apple Watch* once the hike is
-    /// on it — the pair *Share Link* and *Stop Sharing Link* are.
-    ///
-    /// A send keeps the trail on the watch, listed under *Sent from iPhone*
-    /// whatever its age, to follow with the phone out of range — see
-    /// ``WatchSentHikes``. What says it went is a success haptic and, for
-    /// VoiceOver, an announcement: no alert, as *Share Link* raises none
-    /// before its share sheet, and the transfer queues and lands on its own
-    /// whether or not the watch is in reach.
+    /// on it: see ``WatchSentHikes``. A haptic and an announcement say it
+    /// went, with no alert, because the transfer lands on its own whether or
+    /// not the watch is in reach.
     @ViewBuilder
     private func watchButtons(through watch: WatchSessionCoordinator) -> some View {
         Button {
@@ -377,12 +306,8 @@ struct HikeActionRow<OfflineTile: View>: View {
     }
 }
 
-/// *Follow* as an action tile: outlined while off, filled and reading
-/// *Following* while on.
-///
-/// A `ToggleStyle` rather than a button that flips a flag, so the control
-/// keeps the switch semantics a `Toggle` carries — its on/off value and the
-/// label it is announced by — whatever it looks like.
+/// *Follow* as an action tile, filled while on. A `ToggleStyle`, so the
+/// control keeps a switch's value and label for VoiceOver.
 private struct FollowTileToggleStyle: ToggleStyle {
     @Environment(\.isEnabled) private var isEnabled
 

@@ -2,20 +2,15 @@
 //  RouteCheckWording.swift
 //  OpenHikes
 //
-//  What a section to check and its answers are called, on *Edit Route* and on
-//  the hike's own screen — see ``RouteChecksCard`` and
-//  ``HikeRouteCheckNotice``.
-//
-//  The words are the ones the review said them in before a recording was
-//  saved, so they were translated already. Apart from the views that draw
-//  them, so a suite can hold them without a screen.
+//  What a section to check and its answers are called, on *Edit Route*
+//  (``RouteChecksCard``) and on the hike's own screen
+//  (``HikeRouteCheckNotice``). Apart from the views, so that a suite can read
+//  the words.
 //
 
 import Foundation
 import OpenHikesData
 
-/// What a stretch and its answers are called. The same words the review said
-/// them in before a recording was saved, so they are translated already.
 nonisolated enum RouteCheckWording {
     static func identifier(for choice: RouteCheck.Choice) -> String {
         switch choice {
@@ -81,15 +76,14 @@ nonisolated enum RouteCheckWording {
     private static let alphabetCount = 26
     private static let uppercaseAScalar = 65
 
-    /// Options are lettered, as the review lettered them.
+    /// Options are lettered.
     static func optionLabel(_ index: Int) -> String {
         guard index >= 0, index < alphabetCount,
               let scalar = UnicodeScalar(uppercaseAScalar + index) else { return "\(index + 1)" }
         return String(Character(scalar))
     }
 
-    /// What the hike's own screen says there is to look at, a line each —
-    /// see ``HikeRouteCheckNotice``.
+    /// What the hike's own screen says there is to look at, a line each.
     static func noticeLines(for edit: RouteEdit) -> [String] {
         var lines: [String] = []
         let count = edit.uncheckedCount

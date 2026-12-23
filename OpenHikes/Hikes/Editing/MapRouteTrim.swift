@@ -2,46 +2,25 @@
 //  MapRouteTrim.swift
 //  OpenHikes
 //
-//  *Edit Route*'s half of the map: a handle on each end of the kept line,
-//  the stretches a save would cut off drawn over in gray, and the stretch to
-//  check the hiker is looking at picked out. See ``RouteTrimSession``, whose
-//  cuts and answers this reads directly.
+//  *Edit Route*'s half of the map: a handle on each end of the kept line, gray
+//  over what a save would cut off, and the stretch being checked picked out.
+//  Reads ``RouteTrimSession`` directly.
 //
-//  ## Drawn over the line, not instead of it
-//
-//  The hike's own line stays as the map draws it. A stretch being cut is
-//  covered: one gray polyline of the whole line for each end, of which MapKit
-//  strokes only the part past the cut (`strokeStart` and `strokeEnd`). A
-//  handle moving is then two numbers written to two renderers, and the line
-//  of twenty thousand points is handed to MapKit once a visit rather than
-//  once a touch.
-//
-//  Those two numbers are fractions of the polyline's length as MapKit
-//  measures it, which is in map points and across a paused leg, so they come
-//  from ``RouteTrimLine/drawnFractions`` and not from the cut's metres.
-//
-//  ## Where the hike's own line is not the kept one
-//
-//  The session works on the whole line, and the map has the hike's: after an
-//  earlier trim that is less than a handle can now be dragged back out over,
-//  and after an answer changed in this visit one of its stretches is the old
-//  one. So then (``RouteTrimSession/drawsKeptLine``) the whole line goes on
-//  the map a third time, stroked between the cuts, with the replaced
-//  stretches of the hike's own line covered under it: run by run in the
-//  route's colour, and dotted across each pause as the route itself is —
-//  see `MapRouteTrim+KeptLine.swift`.
-//
-//  ## A handle slides along its line
-//
-//  Dragged with a recognizer of this file's own, for the reasons the maker's
-//  pins are (`MapTrailDraftDrag.swift`): MapKit's dragging reports a start
-//  and an end and nothing between, and the map has to stop scrolling under a
-//  finger that is moving a handle. The handle goes to the spot on the line
-//  nearest the finger, looking only near where it is — see
-//  ``RouteTrimLine/distance(nearest:around:)``.
-//
-//  Where the two handles stand on one spot, a loop's start and finish, a
-//  press takes the end: that is the one a recording left running moves.
+//  - **Drawn over the hike's own line.** Each gray cover is a polyline of the
+//    whole line, stroked only past its cut (`strokeStart`, `strokeEnd`). So a
+//    drag writes two numbers, and MapKit is handed the points once a visit.
+//  - **Those numbers are ``RouteTrimLine/drawnFractions``**, never the cut's
+//    metres: MapKit measures in map points, and across a paused leg.
+//  - **Where the hike's line is not the kept one**
+//    (``RouteTrimSession/drawsKeptLine``), after an earlier trim or a changed
+//    answer, the whole line is drawn once more between the cuts: see
+//    `MapRouteTrim+KeptLine.swift`.
+//  - **A handle has a recognizer of this file's**, for the reasons in
+//    `MapTrailDraftDrag.swift`, and goes to the spot nearest the finger,
+//    looking only near where it is: see
+//    ``RouteTrimLine/distance(nearest:around:)``.
+//  - **Where both handles stand on one spot**, as on a loop, a press takes the
+//    end: the one a recording left running moves.
 //
 
 import MapKit
@@ -57,8 +36,8 @@ final class RouteTrimHandleAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "routeTrimHandle"
 
     let handle: RouteTrimHandle
-    /// `dynamic` so MapKit moves the view when a cut moves, rather than the
-    /// handle being removed and added again at drag frequency.
+    /// `dynamic`, so MapKit moves the view with the cut. Removing and adding
+    /// the handle would run at drag frequency.
     @objc dynamic var coordinate: CLLocationCoordinate2D
 
     init(handle: RouteTrimHandle, coordinate: CLLocationCoordinate2D) {
@@ -72,14 +51,14 @@ struct RouteTrimMapState {
     /// from.
     weak var session: RouteTrimSession?
     var lineRevision: Int?
-    /// The whole line twice: what is stroked of each is the part before the
-    /// start cut and the part after the end cut.
+    /// The whole line twice, stroked before the start cut and after the end
+    /// cut.
     var leadingCover: MKPolyline?
     var trailingCover: MKPolyline?
     weak var leadingRenderer: MKPolylineRenderer?
     weak var trailingRenderer: MKPolylineRenderer?
-    /// The whole line a third time, stroked between the cuts, in pieces —
-    /// see the file header. Empty while the hike's own line is the kept one.
+    /// The whole line again, in pieces, stroked between the cuts. Empty while
+    /// the hike's own line is the kept one.
     var keptPieces: [RouteTrimKeptPiece] = []
     /// The stretches of the hike's own line an answer has replaced.
     var staleCovers: [MKPolyline] = []
@@ -96,7 +75,7 @@ struct RouteTrimMapState {
     #endif
 
     /// The handle under a finger, and how far its center was from the touch
-    /// when it was taken, so it does not jump.
+    /// when it was taken, so that it does not jump.
     var held: RouteTrimHandle?
     var dragOffset: CGSize = .zero
     /// Whether this drag is why the map is not scrolling.
@@ -104,14 +83,13 @@ struct RouteTrimMapState {
 }
 
 extension MapView.Coordinator {
-    /// Wide enough to hide the line and its border underneath.
+    /// Wide enough to hide the line and its border.
     private static let trimCoverWidthFactor: CGFloat = 2.6
-    /// The stretch being looked at, as the review before a save drew it.
+    /// How wide the stretch being looked at is drawn.
     static let trimFocusWidth: CGFloat = 7
     private static let trimHandleDiameter: CGFloat = 30
     private static let trimHandleRingWidth: CGFloat = 4
-    /// How long a finger rests on a handle before it takes hold: long enough
-    /// that a pan begun over one is still a pan, and no longer.
+    /// Long enough that a pan begun over a handle is still a pan.
     private static let trimHandlePressDuration: TimeInterval = 0.12
     /// What one step of VoiceOver's adjust moves a handle by, as a share of
     /// the line.
@@ -139,8 +117,8 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Draws `session`'s cuts, building the covers and the handles when the
-    /// session or its line is new and only moving them otherwise.
+    /// Draws `session`'s cuts. Builds the covers and the handles for a new
+    /// session or line, and otherwise only moves them.
     func applyRouteTrim(_ session: RouteTrimSession?, on mapView: MKMapView) {
         guard let session, let line = session.line else {
             removeRouteTrim(from: mapView)
@@ -169,8 +147,7 @@ extension MapView.Coordinator {
         focusRouteTrim(on: session.focusedCheckID, of: line, on: mapView)
     }
 
-    /// Picks out the stretch the hiker is looking at, or none. A handful of
-    /// points, replaced only when which stretch it is changes.
+    /// A handful of points, replaced only when another stretch is picked.
     private func focusRouteTrim(on id: Int?, of line: RouteTrimLine, on mapView: MKMapView) {
         guard routeTrimMap.focusedCheckID != id || (id != nil && routeTrimMap.focus == nil) else { return }
         if let focus = routeTrimMap.focus { mapView.removeOverlay(focus) }
@@ -186,8 +163,7 @@ extension MapView.Coordinator {
 
     private func addRouteTrim(of line: RouteTrimLine, in session: RouteTrimSession, to mapView: MKMapView) {
         let coordinates = line.profile.coordinates
-        // In the order they lie in, lowest first: what an answer replaced,
-        // the kept line over it, and what a save would cut off over that.
+        // In the order they lie in, lowest first.
         let stale = session.staleStretches.filter { $0.count > 1 }.map { stretch in
             MKPolyline(coordinates: stretch, count: stretch.count)
         }
@@ -230,9 +206,9 @@ extension MapView.Coordinator {
         routeTrimMap.lineRevision = nil
     }
 
-    /// Strokes `renderer`'s polyline between two fractions of its length. A
-    /// renderer asked to stroke nothing is hidden instead: a zero-length
-    /// stroke with a round cap is still a dot.
+    /// Strokes `renderer`'s polyline between two fractions of its length.
+    /// Hidden where there is nothing to stroke: a zero-length stroke with a
+    /// round cap is still a dot.
     func cover(_ renderer: MKPolylineRenderer, from start: Double, to end: Double) {
         let alpha: CGFloat = end <= start ? 0 : 1
         guard renderer.strokeStart != start || renderer.strokeEnd != end || renderer.alpha != alpha else { return }
@@ -266,8 +242,8 @@ extension MapView.Coordinator {
         } else if isTrailing {
             routeTrimMap.trailingRenderer = renderer
         }
-        // The cut it is drawn to, which the pass that added the overlay
-        // could not set: MapKit asks for the renderer afterwards.
+        // Here too: MapKit asks for the renderer after the pass that added the
+        // overlay and could not set its cut.
         if isLeading, let spot = routeTrimMap.session?.keptSpot(of: .start) {
             cover(renderer, from: 0, to: spot.drawnFraction)
         } else if isTrailing, let spot = routeTrimMap.session?.keptSpot(of: .end) {
@@ -276,7 +252,6 @@ extension MapView.Coordinator {
         return renderer
     }
 
-    /// Gray, and wide enough to hide the line and its border underneath.
     func routeTrimCoverRenderer(for polyline: MKPolyline) -> MKPolylineRenderer {
         let renderer = MKPolylineRenderer(polyline: polyline)
         #if os(macOS)
@@ -306,9 +281,8 @@ extension MapView.Coordinator {
         return renderer
     }
 
-    /// The view for one of the two handles, or `nil` for any other
-    /// annotation: a white knob ringed in the route's colour, which is what a
-    /// thing to drag along a line looks like.
+    /// The view for one of the two handles, or `nil` for any other annotation:
+    /// a white knob ringed in the route's colour.
     func routeTrimHandleView(for annotation: any MKAnnotation, on mapView: MKMapView) -> MKAnnotationView? {
         guard let handle = annotation as? RouteTrimHandleAnnotation else { return nil }
         let view = mapView.reusableView(
@@ -319,8 +293,8 @@ extension MapView.Coordinator {
         view.canShowCallout = false
         let diameter = Self.trimHandleDiameter
         view.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-        // Never decluttered away, and the end over the start where a loop
-        // stands them on one spot — the one a press there takes.
+        // Never decluttered away, and the end over the start, because a press
+        // on both takes the end.
         view.displayPriority = .required
         view.zPriority = handle.handle == .end ? .max : .defaultSelected
         #if canImport(UIKit)
@@ -371,14 +345,13 @@ final class RouteTrimHandleView: MKAnnotationView {
 
 #if canImport(UIKit)
 extension MapView.Coordinator {
-    /// Adds the recognizer that drags a handle. Idempotent, like the
-    /// maker's, and for the same reason.
+    /// Adds the recognizer that drags a handle. Idempotent.
     func installRouteTrimDrag(on mapView: MKMapView) {
         guard routeTrimMap.dragRecognizer == nil else { return }
         let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(handleRouteTrimDrag(_:)))
         recognizer.minimumPressDuration = Self.trimHandlePressDuration
-        // The delegate `gestureRecognizerShouldBegin` discriminates on: this
-        // one begins only over a handle.
+        // The delegate's `gestureRecognizerShouldBegin` lets it begin only
+        // over a handle.
         recognizer.delegate = self
         routeTrimMap.dragRecognizer = recognizer
         mapView.addGestureRecognizer(recognizer)
@@ -396,8 +369,8 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Which handle is under `point`, if either: the nearer within a
-    /// fingertip, and the end where they are equally near.
+    /// The handle within a fingertip of `point`, or the nearer of two, and the
+    /// end where they are equally near.
     func routeTrimHandle(at point: CGPoint, in mapView: MKMapView) -> RouteTrimHandle? {
         guard routeTrimMap.session != nil else { return nil }
         let reach = Self.lineTapTolerancePoints
@@ -411,9 +384,8 @@ extension MapView.Coordinator {
         return within.min { $0.distance < $1.distance }?.handle
     }
 
-    /// Takes hold of whichever handle is under `point`. Split from the
-    /// recognizer's own handler so a suite can reach it — see
-    /// ``beginTrailDraftDrag(at:in:)``.
+    /// Takes hold of whichever handle is under `point`. Apart from the
+    /// recognizer's handler, so that a suite can call it.
     @discardableResult func beginRouteTrimDrag(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let handle = routeTrimHandle(at: point, in: mapView),
               let annotation = handle == .start ? routeTrimMap.startHandle : routeTrimMap.endHandle
@@ -435,8 +407,8 @@ extension MapView.Coordinator {
             y: point.y + routeTrimMap.dragOffset.height
         )
         session.move(handle, toward: mapView.convert(aimed, toCoordinateFrom: mapView))
-        // Applied here as well as by the observation, which is a hop behind:
-        // a handle a frame behind the finger reads as lag.
+        // Applied here as well as by the observation, which is a hop behind
+        // and would trail the finger.
         applyRouteTrim(session, on: mapView)
     }
 

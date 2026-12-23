@@ -3,27 +3,15 @@
 //  OpenHikes
 //
 //  What a hike's screen says about a line that still asks for a look, and the
-//  way to *Edit Route*, where the look is taken.
+//  way to *Edit Route*, where it is taken. Mirrored with the hike
+//  (``RouteEdit``), so an answer on one device closes it on all.
 //
-//  A recording used to stop in a review before it was saved, whenever trail
-//  matching had moved its line or found it ambiguous. It is saved at once
-//  now, and this is where the question went: a row on the saved hike, there
-//  until the hiker has answered, said the line is right, or saved an edit —
-//  on whichever of their devices they do it, because what it reads is
-//  mirrored with the hike (``RouteEdit``).
-//
-//  It says two things, either or both:
-//
-//  - **Sections to check**: where the line was moved onto a mapped trail,
-//    could have been more than one route, or crosses ground nothing was
-//    recorded over — see ``RouteAssembly``.
-//  - **Not on foot**: an end of the recording that was a drive or a ride,
-//    which is what a recording left running on the way home looks like — see
+//  - **Sections to check**: see ``RouteAssembly``.
+//  - **Not on foot**: an end that was a drive or a ride. See
 //    ``RouteCarriedEnds``.
 //
-//  A view of its own so the hike's screen reads none of this: the column is
-//  decoded here, on the passes this view makes, and those are the ones a
-//  write to the column causes.
+//  A view of its own, so the column is decoded on this view's passes and the
+//  hike's screen reads none of it.
 //
 
 import OpenHikesData

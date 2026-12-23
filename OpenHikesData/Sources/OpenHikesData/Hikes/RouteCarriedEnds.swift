@@ -2,38 +2,26 @@
 //  RouteCarriedEnds.swift
 //  OpenHikes
 //
-//  The ends of a line the hiker did not walk: the drive home a recording was
-//  left running through, and the drive to the trailhead it was started
-//  before. What *Edit Route* offers to take off in one tap.
+//  The ends of a line the hiker did not walk, such as the drive home of a
+//  recording left running: what *Edit Route* offers to take off in one tap.
 //
-//  ## What says a stretch was carried
+//  Any of three things says a leg was carried:
 //
-//  Three things, any of which is enough for one leg:
+//  - **Motion**: a fix tagged ``RouteMotion/nonPedestrian``.
+//  - **Speed**: Motion & Fitness can be refused, and an imported file has no
+//    tag, so a leg past ``Policy/carriedMetersPerSecond`` is carried too.
+//  - **A pause that moved**: a recording auto-paused at the car takes up again
+//    on the walk to the front door, so its drive is only a pause whose ends are
+//    ``Policy/pauseJumpMeters`` apart.
 //
-//  - **Motion.** A recorded fix is tagged ``RouteMotion/nonPedestrian`` when
-//    Core Motion called it driving or cycling. This is that tag's first
-//    reader, and what it was kept for.
-//  - **Speed.** Motion & Fitness can be refused, and an imported file has no
-//    tag, so a leg covered faster than ``Policy/carriedMetersPerSecond`` is
-//    carried too. That is past any pace on foot, and it needs the two fixes'
-//    times.
-//  - **A pause that moved.** With Auto-Pause on, a recording stopped at the
-//    car stays paused while it is driven and takes up again on the walk to
-//    the front door. Its drive is then no leg at all, only a pause whose two
-//    ends are ``Policy/pauseJumpMeters`` apart, with a few steps after it.
+//  Only the ends: a shuttle between two walked parts is not this type's to
+//  find. An end counts once ``Policy/minimumCarriedMeters`` were carried, which
+//  a spike in a fix's position never adds up to, with up to
+//  ``Policy/maximumFootGapMeters`` on foot at a time between. A bicycle ride
+//  has no ends to take off.
 //
-//  ## Only the ends, and only a real stretch
-//
-//  A shuttle or a lift between two walked parts is in the middle, and is not
-//  this type's to find. An end counts once ``Policy/minimumCarriedMeters`` of
-//  it were carried, which a spike in a fix's position never adds up to, and
-//  it runs back to the first carried leg with no more than
-//  ``Policy/maximumFootGapMeters`` on foot at a time after it: a stop at a
-//  junction, the steps from the car. A line with next to nothing walked on
-//  it, a bicycle ride, has no ends to take off.
-//
-//  The thresholds are a first guess, to be changed from recordings that got
-//  it wrong.
+//  The thresholds are a first guess, to be changed from recordings that got it
+//  wrong.
 //
 
 import CoreLocation
@@ -44,9 +32,8 @@ nonisolated public struct RouteCarriedEnds: Equatable, Sendable {
     public struct Stretch: Equatable, Sendable {
         /// The part of the line it takes up, in metres along it.
         public let range: ClosedRange<Double>
-        /// How far the hiker was carried over it, on the ground. More than
-        /// the range's own length where a pause moved, since a paused leg has
-        /// none (see ``RouteBoundary``).
+        /// How far the hiker was carried over it, on the ground: more than the
+        /// range's length where a pause moved, since a paused leg has none.
         public let carriedMeters: Double
 
         public init(range: ClosedRange<Double>, carriedMeters: Double) {
@@ -102,7 +89,7 @@ nonisolated public struct RouteCarriedEnds: Equatable, Sendable {
             return Leg(from: route[index - 1], to: route[index], meters: meters, policy: policy)
         }
         let closing = carriedRun(of: legs.reversed(), policy: policy).map { run in
-            // The run was counted from the line's end, so its last leg is the
+            // Counted from the line's end, so the run's last leg is the
             // earliest: leg `i` arrives at point `i + 1` and leaves point `i`.
             Stretch(range: distances[legs.count - run.legCount]...total, carriedMeters: run.carriedMeters)
         }

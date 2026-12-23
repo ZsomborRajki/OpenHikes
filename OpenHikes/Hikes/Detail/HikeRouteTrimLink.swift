@@ -2,15 +2,9 @@
 //  HikeRouteTrimLink.swift
 //  OpenHikes
 //
-//  *Edit Route* on a hike's screen: the way to the screen that cuts and
-//  changes its line — see ``RouteTrimView``.
-//
-//  The same row on every hike, recorded, imported or drawn in the maker,
-//  because they are the same thing by the time they are saved: a line, with
-//  walks on it. A drawn trail keeps nothing of how it was drawn, so there are
-//  no stops to reopen — see ``TrailDraftSave`` — and its line is edited where
-//  it lies, keeping every point the hiker does not ask to change
-//  (``RouteStep``).
+//  *Edit Route* on a hike's screen: see ``RouteTrimView``. The same row on
+//  every hike, because a drawn trail keeps nothing of how it was drawn
+//  (``TrailDraftSave``) and is edited like any other line.
 //
 
 import OpenHikesData

@@ -2,21 +2,11 @@
 //  RouteStepsCard.swift
 //  OpenHikes
 //
-//  What *Edit Route* offers beyond cutting the ends off: a stretch to pick
-//  out and change, the things done to the whole line, and *Undo*. See
-//  `RouteTrimSession+Steps.swift` for what each does.
+//  What *Edit Route* offers beyond cutting the ends off: see
+//  `RouteTrimSession+Steps.swift` for what each step does.
 //
-//  ## Two faces, so the screen never offers both
-//
-//  The way in is three rows: *Change a Stretch*, a menu of what is done to
-//  the whole route, and *Undo* once there is something to take back. Picking
-//  a stretch out turns the card to what can be done with it — follow mapped
-//  trails, straighten, remove — and *Cancel*. A hiker is asked one thing at
-//  a time: which stretch, and then what of it.
-//
-//  Views of their own for the reason everything on this screen is: what they
-//  read — whether a stretch is being picked, whether a path is being asked
-//  for — is theirs and not the screen's.
+//  Two faces: the way in, and once a stretch is being picked, what can be done
+//  with it. Views of their own, so that what they read is not the screen's.
 //
 
 import OpenHikesData
@@ -62,8 +52,7 @@ struct RouteStepsCard: View {
     }
 }
 
-/// What is done to the whole route, in one menu: turned round, doubled back,
-/// closed, or — a loop — begun somewhere else.
+/// What is done to the whole route, in one menu.
 struct RouteWholeLineMenu: View {
     let session: RouteTrimSession
 
@@ -73,8 +62,7 @@ struct RouteWholeLineMenu: View {
                 Task { await session.reverse() }
             }
             if session.isLoop {
-                // The start handle says where: a loop has no other place to
-                // point at one.
+                // The start handle says where the loop is to begin.
                 Button {
                     Task { await session.startLoopAtCut() }
                 } label: {
@@ -85,9 +73,8 @@ struct RouteWholeLineMenu: View {
                 }
                 .disabled(!session.canStartLoopAtCut)
             } else if !session.keptEndsMeet {
-                // A line that already ends where it began, across a pause
-                // that moved the walk, has no shape and still nothing to
-                // come back from.
+                // A line whose ends meet across a pause has no shape, and
+                // still nothing to come back from.
                 Button("Out and Back", systemImage: "arrow.uturn.right") {
                     Task { await session.goOutAndBack() }
                 }

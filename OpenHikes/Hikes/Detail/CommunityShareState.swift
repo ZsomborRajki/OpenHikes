@@ -2,9 +2,9 @@
 //  CommunityShareState.swift
 //  OpenHikes
 //
-//  Where a hike is in the community, worked out once: what the button on the
-//  hike's screen says (``CommunityShareButtonAppearance``) and what its tap
-//  does (``CommunityShareTap``) are both read off this one answer.
+//  Where a hike is in the community, worked out once, for what the button says
+//  (``CommunityShareButtonAppearance``) and what its tap does
+//  (``CommunityShareTap``).
 //
 
 import Foundation
@@ -22,16 +22,14 @@ enum CommunityShareState: Equatable {
     /// Uploaded, and the review queue was never told. `photoTarget` is where
     /// the photographs were going, when this hike alone can say.
     case unfinished(CommunityUploadKind, photoTarget: CommunityPhotoTarget?)
-    /// Sent, with no listing seen. Never *rejected*: a reviewer who declined
-    /// leaves the same absence as one who has not looked. See
-    /// ``Hike/communityListingID``.
+    /// Sent, with no listing seen. Never *rejected*: a decline leaves the same
+    /// absence as a review still to come. See ``Hike/communityListingID``.
     case waiting
 
-    /// The order here is the precedence. An unfinished upload is asked about
-    /// first, because `publication` reads *waiting for review* for it and no
-    /// person will be shown it until the hiker finishes sending. The hike's
-    /// own upload outranks its photographs' after that, and eligibility is
-    /// asked only of a hike never sent, because an import cannot have been.
+    /// The order is the precedence. An unfinished upload comes first, because
+    /// `publication` reads *waiting for review* for it, and no reviewer sees
+    /// it until the hiker finishes sending. Then the hike's own upload, over
+    /// its photographs'. Eligibility is asked only of a hike never sent.
     ///
     /// - Parameter unfinished: See ``CommunityUploadKind/unfinished(of:)``.
     init(
@@ -56,9 +54,8 @@ enum CommunityShareState: Equatable {
         }
     }
 
-    /// Whether the button waits for a line to be there. A hike with no line
-    /// can still carry photographs, and an upload that already left has to
-    /// stay within reach, to be finished or asked back.
+    /// A hike with no line can still carry photographs, and an upload that
+    /// already left stays within reach, to be finished or asked back.
     var needsLine: Bool {
         switch self {
         case .photographs, .unfinished: false

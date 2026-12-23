@@ -2,18 +2,10 @@
 //  RouteInference.swift
 //  OpenHikes
 //
-//  Which parts of a saved route were measured and which were reasoned about.
-//
-//  Also which parts of it the hiker chose not to record at all: a pause is
-//  neither a measurement nor an inference, and ``RouteBoundary`` is what the
-//  map and the elevation profile read to say so.
-//
-//  A recording that loses its fixes still has to produce a continuous line, so
-//  something gets drawn across the stretch nobody observed — a mapped trail
-//  ``TrailMatcher`` bridged the gap with, or a straight line where it found
-//  none. Both are inferences. These are what let the map draw them as such,
-//  rather than presenting a guess with the same authority as a measurement;
-//  how much of the walk they account for is ``HikeRouteStatistics``'.
+//  Which parts of a saved route were reasoned about, and which the hiker chose
+//  not to record. A recording that loses its fixes is still one line, so ground
+//  nobody observed is drawn along a mapped trail or straight across. The map
+//  draws those stretches apart from the measured ones.
 //
 
 import Algorithms
@@ -22,14 +14,11 @@ import Foundation
 import OpenHikesShared
 
 nonisolated public extension [RouteCoordinate] {
-    /// The stretches drawn across ground the recording never observed, as runs
-    /// of coordinates ready to hand to `MKPolyline`.
+    /// The stretches drawn across ground the recording never observed.
     ///
-    /// ``RouteProvenance`` marks the segment *arriving* at a point, so a run of
-    /// inferred points beginning at `index` describes a line that starts at
-    /// `index - 1` — the last measured position before the recording went
-    /// quiet. Including it is what makes the drawn stretch meet the rest of the
-    /// route instead of floating a segment away from it.
+    /// ``RouteProvenance`` marks the segment *arriving* at a point, so each
+    /// run begins at the point before it, or it would be drawn a segment away
+    /// from the rest of the route.
     var inferredSegments: [[CLLocationCoordinate2D]] {
         var segments: [[CLLocationCoordinate2D]] = []
         var current: [CLLocationCoordinate2D] = []
@@ -48,20 +37,13 @@ nonisolated public extension [RouteCoordinate] {
         return segments
     }
 
-    /// The stretches the recording was paused across, as runs of coordinates
-    /// ready to hand to `MKPolyline`.
+    /// The stretches the recording was paused across, one per paused leg
+    /// (``TrailRuns/pausedLegs``), from the last fix before the pause to the
+    /// first after it.
     ///
-    /// One per paused leg (``TrailRuns/pausedLegs``) rather than per run of
-    /// them: ``RouteBoundary`` marks the leg arriving at a point, and a resume
-    /// produces exactly one such leg — the straight line from the last fix
-    /// before the pause to the first fix after it. The predecessor is
-    /// included for the same reason ``inferredSegments`` includes it, so the
-    /// drawn stretch meets the rest of the line rather than floating beside
-    /// it.
-    ///
-    /// Deliberately separate from ``inferredSegments``: the two say different
-    /// things — "nobody watched this" against "nobody was asked to" — and a
-    /// route can carry both. See ``RouteBoundary``.
+    /// Apart from ``inferredSegments``: "nobody was asked to watch this" is
+    /// not "nobody watched this", and a route can carry both. See
+    /// ``RouteBoundary``.
     var pausedSegments: [[CLLocationCoordinate2D]] {
         trailRuns.pausedLegs.map { leg in [self[leg].clCoordinate, self[leg + 1].clCoordinate] }
     }

@@ -2,25 +2,16 @@
 //  RouteStyleView.swift
 //  OpenHikes
 //
-//  How a hike's line is drawn on the map — its colour, border, width and
-//  pattern — on a screen of its own, pushed from the *Route Style* row of the
-//  hike detail's *On the Map* card.
+//  How a hike's line is drawn on the map: its colour, border, width and
+//  pattern. Pushed rather than presented, so the sheet keeps its detent and the
+//  line stays in view above it.
 //
-//  These used to close the detail screen itself: two colour tiles in the
-//  action row, a slider and five swatches under the toggles, which made the
-//  bottom of the place card a control panel for something most hikers set
-//  once. Apple Maps keeps that kind of setting a push away, and so does this.
-//  Pushed rather than presented, so the sheet keeps its detent and the line
-//  being restyled stays on the map above it.
+//  A colour drag writes the hike continuously, and only this screen reads those
+//  four, so the drag repaints this and the map's line and nothing else.
 //
-//  A colour drag writes the hike continuously, and every read of the four
-//  properties is in this screen, so the drag repaints this and the map's line
-//  and nothing else.
-//
-//  The *Color By* control at the bottom is the odd one out: it is not this
-//  hike's, it is every hike's — see ``RouteShading``. It sits here because
-//  this is where a hiker looks when they want to know why their line is not
-//  the colour they picked, and it says so under itself.
+//  *Color By* is every hike's, not this one's (``RouteShading``). It is here
+//  because this is where a hiker looks when a line is not the colour they
+//  picked.
 //
 
 import Foundation
@@ -34,8 +25,8 @@ struct RouteStyleView: View {
     @Environment(OpenHikesModel.self) private var appModel
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Whether the map above is drawn dark, which decides the border of a
-    /// line nobody picked one for and the ground the swatches stand on.
+    /// Whether the map above is drawn dark, which decides the default border
+    /// and the ground the swatches stand on.
     private var isMapDark: Bool { appModel.mapChrome.isDark(onPhone: colorScheme) }
 
     var body: some View {
@@ -73,15 +64,12 @@ struct RouteStyleView: View {
         .accessibilityLabel("Route color")
     }
 
-    /// The outline round the line, beside the colour it outlines. The same
-    /// picker, so "no border" is what it is for the colour too: the opacity
-    /// taken to zero. Every hike starts on the map's own, opaque black or
-    /// white — see ``RouteStyle/defaultBorder(onDarkMap:)``.
+    /// The outline round the line. No border is its opacity taken to zero, as
+    /// for the colour. The default is black or white, by the map: see
+    /// ``RouteStyle/defaultBorder(onDarkMap:)``.
     ///
-    /// The picker can only hand back a colour, and one that matches the map's
-    /// own looks the same in the well without following the map any more. So
-    /// the way back is a button of its own, under the picker in the same row,
-    /// for as long as there is a picked border to take off.
+    /// A picked colour that matches the map's own no longer follows the map,
+    /// so the way back is a button, there while there is a picked border.
     private var borderRow: some View {
         VStack(alignment: .leading, spacing: 0) {
             ColorPicker(selection: borderBinding, supportsOpacity: true) {
@@ -141,10 +129,8 @@ struct RouteStyleView: View {
 }
 
 /// The *Route Style* row: what the line looks like now, and the way to the
-/// screen that changes it.
-///
-/// Its own view so the preview's reads of the hike's colour, border and width
-/// invalidate this row rather than ``HikeDetailView``.
+/// screen that changes it. Its own view, so the hike's colour, border and
+/// width are read here and not by ``HikeDetailView``.
 struct RouteStyleRow: View {
     private static let swatchCornerRadius: CGFloat = 6
 
@@ -183,15 +169,11 @@ struct RouteStyleRow: View {
     }
 }
 
-/// The *Color By* control, and the key to the colours it draws.
-///
-/// Its own view so the control's position is read here and not by
-/// ``RouteStyleView``: moving it redraws one row rather than the colour
-/// wells beside it. The trail maker shows the same one, bound to the same
-/// setting — see ``TrailDraftMapSection``.
+/// The *Color By* control, and the key to its colours. Its own view, so moving
+/// it redraws one row of ``RouteStyleView``. The trail maker shows the same
+/// one: see ``TrailDraftMapSection``.
 struct RouteColoringPicker: View {
-    /// How faded the key is at *None*: still there to say what the other
-    /// positions would do, but plainly not what the map is showing.
+    /// Faded at *None*, which draws none of these colours on the map.
     private static let offKeyOpacity = 0.4
 
     @Environment(OpenHikesModel.self) private var appModel
@@ -237,13 +219,9 @@ struct RouteColoringPicker: View {
     }
 }
 
-/// The six steps of the scale, easiest to hardest, as one bar.
-///
-/// A key rather than a legend: the grade names are the Difficulty section's
-/// to read out, and six of them would be a second copy of it on a screen
-/// about something else. By elevation, each step is labelled with the grade
-/// it starts at instead, since those are short and are the whole meaning.
-/// VoiceOver hears the ends of the scale.
+/// The six steps of the scale, easiest to hardest, as one bar. By elevation
+/// each step carries the grade it starts at. The difficulty grades' names are
+/// the Difficulty section's to give. VoiceOver hears the ends of the scale.
 private struct RouteShadeKey: View {
     let coloring: RouteColoring
 
@@ -288,8 +266,7 @@ private struct RouteShadeKey: View {
         )
     }
 
-    /// The grade a step starts at, as a percentage — a figure, so formatted
-    /// for the locale rather than catalogued.
+    /// The grade a step starts at, formatted for the locale.
     private static func gradeLabel(for shade: RouteShade) -> String {
         (RouteSteepness.lowerBoundPercent(of: shade) / 100).formatted(.percent)
     }
