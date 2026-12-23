@@ -5,29 +5,15 @@
 //  Everything a hike can say about when its hiker was out, and in what order
 //  those answers are trusted.
 //
-//  There are two sources and they are not equals. The route's own timestamps
-//  are a measurement taken every few seconds by the phone that was there, and
-//  ``HikePhotoTimeline`` is built to refuse an answer it cannot support. A
-//  ``HikeWalk`` is a window and a covered stretch — enough to place a photo
-//  roughly, never enough to overrule the clock.
+//  **A photograph taken inside the route's own window is the route's to place,
+//  including when the route refuses it.** Its refusals are right, for a picture
+//  inside a GPS gap or one whose camera disagrees with the walk, and a
+//  ``HikeWalk``, a window and a covered stretch, is too coarse to overrule
+//  them. Walks answer only for the moments the route cannot speak to, which on
+//  a line with no times is every moment.
 //
-//  So the rule is absolute rather than best-of: **a photograph taken inside
-//  the route's own window is the route's to place, including when the route
-//  refuses it.** Those refusals are the feature's best-behaved part — a
-//  picture inside a GPS gap, a picture whose camera flatly disagrees with
-//  where the walk says the hiker was — and a coarse second opinion that
-//  overturned them would trade a screen full of correct absences for a screen
-//  full of plausible mistakes. Walks answer for the moments the route cannot
-//  speak to at all, which on an imported trail is every moment there is.
-//
-//  The fetch is the union of the windows rather than one span across them. A
-//  trail imported from a track recorded in 2019 and walked this morning has
-//  two windows six years apart, and the span between them is a query for every
-//  photograph the user has ever taken.
-//
-//  A plan is one reading of its hike, and every answer it gives is about that
-//  reading. What was read is kept beside it as a ``Fingerprint``, so whoever
-//  holds a plan through a wait can ask whether the hike has moved on (#1280).
+//  The windows are never joined into one span: for a trail recorded in 2019 and
+//  walked this morning, that would ask for every photograph taken in between.
 //
 
 import Algorithms
@@ -36,27 +22,22 @@ import OpenHikesData
 import OpenHikesShared
 
 nonisolated struct HikePhotoSearchPlan: Sendable {
-    /// The route's own time-to-place index, when its points carry timestamps.
+    /// `nil` when the route's points carry no timestamps.
     let timeline: HikePhotoTimeline?
     /// Finished walks along this trail, oldest first.
     let walks: [HikeWalkPhotoTimeline]
-    /// The raw route, which the picker profiles — see ``PickedPhotoPlacement``.
     let route: [RouteCoordinate]
-    /// The route's measured legs, for ``LibraryPhotoMatcher``'s off-route
-    /// test. Built here, once per search, rather than once per photo, and
-    /// only with a ``timeline``: the walks test against ``profile`` instead.
+    /// For ``LibraryPhotoMatcher``'s off-route test, built once per search, and
+    /// only with a ``timeline``: the walks test against ``profile``.
     let legs: RecordedRouteLegs?
-    /// Built only when there are walks to place photographs with, or when
-    /// the caller asks for it, because building one is route-sized work and
-    /// the timeline path has no use for it.
+    /// Built only with walks to place photographs along, or when the caller
+    /// asks, because it is route-sized work.
     let profile: RouteProfile?
-    /// What this plan was built from, kept to be set beside what its hike
-    /// holds later.
+    /// What this plan was built from, to set beside what its hike holds later.
     let fingerprint: Fingerprint
 
-    /// - Parameter profilesRoute: Build ``profile`` even with no walks. The
-    ///   picker wants one on every trail, because it projects a photograph's
-    ///   own position onto the line — see ``PickedPhotoPlacement``.
+    /// - Parameter profilesRoute: Build ``profile`` with no walks too, for the
+    ///   picker, which projects a photograph's own position onto the line.
     init(
         timeline: HikePhotoTimeline?,
         walks: [HikeWalkPhotoTimeline],
@@ -71,17 +52,12 @@ nonisolated struct HikePhotoSearchPlan: Sendable {
         fingerprint = Fingerprint(route: route, walks: walks)
     }
 
-    /// Whether there is anything to search at all. A hike with neither a
-    /// stamped route nor a walk is the one case the offer cannot be honoured
-    /// on — see ``PhotoDiscoveryController/Phase/unsupported``.
+    /// Nothing to search by: ``PhotoDiscoveryController/Phase/unsupported``.
     var isEmpty: Bool { timeline == nil && walks.isEmpty }
 
-    /// The windows to ask the photo library for, merged and ascending.
-    ///
-    /// Overlaps are merged rather than fetched twice, which is the ordinary
-    /// case and not a corner one: a recorded hike writes a ``HikeWalk``
-    /// covering the recording itself, so its window and the route's are the
-    /// same afternoon.
+    /// The windows to ask the photo library for, ascending. Overlaps are the
+    /// ordinary case, and are merged: a recording writes a ``HikeWalk`` of its
+    /// own over the route's window.
     var searchWindows: [ClosedRange<Date>] {
         var windows = walks.map(\.searchWindow)
         if let routeWindow = timeline?.searchWindow { windows.append(routeWindow) }
@@ -100,12 +76,9 @@ nonisolated struct HikePhotoSearchPlan: Sendable {
     /// Every asset that belongs to this hike, in the order they were taken.
     ///
     /// - Parameters:
-    ///   - assets: What the library returned for ``searchWindows``. Assets
-    ///     outside every window are refused here too rather than assumed away:
-    ///     a stub, a future fetch that widens its predicate, or a library that
-    ///     rounds a creation date must not be able to smuggle one past.
-    ///   - alreadyImported: Local identifiers already attached to the hike —
-    ///     see ``Hike/importedPhotoAssetIdentifiers``.
+    ///   - assets: What the library returned for ``searchWindows``. One outside
+    ///     every window is refused here too.
+    ///   - alreadyImported: See ``Hike/importedPhotoAssetIdentifiers``.
     func matches(
         assets: [PhotoLibraryAsset],
         alreadyImported: Set<String> = []
@@ -119,16 +92,14 @@ nonisolated struct HikePhotoSearchPlan: Sendable {
     /// The precedence in this file's header, applied to one asset.
     private func match(_ asset: PhotoLibraryAsset) -> LibraryPhotoMatch? {
         if let timeline, timeline.searchWindow.contains(asset.createdAt) {
-            // The route's to answer, a refusal included. The legs are unwrapped
-            // inside the branch rather than beside `timeline`, so that a plan
-            // without them could never hand the route's moment to a walk.
+            // A refusal is an answer too. The legs are unwrapped in here, so a
+            // plan without them cannot hand the route's moment to a walk.
             return legs.flatMap { LibraryPhotoMatcher.match(asset, timeline: timeline, legs: $0) }
         }
         guard let profile else { return nil }
-        // The first walk whose window holds the moment. Walks along one trail
-        // are afternoons apart in every ordinary case; two that genuinely
-        // overlap are a walk that was never ended and one begun inside it,
-        // and the earlier of those is the one the photograph was taken during.
+        // The first walk whose window holds the moment and that places the
+        // photograph: where two overlap, the later is asked once the earlier
+        // has refused.
         return walks.firstNonNil { walk in
             walk.searchWindow.contains(asset.createdAt)
                 ? LibraryPhotoMatcher.match(asset, walk: walk, profile: profile)
@@ -138,35 +109,26 @@ nonisolated struct HikePhotoSearchPlan: Sendable {
 }
 
 nonisolated extension HikePhotoSearchPlan {
-    /// What a plan is built from, read off a hike: plain values and no model,
-    /// so the route-sized work of indexing them can be handed off the main
-    /// actor — see ``PhotoDiscoveryWork`` and ``PickedPhotoWork``.
+    /// What a plan is built from: plain values and no model, so the route-sized
+    /// indexing can run off the main actor — see ``PhotoDiscoveryWork`` and
+    /// ``PickedPhotoWork``.
     struct Source: Sendable {
         let route: [RouteCoordinate]
-        /// Already narrowed to the walks along `route` — see
-        /// ``Hike/walkPhotoTimelines``.
+        /// Only the walks along `route`: see ``Hike/walkPhotoTimelines``.
         let walks: [HikeWalkPhotoTimeline]
 
-        /// Reads every point, like building a plan does, so it is worked out
-        /// off the main actor too.
+        /// Reads every point, so it is worked out off the main actor too.
         var fingerprint: Fingerprint { Fingerprint(route: route, walks: walks) }
     }
 
-    /// What a plan's answers rest on, small enough to outlive the plan.
+    /// What a plan's answers rest on, small enough to outlive the plan:
+    /// everything that can move a pin, and nothing that cannot. A height is
+    /// left out, because ``HikeElevationFill`` writes a new line with every
+    /// point where it was, and so is ``RouteMotion``.
     ///
-    /// Everything that can move a pin, and nothing that cannot: each point's
-    /// position, its clock and what its leg was, and the walks along the
-    /// line. A height is left out, because filling heights in writes a new
-    /// line with every point where it was (``HikeElevationFill``), and a
-    /// review should not be thrown away for that. So is ``RouteMotion``,
-    /// which says how a point was reached and not where it is.
-    ///
-    /// By value rather than by a revision: ``Hike/lineRevision`` moves only
-    /// for a line this context wrote, and a walk has no counter at all, while
-    /// this says the same of a line received from the hiker's other device.
-    /// And not ``TrailWalkRecord/routeRevision(of:)``, which names a line by
-    /// where it runs, where a plan reads its clock as well. The hash reads
-    /// bit patterns, so a line always reads as itself.
+    /// By value, because ``Hike/lineRevision`` moves only for a line this
+    /// context wrote, and a walk has no counter. Not
+    /// ``TrailWalkRecord/routeRevision(of:)``, which leaves the clock out.
     struct Fingerprint: Equatable, Sendable {
         private let line: UInt64
         private let walks: [HikeWalkPhotoTimeline]
@@ -185,8 +147,6 @@ nonisolated extension HikePhotoSearchPlan {
         }
     }
 
-    /// The plan `source` supports: the route's timeline, its legs and its
-    /// profile, each built here.
     init(source: Source, profilesRoute: Bool = false) {
         self.init(
             timeline: HikePhotoTimeline(route: source.route),
@@ -198,14 +158,8 @@ nonisolated extension HikePhotoSearchPlan {
 }
 
 extension Hike {
-    /// The values this hike's ``HikePhotoSearchPlan`` is built from, read on
-    /// whichever thread owns this row's context.
-    ///
-    /// The route is decoded and the walks narrowed to the ones along it here;
-    /// the indexes are left to whoever builds the plan. A library scan and
-    /// the picker read it in a context of their own, off the main actor,
-    /// unless this row holds edits its store has not had yet — see
-    /// ``HikePhotoSearchPlan/SourceRead``.
+    /// What this hike's ``HikePhotoSearchPlan`` is built from, read on the
+    /// thread that owns this row's context: ``HikePhotoSearchPlan/SourceRead``.
     nonisolated var photoSearchSource: HikePhotoSearchPlan.Source {
         HikePhotoSearchPlan.Source(route: route, walks: walkPhotoTimelines)
     }

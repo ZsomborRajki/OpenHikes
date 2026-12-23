@@ -2,73 +2,41 @@
 //  HikePhotoFile.swift
 //  OpenHikes
 //
-//  One of the hiker's own photographs, on its way to the share sheet.
+//  One of the hiker's photographs, on its way to the share sheet: the stored
+//  file, byte for byte, its EXIF and the camera's GPS included. It may be the
+//  only copy there is, and the hiker chooses who gets it. Publishing is what
+//  strips one
+//  (``HikePhotoStore/exportCopy(of:maxPixelSize:quality:named:into:)``).
 //
-//  The stored file itself rather than a re-encode, which is the same choice
-//  ``HikePhotoStore/exportOriginal(of:named:into:)`` makes for an archive and
-//  the opposite of the one ``HikePhotoStore/exportCopy(of:maxPixelSize:quality:named:into:)``
-//  makes for publishing. The reasoning is the same as the archive's: these
-//  pixels live in exactly one place, so handing back anything lossier than the
-//  file being shared is not a share. The full EXIF block travels with it: an
-//  imported photo's own, camera GPS included, and the time and place the app
-//  stamps into one it takes — this is the hiker's own photograph going somewhere
-//  the hiker picked, and the app does not get to decide that a picture of a
-//  trail they walked is too revealing to send to whoever they meant to send it
-//  to. Publishing to strangers is the case that strips it, and it still does.
-//
-//  **A Wikimedia Commons copy is the one exception to sending the file as it
-//  is.** It is not the hiker's photograph, and the app may hand it on only on
-//  its licence's terms — the author, the licence and the source page going
-//  with it. Those three were kept on the photo's row rather than in its bytes,
-//  and the message the share sheet sends beside a file reaches Messages and
-//  Mail and nothing else: AirDrop, Save to Files and every app that takes
-//  only the file would get a picture with no credit at all. So such a copy is
-//  rewritten with its credit on the way out, losslessly — see
-//  ``PhotoMetadataStamp/credited(_:with:)`` — and a copy that cannot be is not
-//  sent.
+//  **A Wikimedia Commons copy leaves with its credit written into the file, or
+//  not at all.** Its license asks for the credit wherever the picture goes, and
+//  the message sent beside a file does not reach AirDrop, Save to Files or an
+//  app that takes only the file. See ``PhotoMetadataStamp/credited(_:with:)``.
 //
 
 import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
 
-/// A photograph the share sheet can carry.
-///
-/// Carries a path and a name rather than a ``HikePhoto``, for the reason
-/// ``HikeGPXFile`` carries a track rather than a `Hike`: `ShareLink` hands the
-/// exporter to the system, which calls it off the main actor, where a `@Model`
-/// must not be read.
 nonisolated struct HikePhotoFile: Transferable, Sendable {
-    /// The stored file. Copied by the system rather than handed over — see
-    /// ``SentTransferredFile`` below, which does not ask for access to the
-    /// original.
+    /// The stored file, which the system copies: the original is never offered.
     let source: URL
-    /// What it arrives called, from ``GPXExport/photoFileName(hikeTitle:position:pathExtension:)``.
     let suggestedName: String
-    /// The credit a Commons copy goes out carrying, from
-    /// ``CommonsPhotoCredit/init(_:)``, and `nil` for every other photograph
-    /// — which goes out as the stored file.
+    /// What a Commons copy owes, and `nil` for every other photograph.
     var credit: CommonsPhotoCredit?
 
-    /// A photo added on another device has a row in the store and no file
-    /// here — an ordinary state rather than a fault, and the one the share has
-    /// to be able to refuse. See ``PhotoUnavailability/notOnThisDevice``.
+    /// The row is here and the file is not, which is ordinary for a photo added
+    /// on another device: ``PhotoUnavailability/notOnThisDevice``.
     struct NotOnThisDevice: Error {}
 
-    /// A Commons copy whose credit could not be written into it, and which is
-    /// therefore not sent: the licence that lets the app show the picture is
-    /// the one that says it may not go anywhere uncredited.
+    /// The credit could not be written into a Commons copy, so it is not sent.
     struct CreditNotWritten: Error {}
 
-    /// The file and nothing beside it, for the reason ``HikeArchiveFile`` gives:
-    /// registering a `DataRepresentation` as well puts the loose-bytes
-    /// behaviour back whatever the preference order says, and a receiver that
-    /// wants bytes reads them out of the file.
+    /// The file and nothing beside it, for the reason ``HikeGPXFile`` gives.
     ///
-    /// Exported as `.image` rather than as a concrete type because the stored
-    /// extension is per photograph and this is per type — a capture is JPEG and
-    /// an import is whatever the library held. The name carries the real one,
-    /// which is what every receiver resolves against.
+    /// As `.image` and no concrete type, because this is declared once and the
+    /// stored extension differs from photograph to photograph. The name carries
+    /// the real one, which is what a receiver goes by.
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .image) { file in
             guard FileManager.default.fileExists(atPath: file.source.path) else {
@@ -84,12 +52,8 @@ nonisolated struct HikePhotoFile: Transferable, Sendable {
 }
 
 nonisolated extension HikePhotoFile {
-    /// A credited copy of `source`, staged where the share sheet can take it.
-    ///
-    /// `@concurrent` and staged under ``GPXExport/stagingDirectory`` for the
-    /// reasons ``HikeArchive/write(_:store:)`` is: a full-size photograph is
-    /// not read on the thread drawing the sheet, and the purge that already
-    /// runs there sweeps a copy the destination has finished with.
+    /// A credited copy of `source`, staged where a later share's purge sweeps
+    /// it. `@concurrent`, because it reads a full-size photograph.
     @concurrent
     static func credited(
         _ source: URL,
@@ -106,10 +70,7 @@ nonisolated extension HikePhotoFile {
         )
     }
 
-    /// Writes the credited copy into `directory` and returns it.
-    ///
-    /// Separated from the staging location so a suite can read what a share
-    /// would really send.
+    /// Apart from the staging, so a suite can read what a share would send.
     ///
     /// - Throws: ``CreditNotWritten`` when the bytes cannot carry the credit.
     static func stageCredited(
