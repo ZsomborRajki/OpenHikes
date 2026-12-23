@@ -205,4 +205,38 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject?.isRecording == true)
         #expect(harness.controller.activeSubject != recording)
     }
+
+    /// The same walk again, so only the panel tells the two starts apart.
+    @Test("a refusal answered after the walk ended and began again leaves the new panel up")
+    func refusalAfterARestartOfTheSameWalkIsIgnored() async {
+        let harness = LiveActivityHarness.harness()
+        harness.presenter.refusesStarts = 1
+        harness.controller.update(LiveActivityHarness.recordingRequest())
+        harness.controller.end(subject: recording)
+        harness.controller.update(LiveActivityHarness.recordingRequest())
+        await harness.controller.settle()
+
+        #expect(harness.presenter.calls == [
+            .start(recording),
+            .end(finalState: nil, dismissAfter: nil),
+            .start(recording),
+        ])
+        #expect(harness.controller.activeSubject == recording)
+    }
+
+    @Test("a refusal answered after another walk took the panel leaves that walk's up")
+    func refusalAfterAReplacementIsIgnored() async {
+        let harness = LiveActivityHarness.harness()
+        harness.presenter.refusesStarts = 1
+        harness.controller.update(LiveActivityHarness.followingRequest())
+        harness.controller.update(LiveActivityHarness.recordingRequest())
+        await harness.controller.settle()
+
+        #expect(harness.presenter.calls == [
+            .start(.following(hikeID: LiveActivityHarness.hikeID)),
+            .end(finalState: nil, dismissAfter: nil),
+            .start(recording),
+        ])
+        #expect(harness.controller.activeSubject == recording)
+    }
 }

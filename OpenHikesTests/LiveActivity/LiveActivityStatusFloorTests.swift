@@ -37,8 +37,8 @@ struct LiveActivityStatusFloorTests {
     }
 
     /// A second recording session, so a replacement `start` can be reached
-    /// without an `end` in between — which is the only way to tell the clock
-    /// resets in `start` apart from the identical ones in `finish`.
+    /// without an `end` in between — which is the only way to tell the fresh
+    /// panel `start` makes apart from the one `finish` took away.
     private func otherRecording(
         sessionID: UUID,
         runState: HikeActivityAttributes.ContentState.RunState,
@@ -290,7 +290,7 @@ struct LiveActivityStatusFloorTests {
     /// something the last one spent.
     ///
     /// Reached through a replacement rather than an end, because `finish`
-    /// clears the same two fields and would mask the ones in `start`.
+    /// drops both clocks with the panel and would mask what `start` does.
     @Test("a replacing walk does not inherit the run-state floor")
     func replacementClearsTheRunStateFloor() async {
         let harness = LiveActivityHarness.harness()

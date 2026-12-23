@@ -30,17 +30,9 @@
 //    its own, because a hiker flapping on and off the route with ordinary GPS
 //    noise would otherwise take it on every fix.
 //
-//  - **The two kinds of status change are floored separately, and a change
-//    nothing will re-offer is not floored at all.** They used to share one
-//    clock, which let a hiker stepping off the route consume the flip and a
-//    pause seconds later be refused by it — and a refused pause is refused for
-//    good, because `HikeRecorder.pause()` stops the location sensors, so no
-//    later fix arrives to carry the correction. The panel went on reading
-//    "Recording", with its self-ticking clock still running, until the hiker
-//    resumed or stopped. Two clocks fix the interference; ``stopsTheFixStream``
-//    fixes the permanence. See ``updateReason(to:from:now:)``. A refusal drawn
-//    for one of the panel's buttons is floored on a third clock, for the same
-//    two reasons — see ``noteControlRefusal(_:)``.
+//  - **Each kind of status change is floored on a clock of its own, and a
+//    change nothing will re-offer is not floored at all.** See ``Panel`` and
+//    ``stopsTheFixStream(_:)``.
 //
 //  - **The elapsed clock is never a reason to update.** It ticks by itself —
 //    see `HikeActivityAttributes.ContentState.timerStart`.
@@ -53,7 +45,6 @@
 //
 
 import Foundation
-import Observation
 import OpenHikesShared
 #if canImport(UIKit)
 import UIKit
@@ -83,7 +74,6 @@ struct HikeActivityRequest {
 }
 
 @MainActor
-@Observable
 final class HikeLiveActivityController {
     /// The floor under an ordinary update.
     ///
@@ -123,9 +113,9 @@ final class HikeLiveActivityController {
     /// hike was saved.
     static let finishedDismissAfter: TimeInterval = 5 * 60
 
-    @ObservationIgnored private let presenter: any HikeActivityPresenting
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let clock: @Sendable () -> Date
+    private let presenter: any HikeActivityPresenting
+    private let defaults: UserDefaults
+    private let clock: @Sendable () -> Date
 
     /// Where the app becoming active is observed. A seam and
     /// nothing more: the app never passes anything but `.default`, and it
@@ -135,7 +125,30 @@ final class HikeLiveActivityController {
     /// else would simply never hear it. A private centre is what lets a suite
     /// drive the registration itself rather than the reconciliation behind it,
     /// without posting a process-wide notification into a running test host.
-    @ObservationIgnored private let lifecycleCenter: NotificationCenter
+    private let lifecycleCenter: NotificationCenter
+
+    /// A panel and everything kept about it. One value, so that a panel that
+    /// is replaced or ends takes all of it along, and the next one starts with
+    /// none of it.
+    private struct Panel {
+        /// Tells a refused start whether its panel is still the one that is up.
+        /// Not the subject: a walk can end and be asked for again before the
+        /// first answer comes.
+        let id = UUID()
+        /// What it shows: the last state that was sent, never one that was
+        /// held back, so that a change held back stays outstanding.
+        var request: HikeActivityRequest
+        var lastUpdateAt: Date
+        /// When a change of run state, of on or off the route, and a refusal
+        /// last landed. A clock each, because they come at very different
+        /// rates, and on a shared one GPS noise would hold back a tap.
+        var lastRunStateFlipAt: Date?
+        var lastRouteFlipAt: Date?
+        var lastRefusalAt: Date?
+        /// What the panel says about the last button tap, carried onto every
+        /// push until the run state changes.
+        var pendingRefusal: HikeActivityControlRefusal?
+    }
 
     /// What this process believes is on screen. Not authoritative on its own —
     /// an activity outlives the process that started it — which is why
@@ -145,39 +158,14 @@ final class HikeLiveActivityController {
     /// That adoption happens on `start` and nowhere else, so it covers a walk
     /// that carries on across a relaunch and not one that ends there.
     /// ``endUnowned(_:)`` is the other half.
-    @ObservationIgnored private var current: HikeActivityRequest?
-    /// Counts the panels ``current`` has stood for, so a start that the
-    /// system refuses clears ``current`` only while it still stands for that
-    /// start's panel, and never one that a later start or end replaced.
-    @ObservationIgnored private var panelGeneration: UInt64 = 0
+    private var panel: Panel?
     /// The walk ActivityKit last refused to start, with what it asked to
     /// show, and when. A refusal from the background repeats until the hiker
     /// brings the app forward, so the walk is asked for again at the update
     /// interval rather than at every fix, and on coming to the front with
     /// what it last asked to show (``offerRefusedStart()``). See
-    /// ``startRefused(_:generation:)``.
-    @ObservationIgnored private var refusedStart: (request: HikeActivityRequest, at: Date)?
-    @ObservationIgnored private var lastUpdateAt: Date?
-    /// When a run-state change last landed, and when an on/off-route change
-    /// last did. Two clocks rather than one: they are driven by different
-    /// things at wildly different rates — a deliberate tap against GPS noise —
-    /// and sharing a floor let either starve the other.
-    @ObservationIgnored private var lastRunStateFlipAt: Date?
-    @ObservationIgnored private var lastRouteFlipAt: Date?
-    /// When a refusal was last pushed — a third clock, for the third kind of
-    /// change, so that neither of the others can hold one back. See
-    /// ``noteControlRefusal(_:)``.
-    @ObservationIgnored private var lastRefusalAt: Date?
-    /// What the panel should be saying about the last button tap, carried
-    /// onto every push until the run state proves it is no longer true.
-    ///
-    /// Belongs to ``current`` and to nothing after it: it is taken only while
-    /// a panel is up to draw it, and cleared with the rest of that panel's
-    /// state when it ends or is replaced. A refusal that outlived its panel
-    /// used to reach the next recording's first interval update, telling a
-    /// hiker whose walk had started perfectly well about a tap on a panel
-    /// that was already gone.
-    @ObservationIgnored private var pendingRefusal: HikeActivityControlRefusal?
+    /// ``startRefused(_:panelID:)``.
+    private var refusedStart: (request: HikeActivityRequest, at: Date)?
 
     /// The framework calls, landing in the order they were asked for.
     /// ActivityKit's `update` and `end` are `async`, and two of them started
@@ -187,18 +175,21 @@ final class HikeLiveActivityController {
     private let presenterCalls = TaskChain()
 
     /// A resume the flip floor held back, waiting for the floor to lift —
-    /// see ``holdIfResume(_:over:now:)``. Cancelled by anything that lands
-    /// and by the panel ending or being replaced.
-    @ObservationIgnored private var heldResume: Task<Void, Never>?
+    /// see ``holdIfResume(_:on:now:)``. Assigning cancels the one before, so
+    /// that a resume something has superseded is never offered: anything that
+    /// lands clears it, and so does the panel ending or being replaced.
+    private var heldResume: Task<Void, Never>? {
+        didSet { oldValue?.cancel() }
+    }
     /// How a held resume waits for its floor. `Task.sleep` in the app; a
     /// suite hands in a wait it ends itself, so it moves its clock instead
     /// of sleeping.
-    @ObservationIgnored private let sleep: @Sendable (TimeInterval) async throws -> Void
+    private let sleep: @Sendable (TimeInterval) async throws -> Void
 
     /// Both halves of ``isEnabled``, watched and held — see
     /// ``PreferenceObservation``, which owns the deregistration this used to
     /// spell out here.
-    @ObservationIgnored private let preferenceObservation = PreferenceObservation()
+    private let preferenceObservation = PreferenceObservation()
 
     init(
         presenter: any HikeActivityPresenting,
@@ -232,7 +223,7 @@ final class HikeLiveActivityController {
     /// and the answer to "is a follow allowed to start", which is the same
     /// question.
     var activeSubject: HikeActivityAttributes.Subject? {
-        current?.attributes.subject
+        panel?.request.attributes.subject
     }
 
     // MARK: Updates
@@ -248,51 +239,41 @@ final class HikeLiveActivityController {
             // already on screen has to come down with it rather than freeze.
             // Unguarded now: `endAll` decides for itself whether there is
             // anything to do, and it also reaches panels this process does not
-            // hold — which a `current != nil` test here would have hidden
+            // hold — which a `panel != nil` test here would have hidden
             // again on exactly the launch that needs it most.
             endAll()
             return
         }
         guard accepts(request.attributes.subject) else { return }
-        guard let current, current.attributes.describesSameWalk(as: request.attributes) else {
+        guard var panel, panel.request.attributes.describesSameWalk(as: request.attributes) else {
             if mayRequest(request.attributes) { start(request) }
             return
         }
         let now = clock()
-        guard let reason = updateReason(
-            to: request.state,
-            from: current.state,
-            now: now
-        ) else {
-            holdIfResume(request, over: current.state, now: now)
+        guard let reason = updateReason(to: request.state, on: panel, now: now) else {
+            holdIfResume(request, on: panel, now: now)
             return
         }
         // Whatever lands supersedes a resume still waiting: a later resume
         // carries the newer figures, and a pause undoes it.
-        heldResume?.cancel()
         heldResume = nil
         switch reason {
         case .runStateChanged:
-            lastRunStateFlipAt = now
+            panel.lastRunStateFlipAt = now
             // The run state changing *is* the proof that whatever a panel
             // button asked for has happened, so the refusal it may have been
             // showing has stopped being true.
-            pendingRefusal = nil
-        case .routeStatusChanged: lastRouteFlipAt = now
+            panel.pendingRefusal = nil
+        case .routeStatusChanged: panel.lastRouteFlipAt = now
         case .intervalElapsed: break
         }
-        lastUpdateAt = now
+        panel.lastUpdateAt = now
         // The attributes are carried across too: a trail renamed mid-walk
         // keeps its running activity — ActivityKit cannot deliver new
         // attributes — but this process should stop believing the old name.
-        let outgoing = request.carrying(pendingRefusal)
-        self.current = outgoing
-        presenterCalls.append { [presenter] in
-            await presenter.update(
-                outgoing.state,
-                staleAfter: Self.staleAfter(for: outgoing.attributes.subject)
-            )
-        }
+        panel.request = request.carrying(panel.pendingRefusal)
+        self.panel = panel
+        push(panel.request)
     }
 
     /// A panel button could not do what it said, so say so on the panel.
@@ -305,33 +286,35 @@ final class HikeLiveActivityController {
     /// status flip in the sense ``minimumFlipInterval`` exists for — the hiker
     /// just touched the panel and is looking at it — so it bypasses the
     /// twenty-second update floor exactly as a pause does, and pays the
-    /// ten-second one instead, on a clock of its own (``lastRefusalAt``).
+    /// ten-second one instead, on a clock of its own: a Resume refused just
+    /// after a Pause must not wait out that Pause's flip, because the walk is
+    /// paused and takes no fixes, so nothing would push again to carry it.
     ///
-    /// Its own clock because the run state's held the first refusal back. A
-    /// Resume refused within ten seconds of the Pause before it found that
-    /// Pause's flip still on the floor, and the refusal was held for good:
-    /// the walk it was refused for is paused, or failed, and takes no fixes,
-    /// so nothing pushed again to carry it. So the first refusal a panel
-    /// shows is always sent. One it already shows is not sent again, so a
-    /// button tapped over and over costs nothing; only a different refusal
-    /// inside the floor waits, carried by ``pendingRefusal`` on the next push.
+    /// So the first refusal a panel shows is always sent. One it already shows
+    /// is not sent again, so a button tapped over and over costs nothing; only
+    /// a different refusal inside the floor waits, for the next push.
     ///
     /// Dropped when there is no panel to say it on, rather than kept for
-    /// whichever one comes next — see ``pendingRefusal``. A cold launch made to
-    /// run the tap loses nothing by that: the coordinator settles recovery
-    /// before it acts, and recovery republishes, so a live recording's panel
-    /// has been adopted by the time a refusal gets here.
+    /// whichever one comes next, whose buttons nobody has pressed. A cold
+    /// launch made to run the tap loses nothing by that: the coordinator
+    /// settles recovery before it acts, and recovery republishes, so a live
+    /// recording's panel has been adopted by the time a refusal gets here.
     func noteControlRefusal(_ refusal: HikeActivityControlRefusal) {
-        guard isEnabled, let showing = current else { return }
-        pendingRefusal = refusal
+        guard isEnabled, let showing = panel?.request else { return }
+        panel?.pendingRefusal = refusal
         guard showing.state.controlRefusal != refusal else { return }
         let now = clock()
-        guard elapsed(since: lastRefusalAt, now: now, atLeast: Self.minimumFlipInterval)
+        guard elapsed(since: panel?.lastRefusalAt, now: now, atLeast: Self.minimumFlipInterval)
         else { return }
-        lastRefusalAt = now
-        lastUpdateAt = now
         let request = showing.carrying(refusal)
-        current = request
+        panel?.lastRefusalAt = now
+        panel?.lastUpdateAt = now
+        panel?.request = request
+        push(request)
+    }
+
+    /// Sends what the panel now shows, after everything asked for before it.
+    private func push(_ request: HikeActivityRequest) {
         presenterCalls.append { [presenter] in
             await presenter.update(
                 request.state,
@@ -358,7 +341,7 @@ final class HikeLiveActivityController {
         dismissAfter: TimeInterval? = nil
     ) {
         if refusedStart?.request.attributes.subject == subject { refusedStart = nil }
-        guard let current, current.attributes.subject == subject else { return }
+        guard activeSubject == subject else { return }
         finish(finalState: finalState, dismissAfter: dismissAfter)
     }
 
@@ -376,15 +359,15 @@ final class HikeLiveActivityController {
     /// answers "this recording is gone" and the other answers "take all of it
     /// off my screen", and they should not be made to match.
     ///
-    /// Both kinds are swept even when ``current`` held one of them, because
+    /// Both kinds are swept even when ``panel`` held one of them, because
     /// ``SystemHikeActivityPresenter`` adopts on `describesSameWalk(as:)` —
     /// the exact walk, not the kind — so a relaunch that starts recording
     /// session B while session A's panel is still live legitimately has two
     /// recordings on screen and holds a handle to only one.
-    func endAll(dismissAfter: TimeInterval? = nil) {
+    func endAll() {
         refusedStart = nil
-        if current != nil {
-            finish(finalState: nil, dismissAfter: dismissAfter)
+        if panel != nil {
+            finish(finalState: nil, dismissAfter: nil)
         }
         for kind in HikeActivityKind.allCases {
             endUnowned(kind)
@@ -393,7 +376,7 @@ final class HikeLiveActivityController {
 
     /// Takes down a panel of `kind` that this process did not put there.
     ///
-    /// The escape hatch for a relaunch. ``current`` is what *this* process
+    /// The escape hatch for a relaunch. ``panel`` is what *this* process
     /// believes, and after a cold start it believes nothing — so `end` and
     /// `endAll`, which both open by consulting it, do nothing at all against a
     /// panel the hiker can plainly see. Two paths reach exactly that: a
@@ -406,9 +389,9 @@ final class HikeLiveActivityController {
     /// - **Owned is not unowned.** If this process is presenting a walk of
     ///   this kind then `end(subject:finalState:dismissAfter:)` is the path,
     ///   and it can leave a final panel where this cannot. Read synchronously,
-    ///   because ``current`` is main-actor state the caller has just decided
-    ///   about. ``endAll(dismissAfter:)`` clears it before sweeping, which is
-    ///   what lets it through.
+    ///   because ``panel`` is main-actor state the caller has just decided
+    ///   about. ``endAll()`` clears it before sweeping, which is what lets it
+    ///   through.
     /// - **Nothing on screen, nothing to do.** ``HikeActivityPresenting``'s
     ///   `activeSubject` answers from the system rather than from a handle,
     ///   which is what makes this answerable at all in a fresh process. Read
@@ -421,8 +404,8 @@ final class HikeLiveActivityController {
     ///   it back on the next matched fix; sweeping it because a *recording*
     ///   turned out not to exist would take down something valid and then
     ///   flicker it back. This is the same precedence rule `accepts` applies,
-    ///   read from the other end. ``endAll(dismissAfter:)`` is the deliberate
-    ///   exception and argues itself there.
+    ///   read from the other end. ``endAll()`` is the deliberate exception and
+    ///   argues itself there.
     ///
     /// Deliberately *not* gated on ``isEnabled``. Those two switches decide
     /// whether the app may put something on the hiker's Lock Screen; nothing
@@ -436,7 +419,7 @@ final class HikeLiveActivityController {
     /// with no panel to its name this is the only end it gets.
     func endUnowned(_ kind: HikeActivityKind) {
         if kind.matches(refusedStart?.request.attributes.subject) { refusedStart = nil }
-        guard !kind.matches(current?.attributes.subject) else { return }
+        guard !kind.matches(activeSubject) else { return }
         presenterCalls.append { [presenter] in
             guard kind.matches(presenter.activeSubject) else { return }
             await presenter.endUnowned(kind)
@@ -493,7 +476,7 @@ final class HikeLiveActivityController {
     /// or if the follow itself already is — see the precedence rule in the
     /// file header.
     private func accepts(_ subject: HikeActivityAttributes.Subject) -> Bool {
-        guard let active = current?.attributes.subject else { return true }
+        guard let active = activeSubject else { return true }
         if subject.isRecording { return true }
         return !active.isRecording
     }
@@ -514,7 +497,7 @@ final class HikeLiveActivityController {
     /// This is the whole reason a run-state change is treated differently from
     /// an on/off-route one. Every refusal here is silent, and the *only* thing
     /// that ever corrects one is the next call arriving with the same
-    /// difference still outstanding — `current` is deliberately not advanced
+    /// difference still outstanding — ``panel`` is deliberately not advanced
     /// when an update is dropped. That works for anything the fix pipeline
     /// keeps offering. It does not work for a transition that turns the fix
     /// pipeline off: `HikeRecorder.pause()` calls `stopLocationSensors()`, and
@@ -526,7 +509,7 @@ final class HikeLiveActivityController {
     /// Resuming is the opposite and stays floored: sensors restart, so the
     /// very next fix re-offers the change. A hiker who stands still offers no
     /// fix, so a floored resume is also held and offered again the moment
-    /// the floor lifts — see ``holdIfResume(_:over:now:)``.
+    /// the floor lifts — see ``holdIfResume(_:on:now:)``.
     private static func stopsTheFixStream(
         _ runState: HikeActivityAttributes.ContentState.RunState
     ) -> Bool {
@@ -544,26 +527,27 @@ final class HikeLiveActivityController {
     /// is deliberately absent, so the ordinary budget is all there is to spend.
     /// A floor on the resume alone is enough to bound the pair: updates are
     /// emitted only when the run state actually differs from what is on
-    /// screen, and a dropped update leaves `current` where it was, so pauses
+    /// screen, and a dropped update leaves ``panel`` where it was, so pauses
     /// and resumes strictly alternate. Flooring one of the two therefore
     /// floors the alternation — at most one run-state update per
     /// ``minimumFlipInterval``, which is exactly the ceiling the route floor
     /// already imposes on its own kind.
     private func updateReason(
         to state: HikeActivityAttributes.ContentState,
-        from previous: HikeActivityAttributes.ContentState,
+        on panel: Panel,
         now: Date
     ) -> UpdateReason? {
+        let previous = panel.request.state
         if state.runState != previous.runState,
            Self.stopsTheFixStream(state.runState)
-               || elapsed(since: lastRunStateFlipAt, now: now, atLeast: Self.minimumFlipInterval) {
+               || elapsed(since: panel.lastRunStateFlipAt, now: now, atLeast: Self.minimumFlipInterval) {
             return .runStateChanged
         }
         if (state.offRouteMeters == nil) != (previous.offRouteMeters == nil),
-           elapsed(since: lastRouteFlipAt, now: now, atLeast: Self.minimumFlipInterval) {
+           elapsed(since: panel.lastRouteFlipAt, now: now, atLeast: Self.minimumFlipInterval) {
             return .routeStatusChanged
         }
-        guard elapsed(since: lastUpdateAt, now: now, atLeast: Self.minimumUpdateInterval),
+        guard elapsed(since: panel.lastUpdateAt, now: now, atLeast: Self.minimumUpdateInterval),
               state.warrantsUpdate(comparedTo: previous)
         else { return nil }
         return .intervalElapsed
@@ -588,26 +572,16 @@ final class HikeLiveActivityController {
     // MARK: Transitions
 
     private func start(_ request: HikeActivityRequest) {
-        let replaced = current
-        current = request
-        panelGeneration &+= 1
-        let generation = panelGeneration
-        heldResume?.cancel()
+        let replacesPanel = panel != nil
+        let started = Panel(request: request, lastUpdateAt: clock())
+        panel = started
         heldResume = nil
-        let now = clock()
-        lastUpdateAt = now
-        lastRunStateFlipAt = nil
-        lastRouteFlipAt = nil
-        lastRefusalAt = nil
-        // Whatever the replaced panel was saying about its buttons, this one's
-        // have not been pressed.
-        pendingRefusal = nil
         presenterCalls.append { [weak self, presenter] in
             // Ended first and awaited, not fired alongside: two activities of
             // the same attributes type can be on screen at once, and a
             // recording that arrives while a follow is up must replace it
             // rather than join it.
-            if replaced != nil {
+            if replacesPanel {
                 await presenter.end(finalState: nil, dismissAfter: nil)
             }
             let isRunning = await presenter.start(
@@ -618,14 +592,14 @@ final class HikeLiveActivityController {
             if isRunning {
                 self?.refusedStart = nil
             } else {
-                self?.startRefused(request, generation: generation)
+                self?.startRefused(request, panelID: started.id)
             }
         }
     }
 
     /// Forgets a panel the system would not put up, so the walk asks again.
     ///
-    /// Left in ``current``, the refused panel took every later figure for its
+    /// Left in ``panel``, the refused panel took every later figure for its
     /// walk to an `update` with nothing to address, and nothing ever asked
     /// for it again, so one refusal cost the panel for the whole walk. A
     /// recording started from Siri, the Action button or Control Center on a
@@ -635,15 +609,13 @@ final class HikeLiveActivityController {
     /// other walk's at once. Coming to the front asks again straight away
     /// (``offerRefusedStart()``).
     ///
-    /// Only while ``current`` still stands for the refused start: a start or
-    /// an end queued behind it has already moved on, and owns what is there.
-    private func startRefused(_ request: HikeActivityRequest, generation: UInt64) {
-        guard panelGeneration == generation else { return }
+    /// Only while ``panel`` is still the refused start's own: a start or an end
+    /// queued behind it has already moved on, and owns what is there.
+    private func startRefused(_ request: HikeActivityRequest, panelID: UUID) {
+        guard panel?.id == panelID else { return }
         refusedStart = (request, clock())
-        current = nil
-        heldResume?.cancel()
+        panel = nil
         heldResume = nil
-        pendingRefusal = nil
     }
 
     /// Whether a walk with nothing on screen may ask ActivityKit for a panel
@@ -676,7 +648,7 @@ final class HikeLiveActivityController {
         guard let refused = refusedStart else { return }
         refusedStart = nil
         let subject = refused.request.attributes.subject
-        guard current == nil, isEnabled,
+        guard panel == nil, isEnabled,
               !elapsed(since: refused.at, now: clock(), atLeast: Self.staleAfter(for: subject))
         else { return }
         start(refused.request)
@@ -686,15 +658,8 @@ final class HikeLiveActivityController {
         finalState: HikeActivityAttributes.ContentState?,
         dismissAfter: TimeInterval?
     ) {
-        current = nil
-        panelGeneration &+= 1
-        heldResume?.cancel()
+        panel = nil
         heldResume = nil
-        lastUpdateAt = nil
-        lastRunStateFlipAt = nil
-        lastRouteFlipAt = nil
-        lastRefusalAt = nil
-        pendingRefusal = nil
         presenterCalls.append { [presenter] in
             await presenter.end(
                 finalState: finalState,
@@ -719,17 +684,18 @@ final class HikeLiveActivityController {
     /// and anything that lands, a start or an end cancels it.
     private func holdIfResume(
         _ request: HikeActivityRequest,
-        over previous: HikeActivityAttributes.ContentState,
+        on panel: Panel,
         now: Date
     ) {
-        heldResume?.cancel()
         heldResume = nil
-        guard request.state.runState == .running, previous.runState != .running,
-              let flippedAt = lastRunStateFlipAt
+        guard request.state.runState == .running, panel.request.state.runState != .running,
+              let flippedAt = panel.lastRunStateFlipAt
         else { return }
         let remaining = max(0, Self.minimumFlipInterval - now.timeIntervalSince(flippedAt))
         heldResume = Task { [weak self, sleep] in
             guard (try? await sleep(remaining)) != nil, !Task.isCancelled, let self else { return }
+            // Cancels this very task, which `update(_:)` cannot notice: it
+            // never suspends, and what it queues runs in a task of its own.
             heldResume = nil
             update(request)
         }
