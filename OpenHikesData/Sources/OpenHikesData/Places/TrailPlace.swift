@@ -1,6 +1,6 @@
 //
 //  TrailPlace.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  A place worth marking on a trail: a spring, a saddle, a hut, a junction.
 //

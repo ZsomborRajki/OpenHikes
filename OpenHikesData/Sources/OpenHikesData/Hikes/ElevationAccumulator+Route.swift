@@ -1,6 +1,6 @@
 //
 //  ElevationAccumulator+Route.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Counting a route's climb the way the route says it was walked: a pause ends
 //  the run.

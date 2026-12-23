@@ -1,6 +1,6 @@
 //
 //  PlausibleTimestamp.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Whether a time read out of somebody else's file can be a moment a person
 //  walked.

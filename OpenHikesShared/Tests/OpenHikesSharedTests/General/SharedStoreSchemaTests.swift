@@ -2,14 +2,11 @@
 //  SharedStoreSchemaTests.swift
 //  OpenHikesSharedTests
 //
-//  Neither payload the App Group carries has a version field, so the only
-//  thing standing between a schema change and a blank widget is what
-//  `JSONDecoder` happens to tolerate. These tests write the JSON a future — or
-//  a past — build would have produced and read it back through SharedStore,
-//  so the tolerance is measured rather than assumed.
-//
-//  Establishing the behaviour is the point; adding a version field is a
-//  product decision and is deliberately not made here.
+//  What a key that another build added, renamed, retyped or dropped does to a
+//  file the App Group carries. A snapshot's version (`SharedStoreVersionTests`)
+//  covers only a change that raised it; for any other, what `JSONDecoder`
+//  tolerates decides. The tests write the JSON that build would have produced
+//  and read it back through SharedStore.
 //
 
 import Foundation
@@ -87,7 +84,7 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    @Test("a required key that changed type silently reads as no trail at all")
+    @Test("a required key that changed type reads as no trail at all")
     func retypedKeyReadsAsNothing() throws {
         try withSharedStoreSandbox { root in
             var object = try SharedStoreSandbox.encodedObject(SharedStoreSandbox.trailSnapshot())
@@ -98,7 +95,7 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    @Test("a required key that was dropped silently reads as no trail at all")
+    @Test("a required key that was dropped reads as no trail at all")
     func removedRequiredKeyReadsAsNothing() throws {
         try withSharedStoreSandbox { root in
             var object = try SharedStoreSandbox.encodedObject(SharedStoreSandbox.trailSnapshot())
@@ -130,7 +127,7 @@ struct SharedStoreSchemaTests {
         }
     }
 
-    @Test("a renamed key on the basemap manifest silently reads as no basemaps")
+    @Test("a renamed key on the basemap manifest reads as no basemaps")
     func renamedBasemapKeyReadsAsNothing() throws {
         try withSharedStoreSandbox { root in
             let set = SharedStoreSandbox.basemapSet()
@@ -152,8 +149,7 @@ struct SharedStoreSchemaTests {
     /// recording snapshot to check the fix belongs to the session still
     /// capturing — so a rename does not merely blank the widget, it stops the
     /// widget's own fixes reaching the app at all. Unlike `loadRecording()`,
-    /// this path does at least raise rather than answer `nil`, which is the
-    /// only diagnostic a schema break produces anywhere in this file.
+    /// this path raises rather than answering `nil`.
     @Test("a renamed recording key stops the widget's fixes reaching the app")
     func renamedRecordingKeyBreaksFixAppend() throws {
         try withSharedStoreSandbox { root in

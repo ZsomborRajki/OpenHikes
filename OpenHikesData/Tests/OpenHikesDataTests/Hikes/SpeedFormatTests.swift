@@ -1,6 +1,6 @@
 //
 //  SpeedFormatTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  Speed is a regional unit, and this is what says so.
 //

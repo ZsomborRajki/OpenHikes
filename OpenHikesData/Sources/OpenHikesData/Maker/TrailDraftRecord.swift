@@ -1,6 +1,6 @@
 //
 //  TrailDraftRecord.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  The half-drawn trail, kept across launches, in the **unmirrored** store
 //  beside ``HikeLocalState``. A draft is one device's unfinished work:

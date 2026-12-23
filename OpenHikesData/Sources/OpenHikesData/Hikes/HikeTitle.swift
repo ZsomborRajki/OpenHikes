@@ -1,6 +1,6 @@
 //
 //  HikeTitle.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  What a hike may be called, and the one place that decides it.
 //  ``BoundedText`` has the reason a name is bounded where it is entered, and

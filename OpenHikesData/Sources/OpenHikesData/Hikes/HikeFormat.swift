@@ -1,6 +1,6 @@
 //
 //  HikeFormat.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Formatting helpers for hike stats (duration, elevation, speed).
 //

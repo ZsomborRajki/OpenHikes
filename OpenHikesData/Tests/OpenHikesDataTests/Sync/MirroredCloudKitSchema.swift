@@ -1,6 +1,6 @@
 //
 //  MirroredCloudKitSchema.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 
 import Foundation

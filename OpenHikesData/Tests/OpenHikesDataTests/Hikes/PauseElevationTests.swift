@@ -1,6 +1,6 @@
 //
 //  PauseElevationTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  A pause is the one gap in a route whose rise was not walked: the receiver
 //  may be somewhere else when it resumes, and the height difference across the

@@ -1,6 +1,6 @@
 //
 //  RouteInference.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Which parts of a saved route were reasoned about, and which the hiker chose
 //  not to record. A recording that loses its fixes is still one line, so ground

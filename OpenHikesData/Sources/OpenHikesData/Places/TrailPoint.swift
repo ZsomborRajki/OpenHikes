@@ -1,6 +1,6 @@
 //
 //  TrailPoint.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  One marked place, kept with the hike it belongs to: the mirrored row of a
 //  ``TrailPlace``. All of a place fits in its record, so it reaches a second

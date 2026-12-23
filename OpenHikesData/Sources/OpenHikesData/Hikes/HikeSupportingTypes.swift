@@ -1,6 +1,6 @@
 //
 //  HikeSupportingTypes.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  Value types stored inline by SwiftData as part of a Hike, the
 //  elevation-profile sample type derived from a route, and the coordinate
@@ -330,8 +330,7 @@ nonisolated public enum RouteGeometry {
     }
 
     /// The smallest absolute angle between two compass bearings, 0…180°. The
-    /// watch's `WatchRouteTracker` writes its own inline, for the reason in
-    /// `WatchGeodesy`'s header.
+    /// watch works out its own in `WatchRouteTracker`.
     public static func bearingDifference(_ first: Double, _ second: Double) -> Double {
         let delta = abs(first - second).truncatingRemainder(dividingBy: 360)
         return delta > 180 ? 360 - delta : delta

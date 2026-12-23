@@ -1,6 +1,6 @@
 //
 //  Hike.swift
-//  OpenHikes
+//  OpenHikesData
 //
 //  A recorded or imported hike, persisted with SwiftData and backing the Hikes list.
 //
