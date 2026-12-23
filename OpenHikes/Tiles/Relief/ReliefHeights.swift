@@ -202,22 +202,10 @@ nonisolated extension ReliefHeights {
 nonisolated extension ReliefHeights {
     /// The heights under `tile`, sampled from `squares`: each a file, or
     /// `nil` for a square at sea level, which the archive holds as none.
-    /// `nil` when a square the tile needs is missing from `squares`, unless
-    /// `leavingMissingUnknown`: the ground of such a square then has no
-    /// height, and the tile has the relief of the rest.
-    init?(
-        tile: VectorTileAddress,
-        squares: [ElevationSquare: ElevationSquareFile?],
-        leavingMissingUnknown: Bool = false
-    ) {
+    /// Ground whose square is not among them has no height.
+    init(tile: VectorTileAddress, squares: [ElevationSquare: ElevationSquareFile?]) {
         let frame = Self.frame(of: tile)
-        let posts = ElevationMosaic(
-            ElevationMosaic.Span(frame),
-            squares: squares,
-            leavingMissingUnknown: leavingMissingUnknown
-        )
-        guard let posts else { return nil }
-        self.init(frame: frame, mosaic: posts)
+        self.init(frame: frame, mosaic: ElevationMosaic(ElevationMosaic.Span(frame), squares: squares))
     }
 
     init(frame: Frame, mosaic: ElevationMosaic) {

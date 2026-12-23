@@ -149,14 +149,14 @@ struct ReliefContoursTests {
     }
 
     @Test("two tiles side by side trace a line to the same place on their edge")
-    func neighborsMeetAtTheirEdge() throws {
+    func neighborsMeetAtTheirEdge() {
         let rugged: (Double, Double) -> Double = { latitude, longitude in
             1500 + 600 * sin(latitude * 900) * cos(longitude * 700)
         }
         let west = ReliefFixture.alps
         let east = VectorTileAddress(z: west.z, x: west.x + 1, y: west.y)
-        let left = try #require(ReliefHeights(tile: west, squares: ReliefFixture.squares(under: west, height: rugged)))
-        let right = try #require(ReliefHeights(tile: east, squares: ReliefFixture.squares(under: east, height: rugged)))
+        let left = ReliefHeights(tile: west, squares: ReliefFixture.squares(under: west, height: rugged))
+        let right = ReliefHeights(tile: east, squares: ReliefFixture.squares(under: east, height: rugged))
         // Where the lines cross the column of samples just inside the west
         // tile's east edge, which is the column just outside the east tile's
         // west edge.
@@ -173,7 +173,7 @@ struct ReliefContoursTests {
     /// (`ReliefHeightsTests`): smoothed by the tile's middle rather than by
     /// the row, the two traced lines that stopped at their shared edge.
     @Test("two tiles one above the other, in different bands of posts, trace a line to the same place on their edge")
-    func neighborsMeetAcrossAChangeOfBand() throws {
+    func neighborsMeetAcrossAChangeOfBand() {
         let ridge: (Double, Double) -> Double = { latitude, longitude in
             1200 + 500 * cos(longitude * 1500) + 80 * sin(latitude * 2000)
         }
@@ -181,8 +181,8 @@ struct ReliefContoursTests {
         let south = VectorTileAddress(z: 14, x: 9056, y: 5557)
         let above = ReliefFixture.squares(under: north, height: ridge)
         let below = ReliefFixture.squares(under: south, height: ridge)
-        let upper = try #require(ReliefHeights(tile: north, squares: above))
-        let lower = try #require(ReliefHeights(tile: south, squares: below))
+        let upper = ReliefHeights(tile: north, squares: above)
+        let lower = ReliefHeights(tile: south, squares: below)
         // Where the lines cross the row of samples just inside the upper
         // tile's south edge, which is the row just outside the lower tile's
         // north edge, in each tile's own columns.
