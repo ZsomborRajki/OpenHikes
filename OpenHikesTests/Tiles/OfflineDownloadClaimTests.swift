@@ -50,28 +50,6 @@ struct OfflineDownloadClaimTests {
         { record in try OfflineDownloadClaim.commit(record, for: hike, save: save) }
     }
 
-    /// A hike in a store on disk, and the id to find it by again.
-    private func seedHike(in sandbox: StoreSandbox) throws -> UUID {
-        try sandbox.withStore { context in
-            let hike = Fixture.hike(in: context)
-            try context.save()
-            return hike.id
-        }
-    }
-
-    /// What a relaunch would find in this hike's manifest.
-    private func committedCoverage(
-        for id: UUID,
-        in sandbox: StoreSandbox
-    ) throws -> [OfflineDownloadRecord] {
-        try sandbox.withStore { context in
-            try context
-                .fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id }))
-                .first?
-                .offlineDownloads ?? []
-        }
-    }
-
     // MARK: A download that outlives its screen
 
     /// The regression. The download is started, the screen it was started
@@ -83,14 +61,10 @@ struct OfflineDownloadClaimTests {
     @Test("a finished download is committed with nothing left observing it")
     func coverageSurvivesTheScreenThatStartedIt() async throws {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
+        let id = try sandbox.seedHike()
 
         try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
+            let started = try Fixture.hike(id, in: context)
             let downloader = OfflineTileDownloader(
                 isOnline: { true },
                 registry: OfflineDownloadRegistry(),
@@ -107,7 +81,7 @@ struct OfflineDownloadClaimTests {
             await downloader.waitForCurrentRun()
         }
 
-        let claimed = try committedCoverage(for: id, in: sandbox)
+        let claimed = try sandbox.committedCoverage(for: id)
         #expect(claimed.count == 1)
         #expect(claimed.first?.providerID == TileProvider.stadiaOutdoors.id)
         #expect(claimed.first?.maxZoom == Self.source.maximumZ)
@@ -123,14 +97,10 @@ struct OfflineDownloadClaimTests {
     @Test("a partial download commits exactly the tiles that reached disk")
     func partialCoverageIsCommitted() async throws {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
+        let id = try sandbox.seedHike()
 
         let verified: [String] = try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
+            let started = try Fixture.hike(id, in: context)
             let saves = AlternatingSaves()
             let downloader = OfflineTileDownloader(
                 isOnline: { true },
@@ -150,7 +120,7 @@ struct OfflineDownloadClaimTests {
             return keys
         }
 
-        #expect(try committedCoverage(for: id, in: sandbox).first?.savedTileKeys == verified)
+        #expect(try sandbox.committedCoverage(for: id).first?.savedTileKeys == verified)
     }
 
     /// Coverage already on this device is the thing a second download must not
@@ -174,18 +144,14 @@ struct OfflineDownloadClaimTests {
         }
 
         try sandbox.withStore { context in
-            let hike = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
+            let hike = try Fixture.hike(id, in: context)
             try OfflineDownloadClaim.commit(
                 OfflineDownloadRecord(providerID: "stadia_outdoors", maxZoom: 12),
                 for: hike
             )
         }
 
-        let claimed = try committedCoverage(for: id, in: sandbox)
+        let claimed = try sandbox.committedCoverage(for: id)
         #expect(
             Set(claimed.map(\.maxZoom)) == [10, 12],
             "the earlier download must still be claimed after the later one commits"
@@ -207,14 +173,10 @@ struct OfflineDownloadClaimTests {
     @Test("a refused commit is not reported as a saved map")
     func refusedCommitIsNotReportedAsSaved() async throws {
         let sandbox = try StoreSandbox()
-        let id = try seedHike(in: sandbox)
+        let id = try sandbox.seedHike()
 
         try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
+            let started = try Fixture.hike(id, in: context)
             let downloader = OfflineTileDownloader(
                 isOnline: { true },
                 registry: OfflineDownloadRegistry(),
@@ -236,7 +198,7 @@ struct OfflineDownloadClaimTests {
         }
 
         #expect(
-            try committedCoverage(for: id, in: sandbox).isEmpty,
+            try sandbox.committedCoverage(for: id).isEmpty,
             "a claim the hiker was told failed must not land at the next save"
         )
     }
@@ -277,20 +239,19 @@ struct OfflineDownloadClaimTests {
     func aStorageDeletionStandsDownTheRun(_ deletion: StorageDeletion) async throws {
         let sandbox = try StoreSandbox()
         let tiles = TileSandbox()
-        let id = try seedHike(in: sandbox)
+        let id = try sandbox.seedHike()
 
         try await sandbox.withStore { context in
-            let started = try #require(
-                try context.fetch(
-                    FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-                ).first
-            )
+            let started = try Fixture.hike(id, in: context)
             let registry = OfflineDownloadRegistry()
-            let held = HeldSaves()
+            let held = AsyncGate()
             let downloader = OfflineTileDownloader(
                 isOnline: { true },
                 registry: registry,
-                saveTile: { _, _ in await held.save() }
+                saveTile: { _, _ in
+                    await held.wait()
+                    return true
+                }
             )
             downloader.start(
                 route: started.route,
@@ -307,13 +268,13 @@ struct OfflineDownloadClaimTests {
             // Only now do the tiles this run had in flight come back — the
             // window in which the old code committed a record for coverage
             // the hiker had just deleted.
-            await held.release()
+            await held.open()
             await downloader.waitForCurrentRun()
             #expect(downloader.phase == .idle, "a stood-down run reports nothing of its own")
         }
 
         #expect(
-            try committedCoverage(for: id, in: sandbox).isEmpty,
+            try sandbox.committedCoverage(for: id).isEmpty,
             "a deletion the hiker asked for must not be undone by the run it interrupted"
         )
     }
@@ -348,86 +309,6 @@ struct OfflineDownloadClaimTests {
     }
 }
 
-/// A directory of this suite's own, holding the two store files, with every
-/// container scoped to the call that opens it.
-///
-/// Deliberately not in-memory: what these tests ask is what a relaunch would
-/// find, and the record lives in the *second* store — the unmirrored one
-/// ``HikeLocalState`` is in.
-///
-/// Both halves of that are about the same hazard. SwiftData keeps the SQLite
-/// files open for as long as its container lives, and closing one is not
-/// something a test can wait for: unlinking the files a moment too early has
-/// libsqlite3 log `vnode unlinked while in use` for the store, its WAL and its
-/// SHM, which is noise at best and a flaky suite under parallel execution at
-/// worst. A `defer` cannot close that window either — a deferred block runs
-/// while the test's own locals, and the contexts behind them, are still alive.
-///
-/// So each store is scoped to the call that opens it, and the files are never
-/// removed *during* a run. They are cleared once, when the first sandbox of a
-/// run is made, which is the one moment the answer is knowable: whatever held
-/// them belonged to a process that has since gone. It also leaves a failed
-/// test's store on disk to look at.
-/// Internal rather than `private` because a second suite needs it:
-/// `OfflineDownloadResumeTests` asks the same question of a run that never
-/// finished, and the whole point of this harness is that the store is on disk
-/// and opened fresh. Duplicating it there would be duplicating the one thing
-/// in it that is subtle — when the container is allowed to go.
-final class StoreSandbox {
-    /// The parent every sandbox lives in, emptied on first use per run.
-    private static let root: URL = {
-        let parent = FileManager.default.temporaryDirectory
-            .appending(path: "offlineclaim", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: parent)
-        return parent
-    }()
-
-    let directory: URL
-
-    init() throws {
-        directory = Self.root.appending(
-            path: UUID().uuidString,
-            directoryHint: .isDirectory
-        )
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-    }
-
-    /// Opens the stores, hands `body` a context, and lets the container go
-    /// again before returning. Whatever `body` needs afterwards it has to
-    /// return as a value: a `Hike` handed out here would outlive its store.
-    @MainActor
-    func withStore<Result>(_ body: (ModelContext) async throws -> Result) async throws -> Result {
-        let context = ModelContext(
-            try ModelContainer.openHikes(
-                url: directory.appending(path: "OpenHikes.store"),
-                localURL: directory.appending(path: "OpenHikesLocal.store")
-            )
-        )
-        return try await body(context)
-    }
-
-    /// The synchronous half, inside an `autoreleasepool` so the container is
-    /// really gone when this returns: SwiftData hands back autoreleased
-    /// objects, and a pool that drains at some later point of the runtime's
-    /// choosing is a store still holding its files open at the moment the
-    /// directory is removed.
-    @MainActor
-    func withStore<Result>(_ body: (ModelContext) throws -> Result) throws -> Result {
-        try autoreleasepool {
-            let context = ModelContext(
-                try ModelContainer.openHikes(
-                    url: directory.appending(path: "OpenHikes.store"),
-                    localURL: directory.appending(path: "OpenHikesLocal.store")
-                )
-            )
-            return try body(context)
-        }
-    }
-}
-
 /// Every other tile saved: the shape of a download that partly landed, with
 /// no timing in it.
 private actor AlternatingSaves {
@@ -436,26 +317,5 @@ private actor AlternatingSaves {
     func succeedAlternating() -> Bool {
         attempts += 1
         return !attempts.isMultiple(of: 2)
-    }
-}
-
-/// Holds every stubbed save open until the test lets it go, so a run is
-/// genuinely still in flight when the deletion lands.
-private actor HeldSaves {
-    private var isReleased = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func save() async -> Bool {
-        if !isReleased {
-            await withCheckedContinuation { waiting.append($0) }
-        }
-        return true
-    }
-
-    func release() {
-        isReleased = true
-        let resumed = waiting
-        waiting.removeAll()
-        for continuation in resumed { continuation.resume() }
     }
 }

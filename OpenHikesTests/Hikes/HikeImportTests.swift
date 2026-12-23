@@ -162,10 +162,7 @@ struct HikeImportTests {
             id = try await imported(file, into: context).id
         }
 
-        let reopened = try openStore(in: sandbox).fetch(
-            FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-        )
-        #expect(reopened.first?.durationSeconds == 1200)
+        #expect(try Fixture.hike(id, in: openStore(in: sandbox)).durationSeconds == 1200)
     }
 
     // MARK: Photo waypoints
@@ -204,10 +201,7 @@ struct HikeImportTests {
             id = try await imported(file, into: context).id
         }
 
-        let reopened = try openStore(in: sandbox).fetch(
-            FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })
-        )
-        let hike = try #require(reopened.first)
+        let hike = try Fixture.hike(id, in: openStore(in: sandbox))
         #expect(hike.photos.count == 1)
         let photo = try #require(hike.photos.first)
         #expect(photo.recordsPlaceOnly)

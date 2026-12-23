@@ -164,7 +164,7 @@ struct PauseClimbTests {
 
         _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
-        let cached = try #require(refetchedHike(hike.id, in: container))
+        let cached = try Fixture.hike(hike.id, in: ModelContext(container))
         #expect(cached.climbMeters == 20)
         #expect(cached.descentMeters == 0)
     }
@@ -184,12 +184,5 @@ struct PauseClimbTests {
 
         #expect(package.elevationGainMeters == 20)
         #expect(package.elevationLossMeters == 0)
-    }
-
-    private func refetchedHike(_ hikeID: UUID, in container: ModelContainer) -> Hike? {
-        let context = ModelContext(container)
-        var descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
-        descriptor.fetchLimit = 1
-        return try? context.fetch(descriptor).first
     }
 }

@@ -164,7 +164,7 @@ final class RouteTrimDestinationTests {
         let other = ModelContext(container)
         other.author = "NSCloudKitMirroringDelegate.import"
         let id = stage.hike.id
-        let row = try #require(try other.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first)
+        let row = try Fixture.hike(id, in: other)
         row.replaceRoute(with: route)
         try other.save()
         _ = try SelectedLine.fetchHike(container.mainContext, stage.hike.persistentModelID)

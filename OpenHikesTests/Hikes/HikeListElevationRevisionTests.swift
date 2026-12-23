@@ -57,7 +57,7 @@ struct HikeListElevationRevisionTests {
             let hike = Fixture.hike(in: context, title: "Received trail", route: Self.originalRoute)
             try context.save()
             #expect(await HikeListMetrics.fillElevation(for: [hike.id], in: context.container))
-            let measured = try #require(try Self.hike(hike.id, in: ModelContext(context.container)))
+            let measured = try Fixture.hike(hike.id, in: ModelContext(context.container))
             try Self.expectClimb(100, on: measured)
             return hike.id
         }
@@ -65,24 +65,24 @@ struct HikeListElevationRevisionTests {
         // A different writer replaces the mirrored line. Its local sidecar
         // is left untouched, matching the state on a receiving device.
         try sandbox.withStore { context in
-            let hike = try #require(try Self.hike(id, in: context))
+            let hike = try Fixture.hike(id, in: context)
             hike.replaceRoute(with: edit.route)
             try context.save()
         }
 
         try await sandbox.withStore { context in
-            let received = try #require(try Self.hike(id, in: context))
+            let received = try Fixture.hike(id, in: context)
             #expect(received.route == edit.route)
             #expect(
                 await HikeListMetrics.fillElevation(for: [received.id], in: context.container),
                 "a non-nil figure is not evidence it measures this route"
             )
-            let fresh = try #require(try Self.hike(id, in: ModelContext(context.container)))
+            let fresh = try Fixture.hike(id, in: ModelContext(context.container))
             try Self.expectClimb(edit.climb, on: fresh)
         }
 
         try sandbox.withStore { context in
-            let reopened = try #require(try Self.hike(id, in: context))
+            let reopened = try Fixture.hike(id, in: context)
             try Self.expectClimb(edit.climb, on: reopened)
         }
     }
@@ -137,7 +137,7 @@ struct HikeListElevationRevisionTests {
         }
         try await sandbox.withStore { context in
             #expect(await HikeListMetrics.fillElevation(for: [id], in: context.container) == false)
-            let hike = try #require(try Self.hike(id, in: context))
+            let hike = try Fixture.hike(id, in: context)
             try Self.expectClimb(100, on: hike)
         }
     }
@@ -185,10 +185,6 @@ struct HikeListElevationRevisionTests {
         // incorrectly suppress this retry and keep the old climb forever.
         #expect(await HikeListMetrics.fillElevation(for: [hike.id], in: container))
         try Self.expectClimb(Edit.heights.climb, on: hike)
-    }
-
-    private static func hike(_ id: UUID, in context: ModelContext) throws -> Hike? {
-        try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
     }
 
     private static func expectClimb(_ expected: Double?, on hike: Hike) throws {

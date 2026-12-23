@@ -172,11 +172,7 @@ extension HikePhotoImportTests {
             localURL: localURL
         )
         let context = ModelContext(container)
-        let reopened = try #require(
-            try context.fetch(
-                FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
-            ).first
-        )
+        let reopened = try Fixture.hike(hikeID, in: context)
 
         #expect(reopened.photos.map(\.id) == [photoID])
         #expect(

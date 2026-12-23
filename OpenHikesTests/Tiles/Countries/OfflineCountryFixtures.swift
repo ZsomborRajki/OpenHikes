@@ -8,11 +8,13 @@
 //  tile server and the background session, so no suite reaches either.
 //
 
+import CoreLocation
 import CryptoKit
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import Synchronization
+import Testing
 
 // swiftlint:disable no_magic_numbers
 
@@ -128,8 +130,11 @@ nonisolated enum OfflineCountryFixture {
         )
     }
 
+    /// The roles whose files hold squares, one a set.
+    static let squareRoles = OfflineCountryManifest.Role.allCases.filter { squares(of: $0) != nil }
+
     /// The set of squares a file of `role` holds, or `nil` for a map's.
-    private static func squares(of role: OfflineCountryManifest.Role) -> SquareArchive? {
+    static func squares(of role: OfflineCountryManifest.Role) -> SquareArchive? {
         switch role {
         case .trails: .trails
         case .elevation: .elevation
@@ -174,6 +179,43 @@ nonisolated enum OfflineCountryFixture {
             tileDataLength: UInt64(data.count)
         )
         return Data(prefix) + data
+    }
+
+    /// The name of the square of `set` a point is in, as the set's library
+    /// asks for it. Empty for the hiking routes, which no area has.
+    static func squareName(in set: SquareArchive, at latitude: Double, _ longitude: Double) -> String {
+        switch set {
+        case .trails:
+            return TrailCellFixture.name(at: latitude, longitude)
+        case .elevation:
+            return ElevationSquareGrid.posts(aroundLatitude: latitude, longitude: longitude)
+                .map { ElevationSquareGrid.recordName(for: ElevationSquareGrid.place(of: $0.northWest).square) } ?? ""
+        case .routing:
+            let region = TrailGraphRegion(
+                containing: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                zoom: RoutingGraphArchive.zoom
+            )
+            return RoutingGraphArchive.squareName(for: TrailGraphSquare(x: region.x, y: region.y))
+        case .places:
+            let point = TrailCellBounds(south: latitude, west: longitude, north: latitude, east: longitude)
+            return PlaceSquareGrid.squares(covering: point).map(PlaceSquareGrid.recordName(for:)).first ?? ""
+        case .routes:
+            return ""
+        }
+    }
+
+    /// An area's file of `set`, holding `bytes` for the square named `name`
+    /// and nothing else.
+    static func squareFile(of set: SquareArchive, named name: String, holding bytes: Data) -> Data {
+        guard let tile = set.tile(named: name) else {
+            Issue.record("\(name) is no square of \(set.rawValue)")
+            return Data()
+        }
+        return archive(
+            [VectorTileAddress(z: tile.zoom, x: tile.x, y: tile.y): bytes],
+            maximumZoom: tile.zoom,
+            minimumZoom: tile.zoom
+        )
     }
 
     /// `country` as the archives hold it once it is open: installed at

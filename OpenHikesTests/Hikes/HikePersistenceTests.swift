@@ -92,9 +92,7 @@ struct HikePersistenceTests {
 
         let container = try openContainer()
         let context = ModelContext(container)
-        let reopened = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let reopened = try Fixture.hike(id, in: context)
 
         #expect(reopened.title == "Ridge Loop")
         #expect(reopened.customName == "My Ridge")
@@ -139,9 +137,7 @@ struct HikePersistenceTests {
 
         let container = try openContainer()
         let context = ModelContext(container)
-        let reopened = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let reopened = try Fixture.hike(id, in: context)
 
         #expect(reopened.route == route, "including the elevations, the timestamps, and their absence")
     }
@@ -197,9 +193,7 @@ struct HikePersistenceTests {
             #expect(reopened.routeRevision == TrailWalkRecord.routeRevision(of: Fixture.ridgeRoute))
             #expect(reopened.coveredFraction.isApproximatelyEqual(to: 0.55, absoluteTolerance: 0.0001))
 
-            let hike = try #require(
-                try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })).first
-            )
+            let hike = try Fixture.hike(hikeID, in: context)
             #expect(hike.walks?.map(\.id) == [walkID])
             context.delete(hike)
             try context.save()
@@ -253,7 +247,7 @@ struct HikePersistenceTests {
         do {
             let container = try openContainer()
             let context = ModelContext(container)
-            #expect(try walkedHike(hikeID, in: context).walkInProgress?.phase == .following)
+            #expect(try Fixture.hike(hikeID, in: context).walkInProgress?.phase == .following)
             // The other half of the claim: a Pause the store takes is durable.
             let session = TrailWalkSession(context: context, clock: { now })
             session.restoreAtLaunch()
@@ -261,14 +255,7 @@ struct HikePersistenceTests {
         }
 
         let context = ModelContext(try openContainer())
-        #expect(try walkedHike(hikeID, in: context).walkInProgress?.phase == .paused)
-    }
-
-    /// The hike a walk hangs off, refetched from a freshly opened store.
-    private func walkedHike(_ id: UUID, in context: ModelContext) throws -> Hike {
-        try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        #expect(try Fixture.hike(hikeID, in: context).walkInProgress?.phase == .paused)
     }
 
     /// An end reason this build does not know decodes as no reason rather

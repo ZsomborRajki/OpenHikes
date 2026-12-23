@@ -337,13 +337,16 @@ struct StoredTileDeletionTests {
     @Test("a committed deletion stands down a run started from a screen that has since gone")
     func committedDeletionStandsDownTheRunItCannotSee() async throws {
         let (deleting, survivor) = try sandboxWithSharedTile()
-        let held = HeldSaves()
+        let held = AsyncGate()
         // Started from the screen the hiker has since left; the deletion is
         // handed no reference to it, which is the whole point.
         let abandonedRun = OfflineTileDownloader(
             isOnline: { true },
             registry: downloads,
-            saveTile: { _, _ in await held.save() }
+            saveTile: { _, _ in
+                await held.wait()
+                return true
+            }
         )
         // Spelled out rather than written inline, the way `HikeDetailView`
         // builds it: the claim is a typed-throwing closure, and a literal at
@@ -378,7 +381,7 @@ struct StoredTileDeletionTests {
 
         // Only now do the tiles the run had in flight come back — the window
         // its claim would have landed in.
-        await held.release()
+        await held.open()
         await abandonedRun.waitForCurrentRun()
         #expect(
             deleting.offlineDownloads.isEmpty,
@@ -393,11 +396,14 @@ struct StoredTileDeletionTests {
     @Test("a refused deletion leaves a download in flight alone")
     func refusedSaveLeavesTheDownloadRunning() async throws {
         let (deleting, survivor) = try sandboxWithSharedTile()
-        let held = HeldSaves()
+        let held = AsyncGate()
         let downloader = OfflineTileDownloader(
             isOnline: { true },
             registry: downloads,
-            saveTile: { _, _ in await held.save() }
+            saveTile: { _, _ in
+                await held.wait()
+                return true
+            }
         )
         downloader.start(
             route: deleting.route,
@@ -421,7 +427,7 @@ struct StoredTileDeletionTests {
         }
         #expect(downloader.isRunning, "a deletion that did not happen is not a reason to stop a download")
 
-        await held.release()
+        await held.open()
         await downloader.waitForCurrentRun()
     }
 
@@ -460,26 +466,5 @@ struct StoredTileDeletionTests {
         )
         #expect(sandbox.isSaved(Self.sharedKey))
         #expect(sandbox.isSaved(Self.exclusiveKey))
-    }
-}
-
-/// Holds every stubbed save open until the test lets it go, so a run is
-/// genuinely still in flight when the deletion lands.
-private actor HeldSaves {
-    private var isReleased = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func save() async -> Bool {
-        if !isReleased {
-            await withCheckedContinuation { waiting.append($0) }
-        }
-        return true
-    }
-
-    func release() {
-        isReleased = true
-        let resumed = waiting
-        waiting.removeAll()
-        for continuation in resumed { continuation.resume() }
     }
 }

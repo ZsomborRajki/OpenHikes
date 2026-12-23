@@ -41,7 +41,7 @@ extension WidgetFeedSuites.SelectedLineTests {
     private func saveMovedLineElsewhere(of hike: Hike) throws {
         let sibling = ModelContext(container)
         let id = hike.id
-        let stored = try #require(try sibling.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first)
+        let stored = try Fixture.hike(id, in: sibling)
         stored.replaceRoute(with: Self.movedRoute)
         try sibling.save()
     }
@@ -161,7 +161,7 @@ extension WidgetFeedSuites.SelectedLineTests {
         try context.save()
         let sibling = ModelContext(container)
         let id = hike.id
-        let stored = try #require(try sibling.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first)
+        let stored = try Fixture.hike(id, in: sibling)
         sibling.delete(stored)
         try sibling.save()
         let fetch = FailingLineFetch(failing: [])

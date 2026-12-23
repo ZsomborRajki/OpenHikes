@@ -71,8 +71,7 @@ extension HikeRecorderTests {
             Issue.record("a save should be sent as one, sent \(sent.received)")
             return
         }
-        let descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
-        let saved = try #require(try container.mainContext.fetch(descriptor).first)
+        let saved = try Fixture.hike(hikeID, in: container.mainContext)
         #expect(saved.displayTitle == "Summit Day")
         #expect(recorder.phase == .idle)
     }

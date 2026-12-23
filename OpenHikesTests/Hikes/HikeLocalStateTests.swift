@@ -93,9 +93,7 @@ struct HikeLocalStateTests {
         }
 
         let context = ModelContext(container)
-        let refetched = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let refetched = try Fixture.hike(id, in: context)
         try HikeLocalState.$lookupFault.withValue(.init(LookupFailed())) {
             refetched.offlineDownloads = [OfflineDownloadRecord(providerID: "osm", maxZoom: 12)]
             #expect(throws: LookupFailed.self) { try HikeLocalState.forHike(id, in: context) }
@@ -174,9 +172,7 @@ struct HikeLocalStateTests {
         }
 
         let context = ModelContext(container)
-        let refetched = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let refetched = try Fixture.hike(id, in: context)
         #expect(refetched.autoSavedTileKeys == ["osm/16/9/9@2.0"])
     }
 
@@ -222,9 +218,7 @@ struct HikeLocalStateTests {
         }
 
         let context = ModelContext(container)
-        let refetched = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let refetched = try Fixture.hike(id, in: context)
         let stored = try #require(refetched.walkInProgress)
         #expect(stored.coverage.intervals == [10, 250])
         #expect(stored.phase == .paused)
@@ -252,9 +246,7 @@ struct HikeLocalStateTests {
         }
 
         let context = ModelContext(container)
-        let refetched = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let refetched = try Fixture.hike(id, in: context)
         var stored = try #require(refetched.walkInProgress)
         #expect(stored.coverage.direction == .towardsStart)
         stored.coverage.record(distance: 440)
@@ -282,9 +274,7 @@ struct HikeLocalStateTests {
         }
 
         let context = ModelContext(container)
-        let refetched = try #require(
-            try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let refetched = try Fixture.hike(id, in: context)
         var stored = try #require(refetched.walkInProgress)
         #expect(stored.coverage.direction == .towardsEnd)
         stored.coverage.record(distance: 900, accuracy: 60)

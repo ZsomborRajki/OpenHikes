@@ -30,9 +30,7 @@ extension HikeRecorderTests {
 
     private func expectForeignDraft(_ id: UUID, photo: HikePhoto) throws {
         let fresh = ModelContext(container)
-        let hike = try #require(
-            try fresh.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })).first
-        )
+        let hike = try Fixture.hike(id, in: fresh)
         #expect(hike.isRecording)
         #expect(hike.photos == [photo])
     }
