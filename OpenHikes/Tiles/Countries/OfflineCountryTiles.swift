@@ -47,12 +47,20 @@ nonisolated final class OfflineCountryArchives: Sendable {
             self.archives = archives
             arrivedAt = max(record.installedAt, replacedAt ?? record.installedAt)
         }
+
+        /// Whether its record lists a file of `role` that did not open.
+        func lacks(_ role: OfflineCountryManifest.Role) -> Bool {
+            archives[role] == nil && record.files.contains { $0.role == role }
+        }
     }
 
     struct Found: Sendable {
         let dataTile: VectorTileAddress
         let basemap: Data
         let extras: Data?
+        /// `false` where the area has a file of extras for the tile that did
+        /// not open or could not be read, so what they hold is not known.
+        let hasItsExtras: Bool
     }
 
     /// Behind one lock, so that no reader sees a build with another's date.
@@ -203,13 +211,14 @@ nonisolated final class OfflineCountryArchives: Sendable {
     /// build's answers.
     ///
     /// The extras come from the same area's files, from `extrasFrom` down, so a
-    /// tile drawn offline is drawn from one build. A file that cannot be read
-    /// is passed over.
+    /// tile drawn offline is drawn from one build. A basemap that cannot be
+    /// read is passed over, and extras that cannot are left out
+    /// (``Found/hasItsExtras``).
     func tile(for target: VectorTileAddress, deepest: Int, extrasFrom extrasZoom: Int?) -> Found? {
         let held = countries.filter { Self.box(of: target, meets: $0.record.country.bounds) }
-        let layers: [(basemap: PMTilesArchive?, extras: PMTilesArchive?, country: Country)] =
-            held.map { ($0.archives[.detail], $0.archives[.detailExtras], $0) }
-            + held.map { ($0.archives[.basemap], $0.archives[.extras], $0) }
+        let layers: [(basemap: PMTilesArchive?, extras: OfflineCountryManifest.Role, country: Country)] =
+            held.map { ($0.archives[.detail], .detailExtras, $0) }
+            + held.map { ($0.archives[.basemap], .extras, $0) }
         for case let (basemap?, extras, country) in layers where target.z >= Int(basemap.header.minimumZoom) {
             if let found = Self.tile(
                 for: target, deepest: deepest, extrasFrom: extrasZoom, in: basemap, extras, of: country
@@ -225,24 +234,26 @@ nonisolated final class OfflineCountryArchives: Sendable {
         deepest: Int,
         extrasFrom extrasZoom: Int?,
         in basemap: PMTilesArchive,
-        _ extras: PMTilesArchive?,
+        _ extras: OfflineCountryManifest.Role,
         of country: Country
     ) -> Found? {
         guard let dataTile = dataTile(of: target, deepest: deepest, in: basemap) else { return nil }
         do {
             guard let bytes = try basemap.tile(z: dataTile.z, x: dataTile.x, y: dataTile.y) else { return nil }
             var added: Data?
+            var hasItsExtras = true
             if let extrasZoom, dataTile.z >= extrasZoom {
+                hasItsExtras = !country.lacks(extras)
                 do {
-                    added = try extras?.tile(z: dataTile.z, x: dataTile.x, y: dataTile.y)
+                    added = try country.archives[extras]?.tile(z: dataTile.z, x: dataTile.x, y: dataTile.y)
                 } catch {
-                    // The basemap is drawn without them.
+                    hasItsExtras = false
                     let reason = String(describing: error)
                     let id = country.id
                     logger.error("Country \(id, privacy: .public) extras unreadable: \(reason, privacy: .public)")
                 }
             }
-            return Found(dataTile: dataTile, basemap: bytes, extras: added)
+            return Found(dataTile: dataTile, basemap: bytes, extras: added, hasItsExtras: hasItsExtras)
         } catch {
             let reason = String(describing: error)
             logger.error("Country \(country.id, privacy: .public) unreadable: \(reason, privacy: .public)")
@@ -284,8 +295,9 @@ nonisolated final class OfflineCountryDrawing: Sendable {
 
     enum Answer: Sendable, Equatable {
         case png(Data)
-        /// The tile drawn without all of its relief, because some of the
-        /// heights are not on this device: shown, and not kept as the tile.
+        /// The tile drawn without extras that could not be read, or without all
+        /// of its relief, because some of the heights are not on this device:
+        /// shown, and not kept as the tile.
         case provisional(Data)
         /// A country holds the tile, and its heights are to be fetched first:
         /// ``fetched(forKey:)`` draws it.
@@ -328,7 +340,7 @@ nonisolated final class OfflineCountryDrawing: Sendable {
     /// with the relief of the squares there are and not kept.
     func answer(forKey key: String, mayFetch: Bool) -> Answer? {
         guard let held = held(forKey: key) else { return nil }
-        guard let relief, shadesRelief(of: held) else { return png(of: held, heights: nil).map(Answer.png) }
+        guard let relief, shadesRelief(of: held) else { return drawn(held, with: .unshaded) }
         // Asked before anything is sampled: a tile that waits would have its
         // ground sampled twice.
         guard relief.holdsSquares(under: held.target) || !mayFetch else { return .awaitsHeights }
@@ -353,16 +365,20 @@ nonisolated final class OfflineCountryDrawing: Sendable {
         guard let relief, let held = shaded(forKey: key), !relief.holdsSquares(under: held.target)
         else { return nil }
         guard case let .unavailable(partial) = relief.heldHeights(under: held.target) else { return nil }
-        return png(of: held, heights: partial)
+        return drawing(of: held, heights: partial).png
     }
 
     /// `held` drawn with what became of its heights.
     private func drawn(_ held: Held, with heights: ReliefSquares.Answer) -> Answer? {
-        switch heights {
-        case let .heights(whole): png(of: held, heights: whole).map(Answer.png)
-        case .unshaded: png(of: held, heights: nil).map(Answer.png)
-        case let .unavailable(partial): png(of: held, heights: partial).map(Answer.provisional)
+        let (ground, hasItsRelief): (ReliefHeights?, Bool) = switch heights {
+        case let .heights(whole): (whole, true)
+        case .unshaded: (nil, true)
+        case let .unavailable(partial): (partial, false)
         }
+        let drawing = drawing(of: held, heights: ground)
+        guard let png = drawing.png else { return nil }
+        let hasItsExtras = held.found.hasItsExtras && !drawing.extrasUnreadable
+        return hasItsExtras && hasItsRelief ? .png(png) : .provisional(png)
     }
 
     /// The tile `key` names where a country holds it and its provider shades
@@ -397,7 +413,7 @@ nonisolated final class OfflineCountryDrawing: Sendable {
         TileProvider.relief(forProviderID: held.providerID) != nil && ReliefSquares.shades(held.target)
     }
 
-    private func png(of held: Held, heights: ReliefHeights?) -> Data? {
+    private func drawing(of held: Held, heights: ReliefHeights?) -> VectorTileRasterizer.ArchiveDrawing {
         let found = held.found
         let origin = "country tile \(found.dataTile.z)/\(found.dataTile.x)/\(found.dataTile.y)"
         return VectorTileRasterizer.png(
@@ -408,6 +424,6 @@ nonisolated final class OfflineCountryDrawing: Sendable {
             language: language,
             providerID: held.providerID,
             heights: heights
-        ).png
+        )
     }
 }
