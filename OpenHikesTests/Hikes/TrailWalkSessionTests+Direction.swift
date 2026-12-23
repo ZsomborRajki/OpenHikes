@@ -267,8 +267,8 @@ extension TrailWalkSessionTests {
         arguments: [1.0, -1.0]
     )
     func aStartedWalkWeighsItsFirstTurn(way: Double) throws {
-        let onward: TrailWalkDirection = way > 0 ? .towardsEnd : .towardsStart
-        let back: TrailWalkDirection = way > 0 ? .towardsStart : .towardsEnd
+        let onward: RouteTravelDirection = way > 0 ? .towardsEnd : .towardsStart
+        let back: RouteTravelDirection = way > 0 ? .towardsStart : .towardsEnd
         let session = session()
         let walked = climbingHike()
         let profile = RouteProfile(route: walked.route)

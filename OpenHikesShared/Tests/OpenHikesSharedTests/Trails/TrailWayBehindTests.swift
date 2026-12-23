@@ -20,7 +20,7 @@ import Testing
 struct TrailWayBehindTests {
     private static func snapshot(
         along distance: Double? = nil,
-        direction: SharedTrailSnapshot.Walk.Direction? = nil,
+        direction: RouteTravelDirection? = nil,
         walking: Bool = false,
         length: Double = 4000
     ) -> SharedTrailSnapshot {

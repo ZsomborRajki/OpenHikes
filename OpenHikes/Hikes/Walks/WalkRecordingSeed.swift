@@ -24,6 +24,7 @@ import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 nonisolated extension RecordingSeed {
     /// How good a fix a carried point says it was: an ordinary fix under open

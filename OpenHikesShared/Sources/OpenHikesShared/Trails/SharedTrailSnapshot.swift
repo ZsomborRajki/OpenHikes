@@ -102,14 +102,6 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             case paused = "paused"
         }
 
-        /// Which end of the route a walk is going for.
-        public enum Direction: String, Codable, Sendable {
-            /// The way the route's distances run.
-            case towardsEnd = "towardsEnd"
-            /// Back towards the route's stored start.
-            case towardsStart = "towardsStart"
-        }
-
         public var state: State
         public var coveredFraction: Double
         /// In meters along the route.
@@ -132,7 +124,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         /// hiker is behind them. Nothing else here can say it: halfway along a
         /// route both ends are as far. `nil` before a first match and from an
         /// older writer, and read as the stored end.
-        public var direction: Direction?
+        public var direction: RouteTravelDirection?
 
         public init(
             state: State,
@@ -143,7 +135,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             secondsLeft: TimeInterval? = nil,
             metersLeft: Double? = nil,
             ascentLeftMeters: Double? = nil,
-            direction: Direction? = nil
+            direction: RouteTravelDirection? = nil
         ) {
             self.state = state
             self.coveredFraction = coveredFraction

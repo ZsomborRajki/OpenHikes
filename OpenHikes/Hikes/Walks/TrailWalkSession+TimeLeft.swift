@@ -47,8 +47,9 @@ extension TrailWalkSession {
     }
 
     /// Which end ``metersLeft`` is measured to. `nil` with no walk, and before
-    /// a first match.
-    func directionAhead() -> SharedTrailSnapshot.Walk.Direction? {
+    /// a first match. A guess until ``TrailWalkCoverage/direction`` can say, so
+    /// not for junction warnings, which wait to be told.
+    func directionAhead() -> RouteTravelDirection? {
         guard let record, let position = record.lastFollowedDistanceMeters else { return nil }
         return WalkTimeLeft.isGoingToStart(
             position: position,
