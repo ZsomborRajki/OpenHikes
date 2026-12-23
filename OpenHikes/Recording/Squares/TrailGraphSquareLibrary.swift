@@ -48,7 +48,7 @@ actor TrailGraphSquareLibrary {
     static func forThisLaunch() -> TrailGraphSquareLibrary? {
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
         return TrailGraphSquareLibrary(
-            database: SquareArchiveServer.live(
+            server: SquareArchiveServer.live(
                 .routing,
                 requestTimeout: requestTimeout,
                 resourceTimeout: resourceTimeout
@@ -67,14 +67,14 @@ actor TrailGraphSquareLibrary {
     ///   and those a few kilometres round it. `nil` where there are none to
     ///   read.
     init(
-        database: any TrailCellFetching,
+        server: any TrailCellFetching,
         downloads: (any DownloadedSquares)? = nil,
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         let empty = TrailGraphSquareFile(ways: [])
         reader = SquareReader(
             set: .routing,
-            database: database,
+            server: server,
             downloads: downloads,
             empty: (file: empty, bytes: empty.encoded()),
             logger: Self.logger

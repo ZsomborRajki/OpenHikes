@@ -367,7 +367,7 @@ struct SquareArchiveServerTests {
             Self.tilePath(Self.current): [.ok(Self.squareFile)],
         ])
         let reader = try Self.reader(tiles, bundled: nil)
-        let library = TrailGraphSquareLibrary(database: reader)
+        let library = TrailGraphSquareLibrary(server: reader)
 
         let fromTile = try #require(await library.graph(for: Self.region))
 

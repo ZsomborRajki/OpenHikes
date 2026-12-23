@@ -127,7 +127,7 @@ extension CuratedTrailSourceTests {
         squares database: StubTrailCellDatabase,
         overpass responses: [OverpassHTTPResponse] = []
     ) -> (CuratedTrailSource, CuratedTransportStub) {
-        makeSource(responses, cells: TrailCellLibrary(database: database, directory: nil))
+        makeSource(responses, cells: TrailCellLibrary(server: database, directory: nil))
     }
 
     private static var squaresOfTheValley: StubTrailCellDatabase {

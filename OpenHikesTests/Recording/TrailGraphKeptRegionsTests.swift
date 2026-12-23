@@ -69,7 +69,7 @@ struct TrailGraphKeptRegionsTests {
         OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
-            squares: TrailGraphSquareLibrary(database: database, downloads: downloads, clock: clock.read),
+            squares: TrailGraphSquareLibrary(server: database, downloads: downloads, clock: clock.read),
             transport: { _ in try overpass.respond() }
         )
     }

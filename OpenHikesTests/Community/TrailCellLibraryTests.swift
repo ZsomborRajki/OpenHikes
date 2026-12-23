@@ -77,7 +77,7 @@ struct TrailCellLibraryTests {
         directory: URL? = nil,
         clock: TestClock = TestClock()
     ) -> TrailCellLibrary {
-        TrailCellLibrary(database: database, directory: directory, clock: clock.read)
+        TrailCellLibrary(server: database, directory: directory, clock: clock.read)
     }
 
     /// The relations an answer offers, or a recorded issue when it is not an

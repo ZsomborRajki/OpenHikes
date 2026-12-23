@@ -350,7 +350,7 @@ extension HikeRecorderTests {
             directory: directory.appendingPathComponent("TrailGraphs", isDirectory: true),
             clock: clock.read,
             squares: TrailGraphSquareLibrary(
-                database: database,
+                server: database,
                 downloads: downloads,
                 clock: clock.read
             ),

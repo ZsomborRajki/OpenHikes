@@ -56,7 +56,7 @@ struct ElevationSquareLibraryTests {
     }
 
     static func library(_ database: StubTrailCellDatabase, directory: URL? = nil) -> ElevationSquareLibrary {
-        ElevationSquareLibrary(database: database, directory: directory, clock: TestClock().read)
+        ElevationSquareLibrary(server: database, directory: directory, clock: TestClock().read)
     }
 
     /// Whether two answers agree to a millionth of a metre: a point's

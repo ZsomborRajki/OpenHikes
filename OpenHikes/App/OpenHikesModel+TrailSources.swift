@@ -77,7 +77,7 @@ extension OpenHikesModel {
             requestTimeout: TrailCellLibrary.requestTimeout,
             resourceTimeout: TrailCellLibrary.resourceTimeout
         )
-        return PlaceSquareLibrary(database: server, downloads: OfflineCountryArchives.shared)
+        return PlaceSquareLibrary(server: server, downloads: OfflineCountryArchives.shared)
     }
 
     /// What the app's own squares say about a stop in the maker: the place

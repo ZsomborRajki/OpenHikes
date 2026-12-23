@@ -152,7 +152,7 @@ struct OfflineCountriesRoutingTests {
                 directory: directory.appending(path: "graphs", directoryHint: .isDirectory),
                 clock: clock.read,
                 squares: TrailGraphSquareLibrary(
-                    database: database, downloads: archives, clock: clock.read
+                    server: database, downloads: archives, clock: clock.read
                 ),
                 transport: { _ in throw URLError(.notConnectedToInternet) }
             )

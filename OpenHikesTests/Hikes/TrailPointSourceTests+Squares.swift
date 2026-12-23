@@ -49,7 +49,7 @@ extension TrailPointSourceTests {
             overpass: [OverpassHTTPResponse] = []
         ) -> (TrailPointSource, CuratedTransportStub) {
             let stub = CuratedTransportStub(responses: overpass)
-            let library = PlaceSquareLibrary(database: database, directory: squares, clock: TestClock().read)
+            let library = PlaceSquareLibrary(server: database, directory: squares, clock: TestClock().read)
             let source = TrailPointSource(
                 pause: { _ in /* nothing waits in a suite */ },
                 directory: store,

@@ -71,7 +71,7 @@ extension CuratedTrailSourceTests {
     private static func makeNamedSource(
         _ database: StubTrailCellDatabase
     ) -> (CuratedTrailSource, CuratedTransportStub) {
-        makeSource([], cells: TrailCellLibrary(database: database, directory: nil))
+        makeSource([], cells: TrailCellLibrary(server: database, directory: nil))
     }
 
     @Test("a name typed over the map is found in its squares unsearched, and opens asking nothing more")

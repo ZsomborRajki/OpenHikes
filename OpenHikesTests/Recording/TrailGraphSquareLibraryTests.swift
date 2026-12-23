@@ -54,7 +54,7 @@ struct TrailGraphSquareLibraryTests {
     func aSquareReadsAsOverpassDoes() async throws {
         let fromOverpass = try OverpassTrailGraphProvider.decodeGraph(from: Data(OverpassGraphFixture.alpineRoute.utf8))
         let database = StubTrailCellDatabase(cells: [Self.squareName: Self.found([Self.localPath])])
-        let library = TrailGraphSquareLibrary(database: database)
+        let library = TrailGraphSquareLibrary(server: database)
 
         let fromSquare = try #require(await library.graph(for: Self.region))
 
@@ -83,7 +83,7 @@ struct TrailGraphSquareLibraryTests {
         )
         let database = StubTrailCellDatabase(cells: [Self.squareName: Self.found([crossing, passing])])
 
-        let graph = try #require(await TrailGraphSquareLibrary(database: database).graph(for: Self.region))
+        let graph = try #require(await TrailGraphSquareLibrary(server: database).graph(for: Self.region))
 
         #expect(graph.edges.map(\.id.wayID) == [20])
         #expect(graph.nodes.map(\.id) == [3, 4], "the whole way, as Overpass hands over every node of it")
@@ -114,7 +114,7 @@ struct TrailGraphSquareLibraryTests {
         )
         let database = StubTrailCellDatabase(cells: [Self.squareName: Self.found([approach, joint, onward])])
 
-        let graph = try #require(await TrailGraphSquareLibrary(database: database).graph(for: Self.region))
+        let graph = try #require(await TrailGraphSquareLibrary(server: database).graph(for: Self.region))
 
         #expect(joint.nodes[0].latitude == joint.nodes[1].latitude, "the fixture's two nodes are one point here")
         #expect(graph.edges.map(\.id.wayID) == [30, 31, 32])
@@ -125,7 +125,7 @@ struct TrailGraphSquareLibraryTests {
     /// Overpass to confirm it would bring the wait back.
     @Test("a square with no tile, in squares that are the whole world, is ground with no trails")
     func anAbsentSquareIsEmptyGround() async throws {
-        let graph = try #require(await TrailGraphSquareLibrary(database: StubTrailCellDatabase())
+        let graph = try #require(await TrailGraphSquareLibrary(server: StubTrailCellDatabase())
             .graph(for: Self.region))
 
         #expect(graph.isEmpty)
@@ -138,7 +138,7 @@ struct TrailGraphSquareLibraryTests {
     @Test("squares out of no listed archive give no answer, and are asked again at once")
     func noListedArchiveIsNoAnswer() async {
         let database = StubTrailCellDatabase(manifest: .absent, cells: [Self.squareName: Self.found([Self.localPath])])
-        let library = TrailGraphSquareLibrary(database: database)
+        let library = TrailGraphSquareLibrary(server: database)
 
         let first = await library.graph(for: Self.region)
         let second = await library.graph(for: Self.region)
@@ -160,7 +160,7 @@ struct TrailGraphSquareLibraryTests {
         offline.fail(with: URLError(.notConnectedToInternet))
 
         for database in [unreadManifest, failedSquare, notASquare, offline] {
-            let library = TrailGraphSquareLibrary(database: database)
+            let library = TrailGraphSquareLibrary(server: database)
             let first = await library.graph(for: Self.region)
             let second = await library.graph(for: Self.region)
 
@@ -176,7 +176,7 @@ struct TrailGraphSquareLibraryTests {
     func aFailedSquareIsLeftAlone() async {
         let clock = TestClock()
         let database = StubTrailCellDatabase(cells: [Self.squareName: .failed])
-        let library = TrailGraphSquareLibrary(database: database, clock: clock.read)
+        let library = TrailGraphSquareLibrary(server: database, clock: clock.read)
         let regionBeside = TrailGraphRegion(zoom: 12, x: 2193, y: 1430)
 
         let failed = await library.graph(for: Self.region)
@@ -198,7 +198,7 @@ struct TrailGraphSquareLibraryTests {
     func aRegionOfAnotherZoom() async {
         let database = StubTrailCellDatabase()
 
-        let answer = await TrailGraphSquareLibrary(database: database)
+        let answer = await TrailGraphSquareLibrary(server: database)
             .graph(for: TrailGraphRegion(zoom: 11, x: 1, y: 1))
 
         #expect(answer == nil)

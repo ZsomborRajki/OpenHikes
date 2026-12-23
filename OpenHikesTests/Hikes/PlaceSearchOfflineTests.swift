@@ -92,7 +92,7 @@ struct PlaceSearchOfflineTests {
                 pause: { _ in /* nothing waits in a suite */ },
                 directory: directory.appending(path: "store", directoryHint: .isDirectory),
                 squares: PlaceSquareLibrary(
-                    database: refusing,
+                    server: refusing,
                     downloads: downloads,
                     directory: directory.appending(path: "squares", directoryHint: .isDirectory),
                     clock: TestClock().read

@@ -28,7 +28,7 @@ struct TrailCellLibraryDownloadTests {
         downloads: StubDownloadedSquares,
         directory: URL? = nil
     ) -> TrailCellLibrary {
-        TrailCellLibrary(database: database, downloads: downloads, directory: directory, clock: TestClock().read)
+        TrailCellLibrary(server: database, downloads: downloads, directory: directory, clock: TestClock().read)
     }
 
     private static func bytes(_ relations: [TrailCellFile.Relation]) -> Data {

@@ -65,7 +65,7 @@ struct OfflineCountriesElevationTests {
             #expect(found == [Self.square: Self.level(295)])
             let database = StubTrailCellDatabase()
             database.fail(with: URLError(.notConnectedToInternet))
-            let library = ElevationSquareLibrary(database: database, downloads: harness.archives, directory: nil)
+            let library = ElevationSquareLibrary(server: database, downloads: harness.archives, directory: nil)
             #expect(try await library.heights(at: [Self.ljubljana]) == [295])
             #expect(database.requests.isEmpty)
         }

@@ -41,7 +41,7 @@ struct ElevationSquareLibraryDownloadTests {
         downloads: StubDownloadedSquares,
         directory: URL? = nil
     ) -> ElevationSquareLibrary {
-        ElevationSquareLibrary(database: database, downloads: downloads, directory: directory, clock: TestClock().read)
+        ElevationSquareLibrary(server: database, downloads: downloads, directory: directory, clock: TestClock().read)
     }
 
     @Test("a line the download covers asks the server nothing, and is given its heights with no signal")

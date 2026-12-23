@@ -42,7 +42,7 @@ struct OverpassTrailGraphArrivalTests {
         OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
-            squares: TrailGraphSquareLibrary(database: server, downloads: downloads, clock: clock.read),
+            squares: TrailGraphSquareLibrary(server: server, downloads: downloads, clock: clock.read),
             transport: { _ in throw URLError(.notConnectedToInternet) }
         )
     }

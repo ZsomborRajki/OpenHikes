@@ -25,7 +25,7 @@ struct SquareReaderTests {
     ) -> SquareReader<String?> {
         SquareReader(
             set: .elevation,
-            database: database,
+            server: database,
             downloads: downloads,
             store: store,
             maximumPerRequest: maximumPerRequest,
