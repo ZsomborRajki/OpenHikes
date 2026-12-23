@@ -6910,12 +6910,16 @@ for margin_of in trails elevation routing places; do
         pass
     fi
 done
-for command_margin in build:planet:margin-km trails:trails:trails-margin-km; do
-    IFS=: read -r cut_command cut_archive cut_margin <<< "$command_margin"
-    run_script "offline-countries $cut_command names the margin it was not given" \
-        "$offline_tool" "$cut_command" "--$cut_archive" "$work/no-archive.pmtiles"
-    if expect_status 1 \
-        && expect_contains "$output" "--$cut_margin is required" "the error"; then
+run_script "offline-countries names the map's margin when it is not given" \
+    "$offline_tool" build --planet "$work/no-archive.pmtiles"
+if expect_status 1 && expect_contains "$output" "--margin-km is required" "the error"; then
+    pass
+fi
+for cut_command in "build --margin-km 3" trails; do
+    # shellcheck disable=SC2086
+    run_script "offline-countries ${cut_command%% *} names a set's margin when it is not given" \
+        "$offline_tool" $cut_command --planet "$work/no-archive.pmtiles" --trails "$work/no-archive.pmtiles"
+    if expect_status 1 && expect_contains "$output" "--trails-margin-km is required" "the error"; then
         pass
     fi
 done

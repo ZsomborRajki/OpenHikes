@@ -128,6 +128,8 @@ extension Tool {
 
     static func build(_ options: Options) async throws {
         let margin = options.kilometers("margin-km")
+        // Before any archive is opened, whose error would come ahead of a margin's.
+        for set in SquareSet.all where options.optional(set.name) != nil { _ = options.kilometers(set.marginOption) }
         let planet = try await Extractor(source: openSource(options.required("planet")))
         let extras = try await Extractor(source: openSource(options.required("extras")))
         var squares: [SquareSource] = []
@@ -326,9 +328,10 @@ extension Tool {
     static let serverAttempts = 3
 
     /// The tile server's answer for a tile: its bytes for a 200, `.some(nil)`
-    /// for a 204, which is no tile, and `nil` where it gave neither after a few
-    /// tries. An error, or a 5xx a busy Worker gives now and then, is the
-    /// network's and is asked again, where different bytes are the cut's.
+    /// for a 204, its word that the archive has no such tile, and `nil` where it
+    /// gave neither after a few tries. An error, or a 5xx a busy Worker gives
+    /// now and then, is the network's and is asked again, where different bytes
+    /// are the cut's.
     static func served(_ url: URL) async -> [UInt8]?? {
         for attempt in 1...serverAttempts {
             if let (data, response) = try? await URLSession.shared.data(from: url),
