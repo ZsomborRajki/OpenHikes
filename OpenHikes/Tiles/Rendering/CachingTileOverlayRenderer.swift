@@ -189,9 +189,6 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
         // A tile's side at the level drawn, so the columns and rows walked
         // below are on the grid each path names.
         let tileMapSize = SlippyTileMath.mapRect(z: zoom, x: 0, y: 0).width
-        // Nothing at all past the overlay's floor. Every base map leaves
-        // `minimumZ` at MKTileOverlay's zero today.
-        guard zoom >= overlay.minimumZ else { return }
 
         let columns = Self.tiles(
             from: mapRect.minX - overlayRect.origin.x,
