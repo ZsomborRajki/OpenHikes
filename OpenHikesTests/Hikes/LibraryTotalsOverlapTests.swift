@@ -157,8 +157,8 @@ struct LibraryTotalsOverlapTests {
 
     /// The same over three months, with a few clocks that run for days and
     /// one that runs through the middle month, as a GPX with a stray stamp
-    /// can: the search keeps a range holding such a clock as late as it
-    /// ends, and must still find every short clock beside it.
+    /// can: the longest clock sets how far back the search starts, so it must
+    /// still be found from its last minutes, and every short clock beside it.
     @Test("a library with clocks that run for days is the per-walk scan's too", arguments: [5, 1679])
     func libraryWithLongClocksMatchesTheScan(seed: UInt64) {
         var generator = SeededGenerator(seed: seed)
