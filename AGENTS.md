@@ -542,7 +542,9 @@ is promoted, and stamps the version at build time: the tags, not
     (`TrailDraft.hold(_:)`), and what it came to is joined to the route as the
     route is by then (`TrailDraft.settle(_:as:)`), so the tracer is told
     nothing of the route. A line read under a mode or a switch that has changed
-    is read again, and one the hiker has changed is left theirs.
+    is read again. One the hiker has changed, or whose legs an edit beside it
+    took away, is left as it stands, and its legs are the router's
+    (`TrailDraft.standing(_:)`).
   - **Nothing of the map's is switched off for a stroke.** MapKit's
     recognizers wait for the stroke's to fail, which is decided only as the
     finger lifts (`TrailStrokeRecognizer`, `MapTrailDraftTracing.swift`). A
