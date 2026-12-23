@@ -87,7 +87,7 @@ nonisolated extension HikeActivityAttributes {
         metricLimit: Int,
         locale: Locale
     ) -> HikeActivityPresentation {
-        let metrics = Array(
+        let metrics = TrailWidgetMetric.band(
             [
                 TrailWidgetMetric.ascent(
                     meters: state.elevationGainMeters,
@@ -98,9 +98,8 @@ nonisolated extension HikeActivityAttributes {
                     locale: locale
                 ),
                 TrailWidgetMetric.points(state.pointCount, locale: locale),
-            ]
-            .compactMap(\.self)
-            .prefix(metricLimit)
+            ],
+            limit: metricLimit
         )
         let distance = WidgetFormat.length(
             meters: state.distanceMeters,
@@ -161,7 +160,7 @@ nonisolated extension HikeActivityAttributes {
         locale: Locale
     ) -> HikeActivityPresentation {
         let walk = WalkFigures(attributes: self, state: state, locale: locale)
-        let metrics = Array(
+        let metrics = TrailWidgetMetric.band(
             [
                 walk.remainingMetric,
                 walk.timeLeftMetric,
@@ -173,9 +172,8 @@ nonisolated extension HikeActivityAttributes {
                     meters: state.elevationGainMeters,
                     locale: locale
                 ),
-            ]
-            .compactMap(\.self)
-            .prefix(metricLimit)
+            ],
+            limit: metricLimit
         )
         let progress = walk.coveredFraction ?? fractionComplete(for: state)
         let elapsed = WidgetFormat.duration(seconds: state.elapsedSeconds)
@@ -211,23 +209,13 @@ nonisolated extension HikeActivityAttributes {
                 ?? title,
             accessibilityValue: Self.spoken(
                 [
-                    progress.map { Self.spokenPercentage($0, walking: walk.isWalking) }
+                    progress.map { WalkWords.percentage($0, walking: walk.isWalking) }
                         ?? String(localized: "\(total) long"),
                     walk.isWalking ? elapsed : walk.remaining.map { String(localized: "\($0) remaining") },
                 ],
                 metrics: metrics
             )
         )
-    }
-
-    /// The whole number the panel draws, said in words. Taken from the
-    /// fraction rather than by trimming the sign off the drawn figure, which
-    /// is the locale's own spelling: German puts a no-break space before the
-    /// sign, and Arabic writes its own digits and sign.
-    private static func spokenPercentage(_ fraction: Double, walking: Bool) -> String {
-        let value = String(WidgetFormat.wholePercent(fraction))
-        if walking { return String(localized: "\(value) percent hiked") }
-        return String(localized: "\(value) percent complete")
     }
 
     /// The figures a walk contributes, or their absence for a plain follow.

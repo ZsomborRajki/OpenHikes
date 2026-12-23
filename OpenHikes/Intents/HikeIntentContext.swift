@@ -26,7 +26,7 @@ nonisolated enum HikeIntentContext {
     /// everywhere else, which is every real launch.
     @TaskLocal static var override: HikeIntentCoordinator?
 
-    /// The same escape for ``OpenHikeIntent``, which reaches the view tree
+    /// The same escape for ``HikeOpeningIntent``, which reaches the view tree
     /// rather than the store and so has a dependency of its own. A separate
     /// task-local rather than a field on the coordinator because the two are
     /// registered separately and a suite may want either without the other.
@@ -45,5 +45,17 @@ nonisolated protocol HikeCoordinatingIntent: AppIntent {
 nonisolated extension HikeCoordinatingIntent {
     var coordinator: HikeIntentCoordinator {
         HikeIntentContext.override ?? appCoordinator
+    }
+}
+
+/// An intent that opens a hike in the view tree. What it carries is the
+/// resolution order, as ``HikeCoordinatingIntent`` does.
+nonisolated protocol HikeOpeningIntent: AppIntent {
+    var openRequests: HikeOpenRequests { get }
+}
+
+nonisolated extension HikeOpeningIntent {
+    var requests: HikeOpenRequests {
+        HikeIntentContext.openRequestsOverride ?? openRequests
     }
 }

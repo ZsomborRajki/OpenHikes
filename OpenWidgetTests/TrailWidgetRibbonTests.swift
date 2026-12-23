@@ -12,6 +12,7 @@
 import CoreGraphics
 import Foundation
 @testable import OpenHikesShared
+import SwiftUI
 import Testing
 import WidgetKit
 
@@ -92,6 +93,32 @@ struct TrailWidgetRibbonTests {
         #expect(first.x > 0)
         #expect(last.x < Self.size.width)
         #expect(first.x == Self.size.width - last.x)
+    }
+
+    // MARK: The outline
+
+    @Test("a piece's ground runs along its line, then down to the floor and back")
+    func outlineOfAPiece() throws {
+        let points = [CGPoint(x: 10, y: 8), CGPoint(x: 20, y: 4), CGPoint(x: 30, y: 6)]
+        let outline = try #require(TrailProfileOutline(through: points, floor: 16))
+        var line = Path()
+        line.addLines(points)
+        var ground = Path()
+        ground.addLines(points + [CGPoint(x: 30, y: 16), CGPoint(x: 10, y: 16)])
+        ground.closeSubpath()
+        #expect(outline.line == line)
+        #expect(outline.ground == ground)
+    }
+
+    /// A path that only moves to a point strokes nothing, round cap or not.
+    @Test("a piece of one height has a line to stroke, which its cap makes a dot, and no piece has no outline")
+    func outlineOfOnePoint() throws {
+        let point = CGPoint(x: 10, y: 8)
+        let outline = try #require(TrailProfileOutline(through: [point], floor: 16))
+        var dot = Path()
+        dot.addLines([point, point])
+        #expect(outline.line == dot)
+        #expect(TrailProfileOutline(through: [], floor: 16) == nil)
     }
 
     // MARK: Its foot

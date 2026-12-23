@@ -164,7 +164,7 @@ struct TrailStatsContent: View {
                 )
             }
             if let weather {
-                let appearance: TrailBasemapAppearance = colorScheme == .dark ? .dark : .light
+                let appearance = TrailBasemapAppearance(colorScheme)
                 TrailWidgetTemperature(
                     text: weather.formatted(),
                     onMap: showsBackground && map.basemaps(in: layout.panel, appearance: appearance) != nil
@@ -213,7 +213,7 @@ struct TrailStatsBackdrop: View {
     private var panel: some View {
         // None where the map there is would crop the line: the map view
         // then draws the line alone, fitted to the panel.
-        let basemaps = map.basemaps(in: layout.panel, appearance: colorScheme == .dark ? .dark : .light)
+        let basemaps = map.basemaps(in: layout.panel, appearance: TrailBasemapAppearance(colorScheme))
         return ZStack {
             // A shade darker than the figures' ground, so the panel reads as
             // a panel before its map has rendered, and under a recording's

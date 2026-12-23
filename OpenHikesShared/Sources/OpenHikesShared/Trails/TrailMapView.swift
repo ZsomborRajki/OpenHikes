@@ -134,7 +134,7 @@ public struct TrailMapView: View {
     /// view tree is rendered to a static snapshot, so there's no later pass
     /// in which an asynchronously-loaded image could appear.
     private func resolvedBasemap(for size: CGSize) -> ResolvedBasemap? {
-        guard let basemap = basemap(for: size, appearance: colorScheme == .dark ? .dark : .light),
+        guard let basemap = basemap(for: size, appearance: TrailBasemapAppearance(colorScheme)),
               let data = imageData(basemap.fileName),
               let image = Image(basemapData: data)
         else { return nil }
@@ -272,5 +272,12 @@ extension Image {
         #else
         return nil
         #endif
+    }
+}
+
+public extension TrailBasemapAppearance {
+    /// The images a view drawn in `colorScheme` is given.
+    init(_ colorScheme: ColorScheme) {
+        self = colorScheme == .dark ? .dark : .light
     }
 }

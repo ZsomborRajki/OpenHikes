@@ -81,4 +81,14 @@ struct OpenHikeIntentTests {
 
         #expect(reader.received.map(TrailWidgetDeepLink.hikeID(from:)) == [late])
     }
+    /// Asking for a dependency nothing registered traps, so the override has
+    /// to be read first, in both of the intents that open a hike.
+    @Test("an intent a suite performs sends its request to the suite's own feed")
+    func overrideIsReadFirst() {
+        let requests = HikeOpenRequests()
+        HikeIntentContext.$openRequestsOverride.withValue(requests) {
+            #expect(OpenHikeIntent().requests === requests)
+            #expect(RecordAlongTrailIntent().requests === requests)
+        }
+    }
 }

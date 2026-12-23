@@ -435,15 +435,15 @@ extension TrailWidgetMetric {
     }
 }
 
-extension TrailWidgetMetric {
+public extension TrailWidgetMetric {
     /// The chips a snapshot offers, in order, cut to what the family has room
     /// for.
     ///
-    /// Both snapshots build their band this way and the rule is the same for
-    /// each: a figure that is missing is **omitted** rather than drawn as a
-    /// dash, so a route imported without elevations shows fewer chips instead
-    /// of a row of placeholders. That is what makes `nil` the right thing for
-    /// each factory to return, and what makes the order of `candidates` the
+    /// Both snapshots and the Live Activity build their band this way and the
+    /// rule is the same for each: a figure that is missing is **omitted**
+    /// rather than drawn as a dash, so a route imported without elevations
+    /// shows fewer chips instead of a row of placeholders. That is what makes
+    /// `nil` the right thing for each factory to return, and what makes the order of `candidates` the
     /// whole of the priority — the cut happens after the compact, so a
     /// missing first chip promotes the second rather than costing the slot.
     ///

@@ -85,7 +85,6 @@ struct TrailWidgetContent: View {
     }
 
     private var layout: TrailWidgetLayout { TrailWidgetLayout(family: family) }
-    private var tint: Color { Color(hex: snapshot.tintHex) ?? .green }
     private var metrics: [TrailWidgetMetric] { snapshot.metrics(limit: layout.metricLimit) }
     private var footer: TrailWidgetFooter? { TrailWidgetFooter(trail: snapshot, now: now) }
     private var profile: TrailStatsProfile? { snapshot.statsProfile }
@@ -216,7 +215,7 @@ struct TrailWidgetContent: View {
                 // A route with no heights has no shape to draw its progress
                 // on, and keeps the hairline: coverage while a walk is under
                 // way, position otherwise.
-                TrailWidgetProgressBar(fraction: fraction, tint: tint, onMap: hasMap)
+                TrailWidgetProgressBar(fraction: fraction, tint: snapshot.tint, onMap: hasMap)
             }
         }
         .shadow(color: .black.opacity(hasMap ? MapTextStyle.shadowOpacity : 0), radius: 2, y: 1)
@@ -226,7 +225,7 @@ struct TrailWidgetContent: View {
         TrailWidgetRibbon(
             profile: profile,
             wayBehind: snapshot.wayBehind,
-            tint: tint,
+            tint: snapshot.tint,
             onMap: hasMap,
             sideInset: sideInset
         )
@@ -237,7 +236,7 @@ struct TrailWidgetContent: View {
         TrailMapView(
             polyline: snapshot.polyline,
             basemaps: basemaps,
-            tint: tint,
+            tint: snapshot.tint,
             pauseIndices: snapshot.pauseIndices,
             liveFix: snapshot.liveFix?.coordinate,
             lineWidth: layout.routeLineWidth,
@@ -289,7 +288,7 @@ struct TrailWidgetContent: View {
                     profile,
                     in: proxy.size,
                     sideInset: margins.leading + layout.padding,
-                    appearance: colorScheme == .dark ? .dark : .light
+                    appearance: TrailBasemapAppearance(colorScheme)
                 )
                 edge.ribbon
                     .frame(height: edge.height)

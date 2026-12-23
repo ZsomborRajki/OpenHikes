@@ -47,23 +47,14 @@ enum HikeActivityLayout {
 struct HikeActivityElapsed: View {
     let start: Date
 
-    /// Far enough ahead that no walk reaches it. `Text(timerInterval:)` needs
-    /// a bounded range, and counting *up* means the upper bound is only there
-    /// to satisfy the type — a hike this outlasts is not a case worth writing
-    /// code for.
-    private static let openEnded: TimeInterval = 60 * 60 * 24 * 7
-
     var body: some View {
-        Text(
-            timerInterval: start...start.addingTimeInterval(Self.openEnded),
-            countsDown: false
-        )
-        .font(.title2.weight(.semibold))
-        .monospacedDigit()
-        // VoiceOver reads a live `Text(timerInterval:)` as a number that keeps
-        // changing under it. The whole activity is one element and speaks
-        // `accessibilityValue`, which carries the elapsed time as words.
-        .accessibilityHidden(true)
+        Text(countingUpFrom: start)
+            .font(.title2.weight(.semibold))
+            .monospacedDigit()
+            // VoiceOver reads a live clock as a number that keeps changing
+            // under it. The whole activity is one element and speaks
+            // `accessibilityValue`, which carries the elapsed time as words.
+            .accessibilityHidden(true)
     }
 }
 
@@ -250,8 +241,6 @@ struct HikeActivityLockScreenView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
 
-    private var tint: Color { Color(hex: attributes.tintHex) ?? .green }
-
     /// Built once per body rather than read as a computed property in five
     /// places — see the "a computed property that sorts looks like a field
     /// access" note in the repository instructions.
@@ -269,7 +258,7 @@ struct HikeActivityLockScreenView: View {
             HikeActivityControls(
                 subject: attributes.subject,
                 state: state,
-                tint: tint
+                tint: attributes.tint
             )
         }
         .padding(.horizontal, 4)
@@ -283,7 +272,7 @@ struct HikeActivityLockScreenView: View {
     /// press, so the control sits beside it rather than within it.
     private func figures(_ presentation: HikeActivityPresentation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HikeActivityHeader(presentation: presentation, tint: tint)
+            HikeActivityHeader(presentation: presentation, tint: attributes.tint)
 
             HStack(alignment: .firstTextBaseline) {
                 HikeActivityFigure(
@@ -297,7 +286,7 @@ struct HikeActivityLockScreenView: View {
             if let progress = presentation.progress {
                 TrailWidgetProgressBar(
                     fraction: progress,
-                    tint: tint,
+                    tint: attributes.tint,
                     onMap: false
                 )
                 .padding(.vertical, HikeActivityLayout.progressBarPadding)
@@ -353,15 +342,13 @@ struct HikeActivitySmallView: View {
     let attributes: HikeActivityAttributes
     let state: HikeActivityAttributes.ContentState
 
-    private var tint: Color { Color(hex: attributes.tintHex) ?? .green }
-
     var body: some View {
         let presentation = attributes.presentation(
             for: state,
             metricLimit: HikeActivityLayout.smallMetricLimit
         )
         VStack(alignment: .leading, spacing: 4) {
-            HikeActivityHeader(presentation: presentation, tint: tint)
+            HikeActivityHeader(presentation: presentation, tint: attributes.tint)
             HStack(alignment: .firstTextBaseline) {
                 HikeActivityFigure(
                     value: presentation.primaryValue,
@@ -373,7 +360,7 @@ struct HikeActivitySmallView: View {
             if let progress = presentation.progress {
                 TrailWidgetProgressBar(
                     fraction: progress,
-                    tint: tint,
+                    tint: attributes.tint,
                     onMap: false
                 )
             }

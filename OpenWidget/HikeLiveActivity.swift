@@ -71,7 +71,7 @@ struct HikeLiveActivity: Widget {
             for: context.state,
             metricLimit: HikeActivityLayout.expandedMetricLimit
         )
-        let tint = Color(hex: context.attributes.tintHex) ?? .green
+        let tint = context.attributes.tint
         return DynamicIsland {
             DynamicIslandExpandedRegion(.leading) {
                 HikeActivityFigure(
@@ -160,7 +160,7 @@ struct HikeLiveActivity: Widget {
         HikeActivityControls(
             subject: context.attributes.subject,
             state: context.state,
-            tint: Color(hex: context.attributes.tintHex) ?? .green
+            tint: context.attributes.tint
         )
     }
 }
