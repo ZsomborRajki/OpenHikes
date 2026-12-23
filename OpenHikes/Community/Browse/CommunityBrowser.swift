@@ -792,7 +792,7 @@ final class CommunityBrowser {
                 Self.logger.error(
                     """
                     Community outlines failed: \
-                    \(error.localizedDescription, privacy: .public)
+                    \(error.publicLogText, privacy: .public)
                     """
                 )
             }

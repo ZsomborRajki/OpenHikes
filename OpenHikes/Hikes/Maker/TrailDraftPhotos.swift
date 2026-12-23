@@ -93,7 +93,7 @@ final class TrailDraftPhotos {
             } catch {
                 if !RequestCancellation.covers(error) {
                     Self.logger.info(
-                        "A photo search found nothing: \(error.localizedDescription, privacy: .public)"
+                        "A photo search found nothing: \(error.publicLogText, privacy: .public)"
                     )
                 }
                 found = []

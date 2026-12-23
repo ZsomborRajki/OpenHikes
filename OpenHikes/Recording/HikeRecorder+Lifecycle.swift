@@ -500,7 +500,7 @@ extension HikeRecorder {
             """
             Trail graph prefetch failed; retrying after \
             \(retryAt, privacy: .public): \
-            \(error.localizedDescription, privacy: .public)
+            \(error.publicLogText, privacy: .public)
             """
         )
     }

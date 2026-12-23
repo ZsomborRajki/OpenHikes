@@ -119,7 +119,7 @@ extension HikeRecorder {
             graph = try await trailGraphProvider.cachedGraph(covering: elsewhere)
         } catch {
             Self.logger.error(
-                "Cached trail graph could not be loaded: \(error.localizedDescription, privacy: .public)"
+                "Cached trail graph could not be loaded: \(error.publicLogText, privacy: .public)"
             )
         }
         guard !downloaded.graphs.isEmpty else { return graph }

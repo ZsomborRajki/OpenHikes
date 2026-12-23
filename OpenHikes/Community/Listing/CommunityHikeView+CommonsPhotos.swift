@@ -71,7 +71,7 @@ extension CommunityHikeView {
                 }
             } catch {
                 Self.commonsLogger.debug(
-                    "Could not load Commons photos: \(error.localizedDescription, privacy: .public)"
+                    "Could not load Commons photos: \(error.publicLogText, privacy: .public)"
                 )
                 return
             }
