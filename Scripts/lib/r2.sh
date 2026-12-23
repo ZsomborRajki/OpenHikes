@@ -73,8 +73,9 @@ r2_put() {
     printf '%s\n' "$status"
 }
 
-# The status of a HEAD request, from the headers on standard input. Under
-# `--retry` curl prints those of every attempt, so the last answer is the one.
+# The status of a HEAD request, from the headers on standard input: the last
+# answer's, because curl prints those of every attempt under `--retry`, and a
+# proxy's ahead of the server's.
 head_status() {
     tr -d '\r' | awk '/^HTTP\// { status = $2 } END { print status }'
 }
