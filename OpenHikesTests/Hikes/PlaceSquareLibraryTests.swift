@@ -120,7 +120,7 @@ struct PlaceSquareLibraryTests {
     /// - Parameter directory: Where the library keeps squares. `nil`, the
     ///   default, keeps none, so every search is a request.
     static func makeLibrary(_ database: StubTrailCellDatabase, directory: URL? = nil) -> PlaceSquareLibrary {
-        PlaceSquareLibrary(database: database, directory: directory, clock: TestClock().read)
+        PlaceSquareLibrary(server: database, directory: directory, clock: TestClock().read)
     }
 
     /// The OpenStreetMap ids an answer offers, in id order, or a recorded

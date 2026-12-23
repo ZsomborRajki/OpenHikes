@@ -84,7 +84,7 @@ nonisolated struct TrailCellLibrary: Sendable {
     /// - Parameter directory: Where fetched squares are kept between launches.
     ///   A suite must pass one of its own: the default is the app's `Caches`.
     init(
-        database: any TrailCellFetching,
+        server: any TrailCellFetching,
         downloads: (any DownloadedSquares)? = nil,
         directory: URL? = TrailCellStore.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
@@ -92,7 +92,7 @@ nonisolated struct TrailCellLibrary: Sendable {
         let empty = TrailCellFile(relations: [])
         reader = SquareReader(
             set: .trails,
-            database: database,
+            server: server,
             downloads: downloads,
             store: directory.map { TrailCellStore(directory: $0, clock: clock) },
             maximumPerRequest: Self.maximumCellsPerRequest,

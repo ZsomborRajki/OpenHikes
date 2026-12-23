@@ -165,7 +165,7 @@ nonisolated final class HikingRouteSquares: Sendable {
         self.pause = pause
         reader = SquareReader(
             set: .routes,
-            database: server,
+            server: server,
             store: directory.map { directory in
                 TrailCellStore(directory: directory, maximumFiles: Self.maximumStoredSquares, clock: clock)
             },

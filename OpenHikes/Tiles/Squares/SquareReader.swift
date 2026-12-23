@@ -47,7 +47,7 @@ nonisolated struct SquareReader<File: Sendable>: Sendable {
     }
 
     let set: SquareArchive
-    let database: any TrailCellFetching
+    let server: any TrailCellFetching
     /// `nil` for a launch with no downloads to read, and for a set no download
     /// has.
     var downloads: (any DownloadedSquares)?
@@ -120,7 +120,7 @@ nonisolated extension SquareReader {
     func fetch(_ names: [String]) async throws -> Reading {
         let answer: TrailCellFetch
         do {
-            answer = try await database.fetch(cellsNamed: names)
+            answer = try await server.fetch(cellsNamed: names)
         } catch {
             try Task.checkCancellation()
             logger.error(

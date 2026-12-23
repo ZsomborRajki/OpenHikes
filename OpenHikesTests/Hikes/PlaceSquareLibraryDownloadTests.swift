@@ -30,7 +30,7 @@ struct PlaceSquareLibraryDownloadTests {
         downloads: StubDownloadedSquares,
         directory: URL? = nil
     ) -> PlaceSquareLibrary {
-        PlaceSquareLibrary(database: database, downloads: downloads, directory: directory, clock: TestClock().read)
+        PlaceSquareLibrary(server: database, downloads: downloads, directory: directory, clock: TestClock().read)
     }
 
     private static func bytes(_ places: [PlaceSquareFile.Place]) -> Data {

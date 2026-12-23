@@ -75,7 +75,7 @@ struct OfflineCountryTerrainMapTests {
         )
         let database = StubTrailCellDatabase()
         database.fail(with: URLError(.notConnectedToInternet))
-        let library = ElevationSquareLibrary(database: database, downloads: downloaded, directory: nil)
+        let library = ElevationSquareLibrary(server: database, downloads: downloaded, directory: nil)
 
         try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub async throws in
             let shaded = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
@@ -171,7 +171,7 @@ struct OfflineCountryTerrainMapTests {
         }
 
         let held = StubDownloadedSquares(Self.ground.compactMapValues { $0?.encoded() })
-        let downloaded = ElevationSquareLibrary(database: StubTrailCellDatabase(), downloads: held, directory: nil)
+        let downloaded = ElevationSquareLibrary(server: StubTrailCellDatabase(), downloads: held, directory: nil)
         try await withSlovenia(relief: ReliefSquares(library: downloaded)) { stub in
             // And this one whole, at once.
             #expect(await stub.cache.loadStoredTileResult(forKey: Self.key) == nil)
@@ -226,7 +226,7 @@ struct OfflineCountryTerrainMapTests {
         let brought = slope.filter { $0.key.column != east }.compactMapValues { $0?.encoded() }
         let database = StubTrailCellDatabase()
         let library = ElevationSquareLibrary(
-            database: database,
+            server: database,
             downloads: StubDownloadedSquares(brought),
             directory: nil
         )

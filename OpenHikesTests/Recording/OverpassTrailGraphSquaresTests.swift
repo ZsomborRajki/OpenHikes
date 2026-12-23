@@ -46,7 +46,7 @@ struct OverpassTrailGraphSquaresTests {
         OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
-            squares: TrailGraphSquareLibrary(database: database, clock: clock.read),
+            squares: TrailGraphSquareLibrary(server: database, clock: clock.read),
             transport: { _ in await overpass.respond() }
         )
     }
@@ -128,7 +128,7 @@ struct OverpassTrailGraphSquaresTests {
         let database = StubTrailCellDatabase(cells: downloaded ? [:] : [name: .found(bytes)])
         let overpass = CountingOverpass()
         let library = TrailGraphSquareLibrary(
-            database: database,
+            server: database,
             downloads: StubDownloadedSquares(downloaded ? [name: bytes] : [:]),
             clock: clock.read
         )
@@ -173,7 +173,7 @@ struct OverpassTrailGraphSquaresTests {
         let trails = OverpassTrailGraphProvider(
             directory: directory.appendingPathComponent("trails"),
             squares: TrailGraphSquareLibrary(
-                database: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
+                server: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
             ),
             retryDeadline: deadline,
             transport: { _ in await answering.respond() }
@@ -203,7 +203,7 @@ struct OverpassTrailGraphSquaresTests {
         let provider = OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
-            squares: withSquares ? TrailGraphSquareLibrary(database: failing, clock: clock.read) : nil,
+            squares: withSquares ? TrailGraphSquareLibrary(server: failing, clock: clock.read) : nil,
             retryDeadline: deadline,
             transport: { _ in
                 clock.advance(by: 20)
@@ -241,7 +241,7 @@ struct OverpassTrailGraphSquaresTests {
                 return clock.now
             },
             squares: TrailGraphSquareLibrary(
-                database: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
+                server: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
             ),
             retryDeadline: deadline,
             transport: { _ in await overpass.respond() }

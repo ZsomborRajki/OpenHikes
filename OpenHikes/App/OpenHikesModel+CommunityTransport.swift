@@ -55,7 +55,7 @@ extension OpenHikesModel {
             // reach the server through one.
             curated: CuratedTrailSource(
                 cells: TrailCellLibrary(
-                    database: SquareArchiveServer.live(
+                    server: SquareArchiveServer.live(
                         .trails,
                         requestTimeout: TrailCellLibrary.requestTimeout,
                         resourceTimeout: TrailCellLibrary.resourceTimeout

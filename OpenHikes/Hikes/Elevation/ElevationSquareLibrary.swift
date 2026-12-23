@@ -52,7 +52,7 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
     /// not once an answer. Asked for only behind the composition root's
     /// guards, so no suite reaches it.
     static let live = Self(
-        database: SquareArchiveServer.live(
+        server: SquareArchiveServer.live(
             .elevation,
             requestTimeout: requestTimeout,
             resourceTimeout: resourceTimeout
@@ -67,14 +67,14 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
     ///   default is the app's `Caches`: see *Deliberate test seams* in the
     ///   repository instructions.
     init(
-        database: any TrailCellFetching,
+        server: any TrailCellFetching,
         downloads: (any DownloadedSquares)? = nil,
         directory: URL? = Self.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
     ) {
         reader = SquareReader(
             set: .elevation,
-            database: database,
+            server: server,
             downloads: downloads,
             store: directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
             empty: (file: nil, bytes: Data()),

@@ -149,7 +149,7 @@ struct OverpassTrailGraphReadTests {
         let provider = OverpassTrailGraphProvider(
             directory: directory,
             squares: TrailGraphSquareLibrary(
-                database: database,
+                server: database,
                 downloads: StubDownloadedSquares(Dictionary(uniqueKeysWithValues: held))
             ),
             transport: { _ in throw URLError(.notConnectedToInternet) }

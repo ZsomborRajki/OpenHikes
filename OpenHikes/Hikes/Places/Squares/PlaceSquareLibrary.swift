@@ -60,7 +60,7 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     /// - Parameter directory: Where fetched squares are kept between launches.
     ///   A suite must pass one of its own: the default is the app's `Caches`.
     init(
-        database: any TrailCellFetching,
+        server: any TrailCellFetching,
         downloads: (any DownloadedSquares)? = nil,
         directory: URL? = Self.defaultDirectory(),
         clock: @escaping @Sendable () -> Date = { Date() }
@@ -68,7 +68,7 @@ nonisolated struct PlaceSquareLibrary: Sendable {
         let empty = PlaceSquareFile(places: [])
         reader = SquareReader(
             set: .places,
-            database: database,
+            server: server,
             downloads: downloads,
             store: directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
             empty: (file: empty, bytes: empty.encoded()),

@@ -67,7 +67,7 @@ nonisolated final class ReliefSquares: Sendable {
             resourceTimeout: resourceTimeout,
             configuration: sessionConfiguration
         )
-        let squares = ElevationSquareLibrary(database: server, downloads: OfflineCountryArchives.shared)
+        let squares = ElevationSquareLibrary(server: server, downloads: OfflineCountryArchives.shared)
         return ReliefSquares(library: squares)
     }
 

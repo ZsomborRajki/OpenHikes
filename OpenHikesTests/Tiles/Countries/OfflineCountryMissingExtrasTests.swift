@@ -75,7 +75,7 @@ struct OfflineCountryMissingExtrasTests {
 
     private var relief: ReliefSquares {
         ReliefSquares(library: ElevationSquareLibrary(
-            database: StubTrailCellDatabase(),
+            server: StubTrailCellDatabase(),
             downloads: StubDownloadedSquares(Self.ground.compactMapValues { $0?.encoded() }),
             directory: nil
         ))
@@ -195,7 +195,7 @@ struct OfflineCountryMissingExtrasTests {
                 scripted: true,
                 vectorSource: source,
                 countryArchives: archives,
-                relief: ReliefSquares(library: ElevationSquareLibrary(database: heights, directory: nil))
+                relief: ReliefSquares(library: ElevationSquareLibrary(server: heights, directory: nil))
             )
             defer { stub.tearDown() }
             let cache = stub.cache

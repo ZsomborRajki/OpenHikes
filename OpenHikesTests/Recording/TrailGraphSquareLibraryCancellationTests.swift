@@ -112,7 +112,7 @@ struct TrailGraphSquareLibraryCancellationTests {
     @Test("a region given up on before it asks starts no request", .timeLimit(.minutes(1)))
     func aRegionGivenUpOnAsksNothing() async {
         let database = Self.makeDatabase()
-        let library = TrailGraphSquareLibrary(database: database)
+        let library = TrailGraphSquareLibrary(server: database)
 
         let answer = await Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -131,7 +131,7 @@ struct TrailGraphSquareLibraryCancellationTests {
         let square = TrailGraphSquareLibraryTests.squareName
         let database = StubTrailCellDatabase(cells: [square: .failed])
         database.cancelCallers(answering: answering)
-        let library = TrailGraphSquareLibrary(database: database)
+        let library = TrailGraphSquareLibrary(server: database)
 
         let first = await Task { await library.graph(for: Self.region) }.value
         let second = await Task { await library.graph(for: Self.region) }.value
@@ -154,7 +154,7 @@ struct TrailGraphSquareLibraryCancellationTests {
         let database = Self.makeDatabase()
         let provider = OverpassTrailGraphProvider(
             directory: directory,
-            squares: TrailGraphSquareLibrary(database: database),
+            squares: TrailGraphSquareLibrary(server: database),
             transport: { _ in
                 Issue.record("a region given up on asked Overpass")
                 throw URLError(.cancelled)

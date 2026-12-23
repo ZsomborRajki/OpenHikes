@@ -37,7 +37,7 @@ extension CuratedTrailSourceTests {
     /// The western square read, and the eastern one failing.
     private static var halfTheValley: TrailCellLibrary {
         TrailCellLibrary(
-            database: StubTrailCellDatabase(cells: [
+            server: StubTrailCellDatabase(cells: [
                 Valley.westSquare: TrailCellFixture.found([Valley.nearLoop]),
                 Valley.eastSquare: .failed,
             ]),
@@ -129,7 +129,7 @@ extension CuratedTrailSourceTests {
         let source = CuratedTrailSource(
             endpoint: URL(string: "https://overpass.invalid/api/interpreter")!,
             directory: nil,
-            cells: TrailCellLibrary(database: database, downloads: downloads, directory: nil),
+            cells: TrailCellLibrary(server: database, downloads: downloads, directory: nil),
             clock: TestClock().read,
             pause: { _ in /* no signal is not busy, so nothing waits */ },
             transport: { _ in throw URLError(.notConnectedToInternet) }
