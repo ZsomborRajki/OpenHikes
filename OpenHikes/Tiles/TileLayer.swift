@@ -2,46 +2,29 @@
 //  TileLayer.swift
 //  OpenHikes
 //
-//  Layers drawn *over* whichever map is selected, rather than instead of it.
-//
-//  A separate catalog from ``TileProvider`` on purpose. A provider is a choice
-//  of map — exactly one is drawn, it replaces Apple's base map, and it is what
-//  a bulk download fetches. A layer is none of those: it draws over every
-//  map, Apple's included, and it never replaces anything. Putting it in
-//  `TileProvider.all` would have made it selectable as a base map and given it
-//  the paywall, preview card and download flags every base map carries, each
-//  of which would then have had to be answered "not for this one".
-//
-//  There is one: OpenStreetMap's marked hiking routes, which the app draws
-//  itself from squares it fetches — see `HikingRoutesRenderer.swift`. Until
-//  2026-11 it was Waymarked Trails' tiles, fetched from a volunteer's server;
-//  the squares are the same OpenStreetMap routes, on the phone once seen and
-//  drawn at every zoom from 7.
+//  Layers drawn *over* whichever map is selected. Not in ``TileProvider/all``,
+//  where each would be a map to choose, with a preview card, a paywall and
+//  download flags to answer for. There is one, which the app draws itself from
+//  squares (`HikingRoutesRenderer.swift`).
 //
 
 import Foundation
 
 /// What is drawn above the selected map and below the route.
-///
-/// `nonisolated` for the same reason ``TileProvider`` is: the map's code reads
-/// it off the main actor, and a pure value has nothing to protect.
 nonisolated struct TileLayer: Identifiable, Hashable, Sendable {
     /// Names the layer to the map, which rebuilds its overlay only when this
     /// changes. Never the same as any provider's.
     let id: String
-    /// Required credits, added to the selected map's own whenever the layer
-    /// is drawn — see ``TileAttribution/drawn(base:layer:)``.
+    /// Required credits, added to the selected map's own. See
+    /// ``TileAttribution/drawn(base:layer:)``.
     let attribution: TileAttribution
 }
 
 nonisolated extension TileLayer {
-    /// OpenStreetMap's marked hiking routes, in the colours of their networks.
-    ///
-    /// Credited to OpenStreetMap alone: the squares are its data, read from a
-    /// planet file, and the drawing is the app's. The look it is drawn to is
-    /// Waymarked Trails', which the caption under its two pictures says
-    /// (``HikingRoutesPicker``) rather than the line on the map, where a
-    /// credit names whose data is shown.
+    /// OpenStreetMap's marked hiking routes. Credited to OpenStreetMap alone,
+    /// because a credit on the map names whose data is shown: the look is
+    /// Waymarked Trails', which the caption under its pictures says
+    /// (``HikingRoutesPicker``).
     static let hikingRoutes = TileLayer(
         id: "hiking_routes",
         attribution: TileAttribution([.openStreetMap])

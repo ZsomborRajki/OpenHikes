@@ -8,19 +8,12 @@ import os
 
 nonisolated extension TileCache {
 
-    /// Which of the two disk tiers a file belongs to.
-    ///
-    /// Carried explicitly rather than inferred from the file's parent
-    /// directory, because ``storedModificationDate(for:in:referenceDate:)``
-    /// deletes an expired *browsing* file and never an expired durable one —
-    /// the tier is what decides whether age is allowed to unlink anything at
-    /// all. Comparing URLs would make that distinction depend on path
-    /// normalisation; a parameter makes the compiler check it at every call
-    /// site.
+    /// Which of the two disk tiers a file belongs to. Passed rather than read
+    /// off the file's URL, because it decides whether age may delete the file.
     enum StorageTier: Sendable {
-        /// `Caches` — a tile fetched to draw the map, which the OS may reclaim.
+        /// `Caches`: a tile fetched to draw the map, which the OS may reclaim.
         case browsing
-        /// `Application Support` — offline coverage a hike claims.
+        /// `Application Support`: offline coverage a hike claims.
         case durable
     }
 
@@ -67,18 +60,12 @@ nonisolated extension TileCache {
         }
     }
 
-    /// The file's modification date, read flat — no tier rules, no deletion,
-    /// and no substitute for a date that cannot be read.
+    /// The file's modification date, with no tier rules, and `nil` when it
+    /// cannot be read, so that a comparison never invents an order out of a
+    /// failed stat.
     ///
-    /// ``storedModificationDate(for:in:referenceDate:)`` is the answer to "how
-    /// old is this tile, and is that allowed"; this is the answer to "which of
-    /// these two files is the newer one", where a missing date has to mean
-    /// *unknown* rather than `.distantPast` — the comparison would otherwise
-    /// invent an ordering out of a failed stat.
-    ///
-    /// The cached resource value is cleared first: a directory enumerated with
-    /// `includingPropertiesForKeys:` hands back the date read during the walk,
-    /// which may predate a write this call is meant to see.
+    /// The cached value is cleared first: a URL from a directory listing
+    /// carries the date read during the walk.
     func modificationDate(of file: URL) -> Date? {
         var file = file
         file.removeAllCachedResourceValues()
@@ -96,29 +83,20 @@ nonisolated extension TileCache {
         }
     }
 
-    /// Returns the file's fetch date, or `nil` when there is no usable file.
-    /// Modification time is the fetch time because tile files are written
-    /// atomically and never rewritten except by a fresh response.
+    /// The file's fetch date, or `nil` when there is no usable file. Tile files
+    /// are written atomically, and only by a fresh response, so the
+    /// modification date is the fetch date.
     ///
-    /// **The tier decides what age is allowed to do.** A browsing tile past
+    /// **The tier decides what age may do.** A browsing tile past
     /// ``TileCache/tileExpirationInterval`` is deleted here and reported
-    /// absent: it is cache, nobody asked for it, and the only cost of losing
-    /// it is refetching it. A **durable** tile is offline coverage a hiker
-    /// explicitly saved, so age never unlinks it — the date comes back as it
-    /// stands and the caller decides whether to refresh. Deleting it here is
-    /// what made a map saved a week before a trip blank on the trail: the
-    /// bytes went before anything had asked whether the phone had signal to
-    /// replace them. See ``TileCache/loadTileResult(forKey:url:)``.
+    /// absent. A **durable** tile is coverage a hiker saved, so age never
+    /// deletes it, here or anywhere: the bytes would be gone before anything
+    /// had asked whether the phone has signal to replace them. Its date comes
+    /// back as it stands, for the caller to pass through
+    /// ``isExpired(_:referenceDate:)`` if it needs freshness.
     ///
-    /// Callers that need *freshness* rather than presence pass the returned
-    /// date through ``isExpired(_:referenceDate:)``; callers asking whether a
-    /// key is stored at all — ``TileCache/promoteCachedTile(forKey:racingWriter:)``
-    /// — want exactly this answer, because stale coverage is still coverage
-    /// and a hike's claim on it is still true.
-    ///
-    /// A durable file whose date cannot be read is reported as `.distantPast`:
-    /// it is present, so its bytes stay, but nothing can vouch for its age and
-    /// treating it as maximally stale is what sends it to be refreshed.
+    /// A durable file whose date cannot be read is `.distantPast`: present, and
+    /// due for a refresh.
     func storedModificationDate(
         for file: URL,
         in tier: StorageTier,

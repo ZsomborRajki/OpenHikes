@@ -6,12 +6,8 @@
 /// The one place a tile's cache key is spelled, for the renderer and the
 /// offline downloader alike.
 ///
-/// **Display scale is deliberately not part of a key.** No provider template
-/// in ``TileProvider`` carries a scale or `@2x` placeholder, and neither
-/// ``TileOverlay`` nor ``TileProvider/url(template:z:x:y:)`` substitutes
-/// one — both paths fetch the identical bytes from the identical URL. A scale
-/// component could therefore only ever partition the cache without
-/// partitioning its contents.
+/// **Display scale is deliberately not part of a key.** No provider's template
+/// carries a scale, so every scale fetches the same bytes from the same URL.
 nonisolated enum TileCacheKey {
     static func path(
         z: Int,
@@ -39,8 +35,8 @@ nonisolated enum TileCacheKey {
     }
 
     /// The provider and tile `key` names, or `nil` for a key of any other
-    /// shape. Anything after an `@` in the last part is ignored, as the keys
-    /// the suites write still carry the scale a key once had.
+    /// shape. Anything after an `@` in the last part is ignored: some suites'
+    /// keys still carry a scale.
     static func named(_ key: String) -> Named? {
         let parts = key.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count == 4,

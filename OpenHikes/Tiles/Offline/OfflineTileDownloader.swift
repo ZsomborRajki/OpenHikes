@@ -2,10 +2,8 @@
 //  OfflineTileDownloader.swift
 //  OpenHikes
 //
-//  Pre-fetches the map tiles covering a route's bounding box across a range of
-//  zoom levels and primes `TileCache` with them, so the route can be viewed
-//  offline later. Tiles are stored under the exact keys the map renderer looks
-//  up (`providerID/z/x/y`), so a warmed cache is served transparently.
+//  Downloads the map tiles covering a route's bounding box into `TileCache`,
+//  under the keys the map looks up, so the route can be viewed offline.
 //
 
 import CoreLocation
@@ -15,22 +13,21 @@ import os
 
 @Observable
 final class OfflineTileDownloader {
-    /// `nonisolated`: logged from within `group.addTask`, which runs off the
-    /// main actor.
+    /// `nonisolated`: logged from task-group children, off the main actor.
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "OfflineDownload")
 
     enum Phase: Equatable {
         case idle
         case downloading
         /// Planned, but the provider's durable ceiling has no room for it.
-        /// Waits for the user to approve freeing space — see
-        /// ``confirmReclaimingSpace()`` — or to cancel. Nothing has been
-        /// fetched or deleted at this point.
+        /// Waits for the hiker to approve freeing space
+        /// (``confirmReclaimingSpace()``) or to cancel, with nothing fetched or
+        /// deleted.
         case needsSpace(SpaceShortfall)
         case finished
-        /// Said to the hiker as it is, so each site words it with
-        /// `String(localized:)`: a bare literal here was drawn but never
-        /// reached the String Catalog (#1028).
+        /// Shown to the hiker as it is, so each site words it with
+        /// `String(localized:)`. A bare literal here never reaches the String
+        /// Catalog.
         case failed(String)
     }
 
@@ -45,43 +42,33 @@ final class OfflineTileDownloader {
         let generation: Int
     }
 
-    /// How a run records the coverage it verified, against the hike that
-    /// asked for it — see ``OfflineDownloadClaim``.
-    ///
-    /// Bound at ``start(route:source:claim:)`` rather than read back when the
-    /// run ends, which is what gives ownership a lifetime of its own: the
-    /// hike is decided by the tap, and the download keeps writing durable
-    /// tiles long after the screen that started it has been dismissed. A
-    /// closure rather than the ``Hike`` itself so this stays a tile
-    /// subsystem — the store, its sidecar and the merge rule live on the
-    /// other side of the seam, the same way the transport and the save do.
+    /// How a run records the coverage it verified, against the hike that asked
+    /// for it (``OfflineDownloadClaim``). Bound at the start and not read back
+    /// at the end, because a run outlives its screen. A closure, so the store
+    /// and the merge rule stay out of the tile code.
     typealias Claim = @MainActor (OfflineDownloadRecord) throws(OfflineDownloadClaim.Failure) -> Void
 
-    /// What one tile's task carries back out of the group. `nonisolated`, like
-    /// ``Tile``, because it crosses out of a child task.
+    /// What one tile's task carries back out of the group.
     nonisolated private struct SaveResult: Sendable {
         let key: String
         let saved: Bool
     }
 
-    /// A reservation's identity is independent of the download generation
-    /// (shared by planning and confirmation) and of the system's handle.
+    /// A reservation's identity, apart from the run's generation, which
+    /// planning and confirmation share, and from the system's handle, which it
+    /// may reuse.
     nonisolated private struct BackgroundTimeGrant: Equatable, Sendable {
         let owner: UUID
         let token: BackgroundTimeToken
     }
 
     private(set) var phase: Phase = .idle
-    /// Tiles actually saved so far — not tiles attempted.
-    ///
-    /// The difference is the whole point: attempts always reach `total`, so a
-    /// progress bar driven by them fills to 100% however many tiles were
-    /// really written. A bar that stalls is telling the truth about a download
-    /// that has stopped saving anything.
+    /// Tiles actually saved so far, not tiles attempted, which would fill the
+    /// bar however few were written.
     private(set) var completed = 0
     private(set) var total = 0
-    /// Coverage produced by the latest completed run. Complete runs omit the
-    /// explicit keys; partial runs carry only keys verified on durable storage.
+    /// Coverage produced by the latest completed run
+    /// (``coverage(savedKeys:plannedCount:source:footprint:)``).
     private(set) var completedRecord: OfflineDownloadRecord?
 
     var isFailed: Bool {
@@ -91,99 +78,65 @@ final class OfflineTileDownloader {
 
     private var task: Task<Void, Never>?
     /// The most recently started run, kept past a `cancel()` that clears
-    /// `task`. Read only by ``waitForCurrentRun()`` and by suites: an
-    /// abandoned run's tail is exactly what the cancellation tests are about,
-    /// and without a handle on it the only way to wait for one is to sleep and
-    /// hope — and a restart test needs the abandoned run's handle after the
-    /// restart has replaced it here.
+    /// `task`, so that a suite can wait for an abandoned run's tail.
     private(set) var lastRun: Task<Void, Never>?
     /// Continuations parked in ``waitForPlanning()``, resumed by
     /// ``finishPlanning()``.
     private var planningWaiters: [CheckedContinuation<Void, Never>] = []
-    /// Bumped on every `start()`/`cancel()` so a stale `run()` from a prior,
-    /// cancelled download can tell it's no longer current and skip mutating
-    /// state that now belongs to a newer download.
+    /// Bumped on every `start()` and `cancel()`, so a stale run can tell it is
+    /// no longer current and leaves the newer one's state alone.
     private var generation = 0
     private let isOnline: @Sendable () -> Bool
-    /// Injectable for the same reason the transport is: the app's gate is a
-    /// singleton shared with the map, and a suite that measured this
-    /// downloader's own in-flight window through it would be measuring
-    /// whatever else happened to be loading tiles at the time.
+    /// Injectable, because the app's gate is shared with the map, and a suite
+    /// measuring this downloader's window would measure the map's loads too.
     private let gate: TileLoadGate
     private let saveTile: @Sendable (String, URL) async -> Bool
-    /// Where this downloader announces a run, so the storage actions that
-    /// delete durable tiles can stand it down first — see
-    /// ``OfflineDownloadRegistry``.
+    /// Where this downloader announces a run, so that what deletes durable
+    /// tiles can stand it down.
     private let registry: OfflineDownloadRegistry
-    /// Where the current run's coverage is recorded, handed over by the
-    /// `start` that began it and outliving whatever screen that was. `nil`
-    /// until the first download, which is the only state in which a finished
-    /// run has nothing to claim to.
+    /// Where the current run's coverage is recorded. `nil` until the first
+    /// download.
     private var claim: Claim?
-    /// What a previous run already saved and claimed for this hike, so this
-    /// one neither re-fetches it nor forgets it. Empty for a first attempt.
-    /// Narrowed during planning to the claims whose files are still on disk.
+    /// What a previous run already saved and claimed for this hike. Narrowed
+    /// during planning to the claims whose files are still on disk.
     private var resumedKeys: Set<String> = []
     private let durableKeys: DurableCheck
     /// Keys saved by this run and already committed, so a batch claim sends
-    /// only what is new. The merge would union them anyway — this is about not
-    /// handing a four-thousand-element array to the store thirty-two times.
+    /// only what is new.
     private var claimedKeys: Set<String> = []
     /// The box the current run was planned over, stamped on every record it
-    /// claims. Kept from planning rather than read off the hike at claim time:
-    /// a trail redrawn while its map downloads still gets the tiles planned
-    /// for the line it had, and the claim has to say so — see
-    /// ``OfflineDownloadRecord/footprint``.
+    /// claims. Kept from planning, because the trail may be redrawn while its
+    /// map downloads (``OfflineDownloadRecord/footprint``).
     private var footprint: OfflineDownloadFootprint?
     let quota: QuotaBroker
     /// A plan waiting on the space confirmation. Cleared by every path that
     /// leaves ``Phase/needsSpace(_:)``.
     var pendingRun: PendingRun?
 
-    /// The shallowest zoom to save (whole-route overview). `nonisolated`: a
-    /// plain constant read from the `nonisolated` tile-enumeration functions.
+    /// The shallowest zoom to save: the whole route at a glance.
     nonisolated static let minZoom = 10
-    /// Soft cap on tiles — deeper zoom levels are dropped once exceeded, so a huge
-    /// route doesn't try to fetch hundreds of thousands of tiles.
+    /// Soft cap on tiles. Deeper zoom levels are dropped once it is exceeded.
     nonisolated static let tileBudget = 4000
 
-    /// How many tiles are kept in flight in the task group at once — a
-    /// pipelining window, not a concurrency cap. What actually limits how many
-    /// are under way at once is ``TileLoadGate``, shared with the map's own
-    /// tile loads; tasks beyond its background share simply park on it.
-    /// Keeping this a little wider than that share means there's always one
-    /// ready to go the moment a slot frees.
+    /// How many tiles are kept in flight in the task group: a pipelining
+    /// window, not the concurrency cap, which is ``TileLoadGate``'s. A little
+    /// wider than the gate's background share, so that one is ready when a slot
+    /// frees.
     nonisolated static let inFlightWindow = 5
 
-    /// How many newly saved tiles are claimed at a time.
-    ///
-    /// **This is the number that decides what a killed run is sure to keep.**
-    /// A run's tiles used to be claimed once, at the end, so a process evicted
-    /// at 90% of four thousand tiles had claimed none of them. No hike owned
-    /// them, which left them cache residue the launch trim may evict.
-    /// Claiming as they land caps that unclaimed tail at this many tiles
-    /// instead of the whole run, and a tile of it still on disk when the next
-    /// attempt reaches it is kept without a fetch.
-    ///
-    /// Not smaller, because each claim is a SwiftData `save()` on the main
-    /// actor: per tile it would be four thousand commits in a run, which is
-    /// the hiker's scrolling paying for the download's durability. Not larger,
-    /// because the point is bounding the tail. At 4000 tiles this is at most
-    /// 32 commits, and at most 125 tiles a kill leaves unclaimed.
+    /// How many newly saved tiles are claimed at a time: the most a killed run
+    /// leaves unclaimed. Not smaller, because each claim is a SwiftData
+    /// `save()` on the main actor, and a run of 4,000 tiles makes 32 at this
+    /// size.
     nonisolated static let defaultClaimBatchSize = 125
 
-    /// Where this run asks not to be suspended halfway through — see
-    /// ``BackgroundTimeReservation``.
+    /// Where this run asks not to be suspended halfway through.
     private let backgroundTime: BackgroundTimeReservation
-    /// Injectable for the reason the gate and the transport are: a suite
-    /// asserting that a run claims *mid-flight* needs a plan with several
-    /// batches in it, and the fixture routes plan far fewer tiles than a real
-    /// one. Raising the route's size instead would make every such test a
-    /// thousand injected saves to watch two commits.
+    /// Injectable, because the fixture routes plan too few tiles for a suite to
+    /// see a claim made mid-run.
     let claimBatchSize: Int
-    /// The grant currently held, so the run can give it back exactly once.
-    /// `nil` between runs and for a run the system refused — the same state
-    /// as far as `releaseBackgroundTime(_:)` is concerned.
+    /// The grant currently held. `nil` between runs, and for a run the system
+    /// refused.
     private var backgroundTimeGrant: BackgroundTimeGrant?
 
     init(
@@ -208,19 +161,15 @@ final class OfflineTileDownloader {
         self.saveTile = saveTile
     }
 
-    /// Begins preparing and downloading the tiles covering `route` from
-    /// `source`, saving detail down to the provider's deepest real zoom level.
-    /// Route conversion and tile enumeration stay off the main actor.
+    /// Plans and downloads the tiles covering `route` from `source`, down to
+    /// the provider's deepest real zoom level, off the main actor.
     ///
-    /// A source whose provider forbids bulk downloads is refused here, not
-    /// only where the button is drawn: ``TileProvider/supportsBulkDownload``
-    /// is a promise to the tile host rather than a UI affordance, so the code
-    /// that would do the fetching has to be the thing that keeps it.
-    /// - Parameter claim: Where this run's verified coverage is recorded and
-    ///   committed when it ends — see ``Claim``. Required rather than
-    ///   defaulted: tiles nothing claims are cache residue the launch trim
-    ///   may evict, so every caller has to say where the map it is about to
-    ///   spend a connection on belongs.
+    /// A source whose provider forbids bulk downloads is refused here, not only
+    /// where the button is drawn, because ``TileProvider/supportsBulkDownload``
+    /// is a promise to the tile host.
+    /// - Parameter claim: Where this run's coverage is recorded; see ``Claim``.
+    ///   Not defaulted, because tiles nothing claims may be deleted at the next
+    ///   launch.
     func start(
         route: [RouteCoordinate],
         source: ActiveTileSource,
@@ -244,11 +193,8 @@ final class OfflineTileDownloader {
         generation += 1
         let currentGeneration = generation
         resumedKeys = alreadySaved
-        // Seeded rather than started at zero, so the bar measures the map
-        // rather than this attempt at it. A resumed run that fetches the last
-        // thousand tiles of four thousand has saved four thousand as far as
-        // the hiker is concerned, and a progress bar that restarted at zero
-        // for the final quarter would be the app forgetting what it kept.
+        // Not from zero, so that the bar measures the map and not this attempt
+        // at it.
         completed = alreadySaved.count
         total = 0
         completedRecord = nil
@@ -256,22 +202,18 @@ final class OfflineTileDownloader {
         pendingRun = nil
         self.claim = claim
         phase = .downloading
-        // Announced before the first tile is planned, so a deletion that
-        // starts while this run is in flight stands it down rather than
-        // racing its completion for the manifest.
+        // Announced before planning, so a deletion that starts meanwhile stands
+        // it down.
         registry.track(self)
         let maxZoom = max(source.maximumZ, Self.minZoom)
-        // Before the task starts rather than inside it, so a hiker who taps
-        // Save and locks the phone in the same second is already covered.
+        // Before the task starts, for a hiker who taps Save and locks the phone
+        // at once.
         let grant = reserveBackgroundTime()
-        // `self` strongly: the run outlives its screen, including a screen
-        // released before this task starts — which `[weak self]` turned into
-        // a run that never began and a grant nobody gave back.
+        // `self` strongly: with `[weak self]`, a screen released before this
+        // task starts left a run that never began and a grant nobody gave back.
         task = Task { [self] in
-            // Whatever the run did — finished, failed, was superseded or was
-            // cancelled out from under itself — *this run's* grant goes back
-            // here, not whichever the downloader holds by now: a cancelled
-            // run's tail can land after a restart took a new one (#876).
+            // *This run's* grant, not whichever the downloader holds by now: a
+            // cancelled run's tail can land after a restart took a new one.
             defer { releaseBackgroundTime(grant) }
             await prepareAndRun(
                 route: route,
@@ -297,9 +239,7 @@ final class OfflineTileDownloader {
                 providerID: source.providerID
             )
         } catch {
-            // Planning was cancelled. `cancel()` already moved the phase to
-            // `.idle`; anything else that cancelled the task would otherwise
-            // strand the UI on "Preparing offline tiles…" forever.
+            // Planning was cancelled.
             abandonPlanning(generation: generation)
             return
         }
@@ -314,16 +254,9 @@ final class OfflineTileDownloader {
             finishPlanning()
             return
         }
-        // **The gap, not the plan.** The whole grid is what the map needs and
-        // is what `total` counts; what this run has to *fetch* is whatever a
-        // previous run did not already put on disk and claim. Filtered after
-        // planning rather than instead of it, because the plan is what says
-        // how big the map is — a resumed run that measured itself against the
-        // gap would report a four-thousand-tile map as a thousand-tile one.
-        // Partial records may also cover an older route. Only saved keys in
-        // this plan contribute to its progress.
-        //
-        // **And the disk, not the claim** — see ``keepResumedKeysOnDisk(of:source:generation:)``.
+        // The whole plan is what `total` counts. What is fetched is the part an
+        // earlier run did not both claim and leave on disk. Its claims may also
+        // cover an older route, so only those in this plan count.
         guard await keepResumedKeysOnDisk(of: tiles, source: source, generation: generation) else { return }
         completed = resumedKeys.count
         let outstanding = tiles.filter { !resumedKeys.contains($0.cacheKey(providerID: source.providerID)) }
@@ -331,28 +264,23 @@ final class OfflineTileDownloader {
         finishPlanning()
 
         guard !outstanding.isEmpty else {
-            // Everything this run was asked for is already on disk and already
-            // claimed, which is a finished download rather than an empty one.
-            // Reachable when a run was killed on its last batch.
+            // All of it was claimed already, which is a finished download.
+            // Reached when a run was killed on its last batch.
             phase = .finished
             return
         }
 
-        // A provider whose terms cap durable storage may not have room for
-        // this. Asked before a single tile is fetched, so a user who declines
-        // has cost nothing and lost nothing.
+        // Asked before a tile is fetched, so a hiker who declines has lost
+        // nothing.
         let shortfall = await spaceShortfall(
             tiles: tiles,
             fetching: outstanding,
             source: source
         )
-        // Checked whichever way the answer went: the quota read enumerates
-        // storage off the main actor, and a cancel and restart during it own
-        // the downloader now. A stale run that went on into `run` would reset
-        // the replacement's `claimedKeys` before its first generation check
-        // (#1229). A current run whose task was cancelled anyway is put to
-        // rest, as `finalize` puts one, rather than left advertising a
-        // download that will not go on.
+        // Checked whichever way the answer went, because the quota read
+        // suspends: a stale run going on into `run` would reset its
+        // replacement's `claimedKeys`. A current run whose task was cancelled
+        // is put to rest.
         guard generation == self.generation else { return }
         guard !Task.isCancelled else {
             phase = .idle
@@ -377,18 +305,15 @@ final class OfflineTileDownloader {
         )
     }
 
-    /// Frees the space the pending download needs and starts it.
-    ///
-    /// The only caller is the confirmation raised by ``Phase/needsSpace(_:)``,
-    /// and it is the only thing in the app that authorizes deleting offline
-    /// coverage a hike still claims.
+    /// Frees the space the pending download needs and starts it. Only the
+    /// confirmation raised by ``Phase/needsSpace(_:)`` calls this, and nothing
+    /// else in the app authorizes deleting coverage a hike still claims.
     func confirmReclaimingSpace() {
         guard case .needsSpace = phase, let pending = pendingRun else { return }
         pendingRun = nil
         phase = .downloading
         // A grant of its own: the one `start` took went back when planning
-        // stopped to ask, and a hiker who taps to free space and locks the
-        // phone is the same hiker `start` reserves for (#882).
+        // stopped to ask.
         let grant = reserveBackgroundTime()
         task = Task { [self] in
             defer { releaseBackgroundTime(grant) }
@@ -421,11 +346,8 @@ final class OfflineTileDownloader {
         await withTaskGroup(of: SaveResult.self) { group in
             var pending = tiles.makeIterator()
 
-            // The window is one task in for every result out, rather than an
-            // in-flight tally kept by hand. `withDiscardingTaskGroup` would be
-            // shorter still, but it has no `next()` to hang the refill off, and
-            // an unbounded `addTask` loop would put the whole tile budget on
-            // the host at once.
+            // One task in for every result out. An unbounded `addTask` loop
+            // would put the whole tile budget on the host at once.
             func addNext() {
                 guard let tile = pending.next() else { return }
                 group.addTask {
@@ -441,27 +363,20 @@ final class OfflineTileDownloader {
             for _ in 0..<Self.inFlightWindow { addNext() }
 
             for await result in group {
-                // A newer download has started since this task began — stop touching
-                // its state and let the group drain/cancel our remaining children.
+                // A newer download has started: leave its state alone.
                 guard generation == self.generation else {
                     group.cancelAll()
                     break
                 }
-                // Kept in step with `savedKeys` rather than counted separately,
-                // so the bar and the "Saved N of M" message can't disagree.
+                // In step with `savedKeys`, so the bar and "Saved N of M"
+                // cannot disagree.
                 if result.saved, savedKeys.insert(result.key).inserted {
                     completed = resumedKeys.count + savedKeys.count
                 }
-                // Claimed as they land, which is the whole of this change: a
-                // process evicted between here and `finalize` used to leave
-                // every tile the run had fetched unclaimed: cache residue the
-                // launch trim may evict.
                 if savedKeys.count - claimedKeys.count >= claimBatchSize {
                     guard claimBatch(of: savedKeys, source: source) else {
-                        // The store refused. Carrying on would spend the
-                        // hiker's connection on tiles nothing can claim — cache
-                        // residue the launch trim may evict — so the run stops
-                        // here rather than at the end.
+                        // The store refused. Going on would spend the hiker's
+                        // connection on tiles nothing can claim.
                         group.cancelAll()
                         break
                     }
@@ -477,34 +392,18 @@ final class OfflineTileDownloader {
         await finalize(savedKeys: savedKeys, tiles: tiles, source: source, generation: generation)
     }
 
-    /// Publishes what the run produced, and commits who it belongs to first.
+    /// Commits who the coverage belongs to, then says what the run came to. In
+    /// that order, because a phase that says the map is saved is a promise a
+    /// refused claim has already broken.
     ///
-    /// The order is the point: every tile counted here is already on durable
-    /// storage, and one no hike claims is cache residue the launch trim may
-    /// evict. A phase saying the map was saved, published ahead of the claim,
-    /// is a promise a refused commit — or a hike deleted while this ran — has
-    /// already broken. See ``OfflineDownloadClaim``.
+    /// `tiles` is what this run had left to fetch, so `isComplete` asks whether
+    /// it closed the gap. With what earlier runs claimed that is the whole
+    /// route, which is why it may write the complete record.
     ///
-    /// **This is no longer the only claim a run makes** — see
-    /// ``claimBatch(of:source:)`` — but it is still the only one that
-    /// *promises* anything, and it is the only one that can produce the
-    /// complete record. Two consequences worth knowing:
-    ///
-    /// - `tiles` is the outstanding gap rather than the whole plan, so
-    ///   `isComplete` asks whether this run closed the gap. The failure
-    ///   message alone counts the whole plan, as the bar does. Gap closed plus
-    ///   whatever a previous run claimed is the whole route, which is why the
-    ///   complete record — the one that re-derives the grid and supersedes
-    ///   every partial — is still correct to write here.
-    /// - A cancelled run claims nothing *further*. What its batches already
-    ///   committed stays committed, because those tiles are genuinely on disk
-    ///   and a resumed run should not pay for them twice. The most a cancel
-    ///   can strand is the batch saved since the last claim, and a tile
-    ///   whose filing had already begun when the cancel landed. The window's
-    ///   requests still on the wire run to their end, holding their gate
-    ///   slots until they do, because the map may be waiting on the same
-    ///   fetch, but `TileCache.saveTileDurably(forKey:url:)` files nothing
-    ///   for a caller that has stopped (#1825).
+    /// A cancelled run claims nothing further, and keeps what its batches
+    /// committed. Its requests still on the wire run to their end, because the
+    /// map may be waiting on them, but `TileCache.saveTileDurably(forKey:url:)`
+    /// files nothing for a caller that has stopped.
     private func finalize(
         savedKeys: Set<String>,
         tiles: [Tile],
@@ -540,23 +439,15 @@ final class OfflineTileDownloader {
             phase = .finished
             return
         }
-        // **The bar's figures, not the gap's.** `isComplete` and the record
-        // above are about what this run had to fetch; the message is about
-        // the map, and says what the bar last showed. Counted against the
-        // gap, a resumed run that had three thousand of four thousand tiles
-        // on disk said "Saved 500 of 1,000", or "Couldn't save any tiles"
-        // before its first new one.
+        // The bar's figures, not the gap's: counted against the gap, a resumed
+        // run with 3,000 of 4,000 tiles on disk would say "Saved 500 of 1,000".
         let message = await failureMessage(
             savedCount: resumedKeys.count + sortedKeys.count,
             plannedCount: total,
             source: source
         )
-        // Asked again on the far side of the quota read, which suspends: a
-        // cancel during it has already put the phase to rest, and a restart
-        // owns it outright. Published over a cancel, the old run's failure
-        // reported one the hiker never had; over a restart, it failed a
-        // download still in flight, which the registry then no longer stood
-        // down (#1229).
+        // Asked again, because the quota read suspends: a cancel during it has
+        // put the phase to rest, and a restart owns it.
         guard generation == self.generation else { return }
         guard !Task.isCancelled else {
             phase = .idle
@@ -569,23 +460,15 @@ final class OfflineTileDownloader {
 // MARK: - How far a run has got
 
 extension OfflineTileDownloader {
-    /// The tiles saved so far, for the hike screen's tile, which draws this
-    /// and has VoiceOver read it — see ``percent(saved:of:locale:)``.
+    /// The tiles saved so far, for the hike screen's tile and VoiceOver
+    /// (``percent(saved:of:locale:)``).
     var percentSaved: String { Self.percent(saved: completed, of: total) }
 
-    /// `saved` of `total` tiles as the locale writes a whole percentage:
-    /// "62%", "62 %".
+    /// `saved` of `total` tiles as the locale writes a whole percentage: "62%",
+    /// "62 %".
     ///
-    /// Rounded down, so a download says 100% only once its last tile is
-    /// saved. Rounded to the nearest, as every completion figure is
-    /// (``WidgetFormat/percent(_:locale:)``), 199 of 200 would already say it.
-    ///
-    /// Counted in whole tiles rather than through a fraction, whose
-    /// truncation drew 29 of 100 as "28%": 0.29 × 100 is 28.999999999999996.
-    /// And the integer is what is formatted, as `WidgetFormat` formats its
-    /// own, so the figure drawn is the one spoken. The tile used to truncate
-    /// what it drew and round, half to even, what it spoke, so at 249 of 250
-    /// it showed "99%" and VoiceOver said "100%".
+    /// Rounded down, so it says 100% only once the last tile is saved. In whole
+    /// tiles and not through a fraction, because 0.29 × 100 truncates to 28.
     static func percent(saved: Int, of total: Int, locale: Locale = .current) -> String {
         let whole = total > 0 ? min(100, saved * 100 / total) : 0
         return whole.formatted(.percent.locale(locale))
@@ -594,19 +477,14 @@ extension OfflineTileDownloader {
 
 // MARK: - Waiting on a run
 
-// Out of the class for the reason the two extensions below are: its body is
-// at `type_body_length`, and these hooks were what #876's fix tipped over.
 extension OfflineTileDownloader {
-    /// Test/support hook that waits for the latest run without polling time —
-    /// including one that has been cancelled, whose tail is still unwinding.
+    /// Test hook: waits for the latest run, a cancelled one's tail included.
     func waitForCurrentRun() async {
         await lastRun?.value
     }
 
-    /// Test/support hook that waits until planning has published its tile count
-    /// or given up. Continuation-based rather than a `Task.yield()` spin: this
-    /// is awaited from the main actor, which is exactly where a spin would
-    /// compete with the work it is waiting for.
+    /// Test hook: waits until planning has published its tile count or given
+    /// up.
     func waitForPlanning() async {
         guard phase == .downloading, total == 0 else { return }
         await withCheckedContinuation { continuation in
@@ -615,7 +493,7 @@ extension OfflineTileDownloader {
     }
 
     /// Releases `waitForPlanning()` waiters. Called on every path that leaves
-    /// the planning stage, successfully or not, so a waiter is never stranded.
+    /// planning, so none is stranded.
     private func finishPlanning() {
         let waiters = planningWaiters
         planningWaiters.removeAll()
@@ -624,18 +502,12 @@ extension OfflineTileDownloader {
         }
     }
 
-    /// Ends planning that will not go on, for the run of `generation`: puts
-    /// the phase to rest and releases the waiters, but only while that run is
-    /// still the current one.
+    /// Ends planning that will not go on, for the run of `generation`: puts the
+    /// phase to rest and releases the waiters.
     ///
-    /// A stale run touches neither. Only ``cancel()`` makes a run stale while
-    /// it plans (`start()` refuses while one is downloading), and it has
-    /// already put the phase to rest and released every waiter parked for
-    /// that run. Any parked since are waiting on the run that replaced it,
-    /// whose planning may still be out: released here, ``waitForPlanning()``
-    /// came back with no tiles counted. A current run whose task was
-    /// cancelled some other way is put to rest, rather than leaving the UI on
-    /// "Preparing offline tiles…".
+    /// A stale run touches neither. ``cancel()``, which made it stale, has done
+    /// both, and any waiter parked since is waiting on the run that replaced
+    /// it.
     private func abandonPlanning(generation: Int) {
         guard generation == self.generation else { return }
         if phase == .downloading, total == 0 {
@@ -647,29 +519,18 @@ extension OfflineTileDownloader {
 
 // MARK: - Checking a resume against the disk
 
-// Out of the class for the reason the extensions around it are: its body is
-// at `type_body_length`. Same file, so it can read `resumedKeys`.
 extension OfflineTileDownloader {
-    /// Which of the keys a previous run claimed still have a durable file —
-    /// see ``TileCache/durableKeys(among:)``. Injected for the reason the
-    /// save is: the live one reads `TileCache.shared`, which no suite may.
+    /// Which of the keys a previous run claimed still have a durable file.
+    /// Injected, because the live one reads `TileCache.shared`, which no suite
+    /// may.
     typealias DurableCheck = @Sendable (Set<String>) async throws(CancellationError) -> Set<String>
 
-    /// The answer of `TileCache.shared`, the store the default save writes
-    /// into, except in a hosted suite, where that is the test host's own tile
-    /// store and no suite may read it.
+    /// The answer of `TileCache.shared`, where the default save writes, except
+    /// in a hosted suite. There it finds nothing, so a resumed run fetches its
+    /// whole plan, as the app does on a disk that holds none of it.
     ///
-    /// There the default finds nothing, which is what the app finds on a disk
-    /// that holds none of the claimed tiles, so a resumed run fetches its
-    /// whole plan. It never takes a claim at its word, which the app never
-    /// does: a suite whose run skips claimed tiles saves them in its own
-    /// ``TileSandbox`` and checks that, through the same
-    /// ``TileCache/durableKeys(among:)`` (`OfflineDownloadResumeTests`).
-    ///
-    /// `isHostingTests` rather than the `isRunningTests` of
-    /// ``QuotaBroker/standard``: a UI-automation launch is the app itself,
-    /// whose default save writes to `TileCache.shared`, so checking that store
-    /// is the pairing the app ships.
+    /// `isHostingTests` and not `isRunningTests`: a UI-automation launch saves
+    /// to `TileCache.shared` as the app does, so it checks there too.
     static var standardDurableCheck: DurableCheck {
         if AppLaunchEnvironment.isHostingTests {
             return findingNothing
@@ -681,16 +542,10 @@ extension OfflineTileDownloader {
         []
     }
 
-    /// Narrows the resumed keys to those among `tiles` whose files are still
-    /// on disk, and says whether the run that asked should go on.
-    ///
-    /// A claim can outlive its file: the durable directory is not in the
-    /// device backup, so a restored phone brings a hike's partial record back
-    /// without its tiles. A claimed tile is skipped only once its file is
-    /// found, and one that is gone goes back into the gap. Asked off the main
-    /// actor, and answered only to a run that is still current and not
-    /// cancelled. Otherwise planning is abandoned as it is when the plan
-    /// itself comes back too late — see ``abandonPlanning(generation:)``.
+    /// Narrows the resumed keys to those among `tiles` whose files are still on
+    /// disk, which a claim can outlive (``TileCache/durableKeys(among:)``), and
+    /// says whether the run should go on. One superseded or cancelled meanwhile
+    /// abandons planning.
     private func keepResumedKeysOnDisk(of tiles: [Tile], source: ActiveTileSource, generation: Int) async -> Bool {
         let claimed = resumedKeys.intersection(tiles.map { $0.cacheKey(providerID: source.providerID) })
         var present: Set<String> = []
@@ -712,29 +567,15 @@ extension OfflineTileDownloader {
 
 // MARK: - Claiming coverage as it lands
 
-/// The batch claim, in a same-file extension.
-///
-/// `OfflineTileDownloader` is at SwiftLint's `type_body_length` limit — PR
-/// #484 moved `cancel()` out for the same reason — and this is the member that
-/// tipped it over again. Same file rather than a neighbouring one because
-/// `private` is file-scoped: an extension elsewhere could not reach
-/// `claimedKeys` or `claim`.
 extension OfflineTileDownloader {
     /// Commits the keys saved since the last batch, and says whether it stuck.
     ///
-    /// **The phase is untouched, and that is the invariant surviving the
-    /// change.** "A phase saying the map was saved is published after the
-    /// claim" used to be a statement about the one claim a run made; there are
-    /// now many, and restating it per batch would have each batch announcing
-    /// something. It does not: during a run the phase is ``Phase/downloading``,
-    /// which promises nothing, and the only promise — ``Phase/finished`` — is
-    /// still made once, in `finalize`, after the last claim. What the batches
-    /// change is *durability*, not what the hiker is told.
+    /// The phase is untouched: ``Phase/downloading`` promises nothing, and
+    /// ``Phase/finished`` is said once, in `finalize`, after the last claim.
     ///
-    /// Partial by construction: a batch lists exact keys, so it can never be
-    /// mistaken for the complete record that re-derives the whole grid. The
-    /// complete one, when the run earns it, replaces the partials through
-    /// ``Hike/mergeOfflineDownload(_:)``.
+    /// Partial by construction, because it lists exact keys. The complete
+    /// record, when the run earns it, replaces the partials
+    /// (``Hike/mergeOfflineDownload(_:)``).
     private func claimBatch(of savedKeys: Set<String>, source: ActiveTileSource) -> Bool {
         let pending = savedKeys.subtracting(claimedKeys)
         guard !pending.isEmpty, let claim else { return true }
@@ -753,10 +594,9 @@ extension OfflineTileDownloader {
         return true
     }
 
-    /// One tile, fetched straight into durable storage. `nonisolated static`
-    /// because it is the body of a task-group child: it runs off the main
-    /// actor, and taking everything it needs as parameters is what keeps it
-    /// from capturing the observable downloader along with them.
+    /// One tile, fetched straight into durable storage. `nonisolated static`,
+    /// so that a task-group child runs off the main actor without capturing the
+    /// downloader.
     nonisolated private static func save(
         _ tile: Tile,
         from source: ActiveTileSource,
@@ -765,24 +605,17 @@ extension OfflineTileDownloader {
     ) async -> SaveResult {
         let key = tile.cacheKey(providerID: source.providerID)
         guard let url = tile.url(from: source.urlTemplate) else { return SaveResult(key: key, saved: false) }
-        // Shared with the map's own tile loads, at `.background`: nobody minds
-        // a download taking a minute longer, and everybody minds the map
-        // stalling while it runs. A download stopped while this tile waits
-        // behind the map takes it out of the queue, holding no slot, rather
-        // than leaving it there until the map lets one go (#1705).
+        // At `.background`, so the map's own loads go first.
         do {
             try await gate.acquire(.background)
         } catch {
             return SaveResult(key: key, saved: false)
         }
-        // Re-checked on the far side of the gate, because a download stopped
-        // just as a slot was handed to this tile still comes through holding
-        // it, and must not put the request on the wire.
+        // A download stopped just as a slot was handed over still holds it, and
+        // must not make the request.
         var saved = false
         if !Task.isCancelled {
-            // Durably, not through `loadTile`: the point of a download is that
-            // the tiles are still there when the user is out of signal, which
-            // rules out the OS-reclaimable cache.
+            // Durably: a browsed tile is one the OS may reclaim.
             saved = await saveTile(key, url)
         }
         await gate.release(.background)
@@ -797,11 +630,6 @@ extension OfflineTileDownloader {
 
 // MARK: - Stopping, and the background time a run holds
 
-// An extension rather than more of the class above, which is at its
-// `type_body_length` limit — the same way out `OpenHikesView` takes, and in
-// the same file so these stay beside the run they bracket. Same-file
-// extensions reach the type's `private` members, so nothing had to be opened
-// up to move them here.
 extension OfflineTileDownloader {
     /// Stops the current run and puts everything back to rest.
     func cancel() {
@@ -813,40 +641,29 @@ extension OfflineTileDownloader {
         total = 0
         completedRecord = nil
         pendingRun = nil
-        // Forgotten, not undone. The batches this run already committed stay
-        // committed — those tiles are on disk and a later run should not pay
-        // for them twice — but this downloader is no longer mid-run, so the
-        // next `start()` is told afresh what the hike already has.
+        // Forgotten, not undone: what the batches committed stays committed,
+        // and the next `start()` is told what the hike already has.
         resumedKeys = []
         claimedKeys = []
-        // Given back here as well as in the task's tail: a cancelled task's
-        // tail is not guaranteed to run promptly and the system is counting.
-        // Both paths are idempotent.
+        // Here as well as in the task's tail, which may not run promptly while
+        // the system is counting.
         releaseBackgroundTime(backgroundTimeGrant)
         finishPlanning()
     }
 
-    /// Asks the system not to suspend this run, remembers the grant, and
-    /// hands it to the run so the run can give back exactly its own.
-    ///
-    /// A refusal is not a failure: background execution can be unavailable,
-    /// and the download then behaves exactly as it did before this existed —
-    /// it stalls on lock and resumes on return. Nothing is reported, because
-    /// there is nothing the hiker could do about it.
+    /// Asks the system not to suspend this run, and hands the run its own
+    /// grant. A refusal is not a failure: the download stalls when the phone
+    /// locks and goes on when the app returns.
     private func reserveBackgroundTime() -> BackgroundTimeGrant? {
-        // A run already holding one is a run being restarted. Give the old
-        // grant back first rather than leaking it: the system counts them,
-        // and an unreturned task is charged against the app either way.
+        // An older grant goes back first: an unreturned one is charged against
+        // the app.
         releaseBackgroundTime(backgroundTimeGrant)
         let owner = UUID()
         guard let token = backgroundTime.begin({ [weak self] in
-            // The system is about to reclaim the time. Stopping is not
-            // optional here — an app still running when the grant expires is
-            // killed rather than suspended. Cancelling loses this run no
-            // more than a kill would — its claimed batches stay either way —
-            // and keeps the rest of the app alive. An ended grant's late
-            // callback must leave both the space prompt and a confirmed run
-            // alone, although they share its plan's generation.
+            // The system is about to take the time back, and an app still
+            // running then is killed. An ended grant's late callback must leave
+            // the space prompt and a confirmed run alone, though they share its
+            // plan's generation.
             guard let self, backgroundTimeGrant?.owner == owner else { return }
             cancel()
         }) else { return nil }
@@ -855,13 +672,9 @@ extension OfflineTileDownloader {
         return grant
     }
 
-    /// Gives `grant` back, once, and only while it is still the one held.
-    ///
-    /// Idempotent by clearing the grant before spending its token, which is
-    /// what lets both the task's tail and ``cancel()`` call it without the
-    /// second one ending a task the system has already reclaimed. The owner also
-    /// distinguishes reservations if the system reuses an ended token, so a
-    /// superseded run's tail cannot release its successor's time (#876).
+    /// Gives `grant` back, once, and only while it is still the one held. The
+    /// task's tail and ``cancel()`` both call it. The owner tells reservations
+    /// apart when the system reuses a token.
     private func releaseBackgroundTime(_ grant: BackgroundTimeGrant?) {
         guard let grant, grant == backgroundTimeGrant else { return }
         backgroundTimeGrant = nil

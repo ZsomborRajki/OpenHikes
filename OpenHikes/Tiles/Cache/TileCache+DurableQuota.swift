@@ -3,35 +3,16 @@
 //  OpenHikes
 //
 //  Enforces the ceiling on durably stored tiles that
-//  ``TileProvider/durableQuota`` declares.
+//  ``TileProvider/durableQuota`` declares, a promise to the tile host whose
+//  terms are quoted at ``DurableTileQuota/stadia``. It is the device's and the
+//  license's: every style sharing a quota is counted, refused, reclaimed and
+//  trimmed together, so no per-hike or per-style cap could keep it.
 //
-//  This exists because of one clause. Stadia's terms of service permit bulk
-//  downloading only "for the purpose of caching small amounts of data for
-//  offline use in a mobile application, not to exceed 100MB cached at a time
-//  per device". That is a promise to the tile host in exactly the way
-//  ``TileProvider/supportsBulkDownload`` is, so it is kept by the code that
-//  does the writing rather than by the UI that offers it — and it is
-//  device-wide, so it cannot be kept by any per-hike cap.
-//
-//  It is licence-wide too. The clause covers every Stadia tile on the device,
-//  whichever style it was drawn in, so totals are kept per
-//  ``DurableTileQuota`` and every provider sharing one is counted, refused,
-//  reclaimed and trimmed together. A provider id is still what callers pass:
-//  each of them holds a tile or a source, and the quota is looked up from it.
-//
-//  The policy splits by intent. Auto-save *refuses*: at the ceiling a passively
-//  browsed tile is simply not promoted — it stays in the browsing tier, still
-//  draws, and still expires on the normal TTL. Nothing a user asked for is
-//  deleted by something they didn't. An explicit offline download may
-//  *reclaim*, because at 100 MB the ceiling is roughly one route's worth and
-//  refusing would mean the second map a user tried to save silently got
-//  nothing at all — but only after a confirmation that names the cost, and
-//  never touching the tiles of the download being made. See
-//  ``reclaimDurableBytes(forProviderID:protecting:byteCount:)``.
-//
-//  ``enforceDurableByteLimits()`` covers the remaining case, where refusing
-//  cannot help: a store that is *already* over, which is what an install
-//  predating this ceiling looks like.
+//  The policy splits by intent. Auto-save *refuses*: at the ceiling a browsed
+//  tile stays in the browsing tier. A download the hiker asked for may
+//  *reclaim* other saved tiles, because the ceiling is roughly one route's
+//  worth, and only after a confirmation that names the cost.
+//  ``enforceDurableByteLimits()`` corrects a store that is already over.
 //
 
 import Foundation
@@ -40,46 +21,40 @@ import Synchronization
 
 nonisolated extension TileCache {
 
-    /// How far under a quota's ceiling ``enforceDurableByteLimits()`` trims.
-    /// Leaves room for a session's worth of saves before the ceiling binds
-    /// again, so this is an occasional job rather than a per-tile one.
+    /// How far under a ceiling ``enforceDurableByteLimits()`` trims, so that
+    /// the ceiling does not bind again within a few tiles.
     private static var durableTrimTargetFraction: Double { 4.0 / 5.0 }
 
-    /// The provider that owns `key`, which ``TileCacheKey`` namespaces
+    /// The provider that owns `key`, which ``TileCacheKey`` spells
     /// `providerID/z/x/y`.
     static func providerID(forKey key: String) -> String? {
         guard let slash = key.firstIndex(of: "/") else { return nil }
         return String(key[key.startIndex..<slash])
     }
 
-    /// The provider that owns a durable tile *file*, whose name is the key with
-    /// its separators flattened to `_` by ``diskName(for:)``.
+    /// The provider that owns a durable tile file, whose name is
+    /// ``diskName(for:)``'s.
     ///
-    /// Matched longest-id-first rather than by scanning to the first `_`,
-    /// because a provider id may itself contain one — `stadia_outdoors` does.
-    /// Without the ordering a future `osm_de` would be indistinguishable from
-    /// `osm`, and its tiles would be counted against the wrong ceiling.
+    /// Longest id first, because an id may contain the `_` that separates it:
+    /// `osm` would otherwise claim every tile of `osm_dark`.
     static func providerID(forDiskName name: String) -> String? {
         candidateProviderIDs.first { name.hasPrefix($0 + "_") }
     }
 
-    /// Longest first, for the reason above. A file named for no provider —
-    /// one of the Waymarked Trails tiles the hiking-route layer saved before
-    /// it drew its own — counts against no ceiling, which is what it carried
-    /// then too.
+    /// A file named for no provider counts against no ceiling.
     private static let candidateProviderIDs: [String] = {
         TileProvider.all.map(\.id).sorted { $0.count > $1.count }
     }()
 
-    /// The quota `providerID`'s durable tiles count against, or `nil` where
-    /// its terms set none.
+    /// The quota `providerID`'s durable tiles count against, or `nil` where its
+    /// terms set none.
     static func durableQuota(forProviderID providerID: String?) -> DurableTileQuota? {
         guard let providerID else { return nil }
         return TileProvider.all.first { $0.id == providerID }?.durableQuota
     }
 
-    /// Whether the durable tile file `name` counts against `quota` — true for
-    /// every style the quota's licence covers, not just the one asking.
+    /// Whether the durable tile file `name` counts against `quota`, in any
+    /// style it covers.
     static func diskName(_ name: String, countsAgainst quota: DurableTileQuota) -> Bool {
         durableQuota(forProviderID: providerID(forDiskName: name)) == quota
     }
@@ -91,12 +66,9 @@ nonisolated extension TileCache {
         return Set(quota.providers.map(\.id))
     }
 
-    /// The ceiling for `providerID`, or `nil` where its terms set none.
-    ///
-    /// The provider catalog's own figure — the licensed one. Instances use
-    /// ``durableByteLimit(for:)`` below, which applies the test scale; this
-    /// static form is for the pure provider facts, like
-    /// ``OfflineTileDownloader/tileBudget(forProviderID:)``.
+    /// The license's own ceiling for `providerID`, or `nil` where its terms set
+    /// none. An instance uses ``durableByteLimit(for:)``, which applies the
+    /// test scale.
     static func durableByteLimit(forProviderID providerID: String?) -> Int64? {
         durableQuota(forProviderID: providerID)?.byteLimit
     }
@@ -109,12 +81,11 @@ nonisolated extension TileCache {
 
     // MARK: Measurement
 
-    /// Ensures `quota`'s durable total is known, walking the durable
-    /// directory once if it isn't.
+    /// Ensures `quota`'s durable total is known, walking the directory once if
+    /// not.
     ///
-    /// **Call with no other lock held.** This is the directory walk the
-    /// reservation below must not perform inline. Two threads racing here both
-    /// measure and install the same total, which is wasteful but not wrong.
+    /// **Call with no other lock held**, because of that walk. Two threads
+    /// racing here both measure, which is wasteful but not wrong.
     func ensureDurableMeasurement(for quota: DurableTileQuota) {
         assertOffMainThread(
             "ensureDurableMeasurement enumerates the durable tile directory — call it off the main thread"
@@ -128,58 +99,33 @@ nonisolated extension TileCache {
             total += fileSize(file)
         }
         durableQuotaBytes.withLock { bytes in
-            // Another thread may have measured and then had writes recorded
-            // against its total while this walk was running. Its answer is at
-            // least as current as this one.
+            // Another thread's measurement may have had writes recorded against
+            // it since, so it is at least as current as this one.
             guard bytes[quota.id] == nil else { return }
             bytes[quota.id] = total
         }
     }
 
-    /// Forgets every measured total, so the next reservation re-measures.
+    /// Forgets every measured total, so the next reservation measures again.
+    /// For a deletion path that does not know exactly what it freed: one missed
+    /// decrement would leave the total too high for good, and refusing writes.
     ///
-    /// Invalidation rather than per-file decrements: durable tiles are deleted
-    /// by four paths that use this (the unclaimed sweep, the cache trim, a
-    /// keyed removal, a full clear), and a decrement missed by any one of them
-    /// would leave the total drifting permanently upward until it refused
-    /// every write. Re-measuring costs one directory walk on the next durable
-    /// write, and deletions are rare next to writes.
-    ///
-    /// Two more paths delete durable tiles and decrement instead:
     /// ``reclaimDurableBytes(forProviderID:protecting:byteCount:)`` and
-    /// ``trimDurableTiles(for:limit:)``. Each sums the size of every file it
-    /// actually removed, so it knows exactly what it freed, and applies that
-    /// under the lock as a relative delta, which keeps any reservation made
-    /// while it walked. A new deletion path takes this invalidation unless it
-    /// can say the same.
-    ///
-    /// Age is not one of those paths. A durable tile past its TTL is refreshed
-    /// in place rather than deleted — see
-    /// ``TileCache/storedModificationDate(for:in:referenceDate:)`` — so the
-    /// browse path moves this total only by *writing*, through the durable
-    /// re-fetch in ``TileCache/storeFetchedTile(_:forKey:in:token:)``. That one
-    /// uses ``adjustDurableBytes(forProviderID:by:)`` below, because
-    /// invalidating per tile would turn the next reservation into a directory
-    /// walk and, during a bulk download over stale coverage, one walk per tile
-    /// saved.
+    /// ``trimDurableTiles(for:limit:)`` sum what they removed, so they apply a
+    /// relative delta instead, which keeps a reservation made while they
+    /// walked. A refresh adjusts too, or a download over stale coverage would
+    /// walk the directory once a tile.
     func invalidateDurableMeasurements() {
         durableQuotaBytes.withLock { $0.removeAll() }
     }
 
     /// Moves the *measured* total of `providerID`'s quota by `delta`, and does
-    /// nothing at all when there is no measurement to move.
+    /// nothing when there is none: `delta` installed as a total would leave out
+    /// everything already on disk, and the next measurement reads what this
+    /// caller wrote anyway.
     ///
-    /// The no-op is the point: a partial total is worse than no total. An
-    /// unmeasured provider is re-measured by the next reservation, and that
-    /// walk reads whatever this caller just wrote or deleted — so skipping the
-    /// adjustment loses nothing, while installing `delta` as if it were the
-    /// whole store would under-count everything already on disk and let the
-    /// ceiling be overrun.
-    ///
-    /// Safe to call with ``mutationVersions`` held: it takes
-    /// ``durableQuotaBytes`` — the inner lock of the two, and never the
-    /// other way round — and never measures, so no directory walk happens
-    /// under a lock.
+    /// Safe with ``mutationVersions`` held: it takes the inner lock and never
+    /// walks.
     func adjustDurableBytes(forProviderID providerID: String?, by delta: Int64) {
         guard delta != 0,
               let quota = Self.durableQuota(forProviderID: providerID)
@@ -191,17 +137,13 @@ nonisolated extension TileCache {
         }
     }
 
-    /// A rough per-tile size, used only to decide *up front* whether a planned
-    /// download can fit under a provider's ceiling.
-    ///
-    /// The same ~30 KB figure ``cacheByteLimit`` is reasoned from. Nothing is
-    /// enforced with it — ``reserveDurableBytes(forKey:byteCount:)`` weighs
-    /// every tile as it actually arrives — so an estimate that runs a little
-    /// high costs a slightly cautious plan rather than a broken promise.
+    /// A rough per-tile size, for deciding up front whether a download can fit.
+    /// Nothing is enforced with it: ``reserveDurableBytes(forKey:byteCount:)``
+    /// weighs each tile as it arrives.
     static var estimatedTileBytes: Int64 { 30 * 1024 }
 
-    /// How much of `providerID`'s ceiling is spent, or `nil` where its terms
-    /// set no ceiling. `used` is the whole quota's: every style sharing it.
+    /// How much of `providerID`'s ceiling is spent, in every style sharing it,
+    /// or `nil` where its terms set none.
     func durableSpace(forProviderID providerID: String) -> (limit: Int64, used: Int64)? {
         guard let quota = Self.durableQuota(forProviderID: providerID) else { return nil }
         ensureDurableMeasurement(for: quota)
@@ -209,9 +151,8 @@ nonisolated extension TileCache {
         return (durableByteLimit(for: quota), used)
     }
 
-    /// Estimates only new durable storage. Existing saved tiles are already
-    /// charged to the quota; browsing-tier tiles still need a reservation
-    /// when promoted. Age does not remove a durable tile's coverage.
+    /// Estimates only new durable storage: a tile already saved, whatever its
+    /// age, is already charged to the quota.
     func estimatedAdditionalDurableBytes(forKeys keys: Set<String>) -> Int64 {
         assertOffMainThread(
             "estimatedAdditionalDurableBytes stats durable tile files — call it off the main thread"
@@ -224,9 +165,8 @@ nonisolated extension TileCache {
         }
     }
 
-    /// Bytes of durable tiles under `providerID`'s quota that eviction could
-    /// reach — that is, every style's tiles except the keys `protecting`
-    /// names. See ``providerIDs(sharingCeilingWith:)``.
+    /// Bytes a reclaim for `providerID` could free: every style's durable tiles
+    /// under its quota, less the keys `protecting` names.
     func reclaimableDurableBytes(
         forProviderID providerID: String,
         protecting protectedKeys: Set<String>
@@ -240,25 +180,13 @@ nonisolated extension TileCache {
 
     /// Frees at least `byteCount` of the durable tiles under `providerID`'s
     /// quota, oldest first, never touching a key `protecting` names. Returns
-    /// the bytes freed, which falls short only when there was nothing left to
-    /// take.
+    /// the bytes freed, short only when nothing was left to take. Across the
+    /// quota, because it is the shared ceiling that is short.
     ///
-    /// Across the quota, not just the provider: a Stamen Terrain download that
-    /// does not fit may take Stadia Outdoors tiles, because it is the shared
-    /// 100 MB that is short, and freeing only Terrain's own tiles could leave
-    /// it short however much the user agreed to give up.
-    ///
-    /// The one path in the app that deletes offline coverage a hike still
-    /// claims, and it exists because the alternative is worse: a 100 MB
-    /// device-wide ceiling is roughly one route's download, so without this the
-    /// second hike a user tried to save would silently get nothing at all. It
-    /// runs only behind an explicit confirmation — see
-    /// ``OfflineTileDownloader/Phase`` — and never for auto-save, which has no
-    /// user standing behind it to ask.
-    ///
-    /// Oldest-first by modification date, so what goes is the ground the user
-    /// has been away from longest. The affected hike keeps its manifest entry;
-    /// the tile refills the next time that ground is browsed online.
+    /// The one path that deletes coverage a hike still claims because the hiker
+    /// said so, behind ``OfflineTileDownloader/Phase/needsSpace(_:)``'s
+    /// confirmation, and never for auto-save. The hike keeps its manifest
+    /// entry, and the tile refills when that ground is browsed online.
     @discardableResult func reclaimDurableBytes(
         forProviderID providerID: String,
         protecting protectedKeys: Set<String>,
@@ -268,8 +196,6 @@ nonisolated extension TileCache {
             "reclaimDurableBytes stats and deletes tile files synchronously — call it off the main thread"
         )
         guard byteCount > 0 else { return 0 }
-        // A reclaim runs while the map is being browsed, which is the case
-        // ``removeTileInvalidatingToken(at:operation:)`` is shaped around.
         let freed = removeOldestFirst(
             reclaimCandidates(forProviderID: providerID, protecting: protectedKeys),
             freeing: byteCount,
@@ -282,20 +208,12 @@ nonisolated extension TileCache {
     // MARK: Reservation
 
     /// Claims `byteCount` of the ceiling `key`'s provider counts against, or
-    /// reports that there is no room. There is no commit call: a `true` reservation *is* the
-    /// accounting for those bytes, so a caller whose write lands is already
-    /// balanced and does nothing further.
+    /// reports that there is no room. `true` at once for a provider with none.
     ///
-    /// A `true` that does not end with `byteCount` newly on disk must be given
-    /// back with ``releaseDurableBytes(forKey:byteCount:)``. That covers the
-    /// write failing, and also the write finding another writer's durable copy
-    /// already there — those bytes are counted against the ceiling once
-    /// already, and keeping this reservation too would spend it twice for one
-    /// tile.
-    ///
-    /// Returns `true` immediately for a provider with no ceiling, which is
-    /// every provider but Stadia's — so the common path is one catalog lookup
-    /// and no directory walk ever.
+    /// A `true` *is* the accounting, so a write that lands does nothing
+    /// further. One that does not end with `byteCount` newly on disk, because
+    /// the write failed or another writer's copy was already there, must be
+    /// given back with ``releaseDurableBytes(forKey:byteCount:)``.
     func reserveDurableBytes(forKey key: String, byteCount: Int64) -> Bool {
         guard let quota = Self.durableQuota(forProviderID: Self.providerID(forKey: key)) else {
             return true
@@ -312,16 +230,14 @@ nonisolated extension TileCache {
         }
     }
 
-    /// Gives back a reservation that this caller's write did not account
-    /// for — because it failed, or because the bytes were already on disk
-    /// and already counted by the writer that put them there.
+    /// Gives back a reservation that put no new bytes on disk.
     func releaseDurableBytes(forKey key: String, byteCount: Int64) {
         adjustDurableBytes(forProviderID: Self.providerID(forKey: key), by: -byteCount)
     }
 
-    /// Whether the ceiling `key`'s provider counts against is reached. Used to explain a refusal,
-    /// not to decide one — ``reserveDurableBytes(forKey:byteCount:)`` is the
-    /// decision, and it is atomic.
+    /// Whether the ceiling `key`'s provider counts against is reached. Explains
+    /// a refusal or saves a request; ``reserveDurableBytes(forKey:byteCount:)``
+    /// is the decision, and is atomic.
     func isDurableLimitReached(forKey key: String) -> Bool {
         guard let quota = Self.durableQuota(forProviderID: Self.providerID(forKey: key)) else {
             return false
@@ -333,27 +249,19 @@ nonisolated extension TileCache {
 
     // MARK: Enforcement
 
-    /// Brings any quota that is already over its ceiling back under it,
-    /// oldest tile first and whichever style it belongs to. Returns the bytes
-    /// freed.
+    /// Brings any quota over its ceiling back under it, oldest tile first and
+    /// whichever style it belongs to. Returns the bytes freed.
     ///
-    /// Runs at launch, and normally frees nothing: the reservation above stops
-    /// a store reaching the ceiling in the first place. It is what corrects an
-    /// install whose tiles were saved before the ceiling existed, and what
-    /// would correct one whose ceiling is lowered by a future change in a
-    /// provider's terms — and one holding a full 100 MB for each of two
-    /// Stadia styles, from a build that counted them apart.
-    ///
-    /// Unlike ``trimCache(claimedBy:limit:)`` this *does* delete tiles a hike
-    /// claims, because there is no other way to come back under a limit the
-    /// terms impose. The hike's manifest still lists the key; the tile refills
-    /// the next time that ground is browsed online.
+    /// Runs at launch and normally frees nothing. It corrects a store filled
+    /// before the ceiling existed, or before a provider lowered it. It does
+    /// delete tiles a hike claims, because the terms leave no other way back
+    /// under.
     @discardableResult func enforceDurableByteLimits() -> Int64 {
         assertOffMainThread(
             "enforceDurableByteLimits() stats and deletes tile files synchronously — call it off the main thread"
         )
-        // Each quota once, however many styles share it — trimming per
-        // provider would give each style the whole ceiling.
+        // Each quota once: trimming per provider would give each style the
+        // whole ceiling.
         var freed: Int64 = 0
         for quota in DurableTileQuota.all {
             freed += trimDurableTiles(for: quota, limit: durableByteLimit(for: quota))
@@ -370,11 +278,9 @@ nonisolated extension TileCache {
         let total = tiles.reduce(Int64(0)) { $0 + $1.size }
 
         guard total > limit else {
-            // Nothing to do, but the walk above is the same one the lazy
-            // measurement would perform, so install its answer — unless a
-            // reservation or promotion has installed one since this walk
-            // began, in which case that total already accounts for bytes
-            // this walk could not have seen and must not be overwritten.
+            // This walk is the lazy measurement's, so install its answer,
+            // unless one arrived meanwhile and already counts bytes this walk
+            // could not have seen.
             durableQuotaBytes.withLock { bytes in
                 guard bytes[quota.id] == nil else { return }
                 bytes[quota.id] = total
@@ -382,9 +288,6 @@ nonisolated extension TileCache {
             return 0
         }
 
-        // This one runs at launch, alongside the first draw pass's fetches, so
-        // the per-row bump ``removeTileInvalidatingToken(at:operation:)``
-        // makes matters here for the same reason it does during browsing.
         let target = Int64(Double(limit) * Self.durableTrimTargetFraction)
         let freed = removeOldestFirst(
             tiles,
@@ -392,12 +295,9 @@ nonisolated extension TileCache {
             operation: "trim durable tile over license limit"
         )
 
-        // Apply the trim as a relative delta, matching
-        // ``reclaimDurableBytes(forProviderID:protecting:byteCount:)``: a tile
-        // reserved or promoted between the walk above and this lock is in the
-        // current total but absent from `total`, so installing `total - freed`
-        // absolutely would erase it and let the ceiling over-admit. Only when
-        // no measurement is live does the freshly walked figure stand in.
+        // A relative delta: a tile reserved since the walk is in the current
+        // total but not in `total`. Without a live measurement, the walked
+        // figure stands in.
         durableQuotaBytes.withLock { bytes in
             if let current = bytes[quota.id] {
                 bytes[quota.id] = max(0, current - freed)
