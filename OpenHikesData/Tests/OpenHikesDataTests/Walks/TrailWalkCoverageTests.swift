@@ -1,6 +1,6 @@
 //
 //  TrailWalkCoverageTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  What a walk's completion figure means. Coverage rather than position: the
 //  union of along-route intervals consecutive matches spanned, so a hiker

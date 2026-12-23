@@ -1,14 +1,12 @@
 //
 //  HikePhotoTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
-//  The metadata side: what a `Hike` does with the photos attached to it, and
-//  what the pill's controller does when two screens overlap.
+//  The metadata side: what a `Hike` does with the photos attached to it.
 //
 
 import CoreLocation
 import Foundation
-@testable import OpenHikes
 import OpenHikesData
 import Testing
 

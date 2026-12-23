@@ -1,6 +1,6 @@
 //
 //  RouteProfileTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  `RouteProfile` is the index behind three user-visible things: scrubbing
 //  the elevation chart (distance → map coordinate), live auto-follow

@@ -1,6 +1,6 @@
 //
 //  RouteProfileTests+Matching.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 
 import CoreLocation

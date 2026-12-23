@@ -1,6 +1,6 @@
 //
 //  HikeDraftDeletionTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
 //  Which rows the hikes list is allowed to offer a Delete swipe for.
 //
@@ -19,7 +19,6 @@
 //
 
 import Foundation
-@testable import OpenHikes
 import OpenHikesData
 import SwiftData
 import Testing
