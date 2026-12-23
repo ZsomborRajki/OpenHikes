@@ -20,15 +20,16 @@ nonisolated enum VectorTileShields {
     /// The property the archive keeps a road's number in.
     static let refKey = "ref"
 
-    /// The roads Carto gives a plate, most important first.
-    enum Road: Int, CaseIterable, Comparable, Sendable {
-        case motorway = 0
-        case primary = 2
-        case secondary = 3
-        case tertiary = 4
-        case trunk = 1
-
-        static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+    /// The roads Carto gives a plate. The order of the cases is the order `<`
+    /// puts them in, most important first.
+    enum Road: CaseIterable, Comparable, Sendable {
+        // swiftlint:disable sorted_enum_cases
+        case motorway
+        case trunk
+        case primary
+        case secondary
+        case tertiary
+        // swiftlint:enable sorted_enum_cases
 
         /// The road a feature of the `roads` layer is, or `nil` for one
         /// Carto gives no plate: a link, a street, a path.
