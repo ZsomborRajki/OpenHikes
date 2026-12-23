@@ -229,9 +229,12 @@ extension Tool {
     /// each with the file added in place of any it had. What brings a set to
     /// builds already up, which `upload` then puts beside them.
     static func add(_ set: SquareSet, _ options: Options) async throws {
+        // Before the archive is opened, as in `build`.
+        _ = options.kilometers(set.marginOption)
+        let (listed, areas) = try listedAreas(options)
         guard let source = try await squareSource(of: set, options) else { fail("\(set.name) needs --\(set.name)") }
         let server = options.optional("server").flatMap(URL.init(string:))
-        try await addToListed(options, role: set.role) { country, rings, output in
+        try await addToListed(listed, outlines: areas, options, role: set.role) { country, rings, output in
             try await cut(id: country.id, rings: rings, build: country.build, from: source, into: output, server: server)
         }
     }

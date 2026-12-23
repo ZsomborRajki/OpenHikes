@@ -494,11 +494,7 @@ publish() {
         done
         printf 'bucket %s/%s' "$R2_ACCOUNT_ID" "$R2_BUCKET"
     )"
-    mkdir -p "$work"
-    touch "$work/done.txt"
-    if [[ ! -s "$work/done.txt" ]]; then
-        printf '%s\n' "$settings" > "$work/settings.txt"
-    elif [[ "$(cat "$work/settings.txt" 2>/dev/null)" != "$settings" ]]; then
+    if [[ -s "$work/done.txt" && "$(cat "$work/settings.txt" 2>/dev/null)" != "$settings" ]]; then
         die "$work lists areas put up with other settings than these:
 $settings
 Go on with the ones it was started with, or delete it to start over:
@@ -506,11 +502,13 @@ $(cat "$work/settings.txt" 2>/dev/null || echo "(none recorded)")"
     fi
     # Read whole before it is used, so a tool that fails stops the run rather
     # than reading as no areas left to publish.
-    local area_list id group wanted=",$only," remaining=()
-    area_list="$(areas)" || die "could not list the areas; nothing was published"
+    local area_list id remaining=()
+    area_list="$(areas ${only:+--only "$only"})" || die "could not list the areas; nothing was published"
     [[ -n "$area_list" ]] || die "the tool listed no areas; nothing was published"
-    while IFS=$'\t' read -r id group; do
-        [[ -z "$only" || "$wanted" == *",$id,"* || ( -n "$group" && "$wanted" == *",$group,"* ) ]] || continue
+    mkdir -p "$work"
+    touch "$work/done.txt"
+    [[ -s "$work/done.txt" ]] || printf '%s\n' "$settings" > "$work/settings.txt"
+    while IFS=$'\t' read -r id _; do
         grep -qx "$id" "$work/done.txt" || remaining+=("$id")
     done <<< "$area_list"
     echo "offline-countries: ${#remaining[@]} areas to publish, $(wc -l < "$work/done.txt" | tr -d ' ') already up"
@@ -650,7 +648,7 @@ areas() {
     prepare_tool "$tool" "${tool_flags[@]}"
     "$tool" areas --countries "$repository_root/Scripts/lib/offline-countries.json" \
         --outlines "$(natural_earth_file "$outlines_url" "$outlines_sha256")" \
-        --regions "$(natural_earth_file "$regions_url" "$regions_sha256")"
+        --regions "$(natural_earth_file "$regions_url" "$regions_sha256")" "$@"
 }
 
 [[ $# -ge 1 ]] || usage
