@@ -22,11 +22,6 @@ this file by section name, as `AGENTS.md` is cited.
   - Each version's builds start at 1. After that, the build number is one
     past the highest build tagged or committed for that version
     (`Scripts/release-version.sh`).
-  - It writes the gitignored `OpenHikes/Secrets.plist` (the Stadia and
-    Thunderforest keys) from its secrets, then runs
-    `Scripts/check-release-secrets.sh` on that file and on the archived app's
-    copy. An archive succeeds without the file, shipping paid map styles that
-    draw nothing, and `ci.yml` archives without keys on purpose.
 - **Promote the CloudKit schema before uploading.** An App Store Connect
   upload, TestFlight included, is signed for the production container, and a
   save there cannot add a field. Check production against the model first

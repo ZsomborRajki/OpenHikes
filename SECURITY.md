@@ -82,17 +82,15 @@ enumerable, but a name rather than a permission. What would be new is a way to
   another user uploaded — or a square of OpenStreetMap's data, from the
   database or the tile server (`TrailCellFile`, `RouteSquareFile`,
   `PlaceSquareFile` and `TrailGraphSquareFile` are their only decoders).
-- A committed credential. `OpenHikes/Secrets.plist` is gitignored and holds the
-  optional Stadia and Thunderforest keys; a key that reached a commit is worth
-  reporting even if the commit is old. So is the private half of the
-  server-to-server key `Scripts/trail-cells.sh` uploads with, which is kept
-  outside the repository.
+- A committed credential, even if the commit is old. The app needs no key of
+  its own; the private half of the server-to-server key
+  `Scripts/trail-cells.sh` uploads with is kept outside the repository.
 
 ## What is not in scope
 
 - Anything requiring physical access to an unlocked, already-trusted device.
-- Map data and tiles served by OpenStreetMap, Stadia Maps or Thunderforest —
-  those are the providers' to secure. Report abuse to them.
+- Map data and tiles served by OpenStreetMap or Apple — those are the
+  providers' to secure. Report abuse to them.
 - Vulnerabilities in Apple's frameworks. Report those to
   [Apple](https://security.apple.com/).
 

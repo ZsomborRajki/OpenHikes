@@ -71,9 +71,8 @@ the country, and OpenHikes Dark under the followed trail. Frame 05 then puts
 the four in one row with their names, which is as many cards as the 6.9"
 phone's row shows. `OpenHikesUITests/ScreenshotMap.swift` is the table, and
 changing which frame shows which map is a change to it and to nothing else:
-a frame chooses its map on *Map Modes* as a hiker does, asks for OpenHikes
-Pro where the map needs it, and waits for its tiles by that map's colours.
-The two dark maps are OpenHikes Pro; see *Before uploading*.
+a frame chooses its map on *Map Modes* as a hiker does, and waits for its
+tiles by that map's colours.
 
 **A walk, then getting ready for one, then what is kept of it.** Frames 01
 to 04 are the walk: its map, recording it, finding one, following it. Frames
@@ -157,8 +156,7 @@ has, MapKit draws flat grey, and whatever draws the map down the screen after
 the tilt can bring that edge into the top of the picture: the room MapKit
 makes for the callout did on the open Duo on its side. So the frame's last
 move reads that grey's depth off the settled picture and draws the map back
-up by it. It was shot on Thunderforest Outdoors, a Pro map with a key of its
-own, while no map of ours drew its own relief.
+up by it.
 
 **02, the recording**, is two hours into the walk rather than just started:
 `--ui-test-seed-recording=KoenigsseeRinnkendlsteig` writes the journal of the
@@ -203,10 +201,8 @@ walk: the walk opened and fitted with *Zoom*, the map sheet lowered, and *Map
 Modes* opened from the pill on the map. Its first four cards are the four
 maps the set is drawn on. Its cards preview the ground the map is on, and
 with no location granted that is `TilePreviewFrame`'s fallback, which is this
-valley, so each card is a picture of the ground under it. The frame is shot
-without `--ui-test-entitled`, so the two dark maps carry their locks and the
-sheet says they need OpenHikes Pro, rather than the frame showing every map
-as included. It is the one frame with the hiking routes on its map, under
+valley, so each card is a picture of the ground under it. It is the one
+frame with the hiking routes on its map, under
 their card. In one run of three with the layer on, the app stopped answering
 for six minutes in this frame, and what it was doing then is not known; the
 other two took a minute. The capture's retry is what answers that.
@@ -539,13 +535,6 @@ a gesture known to disturb the screen and correct afterwards.
   device.
 - The OpenStreetMap attribution has to stay visible in every map frame. It is a
   licence condition, not decoration.
-- Frames 02 and 04 are captured with `--ui-test-entitled`, because they are
-  drawn on OpenHikes Terrain Dark and OpenHikes Dark, which OpenHikes Pro
-  unlocks. Nothing else in the set is bought: the recording and the followed
-  trail are free on any map, and frame 05 shows both dark maps with their
-  locks. App Store guideline 2.3.2 asks the listing to say which featured
-  items need a purchase, so the description's Pro paragraph has to name the
-  two dark maps.
 - Frames 01, 08 and 10 import the stamped photographs and skip without
   them; see *Photographs*.
 - Shoot in the morning, between nine and ten if the weather frame's hours are
@@ -770,8 +759,7 @@ reshoot beside a frame from another is two sets. A frame renumbered in the
 set is renamed on the page too, in its `<img>` and in the `screenshot` list
 of the page's structured data. Frames 01, 08 and 10 are not among the five:
 they carry the stock photographs, which stay out of this repository's history
-(*Photographs*). The recording and the followed trail are on the two dark
-maps, which are OpenHikes Pro, so the page's Pro paragraph names them. The
+(*Photographs*). The
 frames' maps carry the credits the app draws on them, and the *Map Modes*
 frame shows the other maps' previews, credited in its own bottom row, so the
 page's footer names the first and says the second are credited there.
