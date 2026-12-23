@@ -41,13 +41,6 @@ nonisolated final class OrientationUITests: XCTestCase {
     /// them, and portrait puts the sheet back over it.
     @MainActor
     func testLandscapeKeepsTheMapVisibleBesideTheSheet() {
-        addTeardownBlock {
-            // Whatever happened above, the next class starts upright: the
-            // simulator keeps the orientation it was left in, and every other
-            // suite in this bundle asserts against a portrait screen.
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-
         let app = launchUpright()
         let map = element("trail-map", in: app)
         XCTAssertTrue(
@@ -57,21 +50,16 @@ nonisolated final class OrientationUITests: XCTestCase {
         let sheet = element("map-sheet", in: app)
         XCTAssertTrue(sheet.waitForExistence(timeout: UITestTimeout.navigation))
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(
-            waitForLandscape(app),
-            "the app never adopted the landscape window it declares support for"
-        )
+        turn(app, to: .landscapeLeft)
 
         XCTAssertTrue(map.exists, "the map should have survived the rotation")
         XCTAssertTrue(
-            map.isHittable,
+            waitUntil { map.isHittable },
             "and should still be there to be panned, not covered by a sheet"
         )
-        XCTAssertEqual(
-            map.frame,
-            app.frame,
-            "and should have the whole window, as it does in portrait"
+        XCTAssertTrue(
+            waitUntil { map.frame == app.frame },
+            "and should have the whole window, as it does in portrait (map \(map.frame), app \(app.frame))"
         )
 
         // The sheet is not presented in landscape, so `map-sheet` is not the
@@ -80,12 +68,11 @@ nonisolated final class OrientationUITests: XCTestCase {
         // before it gets here.
         let panel = element("map-side-panel", in: app)
         XCTAssertTrue(
-            panel.exists,
+            panel.waitForExistence(timeout: UITestTimeout.navigation),
             "landscape should draw the sheet's contents as a side panel"
         )
-        XCTAssertLessThan(
-            panel.frame.width,
-            app.frame.width * Self.maximumSheetWidthShare,
+        XCTAssertTrue(
+            waitUntil { panel.frame.width < app.frame.width * Self.maximumSheetWidthShare },
             "the sheet's contents should sit beside the map, not over it"
         )
         XCTAssertTrue(
@@ -94,11 +81,7 @@ nonisolated final class OrientationUITests: XCTestCase {
             "and should still be usable — searching is what the sheet is for"
         )
 
-        XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(
-            waitForPortrait(app),
-            "the app never returned to portrait"
-        )
+        turn(app, to: .portrait)
         XCTAssertTrue(
             map.waitForExistence(timeout: UITestTimeout.navigation),
             "the map should survive the way back out of landscape"
@@ -107,8 +90,8 @@ nonisolated final class OrientationUITests: XCTestCase {
             sheet.waitForExistence(timeout: UITestTimeout.navigation),
             "the sheet should be presented again on the way back"
         )
-        XCTAssertFalse(
-            element("map-side-panel", in: app).exists,
+        XCTAssertTrue(
+            panel.waitForNonExistence(timeout: UITestTimeout.navigation),
             "and the panel should have gone with the landscape it belongs to"
         )
     }
@@ -117,17 +100,12 @@ nonisolated final class OrientationUITests: XCTestCase {
     /// navigation stack the sheet does, so what was pushed is still pushed.
     @MainActor
     func testLandscapeKeepsThePushedHikeScreen() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-
         let app = launchUpright(
             arguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)"]
         )
         openHikeDetail(in: app)
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
 
         XCTAssertTrue(
             app.navigationBars[UITestFixture.importedHikeTitle]
@@ -142,9 +120,6 @@ nonisolated final class OrientationUITests: XCTestCase {
 
     @MainActor
     func testRotationKeepsTheSelectedHistorySegment() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
             "--ui-test-seed-walks=HalfLoop",
@@ -154,18 +129,14 @@ nonisolated final class OrientationUITests: XCTestCase {
         history.tap()
         XCTAssertTrue(history.isSelected)
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(orientation == .portrait ? waitForPortrait(app) : waitForLandscape(app))
-            XCTAssertTrue(history.waitForExistence(timeout: UITestTimeout.navigation))
+            turn(app, to: orientation)
+            XCTAssertTrue(waitForOneHost(of: "walk-segment", in: app))
             XCTAssertTrue(history.isSelected, "rotation must preserve the selected section")
         }
     }
 
     @MainActor
     func testRotationKeepsTheCurrentPhoto() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-expanded-sheet",
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
@@ -177,8 +148,7 @@ nonisolated final class OrientationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["1 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
         swipeToPhoto(2, of: 3, in: app)
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(orientation == .portrait ? waitForPortrait(app) : waitForLandscape(app))
+            turn(app, to: orientation)
             XCTAssertTrue(app.navigationBars["2 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
         }
         // The restored scroll position must also drive subsequent paging.
@@ -189,9 +159,6 @@ nonisolated final class OrientationUITests: XCTestCase {
     /// the panel beside the map when the photograph is closed.
     @MainActor
     func testLandscapePhotoViewerFillsTheWindow() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-expanded-sheet",
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
@@ -202,8 +169,7 @@ nonisolated final class OrientationUITests: XCTestCase {
         photoTile(at: 1, of: 3, in: app).tap()
         XCTAssertTrue(app.navigationBars["1 of 3"].waitForExistence(timeout: UITestTimeout.navigation))
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         let gallery = photoGallery(in: app)
         XCTAssertTrue(
             waitUntil(timeout: UITestTimeout.navigation) {
@@ -237,19 +203,16 @@ nonisolated final class OrientationUITests: XCTestCase {
     /// form down with the old one.
     @MainActor
     func testLandscapeShareGalleryFillsTheWindow() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+        let app = startUpright {
+            launchCommunity(
+                scenario: .seeded,
+                extraArguments: [
+                    "--ui-test-import-gpx=\(UITestFixture.gpxName)",
+                    "--ui-test-seed-photos=3",
+                ]
+            )
         }
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchCommunity(
-            scenario: .seeded,
-            extraArguments: [
-                "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-                "--ui-test-seed-photos=3",
-            ]
-        )
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         openHikeDetail(in: app)
         scrollToTap(element("community-share-button", in: app), in: app)
         // Dragged by coordinate rather than through ``scrollIntoView``, which
@@ -278,20 +241,18 @@ nonisolated final class OrientationUITests: XCTestCase {
 
     @MainActor
     func testLandscapeWeatherClearsThePanel() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: ["--ui-test-weather"])
         let badge = element("weather-badge", in: app)
         XCTAssertTrue(badge.waitForExistence(timeout: UITestTimeout.navigation))
         for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(waitForLandscape(app))
+            turn(app, to: orientation)
             let panel = element("map-side-panel", in: app)
             XCTAssertTrue(panel.waitForExistence(timeout: UITestTimeout.navigation))
-            XCTAssertGreaterThanOrEqual(badge.frame.minX, panel.frame.maxX)
-            XCTAssertLessThanOrEqual(badge.frame.maxX, app.frame.maxX)
-            XCTAssertTrue(badge.isHittable)
+            XCTAssertTrue(
+                waitUntil { badge.frame.minX >= panel.frame.maxX && badge.frame.maxX <= app.frame.maxX },
+                "the badge should clear the panel and the edge (badge \(badge.frame), panel \(panel.frame))"
+            )
+            XCTAssertTrue(waitUntil { badge.isHittable })
             // How far down the map it sits is held against *Search this area*
             // — see ``testWeatherSitsUnderSearchThisArea()``.
         }
@@ -307,12 +268,7 @@ nonisolated final class OrientationUITests: XCTestCase {
     /// runs out of process: what is asserted is the order they stack in.
     @MainActor
     func testWeatherSitsUnderSearchThisArea() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchCommunity(scenario: .published, extraArguments: ["--ui-test-weather"])
-        XCTAssertTrue(waitForPortrait(app), "the app should have started upright")
+        let app = startUpright { launchCommunity(scenario: .published, extraArguments: ["--ui-test-weather"]) }
         selectCommunityTab(in: app)
         let badge = element("weather-badge", in: app)
         let pill = element("community-search-this-area", in: app)
@@ -320,8 +276,7 @@ nonisolated final class OrientationUITests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: UITestTimeout.navigation))
 
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-            XCUIDevice.shared.orientation = orientation
-            XCTAssertTrue(orientation.isPortrait ? waitForPortrait(app) : waitForLandscape(app))
+            turn(app, to: orientation)
             // Waited on rather than read once: the tree can answer with the
             // last orientation's frames for a moment after the window turns.
             XCTAssertTrue(
@@ -350,9 +305,6 @@ nonisolated final class OrientationUITests: XCTestCase {
     /// is above: what went wrong was a frame.
     @MainActor
     func testLandscapePutsTheCreditLineAtTheBottom() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright()
         let credit = element("map-attribution", in: app)
         XCTAssertTrue(
@@ -361,18 +313,15 @@ nonisolated final class OrientationUITests: XCTestCase {
         )
         let panel = element("map-side-panel", in: app)
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
         XCTAssertTrue(panel.waitForExistence(timeout: UITestTimeout.navigation))
 
-        XCTAssertGreaterThan(
-            credit.frame.maxY,
-            app.frame.maxY - Self.maximumCreditLineLift,
+        XCTAssertTrue(
+            waitUntil { credit.frame.maxY > app.frame.maxY - Self.maximumCreditLineLift },
             "nothing is under the credit line in landscape, so it belongs at the bottom"
         )
-        XCTAssertGreaterThanOrEqual(
-            credit.frame.minX,
-            panel.frame.maxX,
+        XCTAssertTrue(
+            waitUntil { credit.frame.minX >= panel.frame.maxX },
             "and beside the panel rather than behind it"
         )
     }
@@ -397,18 +346,8 @@ extension OrientationUITests {
 
     // MARK: - Turning the device
 
-    /// Launches with the device upright, whatever was left behind.
-    ///
-    /// The simulator keeps the orientation it was last put in — across test
-    /// classes, and across runs, including one that was killed before its
-    /// teardown — so upright is a precondition to establish rather than one to
-    /// assume. The teardown blocks above are what the *next* class gets; this
-    /// is what this one stands on.
     @MainActor
     func launchUpright(arguments: [String] = []) -> XCUIApplication {
-        XCUIDevice.shared.orientation = .portrait
-        let app = launchApp(arguments: arguments)
-        XCTAssertTrue(waitForPortrait(app), "the app should have started upright")
-        return app
+        startUpright { launchApp(arguments: arguments) }
     }
 }

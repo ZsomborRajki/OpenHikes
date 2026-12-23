@@ -27,9 +27,6 @@ extension OrientationUITests {
     /// is a middle one, two swipes in, where the drift had reached 62 points.
     @MainActor
     func testLandscapeGalleryPagesStayCentered() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-expanded-sheet",
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
@@ -39,8 +36,7 @@ extension OrientationUITests {
         XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
         photoTile(at: 1, of: 4, in: app).tap()
         XCTAssertTrue(app.navigationBars["1 of 4"].waitForExistence(timeout: UITestTimeout.navigation))
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
 
         let pager = app.scrollViews["photo-viewer"]
         XCTAssertTrue(pager.waitForExistence(timeout: UITestTimeout.navigation))
@@ -69,9 +65,6 @@ extension OrientationUITests {
     /// beside it, with the photograph's pin open in the map's half.
     @MainActor
     func testLandscapeShowOnMapOpensThePinBesideThePanel() {
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.orientation = .portrait }
-        }
         let app = launchUpright(arguments: [
             "--ui-test-expanded-sheet",
             "--ui-test-import-gpx=\(UITestFixture.gpxName)",
@@ -81,8 +74,7 @@ extension OrientationUITests {
         XCTAssertTrue(scrollIntoView(element("hike-photo-strip", in: app), in: app))
         photoTile(at: 1, of: 2, in: app).tap()
         XCTAssertTrue(app.navigationBars["1 of 2"].waitForExistence(timeout: UITestTimeout.navigation))
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitForLandscape(app))
+        turn(app, to: .landscapeLeft)
 
         element("photo-show-on-map-button", in: app).tap()
         awaitClosedPhotoGallery(in: app)
