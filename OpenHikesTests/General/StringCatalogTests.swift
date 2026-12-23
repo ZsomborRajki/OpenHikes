@@ -63,10 +63,10 @@ struct StringCatalogTests {
         }
         #expect(alreadySent(1).hasPrefix("One photo has already been sent"))
         #expect(alreadySent(2).hasPrefix("2 photos have already been sent"))
-        #expect(CommunityPublishedPhotos.removalWarning(count: 1).hasPrefix("Publishing deletes the faded photo "))
-        #expect(CommunityPublishedPhotos.removalWarning(count: 2).hasPrefix("Publishing deletes the 2 faded photos"))
-        #expect(CommunityPublishedPhotos.incompleteDownload(missing: 1).hasPrefix("One of this submission’s photos"))
-        #expect(CommunityPublishedPhotos.incompleteDownload(missing: 2).hasPrefix("2 of this submission’s photos"))
+        #expect(CommunityReviewPhotoWording.removalWarning(count: 1).hasPrefix("Publishing deletes the faded photo "))
+        #expect(CommunityReviewPhotoWording.removalWarning(count: 2).hasPrefix("Publishing deletes the 2 faded photos"))
+        #expect(CommunityReviewPhotoWording.incompleteDownload(missing: 1).hasPrefix("One of this submission’s photos"))
+        #expect(CommunityReviewPhotoWording.incompleteDownload(missing: 2).hasPrefix("2 of this submission’s photos"))
         // The hike detail's offline note, which `HikeMapCard` words
         // privately, so this is read by key too.
         #expect(

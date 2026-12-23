@@ -114,6 +114,9 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// downloaded set, which pairs a photograph with its pin and its asset.
     /// Nothing has happened to any of them until Publish.
     private(set) var removedPhotos: Set<Int> = []
+    /// Whether a rewrite was sent, after which the record may hold fewer
+    /// photographs than were downloaded.
+    @ObservationIgnored private var hasRewritten = false
     private(set) var isDeciding = false
     var isConfirmingDecline = false
     var decisionFailure: CommunityFailure?
@@ -230,7 +233,8 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
 
     /// Runs a decision, and reports it.
     ///
-    /// A throw leaves everything as it was, and trying again is safe: a
+    /// A throw leaves the review as it was, though perhaps not the submission
+    /// (``publishedPhotoCount(of:rewritingWith:)``). Trying again is safe: a
     /// decision whose answer was lost is found and not made twice
     /// (``CommunityTransporting/publish(_:)``).
     ///
@@ -270,8 +274,11 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     }
 
     /// How many photographs the published record may claim, having first
-    /// rewritten the submission if the reviewer took any out
-    /// (``CommunityPublishedPhotos``).
+    /// rewritten the submission if the reviewer took any out, now or in an
+    /// attempt that failed.
+    ///
+    /// Without a rewrite that is what the record has and never what arrived, or
+    /// the row would promise fewer photographs than the hike opens with.
     ///
     /// The rewrite comes before the published record exists, never after: until
     /// then only a reviewer can reach the submission.
@@ -279,14 +286,13 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
         of subject: Subject,
         rewritingWith keepOnly: ([CommunityKeptPhoto], URL) async throws -> Void
     ) async throws -> Int {
-        let photos = CommunityPublishedPhotos(
-            photosOnRecord: subject.photosOnRecord,
-            downloaded: subject.photoFileURLs.count,
-            removing: removedPhotos
-        )
-        if case .keepOnly(let keeping) = photos.rewrite {
-            try await keepOnly(subject.keptPhotos(at: keeping), staging)
+        guard subject.hasEveryPhoto, hasRewritten || !removedPhotos.isEmpty else {
+            return subject.photosOnRecord
         }
-        return photos.count
+        let kept = subject.keptPhotos(at: Set(subject.photoFileURLs.indices).subtracting(removedPhotos))
+        // Before the request, whose answer can be lost.
+        hasRewritten = true
+        try await keepOnly(kept, staging)
+        return kept.count
     }
 }

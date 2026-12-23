@@ -97,9 +97,9 @@ struct CommunityReviewPhotoStrip<Subject: CommunityReviewSubject>: View {
         if !subject.hasEveryPhoto, !subject.photoFileURLs.isEmpty {
             // Removal is withheld: publishing rebuilds the record from the
             // copies on this device, so it would delete the missing photograph
-            // too (``CommunityPublishedPhotos``).
+            // too (``CommunityReviewSubject/hasEveryPhoto``).
             Text(
-                CommunityPublishedPhotos.incompleteDownload(
+                CommunityReviewPhotoWording.incompleteDownload(
                     missing: subject.photosOnRecord - subject.photoFileURLs.count
                 )
             )
@@ -112,7 +112,7 @@ struct CommunityReviewPhotoStrip<Subject: CommunityReviewSubject>: View {
         } else {
             // This cannot be undone, and the strip above still shows the
             // pictures.
-            Text(CommunityPublishedPhotos.removalWarning(count: decisions.removedPhotos.count))
+            Text(CommunityReviewPhotoWording.removalWarning(count: decisions.removedPhotos.count))
                 .accessibilityIdentifier("review-photos-removed")
         }
     }
