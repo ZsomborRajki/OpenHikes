@@ -426,7 +426,9 @@ struct OfflineCountryHarness {
         offering offered: [OfflineCountryManifest.Country],
         defaults: UserDefaults? = nil,
         checksFile: (@Sendable (OfflineCountryManifest.File, URL) async -> Bool)? = nil,
-        measuresFiles: (@Sendable ([URL]) async -> Int64?)? = nil
+        measuresFiles: (@Sendable ([URL]) async -> Int64?)? = nil,
+        networkDecision: @escaping () -> TileNetworkDecision = { .allowed },
+        freeSpace: @escaping () -> Int64? = { 1 << 40 }
     ) async -> Self {
         let madeStore = OfflineCountryStore(directory: directory)
         let madeServer = StubCountryServer(OfflineCountryFixture.manifest(offered))
@@ -438,7 +440,8 @@ struct OfflineCountryHarness {
             downloader: madeDownloader,
             archives: madeArchives,
             defaults: defaults,
-            freeSpace: { 1 << 40 },
+            networkDecision: networkDecision,
+            freeSpace: freeSpace,
             checksFile: checksFile ?? { file, url in await OfflineCountryStore.isWhole(file, at: url) },
             measuresFiles: measuresFiles ?? { urls in await OfflineCountryStore.byteCount(ofFilesAt: urls) }
         )

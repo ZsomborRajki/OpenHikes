@@ -6,8 +6,9 @@
 //  downloads under way: the install wrote the index and was stopped, or
 //  refused, before it took the entry off the list (#1607). The area stays,
 //  and the entry goes, with no failed download offering Try Again for what
-//  is already drawn. An entry for a newer build, or for a file the index
-//  does not hold, is still a download owed, and is picked up as one.
+//  is already drawn. An entry for a newer build, or for a part the hiker
+//  added, is still a download owed, and is picked up as one. A file the build
+//  gained, which nobody asked for, is `OfflineCountriesGainedFileTests`'.
 //
 
 import Foundation
@@ -83,22 +84,20 @@ struct OfflineCountriesStalePendingTests {
         }
     }
 
-    @Test("an entry for a file the installed copy lacks is still picked up")
-    func aFileTheIndexLacks() async throws {
+    @Test("an entry for a part the hiker added to the installed copy is still picked up")
+    func aPartTheIndexLacks() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
-            let country = OfflineCountryFixture.country(bytes: basemap, extras: extras)
-            let basemapOnly = OfflineCountryFixture.country(bytes: basemap)
-            // Installed from a manifest that had no extras yet, under the same build.
+            let country = OfflineCountryFixture.country(bytes: basemap, detail: extras)
             let store = try seed(
                 directory,
-                installed: basemapOnly,
-                waiting: OfflineCountryStore.Pending(country: country, roles: [.extras])
+                installed: country,
+                waiting: OfflineCountryStore.Pending(country: country, roles: [.detail])
             )
 
             let harness = await OfflineCountryHarness.make(in: directory, offering: [country])
 
             #expect(harness.countries.downloads["SI"]?.phase == .failed(.connection))
-            #expect(store.pending().map(\.roles) == [[.extras]])
+            #expect(store.pending().map(\.roles) == [[.detail]])
         }
     }
 }
