@@ -2,19 +2,8 @@
 //  HikeDeletionTests.swift
 //  OpenHikesTests
 //
-//  Deleting a hike is the one operation that touches every subsystem at once:
-//  the auto-save store, the tile manifests, the widget feed, the selection,
-//  and the sheet's navigation stack. `StorageAccountingTests` covers the
-//  tiles thoroughly. What isn't covered is the object itself — a deleted
-//  `Hike` that other parts of the app are still holding a reference to.
-//
-//  `OpenHikesView` holds two: `selectedHike`, and the sheet's path
-//  (`SheetPresentation.path`), typed `[SheetRoute]` rather than
-//  `NavigationPath` so a widget tap can inspect it.
-//  `MapSheet.delete(_:among:)` clears both, and these tests pin that rule: a
-//  hike left in the path would be handed straight to `HikeDetailView` by
-//  `navigationDestination(for: SheetRoute.self)`, which reads `hike.title`,
-//  `hike.route`, `hike.tint` and builds a `RouteProfile` from them.
+//  What a deleted hike still answers, and what lets go of it: the selection,
+//  the sheet's path, and the two fetches that could find it again.
 //
 
 import CoreLocation
@@ -27,12 +16,10 @@ import Testing
 
 @Suite("Hike deletion")
 struct HikeDeletionTests {
-    /// What a deleted `Hike` still answers. SwiftData doesn't invalidate the
-    /// object — it detaches it — so reads keep working against the last known
-    /// values rather than trapping: every plain column, and a decoded one
-    /// read since the hike was last saved, as this hike's line was set and
-    /// never saved. A decoded column the save forgot traps instead — see
-    /// `deletionKeepsWhatItsScreenReads` below.
+    /// SwiftData detaches a deleted hike rather than invalidating it. A plain
+    /// column still answers with its last value, and so does a decoded one read
+    /// or set since the hike's last save, as this one's line. Any other decoded
+    /// column traps: see ``Hike/resolveDecodedColumns()``.
     @Test("a deleted hike is detached, not invalidated")
     func deletedHikeStillReadsBack() throws {
         let context = try Fixture.modelContext()
@@ -50,14 +37,9 @@ struct HikeDeletionTests {
         #expect(remaining.isEmpty, "and it really is gone from the store")
     }
 
-    /// The crash in 1.7.1 (3): *Delete Hike* at the foot of a hike's own
-    /// screen, with a change of the hike's not yet saved — such as the
-    /// surface and difficulty a newly imported hike's screen fetches and
-    /// writes when it opens. The deletion saved that change first, which
-    /// forgot the photographs it had just read. The screen, drawn once more
-    /// as the pop took it away, built its Share payload from the detached
-    /// hike, and reading `photos` trapped. See
-    /// ``Hike/resolveDecodedColumns()``.
+    /// The deletion saves the hike's own change first, which forgets the
+    /// photographs it had just read, and the pop then draws the hike's screen
+    /// once more off the detached row.
     @Test("a hike deleted with a change of its own unsaved still answers what its screen reads")
     func deletionKeepsWhatItsScreenReads() throws {
         let sandbox = PhotoStoreSandbox()
@@ -78,27 +60,11 @@ struct HikeDeletionTests {
         #expect(hike.difficultyMetersByGrade.isEmpty, "the difficulty section")
     }
 
-    /// The screen this prevents. A hike left in the navigation stack after
-    /// deletion would keep its detail view pushed, showing a trail that no
-    /// longer exists — its stats, its elevation chart and its Offline
-    /// controls all live and tappable, writing to a detached object that
-    /// nothing will persist.
-    ///
-    /// `MapSheet.delete(_:among:)` clears `selectedHike` when it matches,
-    /// which is what stops the *map* drawing a ghost route, and removes the
-    /// hike from `path` unconditionally — a widget deep link pushes onto that
-    /// path directly, so "pushed" and "selected" need not be the same hike.
-    ///
-    /// Calls `SheetRoute.removeHike` — the rule `MapSheet.delete(_:among:)`
-    /// itself calls. It used to be re-implemented here, because it lived
-    /// inside that private view method; a mirrored rule pins the reasoning but
-    /// cannot fail when the call site drifts away from it.
     @Test("deleting a hike takes it out of the navigation stack too")
     func deletionClearsTheNavigationPath() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
-        // The state `OpenHikesView` holds and `MapSheet` is handed.
         var selectedHike: Hike? = hike
         var path: [SheetRoute] = [.hike(hike)]
 
@@ -110,9 +76,6 @@ struct HikeDeletionTests {
         #expect(path.isEmpty, "and the detail view showing it is popped")
     }
 
-    /// Deleting one hike must not pop a different one. A deep link can push a
-    /// trail that isn't the selected one, so "pop everything" would be as
-    /// wrong as popping nothing.
     @Test("deleting a hike leaves other pushed hikes alone")
     func deletionKeepsUnrelatedNavigation() throws {
         let context = try Fixture.modelContext()
@@ -130,9 +93,6 @@ struct HikeDeletionTests {
         #expect(path == [.hike(survivor)])
     }
 
-    /// The unconditional half of the rule: a widget deep link pushes a trail
-    /// without selecting it, so a deletion has to pop by identity rather than
-    /// by "was it selected".
     @Test("deleting an unselected hike still pops the screen showing it")
     func deletionPopsAnUnselectedButPushedHike() throws {
         let context = try Fixture.modelContext()
@@ -140,8 +100,6 @@ struct HikeDeletionTests {
         let selected = Fixture.hike(in: context, title: "Selected", route: Fixture.loopRoute)
 
         var selectedHike: Hike? = selected
-        // A place pushed over it goes with it: it belongs to the hike being
-        // deleted.
         var path: [SheetRoute] = [.hike(deepLinked), .place(deepLinked, UUID())]
 
         let wasSelected = SheetRoute.removeHike(deepLinked.id, selectedHike: &selectedHike, from: &path)
@@ -152,13 +110,8 @@ struct HikeDeletionTests {
         #expect(path.isEmpty, "both the detail view and its place are popped")
     }
 
-    /// The persisted "what was selected" pointer. `OpenHikesModel` writes it from
-    /// `onChange(of: selectedHike)`, so a deletion that clears the selection
-    /// clears it too — and `restoreLastSelectedHike` fetches by id, so a
-    /// stale one resolves to nothing rather than to the wrong hike.
-    ///
-    /// Pinned because it's the only cross-launch state a delete has to reason
-    /// about, and it's reasoned about implicitly.
+    /// The fetch `restoreLastSelectedHike(in:)` makes, which itself answers
+    /// nothing in a hosted test.
     @Test("a deleted hike can't be restored on the next launch")
     func deletedHikeIsNotRestored() throws {
         let context = try Fixture.modelContext()
@@ -171,11 +124,7 @@ struct HikeDeletionTests {
         #expect(try context.fetch(descriptor).isEmpty)
     }
 
-    /// The widget's side of the same event: `BackgroundTrailTracker` is told
-    /// through the selection change, and the deep link it published is
-    /// answered by `openHike(id:)`, which fetches by id and returns quietly
-    /// when there's nothing there. Pinned so a future "open the trail anyway"
-    /// convenience can't reintroduce a ghost.
+    /// The fetch `openHike(id:)` makes for a widget still showing the hike.
     @Test("a widget tap on a deleted trail resolves to nothing")
     func deepLinkToDeletedHikeResolvesToNothing() throws {
         let context = try Fixture.modelContext()
