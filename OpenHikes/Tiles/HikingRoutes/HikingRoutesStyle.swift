@@ -2,19 +2,11 @@
 //  HikingRoutesStyle.swift
 //  OpenHikes
 //
-//  How the hiking-routes layer looks at each zoom: which lines are stroked,
-//  how wide and in which colour, and which routes get a sign and how close
-//  two signs may stand.
-//
-//  **The look is Waymarked Trails'.** It is the layer this one replaced and
-//  the one hikers already read, so its map style is followed figure for
-//  figure rather than imitated by eye. A first attempt that only resembled
-//  it gave every local route a sign from a region's view and drew each twice
-//  the size, and a valley disappeared under its own numbers. The figures are
-//  read out of the style the project publishes (`waymarkedtrails-backend`,
-//  under `wmt_db/data/map-styles`, and `waymarkedtrails-shields`), and the
-//  *Hiking Routes* pictures' caption credits it for them
-//  (``HikingRoutesPicker``). What the style does, zoom by zoom:
+//  How the hiking-routes layer looks at each zoom. **The look is Waymarked
+//  Trails'**, figure for figure, read out of the style the project publishes
+//  (`wmt_db/data/map-styles` in `waymarkedtrails-backend`, and
+//  `waymarkedtrails-shields`), and *Map Modes* credits it
+//  (``HikingRoutesPicker``):
 //
 //  | Zooms  | Lines                                         | Signs                      |
 //  |--------|-----------------------------------------------|----------------------------|
@@ -24,25 +16,12 @@
 //  | 12     | all, a local route a hairline on a pale band  | regional and up            |
 //  | 13 on  | all, each network wider                       | every route's              |
 //
-//  Routes that share a way are stacked rather than chosen between: the most
-//  important network widest and underneath, each lesser one narrower on top.
-//  An international route along a national one is a red edge on a blue line,
-//  and a regional route along a national one is orange dots on it.
+//  Routes that share a way are stacked, the most important network widest and
+//  underneath. A line here runs past the junctions Waymarked Trails cuts it at,
+//  so below zoom 13 its signs are spaced to come out about as often.
 //
-//  **Where the figures are this layer's own.** Waymarked Trails cuts a route
-//  at every junction and gives each piece one sign below zoom 13, and from a
-//  continent's view it signs a route as a whole. A line here runs as far as
-//  the same routes do, and no square holds a whole route, so below zoom 13 a
-//  line's signs are spaced to come out about as often as its pieces' would.
-//  Its special cases are left out: the Swiss and Italian difficulty networks,
-//  node networks, and the downgraded regional routes drawn as hairlines.
-//
-//  **Measured in tile pixels.** Every width, size and distance here is in the
-//  pixels of a 256-pixel map tile at the tile's own zoom — `1 / zoomScale`
-//  map points — because that is what Waymarked Trails' pictures were drawn in
-//  and how MapKit showed them. A phone shows a tile pixel a third to two
-//  thirds of a point wide, so a sixteen-pixel sign stands five to ten points
-//  high there, beside a base map lettered at the same scale.
+//  **Measured in tile pixels**, as its pictures are drawn: those of a 256-pixel
+//  map tile at the tile's own zoom, `1 / zoomScale` map points.
 //
 
 import CoreGraphics
@@ -52,7 +31,6 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The networks among the routes that share one line.
 nonisolated struct RouteNetworkSet: OptionSet, Hashable, Sendable {
     let rawValue: UInt8
 
@@ -65,8 +43,8 @@ nonisolated struct RouteNetworkSet: OptionSet, Hashable, Sendable {
         self.rawValue = rawValue
     }
 
-    /// The set of one network. A route whose network OpenStreetMap's hiking
-    /// scheme does not have is a local one, as Waymarked Trails reads it.
+    /// A route whose network OpenStreetMap's hiking scheme does not have is a
+    /// local one, as Waymarked Trails reads it.
     init(_ network: RouteNetwork) {
         switch network {
         case .other, .local: self = .local
@@ -77,13 +55,9 @@ nonisolated struct RouteNetworkSet: OptionSet, Hashable, Sendable {
     }
 }
 
-/// One pass over a tile's lines: which of them, and how they are stroked.
 nonisolated struct RouteStroke: Sendable {
-    /// Every one of these is among a line's networks.
     var all: RouteNetworkSet
-    /// At least one of these is, where any is named.
     var any: RouteNetworkSet = []
-    /// None of these is.
     var none: RouteNetworkSet = []
     var color: CGColor
     /// In tile pixels.
@@ -98,22 +72,18 @@ nonisolated struct RouteStroke: Sendable {
     }
 }
 
-/// Which routes get a sign at a zoom, and how close signs may stand. Every
-/// distance is in tile pixels.
+/// Which routes get a sign at a zoom, and how close signs may stand, in tile
+/// pixels.
 nonisolated struct WaymarkRule: Equatable, Sendable {
-    /// The least important network whose routes get a sign.
     var minimumNetwork: RouteNetwork
-    /// How far apart one line's signs stand. A line shorter than this still
-    /// gets one, in its middle.
+    /// How far apart one line's signs stand. A shorter line still gets one.
     var spacing: Double
-    /// How close two of the same sign may stand.
     var repeatDistance: Double
-    /// The room left around every sign.
     var margin: Double
 }
 
 nonisolated enum HikingRoutesStyle {
-    /// The strokes a tile at `zoom` is drawn with, the bottom one first.
+    /// The strokes at `zoom`, the bottom one first.
     static func strokes(atZoom zoom: Int) -> [RouteStroke] {
         switch zoom {
         case ..<wideContinentZoom: continentStrokes
@@ -131,9 +101,8 @@ nonisolated enum HikingRoutesStyle {
         strokes(atZoom: zoom).map(\.width).max() ?? 0
     }
 
-    /// Whether a line with `networks` is stroked at any zoom `level`'s
-    /// squares are drawn at. A square's local routes are not, from a
-    /// country's view, and are not worth joining or holding there.
+    /// Whether a line with `networks` is stroked at any zoom `level`'s squares
+    /// are drawn at. One that is not is not worth joining or holding.
     static func isDrawn(_ networks: RouteNetworkSet, at level: RouteSquareLevel) -> Bool {
         let deeper = RouteSquareLevel.shallowestFirst.first { $0.firstZoom > level.firstZoom }
         let zooms = level.firstZoom..<(deeper?.firstZoom ?? level.firstZoom + 1)
@@ -142,7 +111,6 @@ nonisolated enum HikingRoutesStyle {
         }
     }
 
-    /// Which signs stand at `zoom`.
     static func waymarkRule(atZoom zoom: Int) -> WaymarkRule {
         switch zoom {
         case ..<wideContinentZoom:
@@ -171,12 +139,11 @@ nonisolated enum HikingRoutesStyle {
         }
     }
 
-    /// How far along a line a sign may be moved from where its spacing puts
-    /// it, to stand clear of another, and the step it is moved by.
+    /// How far along a line a sign may be moved to stand clear of another, and
+    /// the step it is moved by.
     static let positionTolerance: Double = 200
     static let positionStep: Double = 8
 
-    /// The colour that frames a route's sign: its network's.
     static func signFrame(of network: RouteNetwork) -> CGColor {
         switch network {
         case .international: internationalFrame
@@ -186,8 +153,7 @@ nonisolated enum HikingRoutesStyle {
         }
     }
 
-    /// The opaque colour a `#RRGGBB` names, written the way a style sheet
-    /// writes one.
+    /// The opaque colour a `#RRGGBB` names.
     static func color(_ hex: String) -> CGColor {
         let color = Color(hex: hex) ?? .gray
         #if canImport(UIKit)
@@ -206,8 +172,8 @@ nonisolated private extension HikingRoutesStyle {
     static let localZoom = 13
     static let closeZoom = 14
 
-    // Signs: one line's spacing, the same sign's distance, and the room
-    // around any sign, from a continent's view inward.
+    // Signs: one line's spacing, the same sign's distance, and the room around
+    // any sign, from a continent's view inward.
     static let continentSpacing: Double = 400
     static let continentRepeat: Double = 200
     static let continentMargin: Double = 30

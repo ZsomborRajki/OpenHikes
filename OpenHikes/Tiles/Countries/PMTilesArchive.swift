@@ -4,39 +4,29 @@
 //
 //  One PMTiles archive on the device, read where it lies: the header and the
 //  root directory once, a leaf directory when a tile first needs it, and each
-//  tile's bytes straight out of the file. A downloaded country is up to eight
-//  of these, one a role (``OfflineCountryManifest/Role``), and nothing of it
-//  is unpacked into the tile cache. The format is in `PMTilesFile.swift`.
+//  tile's bytes straight out of the file. The format is in `PMTilesFile.swift`.
 //
-//  Safe from any thread, because MapKit draws on several. A read holds the
-//  lock that guards the file handle and the leaf directories kept only while
-//  it finds the tile and copies its bytes out of the file, and unpacks them
-//  after letting go (#1713). A gzip tile takes far longer to unpack than to
-//  find, and the lock is not fair: a thread that lets it go takes it straight
-//  back. So with the unpack inside, a second drawing of the same country, or
-//  auto-save asking what the country covers, waited out every tile of a
-//  screen. Measured on a Mac with an archive of 256 KiB gzip tiles, eight
-//  threads read about seven times as many tiles a second with the unpack
-//  outside, and `contains` beside four drawing threads answered in about a
-//  microsecond rather than tens of milliseconds.
+//  Safe from any thread, because MapKit draws on several. A read holds the lock
+//  only while it finds the tile and copies its bytes out of the file, and
+//  unpacks them after letting go: unpacking takes far longer, and the lock is
+//  not fair, so with it inside, one thread's tiles would keep every other
+//  reader waiting.
 //
-//  `Scripts/offline-countries.sh` compiles this file into its tool too, which
-//  reads every country back through it before the country is listed.
+//  Compiled by `Scripts/offline-countries.sh` too: Foundation and
+//  Synchronization only, `nonisolated` on every declaration.
 //
 
 import Foundation
 import Synchronization
 
 nonisolated final class PMTilesArchive: Sendable {
-    /// Leaf directories kept in memory. A country's are tens of kilobytes
-    /// each, and a screen of tiles needs a handful. Once this many are kept,
-    /// the one read first goes for the next.
+    /// Leaf directories kept in memory, tens of kilobytes each; a screen of
+    /// tiles needs a handful.
     static let keptLeafDirectories = 64
     /// The format's own limit on how deep leaf directories nest.
     static let maximumDirectoryDepth = 4
 
-    /// How a tile's bytes are unpacked once they are out of the file, given
-    /// the header's tile compression.
+    /// Unpacks a tile's bytes, given the header's tile compression.
     typealias TileUnpacking = @Sendable ([UInt8], UInt8) throws(PMTilesError) -> [UInt8]
 
     let header: PMTilesHeader
@@ -51,23 +41,21 @@ nonisolated final class PMTilesArchive: Sendable {
     }
 
     /// The leaf directories read, by where each starts in their section, each
-    /// stamped with how many were read before it. One table holds both the
-    /// leaves and their order, so a miss writes one entry, and the leaf to
-    /// go is the one with the lowest stamp. Swift Collections'
-    /// `OrderedDictionary` would do the same, but the countries tool
+    /// stamped with how many were read before it, so the oldest is the one with
+    /// the lowest stamp. Not an `OrderedDictionary`, because the countries tool
     /// compiles this file without packages.
     private struct KeptLeaves {
         private var leaves: [UInt64: (entries: [PMTilesEntry], stamp: Int)] = [:]
         private var reads = 0
 
-        /// The leaf at `offset`, or `nil` where none is kept: a leaf can hold
-        /// no entries, so an empty answer would not say which.
+        /// `nil` where no leaf is kept at `offset`: a leaf can hold no entries,
+        /// so an empty answer would not say which.
         subscript(offset: UInt64) -> [PMTilesEntry]? { // swiftlint:disable:this discouraged_optional_collection
             leaves[offset]?.entries
         }
 
-        /// Keeps `entries` as the leaf at `offset`, first letting the oldest
-        /// go when ``PMTilesArchive/keptLeafDirectories`` are kept already.
+        /// Keeps `entries` as the leaf at `offset`, first letting the oldest go
+        /// when ``PMTilesArchive/keptLeafDirectories`` are kept already.
         mutating func keep(_ entries: [PMTilesEntry], at offset: UInt64) {
             if leaves.count >= PMTilesArchive.keptLeafDirectories,
                let oldest = leaves.min(by: { $0.value.stamp < $1.value.stamp }) {
@@ -78,11 +66,10 @@ nonisolated final class PMTilesArchive: Sendable {
         }
     }
 
-    /// Opens the archive at `url`, reading its header and root directory.
+    /// Opens the archive at `url`.
     ///
-    /// - Parameter unpackTile: the format's gzip unless a suite holds a read
-    ///   part-way through its unpack, to see what the archive answers
-    ///   meanwhile.
+    /// - Parameter unpackTile: A suite's own, to hold a read part-way through
+    ///   its unpack.
     init(contentsOf url: URL, unpackingTilesWith unpackTile: @escaping TileUnpacking = PMTilesGzip.unpacked) throws {
         let handle = try FileHandle(forReadingFrom: url)
         let size = try handle.seekToEnd()
@@ -109,8 +96,7 @@ nonisolated final class PMTilesArchive: Sendable {
         state = Mutex(State(handle: handle))
     }
 
-    /// The tile's bytes, unpacked, or `nil` where the archive has none. Only
-    /// finding the tile and copying its bytes out of the file hold the lock.
+    /// The tile's bytes, unpacked, or `nil` where the archive has none.
     func tile(z: Int, x: Int, y: Int) throws(PMTilesError) -> Data? {
         // `nil` where the archive has no tile: stored bytes can be empty, so
         // an empty answer would not say which.
@@ -124,10 +110,9 @@ nonisolated final class PMTilesArchive: Sendable {
     }
 
     /// Whether the archive has a tile at this address, read from its
-    /// directories alone: the answer ``tile(z:x:y:)`` would give, without
-    /// reading or unpacking the tile. An entry that runs past the tile data
-    /// is `.corrupt` here as it is there, so a country never claims a tile
-    /// it cannot draw.
+    /// directories alone. An entry that runs past the tile data is `.corrupt`
+    /// here as it is in ``tile(z:x:y:)``, so a country never claims a tile it
+    /// cannot draw.
     func contains(z: Int, x: Int, y: Int) throws(PMTilesError) -> Bool {
         try state.withLock { state throws(PMTilesError) -> Bool in
             guard let entry = try entry(z: z, x: x, y: y, in: &state) else { return false }
@@ -136,14 +121,11 @@ nonisolated final class PMTilesArchive: Sendable {
         }
     }
 
-    /// Where in the file the tile `entry` points at starts, once it is held
-    /// to the tile data.
     private func tileOffset(of entry: PMTilesEntry) throws(PMTilesError) -> UInt64 {
         try Self.offset(of: entry, at: header.tileDataOffset, within: header.tileDataLength)
     }
 
-    /// The directory entry that points at the tile's bytes, or `nil` where
-    /// the archive has none.
+    /// The directory entry that points at the tile's bytes, or `nil` for none.
     private func entry(z: Int, x: Int, y: Int, in state: inout State) throws(PMTilesError) -> PMTilesEntry? {
         guard z >= Int(header.minimumZoom), z <= Int(header.maximumZoom), z <= PMTilesTileID.maximumZoom,
               x >= 0, y >= 0, x < 1 << z, y < 1 << z
@@ -158,10 +140,9 @@ nonisolated final class PMTilesArchive: Sendable {
         throw .tooDeep
     }
 
-    /// The leaf directory `entry` points at. The entry is held to the leaf
-    /// directories before a kept leaf is looked up, so a second entry at the
-    /// same start that runs past them is `.corrupt` whether or not the
-    /// first was read.
+    /// The leaf directory `entry` points at. The entry is checked before a kept
+    /// leaf is looked up, so a second entry at the same start that runs past
+    /// the leaf directories is `.corrupt` too.
     private func leaf(_ entry: PMTilesEntry, in state: inout State) throws(PMTilesError) -> [PMTilesEntry] {
         let offset = try Self.offset(of: entry, at: header.leafDirectoryOffset, within: header.leafDirectoryLength)
         if let kept = state.leaves[entry.offset] { return kept }
@@ -173,10 +154,9 @@ nonisolated final class PMTilesArchive: Sendable {
         return entries
     }
 
-    /// Where in the file the bytes `entry` points at start, in the section
-    /// that starts at `base` and runs for `sectionLength`, checked against
-    /// that section before anything is read: an entry whose end passes it is
-    /// `.corrupt`, never read out of whatever section follows.
+    /// Where in the file the bytes `entry` points at start, in the section that
+    /// starts at `base` and runs for `sectionLength`. An entry whose end passes
+    /// the section is `.corrupt`, never read out of whatever follows.
     private static func offset(
         of entry: PMTilesEntry, at base: UInt64, within sectionLength: UInt64
     ) throws(PMTilesError) -> UInt64 {
@@ -187,8 +167,8 @@ nonisolated final class PMTilesArchive: Sendable {
         return offset
     }
 
-    /// The bytes `entry` points at, from `offset` in the file, which
-    /// ``offset(of:at:within:)`` gave.
+    /// The bytes `entry` points at, from the `offset` ``offset(of:at:within:)``
+    /// gave.
     private func read(_ entry: PMTilesEntry, at offset: UInt64, in state: inout State) throws(PMTilesError)
         -> [UInt8] {
         do {

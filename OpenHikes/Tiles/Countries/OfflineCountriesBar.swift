@@ -2,14 +2,11 @@
 //  OfflineCountriesBar.swift
 //  OpenHikes
 //
-//  What stands over *Offline Maps*' list and does not scroll with it: the
-//  field that searches the areas by name, in the capsule the sheet's own
-//  search field is drawn in, and beside it the order the list is in, in the
-//  hikes list's capsule (``SortMenu``).
+//  What stands over *Offline Maps*' list and does not scroll with it: the field
+//  that searches the areas by name, and the order the list is in.
 //
-//  The order steps aside while the field has the keyboard or holds a query:
-//  a search lists what answers it best first, whatever the order, and the
-//  field takes the whole width to type in.
+//  The order steps aside while the field has the keyboard or holds a query,
+//  because a search lists what answers it best first, whatever the order.
 //
 
 import OpenHikesShared
@@ -21,8 +18,8 @@ struct OfflineCountriesBar: View {
     /// The order the list is in, and the ones to offer.
     let sort: OfflineCountrySort
     /// The order the hiker picked, which the haptic answers rather than
-    /// ``sort``: the list opens by name and turns nearest first as the
-    /// hiker's position is read, a pass later, and that is no choice to feel.
+    /// ``sort``: the list turns nearest first by itself as the position is
+    /// read.
     let chosenSort: OfflineCountrySort?
     let orders: [OfflineCountrySort]
     let onSort: (OfflineCountrySort) -> Void
@@ -77,8 +74,7 @@ struct OfflineCountriesBar: View {
             label: "Sort offline maps",
             identifier: "offline-maps-order-button"
         )
-        // A pass of the list that leaves the order as it was leaves the
-        // capsule as it was — see `SortMenu+Equatable.swift`.
+        // See `SortMenu+Equatable.swift`.
         .equatable()
         .sensoryFeedback(HapticMoment.choiceChanged.feedback, trigger: chosenSort)
         .transition(.opacity)

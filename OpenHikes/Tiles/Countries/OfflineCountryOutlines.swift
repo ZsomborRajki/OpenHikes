@@ -3,14 +3,11 @@
 //  OpenHikes
 //
 //  The countries *Offline Maps* lists, outlined on the map behind it, the
-//  downloaded ones filled, so a hiker sees what a download covers before
-//  starting it: whether the bit of a trail over the border is in it. A tap
-//  inside an outline chooses that country's row.
+//  downloaded ones filled. A tap inside an outline chooses that country's row.
 //
-//  Held by ``OfflineCountries`` and observed directly by the map (not via
-//  SwiftUI), as the other screens' pins are, so the list choosing a country
-//  restyles MapKit's overlays and re-runs no view. See
-//  `MapCoordinator+CountryOutlines.swift`.
+//  Observed directly by the map (`MapCoordinator+CountryOutlines.swift`), not
+//  via SwiftUI, so the list choosing a country restyles MapKit's overlays and
+//  re-runs no view.
 //
 
 import CoreLocation
@@ -21,7 +18,6 @@ import OpenHikesData
 @MainActor
 @Observable
 final class OfflineCountryOutlines {
-    /// Whether the screen is up and the outlines are drawn.
     private(set) var isActive = false
     private(set) var countries: [OfflineCountryManifest.Country] = []
     private(set) var installedIDs: Set<String> = []
@@ -63,8 +59,8 @@ final class OfflineCountryOutlines {
         if isActive { isActive = false }
     }
 
-    /// A tap on the map: chooses the country under it, if the screen is up
-    /// and there is one. Answers whether the tap was taken.
+    /// Chooses the country under a tap on the map. Answers whether the tap was
+    /// taken.
     @discardableResult func select(at coordinate: CLLocationCoordinate2D) -> Bool {
         guard isActive, let onSelect,
               let country = countries.first(where: { country in
@@ -77,17 +73,14 @@ final class OfflineCountryOutlines {
 }
 
 extension OfflineCountryManifest.Country {
-    /// Room round an area, so its outline is inside the frame.
     static let framePadding = 1.2
 
-    /// The region an area's row shows on the map: the whole of its outline,
-    /// with a margin.
+    /// The region an area's row shows on the map, with a margin.
     ///
     /// Measured round the outline the short way (``TileBoundingBox``), not
-    /// across the bounds. An area across the antimeridian, such as Fiji,
-    /// Chukotka or Alaska, is listed with bounds round the whole globe, whose
-    /// middle is the far side of the world from it. Its region runs on past
-    /// ±180° instead, and ``MKCoordinateRegion/mapRect`` carries that to
+    /// across the bounds: an area across the antimeridian, such as Fiji or
+    /// Alaska, is listed with bounds round the whole globe. Its region runs on
+    /// past ±180° instead, which ``MKCoordinateRegion/mapRect`` carries to
     /// MapKit. An area listed without an outline is framed by its bounds.
     var framingRegion: MKCoordinateRegion {
         let vertices = outline.joined().compactMap { vertex in

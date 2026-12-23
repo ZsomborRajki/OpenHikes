@@ -2,26 +2,11 @@
 //  RouteSquareGrid.swift
 //  OpenHikes
 //
-//  The squares the hiking-routes layer is filed in: four levels of detail,
-//  which zooms each one is drawn at, and what each square is called.
-//
-//  The layer is every `route=hiking` relation OpenStreetMap has, drawn by the
-//  app over whichever map is selected. `Scripts/trail-cells.sh build-routes`
-//  reads a planet file, keeps each way that belongs to a route **once** —
-//  with the routes it belongs to, so a path four routes share is one line
-//  rather than four — and files the ways into squares, one tile a square of an
-//  archive on the tile server (see ``SquareArchive``), which the map fetches
-//  by name for the ground it draws. See ``RouteSquareFile`` for what a square
-//  holds.
-//
-//  ## Four levels, measured on the planet of 2026-11-09
-//
-//  272,436 routes, 4.6 million ways and 70 million points, 1.51 million km of
-//  network once a shared way is counted once. Drawn at full detail from a
-//  continent's view that is far too much to fetch, and drawn simplified at a
-//  street's view it misses the path, so each level of detail is a set of
-//  squares of its own, simplified to what its zooms can show and holding
-//  only the networks they draw:
+//  The squares the hiking-routes layer is filed in. `Scripts/trail-cells.sh
+//  build-routes` files each way of a `route=hiking` relation **once** a square
+//  (``RouteSquareFile``), at four levels, each simplified to what its zooms can
+//  show and holding only the networks they draw. Measured on the planet of
+//  2026-11-09:
 //
 //  | Level      | Zooms  | Square | Simplified | Units  | Routes          | Whole set | Largest |
 //  |------------|--------|--------|------------|--------|-----------------|-----------|---------|
@@ -30,45 +15,28 @@
 //  | `area`     | 12–13  | 0.5°   | 8 m        | 1e-5°  | all             | 74 MB     | 335 KB  |
 //  | `detail`   | 14 on  | 0.25°  | none       | 1e-6°  | all             | 228 MB    | 379 KB  |
 //
-//  A square's side is chosen so that the busiest — the Alps, the Ardennes,
-//  the Black Forest — stays under a few hundred kilobytes, which one map view
-//  fetches one to four of. 4° squares at zooms 10 and 11 were 6 MB there. A
-//  way's network is the most important among the relations it is drawn as,
-//  which the build works out — a stage of a national trail an E-path runs
-//  along is international.
+//  A side keeps the busiest square small: 4° at zooms 10 and 11 was 6 MB.
 //
-//  ## A segment is filed in every square its box touches
+//  **A segment is filed in every square its box touches**, so a map tile needs
+//  only the squares it overlaps to draw every line through it.
 //
-//  A way is cut into one line a square, and a segment belongs to every square
-//  its two ends span — usually one, two along an edge, four at a corner — so
-//  a map tile needs only the squares it overlaps to draw every line through
-//  it, with nothing missing where a long simplified segment cuts across a
-//  corner.
-//
-//  ## Compiled twice
-//
-//  By the app and by the tool that writes the squares, for the reason
-//  ``TrailCellGrid`` is: the two cannot disagree about which square a line is
-//  in or what it is called. So this file imports Foundation and
-//  nothing else, and says `nonisolated` on every declaration.
+//  Compiled by `Scripts/trail-cells.sh` and `Scripts/offline-countries.sh` too:
+//  Foundation only, `nonisolated` on every declaration.
 //
 
 import Foundation
 
-/// The kind of network a route is waymarked as — OpenStreetMap's `network`
-/// tag on a hiking route — ordered from least to most important.
-///
-/// What a line is coloured by, and the order lines are drawn in: where routes
-/// share a way, the most important one's colour is the one shown.
+/// The kind of network a route is waymarked as, OpenStreetMap's `network` tag,
+/// from least to most important. A line is coloured by the most important of
+/// the routes that share it.
 nonisolated enum RouteNetwork: UInt8, Comparable, Sendable {
     case international = 4
     case local = 1
     case national = 3
-    /// No `network` tag, or one OpenStreetMap's hiking scheme does not have.
     case other = 0
     case regional = 2
 
-    /// Every network, least important first: the order lines are stroked in.
+    /// The order lines are stroked in.
     static let leastImportantFirst: [Self] = [.other, .local, .regional, .national, .international]
 
     init(tag: String?) {
@@ -86,28 +54,24 @@ nonisolated enum RouteNetwork: UInt8, Comparable, Sendable {
     }
 }
 
-/// One of the four sets of squares. See this file's header for the table.
 nonisolated enum RouteSquareLevel: Int, Sendable {
     case area = 2
     case detail = 3
     case overview = 0
     case region = 1
 
-    /// Every level, shallowest zooms first.
     static let shallowestFirst: [Self] = [.overview, .region, .area, .detail]
 
-    /// The shallowest zoom the layer draws at all. Shallower, a marked route
-    /// is a thread across a country nobody could follow from it.
+    /// The shallowest zoom the layer draws at all. Shallower, nobody could
+    /// follow a marked route from it.
     static let minimumZoom = 7
 
-    /// The level drawn at map zoom `zoom`, or `nil` for one shallower than
-    /// ``minimumZoom``.
+    /// `nil` for a zoom shallower than ``minimumZoom``.
     static func level(forZoom zoom: Int) -> Self? {
         guard zoom >= minimumZoom else { return nil }
         return shallowestFirst.last { $0.firstZoom <= zoom }
     }
 
-    /// The shallowest zoom this level is drawn at.
     var firstZoom: Int {
         switch self {
         case .overview: Self.minimumZoom
@@ -117,7 +81,7 @@ nonisolated enum RouteSquareLevel: Int, Sendable {
         }
     }
 
-    /// A square's side, in degrees, both ways.
+    /// In degrees, both ways.
     var squareDegrees: Double {
         switch self {
         case .overview: Self.overviewSquareDegrees
@@ -151,10 +115,8 @@ nonisolated enum RouteSquareLevel: Int, Sendable {
         }
     }
 
-    /// The least important network filed at this level. From a continent's
-    /// view only the long routes read as routes, and from a country's the
-    /// local ones are a texture over the whole of it: the layer draws
-    /// neither there — see ``HikingRoutesStyle`` — so neither is filed.
+    /// The least important network filed at this level: the layer draws no
+    /// lesser one at its zooms (``HikingRoutesStyle``).
     var minimumNetwork: RouteNetwork {
         switch self {
         case .overview: .national
@@ -163,7 +125,6 @@ nonisolated enum RouteSquareLevel: Int, Sendable {
         }
     }
 
-    /// What this level's square names say it is.
     var nameToken: String { "z\(firstZoom)" }
 
     private static let regionZoom = 10
@@ -178,16 +139,13 @@ nonisolated enum RouteSquareLevel: Int, Sendable {
     private static let detailScale: Int32 = 1_000_000
 }
 
-/// One square of one level.
 nonisolated struct RouteSquare: Hashable, Sendable {
     var level: RouteSquareLevel
     /// Counted north from the south pole, so no square's name carries a sign.
     var row: Int
-    /// Counted east from the antimeridian.
     var column: Int
 }
 
-/// A south/west/north/east box in degrees.
 nonisolated struct RouteSquareBounds: Equatable, Sendable {
     var south: Double
     var west: Double
@@ -200,7 +158,6 @@ nonisolated enum RouteSquareGrid {
     /// every square's name, for the reason ``TrailCellGrid/generation`` is.
     static let generation = 1
 
-    /// The degree grid `level`'s squares are cut on.
     static func grid(of level: RouteSquareLevel) -> DegreeGrid {
         DegreeGrid(sideDegrees: level.squareDegrees)
     }
@@ -217,9 +174,7 @@ nonisolated enum RouteSquareGrid {
 // MARK: - Which square
 
 nonisolated extension RouteSquareGrid {
-    /// The square of `level` that holds a point. Any longitude is taken,
-    /// however many times it has wrapped, and the north pole belongs to the
-    /// last row.
+    /// The square of `level` that holds a point.
     static func square(at level: RouteSquareLevel, latitude: Double, longitude: Double) -> RouteSquare {
         let grid = grid(of: level)
         return RouteSquare(
@@ -230,15 +185,13 @@ nonisolated extension RouteSquareGrid {
     }
 
     /// Every square of `level` that overlaps `box`, whose longitudes run west
-    /// to east and may go on past ±180°: its columns wrap round to the squares
-    /// across the antimeridian. Empty for a box that is not one.
+    /// to east and may go on past ±180°. Empty for a box that is not one.
     static func squares(at level: RouteSquareLevel, covering box: RouteSquareBounds) -> [RouteSquare] {
         grid(of: level).squares(south: box.south, west: box.west, north: box.north, east: box.east) { row, column in
             RouteSquare(level: level, row: row, column: column)
         }
     }
 
-    /// The ground a square covers.
     static func bounds(of square: RouteSquare) -> RouteSquareBounds {
         let side = square.level.squareDegrees
         let corner = grid(of: square.level).southWest(row: square.row, column: square.column)
@@ -256,19 +209,17 @@ nonisolated extension RouteSquareGrid {
 nonisolated extension RouteSquareGrid {
     private static var namePrefix: String { "routes\(generation)" }
 
-    /// The name of the public database's record that says what this
-    /// generation's squares cover, as ``TrailCellGrid/manifestRecordName``
-    /// does for the day hikes'.
+    /// The public database's record that says what this generation's squares
+    /// cover, as ``TrailCellGrid/manifestRecordName`` does for the day hikes'.
     static var manifestRecordName: String { "\(namePrefix)\(DegreeGrid.nameSeparator)manifest" }
 
-    /// The name `square` is filed under and asked for by — a storage contract,
-    /// like every square's name.
+    /// A storage contract, like every square's name.
     static func recordName(for square: RouteSquare) -> String {
         DegreeGrid.name(prefix: namePrefix, tokens: [square.level.nameToken], square.row, square.column)
     }
 
-    /// The square a name is for, or `nil` for a name that is not one of
-    /// this generation's squares.
+    /// The square a name is for, or `nil` for a name that is not one of this
+    /// generation's squares.
     static func square(named name: String) -> RouteSquare? {
         RouteSquareLevel.shallowestFirst.lazy.compactMap { level in
             grid(of: level).square(named: name, prefix: namePrefix, tokens: [level.nameToken])

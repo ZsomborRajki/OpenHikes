@@ -2,22 +2,16 @@
 //  PMTilesFile.swift
 //  OpenHikes
 //
-//  The PMTiles v3 format, as far as a downloaded country needs it: the
-//  header, the directories, the tile ids along their Hilbert curve, gzip, and
-//  the layout a writer gives an archive. The format is
-//  github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md, and the tile
-//  server's own reader (`worker.js` in the OpenHikesTiles repository) is the
-//  same code in JavaScript, held byte for byte to Protomaps' library.
+//  The PMTiles v3 format, as far as a downloaded country needs it:
+//  github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md. The tile server's
+//  own reader (`worker.js` in the OpenHikesTiles repository) is the same code
+//  in JavaScript, held byte for byte to Protomaps' library.
 //
-//  The tool that cuts the countries out of the planet
-//  (`Scripts/offline-countries.sh`) compiles this file as it stands, beside
-//  `PackedBytes.swift`, and so does the one that writes the trail maker's
-//  archive (`Scripts/trail-cells.sh`), so it imports Foundation and nothing
-//  of the app's and says `nonisolated` on every declaration.
+//  Compiled by `Scripts/offline-countries.sh` and `Scripts/trail-cells.sh` too:
+//  Foundation only, `nonisolated` on every declaration.
 //
-//  Every count, offset and length is read from a file that came over the
-//  network, so each is checked against the bytes that are there before it is
-//  used.
+//  Every count, offset and length comes from a file off the network, so each is
+//  checked against the bytes that are there before it is used.
 //
 
 import Foundation
@@ -47,12 +41,11 @@ nonisolated enum PMTilesCompression: UInt8, Sendable {
 
 // MARK: - The header
 
-/// The archive's first 127 bytes: where everything else is, and what the
-/// tiles are.
+/// The archive's first 127 bytes: where everything else is.
 nonisolated struct PMTilesHeader: Equatable, Sendable {
     static let byteCount = 127
-    /// The header and the root directory always fit in this much of the
-    /// start of an archive, so one read finds both.
+    /// The header and the root directory always fit in this much of the start
+    /// of an archive, so one read finds both.
     static let rootReadBytes = 16_384
     static let magic = Array("PMTiles".utf8)
     static let version: UInt8 = 3
@@ -84,7 +77,6 @@ nonisolated struct PMTilesHeader: Equatable, Sendable {
         // Every field has its default; a writer fills them in.
     }
 
-    /// Reads the header at the start of `bytes`.
     init(bytes: [UInt8]) throws(PMTilesError) {
         guard bytes.count >= Self.byteCount else { throw .truncated }
         var reader = PMTilesLittleEndian(bytes: bytes)
@@ -113,7 +105,6 @@ nonisolated struct PMTilesHeader: Equatable, Sendable {
         center = (0..<2).map { _ in reader.read32() }
     }
 
-    /// The header as an archive starts with it.
     var bytes: [UInt8] {
         var writer = PMTilesLittleEndian(bytes: Self.magic)
         writer.bytes.append(Self.version)
@@ -134,8 +125,8 @@ nonisolated struct PMTilesHeader: Equatable, Sendable {
     }
 }
 
-/// Little-endian fields, read in order from a buffer already checked to be
-/// long enough, or written in order.
+/// Little-endian fields, read in order from a buffer already checked to be long
+/// enough, or written in order.
 nonisolated struct PMTilesLittleEndian {
     var bytes: [UInt8]
     private var offset = 0
@@ -181,8 +172,8 @@ nonisolated struct PMTilesLittleEndian {
 
 // MARK: - Directories
 
-/// One row of a directory: a run of tiles with the same bytes, or, with a
-/// run length of zero, a leaf directory that holds the tiles from its id on.
+/// One row of a directory: a run of tiles with the same bytes, or, with a run
+/// length of zero, a leaf directory that holds the tiles from its id on.
 nonisolated struct PMTilesEntry: Equatable, Sendable {
     var tileID: UInt64
     /// From the start of the tile data, or of the leaf directories for a leaf.
@@ -194,9 +185,9 @@ nonisolated struct PMTilesEntry: Equatable, Sendable {
 }
 
 nonisolated enum PMTilesDirectory {
-    /// The entries a directory's bytes, unpacked, hold: four columns of
-    /// varints — tile id steps, run lengths, lengths, then offsets, where zero
-    /// means straight after the entry before and anything else is offset + 1.
+    /// The entries a directory's unpacked bytes hold: four columns of varints,
+    /// for tile id steps, run lengths, lengths, then offsets, where zero means
+    /// straight after the entry before and anything else is offset + 1.
     static func entries(from bytes: [UInt8]) throws(PMTilesError) -> [PMTilesEntry] {
         do {
             var reader = PackedReader(bytes: bytes)
@@ -295,8 +286,8 @@ nonisolated enum PMTilesTileID {
             let down: UInt64 = row & size == 0 ? 0 : 1
             id += size * size * ((3 * right) ^ down)
             if down == 0 {
-                // Only the bits below `size` are read from here on, so the
-                // flip is taken within them, where it cannot go negative.
+                // Only the bits below `size` are read from here on, so the flip
+                // is taken within them, where it cannot go negative.
                 if right == 1 {
                     column = (size - 1) - (column & (size - 1))
                     row = (size - 1) - (row & (size - 1))
@@ -371,16 +362,15 @@ nonisolated enum PMTilesGzip {
 // MARK: - Writing
 
 /// How a writer lays an archive out: the header, the root directory, the
-/// metadata, the leaf directories, then the tile data, which the writer
-/// appends itself. Directories and metadata are written unpacked, which the
-/// format allows and every reader takes; beside a country's tiles they are a
-/// rounding error.
+/// metadata, the leaf directories, then the tile data, which the writer appends
+/// itself. Directories and metadata are written unpacked, which the format
+/// allows and every reader takes.
 nonisolated enum PMTilesLayout {
     /// The first leaf size tried. Doubled until the root fits.
     static let leafEntries = 4096
 
-    /// Everything before the tile data: `header` with its offsets and
-    /// lengths filled in for `entries`, sorted by tile id, and `metadata`.
+    /// Everything before the tile data: `header` filled in for `entries`,
+    /// sorted by tile id, and `metadata`.
     static func prefix(
         header template: PMTilesHeader,
         entries: [PMTilesEntry],
@@ -401,8 +391,8 @@ nonisolated enum PMTilesLayout {
         return header.bytes + root + metadata + leaves
     }
 
-    /// The root directory's bytes, and the leaf directories' after one
-    /// another: no leaves at all when every entry fits the root.
+    /// The root directory's bytes, and the leaf directories' after one another:
+    /// none when every entry fits the root.
     static func directories(for entries: [PMTilesEntry]) -> (root: [UInt8], leaves: [UInt8]) {
         let rootLimit = PMTilesHeader.rootReadBytes - PMTilesHeader.byteCount
         let whole = PMTilesDirectory.bytes(of: entries)

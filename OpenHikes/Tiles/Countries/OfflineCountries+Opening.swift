@@ -2,19 +2,16 @@
 //  OfflineCountries+Opening.swift
 //  OpenHikes
 //
-//  The opening of the downloaded areas' archives, off the main actor, for
-//  the map and the searches to read: what ``OfflineCountries`` hands to
-//  ``OfflineCountryArchives`` at every launch and after every change to what
-//  is installed. Each area opens the files its record says are on the
-//  device, the heights among them where it has them.
+//  The opening of the downloaded areas' archives, off the main actor: what
+//  ``OfflineCountries`` hands to ``OfflineCountryArchives`` at every launch and
+//  after every change to what is installed.
 //
 
 import Foundation
 import os
 
 extension OfflineCountries {
-    /// What an opening of the archives made of the index: the areas the map
-    /// draws, and the files that would not open.
+    /// The areas the map draws, and the files that would not open.
     nonisolated struct Opening: Sendable {
         var countries: [OfflineCountryArchives.Country] = []
         var unopenable: [String: Set<OfflineCountryManifest.Role>] = [:]
@@ -51,21 +48,18 @@ extension OfflineCountries {
 
 extension OfflineCountries {
     /// Returns once the launch has opened the archives, or once `bound` has
-    /// passed, whichever is first; at once for a launch with no archives.
+    /// passed; at once for a launch with no archives.
     ///
-    /// For a reader that runs at launch and reads once: until the archives
-    /// open they hold nothing, and a read would take every area for one
-    /// with nothing downloaded. A recording the launch's recovery saves
-    /// reads its trail graph so (``HikeRecorder/downloadsOpened``). A reader
-    /// that can read again is told instead (``downloadsDidOpen``), and never
-    /// waits. A launch that cannot read the index opens nothing, and its
-    /// reader goes on at the bound.
+    /// For a reader that runs at launch and reads once
+    /// (``HikeRecorder/downloadsOpened``): until the archives open, a read
+    /// would take every area for one with nothing downloaded. A reader that can
+    /// read again is told instead (``downloadsDidOpen``). A launch that cannot
+    /// read the index opens nothing, so its reader goes on at the bound.
     func launchOpening(within bound: Duration) async {
         await launchOpened.wait(atMost: bound)
     }
 
-    /// Whether the archives have opened since the launch, and who is waiting
-    /// for them to.
+    /// Whether the archives have opened since the launch, and who is waiting.
     final class LaunchOpening {
         private var isOpen: Bool
         private var waiters: [UUID: CheckedContinuation<Void, Never>] = [:]
@@ -74,7 +68,6 @@ extension OfflineCountries {
             self.isOpen = isOpen
         }
 
-        /// Lets every waiter go, and every later one at once.
         func open() {
             isOpen = true
             let opened = waiters.values
@@ -82,7 +75,6 @@ extension OfflineCountries {
             opened.forEach { $0.resume() }
         }
 
-        /// Returns once ``open()`` is called, or once `bound` has passed.
         func wait(atMost bound: Duration) async {
             guard !isOpen else { return }
             let id = UUID()

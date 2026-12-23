@@ -2,60 +2,44 @@
 //  OfflineRouteCoverage.swift
 //  OpenHikes
 //
-//  Which of the countries on offer a saved line passes through, and whether
-//  any of it is in none of them: what the hike screen's *Offline* tile says
-//  *Saved* from (#1531).
+//  Which of the countries on offer a saved line passes through, and whether any
+//  of it is in none of them.
 //
-//  Every walked leg is tested whole, never its ends alone. A sparse line, a
-//  GPX file with a point every few kilometres, can have both ends of a leg
-//  inside a downloaded country and the middle of it over a border, through
-//  an enclave or across the bay of a concave outline, and the map goes blank
-//  there. So a leg is cut wherever it meets an edge of an outline, and each
-//  piece between two cuts is tested at its middle: no outline begins or ends
-//  inside a piece, so the middle answers for all of it. A leg that meets no
-//  edge is in the countries the one before it ended in, and costs no test,
-//  which keeps a line of twenty thousand points to a few tests at its
-//  borders. The legs are looked at a stretch at a time, and a leg is cut
-//  only against the edges near its stretch.
+//  Every walked leg is tested whole, never its ends alone: a leg of a sparse
+//  line can have both ends inside a downloaded country and its middle over a
+//  border. So a leg is cut wherever it meets an edge of an outline, and each
+//  piece between two cuts is tested at its middle, which answers for all of it.
+//  A leg that meets no edge is in the countries the one before it ended in, and
+//  costs no test.
 //
-//  The plane is the outlines' own, longitude by latitude, with a leg drawn
-//  straight between its ends: the plane
+//  The plane is longitude by latitude, with a leg drawn straight between its
+//  ends: the one
 //  ``OfflineCountryManifest/Country/contains(longitude:latitude:)`` reads a
-//  point in, so a piece and its middle always agree. A leg over the
-//  antimeridian goes the short way round, cut where it crosses.
+//  point in, so a piece and its middle always agree.
 //
-//  A pause is not trail (``RouteBoundary``): the leg a pause opened was
-//  driven, or not travelled at all, and is not tested. A lone fix between
-//  two pauses is tested as the point it is, because the hiker stood there.
-//
-//  Pure, and measured off the main actor
-//  (``OfflineCountries/coverage(alongRoute:offered:installed:)``): a long
-//  line is many legs, and the hike screen measures it as it opens.
+//  The leg a pause opened is not trail (``RouteBoundary``), and is not tested.
+//  A lone fix between two pauses is tested as the point it is, because the
+//  hiker stood there.
 //
 
 import Algorithms
 import OpenHikesData
 import OpenHikesShared
 
-/// What the countries on offer make of a saved line.
 nonisolated struct OfflineRouteCoverage: Equatable, Sendable {
-    /// The countries offered that the line passes through, in the order it
-    /// reaches them.
+    /// In the order the line reaches them.
     var crossed: [OfflineCountryManifest.Country] = []
-    /// Whether some of the line is in no country offered, which no download
-    /// draws.
+    /// Whether some of the line is in no country offered.
     var leavesThem = false
 }
 
 nonisolated extension OfflineRouteCoverage {
-    /// How many legs are cut against one look at the outlines: the edges
-    /// within their box, so a leg is tested against the few near it rather
-    /// than against every edge of a country.
+    /// How many legs are cut against one look at the outlines, at the edges
+    /// within their box alone.
     static let legsPerStretch = 64
 
-    /// What `countries` make of every walked leg of `route`, and of every
-    /// lone fix in it. Throws as soon as the task doing it is cancelled: a
-    /// hiker can leave the screen before a long line is measured.
+    /// What `countries` make of every walked leg of `route`, and of every lone
+    /// fix in it. Throws as soon as its task is cancelled.
     init(
         walking route: [RouteCoordinate],
         through countries: [OfflineCountryManifest.Country]
@@ -77,14 +61,12 @@ nonisolated extension OfflineRouteCoverage {
     }
 }
 
-/// The countries a line is in, gathered a span at a time.
 nonisolated private struct CoverageWalk {
     let countries: [OfflineCountryManifest.Country]
     private(set) var coverage = OfflineRouteCoverage()
     private var named: Set<String> = []
-    /// Whether the walk knows which countries hold where it has got to:
-    /// those it last recorded. Not before the first span of a walked run,
-    /// nor past the antimeridian.
+    /// Whether the walk knows which countries hold where it has got to. Not
+    /// before the first span of a walked run, nor past the antimeridian.
     private var knowsWhere = false
     /// Each country's edges, once one is near the line.
     private var edges: [Int: [CoverageEdge]] = [:]
@@ -98,7 +80,6 @@ nonisolated private struct CoverageWalk {
         knowsWhere = false
     }
 
-    /// A lone fix: tested as a point, against every country.
     mutating func stand(at point: SIMD2<Double>) {
         record(Array(countries.indices), at: point)
         knowsWhere = false
@@ -123,7 +104,6 @@ nonisolated private struct CoverageWalk {
         }
     }
 
-    /// Notes which of `candidates` hold `point`, as where the walk now is.
     private mutating func record(_ candidates: [Int], at point: SIMD2<Double>) {
         let inside = candidates.filter { countries[$0].contains(longitude: point.x, latitude: point.y) }
         knowsWhere = true
@@ -133,9 +113,9 @@ nonisolated private struct CoverageWalk {
         }
     }
 
-    /// The edges of a country's outline, and the four sides of its bounds:
-    /// the two things ``OfflineCountryManifest/Country/contains(longitude:latitude:)``
-    /// asks, so a span that meets neither stays in or out of it.
+    /// The edges of a country's outline, and the four sides of its bounds: the
+    /// two things
+    /// ``OfflineCountryManifest/Country/contains(longitude:latitude:)`` asks.
     private mutating func edges(of index: Int) -> [CoverageEdge] {
         if let known = edges[index] { return known }
         let country = countries[index]
@@ -159,25 +139,24 @@ nonisolated private struct CoverageWalk {
 
 /// A straight piece of a walked leg, in the outlines' plane.
 nonisolated private struct CoverageSpan {
-    /// How far, as a fraction of a span, a meeting may lie beyond either
-    /// end of the span or of the edge and still count: a cut too many costs
-    /// one test, and a cut missed would carry a country over a border.
+    /// How far, as a fraction, a meeting may lie beyond an end of the span or
+    /// of the edge and still count: a cut too many costs one test, and a cut
+    /// missed would carry a country over a border.
     static let slack = 1e-9
-    /// How nearly parallel a span and an edge may be before the span is
-    /// tested anyway, rather than trusting a meeting point that rounding
-    /// has made meaningless.
+    /// How nearly parallel a span and an edge may be before the span is tested
+    /// anyway, because rounding has made a meeting point meaningless.
     static let parallel = 1e-12
 
     var from: SIMD2<Double>
     var to: SIMD2<Double>
-    /// Whether it starts somewhere other than where the span before it
-    /// ended: past the antimeridian, on the other side of the plane.
+    /// Whether it starts somewhere other than where the span before it ended:
+    /// past the antimeridian.
     var startsAfresh = false
 
     var box: CoverageBox { CoverageBox(from, to) }
 
-    /// The leg from `start` to `end`, the short way round: cut in two at
-    /// the antimeridian when it crosses it, as the map draws it.
+    /// The leg from `start` to `end`, the short way round: cut in two at the
+    /// antimeridian when it crosses it.
     static func leg(from start: SIMD2<Double>, to end: SIMD2<Double>) -> [Self] {
         let width = end.x - start.x
         guard abs(width) > 180 else { return [Self(from: start, to: end)] }
@@ -195,8 +174,8 @@ nonisolated private struct CoverageSpan {
         from + (to - from) * fraction
     }
 
-    /// Where along the span, as fractions of it, it meets any of `edges`,
-    /// in no order: empty where it meets none.
+    /// Where along the span, as fractions of it and in no order, it meets any
+    /// of `edges`.
     func cuts(by edges: [CoverageEdge]) -> [Double] {
         let reach = box
         return edges.compactMap { edge in
@@ -204,10 +183,9 @@ nonisolated private struct CoverageSpan {
         }
     }
 
-    /// Where the span meets `edge`, or `nil` where it does not. A span
-    /// parallel to an edge it may touch is cut at its start, so it is
-    /// tested rather than carried: where it leaves the edge, the edge's
-    /// neighbour cuts it.
+    /// Where the span meets `edge`, or `nil` where it does not. A span parallel
+    /// to an edge it may touch is cut at its start, so it is tested rather than
+    /// carried.
     private func meeting(_ edge: CoverageEdge) -> Double? {
         let along = to - from
         let side = edge.to - edge.from

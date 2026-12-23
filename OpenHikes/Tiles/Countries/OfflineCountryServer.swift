@@ -2,25 +2,22 @@
 //  OfflineCountryServer.swift
 //  OpenHikes
 //
-//  Where the countries to download are listed and kept: beside the tiles, on
-//  the OpenHikes tile server, which serves `countries/manifest.json` and each
-//  file it names, with ranges so a download resumes where it stopped.
+//  Where the countries to download are listed and kept: on the OpenHikes tile
+//  server, which serves `countries/manifest.json` and each file it names, with
+//  ranges so a download resumes where it stopped.
 //
 
 import Foundation
 
-/// Where the manifest and the files are. A suite hands the model its own.
 protocol OfflineCountryServing: Sendable {
-    /// `@concurrent`, here rather than only on the server's, because off the
-    /// main actor is the promise: the manifest carries every area's outline,
-    /// megabytes of it, and every caller is on the main actor, where a plain
-    /// `nonisolated async` function would decode it.
+    /// `@concurrent` on the requirement, because off the main actor is the
+    /// promise: the manifest is megabytes of outlines, and a plain `nonisolated
+    /// async` function would decode it on its caller's, the main actor.
     @concurrent
     func manifest() async throws -> OfflineCountryManifest
     func url(of file: OfflineCountryManifest.File) -> URL
 }
 
-/// The OpenHikes tile server.
 nonisolated struct OfflineCountryServer: OfflineCountryServing {
     static let openHikes = Self(root: VectorTileArchives.server)
     static let manifestPath = "countries/manifest.json"
@@ -46,8 +43,8 @@ nonisolated struct OfflineCountryServer: OfflineCountryServing {
         return try OfflineCountryManifest.catalog(from: data)
     }
 
-    /// Where `file` is: under `countries/`, by its name, which is the only
-    /// place the server's route serves a country from.
+    /// Under `countries/`, by its name, which is the only place the server's
+    /// route serves a country from.
     func url(of file: OfflineCountryManifest.File) -> URL {
         root.appending(path: "countries/\(file.fileName)")
     }
