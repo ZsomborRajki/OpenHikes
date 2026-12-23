@@ -3,31 +3,20 @@
 //  OpenHikes
 //
 //  Where the downloaded countries are kept: their archives in one directory
-//  under Application Support, kept out of the backup, beside an index that
-//  owns them. *Files outside SwiftData need an owner and a sweep* (AGENTS.md):
-//  the index is the owner, and ``sweep(keeping:pending:)`` deletes every
-//  archive it does not name and every half-download nothing is waiting for.
-//
-//  An index of its own rather than a SwiftData row. A country belongs to the
-//  device, not to a hike, and the tile cache reads the list from MapKit's
-//  drawing threads, where a main-actor model cannot be read; what lands here
-//  is opened once into ``OfflineCountryArchives`` instead.
+//  under Application Support, out of the backup, beside the index that owns
+//  them. ``sweep(keeping:pending:)`` deletes every archive the index does not
+//  name and every half-download nothing is waiting for.
 //
 //  A download is staged first and moved into place only once its SHA-256
 //  matches the manifest's, so an archive under the directory's own names is
-//  always a whole one. Until the index names it, a file that came down is
-//  one the download can install again: an install that fails part of the
-//  way, or that the index then cannot be written for, puts its files back
-//  in staging (#1528), where the next try, or the next launch, finds them
-//  still whole rather than asking for gigabytes again.
+//  always a whole one. An install that fails, or that the index cannot be
+//  written for, puts its files back in staging for the next try.
 //
-//  A list that is there and cannot be read is not an empty one. The device
-//  may not have been unlocked since it restarted, when a launch the system
-//  makes for a location or a finished download can list and delete files and
-//  read none; or the list may be a later build's, with a file of a role this
-//  one does not know, which is read strictly here because it is on the
-//  device. So reading says which (``List``), and a launch that cannot read
-//  sweeps nothing and writes over neither.
+//  **A list that is there and cannot be read is not an empty one.** Before the
+//  device's first unlock, a launch the system makes can list and delete files
+//  and read none; or the list may be a later build's, with a file of a role
+//  this one does not know. So reading says which (``List``), and a launch that
+//  cannot read sweeps nothing and writes over neither.
 //
 
 import Foundation
@@ -35,24 +24,22 @@ import Foundation
 nonisolated struct OfflineCountryStore: Sendable {
     static let directoryName = "OfflineCountries"
 
-    /// A downloaded area: the manifest's entry it was downloaded from,
-    /// outline and all, so it is listed and drawn with no network, and
-    /// whether its zoom 15 and its heights came down with it.
+    /// A downloaded area: the manifest's entry it came down from, so it is
+    /// listed and drawn with no network, and which of the switches' parts it
+    /// has.
     struct Record: Codable, Equatable, Sendable {
         var country: OfflineCountryManifest.Country
         var installedAt: Date
         var hasDetail = false
         var hasElevation = false
 
-        /// The files on the device.
         var files: [OfflineCountryManifest.File] {
             country.files(with: OfflineCountryExtras(detail: hasDetail, elevation: hasElevation))
         }
         var byteCount: Int64 { files.reduce(0) { $0 + $1.byteCount } }
     }
 
-    /// A download started and not finished: the area, and which of its
-    /// files it asked for.
+    /// A download started and not finished, and which files it asked for.
     struct Pending: Codable, Equatable, Sendable {
         var country: OfflineCountryManifest.Country
         var roles: [OfflineCountryManifest.Role]
@@ -60,7 +47,6 @@ nonisolated struct OfflineCountryStore: Sendable {
         var files: [OfflineCountryManifest.File] { country.files.filter { roles.contains($0.role) } }
     }
 
-    /// One of the store's two lists, as it could be read.
     enum List<Element: Sendable>: Sendable {
         /// What it names: nothing, where none was kept.
         case holding([Element])
@@ -75,14 +61,12 @@ nonisolated struct OfflineCountryStore: Sendable {
     private var pendingURL: URL { directory.appending(path: "pending.json") }
     private var manifestURL: URL { directory.appending(path: "manifest.json") }
 
-    /// The app's own, under Application Support.
     static func applicationSupport() -> Self {
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return Self(directory: root.appending(path: directoryName, directoryHint: .isDirectory))
     }
 
-    /// Makes the directories, kept out of the backup: a country is a
-    /// gigabyte the server will give again.
+    /// Kept out of the backup: the server will give a country again.
     func prepare() throws {
         for url in [directory, stagingDirectory] {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -95,10 +79,8 @@ nonisolated struct OfflineCountryStore: Sendable {
 
     // MARK: - What is kept
 
-    /// The index: the areas downloaded, or ``List/unreadable`` where one is
-    /// kept that cannot be read, which names files nobody can list. An area
-    /// one of whose files has gone is still listed, so the sweep keeps the
-    /// rest, and the map's opening finds the gap (#1534).
+    /// The areas downloaded. One of whose files has gone is still listed, so
+    /// the sweep keeps the rest, and the map's opening finds the gap.
     func index() -> List<Record> {
         list(Record.self, at: indexURL)
     }
@@ -107,13 +89,12 @@ nonisolated struct OfflineCountryStore: Sendable {
         try write(records, to: indexURL)
     }
 
-    /// The downloads started and not finished, or ``List/unreadable``
-    /// where their list is kept and cannot be read.
+    /// The downloads started and not finished.
     func downloadsUnderWay() -> List<Pending> {
         list(Pending.self, at: pendingURL)
     }
 
-    /// The downloads started and not finished, as far as can be read.
+    /// The same, as far as can be read.
     func pending() -> [Pending] {
         guard case let .holding(downloads) = downloadsUnderWay() else { return [] }
         return downloads
@@ -143,10 +124,8 @@ nonisolated struct OfflineCountryStore: Sendable {
 
     // MARK: - Changes
 
-    /// Moves staged files into place, all or none: where one cannot be
-    /// moved, those moved before it go back to staging, and the error is
-    /// thrown. Call only once every one has been checked with
-    /// ``isWhole(_:at:)``.
+    /// Moves staged files into place, all or none. Call only once every one has
+    /// been checked with ``isWhole(_:at:)``.
     func install(_ files: [OfflineCountryManifest.File]) throws {
         var moved: [OfflineCountryManifest.File] = []
         do {
@@ -164,11 +143,9 @@ nonisolated struct OfflineCountryStore: Sendable {
         }
     }
 
-    /// Moves installed files back to staging, except any a record in
-    /// `keeping` still holds: files the index could not be written to name,
-    /// which the next try installs from there rather than bringing down
-    /// again. One that cannot be moved back is deleted, because nothing
-    /// names it, and the download it was for asks for it again.
+    /// Moves installed files the index could not be written to name back to
+    /// staging, except any a record in `keeping` still holds. One that cannot
+    /// be moved back is deleted, because nothing names it.
     func unstage(_ files: [OfflineCountryManifest.File], keeping: [Record] = []) {
         let kept = Set(keeping.flatMap(\.files).map(\.fileName))
         for file in files where !kept.contains(file.fileName) {
@@ -193,8 +170,8 @@ nonisolated struct OfflineCountryStore: Sendable {
         }
     }
 
-    /// Deletes every archive the index does not hold, and every staged file
-    /// no pending download is for.
+    /// Deletes every archive no record holds, and every staged file no pending
+    /// download is for.
     func sweep(keeping records: [Record], pending: [Pending]) {
         let kept = Set(records.flatMap(\.files).map(\.fileName))
         let staged = Set(pending.flatMap(\.files).map(\.fileName))
@@ -206,14 +183,13 @@ nonisolated struct OfflineCountryStore: Sendable {
         }
     }
 
-    /// Bytes free on the volume for a download the hiker asked for.
     func availableBytes() -> Int64? {
         let values = try? directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage
     }
 
     /// Whether the file at `url` is `file`, to the byte: its size, then its
-    /// SHA-256. A gigabyte takes a few seconds, so never on the main actor.
+    /// SHA-256. A gigabyte takes a few seconds.
     @concurrent
     static func isWhole(_ file: OfflineCountryManifest.File, at url: URL) async -> Bool {
         assertOffMainThread("Hashing a downloaded country must stay off the main thread")
@@ -223,15 +199,9 @@ nonisolated struct OfflineCountryStore: Sendable {
         return (try? OfflineCountryDigest.sha256(of: url)) == file.sha256
     }
 
-    /// What the files at `urls` take, added up as they are on the disk now:
-    /// nothing for one that is not there, and `nil` if one is there and its
-    /// size cannot be read, because an amount with a guess in it is not an
-    /// amount. Never on the main actor.
-    ///
-    /// The index says what each file *should* be, and it keeps an area
-    /// whose file has gone or was cut short so that the area can be
-    /// repaired. So what the index adds up to is what the areas are, not
-    /// what they take.
+    /// What the files at `urls` take on the disk now: nothing for one that is
+    /// not there, and `nil` if one is there and its size cannot be read. Never
+    /// the index's sum, which says what each file *should* be.
     @concurrent
     static func byteCount(ofFilesAt urls: [URL]) async -> Int64? {
         assertOffMainThread("Measuring the downloaded countries must stay off the main thread")
@@ -269,11 +239,9 @@ nonisolated struct OfflineCountryStore: Sendable {
 
 nonisolated extension OfflineCountryStore.Record {
     /// Reads an area as any build wrote it. A build before *Elevation Data*
-    /// wrote nothing of the heights, and took them where the entry the area
-    /// came down from lists them: none of its entries does, because every
-    /// such build left a file of a role it did not know off the list it
-    /// chose a download from. So an installed build's index reads on, each
-    /// area as it is on the device.
+    /// wrote nothing of the heights, and took them where the area's entry lists
+    /// them, which none does: each left a file of a role it did not know off
+    /// its list.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         country = try container.decode(OfflineCountryManifest.Country.self, forKey: .country)

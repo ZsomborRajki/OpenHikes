@@ -2,71 +2,44 @@
 //  OfflineCountryManifest.swift
 //  OpenHikes
 //
-//  What the tile server offers to download: one entry an area, which is a
-//  country, or a state or province of one of the few countries too big for
-//  one download (`group` names the country). Each area is archives cut out
-//  of the planet build the OpenHikes map draws, with the outline they were
-//  cut along: the basemap and its extras to zoom 14, which every download
-//  takes, and the two at zoom 15, which *Extra Detail* adds. And every
-//  download takes the Community tab's day hikes around it, the squares of
-//  the trails archive (``SquareArchive/trails``) out to a wide margin, so a
-//  search there is answered with no signal (``Role/trails``), its trail
-//  graph, the regions of the routing archive (``SquareArchive/routing``), so
-//  a line there is matched, routed and warned about at its junctions with
-//  none (``Role/routing``), and its places, the squares of the places
-//  archive (``SquareArchive/places``), so a place search there is answered
-//  with none (``Role/places``). The heights of its ground, the squares of
-//  the elevation archive (``SquareArchive/elevation``), so a line there is
-//  given its climb with none (``Role/elevation``), are what *Elevation Data*
-//  adds. The list lives at `countries/manifest.json` on
-//  `tiles.openhikes.app`, beside the files, and
-//  `Scripts/offline-countries.sh` writes it.
-//
-//  The tool compiles this file as it stands, so it imports Foundation and
-//  nothing of the app's and says `nonisolated` on every declaration.
-//
-//  A country's name is not here: the app names it in the hiker's language
-//  from its ISO code (`Locale.localizedString(forRegionCode:)`). A region's
-//  is, in each of the app's languages, from Natural Earth.
+//  What the tile server offers to download, at `countries/manifest.json` beside
+//  the files: one entry an area, with the outline its files were cut along.
+//  `Scripts/offline-countries.sh` writes it, and ``Role`` says what each file
+//  is.
 //
 //  Every installed build reads this list, so it is read to leave the server
-//  room to move. A file of a role a build does not know is left out, not
-//  refused with the whole list. An area says which generation of the extras
-//  it was cut from, and a build leaves off one it would draw wrong. And an
-//  area may be listed more than once, the last build cut for older apps
-//  beside the newest: each app takes the newest it draws.
+//  room to move (``catalog(from:)``). A file of a role a build does not know is
+//  left out, and so is an area it would draw wrong, by its schema or the
+//  generation of its extras. An area may be listed more than once, an older
+//  build of it for older apps, and each app takes the newest it draws.
 //
-//  Only the list a build chooses a download from is read that way
-//  (``catalog(from:)``). The device's index and the tool keep an area too,
-//  and read strictly: a file left out of what owns it would be swept, and
-//  one left out of a list the tool writes back would be gone from it.
+//  The device's index and the tool read strictly: a file left out of what owns
+//  it would be swept, and one left out of a list the tool writes back would be
+//  gone from it.
+//
+//  Compiled by `Scripts/offline-countries.sh` too: Foundation only,
+//  `nonisolated` on every declaration.
 //
 
 import Foundation
 
 nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
-    /// The manifest format this reader takes. A manifest of another is not
-    /// read at all.
+    /// The manifest format this reader takes. No other is read at all.
     static let currentVersion = 1
     /// The generation of the Protomaps basemap's layers that
-    /// ``VectorTileRasterizer`` draws. A country cut from a build of another
-    /// is left off the list, because it would draw wrong or not at all.
+    /// ``VectorTileRasterizer`` draws.
     static let readableSchema = 4
     /// The newest layout of the extras' layers that ``VectorTileRasterizer``
-    /// draws, as the tile server's own manifest counts them
-    /// (`VectorTileArchiveManifest`). It draws every earlier one too. An
-    /// area cut from later extras is left off the list, as one of another
-    /// schema is.
+    /// draws, as `VectorTileArchiveManifest` counts them. It draws every
+    /// earlier one too.
     static let readableExtrasGeneration = 2
 
     var version: Int
-    /// The countries, by ISO code.
     var countries: [Country]
 
-    /// The areas this app can draw: of its schema and of extras it reads,
-    /// with a basemap, and with names the device can keep them under, each
-    /// of them the area's own. Of an area listed more than once, the newest
-    /// build among those, where the first of them stands.
+    /// The areas this app can draw and keep (``Country/isReadable``). Of an
+    /// area listed more than once, the newest build, where the first of them
+    /// stands.
     var readableCountries: [Country] {
         guard version == Self.currentVersion else { return [] }
         var readable: [Country] = []
@@ -82,38 +55,34 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         return readable
     }
 
-    /// An area to download: a whole country, or a region of one.
     struct Country: Codable, Equatable, Hashable, Sendable, Identifiable {
         /// ISO 3166-1 alpha-2 for a country (`SI`), ISO 3166-2 for a region
         /// (`US-CO`), upper case.
         var id: String
-        /// The country a region is part of, by its ISO 3166-1 code, which the
-        /// list files it under; `nil` for a country downloaded whole.
+        /// The country a region is part of, by its ISO 3166-1 code; `nil` for a
+        /// country downloaded whole.
         var group: String?
         /// A region's name by language code, `en` among them. A country's is
-        /// empty: the device names it.
+        /// empty: the device names it from its code.
         var names: [String: String]
-        /// The planet build the files were cut from, as `yyyymmdd`. A newer
-        /// build of a country already downloaded is an update.
+        /// The planet build the files were cut from, as `yyyymmdd`. A newer one
+        /// is an update.
         var build: String
         var schema: Int
-        /// The generation of the extras its files were cut from. `nil` for
-        /// an area listed before the list said, which every build draws.
+        /// `nil` for an area listed before the list said, which every build
+        /// draws.
         var extrasGeneration: Int?
         var bounds: Bounds
-        /// The outline the files were cut along: each polygon's outer ring,
-        /// as longitude and latitude pairs. What the map draws and a tap or a
-        /// trail is tested against.
+        /// The outline the files were cut along: each polygon's outer ring, as
+        /// longitude and latitude pairs.
         var outline: [[[Double]]]
         var files: [File]
 
-        /// The files a download takes, with `extras` and no other part a
-        /// switch decides.
+        /// The files a download takes with `extras`.
         func files(with extras: OfflineCountryExtras) -> [File] {
             files.filter { extras.includes($0.role) }
         }
 
-        /// What downloading it costs, in bytes, with `extras`.
         func byteCount(with extras: OfflineCountryExtras) -> Int64 {
             files(with: extras).reduce(0) { $0 + $1.byteCount }
         }
@@ -121,12 +90,10 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
 
     struct File: Codable, Equatable, Hashable, Sendable {
         var role: Role
-        /// Where it is, from the manifest's own directory's parent: the
-        /// server's root.
+        /// Where it is, from the server's root.
         var path: String
         var byteCount: Int64
-        /// The SHA-256 of the whole file, in lower-case hex. A download that
-        /// does not match is thrown away.
+        /// In lower-case hex. A download that does not match is thrown away.
         var sha256: String
         var minimumZoom: Int
         var maximumZoom: Int
@@ -146,45 +113,27 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
         case basemap = "basemap"
         /// The extras drawn into them (``VectorTileSource/Extras``).
         case extras = "extras"
-        /// The basemap's zoom 15, where its buildings and most of its points
-        /// are: what *Extra Detail* adds.
+        /// The basemap's zoom 15, which *Extra Detail* adds.
         case detail = "detail"
-        /// The extras' zoom 15.
         case detailExtras = "detail-extras"
-        /// The day hikes' squares (``TrailCellGrid``) of the area and a wide
-        /// margin round it, copied out of the trails archive the tile server
-        /// lists. Every square it covers is a tile of it, an empty one
-        /// included, so a square that is no tile of it is one it says
-        /// nothing about (``OfflineCountryArchives/squares(named:of:)``).
-        /// Added to builds already listed: a build that does not know the
-        /// role leaves the file off the list it chooses a download from.
+        /// The four below are squares of the tile server's archives, of the
+        /// area and a margin round it. Every square a file covers is a tile of
+        /// it, one with nothing in it included, so a square that is no tile of
+        /// it is one it says nothing about
+        /// (``OfflineCountryArchives/squares(named:of:)``). Each was added to
+        /// builds already listed.
+        ///
+        /// The day hikes' squares (``TrailCellGrid``), which every download
+        /// takes.
         case trails = "trails"
-        /// The heights' squares (``ElevationSquareGrid``) of the area and a
-        /// few kilometres round it, copied out of the elevation archive the
-        /// tile server lists. Every square it covers is a tile of it, one at
-        /// sea level included, so a square that is no tile of it is one it
-        /// says nothing about
-        /// (``OfflineCountryArchives/squares(named:of:)``). What
-        /// *Elevation Data* adds. Added to builds already listed, as the day
-        /// hikes were.
+        /// The heights' squares (``ElevationSquareGrid``), which *Elevation
+        /// Data* adds.
         case elevation = "elevation"
-        /// The trail graph's regions (``RoutingGraphArchive``) of the area
-        /// and a few kilometres round it, copied out of the routing archive
-        /// the tile server lists. Every region it covers is a tile of it, an
-        /// empty one included, so a region that is no tile of it is one it
-        /// says nothing about
-        /// (``OfflineCountryArchives/squares(named:of:)``). Taken by
-        /// every download, as the day hikes are, and added to builds already
-        /// listed as they were.
+        /// The trail graph's regions (``RoutingGraphArchive``), which every
+        /// download takes.
         case routing = "routing"
-        /// The places' squares (``PlaceSquareGrid``) of the area and a margin
-        /// round it as wide as a place search reaches past the map, copied
-        /// out of the places archive the tile server lists. Every square it
-        /// covers is a tile of it, an empty one included, so a square that
-        /// is no tile of it is one it says nothing about
-        /// (``OfflineCountryArchives/squares(named:of:)``). Taken by every
-        /// download, as the day hikes are, and added to builds already listed
-        /// as they were.
+        /// The places' squares (``PlaceSquareGrid``), which every download
+        /// takes.
         case places = "places"
 
         var isDetail: Bool { self == .detail || self == .detailExtras }
@@ -199,39 +148,36 @@ nonisolated struct OfflineCountryManifest: Codable, Equatable, Sendable {
 
         /// Plain comparisons, never a range: a closed range whose lower bound
         /// is above its upper one, or is NaN, traps, and bounds kept in the
-        /// device's index were never checked by ``isOrdered``. Bounds that
-        /// are not in order hold no point.
+        /// device's index were never checked by ``isOrdered``.
         func contains(longitude: Double, latitude: Double) -> Bool {
             west <= longitude && longitude <= east && south <= latitude && latitude <= north
         }
 
         /// Whether every edge is a finite number and lies on its own side of
-        /// the opposite one. The list arrives off the network, so an area
-        /// whose box is not is one this app cannot place, and is left off
-        /// (``OfflineCountryManifest/Country/isReadable``).
+        /// the opposite one. The list arrives off the network, and an area this
+        /// app cannot place is left off.
         var isOrdered: Bool {
             [west, south, east, north].allSatisfy(\.isFinite) && west <= east && south <= north
         }
     }
 }
 
-/// The parts of an area a switch decides: its zoom 15, which is *Extra
-/// Detail*'s, and its heights, which are *Elevation Data*'s.
+/// The parts of an area a switch decides: *Extra Detail*'s zoom 15, and
+/// *Elevation Data*'s heights.
 nonisolated struct OfflineCountryExtras: OptionSet, Hashable, Sendable {
     let rawValue: Int
 
     static let detail = Self(rawValue: 1 << 0)
     static let elevation = Self(rawValue: 1 << 1)
 
-    /// The part a file of `role` belongs to: none, for a file every
-    /// download takes.
+    /// The part a file of `role` belongs to: none, for a file every download
+    /// takes.
     static func part(of role: OfflineCountryManifest.Role) -> Self {
         if role.isDetail { return .detail }
         return role.isElevation ? .elevation : []
     }
 
-    /// Whether an area with these parts has a file of `role`, as it always
-    /// has one every download takes.
+    /// Whether an area with these parts has a file of `role`.
     func includes(_ role: OfflineCountryManifest.Role) -> Bool {
         isSuperset(of: .part(of: role))
     }
@@ -248,21 +194,20 @@ nonisolated extension OfflineCountryExtras {
 nonisolated extension OfflineCountryManifest.File {
     static let fileExtension = ".pmtiles"
 
-    /// The name of the file in `role` of the area `area`, cut as `build`, on
-    /// the server and on the device alike: a download from an earlier launch
-    /// is staged under it and looked for under the manifest's.
+    /// The name of a file on the server and on the device alike: a download
+    /// from an earlier launch is staged under it and looked for under the
+    /// manifest's.
     static func name(area: String, build: String, role: OfflineCountryManifest.Role) -> String {
         let infix = role == .basemap ? "" : role.rawValue + "-"
         return "\(area)-\(infix)\(build)" + fileExtension
     }
 
-    /// The last part of the path: what the file is kept under on the device.
     var fileName: String { path.split(separator: "/").last.map(String.init) ?? "" }
 
-    /// Whether the file is named for its role in `area` and `build`, whose
-    /// eight digits are checked here and whose code by
-    /// ``OfflineCountryManifest/Country/hasAreaCode``, so that no name off
-    /// the network can reach outside the directory it is kept in.
+    /// Whether the file is named for its role in `area` and `build`, so that no
+    /// name off the network can reach outside the directory it is kept in. The
+    /// build's digits are checked here, and the area's code by
+    /// ``OfflineCountryManifest/Country/hasAreaCode``.
     func hasSafeName(area: String, build: String) -> Bool {
         build.count == 8 && build.allSatisfy { $0.isASCII && $0.isNumber }
             && fileName == Self.name(area: area, build: build, role: role)
@@ -289,14 +234,14 @@ nonisolated extension OfflineCountryManifest {
 
 nonisolated extension OfflineCountryManifest {
     // swiftlint:disable force_unwrapping
-    /// Set on a decoder's `userInfo` to read the server's list as a catalog,
-    /// leaving out every file of a role this build does not know.
+    /// Set on a decoder's `userInfo` to leave out every file of a role this
+    /// build does not know.
     static let readsCatalog = CodingUserInfoKey(rawValue: "OfflineCountryManifest.readsCatalog")!
     // swiftlint:enable force_unwrapping
 
-    /// The server's list as a build chooses a download from it, which no
-    /// file of a later role refuses. A list read any other way refuses one,
-    /// because it is a list of what is kept.
+    /// The server's list as a build chooses a download from it. A list read any
+    /// other way refuses a file of a later role, because it is a list of what
+    /// is kept.
     static func catalog(from data: Data) throws -> Self {
         let decoder = JSONDecoder()
         decoder.userInfo[readsCatalog] = true
@@ -305,9 +250,8 @@ nonisolated extension OfflineCountryManifest {
 }
 
 nonisolated extension OfflineCountryManifest.Country {
-    /// Reads an area, and in a catalog leaves out any file of a role this
-    /// build does not know: read as the compiler would write it, one such
-    /// file refused the whole list.
+    /// Written out for the files: as the compiler would write it, one of a role
+    /// this build does not know refuses the whole list.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
@@ -321,8 +265,8 @@ nonisolated extension OfflineCountryManifest.Country {
         files = try container.decode([ListedFile].self, forKey: .files).compactMap(\.file)
     }
 
-    /// A file as the list gives it, or, in a catalog, nothing for one of a
-    /// role this build does not know.
+    /// A file as the list gives it, or, in a catalog, nothing for one of a role
+    /// this build does not know.
     private struct ListedFile: Decodable {
         let file: OfflineCountryManifest.File?
 
@@ -339,8 +283,7 @@ nonisolated extension OfflineCountryManifest.Country {
         }
     }
 
-    /// Whether this app can draw the area and keep its files: see
-    /// ``OfflineCountryManifest/readableCountries``.
+    /// Whether this app can draw the area and keep its files.
     var isReadable: Bool {
         schema == OfflineCountryManifest.readableSchema
             && (1...OfflineCountryManifest.readableExtrasGeneration).contains(extrasGeneration ?? 1)
@@ -350,8 +293,8 @@ nonisolated extension OfflineCountryManifest.Country {
             && files.allSatisfy { $0.hasSafeName(area: id, build: build) }
     }
 
-    /// Whether the id is a country's code with no group, or a region's
-    /// under the group its code starts with.
+    /// Whether the id is a country's code with no group, or a region's under
+    /// the group its code starts with.
     var hasAreaCode: Bool {
         guard OfflineCountryManifest.isAreaCode(id) else { return false }
         guard let group else { return !id.contains("-") }

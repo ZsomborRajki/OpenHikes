@@ -2,17 +2,12 @@
 //  OfflineCountryRow.swift
 //  OpenHikes
 //
-//  One area in *Offline Maps*: its name, what it costs or how far its
-//  download has come, and the one thing to do with it next. The only view
-//  that reads a download's progress, so a tick re-runs this row and nothing
-//  above it (*Render isolation, in practice*).
+//  One area in *Offline Maps*: its name, what it costs or how far its download
+//  has come, and the one thing to do with it next. The only view that reads a
+//  download's progress (*Render isolation, in practice*).
 //
-//  A downloaded area that *Extra Detail* and *Elevation Data* no longer
-//  describe carries the difference under its name, as an offer to add what
-//  it lacks or to delete what it holds, each with its size. The switches
-//  change nothing on the device, by the owner's decision, and a tap on an
-//  offer is all the asking there is: no alert stands between it and the
-//  download or the delete (`OfflineCountries+Extras.swift`).
+//  A downloaded area the switches no longer describe carries the difference
+//  under its name, as offers (`OfflineCountries+Extras.swift`).
 //
 
 import SwiftUI
@@ -20,18 +15,15 @@ import SwiftUI
 struct OfflineCountryRow: View {
     let country: OfflineCountryManifest.Country
     let countries: OfflineCountries
-    /// Whether a region is named with its country, as it is anywhere but
-    /// under that country.
+    /// Whether a region is named with its country, as it is anywhere but under
+    /// that country.
     var namesCountry = true
     let isSelected: Bool
-    /// Whether the list stands over the map, where a row is the hike
-    /// detail's card rather than the system's — see ``background``.
+    /// Whether the list stands over the map: see ``background``.
     var isOverMap = false
-    /// Shows the country on the map, where there is one behind the list.
     let onSelect: () -> Void
 
-    /// Whether *Try Again* is reading the list before it starts, which can
-    /// take a few seconds on a slow connection.
+    /// Whether *Try Again* is reading the list, which can take a few seconds.
     @State private var isRetrying = false
 
     var body: some View {
@@ -62,10 +54,8 @@ struct OfflineCountryRow: View {
         .contextMenu { deletion(in: state) }
     }
 
-    /// What the switches at the head of the list ask of this area that it
-    /// does not match: its zoom 15 or its heights to add, or to delete.
-    /// Nothing while the area is coming down, when the row is the
-    /// download's.
+    /// What this area lacks of what the switches ask for, to add, and what it
+    /// holds beyond them, to delete.
     @ViewBuilder private var offers: some View {
         let addition = countries.addition(to: country.id)
         let removal = countries.removal(from: country.id)
@@ -82,16 +72,14 @@ struct OfflineCountryRow: View {
                     }
                 }
             }
-            // An offer's words stand in the middle of a tap target's
-            // height, so they are clear of the row's foot without all of
-            // the row's own margin under them.
+            // An offer's words stand in the middle of a tap target's height, so
+            // they are clear of the row's foot without all of its margin.
             .padding(.bottom, -Self.offerFootOverlap)
         }
     }
 
-    /// One offer: a line across the row, the whole of it the button. Its
-    /// glyph is drawn beside its words rather than as a `Label`'s, which a
-    /// list tints with the accent whatever the button's role.
+    /// One offer, the whole line the button. Not a `Label`, whose glyph a list
+    /// tints with the accent whatever the button's role.
     private func offer(
         _ title: String,
         systemImage: String,
@@ -107,8 +95,7 @@ struct OfflineCountryRow: View {
                     .multilineTextAlignment(.leading)
             }
             .font(.subheadline)
-            // Clear of the line above where the words run to a second line,
-            // which a tap target's height alone would not keep them.
+            // Clear of the line above where the words run to a second line.
             .padding(.vertical, Self.offerLinePadding)
             .frame(maxWidth: .infinity, minHeight: AccessibilityMetrics.minimumTapTarget, alignment: .leading)
             .contentShape(.rect)
@@ -117,14 +104,11 @@ struct OfflineCountryRow: View {
         .accessibilityIdentifier("offline-country-\(country.id)-\(identifier)")
     }
 
-    /// How far the offers reach into the row's bottom margin.
     private static let offerFootOverlap: CGFloat = 6
     private static let offerLinePadding: CGFloat = 4
 
-    /// What takes the row's area off the device: *Delete* for one that is
-    /// downloaded, and for a download that stopped, the cancel its ring
-    /// offered while it ran. Without the second a download that can never
-    /// finish stayed on its row for good.
+    /// What takes the row's area off the device, and for a download that
+    /// stopped, the cancel its ring offered while it ran.
     @ViewBuilder
     private func deletion(in state: OfflineCountryRowState) -> some View {
         if case .failed = state {
@@ -185,10 +169,8 @@ struct OfflineCountryRow: View {
                 .accessibilityHidden(true)
         case .offered:
             glyphButton("Download \(name)", systemImage: "arrow.down.circle") {
-                // As the list off the server has it now: the row can be the
-                // directory's before a refresh, which the list draws until
-                // the next is prepared, and its build one the server has
-                // deleted, or its area one the server no longer offers.
+                // As the list off the server has it now: the row's build can be
+                // one the server has since deleted.
                 countries.downloadListed(country.id)
             }
         }
@@ -208,14 +190,12 @@ struct OfflineCountryRow: View {
         .accessibilityLabel(Text(label))
     }
 
-    /// The chosen row's tint, or else the card the list's other rows stand
-    /// on: the hike detail's over the map — see
-    /// ``SwiftUICore/View/placeCardRows(_:)`` — and the system's, `nil`, in
-    /// Settings.
+    /// The chosen row's tint, or else the card the list's other rows stand on:
+    /// the hike detail's over the map (``SwiftUICore/View/placeCardRows(_:)``),
+    /// and the system's, `nil`, in Settings.
     ///
-    /// Spelled out here rather than left to the list's `placeCardRows`: a
-    /// row's own background is the one drawn, even `nil`, which is the
-    /// system's card, and that is opaque on the side panel.
+    /// Spelled out here because a row's own background is the one drawn, even
+    /// `nil`, which is opaque on the side panel.
     private var background: AnyShapeStyle? {
         if isSelected {
             AnyShapeStyle(Color.accentColor.opacity(Self.selectedTint))
@@ -226,7 +206,6 @@ struct OfflineCountryRow: View {
         }
     }
 
-    /// How strongly the chosen row is tinted, as the outline on the map is.
     private static let selectedTint = 0.12
 
     static func bytes(_ count: Int64) -> String {
@@ -243,8 +222,7 @@ struct OfflineCountryRow: View {
     }
 }
 
-/// How far a download has come, as a ring with a stop square in it, which
-/// is what cancelling it looks like everywhere on the system.
+/// How far a download has come, as the system's ring with a stop square in it.
 struct OfflineCountryProgressRing: View {
     let fraction: Double
 
@@ -268,7 +246,6 @@ struct OfflineCountryProgressRing: View {
     private static let stopSide: CGFloat = 8
     private static let lineWidth: CGFloat = 2.5
     private static let trackOpacity = 0.3
-    /// A sliver of ring from the start, so a download that has not moved yet
-    /// still reads as one.
+    /// So a download that has not moved yet still reads as one.
     private static let visibleMinimum = 0.02
 }

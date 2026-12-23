@@ -2,49 +2,23 @@
 //  OfflineCountryDirectory.swift
 //  OpenHikes
 //
-//  What *Offline Maps* orders and finds its areas by, worked out once for a
-//  list rather than at every pass of the view that draws it: each area's
-//  name in the app's language, the letter that name is filed under, and how
-//  far the area is from the hiker. A name is a `Locale` lookup, a letter a
-//  collation's and a distance a walk round an outline; the list is hundreds
-//  of areas, and its body runs again at every keystroke in its search field.
-//
-//  Nor is it worked out in the body, or on the main actor, but for the
-//  letters (#1536). Near a known position each area is measured to the
-//  nearest point of its outline, and the world's outlines are some 180,000
-//  points: 37 to 47 ms on the main actor, in a Debug build on a simulator,
-//  as the list opened, as a new list came off the server and as the
-//  position was read. So the names, the distances and the orders they give
-//  are ``Measured`` off it, and only the letters are filed on it, because
-//  the collation they come from is UIKit's: 0.3 ms of the same build
-//  (``OfflineCountryDirectoryCache``).
-//
-//  ## The three orders
+//  What *Offline Maps* orders and finds its areas by: each area's name in the
+//  app's language, the letter it is filed under, and how far the area is from
+//  the hiker. Worked out once for a list, because the body runs again at every
+//  keystroke, and off the main actor (``Measured``), because the outlines each
+//  area is measured to are some 180,000 points. Only the letters are filed on
+//  the main actor: their collation is UIKit's.
 //
 //  Whatever the order (``OfflineCountrySort``), the areas the hiker has asked
-//  for are listed first, in two sections that each keep the order's order:
-//  those not yet downloaded, whose download is waiting for Wi-Fi, coming
-//  down, being checked or stopped short, and then those downloaded. The two
-//  are apart because only the second draws with no signal, and a heading
-//  over both said so of the first too (#1533). An area downloaded stays one
-//  while an update or its zoom 15 comes down, because what it has draws
-//  meanwhile.
+//  for come first: those not yet downloaded, then those downloaded, apart
+//  because only the second draw with no signal. An area downloaded stays one
+//  while an update or its zoom 15 comes down.
 //
-//  - **By name** the rest is a directory: every country under the letter its
-//    name is filed under, which the list's index jumps to, and a country
-//    split by region as one line that holds all its regions.
-//  - **Nearest first** and **largest first** are flat. A region is a line of
-//    its own there, named with its country, because under its country it
-//    could not stand where its distance or its size puts it. Nearest first
-//    keeps *Nearby* as a heading over the areas a day out reaches. Further
-//    off the distance is only good enough to order by: it is measured on a
-//    flat map round the hiker (``OfflineCountryManifest/Country/kilometers(from:)``).
-//
-//  ## A search
-//
-//  A search is none of the three: the areas whose names answer it, best
-//  first by ``HikeNameMatch``'s rule, whatever order the list is in. A region
-//  answers to its country's name too, so *United States* finds its states.
+//  - **By name** the rest is a directory: every country under its letter, and a
+//    country split by region as one line that holds its regions.
+//  - **Nearest first** and **largest first** are flat: a region is a line of
+//    its own, because under its country it could not stand where its distance
+//    or its size puts it.
 //
 
 import Algorithms
@@ -57,17 +31,14 @@ import UIKit
 nonisolated struct OfflineCountryDirectory: Sendable {
     typealias Country = OfflineCountryManifest.Country
 
-    /// An area, with what the list reads of it.
     struct Entry: Sendable {
         let country: Country
-        /// Its name, with its country's after a region's: what a flat list
-        /// and a search call it.
+        /// Its name, with its country's after a region's.
         let fullName: String
         /// How far it is from the hiker, where their position is known.
         let kilometers: Double?
     }
 
-    /// A line of the list by name, with the letter it is filed under.
     private struct Line: Sendable {
         let letter: OfflineCountryLetter
         let listing: OfflineCountryListing
@@ -76,12 +47,10 @@ nonisolated struct OfflineCountryDirectory: Sendable {
     /// How far *Nearby* reaches.
     static let nearbyKilometers = 250.0
 
-    /// Every area, by name.
     let entries: [Entry]
     /// Whether the hiker's position is known, and with it each area's
     /// distance.
     let hasPosition: Bool
-    /// The list by name, in its order.
     private let lines: [Line]
     /// ``entries``' indices, nearest first.
     private let nearestFirst: [Int]
@@ -91,20 +60,16 @@ nonisolated struct OfflineCountryDirectory: Sendable {
     /// - Parameters:
     ///   - listed: Every area to list, by name: ``OfflineCountries/listed``.
     ///   - near: Where the hiker is.
-    ///   - letter: The letter a name is filed under.
     init(listed: [Country], near: CLLocationCoordinate2D?, letter: (String) -> OfflineCountryLetter) {
         self.init(Measured(listed: listed, near: near), letter: letter)
     }
 
-    /// Every country, and every country split by region with its regions
-    /// under it, by letter and then by name: what was `measured`, filed
-    /// under the letters `letter` gives.
+    /// What was `measured`, filed under the letters `letter` gives.
     init(_ measured: Measured, letter: (String) -> OfflineCountryLetter) {
         entries = measured.entries
         hasPosition = measured.hasPosition
         nearestFirst = measured.nearestFirst
-        // In their names' order already, and each letter's group keeps it, so
-        // filing is grouping by letter and putting the letters in order.
+        // In their names' order already, and each letter's group keeps it.
         let byLetter = measured.named
             .map { Line(letter: letter($0.name), listing: $0.listing) }
             .grouped(by: \.letter.order)
@@ -113,8 +78,7 @@ nonisolated struct OfflineCountryDirectory: Sendable {
 }
 
 nonisolated extension OfflineCountryDirectory {
-    /// What a directory is made from: the list off the server, what is
-    /// downloaded, and where the hiker was as the list came up.
+    /// What a directory is made from.
     struct Source: Sendable {
         let offered: [Country]
         let installed: [String: OfflineCountryStore.Record]
@@ -134,19 +98,16 @@ nonisolated extension OfflineCountryDirectory {
         }
     }
 
-    /// A directory but for its letters: every area's names and distance,
-    /// the order nearest first, and the list by name in its names' order.
-    /// All a directory costs, and nothing of the main actor's.
+    /// A directory but for its letters: all it costs, and nothing of the main
+    /// actor's.
     struct Measured: Sendable {
         let entries: [Entry]
         let hasPosition: Bool
         /// ``entries``' indices, nearest first.
         let nearestFirst: [Int]
-        /// Every country, and every country split by region as the line
-        /// that holds its regions, by name.
+        /// Every country, and every country split by region, by name.
         let named: [(name: String, listing: OfflineCountryListing)]
 
-        /// Measures the areas `source` lists: ``OfflineCountries/listed``.
         init(from source: Source) {
             self.init(
                 listed: OfflineCountries.listed(offered: source.offered, installed: source.installed),
@@ -187,19 +148,15 @@ nonisolated extension OfflineCountryDirectory {
     }
 }
 
-/// The orders and the search, on the main actor, where the list reads them
-/// as it draws.
+/// The orders and the search, on the main actor, where the list reads them.
 extension OfflineCountryDirectory {
     // MARK: - The orders
 
-    /// What an order puts at the head of the list, and the rest under its
-    /// headings.
+    /// The areas asked for, and the rest under the order's headings.
     private typealias Ordered = (held: [Country], parts: [OfflineCountrySections.Part])
 
-    /// The list in `sort`'s order: what `holding` says is not yet downloaded,
-    /// then what it says is downloaded, then the rest under the order's
-    /// headings. By name where the order is nearest first and no position is
-    /// known.
+    /// The list in `sort`'s order. By name where the order is nearest first and
+    /// no position is known.
     ///
     /// - Parameters:
     ///   - holding: Where an area the hiker has asked for stands, and `nil`
@@ -223,15 +180,13 @@ extension OfflineCountryDirectory {
     }
 
     private func largest(isHeld: (Country) -> Bool, byteCount: (Country) -> Int64) -> Ordered {
-        // Each measured once, and the name's order kept among equals.
+        // The name's order is kept among equals.
         let sized: [(bytes: Int64, index: Int)] = entries.indices.map { (byteCount(entries[$0].country), $0) }
         let largestFirst = sized
             .sorted { first, second in
                 first.bytes == second.bytes ? first.index < second.index : first.bytes > second.bytes
             }
             .map { entries[$0.index].country }
-        // `partitioned(by:)` answers (does not satisfy, satisfies), and each
-        // half keeps the order above.
         let (rest, held) = largestFirst.partitioned(by: isHeld)
         return (held, Self.parts([(.all, rest)]))
     }
@@ -239,11 +194,10 @@ extension OfflineCountryDirectory {
     private func named(isHeld: (Country) -> Bool) -> Ordered {
         let listed = lines.filter { line in
             // A country asked for is listed above. A split country is never
-            // one, and keeps every region under it, those asked for too.
+            // one, and keeps every region under it.
             guard case let .area(country) = line.listing else { return true }
             return !isHeld(country)
         }
-        // The lines are in their letters' order, so each letter's are a run.
         let parts = listed.chunked(on: \.letter.title).map { title, run in
             OfflineCountrySections.Part(heading: .letter(title), lines: run.map(\.listing))
         }
@@ -266,7 +220,7 @@ extension OfflineCountryDirectory {
         return (held, Self.parts([(.nearby, nearby), (.all, rest)]))
     }
 
-    /// Flat parts, each area a line of its own, without the empty ones.
+    /// Flat parts, without the empty ones.
     private static func parts(
         _ headed: [(heading: OfflineCountrySections.Part.Heading, areas: [Country])]
     ) -> [OfflineCountrySections.Part] {
@@ -276,24 +230,22 @@ extension OfflineCountryDirectory {
 
     // MARK: - A search
 
-    /// The areas whose names answer `query`, best first: a name that starts
-    /// with it before one that only contains it.
+    /// The areas whose names answer `query`, best first. A region answers to
+    /// its country's name too.
     func areas(matching query: String) -> [Country] {
         HikeNameMatch.rankedIndices(of: entries.map(\.fullName), matching: query).map { entries[$0].country }
     }
 }
 
-/// The letter a name is filed under in a list by name, and where that letter
-/// stands among the others.
+/// The letter a name is filed under, and where it stands among the others.
 nonisolated struct OfflineCountryLetter: Sendable {
     let order: Int
     /// What the section it heads, and the list's index, call it.
     let title: String
 
     /// The letters of the app's language, as the system files a name under
-    /// them: `É` under `E` in French, `Ł` after `L` in Polish, and a name
-    /// that starts with no letter of the alphabet under `#`, last. On the
-    /// main actor, because the collation is UIKit's.
+    /// them: `É` under `E` in French, `Ł` after `L` in Polish, and a name that
+    /// starts with no letter under `#`, last.
     @MainActor
     static func ofTheAppLanguage() -> (String) -> Self {
         #if canImport(UIKit)
@@ -316,15 +268,14 @@ nonisolated struct OfflineCountryLetter: Sendable {
 struct OfflineCountrySections: Equatable {
     /// Where an area the hiker has asked for stands.
     enum Holding {
-        /// It is on the device, whether or not an update or its zoom 15 is
-        /// coming down to it.
+        /// It is on the device, even while an update or its zoom 15 is coming
+        /// down.
         case downloaded
-        /// Its download has not finished: it is waiting for Wi-Fi, coming
-        /// down, being checked or stopped short.
+        /// Its download is waiting for Wi-Fi, coming down, being checked or
+        /// stopped short.
         case unfinished
     }
 
-    /// One heading of the list, and the lines under it.
     struct Part: Equatable, Identifiable {
         enum Heading: Hashable {
             /// Every area not listed above it.
@@ -341,18 +292,16 @@ struct OfflineCountrySections: Equatable {
         var id: Heading { heading }
     }
 
-    /// What *Not Yet Downloaded* lists: the downloads asked for that have
-    /// not finished.
+    /// What *Not Yet Downloaded* lists.
     var unfinished: [OfflineCountryManifest.Country] = []
-    /// What *Downloaded* lists: the areas on the device.
+    /// What *Downloaded* lists.
     var downloaded: [OfflineCountryManifest.Country] = []
     /// Everything else, under the order's headings.
     var parts: [Part]
 
-    /// Where the list goes to show `id`: its row in *Not Yet Downloaded* or
-    /// *Downloaded* if it has one there, else its line further down, opening
-    /// the country a region is under. `nil` where the list has no line for
-    /// it.
+    /// Where the list goes to show `id`: its row at the head of the list if it
+    /// has one there, else its line further down, opening the country a region
+    /// is under. `nil` where the list has no line for it.
     func scrollTarget(for id: String) -> (rowID: String, opening: String?)? {
         let isID = { (country: OfflineCountryManifest.Country) in country.id == id }
         if unfinished.contains(where: isID) || downloaded.contains(where: isID) { return (id, nil) }
@@ -373,24 +322,20 @@ struct OfflineCountrySections: Equatable {
     /// the head of the list.
     static func groupRowID(_ id: String) -> String { "group-\(id)" }
 
-    /// The list's next step towards showing an area.
     enum Reveal: Equatable {
-        /// Open the country the area is under. Its regions join the list on
-        /// the pass after, and a scroll asked for before then finds no row to
-        /// go to, so the scroll waits for them.
+        /// Open the country the area is under, and scroll once its regions have
+        /// joined the list: before then there is no row to go to.
         case open(String)
         /// Go to the row.
         case scroll(to: String)
-        /// Wait: the list has no line for the area. The map draws the list
-        /// off the server as it is now, and the list draws the directory
-        /// last prepared until the next is, so an area the map offers can be
-        /// one the list does not hold yet. A scroll to it would find no row
-        /// and be spent.
+        /// Wait: the list has no line for the area. The map draws the server's
+        /// list as it is now, and the list the directory last prepared, so a
+        /// scroll would find no row and be spent.
         case wait
     }
 
-    /// What the list does next to show `id`, with `expanded` the split
-    /// countries already open in it.
+    /// What the list does next to show `id`, with the split countries in
+    /// `expanded` already open.
     func reveal(_ id: String, expanded: Set<String>) -> Reveal {
         guard let target = scrollTarget(for: id) else { return .wait }
         if let group = target.opening, !expanded.contains(group) { return .open(group) }
@@ -398,8 +343,7 @@ struct OfflineCountrySections: Equatable {
     }
 }
 
-/// A line of the list: an area, or a country split by region, which holds
-/// all its regions.
+/// A line of the list: an area, or a country split by region.
 nonisolated enum OfflineCountryListing: Equatable, Identifiable, Sendable {
     case area(OfflineCountryManifest.Country)
     case group(id: String, regions: [OfflineCountryManifest.Country])
@@ -413,37 +357,21 @@ nonisolated enum OfflineCountryListing: Equatable, Identifiable, Sendable {
 }
 
 /// Prepares the directory off the main actor, and keeps it across the list's
-/// body passes, which far outnumber the changes to what it is made from: a
-/// new list off the server, an area downloaded or deleted, and the hiker's
-/// position as the list comes up.
+/// body passes. The one last prepared stays on screen until the next is ready,
+/// and one is put on screen only while the model's list is still the one it was
+/// measured from.
 ///
-/// The list's task for each ``Key`` prepares it (``prepare(_:from:isCurrent:)``),
-/// and the directory last prepared stays on screen meanwhile. One is put on
-/// screen only while the list is still made from what it was measured from:
-/// a newer list, a download or the position read as the list came up passes
-/// over one measured before it, and the list going away cancels it.
-///
-/// Keyed on ``OfflineCountries/catalogRevision``, which the model counts, and
-/// never on the areas themselves: every read of the list off the server
-/// writes the model's, mostly with what it held, and an equal list written
-/// over the model's swaps its storage without a word, so a key of the areas
-/// compared two decodes of the world outline by outline in the body after
-/// every refresh, some 9 ms in a Debug build. The directory is still made
-/// from the areas, not their ids and builds: a list off the server can
-/// correct a region's name at the same build, and the revision moves for it.
-///
-/// Kept by ``OfflineCountriesListState``, so a turn of the phone, which
-/// builds the list again in the other host, draws the directory it had
-/// while the new host's is prepared, rather than its loading state.
+/// Keyed on ``OfflineCountries/catalogRevision`` and never on the areas
+/// themselves, whose outlines the body would then compare after every refresh.
+/// The directory is still made from the areas, not their ids and builds: the
+/// server can correct a region's name at the same build, and the revision moves
+/// for it.
 @Observable
 final class OfflineCountryDirectoryCache {
     typealias Source = OfflineCountryDirectory.Source
-    /// Measures what a directory is made from, wherever it is called.
     typealias Measure = @Sendable (Source) async -> OfflineCountryDirectory.Measured
 
-    /// What a directory is asked for by: the revision of the list off the
-    /// server and what is downloaded, and where the hiker was as the list
-    /// came up.
+    /// What a directory is asked for by.
     struct Key: Hashable {
         let catalog: Int
         let latitude: Double?
@@ -456,23 +384,18 @@ final class OfflineCountryDirectoryCache {
         }
     }
 
-    /// The directory last prepared, or `nil` until the first is.
     private(set) var directory: OfflineCountryDirectory?
-    /// The key ``directory`` was prepared for: what the list waits on to go
-    /// to an area the directory before did not hold.
+    /// The key ``directory`` was prepared for.
     private(set) var shown: Key?
-    /// Directories put on screen. A key asked for again is not measured
-    /// again, so this is what a suite holds the keeping to.
+    /// Directories put on screen, for a suite to hold the keeping to.
     @ObservationIgnored private(set) var builds = 0
 
-    /// The key last asked for. A measuring for an earlier one gives way to
-    /// it: two hosts of the list, as a turn of the phone hands it from one to
-    /// the other, ask for their own, and the later one is the one drawn.
+    /// The key last asked for. A turn of the phone has two hosts of the list
+    /// ask for their own, and only the later one's is drawn.
     @ObservationIgnored private var asked: Key?
     @ObservationIgnored private let measure: Measure
 
-    /// - Parameter measure: Measures what a directory is made from: a
-    ///   suite's own, to hold a measuring back.
+    /// - Parameter measure: A suite's own, to hold a measuring back.
     init(measure: @escaping Measure = { OfflineCountryDirectory.Measured(from: $0) }) {
         self.measure = measure
     }
@@ -481,10 +404,9 @@ final class OfflineCountryDirectoryCache {
     /// we're on the main actor — see ``LocationManager``'s deinit for why.
     nonisolated deinit { /* intentionally empty */ }
 
-    /// Prepares the directory of `key` from `source`, what the model held for
-    /// it as the task began, and puts it on screen unless the task was
-    /// cancelled, a later key was asked for, or `isCurrent` says the model's
-    /// list has moved on since. Nothing is measured for the key on screen.
+    /// Prepares the directory of `key` from `source`, and puts it on screen
+    /// unless the task was cancelled, a later key was asked for, or `isCurrent`
+    /// says the model's list has moved on since.
     func prepare(_ key: Key, from source: Source, isCurrent: () -> Bool) async {
         asked = key
         guard key != shown else { return }

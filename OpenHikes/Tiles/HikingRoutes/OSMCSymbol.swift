@@ -2,34 +2,31 @@
 //  OSMCSymbol.swift
 //  OpenHikes
 //
-//  The waymark painted on the trees and rocks along a route, as OpenStreetMap
-//  describes it in a route's `osmc:symbol` tag.
+//  The waymark painted along a route, as OpenStreetMap describes it in a
+//  route's `osmc:symbol` tag.
 //
-//  The tag is `waycolour:background[:foreground][:foreground2][:text:textcolour]`
-//  — see the OpenStreetMap wiki's *Key:osmc:symbol*. `red:white:red_bar` is the
-//  Alps' red-white-red; `blue:white:blue_bar:E4:black` adds the route's number.
-//  The way colour is the line's, which the layer draws by network instead, so
-//  it is read past. A background is a colour, or a colour and a shape —
-//  `white_circle`, `blue_frame`, `yellow_round`; a foreground is a colour and a
-//  shape, `red_bar`, `blue_dot`, `black_triangle_line`.
+//  The tag is
+//  `waycolour:background[:foreground][:foreground2][:text:textcolour]` (the
+//  wiki's *Key:osmc:symbol*): `blue:white:blue_bar:E4:black`. A background is a
+//  colour, or a colour and a shape; a foreground is a colour and a shape. The
+//  way colour is read past, because the layer colours a line by its network.
 //
-//  **Only what this file can draw is kept.** A shape it does not know — the
-//  wiki lists hikers, shells, wolf hooks and more — is dropped rather than
-//  guessed at, and a tag that names no background at all is no symbol.
+//  **Only what this file can draw is kept.** A shape it does not know is
+//  dropped rather than guessed at, and a tag that names no background is no
+//  symbol.
 //
 //  **The fields are told apart by their places**, as Waymarked Trails reads
-//  them: with one field after the foreground it is a second foreground when
-//  it names one and a text in black when it does not; with two they are the
-//  text and its colour; with three, a second foreground and then the text and
-//  its colour. A text longer than four characters is left out, not cut: a
-//  sign is sixteen pixels wide, and half a number is a different number.
+//  them: one field after the foreground is a second foreground when it names
+//  one and a text in black when it does not; two are the text and its colour;
+//  three, a second foreground and then the text and its colour. A text longer
+//  than four characters is left out, not cut: half a number is a different
+//  number.
 //
 
 import Foundation
 
-/// One `osmc:symbol`, as far as the layer draws it.
 nonisolated struct OSMCSymbol: Hashable, Sendable {
-    /// The colours the wiki lists, `grey` read as `gray`.
+    /// The colours the wiki lists.
     nonisolated enum Paint: String, Sendable {
         case black = "black"
         case blue = "blue"
@@ -49,7 +46,6 @@ nonisolated struct OSMCSymbol: Hashable, Sendable {
         }
     }
 
-    /// How the background fills the sign.
     nonisolated enum Ground: String, Sendable {
         /// A ring of the colour on white.
         case circle = "circle"
@@ -61,7 +57,6 @@ nonisolated struct OSMCSymbol: Hashable, Sendable {
         case round = "round"
     }
 
-    /// The marks the layer draws, by the wiki's names.
     nonisolated enum Shape: String, Sendable {
         case arch = "arch"
         case backslash = "backslash"
@@ -100,7 +95,6 @@ nonisolated struct OSMCSymbol: Hashable, Sendable {
         var shape: Shape
     }
 
-    /// The longest text a sign carries; a longer one is left out.
     static let maximumTextLength = 4
 
     var background: Background
@@ -108,8 +102,7 @@ nonisolated struct OSMCSymbol: Hashable, Sendable {
     var text: String?
     var textPaint: Paint
 
-    /// The symbol a tag describes, or `nil` when it names no background this
-    /// file can draw.
+    /// `nil` when the tag names no background this file can draw.
     init?(tag: String) {
         let fields = tag.split(separator: ":", omittingEmptySubsequences: false)
             .map { $0.trimmingCharacters(in: .whitespaces)[...] }
@@ -118,7 +111,7 @@ nonisolated struct OSMCSymbol: Hashable, Sendable {
         foregrounds = []
         text = nil
         textPaint = .black
-        // What follows the first foreground: see this file's header.
+        // See this file's header.
         let rest = Array(fields.dropFirst(Self.firstExtraField))
         var marks = Array(fields.dropFirst(2).prefix(1))
         switch rest.count {

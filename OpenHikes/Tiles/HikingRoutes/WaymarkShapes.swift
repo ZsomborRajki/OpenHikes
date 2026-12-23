@@ -3,20 +3,15 @@
 //  OpenHikes
 //
 //  The marks an `osmc:symbol` foreground names, drawn into a sign's frame,
-//  and the colours they are painted in.
-//
-//  Laid out on the sign's height, in thirds, quarters, sixths and eighths,
 //  after the drawings on the OpenStreetMap wiki's *Key:osmc:symbol* page. A
-//  band or a stripe spans the sign however wide its text made it; a shape —
-//  a dot, a diamond, a triangle — keeps to the square in its middle, so a
-//  wide sign does not stretch it.
+//  band or a stripe spans the sign however wide its text made it; a shape keeps
+//  to the square in its middle, so a wide sign does not stretch it.
 //
 
 import CoreGraphics
 import Foundation
 
 nonisolated enum WaymarkShapes {
-    /// The square in the middle of `frame`, as tall as it.
     static func square(in frame: CGRect) -> CGRect {
         CGRect(x: frame.midX - frame.height / 2, y: frame.minY, width: frame.height, height: frame.height)
     }
@@ -55,7 +50,6 @@ nonisolated enum WaymarkShapes {
         context.restoreGState()
     }
 
-    /// The colour a paint is drawn in.
     static func color(of paint: OSMCSymbol.Paint) -> CGColor {
         switch paint {
         case .black: black
@@ -71,8 +65,7 @@ nonisolated enum WaymarkShapes {
         }
     }
 
-    // The paints as Waymarked Trails mixes them, so a red-white-red here is
-    // the red-white-red a hiker has seen on its map.
+    // The paints as Waymarked Trails mixes them.
     private static let black = HikingRoutesStyle.color("#000000")
     private static let blue = HikingRoutesStyle.color("#0833FF")
     private static let brown = HikingRoutesStyle.color("#96521C")

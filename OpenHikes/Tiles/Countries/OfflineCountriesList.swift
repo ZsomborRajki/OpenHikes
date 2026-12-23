@@ -2,25 +2,17 @@
 //  OfflineCountriesList.swift
 //  OpenHikes
 //
-//  *Offline Maps*' list: a field to search the areas by name and the order
-//  they are in, over the list itself, which says which map the downloads are
-//  for, holds *Extra Detail*, and then lists the downloads not yet in, what
-//  is downloaded, and every other area in the order chosen
-//  (``OfflineCountrySort``).
-//  By name the countries stand under their letters, with the letters down
-//  the trailing edge to jump by, and the few split by size open to their
-//  states or provinces. The same list under the map, where a row shows its
-//  area on the map behind it, and in Settings, beside the storage it costs.
+//  *Offline Maps*' list: a search field and the order over it, then which map
+//  the downloads are for, the switches, the downloads not yet in, what is
+//  downloaded, and every other area in the order chosen
+//  (``OfflineCountrySort``). The same list stands under the map and in
+//  Settings.
 //
-//  The body reads the list's revision, what is installed, *Extra Detail*,
-//  the order and the query, which change a few times a visit or once a
-//  keystroke. What it orders and finds the areas by is prepared off the main
-//  actor, by a task for each revision of the list and each position, and
-//  kept across those passes, the last one drawn until the next is ready
-//  (``OfflineCountryDirectoryCache``). A download's progress is read by its
-//  row alone. The query, the order, the countries open and that directory
-//  are kept outside it (``OfflineCountriesListState``), because under the
-//  map a turn of the phone builds the list again.
+//  The body reads only what changes a few times a visit or once a keystroke.
+//  What it orders and finds the areas by is prepared off the main actor and
+//  kept across those passes (``OfflineCountryDirectoryCache``), a download's
+//  progress is read by its row alone, and what a turn of the phone must not
+//  lose is in ``OfflineCountriesListState``.
 //
 
 import CoreLocation
@@ -28,25 +20,21 @@ import SwiftUI
 
 struct OfflineCountriesList: View {
     let countries: OfflineCountries
-    /// The search, the order picked, the countries open and the directory.
     @Bindable var state: OfflineCountriesListState
-    /// Where the hiker is, read once as the list comes up, for the order it
-    /// opens in.
+    /// Where the hiker is, read once as the list comes up.
     let near: CLLocationCoordinate2D?
     var selectedID: String?
-    /// Whether the list stands over the map, on the sheet's or the side
-    /// panel's glass, rather than on Settings' own ground.
+    /// Whether the list stands over the map, on glass, rather than on Settings'
+    /// own ground.
     var isOverMap = false
-    /// Whether the list stands at its full height, which a sheet at its
-    /// middle does not: the search field gives the keyboard up there, and
-    /// the index, which needs the height, is put away.
+    /// Whether the list stands at its full height, which a sheet at its middle
+    /// does not: the search field gives the keyboard up there, and the index is
+    /// put away.
     var hasFullHeight = true
-    /// The search field took the keyboard.
     var onSearch: () -> Void = { /* No sheet to raise. */ }
     var onSelect: (OfflineCountryManifest.Country) -> Void = { _ in /* No map to show it on. */ }
 
-    /// The area the list owes a scroll to, chosen by a row or on the map,
-    /// until a list that holds its row has gone to it.
+    /// The area chosen by a row or on the map that the list owes a scroll to.
     @State private var revealing: String?
     @FocusState private var isSearchFocused: Bool
 
@@ -63,8 +51,7 @@ struct OfflineCountriesList: View {
             let key = OfflineCountryDirectoryCache.Key(catalog: countries.catalogRevision, near: near)
             prepared
                 .task(id: key) {
-                    // The list as the model holds it now, outside the body,
-                    // and put on screen only while the model holds it still.
+                    // The list as the model holds it now, outside the body.
                     let source = OfflineCountryDirectory.Source(
                         offered: countries.offered,
                         installed: countries.installed,
@@ -73,9 +60,8 @@ struct OfflineCountriesList: View {
                     await directories.prepare(key, from: source) { countries.catalogRevision == key.catalog }
                 }
                 // Here rather than on the list, which is not drawn until the
-                // first directory is prepared: the map outlines the list off
-                // the server, and an area chosen there before then is owed a
-                // scroll all the same.
+                // first directory is prepared: an area chosen on the map before
+                // then is owed a scroll all the same.
                 .onChange(of: selectedID) { _, id in
                     guard let id else { return }
                     revealing = id
@@ -84,7 +70,6 @@ struct OfflineCountriesList: View {
         }
     }
 
-    /// The list, once a directory is prepared and has areas in it.
     @ViewBuilder private var prepared: some View {
         if let directory = directories.directory, !directory.isEmpty {
             content(directory)
@@ -93,8 +78,8 @@ struct OfflineCountriesList: View {
         }
     }
 
-    /// - Parameter isPrepared: Whether a directory is prepared: until one
-    ///   is, the list is still coming, whatever the server answered.
+    /// - Parameter isPrepared: Whether a directory is prepared: until one is, the
+    ///   list is still coming, whatever the server answered.
     @ViewBuilder
     private func emptyState(isPrepared: Bool) -> some View {
         if isPrepared, countries.listPhase == .failed {
@@ -139,10 +124,8 @@ struct OfflineCountriesList: View {
         }
     }
 
-    /// What the list goes to an area again on: the area it owes a scroll to,
-    /// and the directory it draws. One change, so that a directory drawn as
-    /// an area is chosen asks once, and a country opened is not scrolled
-    /// into before its regions are in the list.
+    /// What the list goes to an area again on. One change, so that a directory
+    /// drawn as an area is chosen asks once.
     private struct OwedScroll: Equatable {
         let id: String?
         let directory: OfflineCountryDirectoryCache.Key?
@@ -166,23 +149,18 @@ struct OfflineCountriesList: View {
                         section(part, isLast: part.id == sections.parts.last?.id)
                     }
                 }
-                // Over the map, the cards the hike detail's are. A sheet draws
-                // a grouped list's own cards on its glass without asking, but
-                // on ``MapSidePanel``, which is no presentation, every one was
-                // opaque, *Extra Detail* included: white beside the map, or
-                // near black in dark. An area's row sets its own, for its
-                // tint when chosen — see ``OfflineCountryRow``.
+                // A sheet draws a grouped list's own cards on its glass, but on
+                // ``MapSidePanel``, which is no presentation, they are opaque.
+                // An area's row sets its own (``OfflineCountryRow``).
                 .placeCardRows(isOverMap)
             }
-            // A list of its own an order, so another order starts at its head
-            // rather than as far down as the last one was scrolled.
+            // A list of its own an order, so another order starts at its head.
             .id(sort)
-            // What the side panel stands as tall as — see ``SidePanelFit``.
             .fitsSidePanel()
             .scrollDismissesKeyboard(.immediately)
-            // As the list comes up too: a search gives way to it with the
-            // area it owes a scroll to already chosen. And as a newer
-            // directory is drawn, which may be the first to hold it.
+            // As the list comes up too, because a search gives way to it with
+            // the area already chosen, and as a newer directory is drawn, which
+            // may be the first to hold it.
             .onChange(of: OwedScroll(id: revealing, directory: directories.shown), initial: true) {
                 reveal(in: sections, with: scroller)
             }
@@ -193,8 +171,8 @@ struct OfflineCountriesList: View {
         }
     }
 
-    /// Goes to the area the list owes a scroll to, or first opens the
-    /// country it is under (``OfflineCountrySections/reveal(_:expanded:)``).
+    /// Goes to the area the list owes a scroll to, or first opens the country
+    /// it is under.
     private func reveal(in sections: OfflineCountrySections, with scroller: ScrollViewProxy) {
         guard let id = revealing else { return }
         switch sections.reveal(id, expanded: state.expanded) {
@@ -237,15 +215,13 @@ struct OfflineCountriesList: View {
             }
         }
         if case let .letter(letter) = part.heading {
-            // Only at the list's full height: at a sheet's middle the
-            // letters do not fit down its edge.
+            // At a sheet's middle the letters do not fit down its edge.
             section.sectionIndexLetter(letter, isShown: hasFullHeight)
         } else {
             section
         }
     }
 
-    /// What a search found, best first, or that it found nothing.
     @ViewBuilder
     private func results(_ found: [OfflineCountryManifest.Country], for asked: String) -> some View {
         if found.isEmpty {
@@ -258,9 +234,8 @@ struct OfflineCountriesList: View {
                 .contentMargins(.top, 0, for: .scrollContent)
                 .fitsSidePanel()
                 .scrollDismissesKeyboard(.immediately)
-                // An area chosen on the map that the search holds is gone to
-                // here; one it does not hold has cleared the search, and the
-                // list it gave way to goes to it.
+                // An area chosen on the map that the search does not hold has
+                // cleared the search, and the list goes to it.
                 .onChange(of: revealing, initial: true) { _, id in
                     guard let id, found.contains(where: { $0.id == id }) else { return }
                     revealing = nil

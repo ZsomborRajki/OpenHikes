@@ -4,11 +4,8 @@
 //
 //  *Offline Maps*, pushed into the map sheet from *Map Modes*: the list of
 //  countries over the map, with every country outlined behind it and the
-//  downloaded ones filled. A row shows its country on the map; a tap inside
-//  an outline chooses its row. The list's search field takes the whole sheet,
-//  as the sheet's own does. The map is the point of putting the list here
-//  rather than in Settings alone: whether the stretch of a trail over a
-//  border is in a download is a question the map answers at a glance.
+//  downloaded ones filled, so a hiker sees whether the stretch of a trail over
+//  a border is in a download.
 //
 
 import CoreLocation
@@ -18,12 +15,10 @@ struct OfflineCountriesScreen: View {
     let countries: OfflineCountries
     let locationManager: LocationManager
     let mapController: MapController
-    /// The sheet the list is in, for the height it stands at: its middle to
-    /// show an area on the map, and the whole of it to search in. Only the
-    /// coarse flag is read here, so a drag re-runs this once it settles.
+    /// The sheet the list is in, for the height it stands at. Only the coarse
+    /// flag is read here, so a drag re-runs this once it settles.
     let presentation: SheetPresentation
-    /// What the list holds, kept by ``presentation`` so a turn of the phone
-    /// keeps it — see ``OfflineCountriesListState``.
+    /// Kept by ``presentation``, so a turn of the phone keeps it.
     let list: OfflineCountriesListState
 
     @State private var token: Int?
@@ -54,8 +49,8 @@ struct OfflineCountriesScreen: View {
     }
 
     private func attach() {
-        // Once, as the list comes up: the hiker's position moving under an
-        // open list must not reorder it.
+        // Once: the hiker's position moving under an open list must not reorder
+        // it.
         near = locationManager.coordinate
         token = countries.outlines.attach { id in select(id, framing: false) }
         showOutlines()
@@ -78,8 +73,8 @@ struct OfflineCountriesScreen: View {
         )
     }
 
-    /// Chooses a country's row, and with `framing`, which a row's tap asks
-    /// for and a tap on the map does not, moves the map to the whole of it.
+    /// Chooses a country's row, and with `framing`, for a row's tap, moves the
+    /// map to the whole of it.
     private func select(_ id: String, framing: Bool) {
         selectedID = id
         showOutlines()

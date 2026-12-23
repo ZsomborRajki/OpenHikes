@@ -3,18 +3,15 @@
 //  OpenHikes
 //
 //  A country's files come down in a background `URLSession`, one request a
-//  file however many tiles it holds, so a download carries on while the app
-//  is suspended and after it is quit. The session waits for Wi-Fi by itself:
-//  it is refused cellular, expensive and constrained paths, which is what
-//  ``TileNetworkPolicy`` says of every `.speculative` fetch. A file that
-//  failed part of the way is asked for again from where it stopped, with the
-//  resume data the session hands back and the `Range` the tile server
-//  honours.
+//  file, so a download carries on while the app is suspended and after the
+//  system ends it. The session waits for Wi-Fi by itself: it is refused
+//  cellular, expensive and constrained paths, as ``TileNetworkPolicy`` says of
+//  every `.speculative` fetch.
 //
-//  The session moves each finished file into the store's staging directory
-//  before its callback returns, because the system deletes it after that;
-//  ``OfflineCountries`` checks it and installs it. When the system wakes the
-//  app only to finish a download, the app's scene hands the wake to
+//  Each finished file is moved into staging before its callback returns,
+//  because the system deletes it after that, and ``OfflineCountries`` checks
+//  and installs it. When the system wakes the app only to finish a download,
+//  the app's scene hands the wake to
 //  ``BackgroundCountryDownloader/handleBackgroundEvents()``, and the next
 //  launch installs what landed.
 //
@@ -23,7 +20,6 @@ import Foundation
 import os
 import Synchronization
 
-/// One file of one area's download, as a task carries it.
 nonisolated struct OfflineCountryDownloadKey: Hashable, Sendable {
     let country: String
     let build: String
@@ -44,17 +40,11 @@ nonisolated struct OfflineCountryDownloadKey: Hashable, Sendable {
         self.init(country: parts[0], build: parts[1], role: kind)
     }
 
-    /// The file's name, as the manifest's path ends.
     var fileName: String { OfflineCountryManifest.File.name(area: country, build: build, role: role) }
 }
 
-/// One transfer of one file: the file, and the session task bringing it.
-///
-/// The file alone does not say which transfer an event is from. Cancelling
-/// an area and downloading it again asks for the same files of the same
-/// build under the same key, and the cancelled task can still finish, or
-/// report, after its replacement has begun. The task's identifier is what
-/// tells them apart, here and in the model.
+/// One transfer of one file. The task tells it from an earlier transfer of the
+/// same file, which has the same key (`OfflineCountryTransfers.swift`).
 nonisolated struct OfflineCountryTransfer: Hashable, Sendable {
     let key: OfflineCountryDownloadKey
     /// The session task's `taskIdentifier`, which a background session keeps
@@ -62,14 +52,12 @@ nonisolated struct OfflineCountryTransfer: Hashable, Sendable {
     let task: Int
 }
 
-/// What a download tells the countries' model, on the main actor.
 nonisolated enum OfflineCountryDownloadEvent: Sendable {
-    /// It stopped: with resume data where the session kept any, and
-    /// `cancelled` when that was asked for.
+    /// It stopped, with resume data where the session kept any, and `cancelled`
+    /// when that was asked for.
     case failed(OfflineCountryTransfer, resumeData: Data?, cancelled: Bool)
     /// The file is whole in the staging directory, under its key's name.
     case finished(OfflineCountryTransfer)
-    /// How many bytes of the file have come so far.
     case wrote(OfflineCountryTransfer, Int64)
 }
 
@@ -78,15 +66,13 @@ protocol OfflineCountryDownloading: AnyObject {
     /// Where events go. Set once, by the model.
     var onEvent: ((OfflineCountryDownloadEvent) -> Void)? { get set }
 
-    /// Starts bringing `key`'s file, and answers the task's identifier, which
-    /// every event about this transfer carries.
+    /// Starts bringing `key`'s file, and answers the task's identifier.
     @discardableResult func start(_ key: OfflineCountryDownloadKey, from url: URL, resumeData: Data?) -> Int
     func cancel(country: String)
-    /// Stops the one file `key` names, and leaves its area's others
-    /// running: what a try made again for fewer files no longer asks for.
+    /// Stops the one file `key` names, and leaves its area's others running.
     func cancel(_ key: OfflineCountryDownloadKey)
-    /// The files still coming down, after a relaunch, with what each has
-    /// written so far.
+    /// The files still coming down after a relaunch, with what each has written
+    /// so far.
     func running() async -> [OfflineCountryDownloadKey: Int64]
 }
 
@@ -95,17 +81,16 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
     /// One per process: a background session's identifier may be open once.
     static let shared = BackgroundCountryDownloader()
 
-    /// The background session's identifier, which the scene names to be
-    /// woken for it.
+    /// The scene names this to be woken for the session.
     nonisolated static let sessionIdentifier = (Bundle.main.bundleIdentifier ?? "OpenHikes") + ".offline-countries"
 
     var onEvent: ((OfflineCountryDownloadEvent) -> Void)?
     private let callbacks: SessionCallbacks
     private let session: URLSession
-    /// The tasks this launch started, by file, so a cancel reaches them at
-    /// once. The session lists its tasks only asynchronously, and a listing
-    /// that answered after the same area was asked for again would cancel
-    /// the new download too, whose cancellation the model does not hear.
+    /// The tasks this launch started, so a cancel reaches them at once. The
+    /// session lists its tasks asynchronously, and a listing that answered
+    /// after the same area was asked for again would cancel the new download
+    /// too.
     private var started: [OfflineCountryDownloadKey: URLSessionDownloadTask] = [:]
 
     private init() {
@@ -114,8 +99,8 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
         configuration.allowsExpensiveNetworkAccess = false
         configuration.allowsConstrainedNetworkAccess = false
         configuration.sessionSendsLaunchEvents = true
-        // Asked for now, by the hiker, so the system is not to wait for a
-        // better time of its own choosing.
+        // The hiker asked for it now, so the system is not to wait for a better
+        // time of its own choosing.
         configuration.isDiscretionary = false
         configuration.httpAdditionalHeaders = ["User-Agent": TileCache.userAgent]
         let delegate = SessionCallbacks()
@@ -130,7 +115,7 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
         let task = resumeData.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: url)
         task.taskDescription = key.taskDescription
         // Before the task runs, so its first callback finds it the file's
-        // current transfer, and any earlier one's finds it is not.
+        // current transfer.
         callbacks.start(OfflineCountryTransfer(key: key, task: task.taskIdentifier))
         started = started.filter { $0.value.state != .completed }
         started[key] = task
@@ -145,19 +130,16 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
     }
 
     func cancel(_ key: OfflineCountryDownloadKey) {
-        // First, as for an area.
         callbacks.cancel(key)
         cancelTasks { $0 == key }
     }
 
-    /// Cancels the session's tasks for the files `isMeant` picks.
     private func cancelTasks(for isMeant: @escaping @Sendable (OfflineCountryDownloadKey) -> Bool) {
         for (key, task) in started where isMeant(key) {
             task.cancel()
             started[key] = nil
         }
-        // What an earlier launch started is the session's alone to list,
-        // and whatever this one starts meanwhile is left to run.
+        // What an earlier launch started, only the session can list.
         session.getAllTasks { [self] tasks in
             onMainActor { [self] in
                 let current = Set(started.values.map(\.taskIdentifier))
@@ -179,28 +161,23 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
         return running
     }
 
-    /// Waits for the session to deliver what it has, for a launch the
-    /// system made only to finish a download.
+    /// Waits for the session to deliver what it has, for a launch the system
+    /// made only to finish a download.
     func handleBackgroundEvents() async {
         await callbacks.eventsDelivered()
     }
 
-    /// The session's callbacks, which arrive on its own queue.
     nonisolated private final class SessionCallbacks: NSObject, URLSessionDownloadDelegate, Sendable {
         private static let logger = Logger(subsystem: "OpenHikes", category: "OfflineCountries")
-        /// How often progress is passed on, at the most.
         private static let progressInterval: Duration = .milliseconds(500)
         private static let successRange = 200..<300
 
         private struct State {
             var deliver: (@Sendable (OfflineCountryDownloadEvent) -> Void)?
-            /// Which task each file's callbacks are taken from. Each callback
-            /// asks it and records what it did under the one lock, so a start
-            /// or a cancel on the main actor comes wholly before or wholly
-            /// after it.
+            /// Asked and recorded under the one lock, so a start or a cancel on
+            /// the main actor comes wholly before or wholly after a callback.
             var transfers = OfflineCountryTransfers()
             var waiters: [CheckedContinuation<Void, Never>] = []
-            /// The session said it was done before anything waited for it.
             var deliveredUnawaited = false
         }
 
@@ -223,8 +200,6 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
             state.withLock { $0.transfers.cancel(key) }
         }
 
-        /// The transfer `task` is. ``OfflineCountryTransfers`` says whether
-        /// it is its file's.
         private static func transfer(of task: URLSessionTask) -> OfflineCountryTransfer? {
             guard let key = task.taskDescription.flatMap(OfflineCountryDownloadKey.init) else { return nil }
             return OfflineCountryTransfer(key: key, task: task.taskIdentifier)
@@ -284,12 +259,10 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
             }
             // Where the model looks for it, whichever launch started the task.
             let staged = OfflineCountryStore.applicationSupport().stagingDirectory.appending(path: key.fileName)
-            // Now or never: the system deletes `location` once this returns,
-            // and that is all that becomes of a replaced task's file, or of
-            // a cancelled area's. Moved under the lock, so neither a
-            // replacement starting nor a cancel, after which the model
-            // deletes what was staged, falls between the question and the
-            // move: a rename within the app's container.
+            // Now or never: the system deletes `location` once this returns.
+            // Moved under the lock, so neither a replacement starting nor a
+            // cancel, after which the model deletes what was staged, falls
+            // between the question and the move.
             do {
                 let landed = try state.withLock { state in
                     try state.transfers.land(transfer) { try Self.move(location, to: staged) }
@@ -303,7 +276,7 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
             // A landed file's end has nothing more to say, and a replaced
-            // task's clears nothing of its replacement's.
+            // task's says nothing of its replacement.
             guard let transfer = Self.transfer(of: task),
                   state.withLock({ $0.transfers.end(transfer) }) == .stopped
             else { return }

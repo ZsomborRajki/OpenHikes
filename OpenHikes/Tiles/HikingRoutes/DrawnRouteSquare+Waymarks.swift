@@ -2,34 +2,23 @@
 //  DrawnRouteSquare+Waymarks.swift
 //  OpenHikes
 //
-//  Where a square's signs stand at a zoom: along each line, every so many
-//  tile pixels, and nowhere that would crowd another sign.
+//  Where a square's signs stand at a zoom, by Waymarked Trails' rules
+//  (``HikingRoutesStyle``). Each line is offered a sign for each of its routes,
+//  the longest lines first and every line's first sign before any line's
+//  second. A sign that would stand within the margin of another, or within the
+//  repeat distance of one the same as itself, is moved along its line a few
+//  pixels at a time, and left out when no place within the tolerance is clear.
 //
-//  The rules are Waymarked Trails' — see ``HikingRoutesStyle``. Each line is
-//  offered a sign for each of its routes, the longest lines first and every
-//  line's first sign before any line's second. A sign that would stand
-//  within the margin of another, or within the repeat distance of one the
-//  same as itself, is moved along its line a few pixels at a time, and left
-//  out when no place within the tolerance is clear. That is what puts the
-//  signs of routes that share a way in a row along it, and what keeps a
-//  valley of short lines from showing one waymark forty times.
+//  **Placed once for a square and a zoom, not once a tile.** Placed tile by
+//  tile, two neighbours could decide differently, and the map would show half a
+//  sign. A square places only the signs that stand on its own ground, so two
+//  squares never both place one; along a square's edge two may crowd.
 //
-//  **Placed once for a square and a zoom, not once a tile.** Every tile that
-//  shows a sign draws it from the same list, so a sign across the edge of
-//  two tiles is the same sign in both. Placed tile by tile, each tile
-//  weighed only the signs near it, two neighbours could decide differently,
-//  and the map showed half a sign. A square places only the signs that
-//  stand on its own ground, so two squares never both place one; they do
-//  not see each other's signs, and along a square's edge two may crowd.
-//
-//  **No deeper than ``deepestPlacementZoom``.** A square is placed whole,
-//  on whichever drawing thread asks first, and each zoom deeper doubles the
-//  pixels along its lines. The densest detail square of the world's build,
-//  in the Ardennes, placed 27,135 signs in 35 ms at zoom 18 and 462,852 in
-//  0.59 s at zoom 22, the depth of a phone's deepest tiles, measured in a
-//  release build on a Mac. Deeper than that zoom, its places are kept, so
-//  the signs stand as far apart on the ground as they do there, and further
-//  apart on the screen.
+//  **No deeper than ``deepestPlacementZoom``.** A square is placed whole, on
+//  whichever drawing thread asks first, and each zoom deeper doubles the pixels
+//  along its lines: the densest takes over half a second at a phone's deepest,
+//  22, even on a Mac. Past that zoom its places are kept, so the signs stand
+//  further apart on the screen.
 //
 
 import Algorithms
@@ -38,19 +27,15 @@ import Foundation
 import MapKit
 import Synchronization
 
-/// Where one sign stands.
 nonisolated struct PlacedWaymark: Sendable {
     /// On the world's own copy, even along a line that runs off its edge.
     let center: MKMapPoint
-    /// An index into the square's ``DrawnRouteSquare/signs``.
     let sign: Int
 }
 
-/// A square's signs at each zoom it has been drawn at.
-///
-/// A class so that every copy of a square shares what was worked out, and
-/// locked because MapKit draws tiles on several threads at once: the first
-/// tile to ask places the signs while the others wait for the same answer.
+/// A square's signs at each zoom it has been drawn at. A class so that every
+/// copy of a square shares them, and locked because MapKit draws on several
+/// threads: the first tile to ask places the signs while the others wait.
 nonisolated final class WaymarkPlacements: Sendable {
     private let placed = Mutex<[Int: [PlacedWaymark]]>([:])
 
@@ -65,10 +50,8 @@ nonisolated final class WaymarkPlacements: Sendable {
 }
 
 nonisolated extension DrawnRouteSquare {
-    /// The deepest zoom signs are placed for. See this file's header.
     static let deepestPlacementZoom = 18
 
-    /// The square's signs as they stand at `zoom`.
     func waymarks(atZoom zoom: Int) -> [PlacedWaymark] {
         guard !signs.isEmpty else { return [] }
         let placedAt = min(zoom, Self.deepestPlacementZoom)
@@ -93,12 +76,10 @@ nonisolated private struct WaymarkPlacer {
         let row: Int
     }
 
-    /// A cell's side: wide enough that a sign and the room around it touch
-    /// a handful of cells.
+    /// Wide enough that a sign and the room around it touch a handful of cells.
     private static let cellSide: Double = 128
 
-    /// How far a sign is moved along its line from where the spacing puts
-    /// it, nearest first.
+    /// How far a sign is moved along its line, nearest first.
     private static let shifts: [Double] = {
         let steps = Int(HikingRoutesStyle.positionTolerance / HikingRoutesStyle.positionStep)
         return [0] + (1...max(1, steps)).flatMap { step in
@@ -139,8 +120,8 @@ nonisolated private struct WaymarkPlacer {
         return placed
     }
 
-    /// Offers `line` its signs: one every ``WaymarkRule/spacing``, evenly,
-    /// and one in the middle of a line shorter than that.
+    /// Offers `line` its signs: one every ``WaymarkRule/spacing``, evenly, and
+    /// one in the middle of a line shorter than that.
     private mutating func place(_ sign: Int, along line: DrawnRouteSquare.Line) {
         let length = line.length * scale
         let count = max(1, Int(length / rule.spacing))
@@ -149,8 +130,8 @@ nonisolated private struct WaymarkPlacer {
             for shift in Self.shifts {
                 let along = wanted + shift
                 guard along >= 0, along <= length else { continue }
-                // On the world's own copy, which the square's ground is on: a
-                // line across the antimeridian runs off its edge.
+                // Where the square's ground is: a line across the antimeridian
+                // runs off the world's edge.
                 let point = DrawnRouteSquare.onTheWorld(
                     Self.point(at: along / scale, on: line.points, distances: line.distances)
                 )
@@ -160,7 +141,6 @@ nonisolated private struct WaymarkPlacer {
         }
     }
 
-    /// Stands `sign` at `point` unless it would crowd one already placed.
     private mutating func take(_ sign: Int, at point: MKMapPoint) -> Bool {
         let size = square.signSizes[sign]
         let rect = CGRect(
@@ -193,9 +173,7 @@ nonisolated private struct WaymarkPlacer {
         return product(columns, rows).map { Cell(column: $0, row: $1) }
     }
 
-    /// The point `distance` along the line.
     private static func point(at distance: Double, on points: [MKMapPoint], distances: [Double]) -> MKMapPoint {
-        // The first point at least `distance` along.
         let next = min(distances.partitioningIndex { $0 >= distance }, distances.count - 1)
         guard next > 0 else { return points[0] }
         let span = distances[next] - distances[next - 1]

@@ -3,31 +3,24 @@
 //  OpenHikes
 //
 //  One square of the hiking-routes layer, ready to stroke: its lines in map
-//  points, each with its bounding rectangle, the networks of the routes that
-//  share it and their signs, and joined end to end.
+//  points, joined end to end, each with its bounding rectangle, the networks of
+//  the routes that share it and their signs.
 //
-//  **Joined, because OpenStreetMap cuts a route into many short ways.** A
-//  square holds each way once — see ``RouteSquareFile`` — and a route is
-//  dozens of them, split at every junction and bridge. Stroked one way at a
-//  time, the overview square over the Alps was 105,663 lines of two points
-//  each, every one a subpath with two round caps: a zoom-7 tile took 6.9
-//  seconds to draw on a simulator, and every overlay on the map, the base
-//  map's tiles included, waited behind it. Ways that meet end to end are
-//  joined here, once, as a square is read — the ends are the same
-//  OpenStreetMap node, and simplification keeps ends, so they meet exactly.
+//  **Joined once, as a square is read,** because OpenStreetMap splits a route
+//  at every junction and bridge. Stroked one way at a time, a zoomed-out tile
+//  takes seconds, and every overlay on the map waits behind it. The ends are
+//  the same OpenStreetMap node, and simplification keeps ends, so they meet
+//  exactly.
 //
-//  **Joined only where the same routes run.** A line is a stretch every one
-//  of its routes shares, which is what a sign stands along and what
-//  ``HikingRoutesStyle`` strokes by: where a route leaves, the line ends and
-//  another begins.
+//  **Joined only where the same routes run.** Where a route leaves, the line
+//  ends and another begins, because signs and strokes go by the routes a line's
+//  whole length shares.
 //
-//  **The short way round the antimeridian.** A step from 179.9° to −179.9°
-//  is 21 km of ground, and taken as two map points it was a line back across
-//  the whole map, through Greenwich. Each step of a line here takes the short
-//  way instead, so a line that crosses runs on past the world's east or west
-//  edge, its first point where the map has it, and its box, its length and
-//  where its signs stand along it are all of the ground it crosses. The tiles
-//  at both edges of the map draw it — see ``HikingRoutesDrawing``.
+//  **The short way round the antimeridian.** Taken as two map points, a step
+//  from 179.9° to −179.9° is a line back across the whole map. Each step takes
+//  the short way instead, so a line that crosses runs on past the world's east
+//  or west edge, and its box and its length with it. The tiles at both edges
+//  draw it (``HikingRoutesDrawing``).
 //
 
 import Algorithms
@@ -39,43 +32,36 @@ import OrderedCollections
 
 nonisolated struct DrawnRouteSquare: Sendable {
     nonisolated struct Line: Sendable {
-        /// Every network among the routes that share this line.
         let networks: RouteNetworkSet
-        /// Those routes' signs, as indices into the square's
-        /// ``DrawnRouteSquare/signs``: each different sign once, the most
-        /// important network's first.
+        /// Those routes' signs, as indices into ``DrawnRouteSquare/signs``:
+        /// each different one once, the most important network's first.
         let signs: [Int]
         /// Off the world's east or west edge where the line crosses the
-        /// antimeridian. See this file's header.
+        /// antimeridian.
         let points: [MKMapPoint]
-        /// The points' box, past the world's edge with them.
         let bounds: MKMapRect
-        /// How far along the line each of its points is, in map points:
-        /// measured once, as the square is read, because every sign placed
-        /// along the line at every zoom reads it.
+        /// How far along the line each point is, in map points: measured once,
+        /// because every sign placed at every zoom reads it.
         let distances: [Double]
 
-        /// The line's length, in map points.
+        /// In map points.
         var length: Double { distances.last ?? 0 }
     }
 
-    /// How many signs of the regional routes and up one line carries, and
-    /// how many of its local routes': Waymarked Trails' five of each.
+    /// How many signs of the regional routes and up one line carries, and how
+    /// many of its local routes': Waymarked Trails' five of each.
     static let maximumSignsPerLine = 5
 
     let lines: [Line]
-    /// Every different sign among the square's routes.
     let signs: [WaymarkSign]
-    /// Each sign's size in tile pixels, measured once rather than at every
-    /// draw.
+    /// In tile pixels, measured once rather than at every draw.
     let signSizes: [CGSize]
     /// Every line's points, counted: what a square costs to hold.
     let pointCount: Int
-    /// The ground whose signs are this square's to place, or `nil` for a
-    /// square that places every sign along its lines. A line runs a segment
-    /// past its square's edge, into ground the next square places.
+    /// The ground whose signs are this square's to place, or `nil` to place
+    /// every sign along its lines. A line runs a segment past its square's
+    /// edge, into ground the next square places.
     let ground: MKMapRect?
-    /// Where the signs stand at each zoom, worked out when a tile first asks.
     let placements = WaymarkPlacements()
 
     static let empty = Self(lines: [], signs: [], pointCount: 0, ground: nil)
@@ -88,8 +74,8 @@ nonisolated struct DrawnRouteSquare: Sendable {
         self.ground = ground
     }
 
-    /// The file's lines in map points, joined end to end where the same
-    /// routes run, leaving out the ones `square`'s zooms never stroke.
+    /// The file's lines in map points, joined, leaving out the ones `square`'s
+    /// zooms never stroke.
     init(_ file: RouteSquareFile, square: RouteSquare? = nil) {
         let scale = Double(file.coordinateScale)
         let routes = RouteSigns(file.routes)
@@ -123,8 +109,7 @@ nonisolated struct DrawnRouteSquare: Sendable {
         ))
     }
 
-    /// `run` in map points, each step the short way round: a step across the
-    /// antimeridian goes on past the world's edge, by the world's width.
+    /// `run` in map points, each step the short way round.
     static func mapPoints(_ run: [RouteSquareFile.Point], scale: Double) -> [MKMapPoint] {
         let width = MKMapSize.world.width
         var previous: MKMapPoint?
@@ -142,11 +127,9 @@ nonisolated struct DrawnRouteSquare: Sendable {
     /// used once. A junction of three keeps going along one of them, and the
     /// third starts a line of its own.
     ///
-    /// A line grows at its start as often as at its end, because ways come in
-    /// OpenStreetMap's order rather than the walking order, so it is a `Deque`.
-    /// An array, copied whole for every way put before it, took 30 ms to join
-    /// 16,000 ways that came in backward and 2 ms for the same ways in order;
-    /// the deque takes 3 ms backward, measured in a release build on a Mac.
+    /// A `Deque`, because ways come in OpenStreetMap's order, so a line grows
+    /// at its start as often as at its end, and an array is copied whole for
+    /// each.
     static func joined(_ runs: [[RouteSquareFile.Point]]) -> [[RouteSquareFile.Point]] {
         var touching: [RouteSquareFile.Point: [Int]] = [:]
         for (index, run) in runs.enumerated() {
@@ -186,8 +169,7 @@ nonisolated struct DrawnRouteSquare: Sendable {
 // MARK: - Across the antimeridian
 
 nonisolated extension DrawnRouteSquare {
-    /// `point` moved onto the world's own copy, where MapKit names its tiles
-    /// and a square's ground is.
+    /// `point` moved onto the world's own copy, where a square's ground is.
     static func onTheWorld(_ point: MKMapPoint) -> MKMapPoint {
         let width = MKMapSize.world.width
         return MKMapPoint(x: point.x - (point.x / width).rounded(.down) * width, y: point.y)
@@ -197,8 +179,7 @@ nonisolated extension DrawnRouteSquare {
 // MARK: - Measuring
 
 nonisolated private extension DrawnRouteSquare {
-    /// The furthest north and south a map point is defined: the edge of the
-    /// square map of the world.
+    /// The edge of the square map of the world.
     static let mapLatitudeLimit: Double = 85
 
     static func bounds(of points: [MKMapPoint]) -> MKMapRect {
@@ -208,14 +189,12 @@ nonisolated private extension DrawnRouteSquare {
         return MKMapRect(x: across.min, y: down.min, width: across.max - across.min, height: down.max - down.min)
     }
 
-    /// How far along `points` each of them is, the first at 0.
     static func distances(along points: [MKMapPoint]) -> [Double] {
         points.adjacentPairs().reductions(0) { distance, step in
             distance + hypot(step.1.x - step.0.x, step.1.y - step.0.y)
         }
     }
 
-    /// The ground `square` covers, in map points.
     static func ground(of square: RouteSquare) -> MKMapRect {
         let bounds = RouteSquareGrid.bounds(of: square)
         let northWest = MKMapPoint(CLLocationCoordinate2D(
@@ -237,14 +216,13 @@ nonisolated private extension DrawnRouteSquare {
 
 // MARK: - The routes' networks and signs
 
-/// What a square's routes are drawn as: each one's network, and its sign as
-/// an index into a table that holds each different sign once.
+/// What a square's routes are drawn as: each one's network, and its sign as an
+/// index into a table that holds each different sign once.
 nonisolated private struct RouteSigns {
     private let table: OrderedSet<WaymarkSign>
     private let networks: [RouteNetwork]
     private let signOfRoute: [Int?]
 
-    /// Every different sign among the routes, in the order they were met.
     var signs: [WaymarkSign] { Array(table) }
 
     init(_ routes: [RouteSquareFile.Route]) {
@@ -256,17 +234,17 @@ nonisolated private struct RouteSigns {
         table = met
     }
 
-    /// Every network among `routes`, or `fallback`'s for a line that names
-    /// none this table holds.
+    /// Every network among `routes`, or `fallback` where this table holds none
+    /// of them.
     func networks(of routes: [Int], or fallback: RouteNetwork) -> RouteNetworkSet {
         let named = routes.filter(networks.indices.contains)
         guard !named.isEmpty else { return RouteNetworkSet(fallback) }
         return named.reduce(into: RouteNetworkSet()) { $0.formUnion(RouteNetworkSet(networks[$1])) }
     }
 
-    /// The different signs among `routes`, the most important network's
-    /// first, and no more of the long routes' or of the local ones' than
-    /// ``DrawnRouteSquare/maximumSignsPerLine``.
+    /// The different signs among `routes`, the most important network's first,
+    /// at most ``DrawnRouteSquare/maximumSignsPerLine`` of the long routes' and
+    /// as many of the local ones'.
     func signs(of routes: [Int]) -> [Int] {
         let different = routes
             .compactMap { signOfRoute.indices.contains($0) ? signOfRoute[$0] : nil }
