@@ -353,14 +353,15 @@ extension Tool {
     /// What `--manifest` lists, or only the areas of it `--only` names, and
     /// the areas of the plan, which have the outlines.
     static func listedAreas(_ options: Options) throws -> (OfflineCountryManifest, [AreaChoice]) {
-        let areas = try areas(from: options)
         var listed = try JSONDecoder().decode(
             OfflineCountryManifest.self,
             from: Data(contentsOf: URL(fileURLWithPath: options.required("manifest")))
         )
+        // Before the plan's, so that one run names every code there is nothing
+        // to cut for.
         listed.countries = try Areas.named(options.optional("only"), in: listed.countries, orThrow: Areas.Failure.unlisted)
         guard !listed.countries.isEmpty else { fail("no areas to cut") }
-        return (listed, areas)
+        return (listed, try areas(from: options))
     }
 
     /// Cuts a file of `role` for every area of `listed`, for the build it

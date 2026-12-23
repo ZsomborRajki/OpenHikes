@@ -6946,9 +6946,9 @@ for cut_command in "build --margin-km 3" trails; do
 done
 
 # A code that is no area's stops every cut before its archive is opened, named,
-# even beside a good one: left out in silence, its area would read as cut. So
-# does one of an area the server has no build of, for a set of squares, which
-# only goes beside a build. A split country's code stands for its regions, here
+# even beside a good one: left out in silence, its area would read as cut. For a
+# set of squares, which only goes beside a build, so does one of an area the
+# server has no build of. A split country's code stands for its regions, here
 # the one the server lists.
 cat > "$area_files/listed.json" <<'EOF'
 {"version": 1, "countries": [{"id": "US-CA", "group": "US", "build": "20261117", "schema": 4, "names": {},
@@ -6957,18 +6957,17 @@ EOF
 for cut_command in build trails elevation routing places; do
     cut_arguments=("$cut_command" "${area_options[@]}" --manifest "$area_files/listed.json" --out "$area_files/out"
         --margin-km 3 --planet "$work/no-archive.pmtiles")
-    [[ "$cut_command" == build ]] \
-        || cut_arguments+=("--$cut_command" "$work/no-archive.pmtiles" "--$cut_command-margin-km" 5)
-    run_script "offline-countries $cut_command names every code that is no area's" \
-        "$offline_tool" "${cut_arguments[@]}" --only US,ZZ,QQ
-    if expect_status 1 && expect_contains "$output" "no area goes by ZZ, QQ;" "the error"; then pass; fi
+    only=US,ZZ,QQ refusal='no area goes by "ZZ", "QQ";'
+    if [[ "$cut_command" != build ]]; then
+        cut_arguments+=("--$cut_command" "$work/no-archive.pmtiles" "--$cut_command-margin-km" 5)
+        only=US,SI,ZZ refusal='the server lists no build of "SI", "ZZ" to add to;'
+    fi
+    run_script "offline-countries $cut_command names every code it has nothing to cut for" \
+        "$offline_tool" "${cut_arguments[@]}" --only "$only"
+    if expect_status 1 && expect_contains "$output" "$refusal" "the error"; then pass; fi
     run_script "offline-countries $cut_command takes a split country's code" \
         "$offline_tool" "${cut_arguments[@]}" --only US
     if expect_status 1 && expect_contains "$output" "no-archive.pmtiles" "the error"; then pass; fi
-    [[ "$cut_command" != build ]] || continue
-    run_script "offline-countries $cut_command refuses an area the server lists no build of" \
-        "$offline_tool" "${cut_arguments[@]}" --only US,SI
-    if expect_status 1 && expect_contains "$output" "the server lists no build of SI" "the error"; then pass; fi
 done
 
 run_script "offline-countries prints its usage for a command it does not know" \
@@ -7420,7 +7419,7 @@ run_cut() {
         STUB_REAL_OFFLINE_TOOL="$offline_tool" HOME="$cut_work/home" OPENHIKES_R2_ENV="$countries_work/r2.env" \
         OPENHIKES_OFFLINE_COUNTRIES_BUILD="$cut_work/build" run_script "$@"
 }
-publish_command=("$offline_countries" publish --batch 2 --margin-km 4
+publish_command=("$offline_countries" publish --batch 3 --margin-km 4
     --planet "$publish_build/planet.pmtiles" --extras "$publish_build/extras.pmtiles"
     --trails "$publish_build/trails.pmtiles" --trails-margin-km 41.5
     --elevation "$publish_build/elevation.pmtiles"
@@ -7429,10 +7428,10 @@ publish_command=("$offline_countries" publish --batch 2 --margin-km 4
 
 # Refused before the list is begun, a code that is no area's cannot end in
 # "every area is up".
-for only in ZZ SI,ZZ si; do
+for only in ZZ SI,ZZ si SI,; do
     run_cut "offline-countries publish refuses '$only', which no area goes by" "${publish_command[@]}" --only "$only"
     if expect_status 1 \
-        && expect_contains "$output" "no area goes by ${only#SI,}" "the error" \
+        && expect_contains "$output" "no area goes by \"${only#SI,}\";" "the error" \
         && expect_absent "$output" "every area is up" "the output" \
         && expect_absent "$calls" "tool build" "the calls" \
         && expect_absent "$calls" " -T " "the calls"; then
@@ -7460,8 +7459,8 @@ if expect_status 0 \
     done
     if [[ -n "$cut_missing" ]]; then
         fail "the two batches were not both cut with these" "$cut_missing$cut_calls"
-    elif expect_contains "$cut_calls" " --only AT,SI " "the first batch" \
-        && expect_contains "$cut_calls" " --only US-CA,US-CO " "the second batch"; then
+    elif expect_contains "$cut_calls" " --only AT,SI,US-CA " "the first batch" \
+        && expect_contains "$cut_calls" " --only US-CO " "the second batch"; then
         pass
     fi
 fi
@@ -7475,7 +7474,7 @@ fi
 run_cut "offline-countries publish refuses a code no area goes by beside one it has put up already" \
     "${publish_command[@]}" --only SI,ZZ
 if expect_status 1 \
-    && expect_contains "$output" "no area goes by ZZ" "the error" \
+    && expect_contains "$output" 'no area goes by "ZZ";' "the error" \
     && expect_absent "$output" "every area is up" "the output"; then
     pass
 fi
