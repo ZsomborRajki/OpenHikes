@@ -593,93 +593,9 @@ extension XCTestCase {
     }
 }
 
-// MARK: - Location
+// MARK: - Recording, dialogs and text
 
 extension XCTestCase {
-    /// Accepts whichever "allow" the location prompt offers. Location prompts
-    /// put affirmative choices before the final localized denial action.
-    @MainActor
-    func addLocationPermissionMonitor() {
-        addUIInterruptionMonitor(
-            withDescription: "Location permission"
-        ) { alert in
-            guard alert.buttons.count >= 2 else { return false }
-            alert.buttons.element(boundBy: 0).tap()
-            return true
-        }
-    }
-
-    @MainActor
-    func setSimulatedLocation(_ coordinate: CLLocationCoordinate2D) {
-        XCUIDevice.shared.location = XCUILocation(
-            location: CLLocation(
-                coordinate: coordinate,
-                altitude: UITestFixture.simulatedAltitude,
-                horizontalAccuracy: UITestFixture.simulatedAccuracy,
-                verticalAccuracy: UITestFixture.simulatedAccuracy,
-                timestamp: .now
-            )
-        )
-    }
-
-    /// Steps the simulator through a trace, waiting for the recorder to accept
-    /// each coordinate rather than guessing at a fix interval. A static
-    /// simulated location is delivered once, so a fix the recorder turns down
-    /// — for implied speed or displacement, see `RecordingFixPolicy` — has to
-    /// be handed to it again.
-    @MainActor
-    func walkRecordedTrace(
-        _ trace: [CLLocationCoordinate2D],
-        countedBy points: XCUIElement,
-        pace: TimeInterval = UITestFixture.paceSeconds,
-        timeout: TimeInterval = UITestTimeout.trace
-    ) {
-        for (index, coordinate) in trace.enumerated() {
-            if index > 0 {
-                Thread.sleep(forTimeInterval: pace)
-                setSimulatedLocation(coordinate)
-            }
-            XCTAssertTrue(
-                waitForPointCount(
-                    atLeast: index + 1,
-                    in: points,
-                    pace: pace,
-                    timeout: timeout
-                ) { self.setSimulatedLocation(coordinate) },
-                "the recorder never accepted fix \(index + 1)"
-            )
-        }
-    }
-
-    @MainActor
-    func waitForPointCount(
-        atLeast count: Int,
-        in element: XCUIElement,
-        pace: TimeInterval = UITestFixture.paceSeconds,
-        timeout: TimeInterval = UITestTimeout.trace,
-        redeliver: () -> Void
-    ) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        var nextDelivery = Date().addingTimeInterval(pace)
-        while Date() < deadline {
-            if let value = element.value as? String,
-               let recorded = Int(value), recorded >= count {
-                return true
-            }
-            // How often the count is re-read is not how often a fix is
-            // re-delivered. Reading at the pace meant a fix accepted a
-            // fraction of a second after it was handed over went unnoticed
-            // for a whole pace, and a seventeen-fix walk paid that on every
-            // one of them — sixty seconds of a hundred-and-fifty-second test.
-            if Date() >= nextDelivery {
-                redeliver()
-                nextDelivery = Date().addingTimeInterval(pace)
-            }
-            Thread.sleep(forTimeInterval: UITestTimeout.pollInterval)
-        }
-        return false
-    }
-
     /// Taps where nothing in the app answers, which is what hands the system
     /// prompt a launch has just raised to its interruption monitor — see
     /// ``startRecording(in:endingWalk:)`` for why there.

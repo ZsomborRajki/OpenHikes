@@ -147,30 +147,13 @@ extension AccessibilityUITests {
     /// stands, then a place of their own.
     @MainActor
     func testRecordingPlaceSheetPassesAccessibilityAudit() throws {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-                "--ui-test-trail-points=seeded",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet", "--ui-test-trail-points=seeded"])
         startRecording(in: app)
         // A place is marked at the last accepted fix, and *Add Place* before
         // the first one is an alert rather than the sheet. Handed over again
         // until it is taken: the location set before launch is older than the
         // recording, and is refused as such.
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence),
-            "the walk needs a fix before a place can be marked on it"
-        )
-        walkRecordedTrace([UITestFixture.trailheadCoordinate], countedBy: points)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         openRecordingPlaces(in: app)
         XCTAssertTrue(

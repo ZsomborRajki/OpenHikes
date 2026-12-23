@@ -139,12 +139,7 @@ nonisolated final class OfflineMapsUITests: XCTestCase {
     /// holds the country underfoot ahead of its neighbour.
     @MainActor
     func testTheListOpensNearestTheHiker() {
-        let app = makeApp(arguments: OfflineMapsFixture.seededArguments + ["--ui-test-enable-location"])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-        launch(app)
+        let app = launchWithLocation(arguments: OfflineMapsFixture.seededArguments)
         answerLaunchPrompt(in: app)
 
         openOfflineMapsWithAPosition(in: app)

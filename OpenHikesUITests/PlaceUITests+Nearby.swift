@@ -17,27 +17,11 @@ extension PlaceUITests {
 
     @MainActor
     func testPlacesNearbyAddsAPlaceToTheRecording() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-enable-location",
-                "--ui-test-trail-points=seeded",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-trail-points=seeded"])
         startRecording(in: app)
         // Handed over again until it is taken: the location set before launch
         // is older than the recording, and is refused as such.
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence),
-            "the walk needs a fix for the screen to frame"
-        )
-        walkRecordedTrace([UITestFixture.trailheadCoordinate], countedBy: points)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
 
         openRecordingPlacesNearby(in: app)
         XCTAssertTrue(

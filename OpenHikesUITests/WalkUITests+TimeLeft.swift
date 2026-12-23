@@ -17,17 +17,10 @@ extension WalkUITests {
     /// so the fixes along the trail are what put it there.
     @MainActor
     func testTheTimeLeftStandsOnTheTrailAhead() {
-        let app = makeApp(arguments: [
-            "--ui-test-expanded-sheet",
-            "--ui-test-enable-location",
-            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-        ])
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailPoints[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(
+            at: UITestFixture.trailPoints[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=\(UITestFixture.gpxName)"]
+        )
         openHikeDetail(in: app)
         _ = startWalkByHand(in: app)
         let bubble = element("walk-time-left", in: app)

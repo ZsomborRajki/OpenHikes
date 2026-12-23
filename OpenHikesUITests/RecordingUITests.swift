@@ -18,18 +18,7 @@ import XCTest
 nonisolated final class RecordingUITests: XCTestCase {
     @MainActor
     func testSimulatedLocationStartsRecording() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
         startRecording(in: app)
 
         setSimulatedLocation(
@@ -50,26 +39,13 @@ nonisolated final class RecordingUITests: XCTestCase {
     /// what stops a walk being lost to a mis-tap mid-stride.
     @MainActor
     func testPausingAndResumingARecording() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
         startRecording(in: app)
 
         // A fix taken after Start: the one set before launch is refused as
         // older than the recording, and resuming a recording that never had a
         // point goes back to finding GPS rather than to "Recording".
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(points.waitForExistence(timeout: UITestTimeout.existence))
-        walkRecordedTrace([UITestFixture.trailheadCoordinate], countedBy: points)
+        walkRecordedTrace([UITestFixture.trailheadCoordinate], in: app)
         let phase = element("recording-phase", in: app)
         XCTAssertTrue(
             phase.waitForExistence(timeout: UITestTimeout.navigation)
@@ -99,18 +75,7 @@ nonisolated final class RecordingUITests: XCTestCase {
     /// that forgot the draft.
     @MainActor
     func testDiscardingARecordingSavesNothing() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
         startRecording(in: app)
         pauseALine(in: app)
         discardByStopping(in: app)
@@ -137,18 +102,7 @@ nonisolated final class RecordingUITests: XCTestCase {
     /// is what says *why* when the offset is out.
     @MainActor
     func testDiscardingARecordingLeavesTheSheetChromeWhereItWas() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-            ]
-        )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.trailheadCoordinate)
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
+        let app = launchWithLocation(arguments: ["--ui-test-expanded-sheet"])
 
         let search = element("map-search", in: app)
         let sheet = element("map-sheet", in: app)
@@ -188,26 +142,13 @@ nonisolated final class RecordingUITests: XCTestCase {
     /// The recording used to stop in a review before it was a hike at all.
     @MainActor
     func testASnappedRecordingIsSavedThenCheckedInEditRoute() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-                "--ui-test-trail-graph=\(UITestFixture.trailGraphName)",
-            ]
+        let app = launchWithLocation(
+            at: UITestFixture.reviewableTrace[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-trail-graph=\(UITestFixture.trailGraphName)"]
         )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.reviewableTrace[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
         startRecording(in: app)
 
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence)
-        )
-        walkRecordedTrace(UITestFixture.reviewableTrace, countedBy: points)
+        walkRecordedTrace(UITestFixture.reviewableTrace, in: app)
         stopRecording(named: Self.checkedHikeName, in: app)
 
         XCTAssertTrue(
@@ -271,27 +212,13 @@ nonisolated final class RecordingUITests: XCTestCase {
     /// *Looks Good* answers for both without changing the line.
     @MainActor
     func testATwoTrailWalkKeepsBothSectionsUntilItLooksGood() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-                "--ui-test-trail-graph="
-                    + UITestMultiSectionFixture.trailGraphName,
-            ]
+        let app = launchWithLocation(
+            at: UITestMultiSectionFixture.trace[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-trail-graph=" + UITestMultiSectionFixture.trailGraphName]
         )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestMultiSectionFixture.trace[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
         startRecording(in: app)
 
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence)
-        )
-        walkRecordedTrace(UITestMultiSectionFixture.trace, countedBy: points)
+        walkRecordedTrace(UITestMultiSectionFixture.trace, in: app)
         stopRecording(named: Self.checkedHikeName, in: app)
 
         XCTAssertTrue(
@@ -328,26 +255,13 @@ nonisolated final class RecordingUITests: XCTestCase {
     /// machine, and the retry has something to succeed at.
     @MainActor
     func testRetryingASaveThatFailedOnce() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-                "--ui-test-fail-first-save",
-            ]
+        let app = launchWithLocation(
+            at: UITestFixture.reviewableTrace[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-fail-first-save"]
         )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.reviewableTrace[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
         startRecording(in: app)
 
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(
-            points.waitForExistence(timeout: UITestTimeout.existence)
-        )
-        walkRecordedTrace(UITestFixture.reviewableTrace, countedBy: points)
+        walkRecordedTrace(UITestFixture.reviewableTrace, in: app)
         stopRecording(named: Self.checkedHikeName, in: app)
 
         let retry = element("recording-retry-save", in: app)
@@ -394,9 +308,7 @@ extension RecordingUITests {
     /// it goes, rather than one it ends without a word.
     @MainActor
     func pauseALine(in app: XCUIApplication) {
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(points.waitForExistence(timeout: UITestTimeout.existence))
-        walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(Self.discardedLineLength)), countedBy: points)
+        walkRecordedTrace(Array(UITestFixture.trailPoints.prefix(Self.discardedLineLength)), in: app)
         tapWhenReady(app.buttons["Pause"])
         expectLabel(element("recording-phase", in: app), contains: "Paused")
     }

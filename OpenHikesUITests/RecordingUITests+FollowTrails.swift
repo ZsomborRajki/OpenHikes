@@ -22,23 +22,12 @@ extension RecordingUITests {
 
     @MainActor
     func testAStretchIsDrawnAlongTheMappedTrail() {
-        let app = makeApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-enable-location",
-                "--ui-test-trail-graph=\(UITestFixture.trailGraphName)",
-            ]
+        let app = launchWithLocation(
+            at: UITestFixture.reviewableTrace[0],
+            arguments: ["--ui-test-expanded-sheet", "--ui-test-trail-graph=\(UITestFixture.trailGraphName)"]
         )
-        app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
-        setSimulatedLocation(UITestFixture.reviewableTrace[0])
-        defer { XCUIDevice.shared.location = nil }
-
-        launch(app)
         startRecording(in: app)
-        let points = element("recording-point-count", in: app)
-        XCTAssertTrue(points.waitForExistence(timeout: UITestTimeout.existence))
-        walkRecordedTrace(UITestFixture.reviewableTrace, countedBy: points)
+        walkRecordedTrace(UITestFixture.reviewableTrace, in: app)
         stopRecording(named: Self.followedHikeName, in: app)
         XCTAssertTrue(
             app.navigationBars[Self.followedHikeName].waitForExistence(timeout: Self.followTimeout),
