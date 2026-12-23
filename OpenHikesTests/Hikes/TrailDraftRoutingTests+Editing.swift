@@ -4,13 +4,12 @@
 //
 //  What editing a drawn line costs on the wire.
 //
-//  Phase 2's rule was *one question per leg, once*, and it was easy to keep
-//  while a line could only grow. Editing rearranges the list underneath the
-//  legs, and every operation could plausibly re-ask for all of them: a reorder
-//  that keyed legs on their position rather than on their two ends would ask
-//  about every leg after the one that moved, a drag that asked per frame would
-//  spend a request a sixtieth of a second, and putting a deleted stop back
-//  would ask for its legs again if nothing remembered them.
+//  The rule is *one question per leg, once*. Editing rearranges the list
+//  underneath the legs, and every operation could plausibly re-ask for all of
+//  them: a reorder that keyed legs on their position rather than on their two
+//  ends would ask about every leg after the one that moved, a drag that asked
+//  per frame would spend a request a sixtieth of a second, and putting a
+//  deleted stop back would ask for its legs again if nothing remembered them.
 //
 //  None of those is visible on screen — the line ends up right either way —
 //  and all of them are visible to a volunteer-run API that has already
@@ -67,9 +66,8 @@ extension TrailDraftRoutingTests {
 
     // MARK: Rearranging
 
-    /// The claim the whole of Phase 2's caching was built for: legs are keyed
-    /// on the two *places* they run between, so moving a row that leaves an
-    /// adjacency intact leaves that leg alone.
+    /// Legs are keyed on the two *places* they run between, so moving a row
+    /// that leaves an adjacency intact leaves that leg alone.
     @Test("a reorder re-resolves only the legs whose ends changed")
     func reorderAsksOnlyForWhatMoved() async {
         let router = StubTrailLegRouter(answering: .snapped)

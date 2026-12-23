@@ -2,8 +2,8 @@
 //  TrailDraftRoutingTests.swift
 //  OpenHikesTests
 //
-//  The controller's half of Phase 2: who gets asked, when, and what happens
-//  to the answer.
+//  The controller's half of routing a leg: who gets asked, when, and what
+//  happens to the answer.
 //
 //  ``TrailLegRouterTests`` owns the routing itself and ``TrailDraftLegTests``
 //  owns what a leg is. What is only true of the controller is the policy
