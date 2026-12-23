@@ -11,9 +11,11 @@
 //  an off-trail reading is judged by. Hence ``pointBudget``, and a height per
 //  point: the trail's own, because GPS height is noise.
 //
-//  Arithmetic rather than measurement: a point is about 70 bytes of JSON, so a
-//  full ``pointBudget`` is around 55 KB, which `transferUserInfo` takes. A
-//  junction is about 90 bytes, so a full ``junctionBudget`` adds about 26 KB.
+//  `transferUserInfo` refuses a message over 65,536 bytes, compressed. A full
+//  ``pointBudget`` is about 38,000 of them, and a full ``junctionBudget`` adds
+//  about 9,000, so raised budgets have to fit under the limit together: with
+//  300 junctions it is reached near 1,200 points. Measured with macOS 27.3's
+//  copy of the framework, on synthetic trails with a height at every point.
 //
 
 import Foundation
