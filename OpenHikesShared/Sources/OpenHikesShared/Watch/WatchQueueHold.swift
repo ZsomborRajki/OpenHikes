@@ -7,9 +7,9 @@
 //  A process killed between Stop's enqueue and the journal's removal leaves
 //  both, and the next launch can offer that walk again while its copy is still
 //  on the queue. The phone keeps the first arrival of a session, so a copy sent
-//  then would lose everything recorded after Continue (#1572). A drain never
-//  sends the session the recorder holds, nor any walk until the launch has read
-//  the journal and knows which session that is.
+//  then would lose everything recorded after Continue. A drain never sends the
+//  session the recorder holds, nor any walk until the launch has read the
+//  journal and knows which session that is.
 //
 
 import Foundation
@@ -17,7 +17,8 @@ import Foundation
 /// The queued walks a drain must leave where they are, because the watch's
 /// recorder may yet replace them.
 public enum WatchQueueHold: Sendable, Equatable {
-    /// Every walk, while the journal the last process left is being read.
+    /// Every walk, until the journal the last process left has been read, or
+    /// the hiker has discarded one that cannot be.
     case everything
     case nothing
     /// The one session the recorder is recording or saving, or waiting on the

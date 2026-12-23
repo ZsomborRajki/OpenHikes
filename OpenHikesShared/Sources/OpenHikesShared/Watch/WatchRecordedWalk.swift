@@ -54,9 +54,9 @@ public struct WatchRecordedWalk: SharedPayload, Equatable, Identifiable {
     /// Stable for the life of the recording and reused on every retry, which is
     /// how `WatchWalkImport` recognizes a walk that arrives twice.
     public var sessionID: UUID
-    /// The trail being followed while recording, if any, so the phone can name
-    /// the walk after it. It does not make this a `HikeWalk` along that trail:
-    /// coverage is a figure only the phone's matcher can produce.
+    /// The trail being followed while recording, if any. The phone never reads
+    /// it: it names the walk from ``title``, and saves no `HikeWalk` along that
+    /// trail, whose coverage only its own matcher can produce.
     public var trailHikeID: UUID?
     /// The followed trail's name, or `nil` for a free recording, which the
     /// phone names.
