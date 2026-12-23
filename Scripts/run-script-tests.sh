@@ -7069,13 +7069,24 @@ if expect_status 0 \
     pass
 fi
 
-# Two answers in a row are read by the first one's status.
+# curl's own retry of a HEAD prints the headers of every attempt, one after
+# the other.
+busy="HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n"
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
-    STUB_CURL_HEADERS="HTTP/1.1 301 Moved\r\nLocation: /\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n" \
-    run_script "offline-countries upload does not take a redirect's second answer for the archive" \
+    STUB_CURL_HEADERS="${busy}HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
+    run_script "offline-countries upload goes by R2's last answer to a HEAD it had to ask again" \
+    "$offline_countries" upload "$countries_work/out"
+if expect_status 0 \
+    && expect_contains "$output" "countries/SI-20261117.pmtiles is already there" "the output" \
+    && expect_absent "$calls" "-T $countries_work/out/SI-20261117.pmtiles" "the requests"; then
+    pass
+fi
+
+OPENHIKES_R2_ENV="$countries_work/r2.env" STUB_CURL_HEADERS="$busy$busy" \
+    run_script "offline-countries upload stops at a HEAD that R2 keeps failing" \
     "$offline_countries" upload "$countries_work/out"
 if expect_status 1 \
-    && expect_contains "$output" "R2 answered 301 when asked for countries/SI-20261117.pmtiles" "the error" \
+    && expect_contains "$output" "R2 answered 503 when asked for countries/SI-20261117.pmtiles" "the error" \
     && expect_absent "$calls" " -T " "the requests"; then
     pass
 fi
@@ -7099,6 +7110,15 @@ run_script "head_status and head_field read a value whole, and print nothing for
             "$(head_field content-length <<< "$head")" "$(head_field x-amz-meta-sha256 <<< "$head")" \
             "$(head_status < /dev/null)"' _ "$repository_root/Scripts/lib/r2.sh"
 if expect_status 0 && expect_contains "$output" "[200][abc-2][7][][]" "the output"; then
+    pass
+fi
+
+run_script "head_status and head_field read the last of several answers, and nothing out of the ones before it" \
+    bash -c 'source "$1"
+        head="$(printf "HTTP/2 503 \r\nretry-after: 1\r\ncontent-length: 0\r\n\r\nHTTP/2 200 \r\ncontent-length: 7\r\n\r\n")"
+        printf "[%s]" "$(head_status <<< "$head")" "$(head_field content-length <<< "$head")" \
+            "$(head_field retry-after <<< "$head")"' _ "$repository_root/Scripts/lib/r2.sh"
+if expect_status 0 && expect_contains "$output" "[200][7][]" "the output"; then
     pass
 fi
 

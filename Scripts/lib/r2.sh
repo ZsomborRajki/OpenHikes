@@ -73,17 +73,20 @@ r2_put() {
     printf '%s\n' "$status"
 }
 
-# The status of an answer to a HEAD request, from its headers on standard
-# input: the first answer's, where a redirect or a proxy put another after it.
+# The status of a HEAD request, from the headers on standard input. Under
+# `--retry` curl prints those of every attempt, so the last answer is the one.
 head_status() {
-    tr -d '\r' | awk 'NR == 1 { print $2 }'
+    tr -d '\r' | awk '/^HTTP\// { status = $2 } END { print status }'
 }
 
-# `head_field <name>`: one header's value, unquoted, from the headers on
-# standard input, or nothing when they lack it. The name is given in lower
-# case, and matched in any: HTTP/2 sends names in lower case, HTTP/1.1 does not.
+# `head_field <name>`: one header's value in that same last answer, unquoted,
+# or nothing when it lacks it. The name is given in lower case, and matched in
+# any: HTTP/2 sends names in lower case, HTTP/1.1 does not.
 head_field() {
-    tr -d '\r' | awk -v name="$1:" 'tolower($1) == name { gsub(/"/, "", $2); print $2 }'
+    tr -d '\r' | awk -v name="$1:" '
+        /^HTTP\// { value = "" }
+        tolower($1) == name { gsub(/"/, "", $2); value = $2 }
+        END { if (value != "") print value }'
 }
 
 # A key's ETag, unquoted, or nothing when the bucket has no such key. Fails
