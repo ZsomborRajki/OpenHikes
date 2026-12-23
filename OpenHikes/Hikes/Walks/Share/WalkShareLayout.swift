@@ -216,9 +216,7 @@ extension WalkShareLayout {
     }
 
     nonisolated private static func stored(in defaults: UserDefaults) -> Self? {
-        guard let data = defaults.data(forKey: SettingsKey.walkShareLayout),
-              var layout = try? JSONDecoder().decode(Self.self, from: data)
-        else { return nil }
+        guard var layout = defaults.json(Self.self, forKey: SettingsKey.walkShareLayout) else { return nil }
         // A hand-edited or future value is brought back inside the rules.
         if layout.shownStats.isEmpty { layout.shownStats = WalkShareStat.defaultShown }
         layout.shownStats = Array(layout.shownStats.prefix(WalkShareStat.maximumShown))
@@ -235,7 +233,6 @@ extension WalkShareLayout {
     }
 
     nonisolated func remember(in defaults: UserDefaults) {
-        guard let data = try? JSONEncoder().encode(self) else { return }
-        defaults.set(data, forKey: SettingsKey.walkShareLayout)
+        defaults.setJSON(self, forKey: SettingsKey.walkShareLayout)
     }
 }

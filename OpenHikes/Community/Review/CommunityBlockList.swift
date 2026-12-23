@@ -132,30 +132,17 @@ final class CommunityBlockList {
 
     /// JSON under one key, because an entry has three fields and the order
     /// matters.
+    ///
+    /// A block that cannot be written still holds for this launch: undoing it
+    /// to match would be worse.
     private func save() {
-        do {
-            defaults.set(try JSONEncoder().encode(authors), forKey: SettingsKey.communityBlockedAuthors)
-        } catch {
-            // The block holds for this launch and is lost on the next. Undoing
-            // it to match the failed write would be worse.
-            Self.logger.error(
-                "Could not store the blocked authors: \(error.localizedDescription, privacy: .public)"
-            )
-        }
+        defaults.setJSON(authors, forKey: SettingsKey.communityBlockedAuthors)
     }
 
+    /// A list that cannot be read is read as "nobody is blocked", which shows
+    /// a hiker what they asked not to see. It stays stored until the next
+    /// change to the list.
     private static func load(from defaults: UserDefaults) -> [BlockedAuthor] {
-        guard let data = defaults.data(forKey: SettingsKey.communityBlockedAuthors) else { return [] }
-        do {
-            return try JSONDecoder().decode([BlockedAuthor].self, from: data)
-        } catch {
-            // Read as "nobody is blocked", which shows a hiker what they asked
-            // not to see, so it is logged. Not erased: the next launch tries
-            // again.
-            logger.error(
-                "Could not read the blocked authors: \(error.localizedDescription, privacy: .public)"
-            )
-            return []
-        }
+        defaults.json([BlockedAuthor].self, forKey: SettingsKey.communityBlockedAuthors) ?? []
     }
 }

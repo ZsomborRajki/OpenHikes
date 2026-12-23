@@ -30,13 +30,13 @@ final class WeatherReadingStore {
     }
 
     func load() -> StoredWeatherReading? {
-        guard let data = defaults.data(forKey: SettingsKey.lastWeatherReading) else { return nil }
-        return try? JSONDecoder().decode(StoredWeatherReading.self, from: data)
+        defaults.json(StoredWeatherReading.self, forKey: SettingsKey.lastWeatherReading)
     }
 
     func save(snapshot: WeatherSnapshot, subject: WeatherSubject) {
-        let reading = StoredWeatherReading(snapshot: snapshot, subject: subject)
-        guard let data = try? JSONEncoder().encode(reading) else { return }
-        defaults.set(data, forKey: SettingsKey.lastWeatherReading)
+        defaults.setJSON(
+            StoredWeatherReading(snapshot: snapshot, subject: subject),
+            forKey: SettingsKey.lastWeatherReading
+        )
     }
 }
