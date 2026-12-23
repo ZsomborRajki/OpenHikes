@@ -4,8 +4,7 @@
 //
 //  The one copy of the distance and projection arithmetic. Every distance the
 //  app shows or has saved comes from it, so a few of its answers are written
-//  out here: a changed radius would move them all by a fraction of a percent,
-//  which no other test would notice.
+//  out here: a changed radius would move them all by a fraction of a percent.
 //
 
 import Foundation
@@ -66,6 +65,18 @@ struct GeodesyTests {
             offRoute: 19_060_847.964920722,
             run: (10_592.890941284597, -1111.9508023355029),
             bearing: 95.99247327866972
+        ),
+        Leg(
+            testDescription: "a leg of no length, as two points at one place are",
+            start: (47.55, 12.9),
+            end: (47.55, 12.9),
+            fix: (47.551, 12.901),
+            distance: 0,
+            offset: (0, 0),
+            fraction: 0,
+            offRoute: 134.15194349082503,
+            run: (0, 0),
+            bearing: 0
         ),
     ]
 
