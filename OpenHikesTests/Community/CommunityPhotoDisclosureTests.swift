@@ -17,7 +17,6 @@
 //  ``CommunityPhotoDraft`` ever grew a field carrying one of them.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -55,27 +54,6 @@ struct CommunityPhotoDisclosureTests {
         "stagingDirectory",
     ])
 
-    /// Attaches `count` photo rows whose pixels are on this device.
-    private func addStoredPhotos(
-        _ count: Int,
-        to hike: Hike,
-        in sandbox: PhotoStoreSandbox
-    ) async {
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        for index in 0..<count {
-            let captured = Date(timeIntervalSince1970: 1_700_000_000 + Double(index) * 60)
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(
-                    data,
-                    capturedAt: captured,
-                    coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8)
-                )
-            }).value else { continue }
-            hike.photos.append(photo)
-        }
-    }
-
     /// Against a real draft, which is the only version of this question worth
     /// asking: a mirror asserted against a mirror agrees with itself.
     @Test("every field a contribution carries is one the sentence accounts for")
@@ -84,7 +62,7 @@ struct CommunityPhotoDisclosureTests {
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "My walk")
         hike.trackDescription = "Wet rock after rain."
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
 
         _ = await CommunityPhotoPublisher.contribute(
@@ -123,7 +101,7 @@ struct CommunityPhotoDisclosureTests {
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "My walk")
         hike.trackDescription = "Wet rock after rain."
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
 
         _ = await CommunityPhotoPublisher.contribute(

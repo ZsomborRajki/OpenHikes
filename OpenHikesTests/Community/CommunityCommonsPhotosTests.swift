@@ -106,14 +106,6 @@ struct CommunityCommonsPhotosTests {
         CommunitySearchArea(coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: 13.0), radiusMeters: 3000)
     }
 
-    private static func region(latitude: Double = 47.63, spanMeters: Double = 20_000) -> MKCoordinateRegion {
-        let degrees = spanMeters / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: 12.86),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     // MARK: - The holder
 
     @Test("a search shows what it found, and the next area's answer replaces it")
@@ -332,7 +324,7 @@ struct CommunityCommonsPhotosTests {
             blockList: .scratch(),
             areaPhotos: CommunityCommonsPhotos(source: source, root: root.url)
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
 
         browser.startBrowsing()
         await browser.areaPhotos.settle()
@@ -357,7 +349,7 @@ struct CommunityCommonsPhotosTests {
             blockList: .scratch(),
             areaPhotos: CommunityCommonsPhotos(source: source, root: root.url)
         )
-        let zoomedIn = Self.region(spanMeters: 3000)
+        let zoomedIn = communityRegion(spanMeters: 3000)
         browser.regionDidSettle(zoomedIn)
 
         browser.startBrowsing()
@@ -378,7 +370,7 @@ struct CommunityCommonsPhotosTests {
             blockList: .scratch(),
             areaPhotos: CommunityCommonsPhotos(source: source, root: root.url)
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await browser.areaPhotos.settle()
 

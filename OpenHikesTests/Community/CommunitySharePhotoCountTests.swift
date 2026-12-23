@@ -20,7 +20,6 @@
 //  test worked out for itself.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -35,23 +34,6 @@ struct CommunitySharePhotoCountTests {
     private struct Shared {
         var formCount: Int
         var draft: CommunitySubmissionDraft
-    }
-
-    /// Attaches `count` photo rows whose pixels are on this device.
-    private func addStoredPhotos(_ count: Int, to hike: Hike, in sandbox: PhotoStoreSandbox) async {
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        for index in 0..<count {
-            let captured = Date(timeIntervalSince1970: 1_700_000_000 + Double(index) * 60)
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(
-                    data,
-                    capturedAt: captured,
-                    coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8)
-                )
-            }).value else { continue }
-            hike.photos.append(photo)
-        }
     }
 
     /// Shares `hike` and reports the form's number beside the upload's.
@@ -122,7 +104,7 @@ struct CommunitySharePhotoCountTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(3, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(3), to: hike)
 
         let shared = try await share(hike, in: sandbox)
 
@@ -137,7 +119,7 @@ struct CommunitySharePhotoCountTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         for _ in 0..<4 {
             hike.photos.append(HikePhoto())
         }
@@ -156,7 +138,10 @@ struct CommunitySharePhotoCountTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(CommunityPublisher.maximumPhotos + 3, to: hike, in: sandbox)
+        await sandbox.add(
+            capturedAt: PhotoDiscoveryFixture.captureTimes(CommunityPublisher.maximumPhotos + 3),
+            to: hike
+        )
         for _ in 0..<5 {
             hike.photos.append(HikePhoto())
         }
@@ -178,22 +163,21 @@ struct CommunitySharePhotoCountTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        let spot = CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8)
         for index in 0..<4 {
             hike.photos.append(
                 HikePhoto(
                     capturedAt: Date(timeIntervalSince1970: 1_699_990_000 + Double(index) * 60),
-                    coordinate: spot
+                    coordinate: PhotoDiscoveryFixture.spot
                 )
             )
         }
         let cap = CommunityPublisher.maximumPhotos
-        await addStoredPhotos(cap, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(cap), to: hike)
 
         let shared = try await share(hike, in: sandbox)
 
         #expect(shared.draft.photoFileURLs.count == cap, "a full cap of files, not four short")
-        let lastFour = (cap - 4..<cap).map { Date(timeIntervalSince1970: 1_700_000_000 + Double($0) * 60) }
+        let lastFour = PhotoDiscoveryFixture.captureTimes(cap).suffix(4)
         let taken = Set(shared.draft.photoPins.map(\.capturedAt))
         #expect(lastFour.allSatisfy(taken.contains), "the four past the rows with no file went")
         #expect(shared.formCount == shared.draft.photoFileURLs.count)

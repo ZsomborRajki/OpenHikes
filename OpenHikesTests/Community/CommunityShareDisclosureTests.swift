@@ -3,7 +3,6 @@
 //  OpenHikesTests
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -117,25 +116,13 @@ struct CommunityShareDisclosureTests {
     ) async throws -> CommunitySubmissionDraft {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        for index in 0..<count {
-            let captured = Date(timeIntervalSince1970: 1_700_000_000 + Double(index) * 60)
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(
-                    data,
-                    capturedAt: captured,
-                    coordinate: CLLocationCoordinate2D(latitude: 47.6, longitude: 12.8)
-                )
-            }).value else { continue }
-            hike.photos.append(photo)
-        }
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(count), to: hike)
         let transport = StubCommunityTransport()
         _ = await CommunityPublisher.share(
             hike,
             authorName: "Anna",
             transport: transport,
-            store: store
+            store: sandbox.store
         )
         return try #require(transport.recording.submissions.first)
     }

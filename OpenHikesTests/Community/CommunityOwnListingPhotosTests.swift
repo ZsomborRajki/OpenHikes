@@ -32,7 +32,6 @@
 //  hiker a photograph rather than a duplicate.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -42,34 +41,6 @@ import Testing
 @MainActor
 @Suite("Photographs onto a hike of your own")
 struct CommunityOwnListingPhotosTests {
-    /// Attaches `count` photo rows whose pixels are really on this device.
-    ///
-    /// ``CommunityPhotoPublisherTests``'s helper, and the same one for the
-    /// same reason: a row with a file behind it and a row without are the two
-    /// cases every one of these assertions turns on.
-    private func addStoredPhotos(
-        _ count: Int,
-        to hike: Hike,
-        in sandbox: PhotoStoreSandbox
-    ) async {
-        let data = PhotoDiscoveryFixture.sampleImageData()
-        let store = sandbox.store
-        for index in 0..<count {
-            let captured = Date(timeIntervalSince1970: 1_700_000_000 + Double(index) * 60)
-            guard let photo = await Task.detached(priority: .userInitiated, operation: {
-                store.store(
-                    data,
-                    capturedAt: captured,
-                    coordinate: CLLocationCoordinate2D(
-                        latitude: 47.6 + Double(index) / 10_000,
-                        longitude: 12.8
-                    )
-                )
-            }).value else { continue }
-            hike.photos.append(photo)
-        }
-    }
-
     // MARK: - Where they go
 
     @Test("a published hike is a target, and one the hiker owns")
@@ -118,7 +89,7 @@ struct CommunityOwnListingPhotosTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "Almbachklamm")
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         // A third row whose pixels live on the device it was added on, which
         // is the ordinary state of a hike on a hiker's second device. It is
         // dropped by the encode, so it never leaves — and must not be marked
@@ -144,7 +115,7 @@ struct CommunityOwnListingPhotosTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "Almbachklamm")
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
 
         _ = await CommunityPublisher.share(
             hike,
@@ -158,7 +129,7 @@ struct CommunityOwnListingPhotosTests {
         // the same capture times, so the newest row is not the last one in
         // ``Hike/orderedPhotos``.
         let before = Set(hike.photos.map(\.id))
-        await addStoredPhotos(1, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(1), to: hike)
         let added = try #require(hike.photos.first { !before.contains($0.id) })
 
         let excluded = CommunityPublisher.alreadySentPhotoIDs(of: hike)
@@ -178,7 +149,7 @@ struct CommunityOwnListingPhotosTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "Almbachklamm")
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
 
         _ = await CommunityPublisher.share(
@@ -188,7 +159,7 @@ struct CommunityOwnListingPhotosTests {
             store: sandbox.store
         )
         hike.communityListingID = "listing-1"
-        await addStoredPhotos(1, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(1), to: hike)
 
         let target = try #require(
             CommunityPhotoTarget.published(
@@ -222,7 +193,7 @@ struct CommunityOwnListingPhotosTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "Almbachklamm")
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = StubCommunityTransport()
         transport.submissionResult = .failure(CommunityFailure.unreachable)
 

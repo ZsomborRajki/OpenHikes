@@ -12,9 +12,7 @@
 //  and one suite answering both is a file nobody can find anything in.
 //
 
-import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import OpenHikesData
 import Testing
@@ -23,18 +21,6 @@ import Testing
 @MainActor
 @Suite("Community browser route lines")
 struct CommunityBrowserRouteLinesTests {
-    private static func region(
-        latitude: Double = 47.63,
-        longitude: Double = 12.86,
-        spanMeters: Double = 20_000
-    ) -> MKCoordinateRegion {
-        let degrees = spanMeters / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     /// A short line, which is all any of these assertions needs: the thinning
     /// and the encoding are `CommunityRouteOutlineTests`' business.
     private static func outline(offset: Double = 0) -> [RouteCoordinate] {
@@ -55,7 +41,7 @@ struct CommunityBrowserRouteLinesTests {
         transport.listingsResult = .success(listings)
         transport.outlinesResult = .success(outlines)
         let browser = CommunityBrowser(transport: transport, blockList: blockList)
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         return (browser, transport)
@@ -118,7 +104,7 @@ struct CommunityBrowserRouteLinesTests {
         transport.listingsResult = .success([.stub(id: "ridge")])
         transport.outlinesResult = .failure(.unreachable)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 

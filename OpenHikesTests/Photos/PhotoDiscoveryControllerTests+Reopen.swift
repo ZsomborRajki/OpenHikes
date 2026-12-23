@@ -85,33 +85,14 @@ extension PhotoDiscoveryControllerTests {
     /// closed part-way through one was reopened on its progress bar.
     @Test("reopening after closing mid-import does not draw its count")
     func reopenAfterClosingMidImportStartsOver() async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let controller = PhotoDiscoveryController(reader: library)
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        await controller.search(in: hike)
-        let importing = Task { @MainActor in
-            await controller.runImport(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
-        }
-        controller.cancelImport()
-        gate.open()
-        _ = await importing.value
-        #expect(controller.phase == .importing(completed: 0, total: 2))
+        let held = try await HeldPhotoImport()
+        held.controller.cancelImport()
+        await held.finish()
+        #expect(held.controller.phase == .importing(completed: 0, total: 2))
 
-        controller.reset()
+        held.controller.reset()
 
-        expectStartsOver(controller)
+        expectStartsOver(held.controller)
     }
 
     /// *Select More Photos* searches in its button's own `Task`, which closing
@@ -146,32 +127,13 @@ extension PhotoDiscoveryControllerTests {
     /// `onDismiss` having run before the next tap.
     @Test("an import left running writes nothing after a reset")
     func importLeftRunningWritesNothingAfterAReset() async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let controller = PhotoDiscoveryController(reader: library)
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        await controller.search(in: hike)
-        let importing = Task { @MainActor in
-            await controller.runImport(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
-        }
+        let held = try await HeldPhotoImport()
 
-        controller.reset()
-        gate.open()
-        _ = await importing.value
+        held.controller.reset()
+        await held.finish()
 
-        expectStartsOver(controller)
-        #expect(library.calls.withLock(\.dataReads) == 1, "the second asset is never read")
+        expectStartsOver(held.controller)
+        #expect(held.library.calls.withLock(\.dataReads) == 1, "the second asset is never read")
     }
 
     /// The Add button closes its sheet on the count its import hands back,
@@ -182,35 +144,16 @@ extension PhotoDiscoveryControllerTests {
     /// closes the reopened one. So a stopped import hands back no count.
     @Test("an import stopped when its sheet closed hands back no count")
     func stoppedImportHandsBackNoCount() async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let controller = PhotoDiscoveryController(reader: library)
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        await controller.search(in: hike)
-        let importing = Task { @MainActor in
-            await controller.runImport(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
-        }
+        let held = try await HeldPhotoImport()
 
         // What closing the sheet does, then the section's button.
-        controller.cancelImport()
-        controller.reset()
-        gate.open()
-        let landed = await importing.value
+        held.controller.cancelImport()
+        held.controller.reset()
+        let landed = await held.finish()
 
         #expect(landed == nil, "nothing for the Add button to close a sheet on")
         #expect(
-            hike.photos.map(\.assetLocalIdentifier) == ["a"],
+            held.hike.photos.map(\.assetLocalIdentifier) == ["a"],
             "though the copy that was under way still lands"
         )
     }

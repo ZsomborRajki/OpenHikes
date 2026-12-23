@@ -16,13 +16,10 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import OpenHikesShared
-import SwiftData
 import Testing
 
 @Suite("Library totals' highest point of a walk")
 struct LibraryTotalsWalkHighestTests {
-    private static let walkedAt = Date(timeIntervalSince1970: 1_790_000_000)
-
     /// A line due north at `longitude`, a point every 0.0009° (about 100 m)
     /// at each of `heights`, whose first point resumes a recording after a
     /// pause when `resumes`.
@@ -49,7 +46,7 @@ struct LibraryTotalsWalkHighestTests {
     /// One kilometre recorded a week before the walk, elsewhere, up to
     /// 1,250 m: higher than the foot of the summit trail, lower than its top.
     private static func recording() -> Hike {
-        let recordedAt = walkedAt.addingTimeInterval(-7 * 86_400)
+        let recordedAt = TotalsFixture.walkedAt.addingTimeInterval(-7 * 86_400)
         let track = (0...10).map { step in
             RouteCoordinate(
                 latitude: 47.0 + Double(step) * 0.0009,
@@ -61,42 +58,10 @@ struct LibraryTotalsWalkHighestTests {
         return Hike(title: "Recorded", distanceMeters: track.lengthMeters, date: recordedAt, route: track)
     }
 
-    /// The library's totals with `trail`, never walked itself, one walk
-    /// along it over `intervals`, and `others`.
-    private static func totals(
-        along trail: [RouteCoordinate],
-        walking intervals: [Double],
-        beside others: [Hike] = []
-    ) async throws -> (totals: LibraryTotals, trailID: UUID) {
-        let container = try ModelContainer.openHikes(isStoredInMemoryOnly: true)
-        let context = ModelContext(container)
-        let total = RouteProfile(route: trail).totalDistanceMeters
-        let hike = Hike(title: "Trail", distanceMeters: total, route: trail)
-        context.insert(hike)
-        for other in others {
-            context.insert(other)
-        }
-        let coverage = TrailWalkCoverage(intervals: intervals, furthestDistanceMeters: 0)
-        context.insert(HikeWalk(
-            hikeID: hike.id,
-            startedAt: walkedAt,
-            endedAt: walkedAt.addingTimeInterval(3600),
-            activeSeconds: 3600,
-            coveredIntervals: coverage.intervals,
-            furthestDistanceMeters: coverage.furthestDistanceMeters,
-            routeDistanceMeters: total,
-            endReason: .ended,
-            routeRevision: TrailWalkRecord.routeRevision(of: hike.route)
-        ))
-        try context.save()
-        let read = try await LibraryTotalsSweep.read(from: container)
-        return (LibraryTotals(hikes: read.hikes, walks: read.walks, asOf: walkedAt), hike.id)
-    }
-
     @Test("a walk along the foot of a trail reached the foot's height, not the summit's")
     func theFootIsNotTheSummit() async throws {
         let foot = Self.distance(5, along: Self.summitTrail)
-        let library = try await Self.totals(along: Self.summitTrail, walking: [0, foot])
+        let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [0, foot])
 
         let highest = try #require(library.totals.highest)
         #expect(highest.hikeID == library.trailID)
@@ -109,7 +74,7 @@ struct LibraryTotalsWalkHighestTests {
     func aHigherRecordingKeepsTheRecord() async throws {
         let recording = Self.recording()
         let foot = Self.distance(5, along: Self.summitTrail)
-        let library = try await Self.totals(along: Self.summitTrail, walking: [0, foot], beside: [recording])
+        let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [0, foot], beside: [recording])
 
         let highest = try #require(library.totals.highest)
         #expect(highest.hikeID == recording.id)
@@ -120,7 +85,7 @@ struct LibraryTotalsWalkHighestTests {
     func overTheSummit() async throws {
         let above = Self.distance(25, along: Self.summitTrail)
         let below = Self.distance(15, along: Self.summitTrail)
-        let library = try await Self.totals(along: Self.summitTrail, walking: [above, below])
+        let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [above, below])
 
         let highest = try #require(library.totals.highest)
         #expect(highest.hikeID == library.trailID)
@@ -133,7 +98,7 @@ struct LibraryTotalsWalkHighestTests {
     @Test("a walk whose stretches hold no height reached none, and is no record")
     func noHeightOnTheStretches() async throws {
         let start = Self.distance(5, along: Self.summitTrail)
-        let library = try await Self.totals(along: Self.summitTrail, walking: [start + 10, start + 60])
+        let library = try await TotalsFixture.library(along: Self.summitTrail, walking: [start + 10, start + 60])
 
         #expect(library.totals.allTime.outings == 1)
         #expect(library.totals.longest?.hikeID == library.trailID, "how far it went is still known")
@@ -149,7 +114,7 @@ struct LibraryTotalsWalkHighestTests {
             + Self.piece([1800, 1825, 1850], longitude: 11.05, resumes: true)
         let pause = Self.distance(4, along: trail)
         #expect(pause == Self.distance(5, along: trail), "the paused leg is no distance")
-        let library = try await Self.totals(along: trail, walking: [0, pause])
+        let library = try await TotalsFixture.library(along: trail, walking: [0, pause])
 
         #expect(library.totals.highest?.highestMeters == 1100, "not the pass's 1,800 m")
     }
@@ -161,7 +126,10 @@ struct LibraryTotalsWalkHighestTests {
         let trail = Self.piece([1800, 1825, 1850], longitude: 11.0)
             + Self.piece([1000, 1025, 1050, 1075, 1100], longitude: 11.05, resumes: true)
         let profile = RouteProfile(route: trail)
-        let library = try await Self.totals(along: trail, walking: [profile.distances[3], profile.totalDistanceMeters])
+        let library = try await TotalsFixture.library(
+            along: trail,
+            walking: [profile.distances[3], profile.totalDistanceMeters]
+        )
 
         #expect(library.totals.highest?.highestMeters == 1100, "not the pass's 1,850 m")
     }
@@ -187,7 +155,7 @@ struct LibraryTotalsWalkHighestTests {
         var coverage = TrailWalkCoverage()
         coverage.record(distance: start.distanceAlongRoute)
         coverage.record(distance: next.distanceAlongRoute)
-        let library = try await Self.totals(along: trail, walking: coverage.intervals)
+        let library = try await TotalsFixture.library(along: trail, walking: coverage.intervals)
 
         #expect(library.totals.highest?.highestMeters == 1850, "the point it set off from, not the next one's 1,400 m")
     }
@@ -202,7 +170,10 @@ struct LibraryTotalsWalkHighestTests {
             + Self.piece([1250, 1150, 1050], longitude: 11.1, resumes: true)
         let profile = RouteProfile(route: trail)
         #expect(profile.trailRuns.loneFixes == [3])
-        let library = try await Self.totals(along: trail, walking: [profile.distances[1], profile.distances[5]])
+        let library = try await TotalsFixture.library(
+            along: trail,
+            walking: [profile.distances[1], profile.distances[5]]
+        )
 
         #expect(library.totals.highest?.highestMeters == 1300, "not the lone point's 2,500 m")
     }

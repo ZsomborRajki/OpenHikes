@@ -104,11 +104,3 @@ struct CloudKitReviewQueuePublishedPhotosTests {
         #expect(refreshed.photographs.map(\.photoSubmissionID) == ["photos-1"])
     }
 }
-
-private extension CKError {
-    /// `CKError` has no public initializer, and a real one needs the service —
-    /// the same shape ``CommunityFailureMappingTests`` builds.
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-}

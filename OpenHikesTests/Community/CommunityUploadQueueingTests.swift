@@ -54,7 +54,7 @@ struct CommunityUploadQueueingTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = stubFailingTheNotice(submissionID: "submission-7")
 
         let outcome = await CommunityPublisher.share(
@@ -77,7 +77,7 @@ struct CommunityUploadQueueingTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = stubFailingTheNotice(submissionID: "photo-submission-7")
 
         let outcome = await CommunityPhotoPublisher.contribute(
@@ -293,7 +293,7 @@ struct CommunityUploadQueueingTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = stubFailingTheNotice(submissionID: "photo-submission-7")
         _ = await CommunityPhotoPublisher.contribute(
             hike,
@@ -323,7 +323,7 @@ struct CommunityUploadQueueingTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = stubFailingTheNotice(submissionID: "photo-submission-7")
         _ = await CommunityPhotoPublisher.contribute(
             hike,
@@ -347,7 +347,7 @@ struct CommunityUploadQueueingTests {
         let context = try Fixture.modelContext()
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context)
-        await addStoredPhotos(2, to: hike, in: sandbox)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = stubFailingTheNotice(
             submissionID: "photo-submission-7",
             script: [.unreachable, .noLongerAvailable]

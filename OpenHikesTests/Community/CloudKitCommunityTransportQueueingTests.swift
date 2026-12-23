@@ -304,7 +304,7 @@ struct CloudKitCommunityTransportQueueingTests {
     func existingNoticeInsidePartialFailureCountsAsQueued() async throws {
         let noticeID = CKRecord.ID(recordName: CommunitySchema.Notice.recordName(forSubmission: "photo-submission-7"))
         let writer = ScriptedRecordWriter(script: [
-            CKError.partialFailure(CKError(.serverRecordChanged), for: noticeID)
+            CKError.partialFailure([noticeID: CKError(.serverRecordChanged)])
         ])
         let transport = CloudKitCommunityTransport(writer: writer)
 
@@ -347,21 +347,5 @@ struct CloudKitCommunityTransportQueueingTests {
         }
 
         #expect(failure == .noLongerAvailable)
-    }
-}
-
-private extension CKError {
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-
-    /// What CloudKit throws for a batch where some records failed: an outer
-    /// error carrying each record's own, keyed by its ID.
-    static func partialFailure(_ inner: CKError, for recordID: CKRecord.ID) -> CKError {
-        Self(_nsError: NSError(
-            domain: CKErrorDomain,
-            code: Code.partialFailure.rawValue,
-            userInfo: [CKPartialErrorsByItemIDKey: [recordID: inner]]
-        ))
     }
 }

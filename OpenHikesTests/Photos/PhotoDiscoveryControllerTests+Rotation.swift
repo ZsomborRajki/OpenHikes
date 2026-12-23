@@ -90,37 +90,18 @@ extension PhotoDiscoveryControllerTests {
     /// sheet up saying no photos were found.
     @Test("an import goes on through a turn")
     func anImportGoesOnThroughATurn() async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let session = PhotoDiscoverySession(controller: PhotoDiscoveryController(reader: library))
-        let controller = session.controller
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        session.start()
-        await controller.searchUnlessAnswered(in: hike)
         // What the Add button does.
-        let importing = Task { @MainActor in
-            await session.importChosen(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
+        let held = try await HeldPhotoImport(presented: true) { session, hike, store in
+            await session.importChosen(into: hike, store: store)
         }
 
-        session.closed()
-        #expect(session.isPresented, "precondition: a turn leaves the sheet up")
-        gate.open()
-        await importing.value
+        held.session.closed()
+        #expect(held.session.isPresented, "precondition: a turn leaves the sheet up")
+        await held.finish()
 
-        #expect(controller.phase == .empty)
-        #expect(Set(hike.photos.compactMap(\.assetLocalIdentifier)) == ["a", "b"])
-        #expect(!session.isPresented, "and the sheet up when it ends is closed")
+        #expect(held.controller.phase == .empty)
+        #expect(Set(held.hike.photos.compactMap(\.assetLocalIdentifier)) == ["a", "b"])
+        #expect(!held.session.isPresented, "and the sheet up when it ends is closed")
     }
 
     /// The case the button's count was withheld for: closed mid-import and
@@ -128,36 +109,18 @@ extension PhotoDiscoveryControllerTests {
     /// first one started must not close it.
     @Test("an import stopped by a close leaves the sheet opened since up")
     func aStoppedImportLeavesTheReopenedSheetUp() async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let session = PhotoDiscoverySession(controller: PhotoDiscoveryController(reader: library))
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        session.start()
-        await session.controller.searchUnlessAnswered(in: hike)
-        let importing = Task { @MainActor in
-            await session.importChosen(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
+        let held = try await HeldPhotoImport(presented: true) { session, hike, store in
+            await session.importChosen(into: hike, store: store)
         }
 
         // *Done*, then *Find Photos of This Hike* again.
-        session.isPresented = false
-        session.closed()
-        session.start()
-        gate.open()
-        await importing.value
+        held.session.isPresented = false
+        held.session.closed()
+        held.session.start()
+        await held.finish()
 
-        #expect(session.isPresented)
-        #expect(session.controller.phase == .idle, "on the new question, untouched")
+        #expect(held.session.isPresented)
+        #expect(held.controller.phase == .idle, "on the new question, untouched")
     }
 
     /// A photograph that could not be copied stays in the grid to be tried
@@ -191,40 +154,19 @@ extension PhotoDiscoveryControllerTests {
     /// hands the Add button no count.
     @Test("closing the sheet, or its hike's screens going, stops the import", arguments: [false, true])
     func closingStopsTheImport(byLeavingTheHike: Bool) async throws {
-        let sandbox = PhotoStoreSandbox()
-        let gate = TestGate()
-        let library = StubPhotoLibraryFixture(
-            assets: [
-                PhotoDiscoveryFixture.asset("a", atStep: 2),
-                PhotoDiscoveryFixture.asset("b", atStep: 5),
-            ],
-            dataGate: gate
-        )
-        let session = PhotoDiscoverySession(controller: PhotoDiscoveryController(reader: library))
-        let controller = session.controller
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, route: PhotoDiscoveryFixture.route)
-        session.start()
-        await controller.searchUnlessAnswered(in: hike)
-        let importing = Task { @MainActor in
-            await controller.runImport(into: hike, store: sandbox.store)
-        }
-        await settleDelegateHop(until: "the import to reach its first asset") {
-            gate.isHolding
-        }
+        let held = try await HeldPhotoImport(presented: true)
 
         if byLeavingTheHike {
-            session.end()
+            held.session.end()
         } else {
-            session.isPresented = false
-            session.closed()
+            held.session.isPresented = false
+            held.session.closed()
         }
-        gate.open()
-        let landed = await importing.value
+        let landed = await held.finish()
 
-        #expect(!session.isPresented)
+        #expect(!held.session.isPresented)
         #expect(landed == nil, "nothing for the Add button to close a sheet on")
-        #expect(hike.photos.map(\.assetLocalIdentifier) == ["a"], "though the copy under way still lands")
-        #expect(library.calls.withLock(\.dataReads) == 1, "and the second photograph is never read")
+        #expect(held.hike.photos.map(\.assetLocalIdentifier) == ["a"], "though the copy under way still lands")
+        #expect(held.library.calls.withLock(\.dataReads) == 1, "and the second photograph is never read")
     }
 }

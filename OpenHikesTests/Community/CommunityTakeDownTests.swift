@@ -3,9 +3,7 @@
 //  OpenHikesTests
 //
 
-import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import OpenHikesData
 import Testing
@@ -22,18 +20,6 @@ import Testing
 @MainActor
 @Suite("Community takedown")
 struct CommunityTakeDownTests {
-    private static func region(
-        latitude: Double = 47.63,
-        longitude: Double = 12.86,
-        spanMeters: Double = 20_000
-    ) -> MKCoordinateRegion {
-        let degrees = spanMeters / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     /// The row goes, and only that row. A reviewer who unlists one hike is
     /// looking at a list of the others a moment later.
     @Test("a taken-down hike leaves both lists")
@@ -45,7 +31,7 @@ struct CommunityTakeDownTests {
             .stub(id: "somebody-else", authorID: "author-2"),
         ])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         browser.search(matching: "Pilis")
         await settleRequests(of: browser)
@@ -73,7 +59,7 @@ struct CommunityTakeDownTests {
             ],
         ])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         #expect(!browser.routeLines.isEmpty, "precondition: the hike had a line")
@@ -97,7 +83,7 @@ struct CommunityTakeDownTests {
             .stub(id: "somebody-else", authorID: "author-2"),
         ])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 

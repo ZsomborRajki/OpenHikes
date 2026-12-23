@@ -3,9 +3,7 @@
 //  OpenHikesTests
 //
 
-import CoreLocation
 import Foundation
-import MapKit
 @testable import OpenHikes
 import Testing
 
@@ -19,18 +17,6 @@ import Testing
 @MainActor
 @Suite("Community area name")
 struct CommunityAreaNameTests {
-    private static func region(
-        latitude: Double = 47.63,
-        longitude: Double = 12.86,
-        spanMeters: Double = 20_000
-    ) -> MKCoordinateRegion {
-        let degrees = spanMeters / 111_320
-        return MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
-            span: MKCoordinateSpan(latitudeDelta: degrees, longitudeDelta: degrees)
-        )
-    }
-
     /// Waits for every request to finish and, when `names` is given, for the
     /// geocode beside them to have been asked `count` times in all. The name
     /// is asked for beside the request rather than inside it, so the
@@ -59,7 +45,7 @@ struct CommunityAreaNameTests {
             blockList: .scratch(),
             areaNames: names
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser, naming: names)
 
@@ -86,13 +72,13 @@ struct CommunityAreaNameTests {
             blockList: .scratch(),
             areaNames: names
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser, naming: names)
         #expect(browser.areaName == "Esztergom")
 
         names.answer = nil
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         browser.searchVisibleArea()
         #expect(
             browser.areaName == "Esztergom",
@@ -115,11 +101,11 @@ struct CommunityAreaNameTests {
             blockList: .scratch(),
             areaNames: names
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser, naming: names)
 
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         await settle(browser)
 
         #expect(browser.areaName == "Esztergom")
@@ -146,7 +132,7 @@ struct CommunityAreaNameTests {
             blockList: .scratch(),
             areaNames: names
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser, naming: names)
 
@@ -166,7 +152,7 @@ struct CommunityAreaNameTests {
             transport: StubCommunityTransport(),
             blockList: .scratch()
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser)
 
@@ -190,14 +176,14 @@ struct CommunityAreaNameTests {
             blockList: .scratch(),
             areaNames: names
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser, naming: names)
         #expect(browser.areaName == "Area A", "precondition")
 
         names.answer = "Area B"
         transport.listingsResult = .failure(.unreachable)
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         browser.searchVisibleArea()
         await settle(browser, naming: names, times: 2)
 
@@ -225,14 +211,14 @@ struct CommunityAreaNameTests {
             blockList: .scratch(),
             areaNames: names
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser, naming: names)
         #expect(browser.areaName == "Area A", "precondition")
 
         names.answer = nil
         transport.listingsResult = .success([.stub(id: "area-b")])
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         browser.searchVisibleArea()
         await settle(browser, naming: names, times: 2)
 
@@ -252,13 +238,13 @@ struct CommunityAreaNameTests {
             blockList: .scratch(),
             areaNames: names
         )
-        browser.regionDidSettle(Self.region())
+        browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settle(browser, naming: names)
 
         names.answer = "Area B"
         transport.listingsResult = .success([.stub(id: "area-b")])
-        browser.regionDidSettle(Self.region(latitude: 48.03))
+        browser.regionDidSettle(communityRegion(latitude: 48.03))
         browser.searchVisibleArea()
         await settle(browser, naming: names, times: 2)
 

@@ -365,12 +365,3 @@ enum ReviewQueueFixture {
         return notice
     }
 }
-
-nonisolated private extension CKError {
-    /// `CKError` has no public initializer, and a real one needs the service —
-    /// the same shape ``CommunityFailureMappingTests`` builds. Nonisolated,
-    /// because the database answers off the main actor.
-    init(_ code: Code) {
-        self.init(_nsError: NSError(domain: CKErrorDomain, code: code.rawValue))
-    }
-}

@@ -15,41 +15,18 @@ import Testing
 
 @Suite("Totals distance highlight")
 struct TotalsDistanceHighlightTests {
-    private static func calendar(_ identifier: Calendar.Identifier) -> Calendar {
-        var calendar = Calendar(identifier: identifier)
-        calendar.timeZone = .gmt
-        return calendar
-    }
-
-    private static func date(_ year: Int, _ month: Int, _ day: Int, in calendar: Calendar) throws -> Date {
-        try #require(calendar.date(from: DateComponents(year: year, month: month, day: day)))
-    }
-
-    private static func hike(on date: Date, meters: Double) -> LibraryHikeFacts {
-        LibraryHikeFacts(
-            hikeID: UUID(),
-            title: "Walk",
-            distanceMeters: meters,
-            climbMeters: 0,
-            highestMeters: nil,
-            movingSeconds: 3600,
-            clock: DateInterval(start: date, duration: 3600),
-            isFromCommunity: false
-        )
-    }
-
     /// Summed on 1 June 2026: `thisYear` walked in March 2026, `byNow` in
     /// February 2025 and `later` in September 2025, a month this year has
     /// not reached.
     private static func totals(thisYear: Double?, byNow: Double?, later: Double? = nil) throws -> LibraryTotals {
-        let gregorian = calendar(.gregorian)
+        let gregorian = Calendar.fixed(.gregorian)
         let walked: [(Double?, Date)] = try [
-            (thisYear, date(2026, 3, 10, in: gregorian)),
-            (byNow, date(2025, 2, 20, in: gregorian)),
-            (later, date(2025, 9, 5, in: gregorian)),
+            (thisYear, gregorian.day(2026, 3, 10)),
+            (byNow, gregorian.day(2025, 2, 20)),
+            (later, gregorian.day(2025, 9, 5)),
         ]
-        let hikes = walked.compactMap { meters, day in meters.map { hike(on: day, meters: $0) } }
-        return try LibraryTotals(hikes: hikes, walks: [], asOf: date(2026, 6, 1, in: gregorian), calendar: gregorian)
+        let hikes = walked.compactMap { meters, day in meters.map { LibraryHikeFacts.hike(on: day, meters: $0) } }
+        return try LibraryTotals(hikes: hikes, walks: [], asOf: gregorian.day(2026, 6, 1), calendar: gregorian)
     }
 
     // MARK: Last year, by this day
@@ -72,13 +49,13 @@ struct TotalsDistanceHighlightTests {
 
     @Test("a hike a year ago to the moment is last year's by now, and one a moment later is not")
     func theDayItself() throws {
-        let gregorian = Self.calendar(.gregorian)
-        let now = try Self.date(2026, 6, 1, in: gregorian).addingTimeInterval(12 * 3600)
+        let gregorian = Calendar.fixed(.gregorian)
+        let now = try gregorian.day(2026, 6, 1).addingTimeInterval(12 * 3600)
         let yearAgo = try #require(gregorian.date(byAdding: .year, value: -1, to: now))
         let totals = LibraryTotals(
             hikes: [
-                Self.hike(on: yearAgo, meters: 700),
-                Self.hike(on: yearAgo.addingTimeInterval(1), meters: 5000),
+                .hike(on: yearAgo, meters: 700),
+                .hike(on: yearAgo.addingTimeInterval(1), meters: 5000),
             ],
             walks: [],
             asOf: now,
@@ -93,14 +70,14 @@ struct TotalsDistanceHighlightTests {
     /// 5786, though 5787 has had a month more by then.
     @Test("this day last year is the calendar's, across a leap month")
     func hebrewLeapYear() throws {
-        let hebrew = Self.calendar(.hebrew)
+        let hebrew = Calendar.fixed(.hebrew)
         let totals = try LibraryTotals(
             hikes: [
-                Self.hike(on: Self.date(5786, 12, 10, in: hebrew), meters: 800),
-                Self.hike(on: Self.date(5786, 13, 20, in: hebrew), meters: 6000),
+                .hike(on: hebrew.day(5786, 12, 10), meters: 800),
+                .hike(on: hebrew.day(5786, 13, 20), meters: 6000),
             ],
             walks: [],
-            asOf: Self.date(5787, 13, 1, in: hebrew),
+            asOf: hebrew.day(5787, 13, 1),
             calendar: hebrew
         )
         #expect(totals.lastYearByNow.distanceMeters == 800)
