@@ -2,34 +2,16 @@
 //  CommunityOwnListingPhotosTests.swift
 //  OpenHikesTests
 //
-//  Adding photographs to a hike this hiker has already published, without
-//  publishing the hike a second time.
+//  Adding photographs to a hike this hiker has already published. A submission
+//  cannot be amended (``CommunitySchema``), and sharing again would make a
+//  second listing of the same walk. So they go on the listing that is there, as
+//  a contribution.
 //
-//  The bug this suite exists to keep fixed is a duplicate listing. A published
-//  hike's only offer used to be *Share Again*, and a submission cannot be
-//  amended — by ``CommunitySchema``'s design, since an amendable submission is
-//  an approved record that can be swapped after approval — so the second share
-//  made a second listing of the same walk and pointed the device at it. The
-//  first stayed live, stayed findable, and was now the copy its own author
-//  could no longer see. What the hiker had actually come back to do was add
-//  the pictures they got off the camera afterwards.
-//
-//  So there are two contracts here, and they are different in kind.
-//
-//  **Where the photographs go.** A hike that is live is a target like any
-//  other trail already in the list — see
-//  ``CommunityPhotoTarget/published(listingID:title:)`` — and the thing that
-//  makes it *not* like any other is that nobody else published it, which is
-//  what ``CommunityPhotoTarget/isYours`` carries to the form.
-//
-//  **Which photographs go.** A picture that has already been uploaded must not
-//  be uploaded again, because nothing can replace or withdraw the first copy:
-//  a second send is a second copy in the same gallery, for good. That is what
-//  ``HikePhoto/sentToCommunityAt`` records, and the stamp is deliberately put
-//  on by *both* senders and only over the pictures whose files really left —
-//  a row whose pixels are on another device is dropped by the encode, and
-//  marking it sent would be the one error this stamp can make that costs a
-//  hiker a photograph rather than a duplicate.
+//  A photograph that was uploaded must not go again: nothing replaces the first
+//  copy, so a second is there beside it for good.
+//  ``HikePhoto/sentToCommunityAt`` says which have gone. Both senders stamp it,
+//  and only on the pictures whose files really left, because one marked in
+//  error could never be sent.
 //
 
 import Foundation
@@ -52,16 +34,15 @@ struct CommunityOwnListingPhotosTests {
         #expect(target.listingID == "listing-7")
         #expect(target.title == "Almbachklamm")
         #expect(target.isYours)
-        // Nobody to credit: naming the hiker back to themselves would read as
-        // a stranger on their own trail.
+        // Naming the hiker back to themselves would read as a stranger on their
+        // own trail.
         #expect(target.authorName == nil)
         #expect(!target.isCurated)
     }
 
     @Test("a hike that is not live is not a target at all")
     func anUnpublishedHikeIsNotATarget() {
-        // `nil` is ``Hike/communityListingID`` for every state but *published*
-        // — never shared, waiting for review, and declined are one absence.
+        // `nil` for a hike never shared, waiting for review or declined.
         #expect(CommunityPhotoTarget.published(listingID: nil, title: "Almbachklamm") == nil)
     }
 
@@ -90,10 +71,8 @@ struct CommunityOwnListingPhotosTests {
         let sandbox = PhotoStoreSandbox()
         let hike = Fixture.hike(in: context, title: "Almbachklamm")
         await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
-        // A third row whose pixels live on the device it was added on, which
-        // is the ordinary state of a hike on a hiker's second device. It is
-        // dropped by the encode, so it never leaves — and must not be marked
-        // as though it had, or the hiker could never send it from here.
+        // Its file is on the device it was added on, so the upload leaves it
+        // out, and marking it as sent would keep it from ever going from here.
         let elsewhere = HikePhoto(capturedAt: Date(timeIntervalSince1970: 1_700_000_500))
         hike.photos.append(elsewhere)
 
@@ -123,11 +102,9 @@ struct CommunityOwnListingPhotosTests {
             transport: StubCommunityTransport(),
             store: sandbox.store
         )
-        // The photograph off the camera, added after the walk went live: the
-        // whole reason a hiker comes back to a published hike. Identified by
-        // what is new rather than by position — the helper hands every batch
-        // the same capture times, so the newest row is not the last one in
-        // ``Hike/orderedPhotos``.
+        // Added after the walk went live. Found by what is new and not by
+        // position, because the helper gives every batch the same capture
+        // times.
         let before = Set(hike.photos.map(\.id))
         await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(1), to: hike)
         let added = try #require(hike.photos.first { !before.contains($0.id) })
@@ -178,13 +155,10 @@ struct CommunityOwnListingPhotosTests {
 
         #expect(outcome == .submitted)
         let draft = try #require(transport.recording.photoDrafts.first)
-        // One picture, onto the listing that already exists. The hike itself
-        // was submitted exactly once.
         #expect(draft.photoFileURLs.count == 1)
         #expect(draft.target.listingID == "listing-1")
         #expect(transport.recording.submissions.count == 1)
-        // And now all three are accounted for, so a third visit to the form
-        // opens with nothing to send rather than with the first two again.
+        // A third visit to the form opens with nothing to send.
         #expect(CommunityPublisher.alreadySentPhotoIDs(of: hike).count == 3)
     }
 
@@ -206,10 +180,8 @@ struct CommunityOwnListingPhotosTests {
         )
 
         #expect(outcome == .refused(.unreachable))
-        // The contract the two publisher suites already pin, asked of the new
-        // column: nothing is written down until CloudKit has accepted it, or
-        // a hiker whose upload failed would be unable to send those pictures
-        // ever again.
+        // Written down before CloudKit has accepted them, these pictures could
+        // never be sent again.
         #expect(CommunityPublisher.alreadySentPhotoIDs(of: hike).isEmpty)
     }
 
@@ -254,8 +226,8 @@ struct CommunityOwnListingPhotosTests {
         let struckOff = CommunitySharePhotoStrip.label(for: photo, choice: .struckOff, among: 3)
         let putBack = CommunitySharePhotoStrip.label(for: photo, choice: .shared, among: 3)
 
-        // The difference a tile cannot draw: struck off by the form because a
-        // copy is already up there, as against struck off by the hiker.
+        // A tile cannot draw this: struck off by the form because a copy is up
+        // there, and not by the hiker.
         #expect(struckOff.contains("already sent"))
         #expect(putBack.contains("already sent"))
         let fresh = CommunitySharePhotoStrip.label(
