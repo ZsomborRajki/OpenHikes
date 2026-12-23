@@ -38,7 +38,7 @@ final class TrailDraftPhotoCopy {
     /// first. A retry that misses again keeps the alert and does not join the
     /// back.
     @ObservationIgnored private var pending: Deque<Missed> = []
-    @ObservationIgnored private var tail: Task<Void, Never>?
+    private let attempts = TaskChain()
     private var isRetrying = false
     @ObservationIgnored private let store: HikePhotoStore
     @ObservationIgnored private let save: (ModelContext) throws -> Void
@@ -67,7 +67,7 @@ final class TrailDraftPhotoCopy {
         along route: [RouteCoordinate],
         to hike: Hike
     ) -> Task<Void, Never> {
-        enqueue {
+        attempts.append {
             guard let handOff = await found.placed(along: route),
                   let failed = await self.copy(handOff, to: hike)
             else { return }
@@ -83,7 +83,7 @@ final class TrailDraftPhotoCopy {
     @discardableResult func retry() -> Task<Void, Never>? {
         guard let missed, !isRetrying else { return nil }
         isRetrying = true
-        return enqueue {
+        return attempts.append {
             self.missed = await self.copy(missed.photos, to: missed.hike)
             self.showNext()
             self.isRetrying = false
@@ -112,16 +112,6 @@ final class TrailDraftPhotoCopy {
             save: save
         ) else { return nil }
         return Missed(hike: hike, hikeTitle: hike.title, photos: left)
-    }
-
-    private func enqueue(_ operation: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
-        let previous = tail
-        let next = Task {
-            await previous?.value
-            await operation()
-        }
-        tail = next
-        return next
     }
 
     /// A retry hides the alert while keeping its sources. Only the alert's own

@@ -245,9 +245,9 @@ final class WeatherManager {
     @ObservationIgnored private var alertWatches: OrderedDictionary<String, WeatherAlertWatch> = [:]
     @ObservationIgnored private let store: WeatherReadingStore?
     @ObservationIgnored private let widgetPublisher: WeatherWidgetPublisher
-    /// The tail of the publish chain (``publish(_:)``). Never cancelled, so
-    /// the widget is not left with a write that was abandoned.
-    @ObservationIgnored private var pendingWidgetPublish: Task<Void, Never>?
+    /// The widget's writes (``publish(_:)``). Never cancelled, so the widget
+    /// is not left with a write that was abandoned.
+    private let widgetPublishes = TaskChain()
     /// `nil` for a launch that must not reach the network. A trail's sheet is
     /// then headed with the hike's name.
     @ObservationIgnored private let placeNames: (any WeatherPlaceNaming)?
@@ -573,9 +573,7 @@ final class WeatherManager {
         state = newState
         guard newState.publishesToWidget else { return }
         let reading = newState.sharedReading
-        let previous = pendingWidgetPublish
-        pendingWidgetPublish = Task { [widgetPublisher] in
-            await previous?.value
+        widgetPublishes.append { [widgetPublisher] in
             await widgetPublisher.publish(reading)
         }
     }
@@ -583,7 +581,7 @@ final class WeatherManager {
     /// Waits for everything queued for the widget so far, for a suite to
     /// assert on without sleeping.
     func settleWidgetPublishing() async {
-        await pendingWidgetPublish?.value
+        await widgetPublishes.settle()
     }
 
     /// Caches `snapshot` as the most recently used reading, or the one just

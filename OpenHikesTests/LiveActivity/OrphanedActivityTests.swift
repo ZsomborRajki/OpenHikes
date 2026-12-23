@@ -30,10 +30,10 @@ struct OrphanedActivityTests {
     /// The whole point of the fix. Nothing in this process started the panel —
     /// `simulatePreviousLaunch` records no `start` — and it still comes down.
     ///
-    /// Goes red if `enqueue { await presenter.endUnowned(kind) }` is deleted
-    /// from `HikeLiveActivityController.endUnowned(_:)`, and also if that
-    /// `enqueue` is replaced by a bare `Task {}`, since `settle()` drains
-    /// `pendingWork` and would not wait for one.
+    /// Goes red if `presenterCalls.append { await presenter.endUnowned(kind) }`
+    /// is deleted from `HikeLiveActivityController.endUnowned(_:)`, and also if
+    /// that `append` is replaced by a bare `Task {}`, since `settle()` drains
+    /// the chain and would not wait for one.
     @Test("a recording left by a previous launch is taken down")
     func orphanedRecordingIsTakenDown() async {
         let harness = LiveActivityHarness.harness()
