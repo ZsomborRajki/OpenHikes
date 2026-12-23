@@ -53,11 +53,6 @@ nonisolated final class HikeCommonsStub: CommonsPhotoSourcing, @unchecked Sendab
     func release() { gate.continuation.finish() }
 
     @concurrent
-    func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto] {
-        try await photos(along: route, downloadingInto: directory) { _ in /* nobody is listening */ }
-    }
-
-    @concurrent
     func photos(
         along route: [RouteCoordinate],
         downloadingInto directory: URL,

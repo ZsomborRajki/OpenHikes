@@ -135,22 +135,6 @@ nonisolated extension MergedCommunityTransport {
         near area: CommunitySearchArea,
         limit: Int,
         excluding: Set<String>,
-        scope: CommunityNearbyScope
-    ) async throws -> CommunityNearbyAnswer {
-        try await listings(
-            near: area,
-            limit: limit,
-            excluding: excluding,
-            scope: scope,
-            firstHalf: { _ in /* the caller waits for the whole answer */ }
-        )
-    }
-
-    @concurrent
-    func listings(
-        near area: CommunitySearchArea,
-        limit: Int,
-        excluding: Set<String>,
         scope: CommunityNearbyScope,
         firstHalf: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
@@ -426,19 +410,8 @@ nonisolated extension MergedCommunityTransport {
     ///
     /// Routed on the origin, like every per-listing method here: a published
     /// hike carries the photographs its author took, and Wikimedia is not
-    /// asked about a stranger's walk on the strength of where it went.
-    @concurrent
-    func commonsPhotos(
-        for listing: CommunityListing,
-        along route: [RouteCoordinate],
-        downloadingInto directory: URL
-    ) async throws -> [CommonsPhoto] {
-        try await commonsPhotos(for: listing, along: route, downloadingInto: directory) { _ in /* nobody is drawing */ }
-    }
-
-    /// The same, with how the photographs are coming along handed up to the
-    /// preview as Commons answers — see ``CommonsRouteProgress``. A published
-    /// hike asks nothing, so it hears nothing.
+    /// asked about a stranger's walk on the strength of where it went. It asks
+    /// nothing, so it hears nothing through `progress` either.
     @concurrent
     func commonsPhotos(
         for listing: CommunityListing,
@@ -455,7 +428,7 @@ nonisolated extension MergedCommunityTransport {
     ///
     /// Asked when a route is opened rather than for the list, for the reason
     /// the surface analysis is: a page offers twenty-five routes and a hiker
-    /// opens one. Routed on the origin like ``commonsPhotos(for:along:downloadingInto:)``:
+    /// opens one. Routed on the origin like ``commonsPhotos(for:along:downloadingInto:progress:)``:
     /// a published hike's heights are its author's. A square that would not
     /// come, and ground with no heights, leave the route exactly as it came,
     /// which costs the chart and nothing else — see
@@ -528,7 +501,8 @@ nonisolated private extension MergedCommunityTransport {
                 near: area,
                 limit: limit,
                 excluding: excluding,
-                scope: .publishedOnly
+                scope: .publishedOnly,
+                firstHalf: { _ in /* one source has no first half */ }
             ).listings
         }
     }

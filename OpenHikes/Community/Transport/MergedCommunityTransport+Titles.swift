@@ -18,22 +18,6 @@ nonisolated extension MergedCommunityTransport {
         matching query: String,
         near area: CommunitySearchArea?,
         limit: Int,
-        excluding: Set<String>
-    ) async throws -> [CommunityListing] {
-        try await listings(
-            matching: query,
-            near: area,
-            limit: limit,
-            excluding: excluding,
-            firstHalf: { _ in /* the caller waits for the whole answer */ }
-        ).listings
-    }
-
-    @concurrent
-    func listings(
-        matching query: String,
-        near area: CommunitySearchArea?,
-        limit: Int,
         excluding: Set<String>,
         firstHalf: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
@@ -45,7 +29,13 @@ nonisolated extension MergedCommunityTransport {
         let (publishedAnswer, curatedAnswer) = await race(
             published: {
                 await attempt {
-                    try await published.listings(matching: query, near: area, limit: limit, excluding: excluding)
+                    try await published.listings(
+                        matching: query,
+                        near: area,
+                        limit: limit,
+                        excluding: excluding,
+                        firstHalf: { _ in /* one source has no first half */ }
+                    ).listings
                 }
             },
             curated: {

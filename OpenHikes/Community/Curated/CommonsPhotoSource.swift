@@ -60,12 +60,10 @@ nonisolated protocol CommonsPhotoSourcing: Sendable {
     /// and said so. Finding nothing where it could not be asked throws
     /// ``CommonsRouteFailure/unanswered``, which a hike's screen needs to
     /// tell apart from an answer — see ``HikeCommonsPhotos``.
-    @concurrent
-    func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto]
-
-    /// The same photographs, with `progress` told how many were picked and
-    /// each one as it lands, so the preview can show them before the last —
-    /// see ``CommonsRouteProgress``.
+    ///
+    /// `progress` is told how many were picked and each one as it lands, so
+    /// the preview can show them before the last — see
+    /// ``CommonsRouteProgress``.
     ///
     /// Each report is awaited before the next is made, and all of them before
     /// this returns, so a caller hears them in order and has heard every one
@@ -103,19 +101,6 @@ nonisolated protocol CommonsPhotoSourcing: Sendable {
 }
 
 nonisolated extension CommonsPhotoSourcing {
-    /// The answer alone, reporting nothing on the way, for a source with
-    /// nothing worth reporting: the dormant one, and every suite's stub that
-    /// is not about this. The preview then says it is looking until the
-    /// answer lands, which is what it said before there were reports.
-    @concurrent
-    func photos(
-        along route: [RouteCoordinate],
-        downloadingInto directory: URL,
-        progress _: @Sendable (CommonsRouteProgress) async -> Void
-    ) async throws -> [CommonsPhoto] {
-        try await photos(along: route, downloadingInto: directory)
-    }
-
     /// Nothing, for a source with no address to fetch from: the dormant
     /// one, the seeded one, and every suite's stub that is not about this.
     @concurrent
@@ -144,7 +129,11 @@ nonisolated enum CommonsRouteFailure: Error, Equatable {
 /// Wikimedia from a suite. See ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
 nonisolated struct DormantCommonsPhotoSource: CommonsPhotoSourcing {
     @concurrent
-    func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async -> [CommonsPhoto] {
+    func photos(
+        along route: [RouteCoordinate],
+        downloadingInto directory: URL,
+        progress _: @Sendable (CommonsRouteProgress) async -> Void
+    ) async -> [CommonsPhoto] {
         []
     }
 
@@ -217,11 +206,6 @@ nonisolated struct WikimediaCommonsSource: CommonsPhotoSourcing {
         self.transport = transport ?? WikimediaSession.transport
         self.pause = pause ?? { try await Task.sleep(for: $0) }
         self.store = store
-    }
-
-    @concurrent
-    func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto] {
-        try await photos(along: route, downloadingInto: directory) { _ in /* nobody is drawing them early */ }
     }
 
     @concurrent

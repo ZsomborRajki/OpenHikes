@@ -301,16 +301,9 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// same reason: a curated half that could not be reached is reported
     /// beside the rows instead of thrown, so a busy Overpass costs the trails
     /// and nothing else.
-    @concurrent
-    func listings(
-        near area: CommunitySearchArea,
-        limit: Int,
-        excluding: Set<String>,
-        scope: CommunityNearbyScope
-    ) async throws -> CommunityNearbyAnswer
-
-    /// The same question, with whichever half lands first handed to
-    /// `firstHalf` while the other source is still being asked.
+    ///
+    /// Whichever half lands first is handed to `firstHalf` while the other
+    /// source is still being asked.
     ///
     /// CloudKit answers in well under a second; Overpass can hold a request in
     /// its queue for half a minute before starting on it. Holding the hiker's
@@ -332,9 +325,8 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// lines, which cost a request that waits until the page's room is known.
     /// Nor is it called when there is no slower half to wait for — a
     /// ``CommunityNearbyScope/publishedOnly`` question, or a conformance with
-    /// one source, whose answer *is* the published half. That second case is
-    /// the default below, so only ``MergedCommunityTransport`` has anything to
-    /// say here.
+    /// one source, whose answer *is* the published half. So only
+    /// ``MergedCommunityTransport`` ever calls it.
     ///
     /// A half that arrived is never followed by a thrown answer other than a
     /// cancellation: the merge throws only when CloudKit failed and no trails
@@ -356,19 +348,10 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// the hike is; the area is for the routes from OpenStreetMap, which have
     /// no index to search the world by name — see
     /// ``CuratedTrailSourcing/trails(matching:near:limit:)``.
-    @concurrent
-    func listings(
-        matching query: String,
-        near area: CommunitySearchArea?,
-        limit: Int,
-        excluding: Set<String>
-    ) async throws -> [CommunityListing]
-
-    /// The same question, with whichever half lands first handed to
-    /// `firstHalf` while the other is still being asked, and what the
-    /// OpenStreetMap half came to beside the rows.
     ///
-    /// The search field's form of
+    /// Whichever half lands first is handed to `firstHalf` while the other is
+    /// still being asked, and what the OpenStreetMap half came to is beside
+    /// the rows. The search field's form of
     /// ``listings(near:limit:excluding:scope:firstHalf:)``, for the reason
     /// that one gives: neither source is held for the other. The routes'
     /// squares can be the slow half — a first search over new ground fetches
@@ -788,22 +771,12 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// Only the conformance that knows there are two sources answers it —
     /// see ``MergedCommunityTransport``. Every other conformance has no
     /// curated routes to answer about, and the default below says so.
-    @concurrent
-    func commonsPhotos(
-        for listing: CommunityListing,
-        along route: [RouteCoordinate],
-        downloadingInto directory: URL
-    ) async throws -> [CommonsPhoto]
-
-    /// The same photographs, with `progress` told how many were picked and
-    /// each one as it lands, on the terms
-    /// ``CommonsPhotoSourcing/photos(along:downloadingInto:progress:)`` sets:
-    /// every report is heard, in order, before the answer.
     ///
-    /// What the preview asks, so its strip and the map's pins fill in as
-    /// the photographs come rather than all at once after the slowest. The
-    /// default below reports nothing, for a conformance that has nothing
-    /// to report.
+    /// `progress` is told how many were picked and each one as it lands, on
+    /// the terms ``CommonsPhotoSourcing/photos(along:downloadingInto:progress:)``
+    /// sets: every report is heard, in order, before the answer. So the
+    /// preview's strip and the map's pins fill in as the photographs come
+    /// rather than all at once after the slowest.
     @concurrent
     func commonsPhotos(
         for listing: CommunityListing,
@@ -835,54 +808,15 @@ nonisolated protocol CommunityTransporting: Sendable {
 // it: under default main-actor isolation an unannotated extension is a
 // main-actor context.
 nonisolated extension CommunityTransporting {
-    /// One source, so nothing arrives before the answer does. See the
-    /// requirement.
-    @concurrent
-    func listings(
-        near area: CommunitySearchArea,
-        limit: Int,
-        excluding: Set<String>,
-        scope: CommunityNearbyScope,
-        firstHalf _: @Sendable ([CommunityListing]) async -> Void
-    ) async throws -> CommunityNearbyAnswer {
-        try await listings(near: area, limit: limit, excluding: excluding, scope: scope)
-    }
-
-    /// One source, so nothing arrives before the answer does, and no curated
-    /// half to report on. See the requirement.
-    @concurrent
-    func listings(
-        matching query: String,
-        near area: CommunitySearchArea?,
-        limit: Int,
-        excluding: Set<String>,
-        firstHalf _: @Sendable ([CommunityListing]) async -> Void
-    ) async throws -> CommunityNearbyAnswer {
-        CommunityNearbyAnswer(
-            listings: try await listings(matching: query, near: area, limit: limit, excluding: excluding)
-        )
-    }
-
     /// No curated routes, so no photographs of them. See the requirement.
-    @concurrent
-    func commonsPhotos(
-        for listing: CommunityListing,
-        along route: [RouteCoordinate],
-        downloadingInto directory: URL
-    ) async -> [CommonsPhoto] {
-        []
-    }
-
-    /// The answer alone, with nothing reported on the way. See the
-    /// requirement.
     @concurrent
     func commonsPhotos(
         for listing: CommunityListing,
         along route: [RouteCoordinate],
         downloadingInto directory: URL,
         progress _: @Sendable (CommonsRouteProgress) async -> Void
-    ) async throws -> [CommonsPhoto] {
-        try await commonsPhotos(for: listing, along: route, downloadingInto: directory)
+    ) async -> [CommonsPhoto] {
+        []
     }
 
     /// No curated routes, so no heights to add to one. See the requirement.

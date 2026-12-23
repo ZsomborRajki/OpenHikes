@@ -29,7 +29,11 @@ struct TrailDraftPhotosTests {
         var avoided: [Set<URL>] { told.withLock { $0 } }
 
         @concurrent
-        func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async -> [CommonsPhoto] {
+        func photos(
+            along route: [RouteCoordinate],
+            downloadingInto directory: URL,
+            progress _: @Sendable (CommonsRouteProgress) async -> Void
+        ) async -> [CommonsPhoto] {
             []
         }
 

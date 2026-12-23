@@ -29,8 +29,23 @@ struct MergedCommunityCommonsTests {
 
         var routes: [[RouteCoordinate]] { asked.withLock { $0 } }
 
+        /// Reported on the way as the live source reports a photograph: the
+        /// pick, then its landing.
         @concurrent
-        func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async -> [CommonsPhoto] {
+        func photos(
+            along route: [RouteCoordinate],
+            downloadingInto directory: URL,
+            progress: @Sendable (CommonsRouteProgress) async -> Void
+        ) async -> [CommonsPhoto] {
+            let photos = answer(along: route, in: directory)
+            await progress(.picked(photos.count))
+            for (slot, photo) in photos.enumerated() {
+                await progress(.landed(slot: slot, photo: photo))
+            }
+            return photos
+        }
+
+        private func answer(along route: [RouteCoordinate], in directory: URL) -> [CommonsPhoto] {
             asked.withLock { $0.append(route) }
             guard let source = URL(string: "https://commons.wikimedia.org/wiki/File:Recorded.jpg") else { return [] }
             return [
@@ -43,22 +58,6 @@ struct MergedCommunityCommonsTests {
                     )
                 ),
             ]
-        }
-
-        /// The same photograph, reported on the way as the live source
-        /// reports one: the pick, then its landing.
-        @concurrent
-        func photos(
-            along route: [RouteCoordinate],
-            downloadingInto directory: URL,
-            progress: @Sendable (CommonsRouteProgress) async -> Void
-        ) async -> [CommonsPhoto] {
-            let photos = await photos(along: route, downloadingInto: directory)
-            await progress(.picked(photos.count))
-            for (slot, photo) in photos.enumerated() {
-                await progress(.landed(slot: slot, photo: photo))
-            }
-            return photos
         }
 
         /// The maker's question, which the merged transport never asks.

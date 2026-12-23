@@ -146,13 +146,15 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
     /// and it is the one every scope includes. What decides anything with it
     /// is ``MergedCommunityTransport``, the only type that holds two. So is
     /// the area's visible rectangle, which is Overpass's question: this asks
-    /// about the circle — see ``CommunitySearchArea``.
+    /// about the circle — see ``CommunitySearchArea``. And a single source has
+    /// no first half, so `firstHalf` is never called.
     @concurrent
     func listings(
         near area: CommunitySearchArea,
         limit: Int,
         excluding: Set<String>,
-        scope _: CommunityNearbyScope
+        scope _: CommunityNearbyScope,
+        firstHalf _: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
         let origin = CLLocation(latitude: area.latitude, longitude: area.longitude)
         // CloudKit's own distance operator, which is the only one it has: a
@@ -183,15 +185,18 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         )
     }
 
+    /// A single source has no first half here either, so `firstHalf` is never
+    /// called.
     @concurrent
     func listings(
         matching query: String,
         near area: CommunitySearchArea?,
         limit: Int,
-        excluding: Set<String>
-    ) async throws -> [CommunityListing] {
+        excluding: Set<String>,
+        firstHalf _: @Sendable ([CommunityListing]) async -> Void
+    ) async throws -> CommunityNearbyAnswer {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
+        guard !trimmed.isEmpty else { return CommunityNearbyAnswer(listings: []) }
         // Full-text rather than `BEGINSWITH`. CloudKit's `BEGINSWITH` is
         // case-sensitive and anchored, so "pilis" would miss "Pilis Ridge"
         // and "ridge" would miss it too — while `self contains` matches
@@ -202,11 +207,13 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         ckQuery.sortDescriptors = [
             NSSortDescriptor(key: CommunitySchema.Listing.publishedAt, ascending: false),
         ]
-        return try await run(
-            ckQuery,
-            limit: limit,
-            excluding: excluding,
-            reason: "a title search"
+        return CommunityNearbyAnswer(
+            listings: try await run(
+                ckQuery,
+                limit: limit,
+                excluding: excluding,
+                reason: "a title search"
+            )
         )
     }
 

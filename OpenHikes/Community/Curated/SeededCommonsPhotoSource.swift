@@ -66,24 +66,22 @@ nonisolated struct SeededCommonsPhotoSource: CommonsPhotoSourcing {
     private static let filePage = URL(string: "https://commons.wikimedia.org/wiki/File:Seeded_trail_photo.jpg")!
     // swiftlint:enable force_unwrapping
 
-    @concurrent
-    func photos(along route: [RouteCoordinate], downloadingInto directory: URL) async throws -> [CommonsPhoto] {
-        guard route.count > 1 else { return [] }
-        let profile = RouteProfile(route: route)
-        let spots = Self.positions.map { profile.coordinate(atDistance: profile.totalDistanceMeters * $0) }
-        return try await Self.photos(at: spots, downloadingInto: directory, panorama: 0)
-    }
-
-    /// The same three, reported as the live source reports them — the pick,
-    /// then each in its slot — so the scenario's preview fills its strip the
-    /// way a route from Wikimedia does. See ``CommonsRouteProgress``.
+    /// Reported as the live source reports them — the pick, then each in its
+    /// slot — so the scenario's preview fills its strip the way a route from
+    /// Wikimedia does. See ``CommonsRouteProgress``.
     @concurrent
     func photos(
         along route: [RouteCoordinate],
         downloadingInto directory: URL,
         progress: @Sendable (CommonsRouteProgress) async -> Void
     ) async throws -> [CommonsPhoto] {
-        let photos = try await photos(along: route, downloadingInto: directory)
+        guard route.count > 1 else {
+            await progress(.picked(0))
+            return []
+        }
+        let profile = RouteProfile(route: route)
+        let spots = Self.positions.map { profile.coordinate(atDistance: profile.totalDistanceMeters * $0) }
+        let photos = try await Self.photos(at: spots, downloadingInto: directory, panorama: 0)
         await progress(.picked(photos.count))
         for (slot, photo) in photos.enumerated() {
             await progress(.landed(slot: slot, photo: photo))
