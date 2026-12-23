@@ -40,15 +40,9 @@ struct RecordingElevationTests {
     }
 
     /// A cold-start fix routinely arrives with vertical accuracy too loose to
-    /// trust, and CoreMotion is usually already reporting by then. Committing
-    /// the relative anchor before knowing whether an absolute one could be
-    /// established left the filter holding a relative anchor and no elevation
-    /// anchor — a state it has no way out of, because the elevation anchor is
-    /// only ever assigned on the path that a set relative anchor skips.
-    /// Barometric fusion was then off for the rest of the recording, with
-    /// nothing to say so, and the hike's elevation gain was whatever raw GPS
-    /// happened to report. `resume()` re-entered it, since it restarts from a
-    /// `nil` elevation.
+    /// trust while CoreMotion is already reporting. It gives no height, and
+    /// must leave the filter able to seed from the first trusted fix and to
+    /// follow the barometer from there.
     @Test("an untrusted first fix doesn't disable the barometer for the rest of the hike")
     func untrustedFirstFixDoesNotDisableFusion() throws {
         var filter = RecordingElevationFilter()
@@ -115,6 +109,20 @@ struct RecordingElevationTests {
         let thirdElevation = filter.elevation(for: invalidGPS)
         let third = try #require(thirdElevation)
         #expect(third.isApproximatelyEqual(to: 620.8, absoluteTolerance: 0.01))
+    }
+
+    @Test("a climb goes on counting across several fixes with no trusted GPS height")
+    func climbAcrossUntrustedFixes() throws {
+        var filter = RecordingElevationFilter()
+        filter.update(relativeAltitude: 0)
+        #expect(filter.elevation(for: fix(altitude: 600, verticalAccuracy: 5)) == 600)
+
+        filter.update(relativeAltitude: 10)
+        _ = filter.elevation(for: fix(altitude: 610, verticalAccuracy: 30, after: 10))
+        filter.update(relativeAltitude: 20)
+        let climbedElevation = filter.elevation(for: fix(altitude: 620, verticalAccuracy: 30, after: 20))
+        let climbed = try #require(climbedElevation)
+        #expect(climbed.isApproximatelyEqual(to: 620, absoluteTolerance: 0.01))
     }
 
     @Test("GPS altitude remains the fallback without a barometer")
