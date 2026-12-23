@@ -77,23 +77,10 @@ struct RouteReviewPauseTests {
 extension RouteReviewPauseTests {
     /// One named trail, long enough for the walk.
     private var ridge: TrailGraph {
-        let nodes = [
-            TrailGraphNode(id: 1, coordinate: CLLocationCoordinate2D(latitude: south, longitude: trail)),
-            TrailGraphNode(id: 2, coordinate: CLLocationCoordinate2D(latitude: north, longitude: trail)),
-        ]
-        let edge = TrailGraphEdge(
-            id: TrailGraphEdgeID(wayID: 10, segmentIndex: 0),
-            fromNodeID: 1,
-            toNodeID: 2,
-            lengthMeters: RouteGeometry.distanceMeters(from: nodes[0].coordinate, to: nodes[1].coordinate),
-            name: "Ridge Path",
-            hikingRouteName: nil,
-            sacScale: nil,
-            trailVisibility: nil,
-            access: nil,
-            surface: nil
+        TrailGraph(
+            points: [1: (south, trail), 2: (north, trail)],
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Ridge Path")]
         )
-        return TrailGraph(nodes: nodes, edges: [edge])
     }
 
     /// Two fixes, a pause, two more: the walking either side confidently

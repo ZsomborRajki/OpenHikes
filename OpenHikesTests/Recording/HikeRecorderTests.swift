@@ -375,130 +375,23 @@ final class HikeRecorderTests {
     }
 
     func matchedPathGraph() -> TrailGraph {
-        let from = TrailGraphNode(
-            id: 201,
-            coordinate: CLLocationCoordinate2D(latitude: 47.6298, longitude: 12.8599)
-        )
-        let to = TrailGraphNode(
-            id: 202,
-            coordinate: CLLocationCoordinate2D(latitude: 47.6305, longitude: 12.8599)
-        )
-        return TrailGraph(
-            nodes: [from, to],
-            edges: [
-                TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: 201, segmentIndex: 0),
-                    fromNodeID: from.id,
-                    toNodeID: to.id,
-                    lengthMeters: RouteGeometry.distanceMeters(
-                        from: from.coordinate,
-                        to: to.coordinate
-                    ),
-                    name: "Matched Path",
-                    hikingRouteName: nil,
-                    sacScale: nil,
-                    trailVisibility: nil,
-                    access: nil,
-                    surface: nil
-                ),
-            ]
-        )
+        straightPathGraph(named: "Matched Path", id: 201)
     }
 
     func liveMatchingGraph() -> TrailGraph {
-        let from = TrailGraphNode(
-            id: 101,
-            coordinate: CLLocationCoordinate2D(
-                latitude: 47.6298,
-                longitude: 12.8599
-            )
-        )
-        let to = TrailGraphNode(
-            id: 102,
-            coordinate: CLLocationCoordinate2D(
-                latitude: 47.6305,
-                longitude: 12.8599
-            )
-        )
-        return TrailGraph(
-            nodes: [from, to],
-            edges: [
-                TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: 101, segmentIndex: 0),
-                    fromNodeID: from.id,
-                    toNodeID: to.id,
-                    lengthMeters: RouteGeometry.distanceMeters(
-                        from: from.coordinate,
-                        to: to.coordinate
-                    ),
-                    name: "Live Path",
-                    hikingRouteName: nil,
-                    sacScale: nil,
-                    trailVisibility: nil,
-                    access: nil,
-                    surface: nil
-                ),
-            ]
+        straightPathGraph(named: "Live Path", id: 101)
+    }
+
+    /// One way of one segment, about 7.5 m west of where the recordings here
+    /// walk. `id` is the way's, and its first point's.
+    private func straightPathGraph(named name: String, id: Int64) -> TrailGraph {
+        TrailGraph(
+            points: [id: (47.6298, 12.8599), id + 1: (47.6305, 12.8599)],
+            ways: [FixtureWay(id: id, through: [id, id + 1], name: name)]
         )
     }
 
-    func ambiguityGraph() -> TrailGraph {
-        let definitions: [(Int64, Double, Double)] = [
-            (1, 47.6300, 12.8600),
-            (2, 47.6302, 12.8600),
-            (3, 47.6340, 12.8600),
-            (4, 47.6340, 12.8640),
-            (5, 47.6302, 12.8640),
-            (6, 47.6300, 12.8640),
-            (7, 47.6260, 12.8600),
-            (8, 47.6260, 12.8640),
-        ]
-        let nodes = definitions.map { definition in
-            TrailGraphNode(
-                id: definition.0,
-                coordinate: CLLocationCoordinate2D(
-                    latitude: definition.1,
-                    longitude: definition.2
-                )
-            )
-        }
-        let byID = Dictionary(
-            uniqueKeysWithValues: nodes.map { ($0.id, $0) }
-        )
-        let ways: [(Int64, [Int64], String)] = [
-            (10, [1, 2], "Fork Trail"),
-            (11, [2, 3, 4, 5], "North Fork"),
-            (12, [2, 7, 8, 5], "South Fork"),
-            (13, [5, 6], "Fork Trail"),
-        ]
-        var edges: [TrailGraphEdge] = []
-        for way in ways {
-            for index in 0..<(way.1.count - 1) {
-                guard let from = byID[way.1[index]], let to = byID[way.1[index + 1]] else { continue }
-                edges.append(
-                    TrailGraphEdge(
-                        id: TrailGraphEdgeID(
-                            wayID: way.0,
-                            segmentIndex: index
-                        ),
-                        fromNodeID: from.id,
-                        toNodeID: to.id,
-                        lengthMeters: RouteGeometry.distanceMeters(
-                            from: from.coordinate,
-                            to: to.coordinate
-                        ),
-                        name: way.2,
-                        hikingRouteName: nil,
-                        sacScale: nil,
-                        trailVisibility: nil,
-                        access: nil,
-                        surface: nil
-                    )
-                )
-            }
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
-    }
+    func ambiguityGraph() -> TrailGraph { .fork }
 
     func fix(
         latitude: Double,

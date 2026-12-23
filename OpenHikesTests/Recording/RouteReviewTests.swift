@@ -12,70 +12,9 @@ import Testing
 
 @Suite("Route review sections")
 struct RouteReviewTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
     // MARK: Fixtures
 
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval,
-        accuracy: Double = 8
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: accuracy,
-            elevation: 600 + offset / 60
-        )
-    }
-
-    private func graph(
-        nodes: [(Int64, Double, Double)],
-        ways: [(Int64, [Int64], String?)]
-    ) -> TrailGraph {
-        let graphNodes = nodes.map { node in
-            TrailGraphNode(
-                id: node.0,
-                coordinate: CLLocationCoordinate2D(
-                    latitude: node.1,
-                    longitude: node.2
-                )
-            )
-        }
-        let byID = Dictionary(
-            uniqueKeysWithValues: graphNodes.map { ($0.id, $0) }
-        )
-        var edges: [TrailGraphEdge] = []
-        for way in ways {
-            for index in 0..<(way.1.count - 1) {
-                guard let from = byID[way.1[index]],
-                      let to = byID[way.1[index + 1]] else { continue }
-                edges.append(
-                    TrailGraphEdge(
-                        id: TrailGraphEdgeID(
-                            wayID: way.0,
-                            segmentIndex: index
-                        ),
-                        fromNodeID: from.id,
-                        toNodeID: to.id,
-                        lengthMeters: RouteGeometry.distanceMeters(
-                            from: from.coordinate,
-                            to: to.coordinate
-                        ),
-                        name: way.2,
-                        hikingRouteName: nil,
-                        sacScale: nil,
-                        trailVisibility: nil,
-                        access: nil,
-                        surface: nil
-                    )
-                )
-            }
-        }
-        return TrailGraph(nodes: graphNodes, edges: edges)
-    }
+    private let point = FixtureFix(elevation: 600, climbs: true)
 
     /// A straight named trail with fixes recorded ~7.5 m to its east, so every
     /// leg is confidently snapped and therefore reviewable.
@@ -83,12 +22,12 @@ struct RouteReviewTests {
         result: TrailMatchResult,
         points: [RecordingPoint]
     ) {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6306, 12.8600),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6306, 12.8600),
             ],
-            ways: [(10, [1, 2], "Ridge Path")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Ridge Path")]
         )
         let points = [
             point(47.6300, 12.86010, at: 0),
@@ -107,30 +46,12 @@ struct RouteReviewTests {
         result: TrailMatchResult,
         points: [RecordingPoint]
     ) {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6302, 12.8600),
-                (3, 47.6340, 12.8600),
-                (4, 47.6340, 12.8640),
-                (5, 47.6302, 12.8640),
-                (6, 47.6300, 12.8640),
-                (7, 47.6260, 12.8600),
-                (8, 47.6260, 12.8640),
-            ],
-            ways: [
-                (10, [1, 2], "Fork Trail"),
-                (11, [2, 3, 4, 5], "North Fork"),
-                (12, [2, 7, 8, 5], "South Fork"),
-                (13, [5, 6], "Fork Trail"),
-            ]
-        )
         let points = [
             point(47.6300, 12.8600, at: 0, accuracy: 5),
             point(47.6300, 12.8640, at: 720, accuracy: 5),
         ]
         return (
-            TrailMatcher.match(points: points, graph: graph),
+            TrailMatcher.match(points: points, graph: .fork),
             points
         )
     }
@@ -477,9 +398,9 @@ extension RouteReviewTests {
         let trail = 12.8600
         // The fixes sit a few metres east of the trail, as real ones do.
         let walked = 12.86010
-        let graph = graph(
-            nodes: [(1, start, trail), (2, end, trail)],
-            ways: [(10, [1, 2], "Ridge Path")]
+        let graph = TrailGraph(
+            points: [1: (start, trail), 2: (end, trail)],
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Ridge Path")]
         )
         let points = [
             point(start, walked, at: 0, accuracy: 5),
@@ -521,14 +442,14 @@ extension RouteReviewTests {
 
     @Test("a gap is never folded into a neighbouring snapped run")
     func gapIsNotAbsorbedByASnappedRun() throws {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6306, 12.8600),
-                (3, 47.6330, 12.8600),
-                (4, 47.6336, 12.8600),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6306, 12.8600),
+                3: (47.6330, 12.8600),
+                4: (47.6336, 12.8600),
             ],
-            ways: [(10, [1, 2, 3, 4], "Ridge Path")]
+            ways: [FixtureWay(id: 10, through: [1, 2, 3, 4], name: "Ridge Path")]
         )
         let points = [
             point(47.6300, 12.86010, at: 0, accuracy: 5),

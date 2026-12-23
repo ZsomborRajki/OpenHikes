@@ -38,27 +38,18 @@ struct TrailLegRouterIndexTests {
         static let latitudes = [47.700, 47.701, 47.702, 47.703, 47.704]
     }
 
-    /// One way's segments between consecutive `points`, its nodes numbered
-    /// from `firstNode`.
+    /// One way through `points`, its nodes numbered from `firstNode`.
     private static func way(
         _ id: Int64,
         through points: [CLLocationCoordinate2D],
         firstNode: Int64,
         firstSegment: Int = 0
     ) -> TrailGraph {
-        let nodes = points.enumerated().map { offset, point in
-            TrailGraphNode(id: firstNode + Int64(offset), coordinate: point)
-        }
-        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { offset, pair in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: id, segmentIndex: firstSegment + offset),
-                fromNodeID: pair.0.id,
-                toNodeID: pair.1.id,
-                lengthMeters: RouteGeometry.distanceMeters(from: pair.0.coordinate, to: pair.1.coordinate),
-                highway: "path"
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
+        let nodes = TrailGraphNode.numbered(points, from: firstNode)
+        return TrailGraph(
+            nodes: nodes,
+            ways: [FixtureWay(id: id, through: nodes.map(\.id), highway: "path", firstSegment: firstSegment)]
+        )
     }
 
     private static func northward(along longitude: Double) -> [CLLocationCoordinate2D] {

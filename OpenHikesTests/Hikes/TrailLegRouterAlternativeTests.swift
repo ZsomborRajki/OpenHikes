@@ -30,39 +30,20 @@ struct TrailLegRouterAlternativeTests {
         static let farEast = 12.8417
     }
 
-    private static func node(_ id: Int64, _ latitude: Double, _ longitude: Double) -> TrailGraphNode {
-        TrailGraphNode(id: id, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
-    }
-
-    private static func edge(
-        _ way: Int64,
-        _ index: Int,
-        _ from: TrailGraphNode,
-        _ to: TrailGraphNode
-    ) -> TrailGraphEdge {
-        TrailGraphEdge(
-            id: TrailGraphEdgeID(wayID: way, segmentIndex: index),
-            fromNodeID: from.id,
-            toNodeID: to.id,
-            lengthMeters: RouteGeometry.distanceMeters(from: from.coordinate, to: to.coordinate),
-            name: nil
-        )
-    }
-
     /// The straight path, and — unless `east` is `nil` — the loop beside it.
     private static func graph(loopingAt east: Double?) -> TrailGraph {
-        let path = Loop.latitudes.enumerated().map { node(Int64($0.offset + 1), $0.element, Loop.west) }
-        var nodes = path
-        var edges = (0..<(path.count - 1)).map { edge(1, $0, path[$0], path[$0 + 1]) }
-        if let east {
-            let loop = Loop.latitudes.dropFirst().dropLast().enumerated().map { index, latitude in
-                node(Int64(100 + index), latitude, east)
-            }
-            let round = [path[0]] + loop + [path[path.count - 1]]
-            nodes += loop
-            edges += (0..<(round.count - 1)).map { edge(2, $0, round[$0], round[$0 + 1]) }
+        func nodes(_ latitudes: some Sequence<Double>, at longitude: Double, from first: Int64) -> [TrailGraphNode] {
+            TrailGraphNode.numbered(
+                latitudes.map { CLLocationCoordinate2D(latitude: $0, longitude: longitude) },
+                from: first
+            )
         }
-        return TrailGraph(nodes: nodes, edges: edges)
+        let path = nodes(Loop.latitudes, at: Loop.west, from: 1)
+        let straight = FixtureWay(id: 1, through: path.map(\.id))
+        guard let east else { return TrailGraph(nodes: path, ways: [straight]) }
+        let loop = nodes(Loop.latitudes.dropFirst().dropLast(), at: east, from: 100)
+        let round = FixtureWay(id: 2, through: [1] + loop.map(\.id) + [Int64(path.count)])
+        return TrailGraph(nodes: path + loop, ways: [straight, round])
     }
 
     private static let ends = TrailLegEnds(

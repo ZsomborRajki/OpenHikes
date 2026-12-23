@@ -73,16 +73,8 @@ struct TrailLegRouterRegionCapTests {
 
         private static func way(_ wayID: Int64, from start: TrailGraphNode, to end: TrailGraphNode) -> TrailGraph {
             TrailGraph(
-                sorting: [start, end],
-                edges: [
-                    TrailGraphEdge(
-                        id: TrailGraphEdgeID(wayID: wayID, segmentIndex: 0),
-                        fromNodeID: start.id,
-                        toNodeID: end.id,
-                        lengthMeters: RouteGeometry.distanceMeters(from: start.coordinate, to: end.coordinate),
-                        highway: "path"
-                    ),
-                ]
+                nodes: [start, end],
+                ways: [FixtureWay(id: wayID, through: [start.id, end.id], highway: "path")]
             )
         }
     }

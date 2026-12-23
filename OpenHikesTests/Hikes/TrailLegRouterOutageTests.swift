@@ -48,19 +48,11 @@ struct TrailLegRouterOutageTests {
         firstNode: Int64,
         firstSegment: Int
     ) -> TrailGraph {
-        let nodes = points.enumerated().map { offset, point in
-            TrailGraphNode(id: firstNode + Int64(offset), coordinate: point)
-        }
-        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { offset, pair in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 1, segmentIndex: firstSegment + offset),
-                fromNodeID: pair.0.id,
-                toNodeID: pair.1.id,
-                lengthMeters: RouteGeometry.distanceMeters(from: pair.0.coordinate, to: pair.1.coordinate),
-                highway: "path"
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
+        let nodes = TrailGraphNode.numbered(points, from: firstNode)
+        return TrailGraph(
+            nodes: nodes,
+            ways: [FixtureWay(id: 1, through: nodes.map(\.id), highway: "path", firstSegment: firstSegment)]
+        )
     }
 
     private static let westHalf = way([Path.start, Path.bend, Path.crossing], firstNode: 1, firstSegment: 0)

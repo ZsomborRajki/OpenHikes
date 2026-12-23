@@ -26,51 +26,16 @@ import Testing
 
 @Suite("Trail matcher degenerate input")
 struct TrailMatcherDegenerateTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval,
-        accuracy: Double = 8
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: accuracy,
-            elevation: 600
-        )
-    }
+    private let point = FixtureFix(elevation: 600)
 
     /// One straight way running east, so a fix on it has exactly one candidate
     /// and any ambiguity in these tests comes from the input rather than the
     /// geometry.
     private func straightGraph() -> TrailGraph {
-        let west = TrailGraphNode(
-            id: 1,
-            coordinate: CLLocationCoordinate2D(latitude: 47.6300, longitude: 12.8600)
+        TrailGraph(
+            points: [1: (47.6300, 12.8600), 2: (47.6300, 12.8620)],
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Straight Trail")]
         )
-        let east = TrailGraphNode(
-            id: 2,
-            coordinate: CLLocationCoordinate2D(latitude: 47.6300, longitude: 12.8620)
-        )
-        let edge = TrailGraphEdge(
-            id: TrailGraphEdgeID(wayID: 10, segmentIndex: 0),
-            fromNodeID: west.id,
-            toNodeID: east.id,
-            lengthMeters: RouteGeometry.distanceMeters(
-                from: west.coordinate,
-                to: east.coordinate
-            ),
-            name: "Straight Trail",
-            hikingRouteName: nil,
-            sacScale: nil,
-            trailVisibility: nil,
-            access: nil,
-            surface: nil
-        )
-        return TrailGraph(nodes: [west, east], edges: [edge])
     }
 
     private func isFinite(_ point: RecordingPoint) -> Bool {

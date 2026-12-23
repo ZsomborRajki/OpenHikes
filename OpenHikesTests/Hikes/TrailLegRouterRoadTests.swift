@@ -37,36 +37,17 @@ struct TrailLegRouterRoadTests {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    /// A graph from nodes and `(from, to, highway)` edges, each edge its own
-    /// way.
-    private static func graph(
-        nodes: [Int64: CLLocationCoordinate2D],
-        edges: [(Int64, Int64, String)]
-    ) -> TrailGraph {
-        TrailGraph(
-            nodes: nodes.map { TrailGraphNode(id: $0.key, coordinate: $0.value) },
-            edges: edges.enumerated().map { index, edge in
-                TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: Int64(index + 1), segmentIndex: 0),
-                    fromNodeID: edge.0,
-                    toNodeID: edge.1,
-                    lengthMeters: RouteGeometry.distanceMeters(
-                        from: nodes[edge.0] ?? point(0),
-                        to: nodes[edge.1] ?? point(0)
-                    ),
-                    highway: edge.2
-                )
-            }
-        )
-    }
-
     /// A path, a residential street, and another path, end to end — the
     /// shape of two footpaths either side of a village lane.
-    private static let joinedByRoad = graph(
-        nodes: [
-            1: point(47.700), 2: point(47.703), 3: point(47.712), 4: point(47.715),
+    private static let joinedByRoad = TrailGraph(
+        points: [
+            1: (47.700, longitude), 2: (47.703, longitude), 3: (47.712, longitude), 4: (47.715, longitude),
         ],
-        edges: [(1, 2, "path"), (2, 3, "residential"), (3, 4, "footway")]
+        ways: [
+            FixtureWay(id: 1, through: [1, 2], highway: "path"),
+            FixtureWay(id: 2, through: [2, 3], highway: "residential"),
+            FixtureWay(id: 3, through: [3, 4], highway: "footway"),
+        ]
     )
 
     private static func ends(
@@ -135,14 +116,17 @@ struct TrailLegRouterRoadTests {
     /// choice is Dijkstra's and not the snap's.
     @Test("a path a little longer than the road is still preferred")
     func prefersPathOverRoad() async throws {
-        let graph = Self.graph(
-            nodes: [
-                0: Self.point(47.6960), 1: Self.point(47.7000),
-                2: Self.point(47.7090), 3: Self.point(47.7045, Self.detourLongitude),
-                4: Self.point(47.7130),
+        let graph = TrailGraph(
+            points: [
+                0: (47.6960, Self.longitude), 1: (47.7000, Self.longitude), 2: (47.7090, Self.longitude),
+                3: (47.7045, Self.detourLongitude), 4: (47.7130, Self.longitude),
             ],
-            edges: [
-                (0, 1, "path"), (1, 2, "residential"), (1, 3, "path"), (3, 2, "path"), (2, 4, "path"),
+            ways: [
+                FixtureWay(id: 1, through: [0, 1], highway: "path"),
+                FixtureWay(id: 2, through: [1, 2], highway: "residential"),
+                FixtureWay(id: 3, through: [1, 3], highway: "path"),
+                FixtureWay(id: 4, through: [3, 2], highway: "path"),
+                FixtureWay(id: 5, through: [2, 4], highway: "path"),
             ]
         )
         let router = OverpassTrailLegRouter(provider: StubTrailGraphProvider(graph: graph))

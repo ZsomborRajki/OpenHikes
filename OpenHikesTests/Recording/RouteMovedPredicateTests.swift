@@ -18,22 +18,11 @@ import Testing
 
 @Suite("Route moved predicate")
 struct RouteMovedPredicateTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
+    private let start = FixtureFix.start
     /// Meters per degree of latitude, near enough for offsets of a meter or two.
     private let metersPerDegree = 111_195.0
 
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: 8
-        )
-    }
+    private let point = FixtureFix()
 
     private var raw: [RecordingPoint] {
         [
@@ -162,27 +151,10 @@ struct RouteMovedPredicateTests {
             meters.map { raw[1].latitude - $0 / metersPerDegree },
             raw[1].latitude + 0.0005,
         ].compactMap(\.self)
-        let nodes = latitudes.enumerated().map { index, latitude in
-            TrailGraphNode(
-                id: Int64(index + 1),
-                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-            )
-        }
-        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { index, ends in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 10, segmentIndex: index),
-                fromNodeID: ends.0.id,
-                toNodeID: ends.1.id,
-                lengthMeters: RouteGeometry.distanceMeters(from: ends.0.coordinate, to: ends.1.coordinate),
-                name: "Ridge Path",
-                hikingRouteName: nil,
-                sacScale: nil,
-                trailVisibility: nil,
-                access: nil,
-                surface: nil
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
+        let nodes = TrailGraphNode.numbered(
+            latitudes.map { CLLocationCoordinate2D(latitude: $0, longitude: longitude) }
+        )
+        return TrailGraph(nodes: nodes, ways: [FixtureWay(id: 10, through: nodes.map(\.id), name: "Ridge Path")])
     }
 
     /// What review and the save each make of the first two fixes matched onto

@@ -49,43 +49,28 @@ enum TrailStrokeGround {
     /// The ridge and the side path, and with `road` a street running beside
     /// the ridge, `roadMeters` east of it and joined to it at both ends.
     static func graph(roadMetersEast roadMeters: Double? = nil) -> TrailGraph {
-        var nodes: [TrailGraphNode] = []
-        var edges: [TrailGraphEdge] = []
-        func way(_ id: Int64, name: String, highway: String?, through ids: [Int64]) {
-            let places = Dictionary(uniqueKeysWithValues: nodes.map { ($0.id, $0.coordinate) })
-            for (index, pair) in zip(ids, ids.dropFirst()).enumerated() {
-                guard let from = places[pair.0], let to = places[pair.1] else { continue }
-                edges.append(
-                    TrailGraphEdge(
-                        id: TrailGraphEdgeID(wayID: id, segmentIndex: index),
-                        fromNodeID: pair.0,
-                        toNodeID: pair.1,
-                        lengthMeters: RouteGeometry.distanceMeters(from: from, to: to),
-                        name: name,
-                        highway: highway
-                    )
-                )
-            }
-        }
-        let ridge = ridgeLatitudes.enumerated().map { index, latitude in
-            TrailGraphNode(id: Int64(index + 1), coordinate: onRidge(latitude))
-        }
-        nodes += ridge
-        let side = sideLongitudes.enumerated().map { index, longitude in
-            TrailGraphNode(id: Int64(index + 21), coordinate: onSide(longitude))
-        }
-        nodes += side
-        way(10, name: "Ridge Path", highway: "path", through: ridge.map(\.id))
+        let ridge = TrailGraphNode.numbered(ridgeLatitudes.map { onRidge($0) })
+        let side = TrailGraphNode.numbered(sideLongitudes.map { onSide($0) }, from: 21)
         let junction = ridge.first { $0.coordinate.latitude == junctionLatitude }?.id ?? 5
-        way(20, name: "Side Path", highway: "path", through: [junction] + side.map(\.id))
+        var nodes = ridge + side
+        var ways = [
+            FixtureWay(id: 10, through: ridge.map(\.id), name: "Ridge Path", highway: "path"),
+            FixtureWay(id: 20, through: [junction] + side.map(\.id), name: "Side Path", highway: "path"),
+        ]
         if let roadMeters {
-            let road = ridgeLatitudes.dropFirst().dropLast().enumerated().map { index, latitude in
-                TrailGraphNode(id: Int64(index + 41), coordinate: onRidge(latitude, eastMeters: roadMeters))
-            }
+            let road = TrailGraphNode.numbered(
+                ridgeLatitudes.dropFirst().dropLast().map { onRidge($0, eastMeters: roadMeters) },
+                from: 41
+            )
             nodes += road
-            way(30, name: "Valley Road", highway: "tertiary", through: [1] + road.map(\.id) + [Int64(ridge.count)])
+            ways.append(FixtureWay(
+                id: 30,
+                through: [1] + road.map(\.id) + [Int64(ridge.count)],
+                name: "Valley Road",
+                highway: "tertiary"
+            ))
         }
-        return TrailGraph(nodes: nodes, edges: edges)
+        return TrailGraph(nodes: nodes, ways: ways)
     }
 
     static func index(roadMetersEast roadMeters: Double? = nil) -> TrailMatcherGraphIndex {

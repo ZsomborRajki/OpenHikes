@@ -31,76 +31,24 @@ import Testing
 
 @Suite("Trail matcher junctions")
 struct TrailMatcherJunctionTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval,
-        accuracy: Double = 8
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: accuracy,
-            elevation: 600 + offset / 60
-        )
-    }
-
-    private func graph(
-        nodes: [(Int64, Double, Double)],
-        ways: [(Int64, [Int64], String)]
-    ) -> TrailGraph {
-        let graphNodes = nodes.map { node in
-            TrailGraphNode(
-                id: node.0,
-                coordinate: CLLocationCoordinate2D(latitude: node.1, longitude: node.2)
-            )
-        }
-        let byID = Dictionary(uniqueKeysWithValues: graphNodes.map { ($0.id, $0) })
-        var edges: [TrailGraphEdge] = []
-        for way in ways {
-            for index in 0..<(way.1.count - 1) {
-                guard let from = byID[way.1[index]], let to = byID[way.1[index + 1]] else {
-                    continue
-                }
-                edges.append(TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: way.0, segmentIndex: index),
-                    fromNodeID: from.id,
-                    toNodeID: to.id,
-                    lengthMeters: RouteGeometry.distanceMeters(
-                        from: from.coordinate,
-                        to: to.coordinate
-                    ),
-                    name: way.2,
-                    hikingRouteName: nil,
-                    sacScale: nil,
-                    trailVisibility: nil,
-                    access: nil,
-                    surface: nil
-                ))
-            }
-        }
-        return TrailGraph(nodes: graphNodes, edges: edges)
-    }
+    private let point = FixtureFix(elevation: 600, climbs: true)
 
     // MARK: - Parallel trails 10 m apart
 
     /// Two trails leaving one junction and running east 10 m apart: the upper
     /// at 47.63009, the lower at 47.63000.
     private func parallelPairGraph() -> TrailGraph {
-        graph(
-            nodes: [
-                (1, 47.630045, 12.8598),
-                (2, 47.63009, 12.8600),
-                (3, 47.63009, 12.8620),
-                (4, 47.63000, 12.8600),
-                (5, 47.63000, 12.8620),
+        TrailGraph(
+            points: [
+                1: (47.630045, 12.8598),
+                2: (47.63009, 12.8600),
+                3: (47.63009, 12.8620),
+                4: (47.63000, 12.8600),
+                5: (47.63000, 12.8620),
             ],
             ways: [
-                (10, [1, 2, 3], "Upper Trail"),
-                (20, [1, 4, 5], "Lower Trail"),
+                FixtureWay(id: 10, through: [1, 2, 3], name: "Upper Trail"),
+                FixtureWay(id: 20, through: [1, 4, 5], name: "Lower Trail"),
             ]
         )
     }
@@ -161,17 +109,17 @@ struct TrailMatcherJunctionTests {
     /// A stem running north into a junction that splits north-east and
     /// north-west.
     private func forkGraph() -> TrailGraph {
-        graph(
-            nodes: [
-                (1, 47.6290, 12.8600),
-                (2, 47.6300, 12.8600),
-                (3, 47.6310, 12.8620),
-                (4, 47.6310, 12.8580),
+        TrailGraph(
+            points: [
+                1: (47.6290, 12.8600),
+                2: (47.6300, 12.8600),
+                3: (47.6310, 12.8620),
+                4: (47.6310, 12.8580),
             ],
             ways: [
-                (10, [1, 2], "Stem"),
-                (11, [2, 3], "East Branch"),
-                (12, [2, 4], "West Branch"),
+                FixtureWay(id: 10, through: [1, 2], name: "Stem"),
+                FixtureWay(id: 11, through: [2, 3], name: "East Branch"),
+                FixtureWay(id: 12, through: [2, 4], name: "West Branch"),
             ]
         )
     }
@@ -232,15 +180,15 @@ struct TrailMatcherJunctionTests {
     /// A hairpin: north up one arm to an apex at 47.6309, then back south down
     /// a second arm 30 m to the east at its foot.
     private func switchbackGraph() -> TrailGraph {
-        graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6309, 12.8600),
-                (3, 47.6300, 12.8604),
+        TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6309, 12.8600),
+                3: (47.6300, 12.8604),
             ],
             ways: [
-                (10, [1, 2], "West Zag"),
-                (11, [2, 3], "East Zag"),
+                FixtureWay(id: 10, through: [1, 2], name: "West Zag"),
+                FixtureWay(id: 11, through: [2, 3], name: "East Zag"),
             ]
         )
     }
