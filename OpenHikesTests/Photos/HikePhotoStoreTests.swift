@@ -256,11 +256,11 @@ struct HikePhotoStoreTests {
         _ = await offMain { sandbox.store.thumbnail(for: kept) }
         _ = await offMain { sandbox.store.thumbnail(for: orphaned) }
 
-        let removed = await offMain {
-            sandbox.store.reclaimOrphans(
-                claimedBy: [kept.fileName, kept.thumbnailFileName],
-                now: .now.addingTimeInterval(Self.pastTheGracePeriod)
-            )
+        let claimed: Set = [kept.fileName, kept.thumbnailFileName]
+        var removed = 0
+        for launch in UnclaimedWait.launchesUntilOver() {
+            #expect(removed == 0, "and nothing before the wait is over")
+            removed = await offMain { sandbox.store.reclaimOrphans(claimedBy: claimed, now: launch) }
         }
 
         #expect(removed == 2, "the orphan's full-size file and its thumbnail")
@@ -270,10 +270,10 @@ struct HikePhotoStoreTests {
 
     /// The sweep runs while imports can be in flight, and a photo is on disk
     /// before it is attached — so for a moment a perfectly good picture looks
-    /// exactly like an orphan. Deleting it would be the sweep causing the very
-    /// loss it exists to prevent.
-    @Test("a file too young to have been attached yet is left alone")
-    func reclaimSparesFilesInsideTheGracePeriod() async throws {
+    /// exactly like an orphan. The sweep knows it by never having found it
+    /// before, whatever the file's date and the clock say.
+    @Test("a file that has not been attached yet is left alone")
+    func reclaimSparesAFileNotYetAttached() async throws {
         let sandbox = PhotoStoreSandbox()
         let inFlight = try #require(
             await offMain {
@@ -286,7 +286,7 @@ struct HikePhotoStoreTests {
         )
 
         let removed = await offMain {
-            sandbox.store.reclaimOrphans(claimedBy: [])
+            sandbox.store.reclaimOrphans(claimedBy: [], now: .distantFuture)
         }
 
         #expect(removed == 0)
@@ -299,8 +299,4 @@ struct HikePhotoStoreTests {
 
         #expect(await offMain { sandbox.store.reclaimOrphans(claimedBy: []) } == 0)
     }
-
-    /// Far enough past a file's write that the grace period no longer covers
-    /// it, without the test having to wait for real time to pass.
-    nonisolated private static let pastTheGracePeriod: TimeInterval = 3600
 }

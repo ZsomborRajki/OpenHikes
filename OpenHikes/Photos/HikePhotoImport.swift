@@ -14,9 +14,8 @@
 //
 //  Deleting saves the detach before the files go. A kill between the two then
 //  leaves an unclaimed file, which
-//  ``OpenHikesModel/reclaimOrphanedPhotos(in:store:)`` sweeps at the next
-//  launch. The other order would leave a row pointing at pixels nothing can
-//  bring back.
+//  ``OpenHikesModel/reclaimOrphanedPhotos(in:store:)`` sweeps in time. The
+//  other order would leave a row pointing at pixels nothing can bring back.
 //
 
 import CoreLocation
@@ -116,7 +115,7 @@ nonisolated enum HikePhotoImport {
         hike.addPhoto(photo)
         // Committed here rather than left to the next autosave. A save the
         // store refuses would otherwise leave the picture on screen until the
-        // next launch, with its file already swept as an orphan.
+        // next launch, and its file an orphan.
         guard persisted(
             hike,
             save,
@@ -325,7 +324,7 @@ nonisolated enum HikePhotoImport {
     }
 
     /// Erases files, fire-and-forget: a delete that fails costs disk space
-    /// until the next launch sweep.
+    /// until a launch sweep takes them.
     ///
     /// The caller must have committed the rows' removal first — see
     /// ``remove(_:from:store:save:)`` for one photo and

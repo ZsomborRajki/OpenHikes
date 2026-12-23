@@ -386,8 +386,8 @@ final class TrailWalkSession {
     /// cleared no trail can start one.
     ///
     /// Nothing is written: the hike is detached, and
-    /// ``OpenHikesModel/reclaimOrphanedLocalStates(in:)`` takes the row at
-    /// launch.
+    /// ``OpenHikesModel/reclaimOrphanedLocalStates(in:)`` takes the row in
+    /// time.
     private func discardWalkIfHikeGone() {
         guard let record, walkedHike?.isAttached == false else { return }
         discardWalk(forDeletedHike: record.hikeID)

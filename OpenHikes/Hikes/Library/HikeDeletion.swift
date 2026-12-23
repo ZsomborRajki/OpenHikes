@@ -9,9 +9,9 @@
 //  that nothing else points at, and perhaps a workout in Health. They cannot
 //  all go in one instant, so the deletion is *saved* first and the rest goes
 //  only once it is on disk. A kill in between leaves files no `Hike` claims,
-//  which ``OpenHikesModel/reclaimOrphanedPhotos(in:store:)`` sweeps at the next
-//  launch. The other way round would leave a hike in the list whose pixels no
-//  sweep can bring back.
+//  which ``OpenHikesModel/reclaimOrphanedPhotos(in:store:)`` sweeps in time. The
+//  other way round would leave a hike in the list whose pixels no sweep can
+//  bring back.
 //
 //  - **Health must never hold a walk this app does not.** The one record that
 //    this device wrote a hike there, ``HikeLocalState/wroteToHealth``, goes
