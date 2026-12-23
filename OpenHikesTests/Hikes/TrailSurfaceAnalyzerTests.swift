@@ -96,7 +96,7 @@ struct TrailSurfaceAnalyzerTests {
     @Test("a route over two differently surfaced ways splits between them")
     func splitsBetweenTwoWays() async throws {
         // Walked end to end with the junction on a route point, so the two
-        // ways contribute exactly the same distance. `breakdown` is
+        // ways contribute exactly the same distance. The analyzer is
         // `@concurrent` and asserts it is off the main thread, so awaiting it
         // here is also the check that it stays there.
         let walked = route(
@@ -105,11 +105,10 @@ struct TrailSurfaceAnalyzerTests {
             }
         )
 
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: splitGraph()
-        )
+        ).surface
 
         #expect(
             breakdown.shares
@@ -136,11 +135,10 @@ struct TrailSurfaceAnalyzerTests {
             (47.6320, east),
         ])
 
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: splitGraph()
-        )
+        ).surface
 
         #expect(breakdown.shares.map(\.category) == [.unmapped])
         #expect(breakdown.surveyedFraction == 0)
@@ -162,11 +160,10 @@ struct TrailSurfaceAnalyzerTests {
             (47.6318, Self.baseLongitude),
         ])
 
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: graph
-        )
+        ).surface
 
         #expect(breakdown.shares.map(\.category) == [.gravel])
     }
@@ -185,11 +182,10 @@ struct TrailSurfaceAnalyzerTests {
             (47.6318, Self.baseLongitude),
         ])
 
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: graph
-        )
+        ).surface
 
         #expect(breakdown.shares.map(\.category) == [.unknown])
         #expect(breakdown.surveyedFraction == 0)
@@ -223,11 +219,10 @@ struct TrailSurfaceAnalyzerTests {
             (47.6320, driftLongitude),
         ])
 
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: graph
-        )
+        ).surface
 
         #expect(breakdown.shares.map(\.category) == [.gravel])
     }
@@ -252,11 +247,10 @@ struct TrailSurfaceAnalyzerTests {
             RouteCoordinate(latitude: 47.012, longitude: 12),
         ]
 
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: graph
-        )
+        ).surface
 
         #expect(breakdown.shares.map(\.category) == [.gravel])
         #expect(breakdown.totalMeters.isApproximatelyEqual(to: walked.lengthMeters, absoluteTolerance: 0.5))
@@ -269,16 +263,14 @@ struct TrailSurfaceAnalyzerTests {
             (47.6320, Self.baseLongitude),
         ])
 
-        let withoutGraph = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let withoutGraph = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: .empty
-        )
-        let withoutRoute = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        ).surface
+        let withoutRoute = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: [walked[0]],
             graph: splitGraph()
-        )
+        ).surface
 
         #expect(withoutGraph.isEmpty)
         #expect(withoutRoute.isEmpty)
@@ -303,11 +295,10 @@ struct TrailSurfaceAnalyzerTests {
             (endLatitude, Self.baseLongitude),
         ])
 
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: graph
-        )
+        ).surface
 
         let paved = try #require(
             breakdown.shares.first { $0.category == .paved }

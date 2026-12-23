@@ -45,11 +45,10 @@ struct TrailTagFixtureTests {
 
     @Test("the fixture graph attributes a surface to the whole imported route")
     func surfaceBreakdownCoversTheRoute() async throws {
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailSurface.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: fixtureRoute(),
             graph: fixtureGraph()
-        )
+        ).surface
 
         #expect(!breakdown.isEmpty)
         #expect(
@@ -70,11 +69,10 @@ struct TrailTagFixtureTests {
 
     @Test("the fixture graph grades the whole imported route")
     func difficultyBreakdownCoversTheRoute() async throws {
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailDifficulty.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: fixtureRoute(),
             graph: fixtureGraph()
-        )
+        ).difficulty
 
         #expect(!breakdown.isEmpty)
         #expect(

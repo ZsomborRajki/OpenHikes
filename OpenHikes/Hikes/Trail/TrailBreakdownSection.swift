@@ -53,6 +53,10 @@ nonisolated enum TrailBreakdownMetrics {
     static let fullCoverageThreshold = 0.995
     static let barHeight: CGFloat = 14
     static let swatchSize: CGFloat = 10
+    /// How every share is written. It rounds an exact half to even, where
+    /// ``WidgetFormat/percent(_:locale:)`` rounds it up: an eighth and seven
+    /// eighths read 12% and 88%, not 13% and 88%.
+    static let percentStyle = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
 }
 
 /// A measured breakdown, drawn: heading, bar, legend, footnote.
@@ -80,10 +84,6 @@ struct TrailBreakdownSection<Category: TrailCategoryPresentation>: View {
     /// card with another under one heading — see ``HikeTrailSection``.
     var titleFont: Font = .headline
 
-    private static var percentStyle: FloatingPointFormatStyle<Double>.Percent {
-        .percent.precision(.fractionLength(0))
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
@@ -109,7 +109,7 @@ struct TrailBreakdownSection<Category: TrailCategoryPresentation>: View {
     private var footnote: String {
         let surveyed = breakdown.surveyedFraction
         guard surveyed < TrailBreakdownMetrics.fullCoverageThreshold else { return "\(source)." }
-        let formatted = surveyed.formatted(Self.percentStyle)
+        let formatted = surveyed.formatted(TrailBreakdownMetrics.percentStyle)
         return String(localized: "\(source), which describes \(formatted) of this route.")
     }
 }
@@ -171,9 +171,7 @@ struct TrailBreakdownBar<Category: TrailCategoryPresentation>: View {
     private var accessibilityValue: String {
         shares
             .map { share in
-                let percent = share.fraction.formatted(
-                    .percent.precision(.fractionLength(0))
-                )
+                let percent = share.fraction.formatted(TrailBreakdownMetrics.percentStyle)
                 return "\(percent) \(share.category.displayName)"
             }
             .formatted(.list(type: .and))
@@ -199,12 +197,8 @@ struct TrailBreakdownLegendRow<Category: TrailCategoryPresentation>: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
-                Text(
-                    share.fraction.formatted(
-                        .percent.precision(.fractionLength(0))
-                    )
-                )
-                .font(.subheadline.weight(.semibold).monospacedDigit())
+                Text(share.fraction.formatted(TrailBreakdownMetrics.percentStyle))
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
                 Text(
                     Measurement(value: share.meters, unit: UnitLength.meters)
                         .formatted(

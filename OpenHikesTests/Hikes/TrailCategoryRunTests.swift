@@ -119,11 +119,10 @@ struct TrailCategoryRunTests {
         let graph = Self.splitGraph()
 
         let runs = try await TrailBreakdownAnalyzer.runs(of: TrailDifficulty.self, route: walked, graph: graph)
-        let breakdown = try await TrailBreakdownAnalyzer.breakdown(
-            of: TrailDifficulty.self,
+        let breakdown = try await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: walked,
             graph: graph
-        )
+        ).difficulty
 
         var drawn: [TrailDifficulty: Double] = [:]
         for run in runs {

@@ -41,15 +41,6 @@ nonisolated enum TrailSurface: String, CaseIterable, Codable, Hashable, Sendable
         .paved, .gravel, .ground, .rock, .unknown, .unmapped,
     ]
 
-    /// Whether this category came from actual OSM tagging, as opposed to
-    /// describing the absence of it.
-    var isSurveyed: Bool {
-        switch self {
-        case .paved, .gravel, .ground, .rock: true
-        case .unknown, .unmapped: false
-        }
-    }
-
     var displayName: String {
         switch self {
         case .paved: String(localized: "Paved")

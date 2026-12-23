@@ -33,13 +33,12 @@ nonisolated protocol TrailCategory: Hashable, Sendable {
     /// The natural presentation order, which is also the tie-break between two
     /// categories covering exactly the same distance.
     static var displayOrdering: [Self] { get }
+    /// What a stretch on a way that carries no usable tag is called.
+    static var unknown: Self { get }
     /// What a stretch with no way beneath it is called. Reported rather than
     /// snapped to the nearest thing available — see
-    /// ``TrailBreakdownAnalyzer/breakdown(of:route:graph:toleranceMeters:)``.
+    /// ``TrailBreakdownAnalyzer/surfaceAndDifficulty(route:graph:)``.
     static var unmapped: Self { get }
-    /// Whether this category came from actual OSM tagging, as opposed to
-    /// describing the absence of it.
-    var isSurveyed: Bool { get }
     /// The category the tagging on `edge` puts a sample in.
     init(edge: TrailGraphEdge)
 }
@@ -49,6 +48,10 @@ nonisolated extension TrailCategory {
     var displayOrder: Int {
         Self.displayOrdering.firstIndex(of: self) ?? Self.displayOrdering.count
     }
+
+    /// Whether this category came from actual OSM tagging, as opposed to
+    /// describing the absence of it.
+    var isSurveyed: Bool { self != .unknown && self != .unmapped }
 }
 
 /// How much of a route falls in each category of one tag.
@@ -75,11 +78,6 @@ nonisolated struct TrailBreakdown<Category: TrailCategory>: Equatable, Sendable 
 
     var isEmpty: Bool { shares.isEmpty }
 
-    /// The leading share: the longest surveyed category, or — when nothing on
-    /// this route was surveyed — the longest share of any kind. `nil` for an
-    /// empty breakdown.
-    var dominant: Share? { shares.first }
-
     /// How much of the route OSM actually describes. A low value means the
     /// percentages below it are drawn from a small sample and should be read
     /// as such — which is why the unsurveyed remainder is charted rather than
@@ -88,10 +86,6 @@ nonisolated struct TrailBreakdown<Category: TrailCategory>: Equatable, Sendable 
         shares.reduce(0) { total, share in
             share.category.isSurveyed ? total + share.fraction : total
         }
-    }
-
-    func meters(for category: Category) -> Double {
-        shares.first { $0.category == category }?.meters ?? 0
     }
 
     private init(shares: [Share], totalMeters: Double) {
@@ -137,7 +131,7 @@ nonisolated enum TrailBreakdownAnalyzer {
     /// plausible explanation for it. An imported GPX can be a good 20 m off a
     /// correctly mapped trail under tree cover, and attributing a tag is a
     /// much cheaper claim than relocating a route.
-    static let defaultToleranceMeters = 25.0
+    static let toleranceMeters = 25.0
     /// Target spacing between samples — a route segment shorter than this
     /// still contributes one. Small enough to catch the short paved connectors
     /// between trail sections, large enough that a five-hour track is a few
@@ -166,7 +160,9 @@ nonisolated enum TrailBreakdownAnalyzer {
     /// How often the walk checks for cancellation, in samples.
     private static let cancellationCheckInterval = 255
 
-    /// Attributes every metre of `route` to a category of `categoryType`.
+    /// Attributes every metre of `route` to a surface and to a difficulty,
+    /// both from one walk, because the way under a sample is the same
+    /// whichever tag is read off it.
     ///
     /// This is a read-only measurement, not a match: it never moves the route,
     /// and a stretch with no way beneath it is reported as
@@ -175,47 +171,20 @@ nonisolated enum TrailBreakdownAnalyzer {
     /// less honest — it exists to decide where a hiker *was*, and its answer
     /// for a leg it is unsure about is a straight line, which has no tagging.
     ///
-    /// A way matched but carrying no tag of its own is the category's own
-    /// business, not this function's: ``TrailSurface`` and ``TrailDifficulty``
-    /// both report it as `unknown`, which is common for paths in lower terrain
+    /// A way matched but carrying no tag of its own is
+    /// ``TrailCategory/unknown``, which is common for paths in lower terrain
     /// where a mapper records a footway but not its grade.
-    @concurrent
-    static func breakdown<Category: TrailCategory>(
-        of categoryType: Category.Type,
-        route: [RouteCoordinate],
-        graph: TrailGraph,
-        toleranceMeters: Double = defaultToleranceMeters
-    ) async throws(CancellationError) -> TrailBreakdown<Category> {
-        assertOffMainThread(
-            "Trail breakdown analysis must stay off the main thread"
-        )
-        var metersByCategory: [Category: Double] = [:]
-        try walk(route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
-            metersByCategory[sample.category(as: categoryType), default: 0] += sample.meters
-        }
-        return TrailBreakdown(metersByCategory: metersByCategory)
-    }
-
-    /// The surface and the difficulty breakdown of `route`, both from one
-    /// walk: each equal to what ``breakdown(of:route:graph:toleranceMeters:)``
-    /// gives for its category.
-    ///
-    /// The way under a sample, and the stickiness that carries from one
-    /// sample to the next, are the same whichever tag is read off it, so a
-    /// second walk would build the same index and pick the same ways only to
-    /// read a different tag. This reads both off each way as it is picked.
     @concurrent
     static func surfaceAndDifficulty(
         route: [RouteCoordinate],
-        graph: TrailGraph,
-        toleranceMeters: Double = defaultToleranceMeters
+        graph: TrailGraph
     ) async throws(CancellationError) -> (surface: TrailSurfaceBreakdown, difficulty: TrailDifficultyBreakdown) {
         assertOffMainThread(
             "Trail breakdown analysis must stay off the main thread"
         )
         var surfaceMeters: [TrailSurface: Double] = [:]
         var difficultyMeters: [TrailDifficulty: Double] = [:]
-        try walk(route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
+        try walk(route: route, graph: graph) { sample in
             surfaceMeters[sample.category(as: TrailSurface.self), default: 0] += sample.meters
             difficultyMeters[sample.category(as: TrailDifficulty.self), default: 0] += sample.meters
         }
@@ -225,9 +194,9 @@ nonisolated enum TrailBreakdownAnalyzer {
         )
     }
 
-    /// The same measurement as ``breakdown(of:route:graph:toleranceMeters:)``,
-    /// kept in route order instead of totalled: every unbroken stretch of one
-    /// category, with the geometry to draw it.
+    /// The same measurement as ``surfaceAndDifficulty(route:graph:)``, for
+    /// one tag and kept in route order instead of totalled: every unbroken
+    /// stretch of one category, with the geometry to draw it.
     ///
     /// What the map colours a line by. The two come from one walk rather
     /// than two for the reason this file exists — a stretch drawn red on the
@@ -243,15 +212,14 @@ nonisolated enum TrailBreakdownAnalyzer {
     static func runs<Category: TrailCategory>(
         of categoryType: Category.Type,
         route: [RouteCoordinate],
-        graph: TrailGraph,
-        toleranceMeters: Double = defaultToleranceMeters
+        graph: TrailGraph
     ) async throws(CancellationError) -> [TrailCategoryRun<Category>] {
         assertOffMainThread(
             "Trail breakdown analysis must stay off the main thread"
         )
         var builder = TrailCategoryRunBuilder<Category>()
-        try walk(route: route, graph: graph, toleranceMeters: toleranceMeters) { sample in
-            builder.add(TrailCategorySample(sample))
+        try walk(route: route, graph: graph) { sample in
+            builder.add(sample)
         }
         return builder.finish()
     }
@@ -272,7 +240,6 @@ nonisolated enum TrailBreakdownAnalyzer {
     private static func walk(
         route: [RouteCoordinate],
         graph: TrailGraph,
-        toleranceMeters: Double,
         visit: (TrailWalkSample) -> Void
     ) throws(CancellationError) {
         guard route.count > 1, !graph.isEmpty else { return }
@@ -314,7 +281,6 @@ nonisolated enum TrailBreakdownAnalyzer {
                 let edgeIndex = nearestEdgeIndex(
                     to: sample,
                     in: index,
-                    within: toleranceMeters,
                     preferringWay: previousWayID
                 )
                 let edge = edgeIndex.map { index.edges[$0] }
@@ -340,7 +306,6 @@ nonisolated enum TrailBreakdownAnalyzer {
     static func nearestEdgeIndex(
         to coordinate: CLLocationCoordinate2D,
         in index: TrailMatcherGraphIndex,
-        within toleranceMeters: Double,
         preferringWay preferredWayID: Int64?
     ) -> Int? {
         var best: (edgeIndex: Int, offRouteMeters: Double)?
@@ -368,7 +333,7 @@ nonisolated enum TrailBreakdownAnalyzer {
 // MARK: - Runs
 
 /// One unbroken stretch of route in a single category — see
-/// ``TrailBreakdownAnalyzer/runs(of:route:graph:toleranceMeters:)``.
+/// ``TrailBreakdownAnalyzer/runs(of:route:graph:)``.
 nonisolated struct TrailCategoryRun<Category: TrailCategory>: Sendable {
     let category: Category
     /// From where the stretch's first sample starts to where its last one
@@ -390,7 +355,8 @@ nonisolated struct TrailWalkSample {
     let step: Int
     let steps: Int
     let meters: Double
-    /// Whether a pause opened the leg before this sample's segment.
+    /// Whether a pause opened the leg before this sample's segment, which
+    /// ends the run before it whatever the two categories are.
     let resumesAfterPause: Bool
 
     /// The category the way beneath this sample puts it in, and
@@ -398,31 +364,8 @@ nonisolated struct TrailWalkSample {
     func category<Category: TrailCategory>(as _: Category.Type) -> Category {
         edge.map(Category.init(edge:)) ?? .unmapped
     }
-}
 
-/// One sub-step of a route segment and the category it landed in. Where it
-/// starts and ends is worked out only when asked, because a breakdown never
-/// asks.
-nonisolated struct TrailCategorySample<Category: TrailCategory> {
-    let category: Category
-    let from: CLLocationCoordinate2D
-    let to: CLLocationCoordinate2D
-    let step: Int
-    let steps: Int
-    let meters: Double
-    /// Whether a pause opened the leg before this sample's segment, which
-    /// ends the run before it whatever the two categories are.
-    let resumesAfterPause: Bool
-
-    init(_ sample: TrailWalkSample) {
-        category = sample.category(as: Category.self)
-        from = sample.from
-        to = sample.to
-        step = sample.step
-        steps = sample.steps
-        meters = sample.meters
-        resumesAfterPause = sample.resumesAfterPause
-    }
+    // Worked out only when asked, because a breakdown never asks.
 
     /// Whether this is the segment's last sub-step, which ends on the route's
     /// own next point.
@@ -458,10 +401,11 @@ nonisolated struct TrailCategoryRunBuilder<Category: TrailCategory> {
     private var traveled = 0.0
     private var runStart = 0.0
 
-    mutating func add(_ sample: TrailCategorySample<Category>) {
-        if sample.category != category || sample.resumesAfterPause {
+    mutating func add(_ sample: TrailWalkSample) {
+        let sampleCategory: Category = sample.category(as: Category.self)
+        if sampleCategory != category || sample.resumesAfterPause {
             close()
-            category = sample.category
+            category = sampleCategory
             coordinates = [sample.start]
             runStart = traveled
         }
