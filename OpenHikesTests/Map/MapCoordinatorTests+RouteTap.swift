@@ -337,9 +337,7 @@ extension MapCoordinatorTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(ridgeRegion())
         browser.startBrowsing()
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
+        await settleRequests(of: browser)
         return browser
     }
 }

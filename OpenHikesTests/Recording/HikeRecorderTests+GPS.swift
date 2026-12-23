@@ -295,22 +295,13 @@ extension HikeRecorderTests {
         await hikeRecorder.start()
         source.deliver(fix(latitude: 47.63))
 
-        // The append and the flush behind it are the recorder's own queued
-        // work, and seeing either takes an `await` — which a settle condition,
-        // being synchronous, cannot make. So poll the file against a real
-        // deadline rather than against a number of scheduler turns: sixteen
-        // yields bought whatever progress the machine happened to be idle
-        // enough to give.
         let journal = TrackJournal(directory: directory)
-        var session = try await journal.loadSession()
-        let deadline = ContinuousClock.now + .seconds(5)
-        while session?.points.isEmpty ?? true, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-            session = try await journal.loadSession()
+        await settleDelegateHop(until: "the fix to reach the journal file") {
+            (try? await journal.loadSession())?.points.isEmpty == false
         }
 
         let flushed = try #require(
-            session,
+            try await journal.loadSession(),
             "the accepted fix never reached the journal file"
         )
         #expect(flushed.points.count == 1)
@@ -473,14 +464,11 @@ extension HikeRecorderTests {
         )
 
         let journal = TrackJournal(directory: directory)
-        var session = try await journal.loadSession()
-        let deadline = ContinuousClock.now + .seconds(5)
-        while (session?.points.count ?? 0) < fixCount, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-            session = try await journal.loadSession()
+        await settleDelegateHop(until: "every fix to reach the journal file") {
+            (try? await journal.loadSession())?.points.count == fixCount
         }
 
-        let flushed = try #require(session, "the fixes never reached the journal")
+        let flushed = try #require(try await journal.loadSession(), "the fixes never reached the journal")
         #expect(flushed.points.count == fixCount)
         let carriesAFlag = flushed.points.contains { !$0.flags.isEmpty }
         #expect(

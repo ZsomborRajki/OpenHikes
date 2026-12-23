@@ -76,30 +76,28 @@ struct HikeHealthExportTests {
     func nothingIsWrittenByDefault() async throws {
         let harness = try harness(savesToHealth: .neverSet)
         _ = try harness.persist()
-        await harness.settle()
 
-        #expect(harness.writer.written.isEmpty)
+        try await harness.expectNextHikeWritten()
     }
 
     @Test("turning the switch off again stops the next hike being written")
     func theSwitchIsReadAtEachSave() async throws {
         let harness = try harness(savesToHealth: .on)
-        _ = try harness.persist()
-        await harness.settle()
+        let exported = try harness.persist()
+        await harness.settle(exported)
         #expect(harness.writer.written.count == 1)
 
         harness.defaults.set(false, forKey: SettingsSwitch.saveHikesToHealth.key)
-        _ = try harness.persist(sessionID: UUID())
-        await harness.settle()
+        _ = try harness.persist()
 
-        #expect(harness.writer.written.count == 1, "the switch is read at save, not captured")
+        try await harness.expectNextHikeWritten(after: [exported.id])
     }
 
     @Test("a hike the hiker asked to export carries the figures the walk produced")
     func theRequestCarriesTheWalksOwnFigures() async throws {
         let harness = try harness(savesToHealth: .on)
-        _ = try harness.persist()
-        await harness.settle()
+        let hike = try harness.persist()
+        await harness.settle(hike)
 
         let request = try #require(harness.writer.written.first)
         #expect(request.startedAt == Self.startedAt)
@@ -125,8 +123,8 @@ struct HikeHealthExportTests {
         )
         let stoppedAt = Self.startedAt.addingTimeInterval(3 * hour)
 
-        _ = try harness.persist(route: route, stoppedAt: stoppedAt)
-        await harness.settle()
+        let hike = try harness.persist(route: route, stoppedAt: stoppedAt)
+        await harness.settle(hike)
 
         let request = try #require(harness.writer.written.first)
         #expect(request.startedAt == Self.startedAt)
@@ -145,8 +143,8 @@ struct HikeHealthExportTests {
         let route = Harness.route(from: Self.startedAt, at: [0, 1800, hour], resumingAt: nil)
         let stoppedAt = Self.startedAt.addingTimeInterval(2 * hour)
 
-        _ = try harness.persist(route: route, stoppedAt: stoppedAt)
-        await harness.settle()
+        let hike = try harness.persist(route: route, stoppedAt: stoppedAt)
+        await harness.settle(hike)
 
         let request = try #require(harness.writer.written.first)
         #expect(request.endedAt == stoppedAt)
@@ -177,8 +175,8 @@ struct HikeHealthExportTests {
                 )
             )
         }
-        _ = try harness.persist()
-        await harness.settle()
+        let hike = try harness.persist()
+        await harness.settle(hike)
 
         let request = try #require(harness.writer.written.first)
         #expect(request.elevationGainMeters == 100)
@@ -200,8 +198,8 @@ struct HikeHealthExportTests {
             savesToHealth: .on,
             weather: .reading(reading, subject: .me(.init(latitude: 47.63, longitude: 12.86)))
         )
-        _ = try harness.persist()
-        await harness.settle()
+        let hike = try harness.persist()
+        await harness.settle(hike)
 
         let request = try #require(harness.writer.written.first)
         #expect(request.weather?.temperature == reading.temperature)
@@ -227,8 +225,8 @@ struct HikeHealthExportTests {
             weather: .reading(reading, subject: .me(.init(latitude: 47.63, longitude: 12.86))),
             pausedSeconds: pause
         )
-        _ = try harness.persist()
-        await harness.settle()
+        let hike = try harness.persist()
+        await harness.settle(hike)
 
         let request = try #require(harness.writer.written.first)
         #expect(request.weather?.temperature == reading.temperature)
@@ -237,8 +235,8 @@ struct HikeHealthExportTests {
     @Test("with no reading, the workout carries no weather")
     func noReadingMeansNoWeather() async throws {
         let harness = try harness(savesToHealth: .on)
-        _ = try harness.persist()
-        await harness.settle()
+        let hike = try harness.persist()
+        await harness.settle(hike)
 
         let request = try #require(harness.writer.written.first)
         #expect(request.weather == nil)
@@ -251,7 +249,7 @@ struct HikeHealthExportTests {
         let harness = try harness(savesToHealth: .on)
 
         let hike = try harness.persist()
-        await harness.settle()
+        await harness.settle(hike)
 
         let state = HikeLocalState.existing(for: hike.id, in: harness.context)
         #expect(state?.wroteToHealth == true)
@@ -266,7 +264,8 @@ struct HikeHealthExportTests {
         harness.writer.failure = .unavailable
 
         let hike = try harness.persist()
-        await harness.settle()
+        await harness.settle(hike)
+        #expect(harness.writer.written.count == 1, "precondition: Health was asked")
 
         let state = HikeLocalState.existing(for: hike.id, in: harness.context)
         #expect(state?.wroteToHealth == true)
@@ -280,7 +279,8 @@ struct HikeHealthExportTests {
         harness.writer.failure = .unavailable
 
         let hike = try harness.persist()
-        await harness.settle()
+        await harness.settle(hike)
+        #expect(harness.writer.written.count == 1, "precondition: Health was asked")
 
         #expect(!hike.isRecording)
         #expect(hike.distanceMeters == Harness.distanceMeters)
@@ -358,13 +358,6 @@ struct HikeHealthExportTests {
                 journalDirectory: nil,
                 automaticallyRecovers: false
             )
-        }
-
-        /// The export is fire-and-forget, so a test has to let the task it
-        /// starts run. Yielding rather than sleeping, for the reason every
-        /// suite here does: waiting on a duration measures `Task.sleep`.
-        func settle() async {
-            for _ in 0..<10 { await Task.yield() }
         }
 
         /// The harness's own three points, a minute apart, and a journal

@@ -86,9 +86,7 @@ struct TrailDraftPhotoControllerTests {
     /// Taps the pill and waits for the photographs to land.
     private static func searched(_ maker: TrailDraftController) async throws -> URL {
         maker.searchNearbyPlaces()
-        while maker.photos.isSearching {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the photographs to be found") { !maker.photos.isSearching }
         return try #require(maker.photos.photos.first?.fileURL)
     }
 

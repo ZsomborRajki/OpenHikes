@@ -97,9 +97,7 @@ struct TrailDraftPhotosTests {
 
     private static func searched(_ photos: TrailDraftPhotos) async {
         photos.search(in: area)
-        while photos.isSearching {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the photographs to be found") { !photos.isSearching }
     }
 
     // MARK: - Searching
@@ -148,8 +146,8 @@ struct TrailDraftPhotosTests {
 
         #expect(photos.photos.isEmpty)
         #expect(photos.directory != before, "the next search writes somewhere new")
-        while FileManager.default.fileExists(atPath: file.path) {
-            await Task.yield()
+        await settleDelegateHop(until: "the photograph's file to be deleted") {
+            !FileManager.default.fileExists(atPath: file.path)
         }
     }
 

@@ -237,7 +237,7 @@ actor StubRecordingSharedStateStore:
 
 actor BlockingClearRecordingSharedStateStore:
     RecordingSharedStateStoring {
-    private var clearStarted = false
+    private(set) var clearStarted = false
     private var clearContinuation: CheckedContinuation<Void, Never>?
 
     func save(
@@ -260,9 +260,9 @@ actor BlockingClearRecordingSharedStateStore:
 
     func removePendingFixes(ids: Set<UUID>) { /* no-op stub */ }
 
-    func waitForClearToStart() async {
-        while !clearStarted {
-            await Task.yield()
+    nonisolated func waitForClearToStart(sourceLocation: SourceLocation = #_sourceLocation) async {
+        await settleDelegateHop(until: "the shared state to start clearing", sourceLocation: sourceLocation) {
+            await self.clearStarted
         }
     }
 

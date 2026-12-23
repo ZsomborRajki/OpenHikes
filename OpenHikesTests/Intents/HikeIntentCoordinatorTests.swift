@@ -384,8 +384,6 @@ final class HikeIntentCoordinatorTests {
     /// the same file. Waiting on the effect — the recorder having actually
     /// stopped the sensors — rather than on a duration.
     private func settleJournal() async {
-        while source.stopCount == 0 {
-            await Task.yield()
-        }
+        await settleDelegateHop(until: "the pause to stop the GPS") { self.source.stopCount > 0 }
     }
 }

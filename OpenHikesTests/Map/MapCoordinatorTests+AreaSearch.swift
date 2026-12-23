@@ -54,9 +54,7 @@ extension MapCoordinatorTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
+        await settleRequests(of: browser)
         transport.curatedOutcome = curatedOutcome
         return browser
     }
@@ -74,9 +72,7 @@ extension MapCoordinatorTests {
         browser.regionDidSettle(communityRegion(latitude: Self.pannedLatitude))
         #expect(!browser.isTooFarOut, "precondition: the map can be asked about")
         browser.searchVisibleArea()
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
+        await settleRequests(of: browser)
     }
 
     @Test("the pill stays in the hierarchy until its fade-out has landed")
@@ -201,7 +197,7 @@ extension MapCoordinatorTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        while browser.requestsInFlight > 0 { await Task.yield() }
+        await settleRequests(of: browser)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }

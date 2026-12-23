@@ -445,9 +445,7 @@ extension MapCoordinatorTests {
             longitudinalMeters: Shared.searchedMeters
         ))
         browser.startBrowsing()
-        while browser.requestsInFlight > 0 {
-            await Task.yield()
-        }
+        await settleRequests(of: browser)
         return browser
     }
 }

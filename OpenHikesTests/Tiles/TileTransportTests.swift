@@ -402,7 +402,7 @@ struct TileTransportTests {
         let stub = TileSandbox(scripted: true)
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
-        StubTileProtocol.setDelay(.milliseconds(150))
+        StubTileProtocol.holdResponses()
 
         let cache = stub.cache
         let load = Task {
@@ -413,6 +413,7 @@ struct TileTransportTests {
         await offMain {
             cache.removeTiles(forKeys: [key])
         }
+        StubTileProtocol.releaseResponses()
         let image = await load.value
 
         #expect(image == nil)

@@ -48,6 +48,9 @@ private let settleBudget = Duration.seconds(5)
 /// How long to wait between checks once the fast path hasn't settled.
 private let settlePollInterval = Duration.milliseconds(5)
 
+/// The least a look at a condition is given to answer in.
+private let settleLastLook = Duration.milliseconds(100)
+
 /// Round trips to make when no condition is given.
 ///
 /// One drains everything already enqueued. More than one is for the chains:
@@ -69,13 +72,12 @@ private func mainActorRoundTrip() async {
 /// One poll interval of a deadline loop. `false` means the task was cancelled
 /// and the caller should stop.
 ///
-/// Shared so that a suite hand-rolling its own wait — which
-/// `HikeRecorderTests+Sensors.swift` has to, because reading an actor's
-/// contents needs an `await` and a settle condition is synchronous — spells
-/// the sleep the same way this file does. `try? await Task.sleep` is the
-/// version to avoid: once the task is cancelled, sleeping throws immediately,
-/// so swallowing the error turns the loop into a tight spin that holds the
-/// main actor until the deadline passes.
+/// Shared so that a suite whose wait is not a settle, because it returns what
+/// it saw or keeps a budget of its own, spells the sleep the same way this
+/// file does. `try? await Task.sleep` is the version to avoid: once the task
+/// is cancelled, sleeping throws immediately, so swallowing the error turns
+/// the loop into a tight spin that holds the main actor until the deadline
+/// passes.
 @MainActor
 func settlePollTick() async -> Bool {
     do {
@@ -83,6 +85,42 @@ func settlePollTick() async -> Bool {
         return true
     } catch {
         return false
+    }
+}
+
+/// One look at a settle's condition, in a task of its own, so that a condition
+/// awaiting something that never answers can be left behind at the deadline.
+/// Awaited in place, it would hold the test for good.
+@MainActor
+private final class SettleLook {
+    enum Answer {
+        case holds
+        case missing
+        /// The condition has not come back.
+        case pending
+    }
+
+    private var answer = Answer.pending
+    private var task: Task<Void, Never>?
+
+    /// A condition that does not suspend has answered by the time this
+    /// returns, with nothing else on the main actor run in between. Before iOS
+    /// 26 it answers a turn later.
+    init(at condition: @escaping @MainActor () async -> Bool) {
+        if #available(iOS 26.0, *) {
+            task = Task.immediate { self.answer = await condition() ? .holds : .missing }
+        } else {
+            task = Task { self.answer = await condition() ? .holds : .missing }
+        }
+    }
+
+    /// The answer by `limit`, or by the time the wait was cancelled.
+    func answer(by limit: ContinuousClock.Instant) async -> Answer {
+        while answer == .pending, ContinuousClock.now < limit {
+            guard await settlePollTick() else { break }
+        }
+        if answer == .pending { task?.cancel() }
+        return answer
     }
 }
 
@@ -100,11 +138,14 @@ func settlePollTick() async -> Bool {
 /// - Parameters:
 ///   - description: Named in the failure if the condition never holds.
 ///   - condition: The effect being waited for, evaluated on the main actor.
+///     It may `await`, to read an actor. One that never comes back fails the
+///     settle at the deadline as one that never holds does, and is left
+///     suspended.
 @MainActor
 func settleDelegateHop(
     until description: Comment? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
-    condition: (@MainActor () -> Bool)? = nil
+    condition: (@MainActor () async -> Bool)? = nil
 ) async {
     guard let condition else {
         for _ in 0..<settleRoundTrips { await mainActorRoundTrip() }
@@ -112,32 +153,39 @@ func settleDelegateHop(
     }
 
     await mainActorRoundTrip()
-    if condition() { return }
+    await settle(until: description, within: settleBudget, sourceLocation: sourceLocation, condition: condition)
+}
 
-    let deadline = ContinuousClock.now + settleBudget
-    while ContinuousClock.now < deadline {
-        guard await settlePollTick() else {
-            // Cancelled — a `.timeLimit` fired, or the run is being torn down.
-            // Give the condition one last look before leaving.
-            if !condition() {
-                Issue.record(
-                    Comment(rawValue: """
-                        Cancelled while waiting for \
-                        \(description?.rawValue ?? "the main-actor delegate hop to settle").
-                        """),
-                    sourceLocation: sourceLocation
-                )
-            }
-            return
-        }
-        if condition() { return }
+/// The wait behind ``settleDelegateHop(until:sourceLocation:condition:)``.
+/// Apart from it only so that `SettleSupportTests` can see a wait fail without
+/// sitting out the budget: a suite that waits calls that one.
+@MainActor
+func settle(
+    until description: Comment?,
+    within budget: Duration,
+    sourceLocation: SourceLocation = #_sourceLocation,
+    condition: @escaping @MainActor () async -> Bool
+) async {
+    let deadline = ContinuousClock.now + budget
+    var answer = SettleLook.Answer.pending
+    var isCancelled = false
+    while true {
+        // A look begun on a busy machine as the budget ends still gets a
+        // moment to answer.
+        let limit = max(deadline, ContinuousClock.now + settleLastLook)
+        answer = await SettleLook(at: condition).answer(by: limit)
+        if answer == .holds { return }
+        // Cancelled — a `.timeLimit` fired, or the run is being torn down —
+        // the condition has had its last look above.
+        if isCancelled || ContinuousClock.now >= deadline { break }
+        isCancelled = !(await settlePollTick())
     }
 
+    let effect = description?.rawValue ?? "the main-actor delegate hop to settle"
+    let ending = isCancelled ? "Cancelled while" : "Timed out after \(budget)"
+    let unanswered = answer == .pending && !isCancelled ? " The condition itself never answered." : ""
     Issue.record(
-        Comment(rawValue: """
-            Timed out after \(settleBudget) waiting for \
-            \(description?.rawValue ?? "the main-actor delegate hop to settle").
-            """),
+        Comment(rawValue: "\(ending) waiting for \(effect).\(unanswered)"),
         sourceLocation: sourceLocation
     )
 }
