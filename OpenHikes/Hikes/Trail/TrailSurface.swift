@@ -50,7 +50,6 @@ nonisolated enum TrailSurface: String, CaseIterable, Codable, Hashable, Sendable
         }
     }
 
-    /// Position in ``displayOrdering``. Supplied by ``TrailCategory``.
     var displayName: String {
         switch self {
         case .paved: String(localized: "Paved")

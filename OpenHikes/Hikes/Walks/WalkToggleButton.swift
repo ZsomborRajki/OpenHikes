@@ -13,8 +13,8 @@
 //  This is the way to start one without waiting for that: before the hiker
 //  is on the route, with following off, or straight after an End or a saved
 //  recording. Once a walk is under way on this trail it is its Pause and
-//  Resume — the only one there is. ``WalkControls`` further down carries the
-//  phase, the clock and End and Save Hike, and no second Pause (#679).
+//  Resume, as ``MapActivityCapsule`` is on every other screen, and End is
+//  ``WalkEndButton`` beside it.
 //
 //  Draws nothing while another trail holds the walk — ``WalkControls`` names
 //  that one instead — nor while a recording is under way, on any trail: a
@@ -48,8 +48,8 @@ struct WalkToggleButton: View {
             } else if session.walkedHikeID == nil, let line, line.profile.totalDistanceMeters > 0,
                       session.canStartByHand(hike) {
                 Button("Start Hike", systemImage: "play.fill") {
-                    // The start's haptic is the phase moving, answered by
-                    // ``WalkControls`` for this hike — not played here too.
+                    // The start's haptic is ``WalkPhaseHaptics``', which
+                    // answers the phase moving, so it is not played here too.
                     session.start(hike: hike, profile: line.profile, revision: line.revision)
                 }
                 // Tinted glass in the bar, as the call to action it is; once

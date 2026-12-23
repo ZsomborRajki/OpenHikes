@@ -16,7 +16,7 @@ import Algorithms
 import Foundation
 import OpenHikesShared
 
-/// The four numbers a walk is decided by. Proposals pinned by
+/// The numbers a walk is decided by. Proposals pinned by
 /// `TrailWalkCoverageTests` and `TrailWalkSessionTests` rather than
 /// measurements; change one there and here together.
 nonisolated public enum TrailWalkPolicy {
