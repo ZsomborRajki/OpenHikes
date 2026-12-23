@@ -49,6 +49,8 @@ scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$scripts/lib/simulator.sh"
 # shellcheck source=lib/hinge.sh
 source "$scripts/lib/hinge.sh"
+# shellcheck source=lib/args.sh
+source "$scripts/lib/args.sh"
 
 # How long each half of a fold may take: hinge's wait for CoreMotion to report
 # the angle, then the wait for the display state to show it. Both are instant
@@ -82,8 +84,8 @@ orientation="portrait"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         open|closed) pose="$1"; shift ;;
-        --device) device="${2:?--device needs a name or UDID}"; shift 2 ;;
-        --orientation) orientation="${2:?--orientation needs a value}"; shift 2 ;;
+        --device) require_value "$1" "${2:-}"; device="$2"; shift 2 ;;
+        --orientation) require_value "$1" "${2:-}"; orientation="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
     esac

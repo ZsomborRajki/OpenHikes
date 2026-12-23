@@ -9,6 +9,8 @@ source "$repository_root/Scripts/lib/xcodebuild-output.sh"
 source "$repository_root/Scripts/lib/simulator.sh"
 # shellcheck source=lib/args.sh
 source "$repository_root/Scripts/lib/args.sh"
+# shellcheck source=lib/lock.sh
+source "$repository_root/Scripts/lib/lock.sh"
 project="$repository_root/OpenHikes.xcodeproj"
 scheme="OpenHikesUI"
 bundle="OpenHikesUITests"
@@ -239,27 +241,24 @@ suite_for_test() {
 # Says who has the device, in the terms the collision would otherwise be
 # reported in — which is to say, not at all.
 refuse_busy_device() {
-    local holder="$1"
-    echo "Another UI-test run (pid $holder) is using $device ($device_udid)." >&2
+    local holder="$1" lock="$2"
+    echo "Another UI-test run (pid ${holder:-unknown}) is using $device ($device_udid)." >&2
     echo "Two xcodebuild runs cannot share a simulator: the second install tears" >&2
     echo "the first run's app out from under it, and the failure lands on" >&2
     echo "whichever test happened to be executing, with no assertion and no" >&2
     echo "diagnostic." >&2
     echo "Wait for that run, pass --device <name|udid> to use another simulator," >&2
     echo "or --no-device-lock to start anyway." >&2
+    if [[ -z "$holder" ]]; then
+        echo "Its lock names no process. If no run is using the device, one was" >&2
+        echo "killed as it took it: delete $lock." >&2
+    fi
 }
 
 # Claims $device_udid for this run, or explains who has it and fails.
 #
-# `mkdir` rather than a test followed by a write, because creating a directory
-# is one atomic step and failing it is how the second run finds out. A test and
-# a write are two steps with a window between them, and that window is the case
-# this exists for: two runs started seconds apart.
-#
-# The PID inside is what makes a lock recoverable rather than permanent. A run
-# killed part-way leaves its claim behind — the same way it leaves simulator
-# clones behind — so a holder that is gone is cleared and the claim retaken,
-# and only a holder that is still alive refuses the run.
+# The second it waits is for a run that is just letting go, or has not written
+# its PID yet, so that a refusal can name it.
 #
 # The guard is a courtesy and the tests are the job: a machine that cannot
 # write the lock at all gets a warning and its run, not an error.
@@ -271,27 +270,11 @@ acquire_device_lock() {
         return 0
     fi
 
-    if mkdir "$lock" 2>/dev/null; then
-        printf '%s\n' "$$" > "$lock/pid"
-        held_device_lock="$lock"
-        return 0
-    fi
-
-    local holder
-    holder="$(cat "$lock/pid" 2>/dev/null || true)"
-    if [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null; then
-        refuse_busy_device "$holder"
+    if ! take_lock "$lock" 1; then
+        refuse_busy_device "$lock_holder" "$lock"
         return 1
     fi
-
-    rm -rf "$lock"
-    if mkdir "$lock" 2>/dev/null; then
-        printf '%s\n' "$$" > "$lock/pid"
-        held_device_lock="$lock"
-        return 0
-    fi
-    refuse_busy_device "${holder:-unknown}"
-    return 1
+    held_device_lock="$lock"
 }
 
 while [[ $# -gt 0 ]]; do

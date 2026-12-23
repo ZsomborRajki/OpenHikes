@@ -98,6 +98,8 @@ source "$screenshots_lib_dir/xcodebuild-output.sh"
 source "$screenshots_lib_dir/hinge.sh"
 # shellcheck source=screenshot-output.sh
 source "$screenshots_lib_dir/screenshot-output.sh"
+# shellcheck source=args.sh
+source "$screenshots_lib_dir/args.sh"
 
 readonly screenshot_project="$repository_root/OpenHikes.xcodeproj"
 readonly screenshot_scheme="OpenHikesUI"
@@ -188,7 +190,7 @@ readonly screenshot_store_sizes=(
 # holding the pass until someone notices.
 readonly frame_time_allowance_seconds=300
 
-screenshots_usage() {
+usage() {
     cat <<EOF
 Usage: $(basename "$0") [options]
 
@@ -572,13 +574,14 @@ screenshots_main() {
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --frame) requested+=("${2:?--frame needs a number}"); shift 2 ;;
-            --output) output_root="${2:?--output needs a directory}"; shift 2 ;;
+            --frame) require_value "$1" "${2:-}"; requested+=("$2"); shift 2 ;;
+            --output) require_value "$1" "${2:-}"; output_root="$2"; shift 2 ;;
             --clean) clean_output=true; shift ;;
-            --photos) photo_dir="${2:?--photos needs a directory}"; shift 2 ;;
-            --device) device_name="${2:?--device needs a name}"; prepared_device=false; shift 2 ;;
+            --photos) require_value "$1" "${2:-}"; photo_dir="$2"; shift 2 ;;
+            --device) require_value "$1" "${2:-}"; device_name="$2"; prepared_device=false; shift 2 ;;
             --prepared-device)
-                device_name="${2:?--prepared-device needs a UDID}"
+                require_value "$1" "${2:-}"
+                device_name="$2"
                 if ! [[ "$device_name" =~ ^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$ ]]; then
                     echo "--prepared-device needs a pool device’s UDID." >&2
                     exit 2
@@ -586,14 +589,14 @@ screenshots_main() {
                 prepared_device=true
                 shift 2
                 ;;
-            --device-type) device_type="${2:?--device-type needs a type}"; shift 2 ;;
-            --pool-owner) pool_owner="${2:?--pool-owner needs an owner}"; shift 2 ;;
-            --derived-data) derived_data="${2:?--derived-data needs a path}"; shift 2 ;;
+            --device-type) require_value "$1" "${2:-}"; device_type="$2"; shift 2 ;;
+            --pool-owner) require_value "$1" "${2:-}"; pool_owner="$2"; shift 2 ;;
+            --derived-data) require_value "$1" "${2:-}"; derived_data="$2"; shift 2 ;;
             --no-photos) skip_photos=true; shift ;;
             --no-retry) retry=false; shift ;;
             --keep) keep_device=true; shift ;;
-            -h|--help) screenshots_usage; exit 0 ;;
-            *) echo "Unknown option: $1" >&2; screenshots_usage >&2; exit 2 ;;
+            -h|--help) usage; exit 0 ;;
+            *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
         esac
     done
 

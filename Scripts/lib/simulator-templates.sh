@@ -58,6 +58,9 @@
 # booted again to catch up before the next clone: one download for the machine
 # rather than one per device.
 
+# shellcheck source=lock.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lock.sh"
+
 template_devices_root="${OPENHIKES_SIM_DEVICES_DIR:-${HOME:-/tmp}/Library/Developer/CoreSimulator/Devices}"
 template_state_root="${OPENHIKES_SIM_TEMPLATE_DIR:-${HOME:-/tmp}/Library/Caches/OpenHikes/sim-templates}"
 template_refresh_days="${OPENHIKES_SIM_TEMPLATE_REFRESH_DAYS:-7}"
@@ -134,31 +137,16 @@ template_active_jobs() {
 # MARK: The template lock
 
 # Builds and clones take turns, because a template is booted while it is built
-# and `simctl clone` needs it shut down. `mkdir` because it is one atomic step;
-# the PID inside lets a lock left by a killed run be taken over. No trap: a
-# caller's own EXIT trap stays its own, so every path out of a holder releases
-# the lock by hand, and a crash is what the PID is for.
+# and `simctl clone` needs it shut down. No trap: a caller's own EXIT trap stays
+# its own, so every path out of a holder releases the lock by hand, and a crash
+# is what the PID in it is for (Scripts/lib/lock.sh).
 template_lock="$template_state_root/.lock"
 
 # Takes the lock, waiting up to the given number of seconds for it (0: do not
 # wait). Returns 1 when it is still held at the end of the wait.
 take_template_lock() {
-    local wait_seconds="$1" waited=0
     mkdir -p "$template_state_root"
-    until mkdir "$template_lock" 2>/dev/null; do
-        local holder
-        holder="$(cat "$template_lock/pid" 2>/dev/null || true)"
-        if [[ -n "$holder" ]] && ! kill -0 "$holder" 2>/dev/null; then
-            rm -rf "$template_lock"
-            continue
-        fi
-        # Polling the lock itself — the thing being waited on — rather than
-        # sleeping a guess at how long a build takes.
-        (( waited < wait_seconds * 10 )) || return 1
-        sleep 0.1
-        waited=$((waited + 1))
-    done
-    printf '%s\n' "$$" > "$template_lock/pid"
+    take_lock "$template_lock" "$1"
 }
 
 release_template_lock() { rm -rf "$template_lock"; }

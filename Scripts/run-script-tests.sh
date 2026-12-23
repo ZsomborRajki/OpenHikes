@@ -1116,6 +1116,41 @@ if expect_status 0 && expect_contains "$calls" "xcodebuild" "the recorded calls"
     pass
 fi
 
+# Two runs started together, the second looking between the first one's `mkdir`
+# and the PID it writes next. `mkdir` is a stub that starts the second run
+# there and waits for it, so the window is as wide as that run.
+cat > "$stub_bin/mkdir" <<'STUB'
+#!/usr/bin/env bash
+/bin/mkdir "$@" || exit
+if [[ -n "${STUB_SECOND_RUN:-}" && "${!#}" == "$STUB_SECOND_RUN_AT" ]]; then
+    second_run="$STUB_SECOND_RUN"
+    unset STUB_SECOND_RUN
+    STUB_CALL_LOG="$STUB_SECOND_RUN_LOG.calls" "$second_run" --device "iPhone 17 Pro" \
+        > "$STUB_SECOND_RUN_LOG" 2>&1
+    printf 'exited %s\n' "$?" >> "$STUB_SECOND_RUN_LOG"
+fi
+exit 0
+STUB
+chmod +x "$stub_bin/mkdir"
+rm -rf "$device_lock_dir"
+second_run_log="$work/second-run.log"
+: > "$second_run_log.calls"
+STUB_SECOND_RUN="$ui_tests" STUB_SECOND_RUN_AT="$pro_lock" STUB_SECOND_RUN_LOG="$second_run_log" \
+    run_script "run-ui-tests leaves a claim alone whose run has not written its PID yet" \
+    "$ui_tests" --device "iPhone 17 Pro"
+rm -f "$stub_bin/mkdir"
+if expect_status 0 \
+    && expect_contains "$calls" "xcodebuild" "the first run's calls" \
+    && expect_absent "$(cat "$second_run_log.calls")" "xcodebuild" "the second run's calls" \
+    && expect_contains "$(cat "$second_run_log")" "exited 2" "the second run" \
+    && expect_contains "$(cat "$second_run_log")" "delete $pro_lock" "the second run's refusal"; then
+    if [[ -e "$pro_lock" ]]; then
+        fail "the claim at $pro_lock outlived the run"
+    else
+        pass
+    fi
+fi
+
 # The escape hatch runs, and — the half that matters — leaves the other run's
 # claim where it found it. A flag that let one run release another run's lock
 # would be worse than no flag at all.
@@ -3400,6 +3435,20 @@ if expect_status 2 \
     pass
 fi
 
+# The next option is not a value: `--output --no-photos` once wrote the set
+# into a folder called `--no-photos`, and kept the photographs.
+run_script "screenshots needs a value with --output" \
+    "$screenshots" --output --no-photos
+if expect_status 2 && expect_contains "$output" "Missing value for --output" "the error"; then
+    if [[ -z "$calls" ]]; then pass; else fail "called something first" "$calls"; fi
+fi
+
+run_script "watch-screenshots needs a value with --output" \
+    "$repository_root/Scripts/watch-screenshots.sh" --output --no-pair
+if expect_status 2 && expect_contains "$output" "Missing value for --output" "the error"; then
+    if [[ -z "$calls" ]]; then pass; else fail "called something first" "$calls"; fi
+fi
+
 run_script "screenshots grants location to a location frame, after the install" \
     "$screenshots" --frame 3 --no-photos --no-retry --device "$pro_udid" \
     --derived-data "$screens_dd" --output "$work/screens-out"
@@ -3757,6 +3806,12 @@ export STUB_DEVICES="$work/devices-two-booted.txt"
 run_script "duo-pose refuses to guess a device" "$duo_pose" open
 if expect_status 2 && expect_contains "$output" "--device is required" "the error"; then
     pass
+fi
+
+run_script "duo-pose needs a value with --device" \
+    "$duo_pose" open --device --orientation landscape
+if expect_status 2 && expect_contains "$output" "Missing value for --device" "the error"; then
+    if [[ -z "$calls" ]]; then pass; else fail "called something first" "$calls"; fi
 fi
 
 run_script "duo-pose refuses an orientation it does not know" \
@@ -4764,6 +4819,49 @@ if expect_status 0 \
     pass
 fi
 
+# Both locks an acquire takes, the pool's and the templates', left by a run
+# that was killed holding them.
+true & dead_pid=$!
+wait "$dead_pid"
+for lock in "$OPENHIKES_SIM_POOL_DIR/.lock" "$OPENHIKES_SIM_TEMPLATE_DIR/.lock"; do
+    mkdir "$lock"
+    printf '%s\n' "$dead_pid" > "$lock/pid"
+done
+touch "$OPENHIKES_SIM_TEMPLATE_DIR/$pool_template.settled"
+pool_step release --owner iota || true
+pool_one_clone="A0000000-0000-4000-8000-000000000007"
+STUB_CLONED_UDID="$pool_one_clone" \
+    run_script "sim-pool takes over the locks of a run that was killed" \
+    "$sim_pool" acquire --owner kappa
+if expect_status 0 \
+    && expect_contains "$output" "$pool_one_clone" "the output" \
+    && expect_contains "$calls" "simctl clone $pool_template" "the recorded calls"; then
+    if [[ -e "$OPENHIKES_SIM_POOL_DIR/.lock" || -e "$OPENHIKES_SIM_TEMPLATE_DIR/.lock" ]]; then
+        fail "a lock outlived the acquire"
+    else
+        pass
+    fi
+fi
+
+# No lock is taken from a holder that is alive, or that has not written
+# its PID yet. Asked of the function itself, since the pool waits two minutes.
+for holder in "$$" ""; do
+    held_lock="$work/held.lock"
+    mkdir "$held_lock"
+    [[ -z "$holder" ]] || printf '%s\n' "$holder" > "$held_lock/pid"
+    run_script "take_lock leaves a lock held by $([[ -n "$holder" ]] && echo "a live process" || echo "a process it does not name yet")" \
+        bash -c 'source "$1"; take_lock "$2" || { echo "held by [$lock_holder]"; exit 1; }' _ \
+        "$repository_root/Scripts/lib/lock.sh" "$held_lock"
+    if expect_status 1 && expect_contains "$output" "held by [$holder]" "the output"; then
+        if [[ "$(cat "$held_lock/pid" 2>/dev/null || true)" == "$holder" && -d "$held_lock" ]]; then
+            pass
+        else
+            fail "the holder's lock was changed"
+        fi
+    fi
+    rm -rf "$held_lock"
+done
+
 # A pool on the deployment floor: an older runtime pinned, which the newest
 # that runs the same device type must not displace, under a prefix of its own.
 floor_template="A0000000-0000-4000-8000-0000000000f1"
@@ -5619,6 +5717,18 @@ EOF
 export STUB_OSMIUM_RELATIONS="$cells_work/relations.opl"
 export STUB_OSMIUM_WAYS="$cells_work/ways.opl"
 export STUB_OSMIUM_TIMESTAMP="2026-11-12T21:23:05Z"
+
+run_script "trail-cells build needs a value with --out" \
+    "$trail_cells" build "$cells_work/extract.osm.pbf" --out --world
+if expect_status 2 && expect_contains "$output" "Missing value for --out" "the error"; then
+    if [[ -z "$calls" ]]; then pass; else fail "called something first" "$calls"; fi
+fi
+
+run_script "trail-cells build-elevation needs a value with --area" \
+    "$trail_cells" build-elevation --area --jobs 2
+if expect_status 2 && expect_contains "$output" "Missing value for --area" "the error"; then
+    if [[ -z "$calls" ]]; then pass; else fail "called something first" "$calls"; fi
+fi
 
 cells_squares="$cells_work/squares"
 run_script "trail-cells build hands osmium its four steps, asks for positions on the ways, and files what is left" \
@@ -7336,6 +7446,50 @@ OPENHIKES_R2_ENV="$countries_work/r2.env" \
 if expect_status 1 \
     && expect_contains "$output" "countries/SI-20261117.pmtiles is in the bucket with other bytes" "the error" \
     && expect_absent "$calls" "manifest.json" "the requests"; then
+    pass
+fi
+
+# HTTP/2 names its headers in lower case and gives its status no words.
+OPENHIKES_R2_ENV="$countries_work/r2.env" \
+    STUB_CURL_HEADERS="HTTP/2 200 \r\ncontent-length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
+    run_script "offline-countries upload reads an answer over HTTP/2" \
+    "$offline_countries" upload "$countries_work/out"
+if expect_status 0 \
+    && expect_contains "$output" "countries/SI-20261117.pmtiles is already there" "the output" \
+    && expect_absent "$calls" "-T $countries_work/out/SI-20261117.pmtiles" "the requests"; then
+    pass
+fi
+
+# Two answers in a row are read by the first one's status.
+OPENHIKES_R2_ENV="$countries_work/r2.env" \
+    STUB_CURL_HEADERS="HTTP/1.1 301 Moved\r\nLocation: /\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n" \
+    run_script "offline-countries upload does not take a redirect's second answer for the archive" \
+    "$offline_countries" upload "$countries_work/out"
+if expect_status 1 \
+    && expect_contains "$output" "R2 answered 301 when asked for countries/SI-20261117.pmtiles" "the error" \
+    && expect_absent "$calls" " -T " "the requests"; then
+    pass
+fi
+
+# The bucket's answer without the size the caller needs is no match.
+OPENHIKES_R2_ENV="$countries_work/r2.env" STUB_CURL_HEADERS="HTTP/1.1 200 OK\r\n\r\n" \
+    run_script "offline-countries upload refuses an answer that names no size" \
+    "$offline_countries" upload "$countries_work/out"
+if expect_status 1 \
+    && expect_contains "$output" "is in the bucket at  bytes" "the error" \
+    && expect_absent "$calls" " -T " "the requests"; then
+    pass
+fi
+
+# What the readers print, brackets around it so that a carriage return left at
+# a line's end, or the ETag's quotes, would show.
+run_script "head_status and head_field read a value whole, and print nothing for a header that is not there" \
+    bash -c 'source "$1"
+        head="$(printf "HTTP/2 200 \r\netag: \"abc-2\"\r\nContent-Length: 7\r\n\r\n")"
+        printf "[%s]" "$(head_status <<< "$head")" "$(head_field etag <<< "$head")" \
+            "$(head_field content-length <<< "$head")" "$(head_field x-amz-meta-sha256 <<< "$head")" \
+            "$(head_status < /dev/null)"' _ "$repository_root/Scripts/lib/r2.sh"
+if expect_status 0 && expect_contains "$output" "[200][abc-2][7][][]" "the output"; then
     pass
 fi
 

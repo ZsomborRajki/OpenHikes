@@ -76,14 +76,27 @@ r2_put() {
     printf '%s\n' "$status"
 }
 
+# The status of an answer to a HEAD request, from its headers on standard
+# input: the first answer's, where a redirect or a proxy put another after it.
+head_status() {
+    tr -d '\r' | awk 'NR == 1 { print $2 }'
+}
+
+# `head_field <name>`: one header's value, unquoted, from the headers on
+# standard input, or nothing when they lack it. The name is given in lower
+# case, and matched in any: HTTP/2 sends names in lower case, HTTP/1.1 does not.
+head_field() {
+    tr -d '\r' | awk -v name="$1:" 'tolower($1) == name { gsub(/"/, "", $2); print $2 }'
+}
+
 # A key's ETag, unquoted, or nothing when the bucket has no such key. Fails
 # on any other answer.
 r2_etag() {
     local head status
-    head="$(r2_curl -I "$(r2_url "$1")" | tr -d '\r')"
-    status="$(printf '%s\n' "$head" | head -n 1 | awk '{print $2}')"
+    head="$(r2_curl -I "$(r2_url "$1")")"
+    status="$(head_status <<< "$head")"
     case "$status" in
-        200) printf '%s\n' "$head" | awk 'tolower($1) == "etag:" {gsub(/"/, "", $2); print $2}' ;;
+        200) head_field etag <<< "$head" ;;
         404) ;;
         *) r2_fail "R2 answered ${status:-nothing} when asked for $1" ;;
     esac
@@ -164,7 +177,7 @@ r2_put_parts() {
     echo "r2: sending $key in $parts parts of $part_mib MiB"
     local parallel="${OPENHIKES_R2_PARALLEL:-8}" part_rate=""
     [[ -z "${R2_RATE_BYTES:-}" ]] || part_rate=$(( R2_RATE_BYTES / parallel ))
-    export -f r2_curl _r2_put_part
+    export -f r2_curl head_field _r2_put_part
     export R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY OPENHIKES_R2_RETRY_SECONDS
     if ! seq 1 "$parts" | R2_RATE_BYTES="$part_rate" xargs -P "$parallel" -I {} \
         bash -c '_r2_put_part "$@" || exit 255' _ "$file" "$url" "$part_mib" {} "$work" "$parts"; then
@@ -215,8 +228,7 @@ _r2_put_part() {
     md5="$(md5 -q "$piece")"
     for attempt in 1 2 3 4; do
         etag="$(r2_curl -o /dev/null -D - --speed-limit 1024 --speed-time 60 -T "$piece" "$url&partNumber=$number" \
-            | tr -d '\r' \
-            | awk 'tolower($1) == "etag:" {gsub(/"/, "", $2); print $2}')"
+            | head_field etag)"
         [[ "$etag" != "$md5" ]] || break
         sleep $(( attempt * ${OPENHIKES_R2_RETRY_SECONDS:-2} ))
     done

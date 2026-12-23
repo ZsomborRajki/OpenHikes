@@ -389,11 +389,11 @@ upload() {
             # A file of the build that is up already, beside one this cut
             # adds to it (`trails`, `elevation`, `routing`, `places`): the manifest goes on
             # promising it, so it has to be the bucket's, byte for byte.
-            head="$(r2_curl "${head_retries[@]}" -I "$base/$path" | tr -d '\r')"
-            status="$(printf '%s\n' "$head" | head -n 1 | awk '{print $2}')"
+            head="$(r2_curl "${head_retries[@]}" -I "$base/$path")"
+            status="$(head_status <<< "$head")"
             [[ "$status" == 200 ]] || die "the manifest lists $name, which is neither in $dir nor in the bucket"
-            remote_size="$(printf '%s\n' "$head" | awk 'tolower($1) == "content-length:" {print $2}')"
-            remote_sha256="$(printf '%s\n' "$head" | awk 'tolower($1) == "x-amz-meta-sha256:" {print $2}')"
+            remote_size="$(head_field content-length <<< "$head")"
+            remote_sha256="$(head_field x-amz-meta-sha256 <<< "$head")"
             [[ "$remote_size" == "$bytes" && "$remote_sha256" == "$sha256" ]] \
                 || die "$path is in the bucket, and not as the manifest describes it"
             echo "offline-countries: $path is already there"
@@ -403,8 +403,8 @@ upload() {
         [[ "$local_size" == "$bytes" ]] || die "$name is $local_size bytes, and the manifest says $bytes"
         [[ "$(shasum -a 256 "$dir/$name" | cut -d ' ' -f 1)" == "$sha256" ]] \
             || die "$name is not the file the manifest describes"
-        head="$(r2_curl "${head_retries[@]}" -I "$base/$path" | tr -d '\r')"
-        status="$(printf '%s\n' "$head" | head -n 1 | awk '{print $2}')"
+        head="$(r2_curl "${head_retries[@]}" -I "$base/$path")"
+        status="$(head_status <<< "$head")"
         case "$status" in
             404) ;;
             200)
@@ -413,10 +413,10 @@ upload() {
                 # promised, so a name already taken is reused only for the same
                 # bytes. An upload from here names its digest beside the
                 # object; one put there without it is read back to be sure.
-                remote_size="$(printf '%s\n' "$head" | awk 'tolower($1) == "content-length:" {print $2}')"
+                remote_size="$(head_field content-length <<< "$head")"
                 [[ "$remote_size" == "$local_size" ]] \
                     || die "$path is in the bucket at $remote_size bytes; a build goes under a new date"
-                remote_sha256="$(printf '%s\n' "$head" | awk 'tolower($1) == "x-amz-meta-sha256:" {print $2}')"
+                remote_sha256="$(head_field x-amz-meta-sha256 <<< "$head")"
                 if [[ -z "$remote_sha256" ]]; then
                     remote_sha256="$(r2_curl -f "$base/$path" | shasum -a 256 | cut -d ' ' -f 1)" \
                         || die "could not read $path back from the bucket"
@@ -446,8 +446,8 @@ upload() {
         if [[ "$status" == 412 ]]; then
             # Taken since the HEAD above: by an attempt of ours that landed
             # after all, if the digest beside it is this file's.
-            remote_sha256="$(r2_curl "${head_retries[@]}" -I "$base/$path" | tr -d '\r' \
-                | awk 'tolower($1) == "x-amz-meta-sha256:" {print $2}')"
+            remote_sha256="$(r2_curl "${head_retries[@]}" -I "$base/$path" \
+                | head_field x-amz-meta-sha256)"
             [[ "$remote_sha256" == "$sha256" ]] || die "$path reached the bucket from another upload first"
             status=200
         fi

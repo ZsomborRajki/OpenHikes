@@ -218,11 +218,11 @@ basemap() {
   day="${key%.pmtiles}"
   local name="planet-$day" head status etag length parts
   echo "vector-archives: Protomaps' $day build, basemaps $version, $size bytes"
-  head="$(curl -sI "$PROTOMAPS/$key" | tr -d '\r')"
-  status="$(printf '%s\n' "$head" | head -n 1 | awk '{print $2}')"
+  head="$(curl -sI "$PROTOMAPS/$key")"
+  status="$(head_status <<< "$head")"
   [[ "$status" == 200 ]] || die "$PROTOMAPS answered ${status:-nothing} for $key"
-  etag="$(printf '%s\n' "$head" | awk 'tolower($1) == "etag:" {gsub(/"/, "", $2); print $2}')"
-  length="$(printf '%s\n' "$head" | awk 'tolower($1) == "content-length:" {print $2}')"
+  etag="$(head_field etag <<< "$head")"
+  length="$(head_field content-length <<< "$head")"
   [[ "$length" == "$size" ]] || die "$PROTOMAPS serves $key at $length bytes, and its index says $size"
   [[ "$etag" =~ ^[0-9a-f]{32}-([0-9]+)$ ]] \
     || die "$key's ETag ($etag) is not a multipart one, so the copy could not be held to it"
