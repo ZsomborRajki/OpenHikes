@@ -223,27 +223,36 @@ extension HikeRecorderTests {
 
 extension HikeRecorderTests {
 
-    /// Names rather than whole profiles: a stop may or may not be in progress
-    /// when a condition arrives, and "stationary" is an independent term in
-    /// the same name.
+    /// The filter and the reason rather than whole profiles: a stop may or may
+    /// not be in progress when a condition arrives, and it widens the filter
+    /// without changing what the condition is said to be.
     private func expectEnergyTransitions(
         _ profiles: [RecordingEnergyProfile],
         seed: UInt64
     ) {
-        let names = profiles.map(\.name)
+        let reasons = profiles.map(\.reason)
+        let autoPaused = RecordingEnergyPolicy.profile(for: .init(isAutoPaused: true)).reason
+        let lowPower = RecordingEnergyPolicy.profile(for: .init(isLowPowerModeEnabled: true)).reason
+        let hotLowPower = RecordingEnergyPolicy.profile(
+            for: .init(isLowPowerModeEnabled: true, thermalState: .serious)
+        ).reason
         #expect(
-            names.contains(where: { $0.contains("stationary") }),
-            "the stationary profile was never applied (seed \(seed)): \(names)"
+            profiles.contains { profile in
+                profile.distanceFilter == RecordingEnergyPolicy.stationaryDistanceFilter
+                    && profile.reason != autoPaused
+            },
+            "the stationary profile was never applied (seed \(seed)): \(profiles)"
         )
         #expect(
-            names.contains(where: { $0.contains("low-power") }),
-            "Low Power Mode never reached CoreLocation (seed \(seed)): \(names)"
+            reasons.contains(lowPower),
+            "Low Power Mode never reached CoreLocation (seed \(seed)): \(reasons)"
         )
+        #expect(hotLowPower != lowPower, "the next check would pass on Low Power Mode alone")
         #expect(
-            names.contains(where: { $0.contains("low-power") && $0.contains("thermal") }),
+            reasons.contains(hotLowPower),
             """
             a hot phone in Low Power Mode never reached CoreLocation \
-            (seed \(seed)): \(names)
+            (seed \(seed)): \(reasons)
             """
         )
         #expect(

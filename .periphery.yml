@@ -51,9 +51,8 @@ retain_objc_annotated: true
 # in code the index never sees, so without these Periphery reports the members
 # of an Equatable or Hashable struct as assigned-but-never-read. That was 11 of
 # the first run's 20 assign-only findings and all of them were wrong:
-# SelectedHikeState, RenderRequest, MutationToken, StorageStartupIssue and
-# TrailMatchAmbiguity are compared with `==`, and Traversal and NodePair are
-# used as dictionary keys.
+# SelectedHikeState, RenderRequest, MutationToken and StorageStartupIssue are
+# compared with `==`, and Traversal and NodePair are used as dictionary keys.
 #
 # Both options landed in Periphery 3.8.0, which is what Scripts/periphery.sh
 # pins.

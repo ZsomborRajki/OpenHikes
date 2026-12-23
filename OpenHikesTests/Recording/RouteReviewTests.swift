@@ -151,9 +151,8 @@ extension RouteReviewTests {
         #expect(section.legIndices == [0, 1])
         #expect(section.trailName == "Ridge Path")
         #expect(section.defaultChoice == .matched)
-        #expect(section.availableChoices == [.matched, .gps])
-        #expect(section.rawPoints.map(\.coordinate.latitude)
-            == fixture.points.map(\.latitude))
+        #expect(try kept(fixture).assembly.checks.map(\.availableChoices) == [[.matched, .gps]])
+        #expect(fixture.result.points(resolving: choosing(.gps, for: section)) == fixture.points)
     }
 
     @Test("an ambiguous leg stays its own section with its alternatives")
@@ -167,8 +166,8 @@ extension RouteReviewTests {
         #expect(section.kind == .ambiguous)
         #expect(section.alternatives.count >= 2)
         #expect(section.defaultChoice == .gps)
-        #expect(section.availableChoices.first == .gps)
-        #expect(section.availableChoices.count == section.alternatives.count + 1)
+        #expect(try kept(fixture).assembly.checks.map(\.availableChoices)
+            == [[.gps] + section.alternatives.map { .alternative($0.id) }])
     }
 
     @Test("legs the matcher left alone are not offered as a choice")
@@ -184,21 +183,30 @@ extension RouteReviewTests {
         #expect(RouteReviewSection.sections(in: result).isEmpty)
     }
 
-    @Test("a section reports the distance of each option")
-    func sectionMeasuresBothOptions() throws {
+    @Test("both answers to a snapped stretch cover the same ground")
+    func bothAnswersAreAsLong() throws {
         let fixture = snappedFixture()
 
         let section = try #require(
             RouteReviewSection.sections(in: fixture.result).first
         )
 
-        #expect(section.matchedDistanceMeters > 0)
-        #expect(section.rawDistanceMeters > 0)
+        let matched = length(of: fixture.result.points(resolving: choosing(.matched, for: section)))
+        let recorded = length(of: fixture.result.points(resolving: choosing(.gps, for: section)))
+
+        #expect(matched > 0)
+        #expect(recorded > 0)
         // The recorded line is east of the trail but runs parallel to it, so
         // both options cover the same ground to within a metre.
-        #expect(
-            section.matchedDistanceMeters.isApproximatelyEqual(to: section.rawDistanceMeters, absoluteTolerance: 1)
-        )
+        #expect(matched.isApproximatelyEqual(to: recorded, absoluteTolerance: 1))
+    }
+
+    private func choosing(_ choice: TrailRouteChoice, for section: RouteReviewSection) -> [Int: TrailRouteChoice] {
+        Dictionary(uniqueKeysWithValues: section.legIndices.map { ($0, choice) })
+    }
+
+    private func length(of points: [RecordingPoint]) -> Double {
+        RouteGeometry.lengthMeters(of: points.map(\.coordinate))
     }
 }
 
@@ -360,7 +368,7 @@ extension RouteReviewTests {
         let result = TrailMatcher.match(points: points, graph: graph)
         let sections = RouteReviewSection.sections(in: result)
 
-        #expect(result.didMoveRoute)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(sections.count == 1)
         #expect(sections.first?.kind == .snapped)
         #expect(sections.first?.trailName == "Thumsee Ridge Path")
@@ -393,7 +401,7 @@ extension RouteReviewTests {
         let result = TrailMatcher.match(points: points, graph: graph)
         let sections = RouteReviewSection.sections(in: result)
 
-        #expect(result.didMoveRoute)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(sections.count == 2)
         #expect(sections.allSatisfy { section in section.kind == .snapped })
         // One section per trail, in the order they were walked — which is what
@@ -494,7 +502,7 @@ extension RouteReviewTests {
         // A trail was found, so following it beats a straight line — but the
         // hiker can still say otherwise.
         #expect(section.defaultChoice == .matched)
-        #expect(section.availableChoices == [.matched, .gps])
+        #expect(try kept(fixture).assembly.checks.map(\.availableChoices) == [[.matched, .gps]])
     }
 
     @Test("a gap nothing could bridge offers only the straight line")

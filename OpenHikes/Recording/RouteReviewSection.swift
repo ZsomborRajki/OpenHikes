@@ -46,10 +46,6 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
     let id: Int
     let kind: Kind
     let legIndices: [Int]
-    /// The matcher's geometry for the whole run.
-    let matchedPoints: [RecordingPoint]
-    /// The recorded fixes for the whole run.
-    let rawPoints: [RecordingPoint]
     let alternatives: [TrailMatchAlternative]
     let trailNames: [String]
     /// How long the recording went without a fix across this section, when
@@ -65,8 +61,6 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
         id: Int,
         kind: Kind,
         legIndices: [Int],
-        matchedPoints: [RecordingPoint],
-        rawPoints: [RecordingPoint],
         alternatives: [TrailMatchAlternative],
         trailNames: [String],
         unobservedDuration: TimeInterval? = nil,
@@ -75,8 +69,6 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
         self.id = id
         self.kind = kind
         self.legIndices = legIndices
-        self.matchedPoints = matchedPoints
-        self.rawPoints = rawPoints
         self.alternatives = alternatives
         self.trailNames = trailNames
         self.unobservedDuration = unobservedDuration
@@ -98,31 +90,6 @@ nonisolated struct RouteReviewSection: Identifiable, Sendable {
 
     var trailName: String? {
         trailNames.min()
-    }
-
-    var matchedDistanceMeters: Double {
-        Self.distance(of: matchedPoints)
-    }
-
-    var rawDistanceMeters: Double {
-        Self.distance(of: rawPoints)
-    }
-
-    /// Every choice this section can offer, in the order the review shows them.
-    ///
-    /// A gap the matcher could not bridge offers exactly one, which makes the
-    /// section a notice rather than a question — that it says so at all is the
-    /// point, since the alternative is drawing through it in silence.
-    var availableChoices: [TrailRouteChoice] {
-        switch kind {
-        case .snapped: [.matched, .gps]
-        case .ambiguous: [.gps] + alternatives.map { .alternative($0.id) }
-        case .gap: isBridged ? [.matched, .gps] : [.gps]
-        }
-    }
-
-    private static func distance(of points: [RecordingPoint]) -> Double {
-        RouteGeometry.lengthMeters(of: points.map(\.coordinate))
     }
 }
 
@@ -166,8 +133,6 @@ nonisolated extension RouteReviewSection {
                         id: sections.count,
                         kind: .ambiguous,
                         legIndices: [leg.index],
-                        matchedPoints: leg.defaultPoints,
-                        rawPoints: leg.rawPoints,
                         alternatives: leg.alternatives,
                         trailNames: leg.trailNames,
                         unobservedDuration: leg.unobservedDuration
@@ -186,8 +151,6 @@ nonisolated extension RouteReviewSection {
                         id: sections.count,
                         kind: .gap,
                         legIndices: [leg.index],
-                        matchedPoints: leg.defaultPoints,
-                        rawPoints: leg.rawPoints,
                         alternatives: [],
                         trailNames: leg.trailNames,
                         unobservedDuration: leg.unobservedDuration,
@@ -250,7 +213,7 @@ nonisolated extension RouteReviewSection {
     }
 
     private static func legDistance(_ leg: TrailMatchLeg) -> Double {
-        distance(of: leg.rawPoints)
+        RouteGeometry.lengthMeters(of: leg.rawPoints.map(\.coordinate))
     }
 
     /// Accumulates consecutive legs until something ends the run: an ambiguous
@@ -258,8 +221,6 @@ nonisolated extension RouteReviewSection {
     /// enough to be a separate part of the walk.
     private struct Run {
         private(set) var legIndices: [Int] = []
-        private(set) var matchedPoints: [RecordingPoint] = []
-        private(set) var rawPoints: [RecordingPoint] = []
         private(set) var trailNames: Set<String> = []
         private(set) var unmovedDistanceMeters = 0.0
         private var containsMovedLeg = false
@@ -270,8 +231,6 @@ nonisolated extension RouteReviewSection {
 
         mutating func append(_ leg: TrailMatchLeg, moved: Bool) {
             legIndices.append(leg.index)
-            matchedPoints.appendJoiningRoute(leg.defaultPoints)
-            rawPoints.appendJoiningRoute(leg.rawPoints)
             trailNames.formUnion(leg.trailNames)
             if moved {
                 containsMovedLeg = true
@@ -287,8 +246,6 @@ nonisolated extension RouteReviewSection {
                 id: id,
                 kind: .snapped,
                 legIndices: legIndices,
-                matchedPoints: matchedPoints,
-                rawPoints: rawPoints,
                 alternatives: [],
                 trailNames: trailNames.sorted()
             )

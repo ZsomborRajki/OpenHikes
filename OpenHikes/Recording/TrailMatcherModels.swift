@@ -13,14 +13,6 @@ nonisolated struct TrailMatchAlternative: Equatable, Sendable {
     let trailNames: [String]
 }
 
-nonisolated struct TrailMatchAmbiguity: Equatable, Identifiable, Sendable {
-    let id: Int
-    /// The geometry this leg drew by default — the same points as the
-    /// corresponding ``TrailMatchLeg/defaultPoints``, not the raw fixes.
-    let defaultPoints: [RecordingPoint]
-    let alternatives: [TrailMatchAlternative]
-}
-
 /// What a leg of the saved route is made of.
 ///
 /// `matched` is the geometry the matcher produced — snapped to the trail graph
@@ -81,12 +73,6 @@ nonisolated struct TrailMatchLeg: Sendable {
 
 nonisolated struct TrailMatchResult: Sendable {
     let points: [RecordingPoint]
-    let matchedLegCount: Int
-    /// How many legs the hiker will actually be asked about — derived from
-    /// ``ambiguities`` rather than counted alongside it, so the two cannot
-    /// disagree. They once could: a dense leg the matcher was unsure about
-    /// went uncounted *and* unsurfaced, which read as a clean match.
-    let ambiguousLegCount: Int
     let matchedTrailName: String?
     /// The trail under the hiker at the end of the window, and what OSM
     /// records about it. `nil` when the last leg was not confidently matched.
@@ -98,8 +84,6 @@ nonisolated struct TrailMatchResult: Sendable {
     /// the last kilometre the two genuinely disagree, and the live readout
     /// wants this one.
     let currentTrail: RecordingTrailContext?
-    let didMoveRoute: Bool
-    let ambiguities: [TrailMatchAmbiguity]
     let legs: [TrailMatchLeg]
 
     /// Rebuilds the route from a per-leg choice. A leg with no entry keeps the

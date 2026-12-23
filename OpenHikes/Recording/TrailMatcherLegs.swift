@@ -18,42 +18,32 @@ nonisolated extension TrailMatcher {
         selection: ViterbiSelection,
         gapDistances: [Int: Double],
         index: inout GraphIndex
-    ) -> MatchingLegsResult {
+    ) -> [MatchLeg] {
         var legs: [MatchLeg] = []
-        var stats = LegStats()
         for indexInPoints in 1..<points.count {
             legs.append(matchLeg(
                 points: points,
                 at: indexInPoints,
                 selection: selection,
                 evidenceDistance: gapDistances[indexInPoints],
-                index: &index,
-                stats: &stats
+                index: &index
             ))
         }
-        return MatchingLegsResult(
-            legs: legs,
-            matchedCount: stats.matchedCount,
-            trailNameCounts: stats.trailNameCounts,
-            didMoveRoute: stats.didMoveRoute
-        )
+        return legs
     }
 
     /// One leg of the walk: the stretch between two consecutive fixes, matched
-    /// onto the graph if it can be, and folded into the run-wide `stats` as a
-    /// side effect so the caller stays a loop rather than a second accumulator.
+    /// onto the graph if it can be.
     ///
-    /// Both abstain paths deliberately leave the counts alone. A leg with no
-    /// usable pair of candidates, or one the router could not connect, is not
-    /// an ambiguity the hiker can be asked about — there is nothing to choose
-    /// between — so it is neither matched nor ambiguous, only reported.
+    /// A leg with no usable pair of candidates, or one the router could not
+    /// connect, has no transition: there is nothing to choose between, so the
+    /// hiker is not asked about it.
     private static func matchLeg(
         points: [RecordingPoint],
         at indexInPoints: Int,
         selection: ViterbiSelection,
         evidenceDistance: Double?,
-        index: inout GraphIndex,
-        stats: inout LegStats
+        index: inout GraphIndex
     ) -> MatchLeg {
         let previousIndex = indexInPoints - 1
         let gap = isGap(from: points[previousIndex], to: points[indexInPoints])
@@ -88,16 +78,6 @@ nonisolated extension TrailMatcher {
             selection.scoreMargins[previousIndex] >= confidenceLogMargin
             && selection.scoreMargins[indexInPoints] >= confidenceLogMargin
             && (!parameters.isSparse || transition.likelihoodMargin >= confidenceLogMargin)
-        if confident {
-            stats.matchedCount += 1
-            updateConfidentLegStats(
-                from: previous,
-                to: current,
-                transition: transition,
-                trailNameCounts: &stats.trailNameCounts,
-                didMoveRoute: &stats.didMoveRoute
-            )
-        }
         return MatchLeg(
             transition: transition,
             isConfident: confident,
@@ -129,12 +109,10 @@ nonisolated extension TrailMatcher {
         anchors: [RecordingPoint]
     ) -> (
         output: [RecordingPoint],
-        matchLegs: [TrailMatchLeg],
-        ambiguities: [TrailMatchAmbiguity]
+        matchLegs: [TrailMatchLeg]
     ) {
         var output: [RecordingPoint] = []
         var matchLegs: [TrailMatchLeg] = []
-        var ambiguities: [TrailMatchAmbiguity] = []
         for indexInPoints in 1..<points.count {
             let previousIndex = indexInPoints - 1
             let leg = legs[previousIndex]
@@ -170,20 +148,13 @@ nonisolated extension TrailMatcher {
                 alternatives: alternatives,
                 trailNames: trailNames
             ))
-            if !alternatives.isEmpty {
-                ambiguities.append(TrailMatchAmbiguity(
-                    id: previousIndex,
-                    defaultPoints: segment,
-                    alternatives: alternatives
-                ))
-            }
             if output.isEmpty {
                 output.append(contentsOf: segment)
             } else {
                 output.append(contentsOf: segment.dropFirst())
             }
         }
-        return (output, matchLegs, ambiguities)
+        return (output, matchLegs)
     }
 
     /// The reviewable record of one leg: what it drew, what else it could have

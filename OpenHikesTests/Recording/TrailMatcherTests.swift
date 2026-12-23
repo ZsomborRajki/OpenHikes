@@ -139,7 +139,7 @@ extension TrailMatcherTests {
         let result = TrailMatcher.match(points: points, graph: graph)
 
         #expect(result.matchedLegCount == 2)
-        #expect(result.didMoveRoute)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(result.matchedTrailName == "Ridge Path")
         #expect(result.currentTrail?.name == "Ridge Path")
         #expect(result.points.allSatisfy { point in
@@ -162,8 +162,8 @@ extension TrailMatcherTests {
         )
 
         #expect(result.matchedLegCount == 1)
-        #expect(result.ambiguousLegCount == 0)
-        #expect(result.didMoveRoute)
+        #expect(result.ambiguousLegs.isEmpty)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(result.points.map(\.latitude).max() ?? 0 > 47.633)
     }
 
@@ -178,17 +178,17 @@ extension TrailMatcherTests {
         let result = TrailMatcher.match(points: points, graph: fixture.graph)
 
         #expect(result.matchedLegCount == 0)
-        #expect(result.ambiguousLegCount == 1)
+        #expect(result.ambiguousLegs.count == 1)
         #expect(result.currentTrail == nil)
-        #expect(!result.didMoveRoute)
+        #expect(!RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(measured(result.points) == points)
         #expect(result.points.last?.flags.contains(.inferred) == true)
-        let ambiguity = try #require(result.ambiguities.first)
+        let ambiguity = try #require(result.ambiguousLegs.first)
         #expect(ambiguity.alternatives.count >= 2)
         let alternative = try #require(ambiguity.alternatives.first)
         let resolved = result.points(
             resolving: [
-                ambiguity.id: .alternative(alternative.id)
+                ambiguity.index: .alternative(alternative.id)
             ]
         )
         #expect(resolved != points)
@@ -199,7 +199,7 @@ extension TrailMatcherTests {
         #expect(
             measured(
                 result.points(
-                    resolving: [ambiguity.id: .gps]
+                    resolving: [ambiguity.index: .gps]
                 )
             ) == points
         )
@@ -227,7 +227,7 @@ extension TrailMatcherTests {
         let result = TrailMatcher.match(points: points, graph: graph)
 
         #expect(result.matchedLegCount == 0)
-        #expect(result.ambiguousLegCount == 1)
+        #expect(result.ambiguousLegs.count == 1)
         #expect(measured(result.points) == points)
     }
 
@@ -252,9 +252,7 @@ extension TrailMatcherTests {
 
         let result = TrailMatcher.match(points: points, graph: graph)
 
-        #expect(result.ambiguousLegCount == 0)
-        #expect(result.ambiguities.isEmpty)
-        #expect(result.ambiguousLegCount == result.ambiguities.count)
+        #expect(result.ambiguousLegs.isEmpty)
         #expect(measured(result.points) == points)
     }
 
@@ -288,8 +286,8 @@ extension TrailMatcherTests {
         )
 
         #expect(result.matchedLegCount == 1)
-        #expect(result.ambiguousLegCount == 0)
-        #expect(result.didMoveRoute)
+        #expect(result.ambiguousLegs.isEmpty)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(result.points.count > 2)
         #expect(result.points.map(\.latitude).min() == 47.6300)
     }
@@ -444,7 +442,7 @@ extension TrailMatcherTests {
         let result = TrailMatcher.match(points: points, graph: graph)
 
         #expect(result.matchedTrailName == "Wide Trail")
-        #expect(result.didMoveRoute)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
     }
 
     @Test("a segment longer than the grid's reach is still found")
@@ -468,7 +466,7 @@ extension TrailMatcherTests {
         let result = TrailMatcher.match(points: points, graph: graph)
 
         #expect(result.matchedTrailName == "Long Straight")
-        #expect(result.didMoveRoute)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
     }
 
     @Test("a walk far from the graph's first edge still matches")
@@ -497,7 +495,7 @@ extension TrailMatcherTests {
         let result = TrailMatcher.match(points: points, graph: graph)
 
         #expect(result.matchedTrailName == "Far Trail")
-        #expect(result.didMoveRoute)
+        #expect(RouteReviewSection.pointsMoved(result.points, from: points))
     }
 
     @Test("the nearest of many parallel trails wins the shortlist")

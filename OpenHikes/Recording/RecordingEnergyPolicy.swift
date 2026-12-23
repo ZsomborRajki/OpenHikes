@@ -37,12 +37,9 @@
 import CoreLocation
 import Foundation
 
-/// One `CLLocationManager` configuration, named so a signpost, a log line and
-/// the recording screen can all say which one is in force without any of them
-/// having to describe it in terms of metres.
+/// One `CLLocationManager` configuration, and what the recording screen says
+/// about it.
 nonisolated struct RecordingEnergyProfile: Equatable, Sendable {
-    /// Stable, lowercase, and safe to put in a signpost detail field.
-    let name: String
     let desiredAccuracy: CLLocationAccuracy
     let distanceFilter: CLLocationDistance
     /// Why this profile rather than the precise one, phrased for the recording
@@ -51,7 +48,6 @@ nonisolated struct RecordingEnergyProfile: Equatable, Sendable {
 
     /// The default: what a hike is recorded at when nothing is asking for less.
     static let precise = Self(
-        name: "precise",
         desiredAccuracy: kCLLocationAccuracyBest,
         distanceFilter: RecordingEnergyPolicy.walkingDistanceFilter,
         reason: nil
@@ -71,7 +67,6 @@ nonisolated struct RecordingEnergyProfile: Equatable, Sendable {
     /// because a paused recording still shows the profile in force and
     /// "recording at hundred-metre accuracy" would be alarming and wrong.
     static let pausedWatch = Self(
-        name: "paused-watch",
         desiredAccuracy: RecordingEnergyPolicy.pausedWatchAccuracy,
         distanceFilter: RecordingEnergyPolicy.pausedWatchDistanceFilter,
         reason: String(localized: "Paused — checking now and then in case you set off again.")
@@ -148,18 +143,7 @@ nonisolated enum RecordingEnergyPolicy {
             standsStill ? stationaryDistanceFilter : 0
         )
 
-        var components: [String] = []
-        if lowPower { components.append("low-power") }
-        if hot { components.append("thermal") }
-        if conditions.isAutoPaused {
-            components.append("auto-paused")
-        } else if conditions.isStationary {
-            components.append("stationary")
-        }
-        let name = components.isEmpty ? "precise" : components.joined(separator: "+")
-
         return RecordingEnergyProfile(
-            name: name,
             desiredAccuracy: accuracy,
             distanceFilter: filter,
             // An auto-pause says so before anything else: nothing is being

@@ -114,7 +114,7 @@ extension HikeRecorderTests {
 
         #expect(source.stopCount == 0)
         #expect(source.movementWatchStarts == 0)
-        #expect(source.currentProfile?.name == "auto-paused")
+        #expect(source.currentProfile == RecordingEnergyPolicy.profile(for: .init(isAutoPaused: true)))
         #expect(source.currentProfile?.distanceFilter == RecordingEnergyPolicy.stationaryDistanceFilter)
         #expect(source.currentProfile?.desiredAccuracy == kCLLocationAccuracyBest)
         #expect(hikeRecorder.energyProfile.reason != nil, "the recording screen says the app made the pause")
@@ -273,7 +273,7 @@ extension HikeRecorderTests {
         #expect(session.points.map { $0.flags.contains(.resumed) } == [
             false, false, false, false, false, true, false, false, false,
         ])
-        #expect(source.currentProfile?.name == "precise")
+        #expect(source.currentProfile == .precise)
     }
 
     @Test("the walk away is the next segment, after a stop of its own length")

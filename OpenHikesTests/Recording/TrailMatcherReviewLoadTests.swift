@@ -112,23 +112,24 @@ struct TrailMatcherReviewLoadTests {
         // trail each of them declined is no longer than the line it drew
         // instead, so there is no lost distance to report and nothing to ask
         // about.
-        #expect(result.ambiguities.isEmpty)
-        #expect(result.ambiguousLegCount == 0)
+        #expect(result.ambiguousLegs.isEmpty)
         let sections = RouteReviewSection.sections(in: result)
         #expect(sections.allSatisfy { section in section.kind != .ambiguous })
     }
 
-    /// The counter and the screen are the same number, by construction.
-    ///
-    /// They were once computed independently, and a dense leg the matcher was
-    /// unsure about incremented neither — it was invisible to both.
-    @Test("the ambiguous count is exactly what the hiker is shown")
-    func ambiguousCountMatchesTheOffers() throws {
+    /// A walk noisy enough that some dense legs do have another route, so
+    /// there is something to compare.
+    @Test("every leg with a route to choose is a question of its own")
+    func everyAmbiguousLegIsItsOwnSection() throws {
         let result = TrailMatcher.match(
-            points: try walk(noise: 5),
+            points: try walk(noise: 12),
             graph: try graph()
         )
+        try #require(!result.ambiguousLegs.isEmpty)
 
-        #expect(result.ambiguousLegCount == result.ambiguities.count)
+        let sections = RouteReviewSection.sections(in: result).filter { $0.kind == .ambiguous }
+
+        #expect(sections.map(\.legIndices) == result.ambiguousLegs.map { [$0.index] })
+        #expect(sections.map(\.alternatives) == result.ambiguousLegs.map(\.alternatives))
     }
 }
