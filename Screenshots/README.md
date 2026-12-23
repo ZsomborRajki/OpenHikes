@@ -350,7 +350,7 @@ on a later day, pin its original date, for example
 `OPENHIKES_SCREENSHOT_DATE=2026-10-27 Scripts/screenshots.sh --frame 03`.
 Without that date, the capture starts a set for today. Cleanup happens after the build and
 installation succeed; a skipped set or a failed preparation keeps prior
-captures. `--append` remains an alias for this default and cancels `--clean`.
+captures.
 Use `--clean` to remove prior sets marked by these scripts: every one in the
 output root, another device's and the watch's too, so a batch of several
 devices passes it to its first run alone. If requested frames

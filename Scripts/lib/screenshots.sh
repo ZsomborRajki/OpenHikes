@@ -200,7 +200,6 @@ Options:
   --output <dir>     Output root (default: Screenshots/Output). Raw PNGs
                      go in a folder named for the device, locale and date.
   --clean            Remove previously marked capture sets after installation.
-  --append           Keep other capture sets (the default; cancels --clean).
   --photos <dir>     JPEGs to put in the simulator's photo library first
                      (default: Screenshots/Stamped; skipped when empty).
                      Stamp them with Scripts/stamp-hike-photos.swift so the
@@ -575,7 +574,6 @@ screenshots_main() {
         case "$1" in
             --frame) requested+=("${2:?--frame needs a number}"); shift 2 ;;
             --output) output_root="${2:?--output needs a directory}"; shift 2 ;;
-            --append) clean_output=false; shift ;;
             --clean) clean_output=true; shift ;;
             --photos) photo_dir="${2:?--photos needs a directory}"; shift 2 ;;
             --device) device_name="${2:?--device needs a name}"; prepared_device=false; shift 2 ;;
