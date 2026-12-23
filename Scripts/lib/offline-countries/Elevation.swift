@@ -19,9 +19,6 @@
 import Foundation
 
 enum ElevationSquares {
-    /// How far round an area's outline its squares reach, in kilometres.
-    static let defaultMarginKilometers = 5.0
-
     /// `ElevationSquareGrid`'s squares, counted from the South Pole as the
     /// cover counts them. The grid counts its rows from the North Pole.
     static let cover = SquareCover(perDegree: ElevationSquareGrid.squaresPerDegree)
@@ -56,7 +53,6 @@ enum ElevationSquares {
 extension SquareSet {
     static let elevation = SquareSet(
         archive: .elevation,
-        defaultMarginKilometers: ElevationSquares.defaultMarginKilometers,
         contents: "above sea level",
         checkedSquares: 400,
         cover: { rings, margin in

@@ -141,7 +141,7 @@ extension Tool {
                 of: set,
                 named: "\(set.name)-20261201-12",
                 holding: [:],
-                marginKilometers: set.defaultMarginKilometers,
+                marginKilometers: 5,
                 in: directory
             )
             do {

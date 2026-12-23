@@ -25,9 +25,6 @@
 import Foundation
 
 enum RoutingRegions {
-    /// How far round an area's outline its regions reach, in kilometres.
-    static let defaultMarginKilometers = 5.0
-
     /// The grid the outline is walked on: squares of a thirty-second of a
     /// degree, narrower than a region everywhere, so the regions a run of
     /// them meets reach past the margin by less than a square.
@@ -101,7 +98,6 @@ enum RoutingRegions {
 extension SquareSet {
     static let routing = SquareSet(
         archive: .routing,
-        defaultMarginKilometers: RoutingRegions.defaultMarginKilometers,
         contents: "with ways",
         checkedSquares: 400,
         cover: { rings, margin in

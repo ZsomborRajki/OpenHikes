@@ -40,8 +40,6 @@ struct SquareSet: Sendable {
     typealias Reader = @Sendable (Data, SquareArchiveTile, Bool) -> Bool
 
     let archive: SquareArchive
-    /// How far round an area's outline its squares reach, in kilometres.
-    let defaultMarginKilometers: Double
     /// What a square the archive has a tile for holds, as the log counts them.
     let contents: String
     /// How many of an area's squares are read back against the source, or
@@ -71,6 +69,7 @@ struct SquareSource {
     let extractor: Extractor
     /// Its name on the tile server, which its squares are read back from.
     let name: String
+    /// How far round an area's outline its squares reach.
     let marginKilometers: Double
     let metadata: [UInt8]
 }
@@ -125,21 +124,13 @@ extension Tool {
             filling[tileID] = blank
         }
         let zoom = set.archive.zoom
-        let bounds = covering.bounds
-        var header = PMTilesHeader()
-        header.minimumZoom = UInt8(zoom)
-        header.maximumZoom = UInt8(zoom)
-        header.bounds = [bounds.west, bounds.south, bounds.east, bounds.north].map { Int32(($0 * 1e7).rounded()) }
-        header.center = [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2]
-            .map { Int32(($0 * 1e7).rounded()) }
-        header.centerZoom = UInt8(zoom)
-        let name = "\(id)-\(set.name)-\(build).pmtiles"
+        let name = OfflineCountryManifest.File.name(area: id, build: build, role: set.role)
         let url = output.appending(path: name)
         let written = try await source.write(
             located,
             filling: filling,
             to: url,
-            header: header,
+            header: header(zooms: zoom...zoom, centerZoom: zoom, bounds: covering.bounds),
             metadata: labeled(squares.metadata, country: id, build: build, source: squares.name)
         )
         print("  \(name): \(written.addressed) squares, \(located.count) \(set.contents), \(written.bytes) bytes")
@@ -213,7 +204,7 @@ extension Tool {
             checked += 1
             if let server, (checked - 1) % serverStep == 0, asked < serverCheckedSquares {
                 let tileURL = server.appending(path: "\(tile.zoom)/\(tile.x)/\(tile.y).\(SquareArchive.tileExtension)")
-                switch await servedSquare(tileURL) {
+                switch await served(tileURL) {
                 case .some(.some(let bytes)) where bytes == original: break
                 case .some(.none) where byID[id] == nil: break
                 case .some: fail("\(tileURL) differs from \(url.lastPathComponent)")
@@ -230,12 +221,12 @@ extension Tool {
 
 extension Tool {
     /// `<set> --manifest <manifest.json> --<set> <archive> --<set>-name
-    /// <name> --out <dir>` with the outlines `build` takes: the squares of
-    /// every area `manifest` lists, or those `--only` names, cut along the
-    /// outline its map was cut along and named for the build it lists them
-    /// at, into `<dir>` with a manifest of those areas, each with the file
-    /// added in place of any it had. What brings a set to builds already up,
-    /// which `upload` then puts beside them.
+    /// <name> --<set>-margin-km <km> --out <dir>` with the outlines `build`
+    /// takes: the squares of every area `manifest` lists, or those `--only`
+    /// names, cut along the outline its map was cut along and named for the
+    /// build it lists them at, into `<dir>` with a manifest of those areas,
+    /// each with the file added in place of any it had. What brings a set to
+    /// builds already up, which `upload` then puts beside them.
     static func add(_ set: SquareSet, _ options: Options) async throws {
         guard let source = try await squareSource(of: set, options) else { fail("\(set.name) needs --\(set.name)") }
         let server = options.optional("server").flatMap(URL.init(string:))
@@ -249,7 +240,7 @@ extension Tool {
     /// named.
     static func squareSource(of set: SquareSet, _ options: Options) async throws -> SquareSource? {
         guard let path = options.optional(set.name) else { return nil }
-        let margin = options.kilometers("\(set.name)-margin-km", default: set.defaultMarginKilometers)
+        let margin = options.kilometers("\(set.name)-margin-km")
         let extractor = try await Extractor(source: openSource(path))
         let zoom = set.archive.zoom
         guard Int(extractor.header.minimumZoom) == zoom, Int(extractor.header.maximumZoom) == zoom else {
