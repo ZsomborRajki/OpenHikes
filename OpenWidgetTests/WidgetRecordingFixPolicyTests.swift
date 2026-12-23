@@ -1,8 +1,8 @@
 //
-//  WidgetRecordingRequestTests.swift
+//  WidgetRecordingFixPolicyTests.swift
 //  OpenWidgetTests
 //
-//  "Widget recording requests", split out of TrailWidgetTests.swift so that a
+//  "Widget recording fix policy", split out of TrailWidgetTests.swift so that a
 //  file declares one @Suite. That file's header still holds the context the
 //  two share.
 //
@@ -13,8 +13,8 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-@Suite("Widget recording requests")
-struct WidgetRecordingRequestTests {
+@Suite("Widget recording fix policy")
+struct WidgetRecordingFixPolicyTests {
     private let now = Date(timeIntervalSince1970: 1_750_000_000)
 
     private func location(
