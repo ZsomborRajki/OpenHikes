@@ -20,13 +20,6 @@
     ]
   },
   {
-    "path": "OpenHikes/App/OpenHikesModel+LaunchSweeps.swift",
-    "reason": "A device-local cache directory name.",
-    "literals": [
-      "\"FieldMetrics\""
-    ]
-  },
-  {
     "path": "OpenHikes/Community/Browse/CommunityCommonsPhotos.swift",
     "reason": "A device-local cache directory name.",
     "literals": [

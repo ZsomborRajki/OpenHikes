@@ -266,9 +266,6 @@ final class OpenHikesModel {
     /// to open.
     private func startLaunchWork() {
         cloudSync.start()
-        if !AppLaunchEnvironment.isRunningTests {
-            Task { await Self.removeRetiredDeviceReports() }
-        }
         // Not in the root view's launch task: a launch the system makes only
         // to finish a country's download shows no view.
         Task { [offlineCountries] in await offlineCountries.start() }

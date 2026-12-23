@@ -228,31 +228,3 @@ extension OpenHikesModel {
         return record.isStale(at: now) ? .abandon(state, record) : .resume(state, record)
     }
 }
-
-// MARK: - Device reports left behind
-
-extension OpenHikesModel {
-    /// Where a removed screen, Settings ▸ Device Reports, kept its MetricKit
-    /// reports. Nothing writes here any more.
-    nonisolated static let retiredDeviceReportsDirectory = URL.applicationSupportDirectory
-        .appending(path: "FieldMetrics", directoryHint: .isDirectory)
-
-    /// Deletes the reports an older install left behind, up to four megabytes.
-    /// The folder was that screen's alone, so it goes whole, with no claim
-    /// set.
-    @concurrent
-    static func removeRetiredDeviceReports(
-        at directory: URL = retiredDeviceReportsDirectory
-    ) async {
-        guard FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)) else {
-            return
-        }
-        do {
-            try FileManager.default.removeItem(at: directory)
-        } catch {
-            sweepLogger.error(
-                "Could not remove the retired device reports: \(error.localizedDescription, privacy: .public)"
-            )
-        }
-    }
-}
