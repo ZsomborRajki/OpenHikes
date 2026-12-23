@@ -14,14 +14,13 @@
 //  silently, in a list that looks complete.
 //
 //  The grid's arithmetic is its own, because the tool compiles the file and
-//  links none of the app's packages. The last cases hold it to the app's.
+//  links none of the app's packages. `TrailCellGridTests+Bounds.swift` holds it
+//  to the app's.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import RealModule
 import Testing
 
 @Suite("Trail cell grid")
@@ -168,41 +167,5 @@ struct TrailCellGridTests {
     func theReachIsTheAppsRule() {
         #expect(TrailCellGrid.reachMeters >= CuratedTrailQuery.maximumSpanMeters / 2)
         #expect(TrailCellGrid.maximumMemberCount == CuratedTrailQuery.maximumMemberCount)
-    }
-
-    // MARK: - The same measure as the app's
-
-    nonisolated private static let boxes: [CuratedTrailQuery.BoundingBox] = [
-        CuratedTrailQuery.BoundingBox(south: 47.62, west: 12.97, north: 47.628, east: 12.98),
-        CuratedTrailQuery.BoundingBox(south: 45, west: 10, north: 49, east: 15),
-        CuratedTrailQuery.BoundingBox(south: -17.01, west: -179.99, north: -16.99, east: 179.99),
-        CuratedTrailQuery.BoundingBox(south: 69.9, west: 25.1, north: 70.05, east: 25.6),
-        CuratedTrailQuery.BoundingBox(south: 0, west: 0, north: 0, east: 0),
-    ]
-
-    private static func bounds(_ box: CuratedTrailQuery.BoundingBox) -> TrailCellBounds {
-        TrailCellBounds(south: box.south, west: box.west, north: box.north, east: box.east)
-    }
-
-    /// What the tool files by has to be what the app would have kept: one
-    /// that measured a hair differently would leave out a route the app
-    /// offers from Overpass, or file one the app then throws away.
-    @Test("a box measures the same across as the app measures it", arguments: boxes)
-    func theSpanIsTheApps(box: CuratedTrailQuery.BoundingBox) {
-        let span = Self.bounds(box).spanMeters
-
-        #expect(span.isApproximatelyEqual(to: CuratedTrailQuery.spanMeters(of: box), absoluteTolerance: 1e-6))
-    }
-
-    @Test("a box's middle is where the app pins it, the short way round the date line", arguments: boxes)
-    func theCenterIsTheApps(box: CuratedTrailQuery.BoundingBox) {
-        let center = Self.bounds(box).center
-        let pin = CuratedTrailQuery.center(of: box)
-
-        #expect(center.latitude.isApproximatelyEqual(to: pin.latitude, absoluteTolerance: 1e-12))
-        #expect(
-            TrailCellGrid.cell(containingLatitude: center.latitude, longitude: center.longitude)
-                == TrailCellGrid.cell(containingLatitude: pin.latitude, longitude: pin.longitude)
-        )
     }
 }

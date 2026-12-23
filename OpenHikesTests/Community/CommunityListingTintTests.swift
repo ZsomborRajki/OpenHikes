@@ -35,7 +35,7 @@ struct CommunityListingTintTests {
     /// uninteresting: nothing here asserts anything about its geometry.
     private static func trail(_ relationID: Int64, named name: String = "Soleleitensteig") -> CuratedTrail {
         let halfSpan = 0.004
-        let box = CuratedTrailQuery.BoundingBox(
+        let box = TrailCellBounds(
             south: center.latitude - halfSpan,
             west: center.longitude - halfSpan,
             north: center.latitude + halfSpan,

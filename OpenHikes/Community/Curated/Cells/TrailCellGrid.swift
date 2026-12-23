@@ -34,9 +34,12 @@ nonisolated struct TrailCell: Hashable, Sendable {
     var column: Int
 }
 
-/// A south/west/north/east box in degrees. Not
-/// ``CuratedTrailQuery/BoundingBox``, which the tool cannot compile.
-nonisolated struct TrailCellBounds: Equatable, Sendable {
+/// A south/west/north/east box in degrees: a route's extent, or an area
+/// searched.
+///
+/// `Codable` for ``CuratedTrailStore``, whose files on installed phones name
+/// these four fields.
+nonisolated struct TrailCellBounds: Codable, Hashable, Sendable {
     var south: Double
     var west: Double
     var north: Double
@@ -153,16 +156,18 @@ nonisolated extension TrailCellGrid {
 // MARK: - Measuring a route's box
 
 nonisolated extension TrailCellBounds {
-    /// How wide the box is in degrees of longitude, read the short way round,
-    /// as ``CuratedTrailQuery/longitudeSpanDegrees(of:)`` does.
+    /// How wide the box is in degrees of longitude, read the short way round.
+    ///
+    /// A route's box is a plain minimum and maximum, Overpass's `bb` included,
+    /// so a route across the date line has `west` −179.99 and `east` 179.99. A
+    /// width over 180° can only be that: no day hike spans half the planet.
     var longitudeSpanDegrees: Double {
         let raw = east - west
         return raw > Self.halfTurnDegrees ? raw - Self.fullTurnDegrees : raw
     }
 
-    /// The box's diagonal on the ground, in meters. Measured as
-    /// ``CuratedTrailQuery/spanMeters(of:)`` does, so that the tool leaves out
-    /// exactly the routes the app would.
+    /// The box's diagonal on the ground, in meters. Great-circle along each
+    /// edge: a degree of longitude is 111 km at the equator and 56 km at 60°N.
     var spanMeters: Double {
         let height = Self.distanceMeters(
             fromLatitude: south,
@@ -180,8 +185,9 @@ nonisolated extension TrailCellBounds {
     }
 
     /// The middle of the box, which a route is filed under. Half a width east
-    /// of `west`, as in ``CuratedTrailQuery/center(of:)``, so that a route
-    /// across the date line is filed beside it.
+    /// of `west` and not the average with `east`, which puts a route across the
+    /// date line on the far side of the world. The longitude can come out below
+    /// −180°, which the grid takes; `centerCoordinate` is the app's, in range.
     var center: (latitude: Double, longitude: Double) {
         (latitude: (south + north) / 2, longitude: west + longitudeSpanDegrees / 2)
     }

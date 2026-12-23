@@ -63,7 +63,7 @@ extension TrailCellLibraryTests {
     /// The widest map the app searches, at `latitude`, as the squares are
     /// asked about it. A hair inside the ceiling, so that the arithmetic of
     /// building it cannot land a hair outside.
-    private static func widestSearch(atLatitude latitude: Double) -> [CuratedTrailQuery.BoundingBox] {
+    private static func widestSearch(atLatitude latitude: Double) -> [TrailCellBounds] {
         let degrees = 1.998 * CuratedTrailQuery.maximumRadiusMeters / RouteGeometry.metersPerDegreeLatitude
         return CuratedTrailQuery.searchBoxes(
             for: CommunitySearchArea(

@@ -89,7 +89,7 @@ extension MergedCommunityTransportTests {
     /// A curated route whose pin stands `metersNorth` of ``center``.
     ///
     /// Placed by its **box**, because that is where a curated pin stands
-    /// (``CuratedTrailQuery/center(of:)``): placed by its line, every order
+    /// (``TrailCellBounds/centerCoordinate``): placed by its line, every order
     /// asserted here would agree with a rule the app does not follow. The box
     /// is a few hundred meters across, well within a day hike.
     static func trail(
@@ -99,7 +99,7 @@ extension MergedCommunityTransportTests {
     ) -> CuratedTrail {
         let halfSpan = 0.004
         let latitude = center.latitude + metersNorth / metersPerDegreeLatitude
-        let box = CuratedTrailQuery.BoundingBox(
+        let box = TrailCellBounds(
             south: latitude - halfSpan,
             west: center.longitude - halfSpan,
             north: latitude + halfSpan,

@@ -157,7 +157,7 @@ private extension SeededCuratedTrailSource {
             relationID: relationID,
             name: name,
             tags: tags,
-            box: box(enclosing: route) ?? CuratedTrailQuery.BoundingBox(
+            box: box(enclosing: route) ?? TrailCellBounds(
                 south: baseLatitude,
                 west: baseLongitude,
                 north: baseLatitude,
@@ -171,10 +171,10 @@ private extension SeededCuratedTrailSource {
 nonisolated extension SeededCuratedTrailSource {
     /// The box `route` fills, as an Overpass relation's `bounds` would state
     /// it, or `nil` for a route with no points.
-    static func box(enclosing route: [RouteCoordinate]) -> CuratedTrailQuery.BoundingBox? {
+    static func box(enclosing route: [RouteCoordinate]) -> TrailCellBounds? {
         guard let (south, north) = route.lazy.map(\.latitude).minAndMax(),
               let (west, east) = route.lazy.map(\.longitude).minAndMax() else { return nil }
-        return CuratedTrailQuery.BoundingBox(south: south, west: west, north: north, east: east)
+        return TrailCellBounds(south: south, west: west, north: north, east: east)
     }
 }
 

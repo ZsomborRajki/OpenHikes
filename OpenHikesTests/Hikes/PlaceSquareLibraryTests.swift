@@ -29,13 +29,13 @@ struct PlaceSquareLibraryTests {
 
     /// The map above a half-height sheet over the Berchtesgaden valley's
     /// western half: one square, the degree it stands in, which ends at 13°E.
-    static let valley = CuratedTrailQuery.BoundingBox(south: 47.598, west: 12.86675, north: 47.642, east: 12.93325)
+    static let valley = TrailCellBounds(south: 47.598, west: 12.86675, north: 47.642, east: 12.93325)
     static let valleyArea = CommunitySearchArea(
         coordinate: CLLocationCoordinate2D(latitude: 47.62, longitude: 12.90),
         radiusMeters: 3000
     )
     /// A map that straddles 13°E, and so two squares.
-    static let straddling = CuratedTrailQuery.BoundingBox(south: 47.6, west: 12.85, north: 47.65, east: 13.05)
+    static let straddling = TrailCellBounds(south: 47.6, west: 12.85, north: 47.65, east: 13.05)
     static let valleySquare = "places1_137_192"
     static let eastSquare = "places1_137_193"
 
@@ -176,7 +176,7 @@ struct PlaceSquareLibraryTests {
     /// square east of it, since 180° is where that square starts.
     @Test("a square two boxes touch is asked for once, where the first one put it")
     func aSharedSquareIsAskedForOnce() async throws {
-        let eastOfTheLine = CuratedTrailQuery.BoundingBox(south: 47.6, west: 13.01, north: 47.65, east: 13.05)
+        let eastOfTheLine = TrailCellBounds(south: 47.6, west: 13.01, north: 47.65, east: 13.05)
         // On Taveuni, which the date line crosses.
         let taveuni = CommunitySearchArea(
             coordinate: CLLocationCoordinate2D(latitude: -16.8, longitude: 179.99),
@@ -232,8 +232,8 @@ struct PlaceSquareLibraryTests {
     func aPlaceAcrossSquaresIsOfferedOnce() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let eastOfTheLine = CuratedTrailQuery.BoundingBox(south: 47.69, west: 13.005, north: 47.72, east: 13.05)
-        let acrossTheLine = CuratedTrailQuery.BoundingBox(south: 47.69, west: 12.95, north: 47.72, east: 13.05)
+        let eastOfTheLine = TrailCellBounds(south: 47.69, west: 13.005, north: 47.72, east: 13.05)
+        let acrossTheLine = TrailCellBounds(south: 47.69, west: 12.95, north: 47.72, east: 13.05)
         let database = StubTrailCellDatabase(cells: [
             Self.valleySquare: Self.found([Self.spring, Self.acrossCampsite]),
             Self.eastSquare: Self.found([Self.acrossCampsite, Self.eastViewpoint]),
@@ -410,7 +410,7 @@ struct PlaceSquareLibraryTests {
     @Test("a search that would need more squares than one request names asks nothing")
     func tooManySquaresIsUncovered() async throws {
         let database = StubTrailCellDatabase()
-        let wide = CuratedTrailQuery.BoundingBox(south: 40, west: 0, north: 50, east: 10)
+        let wide = TrailCellBounds(south: 40, west: 0, north: 50, east: 10)
 
         let answer = try await Self.makeLibrary(database).places(in: [wide], showing: Self.everything)
 

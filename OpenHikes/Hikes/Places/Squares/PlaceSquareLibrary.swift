@@ -141,7 +141,7 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     /// ``TrailCellLibrary/trails(in:nearest:limit:)`` does.
     @concurrent
     func places(
-        in boxes: [CuratedTrailQuery.BoundingBox],
+        in boxes: [TrailCellBounds],
         showing symbols: Set<TrailPlaceSymbol>
     ) async throws -> PlaceSquareAnswer {
         let names = Self.recordNames(covering: boxes)
@@ -217,7 +217,7 @@ nonisolated extension PlaceSquareLibrary {
     static func places(
         in squares: some Sequence<PlaceSquareFile>,
         showing symbols: Set<TrailPlaceSymbol>,
-        where isWanted: (_ pin: CLLocationCoordinate2D, _ ground: CuratedTrailQuery.BoundingBox) -> Bool
+        where isWanted: (_ pin: CLLocationCoordinate2D, _ ground: TrailCellBounds) -> Bool
     ) -> [TrailPlace] {
         var offered: Set<Filed> = []
         var found: [TrailPlace] = []
@@ -228,7 +228,7 @@ nonisolated extension PlaceSquareLibrary {
                     latitude: Double(place.point.latitude) / scale,
                     longitude: Double(place.point.longitude) / scale
                 )
-                let ground = CuratedTrailQuery.BoundingBox(
+                let ground = TrailCellBounds(
                     south: Double(place.box.south) / scale,
                     west: Double(place.box.west) / scale,
                     north: Double(place.box.north) / scale,
@@ -260,19 +260,15 @@ nonisolated extension PlaceSquareLibrary {
 
     /// The record names of every square `boxes` touch, each once, where the
     /// first box to touch it put it.
-    static func recordNames(covering boxes: [CuratedTrailQuery.BoundingBox]) -> [String] {
+    static func recordNames(covering boxes: [TrailCellBounds]) -> [String] {
         boxes.lazy
-            .flatMap { box in
-                PlaceSquareGrid.squares(
-                    covering: TrailCellBounds(south: box.south, west: box.west, north: box.north, east: box.east)
-                )
-            }
+            .flatMap(PlaceSquareGrid.squares(covering:))
             .uniqued()
             .map(PlaceSquareGrid.recordName(for:))
     }
 }
 
-nonisolated private extension CuratedTrailQuery.BoundingBox {
+nonisolated private extension TrailCellBounds {
     /// Whether `ground` reaches into the box, edges included, as Overpass's
     /// own box filter has it.
     func overlaps(_ ground: Self) -> Bool {

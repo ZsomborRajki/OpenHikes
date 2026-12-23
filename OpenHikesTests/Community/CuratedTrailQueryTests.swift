@@ -14,16 +14,6 @@ import Testing
 /// arithmetic and the queries are asserted and never an answer.
 @Suite("Curated trail query")
 struct CuratedTrailQueryTests {
-    /// Meters in one degree of latitude on ``RouteGeometry``'s sphere, and
-    /// *not* ``CuratedTrailQuery``'s own 111,320, which is a WGS-84 mean. The
-    /// 0.1% between them is 20 m in 20 km, and a test of the day-hike line has
-    /// to build the size it names.
-    private static let metersPerDegree: Double = 6_371_008.8 * .pi / 180
-
-    /// About ten centimeters in degrees, for midpoints that binary fractions
-    /// do not land on.
-    private static let coordinateTolerance = 0.000001
-
     private static func area(
         latitude: Double = 47.63,
         longitude: Double = 12.86,
@@ -32,25 +22,6 @@ struct CuratedTrailQueryTests {
         CommunitySearchArea(
             coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
             radiusMeters: radiusMeters
-        )
-    }
-
-    /// A square box whose diagonal on the ground is `diagonalMeters`, its
-    /// width taken at the southern edge, where
-    /// ``CuratedTrailQuery/spanMeters(of:)`` measures it.
-    private static func box(
-        diagonalMeters: Double,
-        at latitude: Double = 47.63,
-        longitude: Double = 12.86
-    ) -> CuratedTrailQuery.BoundingBox {
-        let edge = diagonalMeters / sqrt(2)
-        let latitudeSpan = edge / metersPerDegree
-        let longitudeSpan = edge / (metersPerDegree * cos(latitude * .pi / 180))
-        return CuratedTrailQuery.BoundingBox(
-            south: latitude,
-            west: longitude,
-            north: latitude + latitudeSpan,
-            east: longitude + longitudeSpan
         )
     }
 
@@ -149,110 +120,13 @@ struct CuratedTrailQueryTests {
         #expect(nordicWidth.isApproximatelyEqual(to: 2 * equatorWidth, absoluteTolerance: equatorWidth / 100))
     }
 
-    // MARK: - Which routes are day hikes
-
-    /// The two measured figures the ceiling was set between, with a wide
-    /// margin on both sides.
-    @Test("the widest kept route and the narrowest rejected one both clear the line")
-    func theLineIsNotBalancedOnATie() {
-        #expect(CuratedTrailQuery.isDayHike(box: Self.box(diagonalMeters: 18_900)))
-        #expect(!CuratedTrailQuery.isDayHike(box: Self.box(diagonalMeters: 55_900)))
-    }
-
-    @Test("a route just inside twenty kilometres is a day hike and one just outside is not")
-    func dayHikeLineSitsAtTwentyKilometers() {
-        #expect(CuratedTrailQuery.isDayHike(box: Self.box(diagonalMeters: 19_900)))
-        #expect(!CuratedTrailQuery.isDayHike(box: Self.box(diagonalMeters: 20_100)))
-        #expect(CuratedTrailQuery.maximumSpanMeters == 20_000)
-    }
-
-    /// The last expectation is the hypotenuse in degrees, which would make
-    /// this Norwegian walk too long.
-    @Test("a day hike is the same size in Norway as in the Alps")
-    func spanIsMeasuredOnTheGroundRatherThanInDegrees() {
-        let alpine = Self.box(diagonalMeters: 19_000)
-        let nordic = Self.box(diagonalMeters: 19_000, at: 60, longitude: 10.75)
-
-        #expect(CuratedTrailQuery.spanMeters(of: alpine).isApproximatelyEqual(to: 19_000, absoluteTolerance: 20))
-        #expect(CuratedTrailQuery.spanMeters(of: nordic).isApproximatelyEqual(to: 19_000, absoluteTolerance: 20))
-        #expect(CuratedTrailQuery.isDayHike(box: alpine))
-        #expect(CuratedTrailQuery.isDayHike(box: nordic))
-
-        let degreeHypotenuse = hypot(
-            nordic.north - nordic.south,
-            nordic.east - nordic.west
-        ) * Self.metersPerDegree
-        #expect(degreeHypotenuse > CuratedTrailQuery.maximumSpanMeters)
-    }
-
-    @Test("a box with no numbers in it is not a day hike")
-    func nonFiniteBoxIsRejected() {
-        let box = CuratedTrailQuery.BoundingBox(south: .nan, west: 12.86, north: .nan, east: 13)
-        #expect(!CuratedTrailQuery.isDayHike(box: box))
-    }
-
-    @Test("a curated pin stands in the middle of the route's box")
-    func centerIsTheBoxMidpoint() {
-        let box = CuratedTrailQuery.BoundingBox(south: 47.5, west: 12.8, north: 47.7, east: 13)
-        let center = CuratedTrailQuery.center(of: box)
-        #expect(center.latitude.isApproximatelyEqual(to: 47.6, absoluteTolerance: Self.coordinateTolerance))
-        #expect(center.longitude.isApproximatelyEqual(to: 12.9, absoluteTolerance: Self.coordinateTolerance))
-    }
-
-    @Test("a route across the date line is pinned on the line, not on zero")
-    func centerOfAnAntimeridianBoxStaysOnTheLine() {
-        let box = CuratedTrailQuery.BoundingBox(
-            south: 66.0,
-            west: -179.99,
-            north: 66.01,
-            east: 179.99
-        )
-        let center = CuratedTrailQuery.center(of: box)
-        #expect(center.latitude.isApproximatelyEqual(to: 66.005, absoluteTolerance: Self.coordinateTolerance))
-        // −180 and 180 are the same meridian.
-        #expect(abs(center.longitude).isApproximatelyEqual(to: 180, absoluteTolerance: 0.01))
-    }
-
-    @Test("the date line is crossed at its true width, and nothing else is")
-    func antimeridianSpanIsTheShortWayRound() {
-        let sliver = CuratedTrailQuery.BoundingBox(
-            south: 66.0,
-            west: -179.99,
-            north: 66.01,
-            east: 179.99
-        )
-        #expect(CuratedTrailQuery.isDayHike(box: sliver))
-
-        // Half the northern hemisphere in the same shape. The complement is
-        // 160°, thousands of kilometers at this latitude.
-        let continental = CuratedTrailQuery.BoundingBox(
-            south: 66.0,
-            west: -100,
-            north: 67,
-            east: 100
-        )
-        #expect(!CuratedTrailQuery.isDayHike(box: continental))
-    }
-
-    /// The short way round may be taken only across the date line.
-    @Test("an ordinary box is read exactly as it was before")
-    func ordinaryBoxKeepsItsWidth() {
-        let box = CuratedTrailQuery.BoundingBox(south: 47.5, west: 12.8, north: 47.7, east: 13)
-        #expect(
-            CuratedTrailQuery.longitudeSpanDegrees(of: box).isApproximatelyEqual(
-                to: 0.2,
-                absoluteTolerance: Self.coordinateTolerance
-            )
-        )
-    }
-
     // MARK: - The two queries
 
     /// Over this box `out geom` measured 7.0 MB, and `out tags bb` 43.7 KB.
     @Test("the listing pass asks for tags and a box, never for geometry")
     func listingQueryIsTheCheapPass() throws {
         let query = try #require(CuratedTrailQuery.listingQuery(
-            in: [CuratedTrailQuery.BoundingBox(south: 47, west: 12, north: 48, east: 13)]
+            in: [TrailCellBounds(south: 47, west: 12, north: 48, east: 13)]
         ))
         #expect(query.contains("out tags bb"))
         #expect(!query.contains("out geom"))
@@ -266,7 +140,7 @@ struct CuratedTrailQueryTests {
     @Test("the bounding box reaches Overpass in south, west, north, east order")
     func listingQuerySpellsTheBoxInOverpassOrder() throws {
         let query = try #require(CuratedTrailQuery.listingQuery(
-            in: [CuratedTrailQuery.BoundingBox(south: 47, west: 12, north: 48, east: 13)]
+            in: [TrailCellBounds(south: 47, west: 12, north: 48, east: 13)]
         ))
         #expect(query.contains("(47.0,12.0,48.0,13.0)"))
     }

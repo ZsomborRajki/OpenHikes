@@ -30,13 +30,13 @@ nonisolated struct CuratedTrail: Codable, Hashable, Sendable {
     var relationID: Int64
     var name: String
     var tags: [String: String]
-    var box: CuratedTrailQuery.BoundingBox
+    var box: TrailCellBounds
     /// The assembled line, or empty until the geometry pass has run.
     var route: [RouteCoordinate]
 
-    /// Where this route's pin stands: see ``CuratedTrailQuery/center(of:)``.
+    /// Where this route's pin stands: see ``TrailCellBounds/centerCoordinate``.
     var coordinate: CLLocationCoordinate2D {
-        CuratedTrailQuery.center(of: box)
+        box.centerCoordinate
     }
 
     /// The length of the line that is drawn, in meters, and zero until there is
@@ -88,7 +88,7 @@ nonisolated extension CuratedTrailDecoding {
             guard element.type == "relation",
                   let box = element.bounds?.box,
                   let name = BoundedText.bounded(element.tags["name"], to: .title),
-                  CuratedTrailQuery.isDayHike(box: box)
+                  box.isDayHike
             else { return nil }
             return CuratedTrail(
                 relationID: element.id,
@@ -115,7 +115,7 @@ nonisolated extension CuratedTrailDecoding {
     static func offered(_ element: Element) -> CuratedTrail? {
         guard element.type == "relation",
               let box = element.bounds?.box,
-              CuratedTrailQuery.isDayHike(box: box)
+              box.isDayHike
         else { return nil }
         return drawn(element)
     }
@@ -296,8 +296,8 @@ nonisolated extension CuratedTrailDecoding {
         let maxlat: Double
         let maxlon: Double
 
-        var box: CuratedTrailQuery.BoundingBox {
-            CuratedTrailQuery.BoundingBox(south: minlat, west: minlon, north: maxlat, east: maxlon)
+        var box: TrailCellBounds {
+            TrailCellBounds(south: minlat, west: minlon, north: maxlat, east: maxlon)
         }
     }
 
