@@ -2,24 +2,14 @@
 //  MapCoordinatorTests+Attribution.swift
 //  OpenHikesTests
 //
-//  Where the credit line ends up, now that it is the bottom of the map's
-//  leading-edge stack rather than a notice pinned under the weather badge.
+//  Where the credit line ends up: on the leading edge at the camera pill's
+//  inset, its bottom on the row the sheet drives
+//  (`MapCoordinatorTests+SheetInsets.swift` holds that across a drag), with
+//  the camera pill a fixed gap above it. That gap is measured from the line's
+//  own frame, so a credit that wraps moves the pill with it.
 //
-//  Three claims, and they are the whole of the placement. It sits on the
-//  leading edge at the same inset the camera pill takes. Its bottom is the row
-//  the sheet drives, level with the "my location" button opposite it — which
-//  `MapCoordinatorTests+SheetInsets.swift` holds across a whole drag. And the
-//  camera pill sits directly above it, a small fixed gap up, whatever the line
-//  itself is doing: one credit or three, one row or two.
-//
-//  The pill's gap is asserted against ``MapView/creditLineSpacing`` rather
-//  than a number repeated here, because the two would agree with each other
-//  and with nothing else. What is not the constant is the *relationship* —
-//  above, not below; measured from the line's own frame, so a credit that
-//  wraps moves the pill with it.
-//
-//  Test maps are 390x844 with no window, so `safeAreaInsets` is zero all round
-//  and every number below is measured from the map's own edges.
+//  Test maps are 390x844 with no window, so `safeAreaInsets` is zero all
+//  round.
 //
 
 import Foundation

@@ -2,20 +2,10 @@
 //  SheetImportedListingTests.swift
 //  OpenHikesTests
 //
-//  What a tap on a published hike opens.
-//
-//  A shared hike is reachable from two doors — the sheet's community rows and
-//  the map's pins and route lines — and both used to push the same screen for
-//  every listing: the preview, the page that asks whether to keep somebody
-//  else's trail. For a hike already in the library that question has been
-//  answered, and what the page offered instead was one button reading *Open
-//  in My Hikes*: a second tap for the thing the first tap asked for, in front
-//  of a page about a stranger's copy of a hike the hiker owns.
-//
-//  So the destination is decided in one place, from one fact the caller
-//  brings — the hiker's own copy, if they have one. These are its answers.
-//  The two doors resolving that fact differently is fine; disagreeing about
-//  what to do with it is not, which is why neither of them decides.
+//  What a tap on a published hike opens. The sheet's community rows and the
+//  map's pins and lines both ask here, with one fact: the hiker's own copy, if
+//  they have one. For a hike already in the library, the preview would only
+//  ask what has been answered.
 //
 
 import Foundation

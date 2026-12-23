@@ -3,24 +3,12 @@
 //  OpenHikesTests
 //
 //  The camera pill sits opposite the "my location" button, a credit line's
-//  height above it, and rides the sheet because that line does — so what is
-//  worth asserting is not where it is but that it is never anywhere else: the
-//  same travel, the same opacity, through every sheet position. A second
-//  control drawn independently would only be *approximately* level with the
-//  first, and the drift would show up at the detents nobody tests by hand.
+//  height above it, and has to share its travel and its opacity at every sheet
+//  position. Where it sits against the credit line is in
+//  `MapCoordinatorTests+Attribution.swift`.
 //
-//  Where it sits relative to the credit line is
-//  `MapCoordinatorTests+Attribution.swift`'s subject, including the case where
-//  there is no line to sit above.
-//
-//  The other half is the pill's own reason to be hidden. There is nothing to
-//  photograph on the search screen, so the pill is not merely transparent
-//  there — it is out of the hierarchy's way, because a control over a map the
-//  user is panning must not answer hit tests it has no answer for.
-//
-//  Nothing here re-registers the observation by hand. `makeMapView` does it
-//  once, after the pill exists; a test that called it again would be testing
-//  an arrangement the app never runs.
+//  Nothing here registers the observation by hand: `makeMapView` does it once,
+//  after the pill exists.
 //
 
 import Foundation
@@ -41,10 +29,9 @@ extension MapCoordinatorTests {
         let pill = try #require(coordinator.photoControls)
         map.layoutIfNeeded()
 
-        // Every detent a sheet can rest at, plus the clamped range above the
-        // middle one where the tracking button stops climbing. The offset
-        // between the two is the credit line's height plus its gap, and what
-        // matters is that it never changes.
+        // Every detent a sheet can rest at, and the range above the middle one
+        // where the tracking button stops climbing. The offset is the credit
+        // line's height plus its gap.
         var offsets: Set<CGFloat> = []
         for topY in stride(from: 120.0, through: map.bounds.height, by: 20) {
             sheetMetrics.topY = topY
@@ -68,8 +55,8 @@ extension MapCoordinatorTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
-        // The pill is only drawn at all while a screen is offering it, so the
-        // fade can only be compared once something has.
+        // The pill is drawn only while a screen offers it, so without one
+        // there is no fade to compare.
         photoCapture.attach(to: hike) { _ in nil }
         await settleDelegateHop(until: "the camera pill to appear") {
             !controls.isHidden
@@ -81,7 +68,6 @@ extension MapCoordinatorTests {
         #expect(controls.alpha == button.alpha)
         #expect(controls.alpha == 1)
 
-        // Dragged up past the detent: both dim together.
         for topY in stride(from: middleRest - 20, through: 40, by: -20) {
             sheetMetrics.report(topY: topY, atMiddleDetent: true)
             coordinator.applySheetTop(on: map)
@@ -108,12 +94,10 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A screen can be offering the pill *before* the map exists — a restored
-    /// selection or a widget deep link both push the hike screen during the
-    /// same launch that builds the map. The first visibility pass therefore
-    /// has to happen after the pill has been added, not before: registering
-    /// the observation first left it hidden until the next time availability
-    /// happened to change, which on that path is when the user navigates away.
+    /// A restored selection or a widget's link can push the hike's screen in
+    /// the launch that builds the map. So the first visibility pass has to
+    /// come after the pill is added, or it stays hidden until availability
+    /// next changes.
     @Test("a pill already on offer when the map is built is visible at once")
     func photoControlsVisibleOnFirstBuild() throws {
         #if os(iOS)
@@ -126,8 +110,8 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let controls = try #require(coordinator.photoControls)
 
-        // Synchronous: no availability change follows the build, so nothing
-        // arrives later to correct it.
+        // Asserted at once: no change of availability follows the build to
+        // correct it.
         #expect(!controls.isHidden)
         #expect(controls.alpha == 1)
         #endif
@@ -149,9 +133,8 @@ extension MapCoordinatorTests {
         }
         #expect(controls.alpha == 1)
 
-        // The alpha is the assertion rather than `isHidden`: the fade sets the
-        // model value at once and only takes the view out of the hierarchy's
-        // way when the animation finishes.
+        // The alpha and not `isHidden`: the fade sets the model value at once
+        // and hides the view only when the animation finishes.
         photoCapture.detach(token: token)
         await settleDelegateHop(until: "the camera pill to fade out") {
             controls.alpha == 0
@@ -160,9 +143,7 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Three abreast took a third of a phone's width off the map, so the pill
-    /// stands up: *Add Place* on top, the camera, then the library — and the
-    /// two photo buttons stay put whether *Add Place* is offered or not,
+    /// The two photo buttons stay put whether *Add Place* is offered or not,
     /// because the pill is pinned at its bottom edge.
     @Test("the pill is a column, and Add Place joins it only for a hike's own screen")
     func photoControlsStackAddPlaceOnTop() async throws {
@@ -175,7 +156,7 @@ extension MapCoordinatorTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
-        // A screen offering photographs only — a place's own, or a recording.
+        // A screen offering photographs only: a place's own, or a recording.
         let photosOnly = photoCapture.attach(to: hike) { _ in nil }
         await settleDelegateHop(until: "the camera pill to appear") { !controls.isHidden }
         #expect(addPlace.isHidden)
@@ -226,8 +207,8 @@ extension MapCoordinatorTests {
         let hike = Fixture.hike(in: context)
 
         // The sheet is already partway over the controls when the screen that
-        // offers the pill appears. Coming back at full opacity there would put
-        // a solid pill behind the sheet's top curve.
+        // offers the pill appears. At full opacity the pill would show solid
+        // behind the sheet's edge.
         let middleRest = map.bounds.height * 0.45
         settleSheet(at: middleRest)
         sheetMetrics.report(topY: middleRest * 0.5, atMiddleDetent: true)
@@ -245,16 +226,9 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The half of the withdrawal the fade cannot do.
-    ///
-    /// `isHidden` is only set once the animation lands, because taking the view
-    /// out of the hierarchy mid-fade would make the pill vanish rather than
-    /// leave — which left it a tap target over the map for the whole
-    /// quarter-second it was on its way out. A tap there opened a picker with
-    /// nothing behind it: by the time the user had chosen a photo the screen it
-    /// would have been filed under was gone, and the button read as doing
-    /// nothing at all. So interaction is switched outside the animation block,
-    /// where the fade's own timing cannot reach it.
+    /// `isHidden` is set only once the fade has landed, so interaction has to
+    /// be switched off outside the animation. Otherwise a tap on the way out
+    /// opens a picker for a screen that is gone by the time a photo is chosen.
     @Test("a pill on its way out stops answering taps")
     func photoControlsStopAnsweringTapsImmediately() async throws {
         #if os(iOS)
@@ -279,10 +253,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Puts the sheet at rest at the middle detent — a run of reports, a gap,
-    /// then one more. Mirrors the private helper in the sheet-inset suite;
-    /// duplicated rather than shared because making that one internal would
-    /// widen a test harness for one caller.
+    /// Puts the sheet at rest at the middle detent: reports, a gap, then one
+    /// more.
     private func settleSheet(at topY: CGFloat) {
         sheetMetrics.report(topY: topY + 40, atMiddleDetent: true)
         sheetMetrics.report(topY: topY, atMiddleDetent: true)

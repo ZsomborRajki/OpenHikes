@@ -35,8 +35,6 @@ struct SheetDestinationStateTests {
         #expect(presentation.hikeInteraction(for: hike).segment == .details)
     }
 
-    /// #1263: a screen pushed over a hike's own opens on the line that has
-    /// landed there, and a turn of the phone keeps it.
     @Test("the screens about a hike share its line until the last of them is popped")
     func theLineFollowsTheHikesScreens() throws {
         let context = try Fixture.modelContext()
@@ -58,8 +56,7 @@ struct SheetDestinationStateTests {
         #expect(presentation.hikeInteraction(for: hike).line !== line)
     }
 
-    /// #795: a turn of the phone replaces the summary that presents the share
-    /// card, so the card lives here until the summary is popped.
+    /// A turn of the phone replaces the summary that presents the share card.
     @Test("a walk's share card outlives rotation, Share starts it over, and Close lets it go")
     func walkShareFollowsTheNavigationLifetime() throws {
         let context = try Fixture.modelContext()
@@ -118,10 +115,9 @@ struct SheetDestinationStateTests {
         #expect(!kept().isPresented)
     }
 
-    /// A turn of the phone replaces *Add Place*'s form, which closed the
-    /// camera it had open and came back emptied, so what it holds lives here
-    /// until the form is popped — by *Cancel*, or by *Add* putting the new
-    /// place's screen in its stead.
+    /// A turn of the phone replaces the form, and with it would close the
+    /// camera it has open. *Cancel* pops the form, and so does *Add*, which
+    /// puts the new place's screen in its stead.
     @Test("Add Place's form and its open camera outlive rotation, and go with the form")
     func placeAdderFollowsTheNavigationLifetime() throws {
         let context = try Fixture.modelContext()
@@ -155,10 +151,8 @@ struct SheetDestinationStateTests {
         #expect(kept() !== added, "nor does Add")
     }
 
-    /// #1170: a turn of the phone replaces *Places Around Trail*, which
-    /// closed the card open over it, put *Within* back and asked the line
-    /// again, so what it has found lives here until the screen is popped —
-    /// and so does a request still out, which only Back withdraws.
+    /// A turn of the phone replaces the screen. A request still out is kept
+    /// too: only Back withdraws it.
     @Test("Places Around Trail's search, card and request out outlive rotation, and go with the screen")
     func placesAroundSearchFollowsTheNavigationLifetime() async throws {
         let context = try Fixture.modelContext()
@@ -200,9 +194,8 @@ struct SheetDestinationStateTests {
         #expect(kept().selection == nil)
     }
 
-    /// The same for *Places Nearby*, which also keeps where its rows are
-    /// measured from and what it has asked, so a turn neither frames the map
-    /// afresh nor asks about the area again.
+    /// It also keeps where its rows are measured from and what it has asked,
+    /// so a turn neither frames the map again nor asks about the area again.
     @Test("Places Nearby's session outlives rotation, and goes with the screen")
     func placesNearbyFollowsTheNavigationLifetime() throws {
         let context = try Fixture.modelContext()
@@ -231,11 +224,9 @@ struct SheetDestinationStateTests {
         #expect(!kept().asked.hasAsked)
     }
 
-    /// #1336: a turn of the phone builds a shared hike's preview again in the
-    /// other host, which asked for the hike again, downloaded it again and put
-    /// the chart's marker back at the trailhead. So the visit lives here until
-    /// its route is popped — and its downloads go then, and not before,
-    /// whether or not its screen is on top to see itself go.
+    /// A turn of the phone builds the preview again in the other host. Its
+    /// downloads go with its route, whether or not its screen is on top to see
+    /// itself go.
     @Test("a shared hike's preview outlives rotation and a screen over it, and its downloads go with its route")
     func communityPreviewFollowsTheNavigationLifetime() async throws {
         let listing = CommunityListing.stub()
@@ -270,8 +261,8 @@ struct SheetDestinationStateTests {
         #expect(presentation.communityPreview(of: listing) === visit, "a screen over it keeps it")
         #expect(!visit.hasEnded)
 
-        // Taken off the stack from under that screen, by a tap on one of the
-        // hiker's own hikes, while a retry is still reading the photograph.
+        // Taken off the stack from under that screen, while a retry is still
+        // reading the photograph.
         let gate = AsyncGate()
         visit.importTask = Task { await gate.wait() }
         let context = try Fixture.modelContext()
@@ -291,10 +282,8 @@ struct SheetDestinationStateTests {
     }
 
     /// A pop builds the preview it is taking away once more, after the path
-    /// has lost its route. Handed a new visit there, the screen slid out
-    /// showing *Loading route…* rather than the page it had — watched on a
-    /// pool iPhone 18 Pro. It draws the visit it had, ended, and the next
-    /// open is still a new visit.
+    /// has lost its route. Handed a new visit there, the screen would slide
+    /// out showing *Loading route…*.
     @Test("a popped preview keeps its own visit on the way out, and the next open is a new one")
     func aPoppedPreviewKeepsItsVisitOnTheWayOut() {
         let listing = CommunityListing.stub()
@@ -313,8 +302,8 @@ struct SheetDestinationStateTests {
     }
 }
 
-/// Answers as soon as it is asked — which, in a suite holding the main actor,
-/// is not before the suite awaits.
+/// Answers as soon as it is asked, which is not before the suite awaits: the
+/// suite holds the main actor.
 private struct AnsweringSource: TrailPointSourcing {
     let answer: [TrailPlace]
 

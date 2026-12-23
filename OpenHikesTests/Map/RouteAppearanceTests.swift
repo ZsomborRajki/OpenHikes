@@ -79,12 +79,9 @@ struct RouteAppearanceTests {
         }
     }
 
-    /// The map rebuilds its polyline when this changes, so it must change for
-    /// a new selection or a new line for the selected hike (#1228), and for
-    /// nothing else. The coordinates are deliberately ignored (they only ever
-    /// change together with the id or the revision), and so is the route's
-    /// appearance — that lives in `RouteStyle` and reaches the map without a
-    /// redraw at all.
+    /// The map rebuilds its polyline when this changes. The coordinates change
+    /// only together with the id or the revision, and the appearance is
+    /// `RouteStyle`'s.
     @Test("a displayed route compares by identity and revision alone")
     func displayedRouteEquality() {
         let id = UUID()

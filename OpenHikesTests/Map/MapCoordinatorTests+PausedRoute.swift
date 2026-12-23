@@ -2,11 +2,10 @@
 //  MapCoordinatorTests+PausedRoute.swift
 //  OpenHikesTests
 //
-//  What the map hands the route's renderer for a paused route (#1034): the
-//  walked runs to stroke and the paused legs to leave empty, while the
-//  overlay stays the whole route, so the fit, the tap and the coloured
-//  stretches still see one line. `DirectionalPolylineRendererTests+Pauses`
-//  covers what the renderer draws with them.
+//  What the map hands the route's renderer for a paused route: the walked runs
+//  to stroke and the paused legs to leave empty. The overlay stays the whole
+//  route, so the fit, the tap and the colored stretches still see one line.
+//  `DirectionalPolylineRendererTests+Pauses` covers what is drawn.
 //
 
 import CoreLocation

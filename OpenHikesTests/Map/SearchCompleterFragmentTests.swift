@@ -3,16 +3,11 @@
 //  OpenHikesTests
 //
 //  A finished search has to leave the completer with nothing to ask. MapKit
-//  answers a set `queryFragment` again whenever `region` is assigned, and the
-//  search a tapped suggestion or a typed Return starts moves the camera, so a
-//  fragment left set after either was asked again at the settle — network
-//  work for a search that had ended, and a stale list waiting for the field
-//  to be focused again (#755).
+//  answers a set `queryFragment` again whenever `region` is assigned, and a
+//  tapped suggestion or a typed Return moves the camera.
 //
-//  `MKLocalSearchCompleter` is subclassed rather than wrapped: the subclass,
-//  ``RecordingCompleter``, records the fragments and regions it is given and
-//  never passes them on, so nothing here reaches Apple, and
-//  ``SearchQueryPolicyTests`` keeps the decisions this sits on top of.
+//  `MKLocalSearchCompleter` is subclassed: ``RecordingCompleter`` records what
+//  it is given and passes nothing on, so nothing here reaches Apple.
 //
 
 import CoreLocation

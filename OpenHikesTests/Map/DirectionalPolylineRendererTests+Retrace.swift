@@ -2,17 +2,9 @@
 //  DirectionalPolylineRendererTests+Retrace.swift
 //  OpenHikesTests
 //
-//  The out-and-back, drawn end to end.
-//
-//  ``RouteChevronFieldTests`` pins the rule itself, chevron by chevron. What
-//  only the renderer can be asked is whether the rule is actually reached
-//  from a polyline: that a walk which comes home along the way it went out
-//  puts about as much ink on the map as the way out did on its own, rather
-//  than the two opposed sets of chevrons that made the line underneath
-//  unreadable at every zoom level.
-//
-//  Split from ``DirectionalPolylineRendererTests`` as an extension: one test
-//  type per file, and this shares the canvas and the renderer next door.
+//  The out-and-back, drawn end to end: a walk that comes home along the way it
+//  went out puts about as much ink on the map as the way out does on its own.
+//  ``RouteChevronFieldTests`` has the rule itself, chevron by chevron.
 //
 
 import CoreGraphics

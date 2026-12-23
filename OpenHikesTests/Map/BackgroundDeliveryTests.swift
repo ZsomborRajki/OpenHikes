@@ -13,18 +13,16 @@ import SwiftData
 import Testing
 
 extension WidgetFeedSuites {
-/// These write the App Group payload, so they share the file the other two
-/// feed suites use and are serialized alongside them.
+/// Serialized with the other widget feed suites, because all of them write the
+/// one App Group payload.
 @Suite("Background delivery", .serialized)
 final class BackgroundDeliveryTests {
     private let container: ModelContainer
     private let context: ModelContext
-    /// Internal, with the four helpers below, for
-    /// `BackgroundDeliveryTests+Pauses.swift`.
     let defaults: UserDefaults
     private let monitor = StubLocationMonitor()
-    /// Held for the length of the test: the monitor references its delegate
-    /// weakly, exactly as CoreLocation does.
+    /// Held for the length of the test: the monitor holds its delegate weakly,
+    /// as CoreLocation does.
     private var retainedTracker: BackgroundTrailTracker?
 
     init() throws {
@@ -38,8 +36,8 @@ final class BackgroundDeliveryTests {
         SharedStore.clear()
     }
 
-    /// A hike stored in the container and recorded as the last selection —
-    /// which is all a relaunched process has to go on.
+    /// A hike in the store and recorded as the last selection, which is all a
+    /// relaunched process has.
     func selectedHike(route: [RouteCoordinate] = Fixture.ridgeRoute) -> Hike {
         let hike = Fixture.hike(in: context, route: route)
         try? context.save()
@@ -47,8 +45,8 @@ final class BackgroundDeliveryTests {
         return hike
     }
 
-    /// A tracker built the way a background relaunch builds one: no selection
-    /// call, no published snapshot, nothing but what's on disk.
+    /// A tracker as a background relaunch builds one: no selection call and no
+    /// published snapshot.
     @discardableResult func relaunchedTracker() -> BackgroundTrailTracker {
         let newTracker = BackgroundTrailTracker(container: container, monitor: monitor, defaults: defaults)
         retainedTracker = newTracker
@@ -73,25 +71,15 @@ final class BackgroundDeliveryTests {
         )
     }
 
-    /// Hands a fix to the delegate and waits for the publication it starts.
-    ///
-    /// Matching a fix against a route and writing the App Group snapshot both
-    /// happen off the main actor, so reading the store straight after the
-    /// delivery would read it before anything had been written. This is the
-    /// tracker's own seam rather than a settle: it waits for exactly the work
-    /// this fix started, not for the machine to look quiet. On a fix the
-    /// tracker refuses outright — stale, imprecise, or for a hike that is gone
-    /// — nothing was started and the wait returns at once, which is what makes
-    /// it safe to use for the negative assertions too.
+    /// Hands a fix to the delegate and waits for the publication it starts,
+    /// because matching and the snapshot's write are both off the main actor.
+    /// A fix the tracker refuses starts nothing and the wait returns at once,
+    /// so this is safe before a negative assertion too.
     func deliver(_ location: CLLocation) async {
         monitor.deliver(location)
         await retainedTracker?.waitForLiveFixPublish()
     }
 
-    /// A walk left open by the last launch outranks the last selection: the
-    /// relaunched process restores the walk, pins the tracker to its hike,
-    /// and a significant-change fix extends its coverage — the feed that
-    /// keeps a walk honest with the phone in a pocket.
     @Test("a fix delivered after a relaunch extends the walk left open, not the selection")
     func backgroundFixExtendsTheOpenWalk() async throws {
         let walked = Fixture.hike(in: context, title: "Walked", route: Fixture.ridgeRoute)
@@ -121,10 +109,8 @@ final class BackgroundDeliveryTests {
         #expect(snapshot.walk?.coveredFraction == session.coveredFraction)
     }
 
-    /// A pocketed phone's fixes are as uncertain as a hand-held one's, so this
-    /// feed hands the walk each fix's accuracy too (#1307). Ninety metres back
-    /// on fixes good to 60 m is a hiker who may not have moved; 130 m is a
-    /// turn.
+    /// Ninety meters back on fixes good to 60 m is a hiker who may not have
+    /// moved; 130 m is a turn.
     @Test("a background fix is weighed by its accuracy before it turns the walk")
     func backgroundFixIsWeighedBeforeATurn() async throws {
         let walked = Fixture.hike(in: context, title: "Walked", route: Fixture.ridgeRoute)
@@ -153,11 +139,9 @@ final class BackgroundDeliveryTests {
         #expect(session.record?.coverage.direction == .towardsStart)
     }
 
-    /// Abandonment used to be checked only inside the matched branch. Once
-    /// the hiker left the trail every significant change was unmatched, so
-    /// nothing reached the session and the six-hour rule never fired while
-    /// the app stayed backgrounded — the widget and the Lock Screen kept an
-    /// off-trail walk indefinitely, until the app came back to the foreground.
+    /// Off the trail every significant change is unmatched, so the six-hour
+    /// rule has to run on those too, or the widget and the Lock Screen keep
+    /// the walk until the app is opened.
     @Test("an off-route background fix still closes a walk abandoned six hours ago")
     func offRouteBackgroundFixClosesAnAbandonedWalk() async throws {
         let walked = Fixture.hike(in: context, title: "Walked", route: Fixture.ridgeRoute)
@@ -178,16 +162,14 @@ final class BackgroundDeliveryTests {
         session.restoreAtLaunch()
         #expect(session.walkedHikeID == walked.id, "precondition: adopted, since it is not stale enough to close")
 
-        // ~900 m west of the ridge: accepted, and matched against nothing.
+        // About 900 m west of the ridge: accepted, and matched against
+        // nothing.
         await deliver(fix(at: CLLocationCoordinate2D(latitude: 37.3340, longitude: -122.0400)))
 
         #expect(session.walkedHikeID == nil, "an unmatched fix is still a fix the rule can be asked about")
         #expect(walked.walkInProgress == nil)
     }
 
-    /// The whole feature in one test: woken with no in-memory state, the app
-    /// matches the fix against the hike `UserDefaults` says was selected and
-    /// publishes progress along it.
     @Test("a fix delivered after a relaunch is matched against the persisted selection")
     func backgroundFixPublishesProgress() async throws {
         let hike = selectedHike()
@@ -202,8 +184,6 @@ final class BackgroundDeliveryTests {
         #expect(live.distanceAlongRouteMeters.isApproximatelyEqual(to: profile.distances[3], absoluteTolerance: 1))
     }
 
-    /// Off the trail, the widget shows the trail's length rather than a
-    /// position that isn't on it.
     @Test("a fix off the trail clears the published position")
     func offRouteFixClearsTheLiveFix() async throws {
         let hike = selectedHike()
@@ -213,7 +193,7 @@ final class BackgroundDeliveryTests {
         await deliver(fix(at: profile.coordinates[2]))
         #expect(try #require(SharedStore.load()).liveFix != nil, "precondition: on the trail first")
 
-        // ~900 m west of the ridge, well past the follow threshold.
+        // About 900 m west of the ridge, well past the follow threshold.
         await deliver(fix(at: CLLocationCoordinate2D(latitude: 37.3340, longitude: -122.0400)))
 
         let snapshot = try #require(SharedStore.load())
@@ -221,8 +201,8 @@ final class BackgroundDeliveryTests {
         #expect(snapshot.hikeID == hike.id, "but the trail itself is still what's shown")
     }
 
-    /// Significant-change delivery hands over cached fixes on relaunch, and a
-    /// fix older than ``LocationFixPolicy/backgroundMaximumAge`` is a position
+    /// Significant-change delivery hands over cached fixes on a relaunch, and
+    /// one older than ``LocationFixPolicy/backgroundMaximumAge`` is a place
     /// the hiker has left.
     @Test("a stale fix is refused")
     func staleFixIsRefused() async {
@@ -235,8 +215,8 @@ final class BackgroundDeliveryTests {
         #expect(SharedStore.load() == nil, "nothing should have been published at all")
     }
 
-    /// A fix whose uncertainty is wider than the matching tolerance can't say
-    /// which part of a trail someone is on — including whether they're on it.
+    /// A fix less certain than the matching tolerance cannot say whether the
+    /// hiker is on the trail at all.
     @Test("a fix too imprecise to match is refused")
     func impreciseFixIsRefused() async {
         let hike = selectedHike()
@@ -250,8 +230,6 @@ final class BackgroundDeliveryTests {
         #expect(SharedStore.load() == nil)
     }
 
-    /// The hike was deleted while the app was suspended, and the wake-up
-    /// arrives for a selection that no longer exists.
     @Test("a fix for a hike that has been deleted publishes nothing")
     func deletedHikePublishesNothing() async throws {
         let hike = selectedHike()
@@ -265,9 +243,6 @@ final class BackgroundDeliveryTests {
         #expect(SharedStore.load() == nil, "there is no trail to report progress along")
     }
 
-    /// With nothing recorded as selected there is nothing to match against,
-    /// which is what a wake-up before the user has ever picked a trail looks
-    /// like.
     @Test("a fix with no persisted selection publishes nothing")
     func noSelectionPublishesNothing() async {
         _ = Fixture.hike(in: context)
@@ -278,14 +253,11 @@ final class BackgroundDeliveryTests {
         #expect(SharedStore.load() == nil)
     }
 
-    /// The continuity reference `RouteProfile.nearestPoint` needs is persisted
-    /// precisely because a relaunch has no memory: on a loop, the fix alone is
-    /// ambiguous, and "where were they last time?" is what resolves it.
     @Test("matching continues from the distance the previous launch persisted")
     func matchingResumesFromPersistedDistance() async throws {
-        // An out-and-back: at the trailhead the outbound and return legs are
-        // less than a metre apart, so the fix alone cannot say which of them
-        // the hiker is on. Only the persisted distance can.
+        // At the trailhead the outbound and return legs are less than a meter
+        // apart, so only the persisted distance can say which one the hiker is
+        // on.
         let hike = selectedHike(route: Fixture.outAndBackRoute)
         let profile = RouteProfile(route: hike.route)
         let total = try #require(profile.distances.last)
@@ -296,10 +268,9 @@ final class BackgroundDeliveryTests {
         let cold = try #require(SharedStore.load()?.liveFix)
         #expect(cold.distanceAlongRouteMeters < total / 2, "with nothing to go on, a fix here is the start")
 
-        // Now the app is relaunched knowing the hiker was nearly home. The
-        // wait above is what makes this safe to write here: matching reads the
-        // reference off the main actor now, so seeding it while the previous
-        // fix was still in flight would decide nothing.
+        // Relaunched knowing the hiker was nearly home. Matching reads this
+        // off the main actor, so it is written only once the previous fix has
+        // been waited for.
         defaults.set(total, forKey: SettingsKey.lastMatchedDistance)
         await deliver(fix(at: trailhead))
 
@@ -310,7 +281,6 @@ final class BackgroundDeliveryTests {
         )
     }
 
-    /// And it writes one back, so the *next* wake-up has the same continuity.
     @Test("a matched background fix persists its distance for the next launch")
     func matchedFixPersistsItsDistance() async throws {
         let hike = selectedHike()
@@ -323,12 +293,10 @@ final class BackgroundDeliveryTests {
         #expect((try #require(persisted)).isApproximatelyEqual(to: profile.distances[3], absoluteTolerance: 1))
     }
 
-    /// The background half of #836. Significant-change fixes arrive hundreds
-    /// of metres apart and an out-and-back's two legs lie under a metre apart,
-    /// so a feed matching by continuity alone put every fix on the way home
-    /// onto the way out: coverage stalled near half, and a walk followed with
-    /// the phone in a pocket never reached its end. Only the course tells the
-    /// legs apart, and here it has to on the first fix past the turn.
+    /// Fixes hundreds of meters apart on legs under a meter apart: continuity
+    /// alone would put every fix on the way home onto the way out, and
+    /// coverage would stall near half. Only the course tells the legs apart,
+    /// on the first fix past the turn too.
     @Test("a sparse background walk home along an out-and-back reaches the end")
     func sparseBackgroundWalkHomeReachesTheEnd() async throws {
         let walked = Fixture.hike(in: context, title: "Out and back", route: Fixture.outAndBackRoute)
@@ -346,9 +314,9 @@ final class BackgroundDeliveryTests {
         let session = TrailWalkSession(context: context, tracker: tracker)
         session.restoreAtLaunch()
         #expect(tracker.trackedHikeID == walked.id)
-        // A fix every third vertex, about 170 m apart: sparse, yet inside the
-        // gap a walk's coverage bridges, so the walk can only fail to end by
-        // being matched to the wrong leg. The fixture turns at its middle vertex.
+        // A fix every third vertex, about 170 m apart: inside the gap a walk's
+        // coverage bridges, so the walk can only fail to end by matching the
+        // wrong leg. The fixture turns at its middle vertex.
         let turn = profile.coordinates.count / 2
         let home = profile.coordinates.count - 1
 
@@ -367,8 +335,8 @@ final class BackgroundDeliveryTests {
 
     // MARK: The boundary an End leaves behind
 
-    /// Walks `hike` far enough to be worth keeping and then taps End, which
-    /// arms the boundary the next two tests are about.
+    /// Walks `hike` far enough to be worth keeping and then ends it, which
+    /// holds the trail closed until the hiker leaves its route.
     private func endedWalk(on hike: Hike, profile: RouteProfile, session: TrailWalkSession) {
         for index in 0...2 {
             session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[index])
@@ -376,9 +344,8 @@ final class BackgroundDeliveryTests {
         session.end()
     }
 
-    /// The feed reads the line off the main actor to match the fix, and that
-    /// read is what tells a walk in a pocket its line has been edited on the
-    /// hiker's other device (#1263). The session's own copy is not told.
+    /// The session is not told that another device edited the line. The feed's
+    /// own read of it, to match the fix, is what finds out.
     @Test("a background fix ends a walk along a line saved elsewhere, from the read it matched against")
     func backgroundFixEndsAWalkAlongALineSavedElsewhere() async throws {
         let hike = selectedHike()
@@ -401,13 +368,8 @@ final class BackgroundDeliveryTests {
         #expect(session.lastEndedWalk?.endReason == .routeChanged)
     }
 
-    /// The reported bug. Ending a walk holds the trail closed until the
-    /// hiker leaves its route, and leaving used to be reported only by the
-    /// detail view's own matcher — so a hiker who tapped End, locked the
-    /// phone, walked away and came back found the leave had happened where
-    /// nothing was looking. The first foreground match on their return was
-    /// still refused, and no second walk could start until another foreground
-    /// off-route fix or a trip through the Auto-Follow toggle.
+    /// With the phone locked, only the background feed sees the hiker leave
+    /// the route. Unheard, it would leave the next match refused.
     @Test("an off-route background fix rearms a hike whose walk was ended")
     func offRouteBackgroundFixRearmsAnEndedWalk() async {
         let hike = selectedHike()
@@ -417,13 +379,11 @@ final class BackgroundDeliveryTests {
         endedWalk(on: hike, profile: profile, session: session)
         #expect(!session.canStart(hike), "precondition: End holds the trail closed")
 
-        // The walk away from the trail, seen only by the background feed:
-        // ~900 m west of the ridge, well past the follow threshold.
+        // The walk away, seen by the background feed alone: about 900 m west
+        // of the ridge, well past the follow threshold.
         await deliver(fix(at: CLLocationCoordinate2D(latitude: 37.3340, longitude: -122.0400)))
 
-        // Back on the trail, and the detail view opened again: the first
-        // foreground match is the one that used to be refused — and the two
-        // after it, working along the route, are the hiker walking it again.
+        // Back on the trail with the hike's screen open.
         for index in 0...2 {
             session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[index])
         }
@@ -431,10 +391,8 @@ final class BackgroundDeliveryTests {
         #expect(session.walkedHikeID == hike.id, "coming back to the trail is a walk of its own")
     }
 
-    /// …but only for a fix that actually reached the route. A stale or
-    /// imprecise one is refused before matching and says nothing about where
-    /// the hiker is relative to the trail — including whether they left it —
-    /// so it must not spend the boundary an End is holding.
+    /// A fix refused before matching says nothing about whether the hiker has
+    /// left.
     @Test("a rejected background fix leaves the boundary standing")
     func rejectedBackgroundFixDoesNotRearm() async {
         let hike = selectedHike()
@@ -443,8 +401,6 @@ final class BackgroundDeliveryTests {
         let session = TrailWalkSession(context: context, tracker: tracker)
         endedWalk(on: hike, profile: profile, session: session)
 
-        // The same place off the ridge, reported twice in ways the fix policy
-        // refuses before matching ever runs.
         let offTheRidge = CLLocationCoordinate2D(latitude: 37.3340, longitude: -122.0400)
         await deliver(fix(at: offTheRidge, age: LocationFixPolicy.backgroundMaximumAge + 60))
         #expect(!session.canStart(hike), "a cached fix from before the End proves nothing")

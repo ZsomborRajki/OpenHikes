@@ -2,22 +2,10 @@
 //  LocationFixStreamTests.swift
 //  OpenHikesTests
 //
-//  Two consumers used to poll `LocationManager.coordinate` on their own 1 Hz
-//  `Task.sleep` loops — the weather poll in `OpenHikesModel` and auto-follow
-//  in `HikeDetailView` — so both kept waking a phone in a pocket to decide
-//  nothing had changed. `LocationManager.fixes` replaced both timers, and the
-//  substitution is only sound if the sequence delivers exactly what the loops
-//  used to read for themselves:
-//
-//  * the fix that is *already* current when iteration starts, because
-//    `followLocation` matched immediately and then slept, not the other way
-//    round;
-//  * one element per accepted publish; and
-//  * nothing at all while the hiker stands still, which is the entire point
-//    of the change and the one property a timer can't have.
-//
-//  More than one consumer can iterate it at once, so the fan-out is pinned
-//  here too.
+//  What ``LocationManager/fixes`` owes its consumers: the fix that is already
+//  current when iteration starts, one element for each accepted publish, and
+//  nothing at all while the hiker stands still. More than one can iterate it
+//  at once.
 //
 
 import CoreLocation
@@ -27,8 +15,7 @@ import Testing
 
 @Suite("Location fix stream")
 struct LocationFixStreamTests {
-    /// Collects what one consumer of ``LocationManager/fixes`` actually
-    /// received, in order.
+    /// What one consumer of ``LocationManager/fixes`` received, in order.
     @MainActor
     private final class FixLog {
         private(set) var received: [CLLocationCoordinate2D?] = []
@@ -46,14 +33,10 @@ struct LocationFixStreamTests {
         manager = LocationManager()
     }
 
-    /// Delivers a fix the way CoreLocation does.
-    ///
-    /// Synchronous, and no longer settled for: `onMainActor` runs the publish
-    /// inline when the caller is already on the main actor — which a
-    /// main-actor-isolated test always is — so `coordinate` has its answer by
-    /// the time this returns. What is still asynchronous is the *consumer*:
-    /// Observation wakes it and it appends, which is what ``settle(_:untilCount:sourceLocation:)``
-    /// waits for.
+    /// Delivers a fix as CoreLocation does. `onMainActor` publishes it inline
+    /// for a caller on the main actor, so `coordinate` has its answer when
+    /// this returns. Only the consumer is still to be woken, which
+    /// ``settle(_:untilCount:sourceLocation:)`` waits for.
     private func publish(latitude: Double, longitude: Double = 12.86) {
         manager.locationManager(
             CLLocationManager(),
@@ -63,11 +46,9 @@ struct LocationFixStreamTests {
         )
     }
 
-    /// Waits until `log` holds at least `count` elements.
-    ///
-    /// `>=` rather than `==` deliberately: an over-delivery must not hang here
-    /// but be reported by the caller's assertion on the log's contents, which
-    /// is where a spurious element is legible.
+    /// Waits until `log` holds at least `count` elements. Not exactly: one too
+    /// many must not hang here, but fail the caller's assertion on the log's
+    /// contents.
     @MainActor
     private func settle(
         _ log: FixLog,
@@ -82,8 +63,8 @@ struct LocationFixStreamTests {
         }
     }
 
-    /// Starts a consumer and returns its log plus the task holding it, so the
-    /// caller can cancel it and keep the sequence from outliving the test.
+    /// Starts a consumer. The caller cancels the task, so that the sequence
+    /// does not outlive the test.
     @MainActor
     private func startConsumer(
         sourceLocation: SourceLocation = #_sourceLocation
@@ -94,16 +75,13 @@ struct LocationFixStreamTests {
                 log.append(coordinate)
             }
         }
-        // The sequence opens by emitting the value it starts tracking, so
-        // every started consumer has exactly one element owed to it.
+        // The sequence opens with the value it starts tracking.
         await settle(log, untilCount: 1, sourceLocation: sourceLocation)
         return (log, task)
     }
 
-    /// `followLocation` used to call `updateLiveFollow` before its first
-    /// sleep, so a hike opened while standing on the trail showed the live
-    /// marker straight away. Waiting for the *next* fix instead would leave
-    /// the chart blank for as long as the hiker stayed put.
+    /// Waiting for the *next* fix would leave the chart without its live
+    /// marker for as long as the hiker stays put.
     @Test("iterating starts from the fix that is already current")
     func currentFixArrivesFirst() async {
         publish(latitude: 47.63)
@@ -115,9 +93,6 @@ struct LocationFixStreamTests {
         #expect(consumer.log.latitudes == [47.63])
     }
 
-    /// Before any fix has arrived there is nothing to match against, and the
-    /// sequence says so rather than withholding an element — auto-follow
-    /// relies on being woken by the first fix rather than waiting for a second.
     @Test("a consumer that starts before the first fix is woken by it")
     func firstFixWakesAWaitingConsumer() async {
         let consumer = await startConsumer()
@@ -130,10 +105,8 @@ struct LocationFixStreamTests {
         #expect(consumer.log.latitudes == [nil, 47.63])
     }
 
-    /// The property the timers couldn't have. Core Location can hand over the
-    /// same place again — it sends a fresh first fix every time the feed
-    /// resumes — and `LocationManager.publish` drops a fix that repeats the
-    /// last coordinate, so nothing downstream wakes at all.
+    /// Core Location sends a fresh first fix every time the feed resumes,
+    /// often for the same place, and `LocationManager.publish` drops it.
     @Test("standing still wakes nobody")
     func repeatedFixesDoNotWake() async {
         publish(latitude: 47.63)
@@ -143,10 +116,9 @@ struct LocationFixStreamTests {
 
         publish(latitude: 47.63)
         publish(latitude: 47.63)
-        // An element that never arrives is not something a condition can wait
-        // for. So wait for one that must: a fix that really moved can only be
-        // the consumer's *second* element if the two repeats above woke it
-        // for nothing.
+        // An element that never arrives is no condition to wait for. So wait
+        // for one that must: a fix that really moved is the consumer's
+        // *second* element only if the two repeats woke nobody.
         publish(latitude: 47.64)
         await settle(consumer.log, untilCount: 2)
 
@@ -156,8 +128,6 @@ struct LocationFixStreamTests {
         )
     }
 
-    /// …and a step really does wake it, so the previous test is measuring the
-    /// duplicate filter rather than a sequence that never delivers.
     @Test("moving on wakes the consumer again")
     func movementWakesConsumer() async {
         publish(latitude: 47.63)
@@ -170,9 +140,8 @@ struct LocationFixStreamTests {
         #expect(consumer.log.latitudes == [47.63, 47.64])
     }
 
-    /// Two consumers iterating this at the same time must each get the fix —
-    /// an `AsyncStream` handed out from a single stored continuation would
-    /// have given it to whichever one asked first.
+    /// An `AsyncStream` from one stored continuation would give the fix to
+    /// whichever consumer asked first.
     @Test("every consumer sees every fix")
     func fanOutReachesEveryConsumer() async {
         publish(latitude: 47.63)
@@ -191,8 +160,6 @@ struct LocationFixStreamTests {
         #expect(second.log.latitudes == [47.63, 47.64])
     }
 
-    /// A fix the policy rejects — here, one dated well in the past — never
-    /// reaches `coordinate`, so it must not reach the sequence either.
     @Test("a rejected fix is not published to consumers")
     func rejectedFixesAreNotDelivered() async {
         let consumer = await startConsumer()
@@ -210,9 +177,9 @@ struct LocationFixStreamTests {
                 ),
             ]
         )
-        // Same barrier as `repeatedFixesDoNotWake`: nothing arriving is not a
-        // condition, so wait for a fix that is accepted and check that the
-        // rejected one didn't get in ahead of it.
+        // The same barrier as in `repeatedFixesDoNotWake`: wait for a fix that
+        // is accepted, and check that the rejected one did not get in ahead of
+        // it.
         publish(latitude: 47.64)
         await settle(consumer.log, untilCount: 2)
 

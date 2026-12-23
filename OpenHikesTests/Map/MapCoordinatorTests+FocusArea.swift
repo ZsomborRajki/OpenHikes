@@ -2,19 +2,14 @@
 //  MapCoordinatorTests+FocusArea.swift
 //  OpenHikesTests
 //
-//  Which part of the map a camera move is allowed to aim at.
+//  Which part of the map a camera move may aim at: the map fills the window
+//  and the sheet covers the bottom of it, so a route has to be framed above
+//  the sheet. What was framed is projected back into the view and compared
+//  against where the sheet starts.
 //
-//  The map fills the window and the sheet covers the bottom of it, so "put
-//  this route on screen" and "put this route where the hiker can see it" are
-//  two different instructions — and the app used to give the first one. Every
-//  assertion here is the second: a projection of what was framed back into the
-//  view, compared against where the sheet starts.
-//
-//  Test maps are not in a window, so `SheetMetrics` has never watched a sheet
-//  come to rest unless a test settles one itself. That is not a gap in the
-//  fixture but the launch case: the first route a restored selection draws is
-//  fitted before any sheet has rested anywhere, which is why the unmeasured
-//  fallback has a test of its own rather than being treated as a corner.
+//  Test maps are in no window, so `SheetMetrics` has seen no sheet come to
+//  rest unless a test settles one. That is also the launch case: a restored
+//  selection's route is fitted before any sheet has rested.
 //
 
 import CoreLocation

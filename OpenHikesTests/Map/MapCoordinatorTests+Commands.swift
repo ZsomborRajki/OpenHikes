@@ -2,24 +2,14 @@
 //  MapCoordinatorTests+Commands.swift
 //  OpenHikesTests
 //
-//  The three one-shot commands the rest of the app sends the map — Zoom in the
-//  detail view, a search result in the sheet, Follow in the recording view.
-//  None of them travel through SwiftUI: each is a counter on `MapController`
-//  that `MapView.Coordinator` observes with `withObservationTracking` and
-//  applies straight to `MKMapView`.
+//  The one-shot commands the app sends the map. Each is a counter on
+//  `MapController` that `MapView.Coordinator` observes.
 //
-//  What that buys in render cost it pays for in a subtlety worth pinning:
-//  `withObservationTracking` fires exactly once, its `onChange` runs during the
-//  `willSet` of the very mutation that triggered it, and re-arming therefore
-//  has to happen from a `Task { @MainActor in … }` afterwards — Observation
-//  documents reading tracked state inside `onChange` as unsupported, so
-//  re-arming "before the hop" is not on the table.
-//
-//  Two bumps in one run-loop turn consequently produce one notification rather
-//  than two. The tests below are about what survives that: the command still
-//  runs, it runs against the newest payload, and the observer is still armed
-//  afterwards. A lost *notification* is only a bug if it loses the *effect*,
-//  and these are the assertions that tell those two apart.
+//  `withObservationTracking` fires once, inside the `willSet` of the mutation,
+//  where reading tracked state is documented as unsupported. So the observer
+//  arms again from a `Task` afterwards, and two bumps in one turn make one
+//  notification. The *effect* has to survive that, with the newest payload and
+//  the observer still armed.
 //
 
 import CoreLocation
@@ -31,16 +21,9 @@ import RealModule
 import Testing
 
 extension MapCoordinatorTests {
-    /// The coalescing case, on the one command whose result is a plain
-    /// synchronous property rather than an animated viewport: two bumps in a
-    /// single turn deliver one notification, and the map still ends up
-    /// following.
-    ///
-    /// The second half is the one that matters. Re-arming happens inside the
-    /// same `Task` body that applies the command, with no `await` between
-    /// them, so nothing can bump the counter in the gap — and a third command,
-    /// a turn later, proves the observer outlived the pair rather than being
-    /// consumed by it.
+    /// Following is a plain synchronous property, where the other commands
+    /// animate the viewport. The third command, a turn later, shows that the
+    /// observer outlived the pair.
     @Test("two commands in one turn still reach the map, and don't end the observation")
     func coalescedCommandsKeepTheirEffect() async {
         let coordinator = MapView.Coordinator()
@@ -64,14 +47,8 @@ extension MapCoordinatorTests {
         )
     }
 
-    /// The payload half. `show(_:)` writes `region` before bumping its counter,
-    /// and the coordinator reads `region` when the task runs rather than when
-    /// the notification fired — so two searches resolving in the same turn land
-    /// on the second one's region, not the first's.
-    ///
-    /// That is also the behaviour worth having: the first region would be
-    /// overwritten a frame later anyway, and animating through it costs a
-    /// viewport change nobody asked for.
+    /// The coordinator reads `region` when its task runs, not when the
+    /// notification fires.
     @Test("two regions in one turn converge on the last")
     func coalescedRegionsUseTheNewestPayload() async {
         let coordinator = MapView.Coordinator()
@@ -99,20 +76,10 @@ extension MapCoordinatorTests {
         #expect(map.region.center.longitude.isApproximatelyEqual(to: -74.00, absoluteTolerance: 0.05))
     }
 
-    /// And the commands stay independent under coalescing too: a run of
-    /// `followUser()` must not also re-fit the route, which would throw away a
-    /// viewport the user had panned to.
-    ///
-    /// The route is deliberately in the Alps rather than the fixture's usual
-    /// Cupertino ridge. This asserts an *absence* — that no route fit
-    /// happened — and the map's centre is not evidence of that on its own,
-    /// because `.follow` moves the map to the user by definition, and the
-    /// simulator's user is in San Francisco, 0.45° from the Cupertino fixture.
-    /// The test used to read "centre is still where I put it", which held only
-    /// while the location fix hadn't arrived yet: adding five tests elsewhere
-    /// in the bundle was enough to lose that race and land the centre on San
-    /// Francisco. Putting the route 10° away makes the two causes separable,
-    /// so the assertion means what it says regardless of load.
+    /// The route is in the Alps and not on the fixture's usual ridge near
+    /// Cupertino, because `.follow` moves the map to the simulator's user, in
+    /// San Francisco, 0.45° from there. Ten degrees away, a center near the
+    /// route can only be a route fit.
     @Test("a run of one command leaves the others alone")
     func coalescingDoesNotCrossCommands() async {
         let alpineRoute = Self.route(coordinates: (0..<6).map { step in
@@ -138,8 +105,8 @@ extension MapCoordinatorTests {
 
         mapController.followUser()
         mapController.followUser()
-        // Waiting on the command's own visible effect rather than on a number
-        // of scheduler turns, so the region is read at a defined moment.
+        // The command's own visible effect, so that the region is read at a
+        // defined moment.
         await settle(until: "the follow command reaches the map") {
             map.userTrackingMode == .follow
         }

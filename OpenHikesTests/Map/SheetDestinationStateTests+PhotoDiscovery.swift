@@ -2,12 +2,8 @@
 //  SheetDestinationStateTests+PhotoDiscovery.swift
 //  OpenHikesTests
 //
-//  *Find Photos of This Hike* on the sheet's stack: kept through a turn of
-//  the phone, and closed with the hike's screens (#1462).
-//
-//  An extension of ``SheetDestinationStateTests`` for the reason the photo
-//  discovery suite's halves are one: one test type per file, and this is one
-//  more destination's state.
+//  *Find Photos of This Hike* on the sheet's stack: kept through a turn of the
+//  phone, and closed with the hike's screens.
 //
 
 import Foundation

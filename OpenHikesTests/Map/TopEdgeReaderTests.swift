@@ -2,26 +2,8 @@
 //  TopEdgeReaderTests.swift
 //  OpenHikesTests
 //
-//  `onTopEdgeChange` feeds `MapSheet`'s `SheetMetrics` while the sheet is
-//  dragged, so it runs at touch frequency on the render path. Four of its
-//  properties are load-bearing there and all four are quietly easy to break:
-//  the value is a *global* Y (a `.local` frame reads 0 forever and the sheet
-//  would never move), it is reported *again* every time the view moves rather
-//  than only on appearance, it is reported *only* when it moves — an
-//  implementation calling back on every layout pass would write to an
-//  observable at layout frequency, which is the cost the render-isolation
-//  arrangement exists to avoid — and reading the geometry does not resize the
-//  view being read.
-//
-//  What is deliberately *not* asserted is that a caller's body survives the
-//  edge changing. That was tried and it cannot fail: SwiftUI does not
-//  invalidate an ancestor's body from `onGeometryChange`, and it did not do so
-//  from the `GeometryReader`-in-a-`background` this modifier was built on
-//  before either, nor from a `PreferenceKey` or a `@State` inside a
-//  `ViewModifier` — substituting a `@State`-storing implementation for the
-//  real one left every body count unchanged. Whether the *caller* stores
-//  the edge somewhere that invalidates it is the caller's business, and
-//  `SheetPresentationIsolationTests` is where that is held to account.
+//  `onTopEdgeChange` feeds `SheetMetrics` at touch frequency while the sheet
+//  is dragged.
 //
 
 import Foundation
@@ -31,8 +13,8 @@ import RealModule
 import SwiftUI
 import Testing
 
-/// Collects the edges the modifier reports. A class so the readings survive
-/// the value-type copies SwiftUI makes of the view.
+/// Collects the edges the modifier reports. A class, so the readings survive
+/// the copies SwiftUI makes of the view.
 @MainActor
 final class TopEdgeRecorder {
     private(set) var edges: [CGFloat] = []
@@ -41,15 +23,15 @@ final class TopEdgeRecorder {
 
     var latest: CGFloat? { edges.last }
 
-    /// How wide the probe was last laid out, reported apart from the edge, so
-    /// a suite can tell that the geometry changed when the edge did not.
+    /// How wide the probe was last laid out, so a test can tell that the
+    /// geometry changed when the edge did not.
     var width: CGFloat?
 
     func record(_ edge: CGFloat) { edges.append(edge) }
 }
 
-/// A stable box for the offset, so the probe can be moved without rebuilding
-/// the hierarchy around it.
+/// A stable box for the offset, so the probe can move without the hierarchy
+/// around it being rebuilt.
 @MainActor
 @Observable
 final class TopEdgeOffset {
@@ -58,7 +40,7 @@ final class TopEdgeOffset {
     init(points: CGFloat) { self.points = points }
 }
 
-/// The probe: a fixed-height strip pushed down the screen by `offset`.
+/// The probe: a strip of fixed height pushed down the screen by `offset`.
 private struct TopEdgeProbe: View {
     let recorder: TopEdgeRecorder
     let offset: TopEdgeOffset
@@ -76,8 +58,6 @@ private struct TopEdgeProbe: View {
     }
 }
 
-/// The only view that reads the offset, so moving the probe rebuilds as little
-/// as possible.
 private struct OffsetSpacer: View {
     let offset: TopEdgeOffset
 
@@ -86,9 +66,8 @@ private struct OffsetSpacer: View {
     }
 }
 
-/// Two intrinsically-sized views stacked, each reporting its own top edge. The
-/// gap between the two readings is whatever the first one's height turned out
-/// to be, which is how the layout test below sees the modifier change it.
+/// Two views of their own height, stacked. The gap between the two edges is
+/// the height the first one came out at.
 private struct StackedProbes: View {
     let first: TopEdgeRecorder
     let second: TopEdgeRecorder
@@ -108,8 +87,7 @@ private struct StackedProbes: View {
 @MainActor
 @Suite("Top edge reader")
 struct TopEdgeReaderTests {
-    /// The edge is a *global* Y. A `.local` frame would read 0 here forever,
-    /// and the sheet driven by this would never leave the top of the screen.
+    /// A `.local` frame would read 0 for ever, and the sheet would never move.
     @Test("the top edge is reported in global coordinates once the view is laid out")
     func reportsAnInitialGlobalEdge() async throws {
         let recorder = TopEdgeRecorder()
@@ -124,10 +102,8 @@ struct TopEdgeReaderTests {
         #expect(edge < HostedWindow.phone.height, "…and inside the window")
     }
 
-    /// Moving the view by a known number of points has to move the reading by
-    /// exactly that many. Asserted as a delta rather than against an absolute
-    /// number, because an absolute one would be asserting the simulator's
-    /// safe-area insets rather than anything this modifier does.
+    /// A delta, because an absolute number would assert the simulator's
+    /// safe-area insets.
     @Test("moving the view moves the reported edge by the same amount")
     func tracksTheEdgeAsItMoves() async throws {
         let recorder = TopEdgeRecorder()
@@ -145,16 +121,10 @@ struct TopEdgeReaderTests {
         #expect((after - before).isApproximatelyEqual(to: displacement, absoluteTolerance: 0.5))
     }
 
-    /// The one that matters for the render path. Widening the window changes
-    /// the probe's frame without moving its top edge, and that must not
-    /// produce a reading: the callback writes into `SheetMetrics`, and an
-    /// implementation watching the whole `CGRect` — the easy mistake, since
-    /// the rect is what the proxy hands you — would write to an observable
-    /// every time the geometry changed for any reason at all.
-    ///
-    /// The positive control comes first, so "no further readings" is a
-    /// statement about a modifier demonstrably still reporting rather than
-    /// about one that has stopped.
+    /// The callback writes into an observable, so watching the whole `CGRect`,
+    /// which is what the proxy hands over, would write at every change of
+    /// geometry. The positive control comes first, so that the silence is that
+    /// of a modifier still reporting.
     @Test("geometry that changes without moving the top edge reports nothing")
     func standingStillIsSilent() async throws {
         let recorder = TopEdgeRecorder()
@@ -180,18 +150,14 @@ struct TopEdgeReaderTests {
         #expect(recorder.latest == edge, "precondition: the top edge really did not move")
         #expect(recorder.count == readings, "a view whose top edge held still has nothing to report")
 
-        // The next move is one reading: none of the widths' came late.
+        // The next move is one reading, so none of the widths' came late.
         offset.points += 40
         await window.settle(until: "the edge to follow the view again") { recorder.latest != edge }
         #expect(recorder.count == readings + 1)
     }
 
-    /// Measuring must not size the thing being measured. `onGeometryChange`
-    /// reads its proxy without a container, but a `GeometryReader` used
-    /// directly — the shape this modifier was built on, and the one it is
-    /// easiest to fall back to — is greedy, and would stretch the view it was
-    /// measuring to fill everything available. In `MapSheet` that view is a
-    /// row inside a scrolling stack.
+    /// A `GeometryReader` used directly is greedy, and would stretch the view
+    /// it measures. In `MapSheet` that is a row inside a scrolling stack.
     @Test("reading the edge does not resize the view it is attached to")
     func doesNotChangeLayout() async throws {
         let first = TopEdgeRecorder()

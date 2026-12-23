@@ -2,28 +2,14 @@
 //  MapCoordinatorTests+AreaSearchRegion.swift
 //  OpenHikesTests
 //
-//  Which part of the map *Search this area* is about, and the *Community*
-//  tab's half of handing it over. The place pills' half is in
+//  Which part of the map *Search this area* asks about, for the *Community*
+//  tab. The place pills' half is in
 //  `MapCoordinatorTests+PlaceSearchRegion.swift`.
 //
-//  The community search used to be handed the map's whole region, which runs
-//  on under the sheet, and its rows were sorted outward from the middle of
-//  that — a point the half-height sheet covers. Every assertion here is about
-//  the region handed over instead: measured against the whole view's corners,
-//  so what is pinned is the share of the screen the hiker can see rather than
-//  any figure MapKit chose for a test map.
-//
-//  Spans are compared as shares within a couple of per cent rather than
-//  exactly, because the map is Mercator and a share of the screen's height is
-//  not exactly the same share of its latitude. At these spans the two differ
-//  by a fraction of a per cent.
-//
-//  The pill's tap is the one place the map is read with the sheet wherever it
-//  is, and a lowered sheet shows a taller map. A zoom the pill was enabled at
-//  can therefore be past the zoom ceiling at the tap, where the search would
-//  be refused and the pill left disabled until the map moved. What is pinned
-//  there is that the tap asks about the map that enabled the pill instead,
-//  and that it does so only when the lowered sheet's map is out of reach.
+//  Spans are compared as shares of what the whole view shows, within a couple
+//  of per cent: the map is Mercator, so a share of the screen's height is not
+//  quite the same share of its latitude. At these spans the two differ by a
+//  fraction of a per cent.
 //
 
 import CoreLocation
@@ -34,7 +20,6 @@ import RealModule
 import Testing
 
 extension MapCoordinatorTests {
-    /// The slack for a share of the screen read back as a share of a span.
     private static let shareTolerance = 0.02
 
     /// Berchtesgaden, a tenth of a degree each way.
@@ -49,7 +34,6 @@ extension MapCoordinatorTests {
         span: MKCoordinateSpan(latitudeDelta: Searched.span, longitudeDelta: Searched.span)
     )
 
-    /// The span of ``nearTheCeiling``, in degrees.
     private enum Wide {
         static let latitudeSpan = 2.75
         static let longitudeSpan = 1.875
@@ -62,9 +46,8 @@ extension MapCoordinatorTests {
         span: MKCoordinateSpan(latitudeDelta: Wide.latitudeSpan, longitudeDelta: Wide.longitudeSpan)
     )
 
-    /// A map showing ``searchedRegion`` unless told otherwise, laid out the
-    /// way the suite lays out every map. Shared with the place pills' file —
-    /// see `MapCoordinatorTests+PlaceSearchRegion.swift`.
+    /// A map showing ``searchedRegion`` unless told otherwise. The place
+    /// pills' file uses it too.
     func searchedMap(
         _ view: MapView,
         _ coordinator: MapView.Coordinator,
@@ -77,8 +60,8 @@ extension MapCoordinatorTests {
     }
 
     #if os(iOS)
-    /// One pill's *Search this area*, which sits inside the pill's glass
-    /// rather than among its own subviews.
+    /// One pill's *Search this area*, which sits in the pill's glass and not
+    /// among its own subviews.
     func areaSearchButton(in pill: UIView, _ identifiers: MapAreaSearchView.Identifiers) -> UIControl? {
         var pending: [UIView] = [pill]
         while let view = pending.popLast() {
@@ -93,11 +76,10 @@ extension MapCoordinatorTests {
 
     /// What share of the whole view's height and width `region` covers.
     ///
-    /// Measured against the view's corners rather than against
-    /// `MKMapView.region`, which MapKit reads inside the map's layout margins
-    /// — a dozen points short of the view on every side here, and the whole
-    /// side panel short of it in landscape. The search is about what is on
-    /// screen, so its reference is the screen.
+    /// Measured against the view's corners, because MapKit reads
+    /// `MKMapView.region` inside the map's layout margins: a dozen points
+    /// short of the view on every side here, and the whole side panel short of
+    /// it in landscape.
     private static func share(of region: MKCoordinateRegion, in map: MKMapView) -> (height: Double, width: Double) {
         let northWest = map.convert(CGPoint(x: map.bounds.minX, y: map.bounds.minY), toCoordinateFrom: map)
         let southEast = map.convert(CGPoint(x: map.bounds.maxX, y: map.bounds.maxY), toCoordinateFrom: map)
@@ -107,8 +89,8 @@ extension MapCoordinatorTests {
         )
     }
 
-    /// One expectation per number of `region`: the same map read through two
-    /// routes comes out identical, so the tolerance is only for rounding.
+    /// The same map read by two routes comes out identical, so the tolerance
+    /// is only for rounding.
     private static func expectSameRegion(
         _ region: MKCoordinateRegion,
         as expected: MKCoordinateRegion,
@@ -129,10 +111,9 @@ extension MapCoordinatorTests {
         }
     }
 
-    /// What the tests at the ceiling stand on: the sheet's middle detent shows
-    /// a map the search takes and its lowest detent one it does not. Without
-    /// it each of them would pass at any zoom at all, and the numbers are in
-    /// the message so that a zoom MapKit lays out differently can be re-chosen.
+    /// What the tests at the ceiling stand on, or they would pass at any zoom.
+    /// The numbers are in the message, so that another zoom can be chosen if
+    /// MapKit lays this one out differently.
     private static func expectStraddlesTheCeiling(
         lowered: MKCoordinateRegion,
         middle: MKCoordinateRegion,
@@ -149,8 +130,8 @@ extension MapCoordinatorTests {
         )
     }
 
-    /// The launch case: no sheet has been watched coming to rest yet, so the
-    /// middle detent is the pessimistic guess the camera already uses.
+    /// At launch no sheet has been seen at rest, so the middle detent is the
+    /// pessimistic guess the camera uses too.
     @Test("the search is told about the map above the sheet, not the whole view")
     func theSearchRegionStopsAtTheSheet() {
         #if os(iOS)
@@ -189,8 +170,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The pill is at the top of the map in every detent, so a hiker can ask
-    /// with the sheet lowered — and then they are looking at nearly all of it.
     @Test("at the pill's tap a lowered sheet gives back the map it uncovered")
     func aLoweredSheetWidensTheTap() {
         #if os(iOS)
@@ -214,8 +193,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// A full-height sheet leaves no map on screen; the map the hiker comes
-    /// back to is the one above the middle detent.
     @Test("a sheet raised past its middle detent counts as its middle detent")
     func aRaisedSheetCountsAsTheMiddle() {
         #if os(iOS)
@@ -234,8 +211,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Landscape has no sheet: the panel takes the leading edge and the map
-    /// beside it is visible from top to bottom.
     @Test("beside the side panel the search keeps the full height and loses the panel's width")
     func theSidePanelTakesTheLeadingEdge() {
         #if os(iOS)
@@ -254,8 +229,6 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The plumbing end to end: the settle the coordinator already makes is
-    /// what reaches the transport, rectangle and all.
     @Test("a settle hands the browser the map above the sheet, and a search asks about it")
     func theSettledRegionReachesTheSearch() async throws {
         #if os(iOS)
@@ -281,10 +254,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The zoom ceiling is a rule about the map a search is asked about, and
-    /// the sheet at its lowest detent shows a taller one than at its middle,
-    /// so a zoom the pill was enabled at can be over the ceiling by the time
-    /// it is tapped.
+    /// A lowered sheet shows a taller map, so a zoom the pill was enabled at
+    /// can be over the ceiling by the time it is tapped.
     @Test("a tap whose lowered-sheet map is over the ceiling asks about the middle detent's map")
     func aTapPastTheCeilingFallsBackToTheMiddleDetent() {
         #if os(iOS)
@@ -320,11 +291,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// The hole this closes, end to end: with the sheet at its middle detent
-    /// the pill is enabled, lowering the sheet puts the map it shows over the
-    /// ceiling, and the tap used to settle on *that* — which disabled the very
-    /// pill it had been pressed on, asked nothing, and left the browser
-    /// holding a region it refuses until the map moved.
+    /// Asked about the lowered sheet's map, the browser would refuse, disable
+    /// the pill that was tapped, and hold that region until the map moved.
     @Test("an enabled pill searches, whatever the sheet has done to the zoom ceiling since")
     func anEnabledPillSearchesPastTheCeiling() async throws {
         #if os(iOS)
@@ -360,8 +328,8 @@ extension MapCoordinatorTests {
         #expect(area.longitude.isApproximatelyEqual(to: middle.center.longitude, absoluteTolerance: same))
         await settle(until: "the pill to answer again") { pill.isEnabled && !pill.isSearching }
 
-        // A return to the tab re-reads the region the browser last held, so
-        // that region has to be one the pill can search.
+        // A return to the tab reads the browser's last region again, so that
+        // has to be one the pill can search.
         browser.stopBrowsing()
         browser.startBrowsing()
         #expect(!browser.isTooFarOut)

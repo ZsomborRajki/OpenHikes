@@ -2,12 +2,9 @@
 //  SearchFailureTests.swift
 //  OpenHikesTests
 //
-//  Place search used to fail silently: no network, a rate limit and a query
-//  MapKit couldn't resolve all produced the same nothing, which reads as a
-//  search field that has stopped working. What the user is told now is a pure
-//  function of the error, so it can be tested without a network, a rate limit
-//  or a SwiftUI hierarchy — which is exactly why it is a value type and not
-//  a `switch` inside the `Task`.
+//  What the user is told when a place search fails. No network, a rate limit
+//  and a query MapKit cannot resolve must not all read as a search field that
+//  has stopped working.
 //
 
 import Foundation

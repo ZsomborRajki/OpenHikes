@@ -2,14 +2,11 @@
 //  MapCoordinatorTests+RouteEdit.swift
 //  OpenHikesTests
 //
-//  A new line for the hike already on the map (#1228). *Edit Route* keeps the
-//  hike's id, and mirroring can deliver the edit while the hike is selected,
-//  so the coordinator has to tell a new line from the same one by the drawn
-//  route's revision: the polyline, the points a tap is tested against, the
-//  cut at the pauses and the coloured stretches all follow the new line, and
-//  the camera does not. `DisplayedRouteCoordinateCacheTests` covers where the
-//  revision comes from, and `RouteShadingTests` when the stretches are
-//  measured again.
+//  A new line for the hike already on the map. *Edit Route* and mirroring keep
+//  the hike's id, so the coordinator tells a new line by the drawn route's
+//  revision: the polyline, the points a tap is tested against, the cut at the
+//  pauses and the colored stretches all follow it, and the camera does not.
+//  Where the revision comes from is `DisplayedRouteCoordinateCacheTests`'.
 //
 
 import CoreLocation

@@ -2,16 +2,11 @@
 //  SheetQueryIsolationTests.swift
 //  OpenHikesTests
 //
-//  `MapSheetHikes` holds the sheet's broad `@Query` — every `Hike`, sorted by
-//  date — and its parent `MapSheet` is the `NavigationStack` the hike detail
-//  view is pushed into. That puts a SwiftData query and a colour/width slider
-//  in the same live hierarchy, which is worth measuring rather than assuming:
-//  unlike `@Observable`, `@Query` has no per-property granularity, so a write
-//  to any `Hike` field invalidates every view holding one.
-//
-//  Measured on a real hosted hierarchy rather than reasoned about, because the
-//  answer is SwiftData's rather than this app's, and the fix (which subtree
-//  holds the query) only pays for itself if the premise is true.
+//  `MapSheetHikes` holds the sheet's broad `@Query`, and its parent `MapSheet`
+//  is the `NavigationStack` the hike's screen is pushed into. Unlike
+//  `@Observable`, `@Query` has no per-property granularity, so a write to any
+//  `Hike` field invalidates every view holding one. Measured on a hosted
+//  hierarchy, because that is SwiftData's answer and not the app's.
 //
 
 import Foundation
@@ -67,9 +62,8 @@ struct SheetQueryIsolationTests {
         }
     }
 
-    /// The premise. A slider drag in the hike detail view writes `routeWidth`
-    /// at touch frequency, and nothing renders it here — but the query has no
-    /// way to know that.
+    /// A slider drag in the hike's screen writes `routeWidth` at touch
+    /// frequency.
     @Test("a write to an unrendered field still invalidates a broad query")
     func unrelatedWritesInvalidateTheQuery() async throws {
         let container = try Fixture.modelContainer()
@@ -90,9 +84,6 @@ struct SheetQueryIsolationTests {
         )
     }
 
-    /// And the fix: the same writes, against a hierarchy where only the leaf
-    /// holds the query. The chrome around it is evaluated once and stays that
-    /// way — which is what `MapSheet` now looks like.
     @Test("a query held in a leaf leaves the surrounding chrome alone")
     func narrowingTheQueryProtectsTheParent() async throws {
         let container = try Fixture.modelContainer()
@@ -120,14 +111,10 @@ struct SheetQueryIsolationTests {
         )
     }
 
-    /// The structural half, on the real views rather than on probes.
-    ///
     /// A `@Query` is a stored property, so where it is declared is a fact
-    /// about the type — and it is the only fact that decides which subtree
-    /// SwiftData invalidates. Checking it here means re-adding one to the
-    /// sheet's chrome fails a test rather than quietly costing a body pass per
-    /// touch, which is exactly the sort of regression that is invisible until
-    /// someone profiles a slider drag.
+    /// about the type, and decides which subtree SwiftData invalidates. One
+    /// added to the sheet's chrome fails here, and does not quietly cost a
+    /// body pass per touch.
     @Test("the query lives in the leaf, not in the sheet's chrome")
     func onlyTheLeafDeclaresTheQuery() throws {
         let container = try Fixture.modelContainer()
