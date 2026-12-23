@@ -84,9 +84,10 @@ mkdir -p "$stub_bin"
 # `simctl clone`, and STUB_CLONED_STATE the state the clone is listed in,
 # Shutdown unless a case says otherwise: the fixture does not follow `boot`.
 # `delete` and `rename` edit the fixture as the real ones edit
-# the machine, though a `rename` fails with STUB_RENAME_FAILS set. `list
-# runtimes` answers from STUB_RUNTIMES and `list devicetypes` from
-# STUB_DEVICE_TYPES. The iOS Simulator SDK's version is
+# the machine, though a `rename` fails with STUB_RENAME_FAILS set, a `delete` of
+# the device STUB_DELETE_FAILS names, and every `list devices` after the first
+# STUB_LISTS_BEFORE_FAILING. `list runtimes` answers from STUB_RUNTIMES and
+# `list devicetypes` from STUB_DEVICE_TYPES. The iOS Simulator SDK's version is
 # STUB_IOS_SDK_VERSION, and unset there is no such SDK.
 export STUB_REAL_SWIFT="$(xcrun --find swift)"
 export STUB_REAL_MACOS_SDK="$(xcrun --sdk macosx --show-sdk-path)"
@@ -190,6 +191,10 @@ case "${1:-}" in
         elif [[ "${2:-}" == "devicetypes" ]]; then
             cat "${STUB_DEVICE_TYPES:-/dev/null}"
         else
+            if [[ -n "${STUB_LISTS_BEFORE_FAILING:-}" ]] \
+                && (( $(grep -c 'simctl list devices' "$STUB_CALL_LOG") > STUB_LISTS_BEFORE_FAILING )); then
+                exit 1
+            fi
             cat "$STUB_DEVICES"
         fi
         ;;
@@ -207,6 +212,7 @@ case "${1:-}" in
         fi
         ;;
     delete)
+        [[ "$2" != "${STUB_DELETE_FAILS:-}" ]] || exit 1
         grep -vF "($2)" "$STUB_DEVICES" > "$STUB_DEVICES.next" || true
         mv "$STUB_DEVICES.next" "$STUB_DEVICES"
         ;;
@@ -3233,6 +3239,23 @@ if expect_status 0 \
     pass
 fi
 
+# A clone that was never made leaves the device where it was, to be erased.
+cat > "$work/devices-screens.txt" <<EOF
+== Devices ==
+-- iOS 27.0 --
+    $template_name ($screens_template) (Shutdown)
+    OpenHikes Screenshots Test ($screens_old) (Shutdown)
+EOF
+STUB_DEVICES="$work/devices-screens.txt" STUB_CREATED_UDID="$screens_made" \
+    run_script "screenshots erases its device when it cannot be cloned" \
+    "$screenshots" --frame 1 --no-photos --device "OpenHikes Screenshots Test" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
+if expect_status 0 \
+    && expect_contains "$calls" "simctl erase $screens_old" "the recorded calls" \
+    && expect_absent "$calls" "simctl create" "the recorded calls"; then
+    pass
+fi
+
 # The rename is the last step, so the device the run started from is gone.
 cat > "$work/devices-screens.txt" <<EOF
 == Devices ==
@@ -4395,11 +4418,13 @@ if expect_status 0 \
 fi
 
 # What acquires stopped partway leave: two clones for Pool 1, which is still
-# there, and two for Pool 2, which is not. A clone somebody is using and the
+# there, and two for Pool 2, which is not. One of them has a claim of the
+# caller's own, whose process has exited. A clone somebody is using and the
 # clones of other devices are none of the pool's to clear.
 leftover() { printf 'A0000000-0000-4000-8000-00000000020%s' "$1"; }
+printf 'owner=phi\npid=%s\nstarted=\nclaimed=0\n' "$dead_pid" > "$OPENHIKES_SIM_POOL_DIR/$(leftover 1).claim"
 printf 'owner=upsilon\npid=%s\nstarted=\nclaimed=0\n' "$$" > "$OPENHIKES_SIM_POOL_DIR/$(leftover 5).claim"
-for command in "prune --keep 5" "acquire --owner phi --keep-data"; do
+for command in "prune --owner phi --keep 5" "acquire --owner phi --keep-data"; do
     cat > "$work/devices-leftovers.txt" <<EOF
 == Devices ==
 -- iOS 27.0 --
@@ -4433,36 +4458,106 @@ OpenHikes Pool iPad 1 (replacing) ($(leftover 7)) (Shutdown)"
     fi
 done
 
-# A clone an acquire is about to give its name looks the same as one left
-# behind, and only the pool lock says which it is. `rm` is a stub that starts a
-# prune once the acquire has its clone, as it lets go of the template lock, and
-# goes on when that prune waits for the pool lock or has ended.
-second_run_log="$work/second-prune.log"
+# A Pool 1 whose replacement prune cannot end, each in its own way: the clone
+# cannot be renamed and is deleted instead, it cannot be deleted either, and the
+# list that would say whether the old device is gone cannot be read.
+leftovers="$work/devices-leftovers.txt"
+leftover_fixture() {
+    printf '== Devices ==\n-- iOS 27.0 --\n%s    OpenHikes Pool 1 (replacing) (%s) (Shutdown)\n' \
+        "$1" "$(leftover 8)" > "$leftovers"
+}
+leftover_fixture ""
+STUB_DEVICES="$leftovers" STUB_RENAME_FAILS=1 \
+    run_script "sim-pool prune deletes a clone that cannot take the name of a device that is gone" \
+    "$sim_pool" prune --owner phi --keep 5
+if expect_status 0 && expect_absent "$(cat "$leftovers")" "$(leftover 8)" "the devices"; then
+    pass
+fi
+
+leftover_fixture ""
+STUB_DEVICES="$leftovers" STUB_RENAME_FAILS=1 STUB_DELETE_FAILS="$(leftover 8)" \
+    run_script "sim-pool prune fails when it leaves a clone behind" \
+    "$sim_pool" prune --owner phi --keep 5
+if expect_status 1 \
+    && expect_contains "$output" "could not clear $(leftover 8)" "the error"; then
+    pass
+fi
+
+leftover_fixture "    OpenHikes Pool 1 ($(leftover 0)) (Shutdown)
+"
+STUB_DEVICES="$leftovers" STUB_LISTS_BEFORE_FAILING=1 \
+    run_script "sim-pool prune does not take a list it cannot read for a device that is gone" \
+    "$sim_pool" prune --owner phi --keep 5
+if expect_status 1 \
+    && expect_absent "$calls" "simctl rename" "the recorded calls" \
+    && expect_absent "$calls" "simctl delete" "the recorded calls"; then
+    pass
+fi
+
+# Two runs meet an acquire that has its clone and has not renamed it, which is
+# when it lets go of the template lock: `rm` is a stub that then starts the
+# script STUB_ONCE_CLONED names, once.
 cat > "$stub_bin/rm" <<'STUB'
 #!/usr/bin/env bash
 /bin/rm "$@" || exit
-if [[ -n "${STUB_SECOND_RUN:-}" && "${!#}" == "$OPENHIKES_SIM_TEMPLATE_DIR/.lock" ]]; then
-    second_run="$STUB_SECOND_RUN"
-    unset STUB_SECOND_RUN
-    {
-        STUB_CALL_LOG="$STUB_SECOND_RUN_LOG.calls" "$second_run" prune --keep 5 > "$STUB_SECOND_RUN_LOG" 2>&1
-        printf 'exited %s\n' "$?" >> "$STUB_SECOND_RUN_LOG"
-    } > /dev/null 2>&1 &
-    until [[ -e "$STUB_SECOND_RUN_LOG.waited" ]] || grep -q '^exited' "$STUB_SECOND_RUN_LOG" 2>/dev/null; do
-        /bin/sleep 0.1
-    done
+if [[ -n "${STUB_ONCE_CLONED:-}" && "${!#}" == "$OPENHIKES_SIM_TEMPLATE_DIR/.lock" ]]; then
+    once_cloned="$STUB_ONCE_CLONED"
+    unset STUB_ONCE_CLONED
+    "$once_cloned"
 fi
 exit 0
+STUB
+
+# The first kills it. What it leaves is then exactly what it had done, for a
+# later run to end: nothing of the acquire goes on without its lock.
+cat > "$work/kill-the-acquire" <<'STUB'
+#!/usr/bin/env bash
+kill -9 "$(cat "$OPENHIKES_SIM_POOL_DIR/.lock/pid")"
+STUB
+chmod +x "$stub_bin/rm" "$work/kill-the-acquire"
+pool_step release --owner kappa || true
+stopped_clone="A0000000-0000-4000-8000-00000000000b"
+STUB_CLONED_UDID="$stopped_clone" STUB_ONCE_CLONED="$work/kill-the-acquire" \
+    run_script "sim-pool replaces nothing once the acquire is killed" \
+    "$sim_pool" acquire --owner sigma
+if expect_status 137 \
+    && expect_contains "$calls" "simctl clone $pool_template OpenHikes Pool 1 (replacing)" "the recorded calls" \
+    && expect_absent "$calls" "simctl delete" "the recorded calls" \
+    && expect_absent "$calls" "simctl rename" "the recorded calls"; then
+    pass
+fi
+run_script "sim-pool prune clears the clone of an acquire that was killed" \
+    "$sim_pool" prune --owner sigma --keep 5
+if expect_status 0 \
+    && expect_contains "$calls" "simctl delete $stopped_clone" "the recorded calls" \
+    && expect_absent "$calls" "simctl delete $pool_one" "the recorded calls"; then
+    pass
+fi
+
+# The second is a prune, to which that clone looks the same as one left behind:
+# only the pool lock says that it is not. The acquire goes on once the prune
+# waits for that lock, which a stub of `sleep` notes, or has ended.
+cat > "$work/start-a-prune" <<'STUB'
+#!/usr/bin/env bash
+{
+    STUB_CALL_LOG="$STUB_SECOND_RUN_LOG.calls" "$STUB_SECOND_RUN" prune --owner rho --keep 5 \
+        > "$STUB_SECOND_RUN_LOG" 2>&1
+    printf 'exited %s\n' "$?" >> "$STUB_SECOND_RUN_LOG"
+} > /dev/null 2>&1 &
+until [[ -e "$STUB_SECOND_RUN_LOG.waited" ]] || grep -q '^exited' "$STUB_SECOND_RUN_LOG" 2>/dev/null; do
+    /bin/sleep 0.1
+done
 STUB
 cat > "$stub_bin/sleep" <<'STUB'
 #!/usr/bin/env bash
 [[ -z "${STUB_SECOND_RUN_LOG:-}" ]] || : > "$STUB_SECOND_RUN_LOG.waited"
 exec /bin/sleep "$@"
 STUB
-chmod +x "$stub_bin/rm" "$stub_bin/sleep"
-pool_step release --owner kappa || true
+chmod +x "$work/start-a-prune" "$stub_bin/sleep"
+second_run_log="$work/second-prune.log"
 pool_one_clone="A0000000-0000-4000-8000-000000000008"
-STUB_CLONED_UDID="$pool_one_clone" STUB_SECOND_RUN="$sim_pool" STUB_SECOND_RUN_LOG="$second_run_log" \
+STUB_CLONED_UDID="$pool_one_clone" STUB_ONCE_CLONED="$work/start-a-prune" \
+STUB_SECOND_RUN="$sim_pool" STUB_SECOND_RUN_LOG="$second_run_log" \
     run_script "sim-pool leaves alone the clone that a running acquire is about to rename" \
     "$sim_pool" acquire --owner sigma
 while [[ -e "$second_run_log" ]] && ! grep -q '^exited' "$second_run_log"; do sleep 0.1; done
