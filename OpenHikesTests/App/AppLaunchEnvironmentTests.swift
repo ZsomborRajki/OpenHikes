@@ -223,7 +223,7 @@ struct AppLaunchEnvironmentTests {
         #expect(unrequested.stubbedLibraryPhotoCount == nil)
     }
 
-    @Test("the failure, weather and import-selection seams are opt-in")
+    @Test("the failure and weather seams are opt-in")
     func failureAndWeatherSeams() {
         let requested = AppLaunchEnvironment.Configuration(
             arguments: [
@@ -234,7 +234,6 @@ struct AppLaunchEnvironmentTests {
                 "--ui-test-refuse-publication-reset",
                 "--ui-test-refuse-hike-deletion",
                 "--ui-test-refuse-photo-deletion",
-                "--ui-test-lose-import-selection",
                 "--ui-test-weather",
                 "--ui-test-live-maker",
             ]
@@ -246,7 +245,6 @@ struct AppLaunchEnvironmentTests {
         #expect(requested.refusesPublicationReset)
         #expect(requested.refusesHikeDeletion)
         #expect(requested.refusesPhotoDeletion)
-        #expect(requested.losesImportSelection)
         #expect(requested.stubsWeather)
         #expect(requested.asksLiveMakerServices)
         #expect(!quiet.failsFirstSave)
@@ -254,9 +252,6 @@ struct AppLaunchEnvironmentTests {
         #expect(!quiet.refusesPublicationReset)
         #expect(!quiet.refusesHikeDeletion)
         #expect(!quiet.refusesPhotoDeletion)
-        // An import takes the selection on every launch that did not ask for
-        // the losing side of that race.
-        #expect(!quiet.losesImportSelection)
         #expect(!quiet.stubsWeather)
         // The maker's routes and heights stay stubbed unless asked for: an
         // assertion about a route would otherwise be one about Apple's map.
@@ -374,7 +369,6 @@ struct AppLaunchEnvironmentTests {
                 "--ui-test-refuse-publication-reset",
                 "--ui-test-refuse-hike-deletion",
                 "--ui-test-refuse-photo-deletion",
-                "--ui-test-lose-import-selection",
                 "--ui-test-weather",
                 "--ui-test-live-maker",
                 "--ui-test-seed-recording=KoenigsseeRinnkendlsteig",
@@ -392,7 +386,6 @@ struct AppLaunchEnvironmentTests {
         #expect(!configuration.refusesPublicationReset)
         #expect(!configuration.refusesHikeDeletion)
         #expect(!configuration.refusesPhotoDeletion)
-        #expect(!configuration.losesImportSelection)
         #expect(!configuration.stubsWeather)
         #expect(!configuration.asksLiveMakerServices)
         #expect(configuration.seededRecordingFixtureName == nil)
