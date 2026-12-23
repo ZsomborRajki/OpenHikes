@@ -242,12 +242,14 @@ private extension VectorTilePalette {
         /// it was. Each pixel takes the counterpart of the pattern's main color
         /// it is nearest to: translated one at a time, the soft edges, whose
         /// color is known only roughly, would come out as a fringe of their
-        /// own.
+        /// own. `picture` itself where every main color is its own counterpart,
+        /// so that no second copy of it is kept.
         private func recolored(_ picture: CGImage) -> CGImage? {
             guard var bitmap = PatternBitmap(picture) else { return nil }
             let colors = bitmap.mainColors()
-            guard !colors.isEmpty else { return picture }
-            bitmap.replace(colors, with: colors.map { nearest(to: $0) })
+            let own = colors.map { nearest(to: $0) }
+            guard own != colors else { return picture }
+            bitmap.replace(colors, with: own)
             return bitmap.image
         }
 

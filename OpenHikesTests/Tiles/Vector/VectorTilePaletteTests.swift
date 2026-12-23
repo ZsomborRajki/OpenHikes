@@ -138,6 +138,16 @@ struct VectorTilePaletteTests {
         #expect(palette.pattern("carto-pattern-none", unit: 2, from: none) == nil)
         #expect(VectorTilePalette.carto.pattern("carto-pattern-none", unit: 2, from: none) == nil)
     }
+
+    @Test("a palette that changes none of a pattern's colors draws the catalog's own picture, read once")
+    func unchangedPatternsAreTheCatalogs() {
+        let icons = PatternStub(picture: PatternStub.picture(rows: [(0x00FF00, 255), (0x112233, 128)]))
+        for _ in 0..<2 {
+            let drawn = VectorTilePalette.terrain.pattern("carto-pattern-unchanged", unit: 2, from: icons)
+            #expect(drawn === icons.picture)
+        }
+        #expect(icons.asked == 1, "the picture is kept, and its pixels are not read again")
+    }
 }
 
 /// A catalog of one pattern, which counts how often it is asked for.
