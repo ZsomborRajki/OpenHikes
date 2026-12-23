@@ -7069,8 +7069,6 @@ if expect_status 0 \
     pass
 fi
 
-# curl's own retry of a HEAD prints the headers of every attempt, one after
-# the other.
 busy="HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n"
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="${busy}HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
@@ -7082,11 +7080,11 @@ if expect_status 0 \
     pass
 fi
 
-OPENHIKES_R2_ENV="$countries_work/r2.env" STUB_CURL_HEADERS="$busy$busy" \
-    run_script "offline-countries upload stops at a HEAD that R2 keeps failing" \
+OPENHIKES_R2_ENV="$countries_work/r2.env" STUB_CURL_HEADERS="${busy}HTTP/1.1 403 Forbidden\r\n\r\n" \
+    run_script "offline-countries upload stops at a HEAD that R2 refuses once asked again" \
     "$offline_countries" upload "$countries_work/out"
 if expect_status 1 \
-    && expect_contains "$output" "R2 answered 503 when asked for countries/SI-20261117.pmtiles" "the error" \
+    && expect_contains "$output" "R2 answered 403 when asked for countries/SI-20261117.pmtiles" "the error" \
     && expect_absent "$calls" " -T " "the requests"; then
     pass
 fi
