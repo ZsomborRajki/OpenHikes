@@ -10,25 +10,6 @@ import OpenHikesData
 import SwiftUI
 
 extension MapSheet {
-    /// The four screens about a hike's places. A switch of its own so the sheet's
-    /// list of destinations stays one the linter allows.
-    @ViewBuilder
-    func placesDestination(for route: SheetRoute) -> some View {
-        switch route {
-        case let .place(hike, placeID):
-            placeDestination(placeID, of: hike)
-        case let .newPlace(hike, spot):
-            placeAdderDestination(at: spot, on: hike, session: presentation.placeAdder(for: route))
-        case let .placesAround(hike):
-            placesAroundDestination(of: hike, search: presentation.placesAroundSearch(for: route))
-        case let .placesNearby(hike):
-            placesNearbyDestination(of: hike, session: presentation.placesNearby(for: route))
-        case .commonsPhoto, .commonsPhotos, .communityHike, .hike, .pendingPhotos, .offlineCountries,
-            .pendingSubmission, .recording, .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
-            EmptyView()
-        }
-    }
-
     /// *Places Around Trail*. A press on the map opens *Add Place* at that spot,
     /// over this screen. What the screen has found is kept by the presentation, so
     /// a rotation neither closes the card open on it nor asks again.

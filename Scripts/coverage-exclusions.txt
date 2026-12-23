@@ -202,7 +202,7 @@
 #
 # Seven arrived on 2026-11-18 with the downloaded countries (#1482):
 # *Offline Maps* pushed into the map sheet (`OfflineCountriesScreen`, with
-# `MapSheet+OfflineCountries` its destination beside the totals'), the list
+# `MapSheet+OfflineCountries` its destination), the list
 # it and Settings share (`OfflineCountriesList`, `OfflineCountryRow`), the
 # row that opens it on *Map Modes* (`MapModesOfflineMapsRow`), Settings' row
 # (`OfflineCountriesSettingsRow`) and the hike screen's *Offline* tile on the

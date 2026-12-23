@@ -234,22 +234,6 @@ struct MapSheet: View {
         .accessibilityIdentifier("settings-button")
     }
 
-    /// The screens about the shared list rather than the library.
-    @ViewBuilder
-    private func communityDestination(for route: SheetRoute) -> some View {
-        switch route {
-        case let .communityHike(listing):
-            communityHikeDestination(listing)
-        case let .pendingSubmission(pending):
-            pendingSubmissionDestination(pending)
-        case let .pendingPhotos(pending):
-            pendingPhotosDestination(pending)
-        case .commonsPhoto, .commonsPhotos, .hike, .newPlace, .place, .placesAround, .offlineCountries,
-            .placesNearby, .recording, .routeEdit, .routeStyle, .totals, .trailDraft, .walk:
-            EmptyView()
-        }
-    }
-
     /// Somebody else's hike, or nothing on a launch that must not reach CloudKit:
     /// see ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
     @ViewBuilder
@@ -290,50 +274,28 @@ struct MapSheet: View {
 
     @ViewBuilder
     private func navigationDestinationView(for route: SheetRoute) -> some View {
+        // swiftlint:disable:previous cyclomatic_complexity
+        // The rule counts each case as a branch, and this is a list.
         switch route {
-        case .hike(let hike):
-            HikeDetailView(
-                hike: hike,
-                highlight: highlight,
-                mapController: mapController,
-                autoSave: appModel.autoSaveController,
-                settings: appModel.storedSettings,
-                locationManager: appModel.locationManager,
-                backgroundTracker: appModel.backgroundTracker,
-                selectedLine: appModel.selectedLine,
-                lineStoreWatch: appModel.selectedLineStoreWatch,
-                trailGraphProvider: appModel.trailGraphProvider,
-                routeShading: appModel.routeShading,
-                walkSession: appModel.walkSession,
-                photoCapture: photoCapture,
-                photoPins: photoPins,
-                placePins: placePins,
-                communityTransport: appModel.communityTransport,
-                hikeLinks: appModel.hikeLinks,
-                watchLink: appModel.watchLink,
-                onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
-                onOpenPlace: { placeID in openPlace(placeID, of: hike) },
-                onFindPlaces: { presentation.path.append(.placesAround(hike)) },
-                onOpenWalk: { walk in presentation.path.append(.walk(walk)) },
-                onZoomToRoute: presentation.makeRoomForTheMap,
-                onDelete: deleteFromItsScreen,
-                onWithdraw: { withdrawingHike = $0 },
-                isSheetCompact: presentation.isCompact,
-                interaction: presentation.hikeInteraction(for: hike)
-            )
-            // A push over the hike runs this builder again, and the closures
-            // make every copy a new view: see `HikeDetailView+Equatable.swift`.
-            .equatable()
-        case .commonsPhoto, .commonsPhotos:
-            commonsDestination(for: route, among: appModel.community.areaPhotos)
-        case .communityHike, .pendingSubmission, .pendingPhotos:
-            communityDestination(for: route)
-        case .place, .newPlace, .placesAround, .placesNearby:
-            placesDestination(for: route)
-        case .trailDraft: trailDraftDestination
+        case let .commonsPhoto(photo): commonsPhotoDestination(photo, route: route)
+        case let .commonsPhotos(photos): commonsPhotosDestination(photos, route: route)
+        case let .communityHike(listing): communityHikeDestination(listing)
+        case let .hike(hike): hikeDestination(hike)
+        case let .newPlace(hike, spot):
+            placeAdderDestination(at: spot, on: hike, session: presentation.placeAdder(for: route))
+        case .offlineCountries: offlineCountriesDestination(for: route)
+        case let .pendingPhotos(pending): pendingPhotosDestination(pending)
+        case let .pendingSubmission(pending): pendingSubmissionDestination(pending)
+        case let .place(hike, placeID): placeDestination(placeID, of: hike)
+        case let .placesAround(hike):
+            placesAroundDestination(of: hike, search: presentation.placesAroundSearch(for: route))
+        case let .placesNearby(hike):
+            placesNearbyDestination(of: hike, session: presentation.placesNearby(for: route))
         case .recording: recordingDestination
-        case .totals, .offlineCountries: overviewDestination(for: route)
-        case .routeEdit, .routeStyle: routeDestination(for: route)
+        case let .routeEdit(hike): routeEditDestination(of: hike, route: route)
+        case let .routeStyle(hike): RouteStyleView(hike: hike)
+        case .totals: LibraryTotalsView(onOpenHike: openRecord)
+        case .trailDraft: trailDraftDestination
         case let .walk(walk): walkDestination(walk, route: route)
         }
     }
@@ -355,6 +317,45 @@ private extension MapSheet {
             .environment(\.sheetDepth, (index ?? 0) + 1)
             // Whose height the side panel takes.
             .sidePanelScreen(depth: index.map { $0 + 1 })
+    }
+}
+
+// MARK: - The hike
+
+private extension MapSheet {
+    func hikeDestination(_ hike: Hike) -> some View {
+        HikeDetailView(
+            hike: hike,
+            highlight: highlight,
+            mapController: mapController,
+            autoSave: appModel.autoSaveController,
+            settings: appModel.storedSettings,
+            locationManager: appModel.locationManager,
+            backgroundTracker: appModel.backgroundTracker,
+            selectedLine: appModel.selectedLine,
+            lineStoreWatch: appModel.selectedLineStoreWatch,
+            trailGraphProvider: appModel.trailGraphProvider,
+            routeShading: appModel.routeShading,
+            walkSession: appModel.walkSession,
+            photoCapture: photoCapture,
+            photoPins: photoPins,
+            placePins: placePins,
+            communityTransport: appModel.communityTransport,
+            hikeLinks: appModel.hikeLinks,
+            watchLink: appModel.watchLink,
+            onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
+            onOpenPlace: { placeID in openPlace(placeID, of: hike) },
+            onFindPlaces: { presentation.path.append(.placesAround(hike)) },
+            onOpenWalk: { walk in presentation.path.append(.walk(walk)) },
+            onZoomToRoute: presentation.makeRoomForTheMap,
+            onDelete: deleteFromItsScreen,
+            onWithdraw: { withdrawingHike = $0 },
+            isSheetCompact: presentation.isCompact,
+            interaction: presentation.hikeInteraction(for: hike)
+        )
+        // A push over the hike runs this builder again, and the closures
+        // make every copy a new view: see `HikeDetailView+Equatable.swift`.
+        .equatable()
     }
 }
 
