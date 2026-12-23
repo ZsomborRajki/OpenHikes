@@ -3,23 +3,17 @@
 //  OpenHikes
 //
 //  What the community button on a hike's screen looks like and says, for each
-//  ``CommunityShareState``.
-//
-//  *Waiting for a person* and *uploaded, but the queue has not heard* are each
-//  one fact whether a hike or its photographs were sent, so each is one glyph,
-//  and the label says which was sent.
+//  ``CommunityShareState``. One glyph for each fact, whether a hike or its
+//  photographs were sent, and the label says which.
 //
 
 import Foundation
 
-/// The community button's glyph and what VoiceOver says about it.
 struct CommunityShareButtonAppearance {
-    /// The SF Symbol the toolbar draws.
     let symbol: String
-    /// Spoken in place of the glyph, which says nothing on its own.
     let label: String
-    /// Spoken after the label, for the states where the glyph alone does not
-    /// say what a tap will do. Empty where it does.
+    /// What a tap does, for the states where the glyph and the label do not
+    /// say. Empty where they do.
     let hint: String
 
     init(_ state: CommunityShareState) {
@@ -30,9 +24,6 @@ struct CommunityShareButtonAppearance {
             self.init(
                 symbol: "person.2",
                 label: String(localized: "Share with the community"),
-                // The glyph and the label already say it, and a hint that
-                // repeats the label is a second thing to listen to for no
-                // second fact.
                 hint: ""
             )
         case .refused(let reason):
@@ -55,8 +46,7 @@ struct CommunityShareButtonAppearance {
                 )
             )
         case .published(let contribution):
-            // The glyph and the label are the hike's whatever its photographs
-            // are doing, and the hint names those.
+            // The hint alone names the photographs.
             self.init(
                 symbol: "person.2.fill",
                 label: String(localized: "Published to the community"),
@@ -71,13 +61,8 @@ struct CommunityShareButtonAppearance {
         self.hint = hint
     }
 
-    /// An upload that is on the server and that no reviewer will be shown until
-    /// the hiker finishes sending it.
-    ///
-    /// Worded for what is true rather than for what is reassuring: the upload
-    /// *is* there, it has *not* been sent for review, and the hiker can finish
-    /// it or take it back. Nothing here says it is waiting, because nobody is
-    /// waiting on it.
+    /// On the server, and shown to no reviewer until the hiker finishes
+    /// sending it. So it is never said to be waiting.
     private static func uploadedNotQueued(_ kind: CommunityUploadKind) -> Self {
         switch kind {
         case .route:
@@ -106,7 +91,7 @@ struct CommunityShareButtonAppearance {
         }
     }
 
-    /// A trail the list already has, where only the photographs can go.
+    /// A trail the list already has, which only the photographs can go to.
     private static func photographs(_ contribution: CommunityContributionState) -> Self {
         switch contribution {
         case .notShared:
@@ -140,8 +125,7 @@ struct CommunityShareButtonAppearance {
         }
     }
 
-    /// What a live hike's menu holds, which depends on where its photographs
-    /// are rather than on the hike — the hike is published and stays that way.
+    /// What the menu holds, which depends on the photographs alone.
     private static func publishedHint(_ contribution: CommunityContributionState) -> String {
         switch contribution {
         case .notShared:

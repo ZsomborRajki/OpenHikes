@@ -2,7 +2,8 @@
 //  HikeDetailComponents.swift
 //  OpenHikes
 //
-//  Helper views used only by HikeDetailView.
+//  Leaf views of ``HikeDetailView``, most of them a boundary that keeps one
+//  observable read out of its body.
 //
 
 import Foundation
@@ -11,26 +12,15 @@ import OpenHikesShared
 import SwiftData
 import SwiftUI
 
-/// The one tile the hike detail's action row is built from — Zoom, Follow,
-/// Offline and Share. See ``HikeActionRow``.
-///
-/// Liquid Glass rather than the filled `.quaternary` rectangle each of the
-/// three used to carry a copy of. These are controls, and glass is the
-/// controls layer: the tiles now float over the sheet the way the `.glass`
-/// buttons beside them do, and `.interactive()` gives them the same press
-/// response, which a filled rectangle behind a `.plain` button never had.
-///
-/// The read-only ``StatList`` deliberately did *not* move with them. It is
-/// content, not a control, and glass drawn behind content inside a glass sheet
-/// reads as neither.
+/// The tile of ``HikeActionRow``. Glass, because it is a control; the
+/// read-only figures are not.
 struct ActionTile<Content: View>: View {
     private let tint: Color
     private let isProminent: Bool
     private let content: Content
 
-    /// - Parameter isProminent: Fills the glass with `tint` and draws the
-    ///   content white — the look of a switch that is on, for the one tile in
-    ///   the row that is a switch.
+    /// - Parameter isProminent: Fills the glass with `tint`, the look of a
+    ///   switch that is on.
     init(tint: Color = .accentColor, isProminent: Bool = false, @ViewBuilder _ content: () -> Content) {
         self.tint = tint
         self.isProminent = isProminent
@@ -53,64 +43,44 @@ nonisolated enum ActionTileMetrics {
     static let cornerRadius: CGFloat = 12
     static let contentSpacing: CGFloat = 5
     static let verticalPadding: CGFloat = 8
-    /// Under the 12pt gap between tiles, so a row reads as separate targets at
-    /// rest and merges as it tightens.
+    /// Under the 12-point gap between tiles, so they read as separate at rest
+    /// and merge as the row tightens.
     static let glassSpacing: CGFloat = 10
 }
 
-/// How far along the trail the tracked position is, as a percentage and a
-/// bar.
-///
-/// Isolated for the same reason the graph's moving marks are (see
-/// `ElevationChartView`): it reads `TrackerState` directly, so an auto-follow
-/// tick invalidates this row alone rather than `HikeDetailView.body`. It also
-/// makes a bad route match legible — "97%" while standing at the trailhead is
-/// the symptom that a fix was matched to the wrong leg of an out-and-back,
-/// which a marker on a graph hides far better than a number does.
+/// How far along the trail the hiker is, as figures and a bar. Reads the
+/// tracker and the session, so a matched fix redraws this row alone.
 struct TrailProgressView: View {
-    /// The hike this row is drawn for, for the bar's colour and to know
-    /// whether the walk under way is its own.
+    /// For the bar's colour, and for whether the walk under way is its own.
     let hike: Hike
     let profile: RouteProfile
-    /// Tracker/live-follow positions — see ``TrackerState``.
     let tracker: TrackerState
-    /// Holds the walk under way, if any. Read here for the same reason
-    /// `tracker` is: a matched fix that extends the walk redraws this row and
-    /// nothing above it.
     let session: TrailWalkSession
 
     var body: some View {
-        // The live match when auto-follow has one, otherwise wherever the
-        // tracker was last left: a scrub, or the start of the trail.
+        // The live match when there is one, otherwise where the tracker was
+        // left.
         let live = tracker.liveTrackerDistance
         let distance = live ?? tracker.trackerDistance
-        // While this hike is being walked, the percentage is coverage: what
-        // the walk has actually spanned rather than where the hiker stands.
+        // On a walk the percentage is what the walk has covered, not where the
+        // hiker stands.
         let walking = session.walkedHikeID == hike.id ? session : nil
         let walked = walking?.coveredFraction
-        // The distance left is not. It is the walk's own way to the end it is
-        // going for, which is what the time left beside it times: a hiker who
-        // turned back has the way back ahead of them, and none of the ground
-        // beyond the turn they never covered (#1304). Read here for the
-        // reason the coverage is, and it moves on ground already covered,
-        // where the coverage does not. The chart's manual position is
-        // independent.
+        // And the distance left is the walk's own way to the end it is going
+        // for, which the time left beside it times: a hiker who turned back
+        // has the way back ahead of them.
         let remaining = walking?.metersLeft ?? profile.remainingDistanceMeters(atDistance: distance)
         let fraction = walked ?? profile.fractionComplete(atDistance: distance) ?? 0
         let percent = WidgetFormat.wholePercent(fraction)
         let percentage = WidgetFormat.percent(fraction)
         let caption = walked == nil ? percentage : String(localized: "\(percentage) hiked")
-        // How long that is, while a walk is under way — the rest of the route
-        // at this walk's own pace. Read here, per matched fix, for the reason
-        // the coverage is: this row and nothing above it redraws.
+        // At this walk's own pace.
         let timeLeft = walking?.secondsLeft()
         let left = timeLeft.map { String(localized: "\(Self.length(remaining)) · \(HikeFormat.travelTime($0)) left") }
             ?? String(localized: "\(Self.length(remaining)) left")
 
         VStack(alignment: .leading, spacing: walked == nil ? 6 : 10) {
             if walked != nil {
-                // A walk under way reads like Maps' navigation card: the three
-                // numbers a hiker glances down for, big, and the bar under them.
                 WalkFigures(remaining: Self.length(remaining), timeLeft: timeLeft)
             } else {
                 HStack(spacing: 6) {
@@ -142,13 +112,9 @@ struct TrailProgressView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title(walking: walked != nil, live: live != nil))
-        // The covered length as well as the percentage: a percentage of a long
-        // trail hides a hiker's first few hundred metres, and this is the
-        // value a test waits on to know a fix landed.
-        //
-        // Through the same formatter as the remaining figure beside it. The
-        // word "metres" used to be written into the sentence, so a US hiker
-        // heard a distance in metres followed by one in miles.
+        // The covered length too, because a percentage of a long trail hides
+        // the first few hundred metres. A UI test waits on it to know a fix
+        // landed.
         .accessibilityValue(
             Self.spokenValue(
                 percent: percent,
@@ -160,9 +126,8 @@ struct TrailProgressView: View {
         .accessibilityIdentifier("trail-progress")
     }
 
-    /// Built a clause at a time rather than as one `+` chain inside the
-    /// modifier: Xcode 26.6's type checker gives up on the chain, which fails
-    /// the CodeQL build while Xcode 27 compiles it.
+    /// A clause at a time: the older compiler of the CodeQL build gives up on
+    /// one `+` chain.
     private static func spokenValue(
         percent: Int,
         covered: Double?,
@@ -171,9 +136,8 @@ struct TrailProgressView: View {
     ) -> String {
         let remainingClause = String(localized: "\(length(remaining)) remaining")
         guard let covered else { return String(localized: "\(percent) percent, \(remainingClause)") }
-        // The time before the distance left rather than after it, so
-        // "remaining" stays the last thing said — and the last field, which is
-        // what the walk suite reads the distance off.
+        // "remaining" stays last: the walk suite reads the distance off the
+        // last field.
         var clauses = [
             String(localized: "\(percent) percent hiked"),
             String(localized: "\(length(covered)) covered"),
@@ -200,17 +164,12 @@ struct TrailProgressView: View {
     }
 }
 
-/// The walk's own figures, the way Apple Maps' navigation card draws them:
-/// how long is left at this walk's pace, how far, and the clock time that
-/// puts the hiker at the end.
-///
-/// Laid out by ``StatStrip``, which turns the three into a column at an
-/// accessibility text size. Silent to VoiceOver, like everything else inside
-/// ``TrailProgressView``: the row speaks all of it as one value.
+/// Time left, distance left and the clock time at the end, as Maps' navigation
+/// card has them. Silent to VoiceOver: ``TrailProgressView`` speaks it all as
+/// one value.
 private struct WalkFigures: View {
     let remaining: String
-    /// `nil` until the walk has a pace to project — the first few hundred
-    /// metres — when only the distance is worth a number.
+    /// `nil` until the walk has a pace to project.
     let timeLeft: TimeInterval?
 
     var body: some View {
@@ -242,20 +201,12 @@ private struct WalkFigures: View {
     }
 }
 
-/// The line under a hike's name, led by a dot of the hike's colour.
-///
-/// The colour was a tile beside the name, with the hiking figure every hike
-/// had in it. The figure said nothing and the tile cost a long name a line,
-/// so the name has the row to itself, as a Maps place card's does, and the
-/// colour is a dot here: enough to say which row and which line on the map
-/// this screen is.
-///
-/// A view of its own, so a new tint redraws the dot and nothing above it.
+/// The line under a hike's name, led by a dot of the hike's colour. A view of
+/// its own, so a new tint redraws only this.
 struct HikeHeaderSubtitle: View {
     let hike: Hike
     let text: String
-    /// About a capital's height in the subheadline the text is set in, and
-    /// scaled with it, so the dot stands on the baseline as a letter would.
+    /// About a capital's height in the text beside it, and scaled with it.
     @ScaledMetric(relativeTo: .subheadline) private var dotSize: CGFloat = 10
 
     var body: some View {
@@ -263,27 +214,20 @@ struct HikeHeaderSubtitle: View {
             Circle()
                 .fill(hike.tintOpaque)
                 .frame(width: dotSize, height: dotSize)
-                // Decoration: the colour is the row's and the map line's,
-                // and neither is named by it.
                 .accessibilityHidden(true)
             Text(text)
         }
     }
 }
 
-/// Keeps route-tint changes inside the chart wrapper while tracker updates
-/// continue to invalidate only what reads them inside `ElevationChartView`:
-/// its readout, the marks it draws over its plot, and the value it speaks.
-///
-/// The map's colours for the line are read here too, for the same reason:
-/// they are measured after the screen opens, and the answer landing redraws
-/// the graph and nothing above it — see ``ElevationChartShade``.
+/// Holds the reads of the hike's tint and of the map's colours for the line,
+/// which are measured after the screen opens, so that either redraws the graph
+/// alone.
 struct HikeElevationChart: View {
     let hike: Hike
     let profile: RouteProfile
     let tracker: TrackerState
-    /// What the map colours the selected hike's line by, or `nil` where
-    /// there is no map.
+    /// `nil` where there is no map.
     var shading: RouteShading?
     let onScrub: (Double) -> Void
     let onScrubbingChanged: (Bool) -> Void
@@ -301,44 +245,34 @@ struct HikeElevationChart: View {
     }
 }
 
-/// The card under the graph while there is something to follow: how far
-/// along the trail the hiker is, and the walk under way.
+/// The card under the graph: how far along the trail the hiker is, and the
+/// walk under way.
 ///
-/// **Not drawn for a trail nobody is on.** The card stood under every hike's
-/// graph, and with no fix on the line and no walk it could only say where
-/// the graph's tracker had been left, which the readout over the graph says
-/// already. *Follow* is on for a hike until it is turned off, so the switch
-/// alone says nothing about that: the card is up while a fix is matched onto
-/// this trail or it is being hiked, and while another is, for the line that
-/// says which.
+/// Up while a fix is matched onto this trail, while it is being hiked, and
+/// while another is, for the line that says which. Not for a trail nobody is
+/// on, whatever *Follow* says, because Follow is on until it is turned off.
 ///
-/// ``WalkControls`` is in the hierarchy either way, exactly where it was: it
-/// draws nothing without a walk, and it is what opens the summary of one
-/// that reached the trail's end by itself.
+/// ``WalkControls`` stays in the hierarchy either way: it draws nothing
+/// without a walk, and it opens the summary of one that ended by itself.
 ///
-/// A view of its own, so that what decides whether the card is up is read
-/// here and not by the screen, and none of it moves with a fix: whether the
-/// tracker has a match at all (``TrackerState/isOnTrail``), and which hike
-/// the session is walking, its coarse state, as ``WalkControls`` reads it.
+/// What this body reads does not move with a fix: ``TrackerState/isOnTrail``,
+/// and which hike the session is walking.
 struct HikeProgressCard: View {
     let hike: Hike
     let profile: RouteProfile
     let tracker: TrackerState
     let session: TrailWalkSession
-    /// Clear space over the card while it is up. The screen stacks it under
-    /// the graph with no spacing of the stack's own, so a card that is not
-    /// up leaves no gap behind.
+    /// Clear space over the card while it is up. The screen's stack has none,
+    /// so a card that is down leaves no gap.
     var topSpacing: CGFloat = 0
     let onOpenWalk: (HikeWalk) -> Void
 
-    /// What of the card is drawn, for a hike the hiker is or is not on,
-    /// while the session walks this hike, another, or none.
+    /// What of the card is drawn.
     nonisolated struct Parts: Equatable, Sendable {
-        /// How far along this trail the hiker is: while a fix is matched
-        /// onto it, and while it is hiked, matched just now or not.
+        /// While a fix is matched onto this trail, and while it is hiked,
+        /// matched just now or not.
         let progress: Bool
-        /// The card itself, which is also up for the line that says another
-        /// trail is the one being hiked.
+        /// Also up for the line that says another trail is being hiked.
         let card: Bool
 
         init(isOnTrail: Bool, hikeID: UUID, walkedHikeID: UUID?) {
@@ -354,8 +288,7 @@ struct HikeProgressCard: View {
             if parts.progress {
                 TrailProgressView(hike: hike, profile: profile, tracker: tracker, session: session)
             }
-            // Reads the session the way the bar reads `tracker`: as a
-            // reference this body hands on.
+            // Handed on as a reference.
             WalkControls(hike: hike, session: session, onOpenWalk: onOpenWalk)
         }
         .padding(.vertical, isUp ? StatCardMetrics.listPadding : 0)
@@ -371,23 +304,16 @@ struct HikeProgressCard: View {
     }
 }
 
-/// Keeps the empty chart's tint observation out of `HikeDetailView.body`.
-///
-/// A hike with no heights at all has them read once from the elevation
-/// squares and saved onto it — see ``HikeElevationFill``. The chart then
-/// takes this card's place, because the line the detail screen keys its
-/// profile on has changed.
-///
-/// Whether the line has heights is asked of the line the screen read off the
-/// main actor (``ShownLine``), and not of `hike.route`: reading the column
-/// here would decode the whole line on the main actor (#1252).
+/// Holds the read of the hike's tint, and has the heights of a hike with none
+/// read from the elevation squares (``HikeElevationFill``). The graph takes
+/// this card's place once they are saved, because the line has then changed.
 struct HikeElevationPlaceholder: View {
     let hike: Hike
     let line: ShownLine
 
     @Environment(\.modelContext) private var context
-    /// The request whose answer is out. Only its own end clears it: a new
-    /// line starts the next request while this one is still winding down.
+    /// The request whose answer is out. Only its own end clears it, because a
+    /// new line starts the next request while this one winds down.
     @State private var reading: HikeElevationFill.Request?
 
     var body: some View {
@@ -396,8 +322,6 @@ struct HikeElevationPlaceholder: View {
             tint: hike.tintOpaque,
             message: reading == request ? "Reading elevation\u{2026}" : Self.message
         )
-        // Keyed on the line turning out to need heights, and on the line
-        // itself — see ``HikeElevationFill/Request``.
         .task(id: request) {
             guard request.isFillable, let source = OpenHikesModel.makeTrailElevationSource() else { return }
             reading = request
@@ -406,14 +330,10 @@ struct HikeElevationPlaceholder: View {
         }
     }
 
-    // "in this file" for as long as every hike without heights had arrived as
-    // one. A recorded walk with no barometer never had a file, and neither
-    // has a drawn trail whose heights could not be read when it was saved.
     private static let message: LocalizedStringKey = "No elevation data for this hike"
 }
 
-/// Owns the high-frequency download observations so per-tile progress only
-/// rebuilds this tile rather than the entire hike detail hierarchy.
+/// Holds the per-tile progress reads.
 struct OfflineDownloadButton: View {
     let downloader: OfflineTileDownloader
     let canDownload: Bool
@@ -431,9 +351,7 @@ struct OfflineDownloadButton: View {
         }
         .buttonStyle(.plain)
         .disabled(!canDownload && downloader.phase != .downloading)
-        // The tile's text is a bare "45%" or "Saved", which says nothing about
-        // what the button does — so the action is named here and the progress
-        // is carried as the value.
+        // The tile shows a bare "45%" or "Saved", so the action is named here.
         .accessibilityLabel(
             downloader.phase == .downloading
                 ? String(localized: "Cancel offline map download")
@@ -441,15 +359,9 @@ struct OfflineDownloadButton: View {
         )
         .accessibilityValue(accessibilityValue)
         .accessibilityIdentifier("offline-download-button")
-        // A download is the longest wait in the app and the one a hiker walks
-        // away from, so the two ways it settles are worth feeling.
-        //
-        // The other three are not, and each for its own reason. `downloading`
-        // is the wait itself; `idle` is a cancel the hiker asked for a moment
-        // ago; and `needsSpace` has not settled at all — it is the run stopping
-        // to ask a question, and it raises an alert to ask it. Answering that
-        // one belongs with the ambient haptics this change deliberately leaves
-        // out, not with the outcomes.
+        // A download is a long wait, so both ways it settles are felt. The
+        // others are the wait itself, a cancel the hiker asked for, and a
+        // question an alert is asking.
         .sensoryFeedback(trigger: downloader.phase) { _, phase in
             switch phase {
             case .finished: HapticMoment.outcomeSucceeded.feedback
@@ -497,7 +409,7 @@ struct OfflineDownloadButton: View {
     }
 }
 
-/// Keeps the per-tile `total` observation out of `HikeDetailView.body`.
+/// Holds the reads of the tile count.
 struct OfflineDownloadStatus: View {
     let downloader: OfflineTileDownloader
     let idleNote: String?
@@ -508,8 +420,8 @@ struct OfflineDownloadStatus: View {
         case .finished: String(localized: "Saved for offline use.")
         case .downloading where downloader.total == 0: String(localized: "Preparing offline tiles…")
         case .downloading: String(localized: "Saving \(downloader.total) tiles…")
-        // The confirmation carries the detail; this only has to stop the row
-        // reading as idle while a dialog is up behind it.
+        // The alert carries the detail: this only keeps the row from reading
+        // as idle behind it.
         case .needsSpace: String(localized: "Waiting for space to be freed…")
         case .idle: idleNote
         }
@@ -526,35 +438,25 @@ struct OfflineDownloadStatus: View {
     }
 }
 
-/// How this hike sits on the map, as one card: the way to the screen that
-/// restyles its line, what of the map is kept for it with no signal, and the
-/// way to delete that.
-///
-/// The last two stood under the card, as a centred caption and a line with a
-/// small button, belonging to nothing. They are rows of it now.
-///
-/// Owns the auto-save manifest's observations, so each drain updates this
-/// card and nothing above it. The parent is told only when a debounced byte
-/// measurement should be scheduled.
+/// How this hike sits on the map: the way to restyle its line, what of the map
+/// is kept for it, and the way to delete that. Holds the auto-save manifest's
+/// reads, and tells the screen only when the size needs measuring.
 struct HikeMapCard: View {
     /// What the selected map offers a hike for use with no signal.
     enum MapKind: Equatable {
-        /// One of MapKit's own, which fetches no tile to keep. The name is
-        /// the selected map's, not a fixed one, because there are two such
-        /// maps to be on.
+        /// One of MapKit's own, which has no tile to keep. There are two, so
+        /// it is named.
         case system(name: String)
-        /// A download of its own: a bulk download along the trail, or
-        /// countries.
+        /// By a bulk download along the trail, or by country.
         case downloadable
-        /// Neither, so the tiles kept as they are browsed are all it has.
+        /// Kept only as it is browsed.
         case browsedOnly
     }
 
     let hike: Hike
     let autoSave: AutoSaveController
     let downloader: OfflineTileDownloader
-    /// Read here, by this view alone, for whether *Auto-Save Tiles* is on:
-    /// the hike screen above re-runs for none of it.
+    /// Read by this view alone, for the *Auto-Save Tiles* switch.
     let settings: StoredSettings
     let storedBytes: Int64?
     let map: MapKind
@@ -562,10 +464,8 @@ struct HikeMapCard: View {
     let deleteStoredTiles: () -> Void
 
     var body: some View {
-        // The device-local record, read once for the pass. Each passthrough on
-        // `Hike` fetches it again for a hike that has none — every hike another
-        // device synced here, until this one stores something for it — so
-        // asking them one at a time was five fetches a pass.
+        // Read once a pass: each passthrough on `Hike` fetches the row again
+        // for a hike that has none, as every hike synced from another device.
         let local = hike.localState
         let autoSavedCount = local?.autoSavedTileKeys.count ?? 0
         PlaceCardList(title: String(localized: "On the Map")) {
@@ -585,13 +485,10 @@ struct HikeMapCard: View {
 
     /// What the idle row says about this hike's map with no signal.
     ///
-    /// The saving notes are read off the controller, not the switch: they are
-    /// true only while this hike is the one being saved for, which a hike
-    /// whose saved map was just deleted is not until it is selected again or
-    /// the switch is moved.
-    /// The pointer to Settings is for the maps with no download, the only
-    /// ones where a hiker who never finds the switch has no map offline, and
-    /// only while it is off.
+    /// The saving notes ask the controller, not the switch, because a hike
+    /// whose saved map was just deleted is not being saved for while the
+    /// switch is on. The pointer to Settings is for the maps with no download
+    /// alone.
     private func autoSaveNote(autoSavedCount count: Int) -> String? {
         if case let .system(name) = map {
             return String(localized: """
@@ -612,7 +509,6 @@ struct HikeMapCard: View {
         """)
     }
 
-    /// What is kept, how much room it takes, and the button that deletes it.
     private var storedTilesRow: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
@@ -640,7 +536,6 @@ struct HikeMapCard: View {
             .glassButtonStyle()
             .controlSize(.small)
             .minimumTapTarget()
-            // "Delete" alone doesn't say what goes.
             .accessibilityLabel("Delete this hike’s offline tiles")
             .accessibilityIdentifier("delete-offline-tiles-button")
         }

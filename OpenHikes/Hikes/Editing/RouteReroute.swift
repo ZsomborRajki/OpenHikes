@@ -2,25 +2,13 @@
 //  RouteReroute.swift
 //  OpenHikes
 //
-//  Drawing a stretch of a hike's line along another path: who is asked for
-//  the path, and what comes back.
+//  Drawing a stretch of a hike's line along another path. The trail maker's
+//  router is asked (``TrailLegRouting``), so its cache and its manners towards
+//  Overpass are shared.
 //
-//  ## The maker's router, not one of its own
-//
-//  *Edit Route* asks the same question the trail maker asks about a leg
-//  between two stops — what is the way from here to there over mapped paths
-//  — so it asks the same router, with its graph of trails and the roads that
-//  join them, its cache of answers and its manners towards Overpass (see
-//  ``TrailLegRouting``). A pull through a spot is two such legs, asked one
-//  after the other.
-//
-//  ## A straight leg is still an answer
-//
-//  The router never refuses: a leg it cannot route comes back straight. For
-//  a pull that is the answer — the hiker said the line went through there,
-//  and where no path is mapped it goes there straight. *Follow Trails* asks
-//  for mapped ground and nothing else, so it reads ``Way/isMapped`` and says
-//  when there is none.
+//  A leg the router cannot route comes back straight. For a pull that is the
+//  answer: the hiker said the line went through there. *Follow Trails* wants
+//  mapped ground and nothing else, so it reads ``Way/isMapped``.
 //
 
 import Algorithms
@@ -31,11 +19,11 @@ import OpenHikesData
 nonisolated enum RouteReroute {
     /// Who draws a path, and who knows where the junctions are.
     struct Services: Sendable {
-        /// The trail maker's router. `nil` on a launch without one, where a
-        /// stretch can still be straightened or taken out.
+        /// `nil` on a launch without one, where a stretch can still be
+        /// straightened or taken out.
         var router: (any TrailLegRouting)?
-        /// The trail graph a line's junctions are read from, which is what a
-        /// pull on the map is bounded by — see ``TrailJunctionFinder``.
+        /// Where a line's junctions are read from, which bound a pull on the
+        /// map: see ``TrailJunctionFinder``.
         var graph: (any TrailGraphProviding)?
     }
 

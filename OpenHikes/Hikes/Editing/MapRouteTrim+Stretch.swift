@@ -2,30 +2,20 @@
 //  MapRouteTrim+Stretch.swift
 //  OpenHikes
 //
-//  *Edit Route*'s half of the map beyond the two cuts: the stretch the
-//  handles pick out, and a line held and pulled through another spot. See
-//  `RouteTrimSession+Steps.swift`, whose steps this asks for.
+//  *Edit Route*'s half of the map beyond the two cuts: the stretch the handles
+//  pick out, and a line held and pulled through another spot. The steps are
+//  `RouteTrimSession+Steps.swift`'s.
 //
-//  ## A stretch picked out
-//
-//  While the handles pick a stretch out they cut nothing, so the two covers
-//  that gray a cut-off end stroke nothing, and the whole line goes on the
-//  map once more, dashed in orange as a section to check is, stroked between
-//  the handles. A handle moving is again two numbers written to one renderer.
-//
-//  ## A pull
-//
-//  A finger held on the line takes hold of it there. The stretch that would
-//  be redrawn — out to the nearest junction each side, or as far as the
-//  map's zoom gives — is covered in gray, and a dashed band runs from one
-//  end of it through the finger to the other: where the line would go, as
-//  near as anything can say before a path has been asked for. Lifting the
-//  finger asks for the path. A finger lifted where it came down asks for
-//  nothing.
-//
-//  Its own recognizer rather than the handles', which takes hold after a
-//  tenth of a second: a line runs across the whole map, and a pan that
-//  happened to begin on it has to stay a pan.
+//  - **A stretch picked out.** The handles cut nothing then, so the gray covers
+//    stroke nothing, and the whole line is drawn once more in dashed orange,
+//    stroked between the handles.
+//  - **A pull.** A finger held on the line takes hold of it there. The stretch
+//    that would be redrawn, out to the nearest junction each side or as far as
+//    the zoom gives, is grayed, and a dashed band runs through the finger from
+//    end to end of it. Lifting the finger asks for the path, unless it is
+//    lifted where it came down.
+//  - **A recognizer of its own**, slower than the handles': a line runs across
+//    the whole map, and a pan begun on it has to stay a pan.
 //
 
 import MapKit
@@ -61,8 +51,7 @@ extension MapView.Coordinator {
     /// How long a finger rests on the line before it takes hold of it.
     private static let pullPressDuration: TimeInterval = 0.35
     /// How far either side of the finger a pull takes where no junction is
-    /// known near, in points on the map: a zoomed-in pull moves a short
-    /// stretch, and a zoomed-out one a long one.
+    /// near, in points on the map, so a closer zoom moves a shorter stretch.
     private static let pullReachPoints: CGFloat = 70
     private static let pullBandWidth: CGFloat = 5
 
@@ -113,14 +102,13 @@ extension MapView.Coordinator {
 extension MapView.Coordinator {
     // MARK: A pull
 
-    /// Adds the recognizer that pulls the line. Idempotent, like the
-    /// handles' own.
+    /// Adds the recognizer that pulls the line. Idempotent.
     func installRoutePull(on mapView: MKMapView) {
         guard routeTrimMap.stretch.pullRecognizer == nil else { return }
         let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(handleRoutePull(_:)))
         recognizer.minimumPressDuration = Self.pullPressDuration
-        // The delegate `gestureRecognizerShouldBegin` discriminates on: this
-        // one begins only on the line, away from its handles.
+        // The delegate's `gestureRecognizerShouldBegin` lets it begin only on
+        // the line, away from its handles.
         recognizer.delegate = self
         routeTrimMap.stretch.pullRecognizer = recognizer
         mapView.addGestureRecognizer(recognizer)
@@ -160,8 +148,8 @@ extension MapView.Coordinator {
         return session.pullBounds(around: meters, reach: Double(Self.pullReachPoints) * scale)
     }
 
-    /// Takes hold of the line under `point`. Split from the recognizer's own
-    /// handler so a suite can reach it, as the handles' is.
+    /// Takes hold of the line under `point`. Apart from the recognizer's
+    /// handler, so that a suite can call it.
     @discardableResult func beginRoutePull(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let session = routeTrimMap.session, let line = session.line,
               let stretch = routePullStretch(at: point, in: mapView)
@@ -169,7 +157,7 @@ extension MapView.Coordinator {
         let ground = line.coordinates(between: stretch)
         guard ground.count > 1 else { return false }
         let cover = MKPolyline(coordinates: ground, count: ground.count)
-        // A pull whose line has not landed yet still has its band up.
+        // The band of a pull whose line has not landed yet.
         let earlier = [routeTrimMap.stretch.pullCover, routeTrimMap.stretch.pullBand].compactMap(\.self)
         mapView.removeOverlays(earlier)
         routeTrimMap.stretch.pullBand = nil
@@ -198,8 +186,7 @@ extension MapView.Coordinator {
         mapView.addOverlay(band, level: .aboveLabels)
     }
 
-    /// Lets go: the stretch is drawn through where the finger was lifted,
-    /// unless it was lifted where it came down.
+    /// Draws the stretch through where the finger was lifted.
     func endRoutePull(at point: CGPoint, in mapView: MKMapView) {
         let state = routeTrimMap.stretch
         guard let session = routeTrimMap.session, let stretch = state.pulled else {
@@ -213,8 +200,8 @@ extension MapView.Coordinator {
         }
         releaseRoutePullScrolling(on: mapView)
         let via = mapView.convert(point, toCoordinateFrom: mapView)
-        // The band stays while the path is asked for, and goes with the line
-        // it was drawn on when the new one arrives — or here, if none does.
+        // The band stays while the path is asked for. A new line takes it off
+        // with the old one, and this does where none lands.
         Task { [weak self, weak mapView] in
             let landed = await session.reroute(stretch, through: via, on: state.pulledOn)
             guard !landed, let self, let mapView else { return }

@@ -2,16 +2,13 @@
 //  HikeStatsViews.swift
 //  OpenHikes
 //
-//  The place-card stats every screen about one walk draws — the hike detail,
-//  the community preview, a walk's summary and the live recording — and the
-//  hike detail's metadata rows.
+//  The figures every screen about one walk draws, and the hike detail's
+//  metadata rows.
 //
 //  Every caption reaches the String Catalog. ``Stat`` takes its words as a
-//  `LocalizedStringResource` and keeps them resolved, because it is built off
-//  the main actor and read back as text. A view takes a caption written at
-//  its call site as a `LocalizedStringKey`, as a SwiftUI parameter does, and
-//  draws a ``Stat``'s as it is — see ``StatCaption``. A literal handed
-//  through a bare `String` was drawn verbatim and listed nowhere (#1028).
+//  `LocalizedStringResource` and resolves them, because it is built off the
+//  main actor. A view takes a `LocalizedStringKey`. Never a bare `String`,
+//  which is drawn as it is and extracted nowhere.
 //
 
 import Algorithms
@@ -21,9 +18,8 @@ nonisolated struct Stat: Identifiable, Sendable {
     let id = UUID()
     let label: String
     let value: String
-    /// What VoiceOver reads the figure by, where that is not ``label``:
-    /// "Average Speed" for "Avg Speed" (*Settled decisions* in the repository
-    /// instructions). `nil` reads ``label``.
+    /// Where VoiceOver should not read ``label``: "Average Speed" for "Avg
+    /// Speed".
     let spokenLabel: String?
 
     init(
@@ -46,13 +42,9 @@ nonisolated enum StatCardMetrics {
     static let minimumScale: CGFloat = 0.7
 }
 
-/// The headline figures, side by side with a hairline between each — the
-/// strip under a Maps place card's title.
-///
-/// It becomes a column at an accessibility text size: three figures across
-/// an iPhone leave each about 100pt, which is not enough for a headline at
-/// AX3 and above, and a number that has to shrink to fit is a number the
-/// reader asked to be bigger.
+/// The headline figures, side by side with a hairline between each. A column
+/// at an accessibility text size, where three would each have to shrink to
+/// fit.
 struct StatStrip<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -60,9 +52,8 @@ struct StatStrip<Content: View>: View {
 
     var body: some View {
         layout {
-            // Each figure after the first gets a divider ahead of it. Asked
-            // of the resolved subviews, so a figure a caller leaves out behind
-            // an `if` leaves no hairline behind either.
+            // Asked of the resolved subviews, so a figure left out behind an
+            // `if` leaves no hairline.
             Group(subviews: content) { figures in
                 ForEach(figures) { figure in
                     if figure.id != figures.first?.id {
@@ -72,8 +63,7 @@ struct StatStrip<Content: View>: View {
                 }
             }
         }
-        // What lets a vertical divider stretch to the height of the figures
-        // beside it rather than to the height of the whole screen.
+        // Or a vertical divider stretches to the height of the screen.
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -84,14 +74,9 @@ struct StatStrip<Content: View>: View {
     }
 }
 
-/// What a ``StatFigure`` or a ``StatRow`` is captioned by: a key for words
-/// written at the call site, which the String Catalog lists, or words some
-/// other type has already resolved — a ``Stat``'s, a place fact's — drawn as
-/// they are rather than looked up a second time as if they were a key.
-///
-/// A value that compares, rather than the `Text` it draws: the two views
-/// compare their inputs with `==` (below) so that a pass of the screen around
-/// them that changes none of their words skips their bodies.
+/// A caption written at the call site, as a key the String Catalog lists, or
+/// words already resolved, which must not be looked up a second time.
+/// Comparable, unlike the `Text` it draws, for ``StatFigure``'s `==`.
 enum StatCaption: Equatable {
     case key(LocalizedStringKey)
     case verbatim(String)
@@ -104,12 +89,9 @@ enum StatCaption: Equatable {
     }
 }
 
-/// One figure in a ``StatStrip``: a small caption over the number.
-///
-/// It stores the formatted value rather than anything it was formatted from,
-/// which is what lets the recording screen's clock tick through it: a view
-/// holding only a reference is the same view on every tick, so SwiftUI skips
-/// its body and the clock silently freezes.
+/// One figure in a ``StatStrip``, a caption over the number. It stores the
+/// formatted value: holding only a reference, the recording screen's clock
+/// would be the same view on every tick, and freeze.
 struct StatFigure: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -129,19 +111,15 @@ struct StatFigure: View {
             Text(value)
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(.primary)
-                // Shrinking a number to keep three figures side by side is
-                // fine at the sizes three fit at. At an accessibility size the
-                // strip becomes a column, so the value is allowed to wrap and
-                // grow instead of being squeezed.
+                // In a column the value may wrap and grow.
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 .minimumScaleFactor(
                     dynamicTypeSize.isAccessibilitySize ? 1 : StatCardMetrics.minimumScale
                 )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // A caption and a number are one fact, not two stops — and the caption
-        // is spoken from `label` rather than from the uppercased text above,
-        // which VoiceOver would otherwise spell out ("A V G Speed").
+        // One fact, one stop. The caption is spoken from `label`, because
+        // VoiceOver would spell out the uppercased text.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((spokenLabel ?? label).text)
         .accessibilityValue(value)
@@ -149,8 +127,8 @@ struct StatFigure: View {
 }
 
 /// Compared by what it draws, written out because the environment reader is
-/// not a value. Without it, every pass of the hike detail ran all three
-/// figures and all nine rows again, words unchanged.
+/// not a value. Without it every pass of the hike detail runs every figure
+/// again.
 extension StatFigure: Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.label == rhs.label && lhs.value == rhs.value && lhs.spokenLabel == rhs.spokenLabel
@@ -158,14 +136,11 @@ extension StatFigure: Equatable {
 }
 
 extension StatFigure {
-    /// A caption written here, as a key.
     init(label: LocalizedStringKey, value: String, spokenLabel: LocalizedStringKey? = nil) {
         self.init(label: .key(label), value: value, spokenLabel: spokenLabel.map(StatCaption.key))
     }
 
-    /// A ``Stat`` whole, so that what it is spoken by comes with it: the
-    /// hike detail drew its figures field by field and dropped that. Its
-    /// words are already resolved, so they are drawn verbatim.
+    /// Whole, so that what it is spoken by comes with it.
     init(_ stat: Stat) {
         self.init(
             label: .verbatim(stat.label),
@@ -175,11 +150,9 @@ extension StatFigure {
     }
 }
 
-/// Every figure that is not a headline, as one grouped list with a hairline
-/// between rows — the *Details* card of a Maps place card. A
-/// ``PlaceCardList`` that always has a heading.
+/// A ``PlaceCardList`` that always has a heading.
 struct StatList<Content: View>: View {
-    /// Worded with `String(localized:)`, as every ``PlaceCardList`` title is.
+    /// `String(localized:)`, as every ``PlaceCardList`` title is.
     var title = String(localized: "Statistics")
     @ViewBuilder let content: Content
 
@@ -188,22 +161,14 @@ struct StatList<Content: View>: View {
     }
 }
 
-/// A handful of figures under a heading, two to a row in one card: the hike
-/// detail's *Statistics*, which was a ``StatList`` of everything the strip
-/// left out until most of that found a place beside what it describes — see
-/// ``HikeDetailFigures``.
-///
-/// Figures, as the strip's are, and not rows: a caption over its number
-/// reads at a glance where a row has to be read across, and at two to a row
-/// the caption has room for a name as long as *Overall Avg Speed*, which a
-/// strip of four would have had to shrink. One to a row at an accessibility
-/// text size, for the reason ``StatStrip`` becomes a column.
+/// Figures under a heading, two to a row in one card, which leaves a caption
+/// room for *Overall Avg Speed*. One to a row at an accessibility text size.
 struct StatGrid: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private static let rowSpacing: CGFloat = 14
 
-    /// Worded with `String(localized:)`, as every ``PlaceCardList`` title is.
+    /// `String(localized:)`, as every ``PlaceCardList`` title is.
     var title = String(localized: "Statistics")
     let stats: [Stat]
 
@@ -236,10 +201,8 @@ struct StatGrid: View {
     private var columns: Int { dynamicTypeSize.isAccessibilitySize ? 1 : 2 }
 }
 
-/// One row of a ``StatList``: the label leading, the value trailing.
-///
-/// At an accessibility text size the value goes under the label instead,
-/// for the reason ``StatStrip`` becomes a column.
+/// One row of a ``StatList``. At an accessibility text size the value goes
+/// under the label.
 struct StatRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -247,8 +210,7 @@ struct StatRow: View {
     let value: String
     /// See ``Stat/spokenLabel``.
     var spokenLabel: StatCaption?
-    /// The value in words, where the drawn one is shorthand VoiceOver would
-    /// misread, as "20m" for a duration.
+    /// Where VoiceOver would misread the drawn value, as "20m" for a duration.
     var spokenValue: String?
 
     var body: some View {
@@ -267,9 +229,8 @@ struct StatRow: View {
         .font(.body)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: StatCardMetrics.rowMinimumHeight, alignment: .leading)
-        // The whole row, not the line of text in it, is the element: without
-        // a shape the combined element is framed by its text alone, which the
-        // accessibility audit reports as a hit area too small to touch.
+        // Without a shape the element is framed by its text alone, which the
+        // accessibility audit reports as too small to touch.
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((spokenLabel ?? label).text)
@@ -292,7 +253,6 @@ extension StatRow: Equatable {
 }
 
 extension StatRow {
-    /// A label written here, as a key.
     init(
         label: LocalizedStringKey,
         value: String,
@@ -307,13 +267,11 @@ extension StatRow {
         )
     }
 
-    /// A label some other type has already put into words, such as a place
-    /// fact's kind, drawn as it is.
+    /// For words another type has already resolved.
     init(verbatim label: String, value: String) {
         self.init(label: .verbatim(label), value: value)
     }
 
-    /// A ``Stat`` whole — see ``StatFigure/init(_:)``.
     init(_ stat: Stat) {
         self.init(
             label: .verbatim(stat.label),
@@ -324,34 +282,19 @@ extension StatRow {
 }
 
 struct DetailRow: View {
-    /// The glyph column's width, fixed so that every icon in a section hangs
-    /// on the same line and the labels beside them line up — a column of
-    /// symbols of different widths reads as a ragged edge rather than as a
-    /// column.
+    /// One width for every icon, so the labels beside them line up.
     private static let iconWidth: CGFloat = 26
     private static let iconSpacing: CGFloat = 10
 
-    /// A key, for the reason ``StatFigure``'s caption is one.
     let label: LocalizedStringKey
     let value: String
-    /// An SF Symbol drawn ahead of the label, where there is one that says
-    /// what the label says.
-    ///
-    /// Optional, and left `nil` on purpose more often than not: a row given a
-    /// glyph because its neighbours have one is a glyph that means nothing,
-    /// and the reader has to look at it to find that out. Rows without it are
-    /// laid out exactly as they were before this existed.
+    /// Only where a symbol says what the label says.
     var systemImage: String?
 
     var body: some View {
         HStack(spacing: Self.iconSpacing) {
             if let systemImage {
-                // Secondary rather than tinted or multicolour: these sit
-                // beside a caption in that same weight, and a column of
-                // coloured glyphs down a `List` competes with the reading
-                // above it for the eye. The icon is also not announced —
-                // `children: .ignore` below drops it, which is what we want,
-                // since the label it duplicates is spoken already.
+                // VoiceOver skips it, because the label is spoken.
                 Image(systemName: systemImage)
                     .font(.body)
                     .foregroundStyle(.secondary)

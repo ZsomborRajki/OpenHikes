@@ -2,48 +2,24 @@
 //  RouteTrim.swift
 //  OpenHikes
 //
-//  A line with its ends cut off: what *Edit Route* keeps of a hike when the
-//  hiker drags its start or its end inward, or takes off the drive a
-//  recording was left running through.
+//  A line with its ends cut off: what *Edit Route* keeps when the hiker drags
+//  its start or its end inward. Every point between the cuts stays exactly as
+//  it was saved.
 //
-//  ## What a trim keeps
+//  Where a cut falls: in metres along the line, on the axis ``RouteProfile``
+//  measures. Between two points it makes a point of its own, so a sparse line
+//  is cut where the handle stands. Within ``snapMeters`` of a point it takes
+//  that point, so a handle dragged back gives the line it was. Inside a stretch
+//  with no times (``RouteStep``) its time is read off the stamped points either
+//  side, by distance, or the walk would lose the whole crossing's time, or none
+//  of it.
 //
-//  Every point between the two cuts, exactly as it was saved: its position,
-//  its height, its time, what it was inferred from and where the recording
-//  paused. A trim re-routes nothing and guesses nothing, which is what lets
-//  it be offered on a line somebody walked.
-//
-//  ## Where a cut falls
-//
-//  In metres along the line, on the axis ``RouteProfile`` measures: a leg a
-//  pause opened has no length there (see ``RouteBoundary``). A cut between
-//  two points makes a point of its own on the leg between them, with the
-//  height and the time of that spot read off its two ends, so a line of
-//  sparse points — an import, a drawn trail's straight leg — is cut where the
-//  hiker put the handle rather than at whichever point was nearest. A cut
-//  within ``snapMeters`` of a point takes that point instead, so dragging a
-//  handle back to where it was gives the line it was.
-//
-//  Inside a stretch drawn along other ground, whose points carry no time
-//  (``RouteStep``), the time of the cut, made or taken, is read off the
-//  stamped points either side of the stretch by distance instead: the hiker
-//  crossed it at one pace, as far as anyone knows. Without it, a cut or a
-//  stretch taken out there would take the whole crossing's time off the
-//  walk, or none of it. The editor's figures read the same clock
-//  (``time(at:between:and:of:distances:)``).
-//
-//  ## A pause at a cut
-//
-//  The two fixes either side of a pause stand at one distance. A line cut
-//  there ends on the fix before the pause, or begins on the fix after it:
-//  never with the pause itself, which would be a leg leading nowhere.
-//
-//  Except at the line's own two ends, where a cut standing there is an end
-//  left alone and keeps every point. A recording paused through the drive
-//  home and stopped on the first fix after it ends on a pause with nothing
-//  walked past it, so the drive stands right on the end: the walk is the
-//  whole of the line's length, and only ``EndPauses`` can say to take that
-//  fix off.
+//  A pause at a cut: the two fixes either side of a pause stand at one
+//  distance. A line cut there ends on the fix before it or begins on the fix
+//  after it, never with the pause itself. A cut standing on the line's own end
+//  is an end left alone, and keeps every point. Where a recording ends on a
+//  pause with nothing walked past it, such as a drive home, only ``EndPauses``
+//  can take that last fix off.
 //
 
 import Algorithms
@@ -51,16 +27,14 @@ import CoreLocation
 import Foundation
 
 nonisolated public enum RouteTrim {
-    /// How near a cut may come to a point of the line and take that point
-    /// rather than make one beside it.
+    /// How near a cut may come to a point of the line and take it.
     public static let snapMeters = 0.5
 
-    /// The ends of a line at which a cut standing on the end itself takes
-    /// off the pause there, as a cut anywhere else does — see *A pause at a
-    /// cut* in the file header.
+    /// The ends of a line at which a cut standing on the end itself takes off
+    /// the pause there: see *A pause at a cut* in the file header.
     ///
-    /// Coded as its raw number, which hikes keep on devices and in iCloud, so
-    /// a bit never changes its meaning.
+    /// Hikes keep the raw number on devices and in iCloud, so a bit never
+    /// changes its meaning.
     public struct EndPauses: OptionSet, Codable, Hashable, Sendable {
         public let rawValue: Int
 
@@ -74,9 +48,8 @@ nonisolated public enum RouteTrim {
         public static let end = Self(rawValue: 1 << 1)
     }
 
-    /// How far along `route` each of its points stands, in metres, by the
-    /// rule ``RouteProfile/distances`` follows: one figure a point, ascending,
-    /// with nothing added for a leg a pause opened.
+    /// How far along `route` each of its points stands, in metres, by the rule
+    /// ``RouteProfile/distances`` follows: a leg a pause opened adds nothing.
     public static func distances(along route: [RouteCoordinate]) -> [Double] {
         var distances: [Double] = []
         distances.reserveCapacity(route.count)
@@ -90,15 +63,14 @@ nonisolated public enum RouteTrim {
         return distances
     }
 
-    /// The part of `route` between two distances along it — see the file
-    /// header for what it keeps and where a cut falls.
+    /// The part of `route` between two distances along it: see the file
+    /// header.
     ///
-    /// - Parameter distances: ``distances(along:)`` of the same route, handed
-    ///   in because every caller has measured the line already.
+    /// - Parameter distances: ``distances(along:)`` of the same route.
     /// - Parameter pauses: the ends where a cut standing on the end takes off
     ///   the pause there.
-    /// - Returns: the kept line, or nothing when the two cuts leave less than
-    ///   a line: fewer than two points, or no length.
+    /// - Returns: the kept line, or nothing when the two cuts leave fewer than
+    ///   two points, or no length.
     public static func trimmed(
         _ route: [RouteCoordinate],
         distances: [Double],
@@ -119,9 +91,9 @@ nonisolated public enum RouteTrim {
         }
         if let made = tail.made { kept.append(made) }
         guard kept.count > 1 else { return [] }
-        // A cut that takes a point as it stands, inside a way drawn with no
-        // times, is timed as one that makes a point there: else the walk's
-        // clock, its recorded time and its workout all lose the crossing.
+        // A cut that takes a point with no time is timed as one that makes a
+        // point there, or the walk's clock, its recorded time and its workout
+        // all lose the crossing.
         if head.made == nil, kept[0].timestamp == nil {
             let index = head.firstWhole
             kept[0].timestamp = time(at: distances[index], between: index, and: index, of: route, distances: distances)
@@ -132,9 +104,9 @@ nonisolated public enum RouteTrim {
                 at: distances[index], between: index, and: index, of: route, distances: distances
             )
         }
-        // Nothing arrives at the first point of a line, so a new one names
-        // neither a pause nor an inference: both describe the leg leading to
-        // it. The line's own first point is left as it was saved.
+        // A boundary and a provenance describe the leg leading to a point, and
+        // nothing leads to a new first one. The line's own first point is left
+        // as it was saved.
         if head.made != nil || head.firstWhole > 0 {
             kept[0].boundary = nil
             kept[0].provenance = nil
@@ -152,14 +124,12 @@ nonisolated public enum RouteTrim {
     }
 
     /// How long `route` was being recorded: the gaps between its stamped
-    /// points, with every gap a pause opened left out. The figure a
-    /// recording's own walk is measured by, read off a saved line — see
+    /// points, less every gap a pause opened. See
     /// `PreparedRecording.recordedSeconds` for why it is the points and not
     /// the clock.
     ///
-    /// Points with no time between two that have one are inside the gap, not
-    /// the end of it: a stretch drawn along another path (``RouteStep``) has
-    /// none, and the hiker was walking for as long as it took to cross.
+    /// Points with no time between two that have one (``RouteStep``) are
+    /// inside the gap: the hiker was walking across them.
     public static func recordedSeconds(of route: [RouteCoordinate]) -> TimeInterval {
         var total = 0.0
         var began: Date?
@@ -191,7 +161,7 @@ nonisolated public enum RouteTrim {
     /// point stands past it.
     ///
     /// - Parameter isCut: `false` for an end left alone, which keeps every
-    ///   point it had, a pause on it included.
+    ///   point it had.
     private static func startCut(
         of route: [RouteCoordinate],
         distances: [Double],
@@ -234,8 +204,7 @@ nonisolated public enum RouteTrim {
     }
 
     /// The spot `target` metres along the line, on the leg between two of its
-    /// points: its height and its time read off the leg's two ends, and what
-    /// the leg was — carried, inferred — off the point it arrives at, which is
+    /// points. What the leg was comes off the point it arrives at, which is
     /// the end that says so (see ``RouteProvenance``).
     private static func point(
         at target: Double,
@@ -265,11 +234,9 @@ nonisolated public enum RouteTrim {
     }
 
     /// The clock `target` metres along the line, on the leg between `lower`
-    /// and `upper`, read off the nearest stamped points either side of it
-    /// by distance: the leg's own two ends where both have a time — see
-    /// *Where a cut falls* in the file header. `nil` where either side has
-    /// none, or a pause stands between them, whose length says nothing of
-    /// where along the way the hiker was when.
+    /// and `upper`, read off the nearest stamped points either side by
+    /// distance. `nil` where either side has none, or a pause stands between
+    /// them, whose length says nothing of where the hiker was when.
     public static func time(
         at target: Double,
         between lower: Int,

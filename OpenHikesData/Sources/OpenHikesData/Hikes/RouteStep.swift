@@ -3,94 +3,38 @@
 //  OpenHikes
 //
 //  What *Edit Route* does to a line beyond cutting its ends and answering for
-//  its sections: a stretch drawn along another path, straightened or taken
-//  out, and the whole line turned round, started somewhere else, closed or
-//  doubled back.
+//  its sections.
 //
-//  ## Steps, in the order they were made
+//  The hike's line is derived: the saved line under its answers
+//  (``RouteAssembly``), each step here in turn, then the two cuts. A step works
+//  in metres along the line every step before it left, so their order is part
+//  of them, and one is undone by leaving out the last.
 //
-//  The hike's line is derived, never patched: the line as it was saved, put
-//  together under the answers that stand (``RouteAssembly``), then each step
-//  here in turn, then the two cuts. So a step is undone by leaving it out,
-//  the last one first, on any of the hiker's devices, and *Revert to
-//  Original* is leaving all of them out.
-//
-//  A step says where it works in metres along the line as it stood when the
-//  step was made, which is the line every step before it left. That is why
-//  they are a list and not a set, and why a cut the hiker had placed is kept
-//  as a step of its own (``RouteStep/trim(_:endPauses:)``) once another step
-//  is made on what it left.
-//
-//  ## A guess says it is one
-//
-//  A stretch drawn where nobody recorded the hiker walking is marked
-//  ``RouteProvenance/inferred`` and carries no times: a rerouted stretch, a
-//  straightened one, the way a loop is closed and the way back of an out and
-//  back. The points either side keep theirs. A line turned round or started
-//  somewhere else keeps its ground and loses its clock, because times that
-//  run backwards along a line are nobody's.
-//
-//  ## A pause at the edge of a stretch
-//
-//  Belongs to the line on that side of it, never to the stretch. The line
-//  before a stretch ends where the walk took up again after a pause standing
-//  where the stretch begins, and the line after it begins where the walk
-//  stopped before one standing where it ends: the two spots the handles
-//  stand on (`RouteTrimLine.startSpot` and `endSpot` in the app). Drawn into
-//  the stretch, the ride a recording was paused through would be walked
-//  ground.
-//
-//  Except where a stretch that reaches an end of the line is taken out. That
-//  is a cut, and a cut at a pause takes the pause with it (``RouteTrim``).
-//
-//  ## The clock a step leaves
-//
-//  A stretch drawn along other ground was still walked, and for as long as
-//  it was: the recorded time across it (``RouteTrim/recordedSeconds(of:)``)
-//  is what it was before, a pause inside it included. A pause the new way
-//  draws over stays with the line as a pause of the same length, standing
-//  where the stretch begins, so the walk's active time and its segments are
-//  what they were. A stretch taken out loses its time, as a cut does.
-//
-//  A line that has lost its clock still had one when the steps before began,
-//  so ``RouteSteps/Applied/recordedSeconds`` carries the figure through a
-//  step that clears it, and ``RouteSteps/Applied/clockedRoute`` keeps the
-//  line it was last read off, for a workout to be written from: the same
-//  steps give the same walk whichever of them were saved first. Nothing made
-//  after the clock is gone can say what it takes off the walk. It can say
-//  where the line no longer goes, so the workout leaves out the points of
-//  the clocked line that a later cut or step took away
-//  (``RouteSteps/walked(_:stillOn:)``): a drive cut off a line turned round
-//  is not left in Health.
-//
-//  ## A step that changes nothing
-//
-//  A step that does not fit the line leaves it as it was — its distances lie
-//  outside it, it would leave less than a line, or a line whose ends already
-//  meet is asked to come back again — and so does one that would grow it
-//  past twice its points and the paths the steps may carry
-//  (``RouteSteps/maximumPoints(from:)``): a line doubled back, cut and
-//  doubled back again would otherwise double with every pair.
-//
-//  ## What travels
-//
-//  Only a path drawn along other ground has points of its own to keep, and
-//  those are kept small — a latitude and a longitude a point, see
-//  ``RoutePath`` — and few (``RouteSteps/maximumPathCoordinates``), because
-//  they travel in a field of the hike's record beside ``RouteAssembly``.
+//  - A stretch drawn where nobody recorded the hiker is
+//    ``RouteProvenance/inferred`` and has no times. A line turned round or
+//    begun elsewhere loses its clock.
+//  - A pause at the edge of a stretch belongs to the line on that side of it.
+//    Drawn into the stretch, the ride it stands for would be walked ground. A
+//    stretch that reaches an end of the line is a cut, and takes the pause.
+//  - The clock a step leaves: a stretch drawn elsewhere took as long as it did,
+//    pauses included, and one taken out loses its time. ``RouteSteps/Applied``
+//    carries the time through a step that clears the clock, and the line it was
+//    read off.
+//  - A step that changes nothing: one that does not fit the line, or that would
+//    grow it past ``RouteSteps/maximumPoints(from:)``, leaves it as it was.
 //
 
 import Algorithms
 import CoreLocation
 import Foundation
 
-/// Ground a step draws that the line did not have: a way round, or the way
-/// a loop is closed.
+/// Ground a step draws that the line did not have. The only points a step
+/// carries, in a field of the hike's record, so they are kept small and few
+/// (``RouteSteps/maximumPathCoordinates``).
 nonisolated public struct RoutePath: Codable, Equatable, Sendable {
-    /// Latitude then longitude, a pair a point, to about a decimetre.
+    /// Latitude then longitude, to about a decimetre.
     public var flat: [Double]
 
-    /// Nothing between the two ends: a straight line.
     public static let straight = Self(flat: [])
 
     public init(flat: [Double]) {
@@ -110,7 +54,7 @@ nonisolated public struct RoutePath: Codable, Equatable, Sendable {
 
     public var count: Int { flat.count / Self.pair }
 
-    /// The path as points of a line: inferred, with no height and no time.
+    /// Inferred, with no height and no time.
     public var points: [RouteCoordinate] {
         (0..<count).map { index in
             RouteCoordinate(
@@ -122,25 +66,22 @@ nonisolated public struct RoutePath: Codable, Equatable, Sendable {
     }
 }
 
-/// One change to a line — see the file header.
+/// One change to a line.
 nonisolated public enum RouteStep: Codable, Equatable, Sendable {
-    /// Both ends joined: the path from the line's end back to its start.
+    /// The path from the line's end back to its start.
     case closeLoop(RoutePath)
     /// The line, and then the same way back.
     case outAndBack
-    /// The stretch taken out, as a pause is: no distance, and no trail.
+    /// Taken out, as a pause is: no distance and no trail.
     case pause(ClosedRange<Double>)
-    /// The stretch drawn along `with` instead.
     case replace(ClosedRange<Double>, with: RoutePath)
-    /// The line the other way round.
     case reverse
-    /// A loop begun at this distance along it instead.
+    /// A loop begun at this distance along it.
     case startAt(Double)
-    /// The two cuts the hiker had placed when the next step was made, and
-    /// the pauses on the line's own ends they took off.
+    /// The cuts that stood when the next step was made, and the pauses on the
+    /// line's own ends they took off.
     case trim(ClosedRange<Double>, endPauses: RouteTrim.EndPauses)
 
-    /// How many points of its own the step carries.
     public var pathCoordinateCount: Int {
         switch self {
         case let .closeLoop(path), let .replace(_, path): path.count
@@ -148,8 +89,8 @@ nonisolated public enum RouteStep: Codable, Equatable, Sendable {
         }
     }
 
-    /// Whether the line keeps its times through the step, so what the step
-    /// does to the recorded time can be read off the line it leaves.
+    /// Whether the line keeps its times, so that the recorded time can be read
+    /// off what the step leaves.
     var keepsClock: Bool {
         switch self {
         case .reverse, .startAt: false
@@ -159,31 +100,24 @@ nonisolated public enum RouteStep: Codable, Equatable, Sendable {
 }
 
 nonisolated public enum RouteSteps {
-    /// How many points the paths of one hike's steps may carry between them.
-    /// About twenty bytes a point, in a record whose fields have to add up to
-    /// less than a megabyte.
+    /// For all the steps of one hike. A point is about twenty bytes, in a
+    /// record whose fields must stay under a megabyte together.
     public static let maximumPathCoordinates = 6000
 
-    /// A line with its steps applied.
     public struct Applied: Equatable, Sendable {
         public let route: [RouteCoordinate]
-        /// Whether a step took something off the line's start, or put the
-        /// start somewhere else: the hike no longer begins where and when the
-        /// line it was made from did.
+        /// Whether the line no longer starts where and when the one it was
+        /// made from did.
         public let movesStart: Bool
         /// The same of its end.
         public let movesEnd: Bool
-        /// How long the line was being recorded, by
-        /// ``RouteTrim/recordedSeconds(of:)``, carried through the steps that
-        /// take its clock away — see *The clock a step leaves* in the file
-        /// header. The line's own figure while every step kept its times.
+        /// By ``RouteTrim/recordedSeconds(of:)``, carried through the steps
+        /// that take the line's clock.
         public let recordedSeconds: TimeInterval
-        /// Whether the last step changed the line: one that did not fit it
-        /// is kept with nothing done, and is no step to make.
+        /// `false` for a last step that did not fit, which is not one to make.
         public let lastStepChangedLine: Bool
-        /// The line as it stood before the first step that took its clock
-        /// away — see *The clock a step leaves* in the file header. Empty
-        /// while every step kept it.
+        /// The line before the first step that took its clock. Empty while
+        /// every step kept it.
         public let clockedRoute: [RouteCoordinate]
     }
 
@@ -191,13 +125,13 @@ nonisolated public enum RouteSteps {
         steps.reduce(0) { $0 + $1.pathCoordinateCount }
     }
 
-    /// The most points the steps may leave a line of `count` points with:
-    /// doubled back once, and every path they may carry.
+    /// Doubled back once, and every path the steps may carry. Without a limit,
+    /// a line doubled back, cut and doubled back again doubles with every
+    /// pair.
     public static func maximumPoints(from count: Int) -> Int {
         count * 2 + maximumPathCoordinates
     }
 
-    /// `line` with every step applied, in order.
     public static func applying(_ steps: [RouteStep], to line: [RouteCoordinate]) -> Applied {
         var route = line
         var movesStart = false
@@ -221,13 +155,11 @@ nonisolated public enum RouteSteps {
             case .closeLoop, .outAndBack:
                 movesEnd = true
             case .reverse, .startAt:
-                // The line now begins and ends at other points than it did.
                 movesStart = true
                 movesEnd = true
             case .pause, .replace, .trim:
-                // The same fix at an end, whatever is now said of the leg
-                // arriving at it, is the same end: a stretch redrawn up to
-                // the last point leaves the walk ending where it did.
+                // Only the fix counts: a stretch redrawn up to the last point
+                // leaves the walk ending where it did.
                 if !isSameFix(route.first, before.first) { movesStart = true }
                 if !isSameFix(route.last, before.last) { movesEnd = true }
             }
@@ -242,11 +174,10 @@ nonisolated public enum RouteSteps {
         )
     }
 
-    /// The points of `clocked`, an ``Applied/clockedRoute``, that `kept`,
-    /// the line every step and both cuts leave, still goes through, in their
-    /// own order — see *The clock a step leaves* in the file header. Matched
-    /// by place alone, because the step that cleared the clock took the
-    /// times and kept every place.
+    /// The points of `clocked`, an ``Applied/clockedRoute``, that `kept` still
+    /// goes through, so that a drive cut off a line turned round is not left
+    /// in Health's workout. Matched by place, because the step that cleared
+    /// the clock took the times.
     public static func walked(_ clocked: [RouteCoordinate], stillOn kept: [RouteCoordinate]) -> [RouteCoordinate] {
         let places = Set(kept.map(Place.init))
         return clocked.filter { places.contains(Place($0)) }
@@ -262,15 +193,13 @@ nonisolated public enum RouteSteps {
         }
     }
 
-    /// Whether two points are the same fix: where and when.
+    /// Where and when.
     private static func isSameFix(_ one: RouteCoordinate?, _ other: RouteCoordinate?) -> Bool {
         one?.latitude == other?.latitude && one?.longitude == other?.longitude && one?.timestamp == other?.timestamp
     }
 
-    /// `line` with one step applied. A step that does not fit the line — see
-    /// *A step that changes nothing* in the file header — leaves the line as
-    /// it was: a step kept with a hike must never be what loses the hike its
-    /// line.
+    /// `line` with one step applied, or as it was where the step does not fit:
+    /// a step kept with a hike must never lose the hike its line.
     public static func applying(_ step: RouteStep, to line: [RouteCoordinate]) -> [RouteCoordinate] {
         guard line.count > 1 else { return line }
         let result: [RouteCoordinate]
@@ -289,13 +218,10 @@ nonisolated public enum RouteSteps {
 
     // MARK: A stretch
 
-    /// The line either side of a stretch.
     private struct Sides {
-        /// Up to where the stretch begins: the line's own first point alone
-        /// where the stretch reaches the start.
+        /// The line's first point alone where the stretch reaches the start.
         var head: [RouteCoordinate]
-        /// On from where it ends: the line's own last point alone where the
-        /// stretch reaches the end.
+        /// The line's last point alone where the stretch reaches the end.
         var tail: [RouteCoordinate]
     }
 
@@ -308,8 +234,7 @@ nonisolated public enum RouteSteps {
         var head = lower > 0 ? RouteTrim.trimmed(line, distances: distances, keeping: 0...lower) : [first]
         var tail = upper < total ? RouteTrim.trimmed(line, distances: distances, keeping: upper...total) : [last]
         guard let ends = head.last, let begins = tail.first else { return nil }
-        // A pause standing at either edge stays on its side — see the file
-        // header.
+        // A pause at either edge stays on its side.
         var headEnd = index(of: ends, near: lower, in: line, distances: distances)
         if let end = headEnd {
             let paused = line[(end + 1)...].prefix(while: \.isPauseBoundary)
@@ -320,8 +245,8 @@ nonisolated public enum RouteSteps {
         if let begin = tailBegin, line[begin].isPauseBoundary {
             var stopped = begin - 1
             while stopped > 0, line[stopped].isPauseBoundary { stopped -= 1 }
-            // The fix the pause took up again on, as it was: the cut said it
-            // began a line, and it no longer does.
+            // Taken from the line, because the cut marked the fix after the
+            // pause as the start of a line, which it is not here.
             tail = Array(line[stopped...begin]) + tail.dropFirst()
             tailBegin = stopped
         }
@@ -329,8 +254,8 @@ nonisolated public enum RouteSteps {
         return Sides(head: head, tail: tail)
     }
 
-    /// Where `point`, the point a cut `meters` along `line` ended or began
-    /// on, stands in it: `nil` for a point the cut made between two.
+    /// Where a cut's point stands in the line: `nil` for one the cut made
+    /// between two.
     private static func index(
         of point: RouteCoordinate,
         near meters: Double,
@@ -351,23 +276,20 @@ nonisolated public enum RouteSteps {
         with path: RoutePath
     ) -> [RouteCoordinate] {
         guard var sides = sides(of: line, around: range) else { return line }
-        // The leg that arrives where the line takes up again is the last of
-        // the guess, and says so on the point it arrives at.
+        // The guess ends on the point its last leg arrives at.
         sides.tail[0].provenance = .inferred
         sides.tail[0].boundary = nil
         let way = between(path.points, after: sides.head.last, before: sides.tail.first)
         let drawn = sides.head + way + sides.tail
-        // The time the stretch stood paused, which its new ground has no
-        // pause to leave out — see *The clock a step leaves* in the file
-        // header.
+        // The time the stretch stood paused, which its new ground has no pause
+        // to leave out.
         let paused = RouteTrim.recordedSeconds(of: drawn) - RouteTrim.recordedSeconds(of: line)
         guard paused > 0, let stop = pause(lasting: paused, after: sides.head) else { return drawn }
         return sides.head + [stop] + way + sides.tail
     }
 
-    /// A pause of `seconds` on the spot where `head` ends: a leg of no
-    /// length from its last point, stamped that long after the last time
-    /// `head` has. `nil` for a head with no time to count from.
+    /// A leg of no length on the spot where `head` ends, `seconds` after its
+    /// last time. `nil` for a head with no time.
     private static func pause(lasting seconds: TimeInterval, after head: [RouteCoordinate]) -> RouteCoordinate? {
         guard let spot = head.last, let began = head.last(where: { $0.timestamp != nil })?.timestamp else {
             return nil
@@ -381,23 +303,20 @@ nonisolated public enum RouteSteps {
         )
     }
 
-    /// Whether `line` already ends where it began, near enough to have come
-    /// back (``RouteShape/closingToleranceMeters``): doubling it back would
-    /// walk the whole of it again to arrive where it is.
+    /// Whether `line` ends near enough to where it began to have come back
+    /// (``RouteShape/closingToleranceMeters``).
     public static func endsMeet(_ line: [RouteCoordinate]) -> Bool {
         guard let first = line.first, let last = line.last else { return false }
         return endsMeet(first.clCoordinate, last.clCoordinate)
     }
 
-    /// The same, of a line's two ends.
     public static func endsMeet(_ start: CLLocationCoordinate2D, _ end: CLLocationCoordinate2D) -> Bool {
         RouteGeometry.distanceMeters(from: start, to: end) <= RouteShape.closingToleranceMeters
     }
 
     private static func paused(_ line: [RouteCoordinate], across range: ClosedRange<Double>) -> [RouteCoordinate] {
-        // A stretch that reaches an end leaves nothing either side of the
-        // pause to pause between: it is a cut, and takes a pause at its
-        // other edge with it.
+        // A stretch that reaches an end leaves nothing to pause between, so it
+        // is a cut.
         let distances = RouteTrim.distances(along: line)
         guard let total = distances.last else { return line }
         if range.lowerBound <= 0 {
@@ -412,8 +331,7 @@ nonisolated public enum RouteSteps {
         return sides.head + sides.tail
     }
 
-    /// A path's points without the ones that are the line's own either side
-    /// of it: a router answers from one end to the other, ends included.
+    /// A router's answer includes both ends, which the line already has.
     private static func between(
         _ points: [RouteCoordinate],
         after first: RouteCoordinate?,
@@ -431,9 +349,8 @@ nonisolated public enum RouteSteps {
 
     // MARK: The whole line
 
-    /// The line the other way round. What a point says of the leg arriving
-    /// at it — a pause, a guess — goes to the point at that leg's other end,
-    /// which is where it arrives now.
+    /// What a point says of the leg arriving at it goes to the leg's other
+    /// end, which is where it arrives now.
     private static func turned(_ line: [RouteCoordinate]) -> [RouteCoordinate] {
         let last = line.count - 1
         return line.indices.map { index in
@@ -452,11 +369,11 @@ nonisolated public enum RouteSteps {
         }
     }
 
-    /// The way back along `line`: nobody recorded it being walked.
+    /// Inferred: nobody recorded it being walked.
     private static func returning(_ line: [RouteCoordinate]) -> [RouteCoordinate] {
         withoutTimes(turned(line)).enumerated().map { index, point in
             var back = point
-            // A pause on the way out is a pause on the way back.
+            // A pause on the way out is one on the way back.
             if index > 0, !back.isPauseBoundary { back.provenance = .inferred }
             return back
         }
@@ -466,26 +383,22 @@ nonisolated public enum RouteSteps {
         guard let first = line.first, let last = line.last, !isSameSpot(first, last) else { return line }
         var home = RouteCoordinate(latitude: first.latitude, longitude: first.longitude, elevation: first.elevation)
         home.provenance = .inferred
-        // A stored path runs between the line's two ends, as near as
-        // ``pathEndToleranceMeters``. One found while an end stood across a
-        // pause that a cut now takes off is still joined across that pause,
-        // or the ride would be walked ground.
+        // A path found while an end stood across a pause that a cut now takes
+        // off is joined across that pause, or the ride would be walked ground.
         var way = path.points
         if let begins = way.first, isApart(begins, last) { arriveAcrossPause(at: &way[0]) }
         if let ends = way.last, isApart(ends, first) { arriveAcrossPause(at: &home) }
         return line + between(way, after: last, before: home) + [home]
     }
 
-    /// How far from the line's own end a path found from it may begin or
-    /// end. It is found from where the handle stands, and the cut may take a
-    /// point ``RouteTrim/snapMeters`` away instead; the router leaves out an
-    /// end within 0.05 m of the trail, and ``RoutePath`` rounds by up to
-    /// 0.08 m. The rest is room: a gap this small joined straight adds no
-    /// ride, and a pause there would cut the walk in two.
+    /// How far from the line's end a path found from it may begin. The cut may
+    /// take a point ``RouteTrim/snapMeters`` away, the router leaves out an
+    /// end within 0.05 m of the trail, and ``RoutePath`` rounds by up to 0.08
+    /// m. The rest is room: a small gap joined straight adds no ride, and a
+    /// pause there would cut the walk in two.
     private static let pathEndToleranceMeters = 1.0
 
-    /// Whether a path's end and the line's are too far apart for the path to
-    /// have been found from there.
+    /// Too far for the path to have been found from there.
     private static func isApart(_ one: RouteCoordinate, _ other: RouteCoordinate) -> Bool {
         RouteGeometry.distanceMeters(from: one.clCoordinate, to: other.clCoordinate) > pathEndToleranceMeters
     }
@@ -504,8 +417,8 @@ nonisolated public enum RouteSteps {
         if isSameSpot(seam, begun) {
             round.removeFirst()
         } else {
-            // The gap a loop leaves between its two ends is ground nobody
-            // recorded, and it is now in the middle of the line.
+            // Nobody recorded the gap between a loop's two ends, and it is now
+            // in the middle of the line.
             round[0].provenance = .inferred
             round[0].boundary = nil
         }

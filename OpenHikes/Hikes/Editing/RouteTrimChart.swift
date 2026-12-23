@@ -3,18 +3,14 @@
 //  OpenHikes
 //
 //  *Edit Route*'s trimmer: the line's heights from start to finish, with a
-//  handle on each end of the part a save would keep, as Photos trims a video.
+//  handle on each end of the part a save would keep.
 //
-//  The chart is the line laid out straight, which is what makes it the place
-//  to trim an out-and-back or a loop with a shared stem: on the map those
-//  passes lie on top of each other, and here each has its own stretch.
+//  The line laid out straight is where an out-and-back or a shared stem can be
+//  trimmed: on the map its passes lie on top of each other.
 //
-//  ## Two views, so a drag redraws one
-//
-//  ``RouteTrimChart`` draws the heights and reads only which line is loaded.
-//  ``RouteTrimRange`` over it reads the two cuts, so a handle moving redraws
-//  the handles and the dimming and not the shape of twenty thousand points
-//  under them — see *Render isolation, in practice* in `AGENTS.md`.
+//  Two views, so a drag redraws one: ``RouteTrimRange`` reads the two cuts, and
+//  ``RouteTrimChart`` under it, which draws up to twenty thousand points, reads
+//  only which line is loaded.
 //
 
 import OpenHikesData
@@ -50,15 +46,14 @@ struct RouteTrimChart: View {
     private static let fillOpacity = 0.35
 }
 
-/// The line's heights as one filled shape, or a level band for a line that
-/// has none: an import without elevation is still a line to trim.
+/// The line's heights as one filled shape, or a level band for a line that has
+/// none.
 nonisolated struct RouteTrimSilhouette: Shape {
     let samples: [ElevationSample]
     let totalMeters: Double
     let range: ClosedRange<Double>?
 
-    /// How much of the height the lowest point still stands, so the shape
-    /// has a body where the trail is at its lowest.
+    /// How much of the height the lowest point still has.
     private static let floorShare = 0.25
 
     func path(in rect: CGRect) -> Path {
@@ -85,8 +80,8 @@ struct RouteTrimRange: View {
     let session: RouteTrimSession
     let tint: Color
 
-    /// Where each handle's cut stood when a finger took it, so a drag moves
-    /// the cut by as far as the finger travels and never jumps to it.
+    /// Where each cut stood when a finger took it, so that a drag moves it by
+    /// as far as the finger travels.
     @State private var startOrigin: Double?
     @State private var endOrigin: Double?
 
@@ -107,8 +102,7 @@ struct RouteTrimRange: View {
             let startX = Self.handleWidth + plot * session.startMeters / total
             let endX = Self.handleWidth + plot * session.endMeters / total
             ZStack(alignment: .topLeading) {
-                // Picking a stretch out, the handles cut nothing off, so
-                // nothing either side of them is dimmed.
+                // Picking a stretch out, the handles cut nothing off.
                 if !session.isSelectingStretch {
                     dim(from: 0, to: startX)
                     dim(from: endX, to: proxy.size.width)
@@ -120,8 +114,7 @@ struct RouteTrimRange: View {
         }
     }
 
-    /// The route's own colour for the cuts, and the orange a picked-out
-    /// stretch is drawn in on the map for the handles that pick it.
+    /// Orange while the handles pick a stretch out, as the map draws it.
     private var accent: Color { session.isSelectingStretch ? .orange : tint }
 
     private func dim(from start: CGFloat, to end: CGFloat) -> some View {

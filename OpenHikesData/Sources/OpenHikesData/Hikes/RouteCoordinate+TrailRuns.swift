@@ -2,13 +2,9 @@
 //  RouteCoordinate+TrailRuns.swift
 //  OpenHikesData
 //
-//  A stored route cut at its pauses: the way into ``TrailRuns`` for a reader
-//  of a `[RouteCoordinate]` (#1035).
-//
-//  A ``RouteBoundary`` sits on the point a pause *arrives* at, and a reader
-//  wants legs and runs. The conversion between the two is the one place a
-//  reader of a route could be off by one, so the readers #1035 moved make it
-//  here; a reader iterates what comes back and never sees a paused leg.
+//  A stored route cut at its pauses, as ``TrailRuns``. A ``RouteBoundary`` sits
+//  on the point a pause *arrives* at, and a reader wants legs and runs. That
+//  conversion is where a reader could be off by one, so it is made here alone.
 //
 
 import OpenHikesShared
@@ -20,12 +16,10 @@ nonisolated public extension [RouteCoordinate] {
         trailRuns(cutAt: \.isPauseBoundary)
     }
 
-    /// The route cut at every leg arriving at a point `isCut` holds for.
-    ///
-    /// For a reader whose rule refuses more than a pause, and says so where it
-    /// reads: a photograph's place refuses the app's own bridges across a
-    /// lost signal as well (`RecordedRouteLegs`), where the profile projects
-    /// onto them. The other readers #1035 moved take ``trailRuns``.
+    /// The route cut at every leg arriving at a point `isCut` holds for: for a
+    /// reader that refuses more than a pause. A photograph's place refuses the
+    /// app's own bridges across a lost signal too (`RecordedRouteLegs`), where
+    /// the profile projects onto them.
     func trailRuns(cutAt isCut: (RouteCoordinate) -> Bool) -> TrailRuns {
         TrailRuns(pointCount: count, pauseIndices: indices.filter { isCut(self[$0]) })
     }

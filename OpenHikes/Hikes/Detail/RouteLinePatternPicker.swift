@@ -2,16 +2,11 @@
 //  RouteLinePatternPicker.swift
 //  OpenHikes
 //
-//  Picks the per-hike ``RouteLinePattern`` from swatches that draw the pattern
-//  itself rather than standing for it with a symbol: the choice is a visual
-//  one, so the control shows the line the map will draw, in the route's own
-//  colour.
+//  Picks a hike's ``RouteLinePattern`` from swatches that draw the line as the
+//  map will, in the route's own colour.
 //
-//  A view of its own for the reason the other appearance pieces are: it reads
-//  the hike's tint, border and pattern, and a colour drag writes the first two
-//  continuously.
-//  Keeping the reads here means a drag repaints five small swatches rather
-//  than the detail screen around them.
+//  A view of its own: a colour drag writes the hike continuously, and repaints
+//  five small swatches rather than the screen around them.
 //
 
 import OpenHikesData
@@ -30,11 +25,9 @@ struct RouteLinePatternPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // The caption names the chosen style as well as marking it, for
-            // the same reason the width row states its number: a swatch is a
-            // picture of a line, and two of the five differ only in how long
-            // the strokes are. It is also the one cue that survives a route
-            // tint too pale for its own selection border to read.
+            // The caption names the chosen style: two of the five swatches
+            // differ only in how long the strokes are, and a pale tint leaves
+            // its own selection border unreadable.
             HStack {
                 Label("Line style", systemImage: "scribble.variable")
                 Spacer()
@@ -45,19 +38,10 @@ struct RouteLinePatternPicker: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Line style")
             .accessibilityValue(hike.routeLinePattern.title)
-            // Declared as text, because that is what it is. `children:
-            // .ignore` merges the pair into one node carrying no trait to say
-            // so, and `performAccessibilityAudit`'s hit-region check measures
-            // an untyped node as something a finger has to land on — so a
-            // caption nothing taps failed the audit at the 14.9 pt a
-            // `.caption` line is tall.
-            //
-            // The trait is the fix rather than the padding. Growing the row to
-            // the 44 pt floor — what ``minimumTapTarget()`` does for the
-            // offline-tiles caption, which shares its row with a Delete button
-            // and is that tall anyway — would hand a finger-sized target to
-            // something with nothing to activate, and push the swatches under
-            // it down by 29 pt to do it.
+            // Static text, or the merged node has no trait and the audit
+            // measures its hit region: a `.caption` line, at 14.9 pt, fails.
+            // Growing the row would give a tap target to something nobody
+            // taps.
             .accessibilityAddTraits(.isStaticText)
             .accessibilityIdentifier("route-pattern-caption")
             GlassStack(spacing: Self.glassSpacing) {
@@ -68,10 +52,8 @@ struct RouteLinePatternPicker: View {
                 }
             }
         }
-        // Two of the five swatches differ only in how long their strokes are,
-        // and the line they change is on a map behind this sheet. The body
-        // already reads the pattern for the caption, so this registers nothing
-        // new.
+        // Felt as well, because the line it changes is on a map behind this
+        // sheet.
         .sensoryFeedback(
             HapticMoment.choiceChanged.feedback,
             trigger: hike.routeLinePattern
@@ -93,14 +75,10 @@ struct RouteLinePatternPicker: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
             .routeSwatchGround(onDarkMap: onDarkMap, cornerRadius: Self.tileCornerRadius)
-            // The selection border goes *above* `.glassSurface` in the
-            // modifier order, which puts it inside the glass — it is drawn
-            // as content, and the glass is drawn behind it. Ordered the
-            // other way it is a stroke over a `glassEffect` inside a
-            // `GlassEffectContainer`, and the container's own render pass
-            // takes it down to the weight of the hairline every unselected
-            // swatch already carries: the 2 pt tinted border was there and
-            // could not be told from no border at all.
+            // Above `.glassSurface` in the modifier order, which draws the
+            // border as content. The other way round it is a stroke over a
+            // `glassEffect`, and the `GlassEffectContainer`'s render pass
+            // thins it to the hairline every unselected swatch carries.
             .overlay {
                 RoundedRectangle(cornerRadius: Self.tileCornerRadius)
                     .strokeBorder(
@@ -108,42 +86,34 @@ struct RouteLinePatternPicker: View {
                         lineWidth: 2
                     )
             }
-            // The same glass under every swatch, selected or not. Tinting the
-            // selected one filled it with the route's own colour — the
-            // exact colour the line inside it is drawn in — so the swatch
-            // that was meant to show the choice became a solid rectangle
-            // showing nothing, and the pattern was unreadable until some
-            // other swatch was picked. Selection is the border and the
-            // caption instead; both sit clear of the line.
+            // The same glass under every swatch. Tinting the selected one
+            // fills it with the colour its line is drawn in, and hides the
+            // pattern.
             .glassSurface(
                 .regular.interactive(),
                 in: .rect(cornerRadius: Self.tileCornerRadius)
             )
         }
         .buttonStyle(.plain)
-        // On the leaf the user actually taps: a container identifier would be
-        // pushed down onto every swatch and leave them indistinguishable.
+        // On the leaf: a container's identifier is pushed down onto every
+        // swatch.
         .accessibilityIdentifier("route-pattern-\(pattern.rawValue)")
         .accessibilityLabel(pattern.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 }
 
-/// A short horizontal run of route drawn exactly as ``RouteLinePattern`` tells
-/// the map to draw it: same dash lengths, same chevron geometry, same contrast
-/// rule for the chevrons, and the same ``RouteBorder`` round all of them.
-///
-/// Only the chevron *spacing* differs — a swatch is too short to show one at
-/// the on-map interval, so it spaces them to fit and stays a preview of the
-/// pattern rather than a screenshot of a particular zoom level.
+/// A short run of route drawn as ``RouteLinePattern`` tells the map to draw
+/// it, in the same ``RouteBorder``. Only the chevrons' spacing differs,
+/// because a swatch is too short for the map's.
 struct RouteLinePatternSwatch: View {
     let pattern: RouteLinePattern
     let tint: Color
     /// Clear draws no border, as on the map.
     var border: Color = .clear
-    /// Fixed rather than taken from the hike: the swatch is only ~26 pt tall,
-    /// so a 12 pt route would fill it, and reading the width here would also
-    /// repaint every swatch on every sample of a width drag.
+    /// Fixed: the swatch is about 26 pt tall, so a 12 pt route would fill it,
+    /// and reading the hike's width would repaint every swatch on each step of
+    /// a width drag.
     var lineWidth: Double = 4
 
     /// Chevrons across the swatch, evenly spaced with a half-gap at each end.
@@ -170,9 +140,8 @@ struct RouteLinePatternSwatch: View {
         let chevrons = metrics.map { chevronPath(for: $0, width: size.width, midY: midY) }
         let borderWidth = RouteBorder.width(forLineWidth: lineWidth)
 
-        // Underneath everything, as on the map: the line again, wider, with
-        // the line cleared back out of it, and the chevrons again, widened,
-        // so the outline is the silhouette of both.
+        // Underneath everything, as on the map: the line and the chevrons
+        // again, wider, with the line cleared back out.
         if pattern.drawsLine {
             let dashes = RouteBorder.dashes(
                 outlining: pattern.dashLengths(forWidth: lineWidth),
@@ -235,13 +204,11 @@ struct RouteLinePatternSwatch: View {
 
 extension View {
     /// Stands a swatch on the ground the map draws its line over: the
-    /// OpenHikes map's land, in its light colours or its dark ones, which is
-    /// near enough to what any other map draws.
+    /// OpenHikes map's land, light or dark, which is near enough to any other
+    /// map's.
     ///
-    /// The line wears the border that stands off the *map*, and the sheet
-    /// follows the phone. So on a light phone over OpenHikes Dark a white
-    /// line in its white border was drawn on light glass, at 1.2 to 1. On the
-    /// map's own ground a swatch is read as the line is.
+    /// The border stands off the *map*, and the sheet follows the phone, so on
+    /// plain glass a white line in a white border came to 1.2:1.
     func routeSwatchGround(onDarkMap isDark: Bool, cornerRadius: CGFloat) -> some View {
         let palette = isDark ? VectorTilePalette.dark : .carto
         return background(Color(cgColor: palette.color(VectorTileStyle.land, as: .fill)))

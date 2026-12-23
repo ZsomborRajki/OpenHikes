@@ -2,14 +2,10 @@
 //  HikeSegmentList.swift
 //  OpenHikes
 //
-//  The segments a hike's pauses cut it into, as a card of rows: each segment
-//  with its own figures, and between two of them how long the stop was
-//  (#1470).
-//
-//  One card for a saved hike and for the walk being recorded, so a walk reads
-//  the same while it is recorded as after. A saved hike's segments are read
-//  off its route with the rest of its figures (``RouteSegments``), and a
-//  recording's are kept as it goes (``RecordingSegmentLedger``).
+//  The segments a hike's pauses cut it into, as a card of rows: each with its
+//  own figures, and between two of them how long the stop was. The same card
+//  for a saved hike (``RouteSegments``) and for the walk being recorded
+//  (``RecordingSegmentLedger``).
 //
 
 import Algorithms
@@ -39,13 +35,12 @@ struct HikeSegmentList: View {
     }
 }
 
-/// One segment: its number and its length on a line, and its time, speed and
-/// climb under it.
+/// One segment: its number and length on a line, and its time, speed and climb
+/// under it.
 ///
-/// One element with one label and value, as every composite row is, spoken
-/// from words: the drawn line is a middle dot, an arrow and abbreviations.
-/// At an accessibility text size every figure goes under the one before it,
-/// for the reason ``StatRow``'s value goes under its label.
+/// One element, spoken from words: the drawn line is a middle dot, an arrow
+/// and abbreviations. At an accessibility text size the figures stack, as
+/// ``StatRow``'s do.
 private struct HikeSegmentRow: View {
     private static let climbSymbol = "arrow.up.right"
 
