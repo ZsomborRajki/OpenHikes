@@ -3,43 +3,17 @@
 //  OpenHikes
 //
 //  The photographs a hiker is about to send, one at a time and as large as the
-//  screen, with the same choice the strip offers on each.
+//  screen, with the strip's choice on each.
 //
-//  The strip under *What gets shared* is a row of small squares, which is
-//  enough to count photographs and not enough to choose between them. A walk
-//  with sixty pictures on it is sixty decisions about what strangers will see,
-//  and the hiker had no way to look at any of them properly before making
-//  them — the hike's own gallery is one sheet down, under the form.
+//  The pages are ``HikePhotoPager``'s, and the choice is the strip's own
+//  (``CommunitySharePhotoStrip/toggle(_:in:)``), so a picture struck off here
+//  is struck off there.
 //
-//  ## What it reuses
+//  There is no *Delete*, on a page that cannot be read either: a hiker who
+//  means to *leave a picture out* would lose the only copy of it.
 //
-//  The pages are ``HikePhotoPager``, which ``HikePhotoViewer`` pages through:
-//  the same decode, the same pinch, and the same notice on a page that cannot
-//  be drawn saying why.
-//
-//  The choice is the strip's, not a copy of it: the toggle writes the same
-//  `excluded` set through ``CommunitySharePhotoStrip/toggle(_:in:)``, so
-//  striking a picture off here fades its tile when the hiker goes back, and
-//  the number above the strip has already moved. Two spellings of that rule is
-//  how the two screens would end up meaning different things by the same tap —
-//  see the strip's own header.
-//
-//  ## What it does not inherit
-//
-//  Delete, *Show on map* and the system share button. All three are about
-//  owning the photograph rather than about choosing it, and the first is the
-//  dangerous one: a hiker paging through to *leave a picture out* who instead
-//  deletes it has lost the only copy — photo files stay on the device they
-//  were added on. An unreadable page offers *Try Again* alone for the same
-//  reason; see ``HikePhotoPage/onRemove``.
-//
-//  ## How it is reached
-//
-//  Pushed onto the form's own navigation stack, where the full-screen gallery
-//  opens over everything: a picture here is a step of filling in the form, and
-//  Back goes to the next one. The form is a sheet already, and in landscape
-//  the system draws a sheet across the whole window, so the push is
-//  full-screen there without asking.
+//  Pushed onto the form's own stack, and not opened over everything, because it
+//  is a step of the form.
 //
 
 import Foundation
@@ -47,23 +21,20 @@ import OpenHikesData
 import SwiftUI
 
 struct CommunitySharePhotoViewer: View {
-    /// Every picture the form offers, in the strip's order — which is the
-    /// order the upload takes them in — and which of them go. The form's own
-    /// value: worked out here, it would be again on every page turned.
+    /// Every picture the form offers, in the order the upload takes them in,
+    /// and which of them go. The form's own value, so that it is not worked out
+    /// on every page turned.
     let choices: CommunitySharePhotoChoices
     /// The tile the gallery was opened from. Only the opening position.
     let startID: UUID
-    /// Which pictures are struck off. The form's own set, so a choice made here
-    /// is the strip's choice.
+    /// Which pictures are struck off: the form's own set.
     @Binding var excluded: Set<UUID>
     var store: HikePhotoStore = .shared
-    /// Whether the form is mid-send, the one state the choice is not offered
-    /// in — the strip refuses taps then too.
+    /// Whether the form is mid-send, when no choice is offered.
     var isSending = false
 
-    /// The page on screen, as the scroll view reports it and as the bars
-    /// describe it, which is not always the same — see
-    /// ``PhotoPagePosition``.
+    /// The page on screen. ``PhotoPagePosition`` says why the bars do not
+    /// always describe the page the scroll view reports.
     @State private var page = PhotoPagePosition<UUID>()
     @State private var didRestoreStart = false
 
@@ -72,9 +43,9 @@ struct CommunitySharePhotoViewer: View {
     var body: some View {
         let currentIndex = choices.index(of: page.current(opening: startID))
         let current = currentIndex.map { photos[$0] }
-        // The identifier goes on the pages and not on the overlay: SwiftUI
-        // pushes a container's identifier down onto every descendant, and the
-        // toggle below has a name of its own to answer to.
+        // On the pages and not on the overlay, because SwiftUI pushes a
+        // container's identifier down onto every descendant, and the toggle has
+        // its own.
         return pagesOnBlack
             .accessibilityIdentifier("community-share-photo-viewer")
             .overlay(alignment: .bottom) {
@@ -83,19 +54,17 @@ struct CommunitySharePhotoViewer: View {
             .navigationTitle(title(currentIndex))
             .navigationSubtitle(sharedSummary, below: title(currentIndex))
             .onAppear {
-                // Assigning the scroll position before the scroll view exists
-                // is ignored, so the opening page is set on the first
-                // appearance and never again.
+                // A scroll position set before the scroll view exists is
+                // ignored, so the opening page is set on the first appearance
+                // and never again.
                 guard !didRestoreStart else { return }
                 didRestoreStart = true
                 page.reported = choices.index(of: startID) == nil ? photos.first?.id : startID
             }
     }
 
-    /// The pages, which letterbox rather than crop, on black to the edges.
-    ///
-    /// The bar is told it stands on a dark screen, or in the light scheme its
-    /// title is drawn black on black.
+    /// The pages, on black to the edges. The bar is told that the screen is
+    /// dark, or its title would be black on black in the light scheme.
     private var pagesOnBlack: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -112,9 +81,7 @@ struct CommunitySharePhotoViewer: View {
     // MARK: - Controls
 
     /// The choice about the picture on screen, over the way to the next one.
-    ///
-    /// One ``GlassStack`` around both: two pieces of glass that nearly touch
-    /// should merge rather than render as two panes.
+    /// One ``GlassStack``, so that the two pieces of glass merge.
     private func bottomBar(_ current: HikePhoto?, currentIndex: Int?) -> some View {
         GlassStack(spacing: 6) {
             VStack(spacing: 10) {
@@ -125,24 +92,21 @@ struct CommunitySharePhotoViewer: View {
                     hasDestination: { destination(from: currentIndex, by: $0) != nil },
                     step: { step(by: $0) }
                 )
-                // Faded rather than removed, so the choice above keeps its
-                // place, and hidden because an invisible button is otherwise
-                // still reachable by its label.
+                // Faded and not removed, so that the choice keeps its place.
+                // Hidden too, because an invisible button can still be reached
+                // by its label.
                 .opacity(photos.count > 1 ? 1 : 0)
                 .accessibilityHidden(photos.count <= 1)
             }
         }
         .padding(.bottom, 20)
         // Not a `withAnimation` around the tap: the choices come back through
-        // the form's pass, in an update that no longer carries its animation.
+        // the form's pass, which no longer carries its animation.
         .animation(.snappy, value: choices.excluded)
     }
 
-    /// Whether this picture goes, as the strip's tick says it — the same
-    /// glyphs, so the two read as one control at two sizes.
-    ///
-    /// A picture a previous send already carried says so on the button, which
-    /// is the fact the strip draws as a badge in the tile's corner.
+    /// Whether this picture goes, with the strip's glyphs, and whether a
+    /// previous send already carried it.
     private func choice(_ photo: HikePhoto, choice: CommunitySharePhotoChoices.Choice) -> some View {
         let isExcluded = choice == .struckOff
         return Button {
@@ -163,25 +127,19 @@ struct CommunitySharePhotoViewer: View {
         .disabled(isSending)
         // The backdrop is black whatever the device is set to.
         .environment(\.colorScheme, .dark)
-        // The strip's own sentence for the same state, so VoiceOver says the
-        // same thing about a picture at either size.
         .accessibilityLabel(
             CommunitySharePhotoStrip.label(for: photo, choice: choice, among: photos.count)
         )
-        // The tap, not what it leads to. Whether a picture goes depends on
-        // the cap as well as on its tick: striking off a picture past the cap
-        // changes nothing that is sent, and putting one back past it leaves it
-        // over the limit. The label says the outcome, and VoiceOver reads it
-        // again after the tap.
+        // The tap and not its outcome, which depends on the cap as well. The
+        // label says the outcome, and VoiceOver reads it again after the tap.
         .accessibilityHint(
             isExcluded
                 ? String(localized: "Puts this photo back")
                 : String(localized: "Strikes this photo off")
         )
         .accessibilityIdentifier("community-share-photo-toggle")
-        // The set rather than this page's state of it: paging from a picture
-        // left out to one being shared changes `isExcluded` without anybody
-        // choosing anything, and that must not tick.
+        // The set and not this page's state of it, or paging from one picture
+        // to the next would tick.
         .sensoryFeedback(.selection, trigger: excluded)
     }
 
@@ -207,9 +165,7 @@ struct CommunitySharePhotoViewer: View {
         return String(localized: "\(index + 1) of \(photos.count)")
     }
 
-    /// How many are going, so a hiker paging through sixty can see the tally
-    /// move without going back to the form. Counted after the cap, so it is
-    /// the number the form's count row says rather than the ticks.
+    /// How many are going, after the cap: the number the form's count row says.
     private var sharedSummary: String {
         String(localized: "\(choices.sharedCount) of \(photos.count) shared")
     }
@@ -280,8 +236,7 @@ private struct PhotoStepButton: View {
 
 private extension View {
     /// `navigationSubtitle(_:)` on iOS 26 and later. Below 26 there is no
-    /// subtitle, so the bar's middle draws the two lines iOS 18's own apps
-    /// draw there, and the tally still moves with every tick.
+    /// subtitle, so the two lines are drawn in the bar's middle.
     @ViewBuilder
     func navigationSubtitle(_ subtitle: String, below title: String) -> some View {
         if #available(iOS 26.0, *) {
@@ -301,11 +256,8 @@ private extension View {
 }
 
 extension View {
-    /// Pushes ``CommunitySharePhotoViewer`` when `startID` is set, over a send
-    /// form's own navigation stack.
-    ///
-    /// One modifier for both forms that draw ``CommunitySharePhotoStrip``, so
-    /// the gallery the strip opens is the same screen on each.
+    /// Pushes ``CommunitySharePhotoViewer`` over a send form's own navigation
+    /// stack when `startID` is set.
     func communitySharePhotoGallery(
         _ startID: Binding<UUID?>,
         choices: CommunitySharePhotoChoices,

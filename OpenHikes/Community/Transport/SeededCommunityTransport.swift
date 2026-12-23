@@ -2,56 +2,19 @@
 //  SeededCommunityTransport.swift
 //  OpenHikes
 //
-//  A public database with three hikes in it that nobody published.
+//  A public database for UI launches, with hikes in it that nobody published. A
+//  launch gets one only by name, `--ui-test-community=<scenario>`. Every other
+//  test launch has no transport at all (*Rules that hold it up* in
+//  `AGENTS.md`).
 //
-//  Community is the newest feature in the app and the only one no test drives
-//  end to end. ``OpenHikesModel/makeCommunityTransport(retryDeadline:)`` hands back `nil` for
-//  every launch that is running tests, which removes the picker, the list and
-//  the share button outright — so the UI and accessibility suites could be
-//  entirely green while the whole feature was untouched, and they were.
+//  Only the database is faked: the browser, the payload checks, the import, the
+//  block list and the forms are the shipping code, and the photographs are real
+//  JPEGs.
 //
-//  The `nil` is right and stays. There is no sandbox for the public database
-//  the way `StoreKitTest` is one for purchases: a submission made from a test
-//  is a submission, visible to every other user of this app and sitting in a
-//  reviewer's queue. What was missing was a third answer between "the real
-//  database" and "nothing at all".
-//
-//  This is it, and the important word is *explicit*. A launch gets one only by
-//  asking for it by name — `--ui-test-community=<scenario>` — so nothing about
-//  the rule above changes: a hosted unit suite and every UI scenario that does
-//  not name this still get `nil`, and no build of the app that a person could
-//  install can reach this file at all, because the whole of it is `#if DEBUG`.
-//
-//  ## What is faked, and what is not
-//
-//  Only the database. Everything downstream of these methods is the shipping
-//  code: ``CommunityBrowser`` spends its real page budget on these rows,
-//  ``CommunityRoutePayload`` validates this route the way it validates a
-//  stranger's, the photographs are real JPEGs written to disk and read back
-//  through the real ImageIO decode, ``CommunityImport`` saves into the real
-//  store, and the block list, the report sheet and the share flow are
-//  untouched. A test that opens one of these hikes is testing the app.
-//
-//  The photographs are the part worth being careful about. They are generated
-//  rather than bundled — ``SeededPhotoFixture`` already draws incompressible,
-//  camera-sized ones — but at a fraction of that fixture's resolution, because
-//  these are encoded on every preview open rather than once per scenario, and
-//  what a functional test needs from a photograph is that it is a real file a
-//  real decode can read.
-//
-//  ## What the seeded hikes are shaped for
-//
-//  Three listings, two authors. Anna published the first and the third, which
-//  is what makes blocking observable: blocking her takes two rows and leaves
-//  one, where a list of three strangers would leave the difference between
-//  "blocked" and "the list failed" unreadable. Only the first carries
-//  photographs, so the gallery and an import *with* pictures have somewhere to
-//  happen and an import without them still gets covered.
-//
-//  Every route starts within a few hundred metres of ``UITestFixture``'s
-//  trailhead, which is where the scenarios start the map
-//  (`--ui-test-map-start`), so a nearby search from there answers with all
-//  three.
+//  Three listings by two authors: Anna published the first and the third, so
+//  blocking her leaves one row, which an emptied list would not. Only the first
+//  has photographs. Every route starts within a few kilometers of the trailhead
+//  scenarios start the map at (`--ui-test-map-start`).
 //
 
 import CoreLocation
@@ -61,91 +24,50 @@ import Synchronization
 
 #if DEBUG
 
-/// A stand-in for the public database, seeded from the launch argument that
-/// asked for it.
+/// A stand-in for the public database, seeded from the launch argument.
 nonisolated struct SeededCommunityTransport: CommunityTransporting {
     /// Which shape of database this launch wants.
-    ///
-    /// The list has several states worth looking at and only one of them is the
-    /// happy one, and some screens depend not on what the list holds but on
-    /// what a *reviewer* has done, or has yet to do. A screen that has never
-    /// been seen empty or broken is a screen whose empty and broken states
-    /// were written blind.
     enum Scenario: String, CaseIterable {
         /// ``curated``, plus photographs from Wikimedia Commons along its
-        /// OpenStreetMap routes — see ``SeededCommonsPhotoSource``.
-        ///
-        /// The only way automation reaches a curated preview's Commons
-        /// photographs, and a scenario of its own rather than part of
-        /// ``curated`` for the reason the suites on that one give: a curated
-        /// route's strip there is the photographs somebody *contributed*, and
-        /// a test asserting that a contribution reached it must not be able to
-        /// pass on a picture from somewhere else.
+        /// OpenStreetMap routes (``SeededCommonsPhotoSource``). Apart from
+        /// ``curated``, so that a test for a contributed photograph cannot pass
+        /// on a Commons one.
         case commons = "commons"
-        /// ``seeded``, plus curated routes from OpenStreetMap.
-        ///
-        /// The only way to reach a *mixed* list from automation, which is the
-        /// one the shipping app draws: a published hike and a curated route in
-        /// one list, where the second has no author to block, no record to
-        /// report and no photographs. Everything those two rows differ in is
-        /// invisible unless both are on screen at once — the row glyph, the
-        /// subtitle's parts, and the three menu items that are absent rather
-        /// than disabled.
+        /// ``seeded``, plus curated routes from OpenStreetMap: the mixed list
+        /// the shipping app draws.
         case curated = "curated"
-        /// The curated routes with nothing published beside them, which is
-        /// what most of the map answers.
+        /// The curated routes with nothing published beside them.
         case curatedAlone = "curatedAlone"
         /// ``curatedAlone`` for one search, and then no signal: every search
         /// after the first fails over the routes it found.
         case curatedThenUnreachable = "curatedThenUnreachable"
-        /// Nothing published anywhere near here, which is the ordinary answer
-        /// for most of the world and the one the empty row is for.
+        /// Nothing published anywhere near here.
         case empty = "empty"
-        /// Every read fails, so the failure row, the retry and the preview's
-        /// own error state can be driven.
+        /// Every read fails.
         case failing = "failing"
-        /// ``seeded``, and a reviewer who has said yes.
-        ///
-        /// The only way to reach the *published* state from automation.
-        /// `publication(of:)` is what promotes a hike from *awaiting review*
-        /// to *published* — ``CommunityPublicationCheck`` writes
-        /// ``Hike/communityListingID`` from its answer and nothing else does
-        /// — so a scenario that always answers `nil` leaves two screens
-        /// undriveable: the *published* share-button menu, and
-        /// ``CommunityWithdrawalSheet``'s published footer, which is a
-        /// different sentence from its awaiting-review one.
+        /// ``seeded``, and a reviewer who has said yes: `publication(of:)`
+        /// answers with a listing, which is the one way a hike becomes
+        /// published.
         case published = "published"
-        /// ``seeded``, plus a queue with something in it.
-        ///
-        /// The only way to reach the review section from automation, and the
-        /// reason it needs a scenario of its own is the same reason the
-        /// section is safe: an ordinary launch gets an empty queue because the
-        /// *server* refuses one, so nothing a UI test can tap would ever fill
-        /// it. This scenario is the stand-in for being in the role.
+        /// ``seeded``, plus a review queue with something in it: the stand-in
+        /// for an account in the role.
         case reviewing = "reviewing"
         /// Three published hikes, one of them with photographs.
         case seeded = "seeded"
         /// Two published walks and two waymarked routes around the Königssee,
-        /// along lines mapped on the ground — the App Store frame of the
-        /// nearby list. See `SeededCommunityShowcase.swift`.
+        /// for the App Store frame of the nearby list
+        /// (`SeededCommunityShowcase.swift`).
         case showcase = "showcase"
-        /// ``published``, and then not.
+        /// ``published`` once, and gone every time after: a hike this device
+        /// believed was live and then found taken down.
         ///
-        /// The one scenario whose answer changes over a launch: yes once, and
-        /// `nil` every time after. That is the only way automation reaches a
-        /// hike this device *believed* was live and then found gone, which is
-        /// the state ``CommunityPublicationCheck/liveness(of:transport:)``
-        /// exists for — and believing it first is the whole point, so two
-        /// launches with two scenarios would not do.
-        ///
-        /// It costs exactly one yes because nothing asks twice: `refresh`
-        /// stops calling once ``Hike/communityListingID`` is set, so the
-        /// second call is always the hiker's own tap.
+        /// One yes is enough, because `refresh` stops asking once
+        /// ``Hike/communityListingID`` is set, so the second call is the
+        /// hiker's own tap.
         case takenDown = "takenDown"
 
-        /// The scenario a launch argument names, or `nil` for a launch that
-        /// did not ask — which is every launch that must get no transport at
-        /// all.
+        /// The scenario a launch argument names, or `nil` for a launch that did
+        /// not ask, which gets no transport.
         init?(argument: String?) {
             guard let argument, let named = Self(rawValue: argument) else { return nil }
             self = named
@@ -156,11 +78,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
 
     // MARK: - Reading
 
-    /// The scope is ignored here for the reason the area is, and for one of
-    /// its own: this transport has a single source, and the curated half a
-    /// `curated` launch gets is ``SeededCuratedTrailSource`` behind the real
-    /// ``MergedCommunityTransport``, which is what the scope decides anything
-    /// in. A single source has no first half, so `firstHalf` is never called.
+    /// One source, so the scope is not read and `firstHalf` is never called. A
+    /// `curated` launch's routes are ``SeededCuratedTrailSource``'s, behind the
+    /// real ``MergedCommunityTransport``.
     @concurrent
     func listings(
         near _: CommunitySearchArea,
@@ -169,11 +89,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         scope _: CommunityNearbyScope,
         firstHalf _: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
-        // The area is deliberately ignored. What a scenario is asking is
-        // "what does the list do with these rows", and
-        // making that depend on where the simulator's map happened to settle
-        // would turn a UI assertion into a geography assertion — the failure
-        // being an empty list with nothing to say about why.
+        // The area is not read, or where the simulator's map settled could
+        // empty the list.
         CommunityNearbyAnswer(
             listings: try answer(
                 Self.listings(servedBy: scenario).filter { !$0.isHidden(by: excluding) }
@@ -181,8 +98,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         )
     }
 
-    /// A single source has no first half here either, so `firstHalf` is never
-    /// called.
+    /// One source, so `firstHalf` is never called.
     @concurrent
     func listings(
         matching query: String,
@@ -203,10 +119,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     func outlines(for listings: [CommunityListing]) async throws -> [String: [RouteCoordinate]] {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
         guard scenario.servesListings else { return [:] }
-        // Through the real encoder and back out through the real decoder,
-        // rather than handing the route over directly: the map draws whatever
-        // survives that round trip in production, and an outline that would
-        // not survive it is exactly the bug this could otherwise hide.
+        // Through the real encoder and decoder, so that an outline that does
+        // not survive them fails here too.
         var outlines: [String: [RouteCoordinate]] = [:]
         for listing in listings {
             guard let encoded = CommunityRouteOutline.encoded(Self.route(of: listing)) else {
@@ -223,9 +137,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         downloadingInto directory: URL
     ) async throws -> CommunityHikeDetail {
         guard scenario.servesListings else { throw CommunityFailure.noLongerAvailable }
-        // The same check the real transport makes in the same place and for
-        // the same reason: a hiker who backs out mid-download must not have
-        // files written into a directory the screen has already deleted.
+        // As the real transport does: a screen that has gone has deleted the
+        // directory.
         try Task.checkCancellation()
         try FileManager.default.createDirectory(
             at: directory,
@@ -238,23 +151,16 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
             listing: listing,
             route: route,
             trackDescription: Self.description(of: listing),
-            // Built from the files that were actually written, so the pairing
-            // invariant ``CommunityHikeDetail/isConsistent`` asks about holds
-            // here for the reason it holds in production rather than by luck.
+            // From the files that were written, so the pins and the photographs
+            // pair.
             photoPins: photos.map { _ in
                 CommunityPhotoPin(
-                    // Every seeded listing carries a date; the fallback is
-                    // here because the field is optional for a curated route,
-                    // and this stand-in serves only published ones.
+                    // The date is `nil` only for a curated route.
                     capturedAt: listing.hikeDate ?? Self.hikeDate,
                     coordinate: route.first?.clCoordinate
                 )
             },
             photoFileURLs: photos,
-            // Every one of them arrived, because this stand-in drew them a
-            // moment ago. A scenario for the partial case would be a scenario
-            // for a download failure, which is not a thing a seeded database
-            // can imitate honestly.
             photosOnRecord: photos.count
         )
     }
@@ -273,16 +179,10 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func reviewQueue() async throws -> CommunityReviewBatch {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // A refusal rather than an empty list, because that is what the
-        // server gives an account outside the role — and the two are no longer
-        // the same answer: an *allowed* empty queue still means reviewer, and
-        // would put *Take Down* on every published hike in these scenarios.
-        // See ``CommunityReviewQueue/isReviewer``.
+        // A refusal, as the server gives. An empty queue that was allowed means
+        // a reviewer, and would put *Take Down* on every published hike here
+        // (``CommunityReviewQueue/isReviewer``).
         guard scenario.servesQueue else { throw CommunityFailure.notPermitted }
-        // Both kinds, from the one call the real transport also answers in
-        // one: a queue holding only hikes would leave the contributed-photo
-        // row, its screen and its two decisions undriveable by automation,
-        // which is the gap ``Scenario/reviewing`` exists to close.
         return CommunityReviewBatch(
             hikes: Self.queuedSubmissions,
             photographs: Self.queuedPhotos
@@ -301,13 +201,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
             withIntermediateDirectories: true
         )
 
-        // Built here rather than handed to ``detail(for:downloadingInto:)``,
-        // because the two differ in the two things review is *about*. The
-        // description is the hiker's own words, not a sentence synthesised
-        // from the title — judging it is most of the job. And the photographs
-        // are decided here because a queue entry does not know how many it
-        // has: the count arrives with the assets, which is the production
-        // shape this scenario exists to imitate.
+        // The description is the hiker's own, because reviewing it is most of
+        // the job, and the photographs are counted here, because a queue entry
+        // does not know how many it has.
         let route = Self.route(of: pending.prospectiveListing)
         let photoCount = pending.title == Self.queuedPhotographedTitle
             ? Self.photographedCount
@@ -325,11 +221,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         )
     }
 
-    // `.unreachable` rather than `.notPermitted`, like every other method
-    // here: ``Scenario/failing`` is a database that cannot be reached, and a
-    // stand-in that answered a broken network with *this account can't review
-    // submissions* would put the one sentence in front of a reviewer that
-    // sends them to the CloudKit Console over a lost signal.
+    // `.unreachable` and not `.notPermitted`, which sends a reviewer to the
+    // CloudKit Console over a lost signal.
     @concurrent
     func keepOnlyPhotos(
         _ kept: [CommunityKeptPhoto],
@@ -337,11 +230,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         staging: URL
     ) async throws {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // Nothing is rewritten, because there is no record to rewrite: the
-        // photographs this stand-in hands out are drawn into files by
-        // ``writePhotos(count:into:)`` on the way out of `detail`. What a UI
-        // test can see is the strip and the count the screen carries into
-        // publishing, and both of those are the review screen's own state.
+        // There is no record to rewrite: what a test can see is the review
+        // screen's own state.
     }
 
     @concurrent
@@ -373,10 +263,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func contribution(of photoSubmissionID: String) async throws -> String? {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // Never published, for the reason ``publication(of:)`` answers `nil`
-        // outside ``Scenario/published``: a submission this process invented a
-        // moment ago has not been reviewed, and *waiting* is the state the
-        // button has to be able to draw.
+        // Not published, so that the button can be seen waiting.
         guard scenario == .published else { return nil }
         return "seeded-contribution-\(photoSubmissionID)"
     }
@@ -388,10 +275,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         downloadingInto directory: URL
     ) async throws -> [CommunityPhotoContribution] {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // One hike carries them, so a launch can see a gallery that is part
-        // the author's and part somebody else's — which is the only shape the
-        // merge is visible in. Everything else has none, which is the
-        // ordinary case and the one that must go on looking untouched.
+        // One published hike and one curated route carry them, and everything
+        // else has none.
         let targets = [Self.contributedToListingID, Self.contributedToCuratedID]
         guard scenario.servesListings, targets.contains(listingID) else { return [] }
         guard !excluding.contains(Self.contributorAuthorID) else { return [] }
@@ -435,11 +320,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         staging: URL
     ) async throws {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // Nothing is rewritten, for the reason the hike's own edit rewrites
-        // nothing here: the photographs this stand-in hands out are drawn into
-        // files on the way out of the fetch above, so there is no record. What
-        // a UI test can see is the strip and the count the screen carries into
-        // publishing, and both are the review screen's own state.
+        // There is no record to rewrite here either.
     }
 
     @concurrent
@@ -476,12 +357,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func publication(of submissionID: String) async throws -> CommunityListing? {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // Yes once and `nil` afterwards, so a launch can reach a hike that
-        // went live and was taken down. Static because this transport is a
-        // struct copied freely by everything that holds one, and a `Mutex`
-        // cannot be stored in a copyable value and shared between its copies;
-        // a UI test is one process per case, so there is nothing for the
-        // static to leak into. The same shape as ``MapEntitlement/state``.
+        // Static, because this transport is a struct that is copied freely and
+        // a `Mutex` cannot be shared between copies. A UI test is one process a
+        // case, so nothing leaks into the next.
         if scenario == .takenDown {
             let answeredAlready = Self.takedownAnswered.withLock { answered in
                 defer { answered = true }
@@ -489,25 +367,16 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
             }
             return answeredAlready ? nil : Self.publishedListing(of: submissionID)
         }
-        // Never published, which is the honest answer for a submission this
-        // process invented a moment ago and the state the share screen has to
-        // be able to draw: a hike waiting for a reviewer looks the same as one
-        // a reviewer declined, deliberately — see ``CommunityTransporting``.
+        // Not published: a hike waiting for a reviewer looks the same as one
+        // that was declined.
         guard scenario == .published else { return nil }
-        // A listing derived from the submission rather than one of the three
-        // seeded rows, because what the caller does with it is read its `id`
-        // onto the hike — and an id borrowed from another hike's listing would
-        // make a withdrawal request name a record that has nothing to do with
-        // it. The record name is the whole content of that request.
+        // A listing of this submission's own and not one of the seeded rows, or
+        // a withdrawal request would name another hike's record.
         return Self.publishedListing(of: submissionID)
     }
 
-    /// The listing a reviewer would have created from `submissionID`.
-    ///
-    /// Only the id is load-bearing — it is what ``CommunityPublicationCheck``
-    /// writes to ``Hike/communityListingID``, and what
-    /// ``CommunityWithdrawal`` then names. The rest is filled in so the value
-    /// is a listing rather than a shape.
+    /// The listing a reviewer would have created from `submissionID`. Its id is
+    /// what matters: a withdrawal request names it.
     private static func publishedListing(of submissionID: String) -> CommunityListing {
         CommunityListing(
             id: "seeded-listing-\(submissionID)",
@@ -525,17 +394,12 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     }
 
     /// One read's worth of answer, or the failure the scenario promises.
-    ///
-    /// `unreachable` rather than `unavailable`: it is the failure a hiker in a
-    /// valley actually gets, it is the one whose recovery sentence tells them
-    /// to try again, and *Try Again* is the control these scenarios exist to
-    /// put under a test.
     private func answer(_ listings: [CommunityListing]) throws -> [CommunityListing] {
         switch scenario {
         case .seeded, .published, .reviewing, .curated, .takenDown, .showcase, .commons: listings
         case .empty, .curatedAlone: []
-        // Unreachable from the first search on for the second of these: the
-        // merge draws the routes over it for as long as there are any.
+        // The merge draws the routes over this failure for as long as there are
+        // any.
         case .failing, .curatedThenUnreachable: throw CommunityFailure.unreachable
         }
     }
@@ -547,13 +411,10 @@ nonisolated extension SeededCommunityTransport {
     /// Anna, who published two of the three.
     static let blockableAuthorID = "seeded-author-anna"
     static let blockableAuthorName = "Anna"
-    /// The one row that survives blocking Anna, so a scenario can tell an
-    /// applied block from an emptied list.
+    /// The one row that survives blocking Anna.
     static let otherAuthorID = "seeded-author-bern"
 
-    /// Titles are constants so a scenario can search for one without spelling
-    /// it twice, and share no word with each other: a typed search asserting
-    /// that two rows disappeared is worth nothing if the query matched them
+    /// Titles share no word with each other, or a typed search would match them
     /// all.
     static let ridgeTitle = "Thumsee Ridge Traverse"
     static let lakeTitle = "Lakeside Circuit"
@@ -586,24 +447,16 @@ nonisolated extension SeededCommunityTransport {
         ),
     ]
 
-    /// Titles for the queue, sharing no word with the published three so a
-    /// scenario asserting that the review section is separate from the browse
-    /// list cannot be fooled by a match across both.
+    /// Titles for the queue, sharing no word with the published three, so that
+    /// a row in the wrong list shows.
     static let queuedTitle = "Karwendel Hut Approach"
     static let queuedPhotographedTitle = "Steinerne Rinne"
 
-    /// What a reviewer's queue holds under ``Scenario/reviewing``.
+    /// What a reviewer's queue holds under ``Scenario/reviewing``: one with a
+    /// description and photographs, and one with neither.
     ///
-    /// Two, and deliberately not alike: one carries a description and
-    /// photographs — the case a reviewer actually has to read and look at —
-    /// and one carries neither, which is the case where the screen has nothing
-    /// to show but a title, a credit and a line on the map.
-    ///
-    /// ``CommunityPendingSubmission/photoCount`` is zero on both, because that
-    /// is what the real transport returns: the count arrives with the
-    /// photographs, from the screen that fetches them. A scenario that wants
-    /// to see a count has to open the preview, which is the same thing a
-    /// reviewer has to do.
+    /// ``CommunityPendingSubmission/photoCount`` is zero on both, as the real
+    /// transport returns it: the count comes with the photographs.
     static let queuedSubmissions: [CommunityPendingSubmission] = [
         queued(
             id: "seeded-notice-hut",
@@ -639,8 +492,7 @@ nonisolated extension SeededCommunityTransport {
             submissionID: "\(id)-submission",
             title: title,
             authorName: authorName,
-            // An opaque string, as the real one is: this is what CloudKit
-            // stamps on the upload, not anything the hiker chose.
+            // Opaque, as the id CloudKit stamps on an upload is.
             authorID: "seeded-author-\(id)",
             trackDescription: trackDescription,
             hikeDate: hikeDate,
@@ -652,68 +504,42 @@ nonisolated extension SeededCommunityTransport {
         )
     }
 
-    /// The two trails other hikers have added photographs to, and both are
-    /// trails whose own author published none.
+    /// The two trails other hikers have added photographs to: one with a
+    /// record, the lake, and one without, the OpenStreetMap loop. Neither has
+    /// any of its own.
     ///
-    /// The **lake** is the published half and the **OpenStreetMap loop** is
-    /// the curated one, which is the pair worth having: a contribution reaching
-    /// a target that has a record and one reaching a target that has none are
-    /// the two cases ``CommunityIdentity`` exists to make one code path, and
-    /// the second is the headline case of the whole feature — nothing curated
-    /// carries a photograph, measured rather than assumed.
-    ///
-    /// **The ridge is deliberately left alone**, even though a trail with two
-    /// of its own and three of somebody else's is where the merged numbering
-    /// is visible. `CommunityUITests` pins that gallery's size — *1 of 2* in a
-    /// navigation bar — so hanging a set on it would turn an unrelated
-    /// assertion red and say nothing about why. The arithmetic belongs to
-    /// `CommunityContributedGalleryTests`, which can ask about it directly and
-    /// does; what a launch is for here is that the pictures arrive at all, are
-    /// credited, and can be reported and blocked.
+    /// The ridge is left alone, because `CommunityUITests` pins its gallery's
+    /// size. How a merged gallery is numbered is
+    /// `CommunityContributedGalleryTests`'.
     static let contributedToListingID = "seeded-listing-lake"
     static let contributedToCuratedID = CommunityIdentity.curated(
         relationID: SeededCuratedTrailSource.loopRelationID
     )
-    /// A third person, so blocking either of the two authors leaves the
-    /// contributed photographs standing and blocking *this* one takes them
-    /// away. With the contributor sharing an identity with a hike's author,
-    /// neither half of that could be told from the other.
+    /// A third person, so that blocking a hike's author and blocking the
+    /// contributor come to different things.
     static let contributorAuthorID = "seeded-author-cass"
     static let contributorName = "Cass"
     static let contributionID = "seeded-contribution-lake"
-    /// Three, so the merged gallery's numbering is visibly wrong if a set is
-    /// counted from the start rather than from where it sits.
+    /// Three, so that a set counted from the start and not from its place
+    /// shows.
     static let contributedCount = 3
 
-    /// Where every seeded contributed photograph stands.
-    ///
-    /// One coordinate for all of them rather than a spread, because what a
-    /// scenario asserts about these is that they *have* a place at all: the
-    /// merged pin set is what is under test, not the arithmetic of a walk.
-    ///
-    /// A queue entry's own place, which is the trailhead: a notice is reviewed
-    /// on its own screen, with no trail drawn under it. What is published onto
-    /// a hike goes to that hike instead — see ``contributedPhotoCoordinate``.
+    /// Where a queued contribution's photographs stand: the trailhead.
     static let photoCoordinate = CLLocationCoordinate2D(
         latitude: startLatitude,
         longitude: startLongitude
     )
 
-    /// Where the lake hike's contributed photographs stand.
-    ///
-    /// The lake's own start rather than the bare trailhead, which is what this
-    /// was. `SeededCommunitySpread.swift` moved every listing off the trailhead
-    /// so the markers stop decluttering into one, and a contributed pin left
-    /// behind stands half a kilometre from the line it is a photograph of —
-    /// with *Show on map* framing a piece of hillside that has no trail on it.
-    /// That is the mismatch that file's header exists to forbid.
+    /// Where the lake hike's contributed photographs stand: the lake's own
+    /// start, which `SeededCommunitySpread.swift` moved off the trailhead. A
+    /// pin left there would stand half a kilometer from its line.
     static let contributedPhotoCoordinate = CLLocationCoordinate2D(
         latitude: startLatitude + spreadLatitude(of: lakeTitle),
         longitude: startLongitude + spreadLongitude(of: lakeTitle)
     )
 
-    /// The published set the lake hike carries, built around whichever files
-    /// were drawn for this open.
+    /// The published set the lake hike carries, around the files drawn for this
+    /// open.
     static func contribution(files: [URL]) -> CommunityPhotoContribution {
         CommunityPhotoContribution(
             id: contributionID,
@@ -729,15 +555,9 @@ nonisolated extension SeededCommunityTransport {
         )
     }
 
-    /// What a reviewer's queue holds in the way of contributed photographs
-    /// under ``Scenario/reviewing``.
-    ///
-    /// Two, and deliberately one of each kind: a set offered to a published
-    /// hike and a set offered to an OpenStreetMap trail. The two draw
-    /// different subtitles and different section headers, and every one of
-    /// those differences is invisible unless both are on screen at once —
-    /// the rule ``CommunityCuratedUITests`` already applies to the browse
-    /// list's two row kinds.
+    /// Contributed photographs in the queue under ``Scenario/reviewing``: one
+    /// set for a published hike and one for an OpenStreetMap trail, which draw
+    /// different subtitles and headers.
     static let queuedPhotos: [CommunityPendingPhotos] = [
         queuedPhotos(
             id: "seeded-photo-notice-lake",
@@ -761,13 +581,10 @@ nonisolated extension SeededCommunityTransport {
             photoSubmissionID: "\(id)-submission",
             listingID: listingID,
             authorName: authorName,
-            // An opaque string, as the real one is: this is what CloudKit
-            // stamps on the upload, not anything the hiker chose.
+            // Opaque, as the id CloudKit stamps on an upload is.
             authorID: "seeded-author-\(id)",
             takenOn: hikeDate,
-            // Zero, because that is what the real transport returns — the
-            // count arrives with the photographs, from the screen that fetches
-            // them.
+            // Zero, as the real transport returns it.
             photoCount: 0,
             latitude: startLatitude,
             longitude: startLongitude,
@@ -775,12 +592,12 @@ nonisolated extension SeededCommunityTransport {
         )
     }
 
-    /// Two, which is enough for a gallery to be a gallery and few enough that
-    /// opening a preview is not an encode the test has to wait on.
+    /// Enough for a gallery, and few enough that a test need not wait on the
+    /// encoding.
     static let photographedCount = 2
 
-    /// Three different lengths, so a row showing the wrong hike's distance is
-    /// something a scenario can see rather than something it reads past.
+    /// Three different lengths, so that a row showing another hike's distance
+    /// can be seen.
     private static let ridgeDistanceMeters = 8400.0
     private static let lakeDistanceMeters = 5200.0
     private static let scrambleDistanceMeters = 11_900.0
@@ -808,15 +625,13 @@ nonisolated extension SeededCommunityTransport {
         )
     }
 
-    /// Fixed rather than relative to now, so two runs of one scenario draw the
-    /// same row and a screenshot from either is worth comparing.
+    /// Fixed, so that two runs of one scenario draw the same row.
     private static let hikeInterval: TimeInterval = 1_750_000_000
     private static let publishedInterval: TimeInterval = 1_750_100_000
     static let hikeDate = Date(timeIntervalSince1970: hikeInterval)
     static let publishedDate = Date(timeIntervalSince1970: publishedInterval)
-    /// `UITestFixture.trailheadCoordinate`, which is where every scenario puts
-    /// the simulated fix. Spelled out rather than shared because that fixture
-    /// lives in the UI test bundle, which this target cannot import.
+    /// `UITestFixture.trailheadCoordinate`, spelled out because this target
+    /// cannot import the UI test bundle.
     static let startLatitude = 47.718420
     static let startLongitude = 12.831774
 }
@@ -824,9 +639,8 @@ nonisolated extension SeededCommunityTransport {
 // MARK: - What is behind one
 
 nonisolated private extension SeededCommunityTransport {
-    /// How far apart consecutive points are, in degrees of latitude: about
-    /// 22 m, which is a walking pace rather than a sprint and gives the
-    /// elevation profile something to draw.
+    /// How far apart consecutive points are, in degrees of latitude: about 22
+    /// m.
     static let stepLatitude = 0.0002
     static let stepLongitude = 0.00012
     static let pointCount = 24
@@ -834,25 +648,16 @@ nonisolated private extension SeededCommunityTransport {
     static let elevationStep = 4.0
     static let secondsPerPoint: TimeInterval = 20
 
-    /// A route per listing, offset so no two draw the same line on the map.
-    ///
-    /// Timestamps and elevations included, because a preview without them is
-    /// a preview of a different screen: the stat tiles, the elevation chart
-    /// and the duration all come off these, and leaving them out would mean
-    /// asserting on a page the real one never shows.
-    ///
-    /// The showcase's walks follow lines mapped on the ground instead — see
-    /// ``showcaseRoute(of:)``.
+    /// A route per listing, offset so that no two draw the same line, with the
+    /// times and heights the stat tiles and the chart come from. The showcase's
+    /// walks follow mapped lines (``showcaseRoute(of:)``).
     static func route(of listing: CommunityListing) -> [RouteCoordinate] {
         guard showcaseRoute(of: listing).isEmpty else { return showcaseRoute(of: listing) }
         let index = Double(spreadIndex(title: listing.title))
         let offset = index * listingSpreadLatitude
         let longitudeOffset = index.truncatingRemainder(dividingBy: 2) * listingSpreadLongitude
-        // Hoisted out of the closure below rather than written inline: with
-        // the optional unwrap in place the whole `RouteCoordinate` expression
-        // stopped type-checking in reasonable time. Every seeded listing is a
-        // published one and carries a date; the fallback is here because the
-        // field is optional for a curated route.
+        // Hoisted out of the closure below, where the whole expression stopped
+        // type-checking in reasonable time.
         let start: Date = listing.hikeDate ?? hikeDate
         return (0..<pointCount).map { step in
             let elapsed = Double(step)
@@ -872,13 +677,9 @@ nonisolated private extension SeededCommunityTransport {
         """
     }
 
-    /// Real JPEGs on disk, in the directory the preview owns and deletes.
-    ///
-    /// A quarter of ``SeededPhotoFixture``'s twelve megapixels in each
-    /// dimension. That fixture is sized against a phone camera because it
-    /// exists to be *measured*; these are encoded every time a preview opens
-    /// and only have to be photographs, so the smaller frame keeps a scenario
-    /// that opens three previews from spending its budget in an encoder.
+    /// Real JPEGs, in the directory the preview owns and deletes. Smaller than
+    /// ``SeededPhotoFixture``'s own twelve megapixels, because they are encoded
+    /// every time a preview opens.
     static func writePhotos(count: Int, into directory: URL) async -> [URL] {
         var written: [URL] = []
         for index in 0..<count {

@@ -5,39 +5,15 @@
 //  Where one set of contributed photographs is looked at and published or
 //  declined.
 //
-//  ## Why this is not ``CommunityReviewView`` with the route rows hidden
+//  It is judged against a trail it names, so the question is whether the
+//  pictures were taken there, and the pins on the map behind the sheet are what
+//  answers it. The trail's own line is not fetched, which would be a second
+//  query for each queue entry.
 //
-//  That screen is built around a hike: a title the reviewer may correct, a
-//  distance, a description that is most of what there is to judge, and a route
-//  drawn on the map behind. A contribution has **none of those**. It has
-//  pictures, a credit, and the trail they claim to be of. A screen that kept
-//  the other's shape would be four rows saying *not applicable* between the
-//  reviewer and the only thing they are deciding about.
-//
-//  So this is shorter on purpose, and the one thing it adds is the one thing
-//  the other cannot have: **where the photographs claim to be**. A hike
-//  submission is judged against its own route; a contribution is judged
-//  against a trail it names, and the honest question is whether these pictures
-//  were taken on it. The map behind the sheet is what answers that — the pins
-//  go up through ``CommunityBrowser/previewPhotosLoaded(_:of:onOpen:)``,
-//  exactly as they do for a hike under review, and a contribution whose
-//  pictures stand three valleys away is visible rather than described.
-//
-//  No route goes with them, and that absence is deliberate rather than
-//  missing: this app does not fetch the target trail here. Drawing it would
-//  mean a second query per queue entry, of a listing the reviewer can open
-//  from the community list in one tap, to answer a question the pins already
-//  answer to within a few hundred metres.
-//
-//  ## The one thing a reviewer may change
-//
-//  Which photographs go. There is no title to correct — a contribution has no
-//  title — so the strike-off is the whole of the correction available, and it
-//  is the same gesture, the same fade and the same undo the hike's review
-//  screen gives. What it cannot do is publish nothing: on a hike, leaving
-//  every photograph out still publishes the walk, and here the photographs
-//  *are* the submission. An empty set is a decline, and the screen says so
-//  rather than offering a publish that would create a record of nothing.
+//  **An empty set is a decline.** Which photographs go is the one thing a
+//  reviewer may change. On a hike, leaving every one out still publishes the
+//  walk. Here the photographs *are* the submission, so *Publish* is not
+//  offered.
 //
 
 import Foundation
@@ -48,32 +24,23 @@ struct CommunityPhotoReviewView: View {
     let pending: CommunityPendingPhotos
     let transport: any CommunityTransporting
     var queue: CommunityReviewQueue
-    /// Written, never read: it is what puts these photographs' places on the
-    /// map behind the sheet. See this file's header.
+    /// Written, never read: it puts these photographs' places on the map behind
+    /// the sheet.
     var browser: CommunityBrowser
-    /// The phase, the removals and the tasks — shared with
-    /// ``CommunityReviewView``, which decides the same way about a different
-    /// thing. See ``CommunityReviewDecisions``. Kept by the sheet rather than
-    /// here, because a turn of the phone builds this screen again in the
-    /// other host.
+    /// The phase, the removals and the tasks. Kept by the sheet, because a turn
+    /// of the phone builds this screen again (``CommunityHikeReviewSession``).
     let decisions: CommunityReviewDecisions<CommunityPhotoContribution>
-    /// Pops the screen. Run when a decision lands while the route is still on
-    /// the stack, and after nothing else — see
-    /// ``CommunityReviewDecisions/decide(leaving:ifStill:_:thenForgetting:)``.
+    /// Pops the screen, when a decision lands while the route is still on the
+    /// stack
+    /// (``CommunityReviewDecisions/decide(leaving:ifStill:_:thenForgetting:)``).
     let onFinished: () -> Void
-    /// Whether the route is still on the stack, asked as this screen goes —
-    /// see ``CommunityReviewChrome/remainsPushed`` — and as a decision lands.
+    /// Whether the route is still on the stack, asked as this screen goes and
+    /// as a decision lands.
     let remainsPushed: () -> Bool
 
-    /// Whether publishing this would produce a record anybody can use.
-    ///
-    /// Three conditions and each is its own kind of impossible. Nothing has
-    /// arrived yet, so there is nothing to judge. The submission has no
-    /// creator, so nobody could block the contributor — the guard
-    /// ``CommunityReviewView`` keeps for the same reason and which should be
-    /// unreachable for the same reason. Or every photograph has been struck
-    /// off, which is a decline rather than a publication; see this file's
-    /// header.
+    /// Whether publishing this would produce a record anybody can use: the
+    /// photographs have arrived, somebody can be blocked over them, and at
+    /// least one is left.
     private var canPublish: Bool {
         decisions.canDecide && !pending.authorID.isEmpty && decisions.keptPhotoCount > 0
     }
@@ -91,7 +58,7 @@ struct CommunityPhotoReviewView: View {
             }
             decisionSection
         }
-        // What the side panel stands as tall as — see ``SidePanelFit``.
+        // What the side panel stands as tall as (``SidePanelFit``).
         .fitsSidePanel()
         .modifier(
             CommunityReviewChrome(
@@ -119,11 +86,8 @@ struct CommunityPhotoReviewView: View {
 private extension CommunityPhotoReviewView {
     /// Who sent these, when the walk was, and which trail they claim to be of.
     ///
-    /// The trail is the identity rather than a name, and that is deliberate:
-    /// a contribution carries no title — see ``CommunitySchema/PhotoSubmission``
-    /// — and a name copied off the target at upload time would be a claim the
-    /// contributor wrote rather than a fact. The identity is what publishing
-    /// actually writes, so the identity is what a reviewer is shown.
+    /// The trail is shown by its identity, which is what publishing writes. A
+    /// name would be the contributor's own claim.
     var contributionSection: some View {
         Section {
             LabeledContent("Credit") {
@@ -149,33 +113,25 @@ private extension CommunityPhotoReviewView {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Sent \(pending.noticedAt.formatted(date: .abbreviated, time: .shortened))")
-                // The one sentence this screen exists to put in front of
-                // somebody: the pins on the map behind are the whole of the
-                // evidence that these pictures are of this trail.
+                // The pins are the whole of the evidence that these pictures
+                // are of this trail.
                 Text("Their places are on the map behind this sheet.")
             }
         }
     }
 
-    /// The photographs, each one removable on its own. See
-    /// ``CommunityReviewPhotoStrip``, which draws the same strip on
-    /// ``CommunityReviewView``.
+    /// The photographs, each one removable on its own.
     func photosSection(_ contribution: CommunityPhotoContribution) -> some View {
         CommunityReviewPhotoStrip(
             subject: contribution,
             decisions: decisions,
-            // On a hike, leaving every photograph out still publishes the
-            // walk. Here the photographs *are* the submission, so an empty
-            // set is a decline. See this file's header.
+            // An empty set is a decline (see this file's header).
             emptiedMessage: "Nothing left to publish. Decline these instead.",
             emptyMessage: "None arrived.",
             showOnMap: showOnMap
         )
     }
 
-    /// ``CommunityRetryableFailureSection`` is shared with the other
-    /// review screen and the two share sheets; the retry is this
-    /// screen's, because the load it re-runs is.
     func failureSection(_ failure: CommunityFailure) -> some View {
         CommunityRetryableFailureSection(failure: failure, identifier: "photo-review-failure") {
             decisions.retry(loading: download, thenShowing: showOnMap)
@@ -222,10 +178,8 @@ private extension CommunityPhotoReviewView {
         try await transport.photos(ofPending: pending, downloadingInto: staging)
     }
 
-    /// Where the photographs that are still going were taken.
-    ///
-    /// No opener: this screen's strip decides what stays rather than showing
-    /// what is there, so its pins have no gallery to open.
+    /// Where the photographs that are still going were taken. No opener: this
+    /// strip decides what stays, and its pins have no gallery.
     func showOnMap(_ contribution: CommunityPhotoContribution) {
         browser.previewPhotosLoaded(
             decisions.keptPreviewPhotos(of: contribution),

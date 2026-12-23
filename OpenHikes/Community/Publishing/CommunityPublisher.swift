@@ -2,36 +2,17 @@
 //  CommunityPublisher.swift
 //  OpenHikes
 //
-//  Turning a hike the hiker owns into a submission somebody may one day
-//  review.
+//  Turning a hike the hiker owns into a submission somebody may one day review.
 //
-//  The shape is ``HikeImport``'s, run backwards, and for the same reason: the
-//  interesting part is not the happy path but what is left behind when it
-//  fails. An upload is the longest piece of work in this app that a hiker
-//  waits on — a route, up to ``maximumPhotos`` re-encoded photographs, and a
-//  round trip — and it can fail in the middle of any of it. So the temporary
-//  directory holding everything the attempt writes to disk — the re-encoded
-//  copies and the JSON the transport hands CloudKit as assets — is created
-//  here, owned here, and deleted here on every exit, and the only durable
-//  trace a submission leaves on the device is written *after* CloudKit has
-//  accepted it.
-//
-//  That ordering is the whole of the contract. ``Hike/communitySubmissionID``
-//  is what the share button reads to say a hike has already been sent, and
-//  writing it before the upload landed would make a failed share look like a
-//  successful one forever — with no way back, since this app cannot query its
-//  own submissions to find out.
-//
-//  The converse holds just as hard, and is what #916 was. An upload is two
-//  saves, the submission and then the notice that puts it in a reviewer's
-//  queue, and the first can land without the second. The submission's name is
-//  written down as soon as it exists, *whether or not the second save
-//  worked*: forgetting it because a later request failed is how an upload
-//  ended up outside the queue with nothing on the device to say so. What
-//  failed is remembered separately, as a device-local note that the queue
-//  still has to be told — see ``CommunityUploadQueueing`` — and
-//  ``CommunityUploadQueueing/finish(_:hike:transport:save:)`` sends the one
-//  missing write without uploading anything again.
+//  - **Everything is read off the `@Model` before the first suspension.** Read
+//    after one, a row deleted during the upload is a crash and not a failure.
+//  - **Everything the attempt writes goes in one directory** that is made here
+//    and deleted here on every exit (``CommunityStaging``).
+//  - **``Hike/communitySubmissionID`` is written only once the upload has
+//    landed**, or a failed share would look sent for good. It is then written
+//    whether or not the queueing worked (see `CommunityQueueing.swift`).
+//  - **The photographs are re-encoded**, which strips the camera's data and the
+//    original location.
 //
 
 import Algorithms
@@ -40,16 +21,8 @@ import Foundation
 import OpenHikesData
 import SwiftData
 
-/// Everything about a hike that is read off the `@Model` before any
-/// suspension, gathered into one value that can cross to the encoding
-/// executor.
-///
-/// A struct rather than eight arguments because that is what it is: the whole
-/// of the hike, lifted off the main actor in one place so there is exactly one
-/// line in this file that touches a `@Model`. ``GPXExport/Track`` exists for
-/// the same reason, and this is deliberately *not* that type — a GPX track and
-/// a published hike are two different subsets that would drift the moment
-/// either grew a field.
+/// Everything about a hike that is read off the `@Model` before any suspension,
+/// as one value that can cross to the encoding.
 nonisolated struct SharedHikeDetails: Sendable {
     var hikeID: UUID
     var title: String
@@ -58,66 +31,40 @@ nonisolated struct SharedHikeDetails: Sendable {
     var hikeDate: Date
     var distanceMeters: Double
     var route: [RouteCoordinate]
-    /// Every place marked along the route. Always all of them: a place is
-    /// part of the trail, as its name is. Put in walking order off the main
-    /// actor, with the rest of what is staged, because that projects every
-    /// place onto every segment of the line.
+    /// Every place marked along the route. Put in walking order off the main
+    /// actor, because that projects every place onto every segment.
     var places: [TrailPlace] = []
 }
 
 nonisolated enum CommunityPublisher {
-    /// Longest edge of a published photograph, in pixels.
-    ///
-    /// Comfortably sharper than a phone screen and far under a capture. The
-    /// number is a quota decision as much as a quality one — see
-    /// ``HikePhotoStore/exportCopy(of:maxPixelSize:quality:named:into:)``.
+    /// Longest edge of a published photograph, in pixels: sharper than a
+    /// phone's screen, and a fraction of the quota a capture would use.
     static let photoMaxPixelSize = 1600
     static let photoQuality = 0.7
-    /// How many photographs one shared hike may carry.
+    /// How many photographs one shared hike may carry. It bounds the public
+    /// database's quota, which this app pays for, and the download of everybody
+    /// who opens the hike.
     ///
-    /// A cap rather than all of them, because the two costs it bounds are both
-    /// paid by somebody other than the hiker choosing: the public database's
-    /// asset quota, which this app pays for, and the download of anyone who
-    /// opens the hike.
-    ///
-    /// **This is the number to bring down first** if that quota becomes a real
-    /// cost: lowering it changes what new uploads carry and nothing about what
-    /// is already published. At ``photoMaxPixelSize``/``photoQuality`` a
-    /// published photograph is a few hundred kilobytes, so a full set is
-    /// roughly twelve megabytes. What has to change with it outside the app is
-    /// in *Rules that hold it up* in the repository instructions.
+    /// **This is the number to bring down first** if that quota becomes a cost:
+    /// it changes what new uploads carry and nothing already published. A full
+    /// set is about twelve megabytes. What has to change with it outside the
+    /// app is in *Rules that hold it up* in `AGENTS.md`.
     static let maximumPhotos = 36
 
     /// Shares `hike`, waiting for CloudKit to accept it.
     ///
-    /// A share is two saves — the submission, then the entry that puts it in
-    /// front of a reviewer — and only the first is the upload. When the
-    /// second is what fails the answer is
-    /// ``CommunitySendOutcome/uploadedNotQueued(_:)`` and not a refusal: the
-    /// submission is out, its name is kept on the hike and on this device, and
-    /// ``CommunityUploadQueueing/finish(_:hike:transport:save:)`` sends the entry
-    /// that is missing without uploading anything again. A refusal therefore
-    /// means nothing was uploaded, which is what makes trying again safe.
+    /// A refusal means nothing was uploaded, so trying again is safe. An upload
+    /// that was not queued is ``CommunitySendOutcome/uploadedNotQueued(_:)``,
+    /// and ``CommunityUploadQueueing/finish(_:hike:transport:save:)`` repairs
+    /// it.
     ///
-    /// - Parameter authorName: What to publish it under. The hiker's own
-    ///   words — see ``SettingsKey/communityAuthorName``.
-    /// - Parameter save: The commit seam, the same shape ``HikeImport`` and
-    ///   ``HikePhotoImport`` take theirs in, so a suite can refuse it.
-    ///
-    /// Nothing here asks what the hiker has paid for. Publishing sat behind
-    /// the Pro subscription once and no longer does, and what that gate was
-    /// never doing is worth keeping written down: the thing that keeps an
-    /// unreviewed route off other people's screens is the schema — see
-    /// ``CommunitySchema`` — which a client-side check of any kind could only
-    /// ever have agreed with.
-    /// - Parameter excludingPhotos: The photographs the hiker struck off on
-    ///   the share form, by id. Applied *before* the cap, deliberately: taking
-    ///   a picture out should let the next one in rather than simply shorten
-    ///   the upload, which is the difference between choosing a full
-    ///   ``maximumPhotos`` and getting one fewer than that.
-    /// - Parameter line: `hike`'s line, as the form read it off the main
-    ///   actor — see ``ShownLine``. `nil` asks the hike, for a caller with no
-    ///   screen's line, which decodes all of it on the main actor.
+    /// - Parameter authorName: What to publish it under, in the hiker's own
+    ///   words.
+    /// - Parameter save: The commit seam, so that a suite can refuse it.
+    /// - Parameter excludingPhotos: The photographs the hiker struck off, by
+    ///   id.
+    /// - Parameter line: `hike`'s line, as the form read it. `nil` decodes the
+    ///   hike's own on the main actor.
     @MainActor
     static func share(
         _ hike: Hike,
@@ -128,21 +75,17 @@ nonisolated enum CommunityPublisher {
         line: SelectedLine.Line? = nil,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> CommunitySendOutcome {
-        // The length from the same read as the line: the form's read can have
-        // seen a later save of the row than the hike here has.
+        // From the same read as the line, which can have seen a later save than
+        // the hike here.
         let route = line?.route ?? hike.route
         let distanceMeters = line?.distanceMeters ?? hike.distanceMeters
         guard route.count >= 2 else { return .refused(.nothingToShare) }
-        // A hike already sent is never sent again, whatever the form showed
-        // when it opened: a share mirrored in from another device can land
-        // while it is up. See ``CommunityFailure/alreadyShared``.
+        // Whatever the form showed: a share mirrored in from another device can
+        // land while it is up.
         guard hike.communitySubmissionID == nil else { return .refused(.alreadyShared) }
-        // The two rules that need nothing but this hike, re-checked here for
-        // the same reason the point floor above is: the form's Share button
-        // holds both, and this is the one function that can actually start an
-        // upload. The retread rule is not among them — it needs a fetch, and
-        // a publisher that went looking for other hikes would be doing the
-        // form's job from inside the send.
+        // The rules that need nothing but this hike, checked again because this
+        // is the function that starts an upload. The retread rule needs a fetch
+        // and is the form's.
         let eligibility = CommunityPublishingEligibility.of(
             importedFromListingID: hike.importedFromListingID,
             importedAuthorName: hike.importedAuthorName,
@@ -150,10 +93,7 @@ nonisolated enum CommunityPublisher {
         )
         if let reason = eligibility.reason { return .refused(.notEligible(reason)) }
 
-        // Everything read off the `@Model` happens here, on the main actor and
-        // before any suspension. A `Hike` cannot cross to the executor that
-        // does the encoding, and re-reading one after an await is how a row
-        // deleted mid-upload turns into a crash rather than a failure.
+        // Before any suspension (see the file's header).
         let details = SharedHikeDetails(
             hikeID: hike.id,
             title: hike.displayTitle,
@@ -164,16 +104,12 @@ nonisolated enum CommunityPublisher {
             route: route,
             places: hike.places
         )
-        // Still before the first suspension: this reads the hike's photos
+        // Still before the first suspension: it reads the hike's photos
         // synchronously and only then asks the disk.
         let photos = await sendablePhotos(of: hike, excluding: excluded, store: store)
 
-        // One directory per *attempt*, not per hike, and under the parent a
-        // sweep can reach — see ``CommunityStaging``. The `defer` below is the
-        // ordinary way this directory goes, and the sweep is for the way it
-        // does not: being killed mid-upload is how a long share in the
-        // background usually ends, and a `defer` is code that has to get to
-        // run.
+        // One directory an attempt. The sweep is for an attempt that was
+        // killed, where no `defer` runs.
         let workingDirectory = CommunityStaging.shareDirectory(of: details.hikeID)
         CommunityStaging.sweep()
         defer { CommunityStaging.discard(workingDirectory) }
@@ -195,20 +131,11 @@ nonisolated enum CommunityPublisher {
         }
     }
 
-    /// Which of `hike`'s photographs a send from this device carries, in
-    /// upload order.
+    /// Which of `hike`'s photographs a send from this device carries, in upload
+    /// order. Photo rows mirror between a hiker's devices and their files do
+    /// not, so it asks the disk.
     ///
-    /// The list both publishers send, asked of the disk rather than of the
-    /// rows. Photo *rows* mirror between a hiker's devices and photo *files*
-    /// do not — see ``HikePhotoStore/hasImage(for:)`` and *Settled decisions*
-    /// in the repository instructions — so a walk recorded on a phone has a
-    /// full strip of pictures on the iPad and nothing behind any of them.
-    /// Those are dropped *before* the cap (#1031): a row with no file here
-    /// sends nothing, so letting it hold a place under the cap only left
-    /// behind a picture that could have gone.
-    ///
-    /// Reads the hike before it suspends, so a caller that has read
-    /// everything else off the `@Model` first keeps that promise.
+    /// It reads the hike before it suspends.
     @MainActor
     static func sendablePhotos(
         of hike: Hike,
@@ -220,17 +147,8 @@ nonisolated enum CommunityPublisher {
         return selectedPhotos(from: offered, excluding: excluded, onThisDevice: here)
     }
 
-    /// Which of `photos` this device holds the pixels of, by id.
-    ///
-    /// What a send form asks when it opens and again whenever the photographs
-    /// it offers change, and what ``sendablePhotos(of:excluding:store:)`` asks
-    /// again on the way out. The answer is about files, not about the choice,
-    /// so striking a picture off does not change it and the form does not ask
-    /// again for that.
-    ///
-    /// `@concurrent` for the reason ``prepare(_:photos:in:store:)`` is, and
-    /// for one more: ``HikePhotoStore/hasImage(for:)`` asserts it is off the
-    /// main thread, because it touches the file system once per photograph.
+    /// Which of `photos` this device has the files of, by id. `@concurrent`
+    /// because it touches the file system once a photograph.
     @concurrent
     static func photosOnThisDevice(
         among photos: [HikePhoto],
@@ -239,28 +157,13 @@ nonisolated enum CommunityPublisher {
         Set(photos.lazy.filter { store.hasImage(for: $0) }.map(\.id))
     }
 
-    /// Which of a hike's photographs go, and in what order.
+    /// Which of a hike's photographs go, and in what order. `offered` is
+    /// ``shareablePhotos(of:)``, which has the order, and this only removes
+    /// from it.
     ///
-    /// `offered` is the strip's list — ``shareablePhotos(of:)``, which is
-    /// where the order is decided — and this only removes from it: the ones
-    /// struck off, the ones with no file on this device, and then whatever
-    /// is past the cap. Read rather than ordered a second time, so the tiles
-    /// the form draws first are the ones that fit by construction rather than
-    /// by two functions agreeing (#1001).
-    ///
-    /// Struck-off pictures are dropped *before* the cap, which is what makes
-    /// the share form's strip a choice rather than a subtraction: a hiker with
-    /// more photographs than ``maximumPhotos`` who strikes off the first gets
-    /// the first one past the cap in its place, where filtering afterwards
-    /// would simply have sent one fewer. Pictures with no file here are
-    /// dropped before it for the same reason (#1031).
-    ///
-    /// A photograph that came with somebody else's hike is not here at all,
-    /// and that exclusion is nearer a safety rail than a rule about order —
-    /// see ``ownPhotos(of:)``.
-    ///
-    /// Pure, so the strip can draw which tiles the cap holds back from the
-    /// same rule the upload applies — see ``CommunitySharePhotoChoices``.
+    /// The struck-off ones and the ones with no file here are dropped
+    /// **before** the cap, so that the next picture takes the place of each.
+    /// After it, they would only shorten the upload.
     static func selectedPhotos(
         from offered: [HikePhoto],
         excluding excluded: Set<UUID>,
@@ -273,46 +176,26 @@ nonisolated enum CommunityPublisher {
         )
     }
 
-    /// The pictures a form must open with struck off: the ones a copy of
-    /// which is already up there.
-    ///
-    /// Here rather than inside the form for the reason ``selectedPhotos(from:excluding:onThisDevice:)``
-    /// is here: what goes and what stays is the publisher's rule, and a screen
-    /// that worked it out for itself would eventually disagree with the send
-    /// it is describing. It is also the half of that rule a suite can reach —
-    /// a `View`'s `init` is not.
+    /// The pictures a form must open with struck off: those with a copy up
+    /// there already.
     @MainActor
     static func alreadySentPhotoIDs(of hike: Hike) -> Set<UUID> {
-        // Over ``ownPhotos(of:)`` rather than over every row, so this set and
-        // the strip are two readings of one list. A photograph that came with
-        // somebody else's hike can never have been sent from here anyway —
-        // that gate is in front of both senders — so the filter changes no
-        // answer today. It is here because the day it does change one, the
-        // form would be striking off a tile it is not drawing.
+        // Over ``ownPhotos(of:)``, as the strip is, so that no tile is struck
+        // off that is not drawn.
         Set(ownPhotos(of: hike).filter(\.hasBeenSentToCommunity).map(\.id))
     }
 
-    /// Writes down that these pictures are now in the public database.
+    /// Writes down that these pictures are now in the public database. It does
+    /// not save: the caller does, in the same commit as the submission's name,
+    /// so that neither is ever there without the other.
     ///
-    /// Called by both senders — the hike share and the photo contribution —
-    /// because a copy is a copy however it got there, and the forms that offer
-    /// photographs ask only whether one already went. It does not save; the
-    /// caller does, in the same commit as the record names it is writing
-    /// beside, so a hike can never be seen remembering a submission it has no
-    /// stamps for or stamps for a submission it has forgotten.
-    ///
-    /// Idempotent in the way that matters: a picture sent twice keeps the
-    /// *first* stamp, because what the forms read is whether one exists at
-    /// all, and moving it would be a claim nobody makes use of.
+    /// A picture sent twice keeps its first stamp.
     @MainActor
     static func markSent(_ photoIDs: [UUID], on hike: Hike, at date: Date = .now) {
         guard !photoIDs.isEmpty else { return }
         let sent = Set(photoIDs)
-        // Read out, stamped, and written back once. Mutating through
-        // ``Hike/photos`` in place would send every element assignment
-        // through the model's accessor and copy the whole array again for
-        // each one, which is up to ``maximumPhotos`` rewrites of a blob to
-        // change as many dates in it.
+        // Read out, stamped and written back once. Changed in place, every
+        // stamp would copy and write the whole array again.
         var photos = hike.photos
         var stampedAny = false
         for index in photos.indices
@@ -325,71 +208,37 @@ nonisolated enum CommunityPublisher {
     }
 
     /// Every photograph the form offers, in the order the upload would take
-    /// them — including the ones struck off, which still have to be drawn so
-    /// they can be put back.
+    /// them, the ones struck off included. Those with a place on the route come
+    /// first, then by time.
     ///
-    /// Anchored ones first, because a photograph with no place on the route is
-    /// the one least worth somebody else's download: the whole point of
-    /// carrying pictures with a shared trail is that they sit on the map where
-    /// they were taken. Within that, chronological — the order the walk
-    /// produced them in, which is the order the gallery pages through.
-    ///
-    /// The one place that order is written. ``selectedPhotos(from:excluding:onThisDevice:)``
-    /// takes this list and only removes from it, so the strip and the upload
-    /// cannot come to disagree about which pictures fit under the cap. A
-    /// screen that built its own order would eventually disagree with both.
-    ///
-    /// That makes this list the upload's too, and so a statement of what may
-    /// be published, not only of what is drawn. It draws from
-    /// ``ownPhotos(of:)`` and from nothing wider: a strip that also drew
-    /// somebody else's pictures, if only to say they are not the hiker's,
-    /// would hand them to both senders.
+    /// The one place that order is written, and a statement of what may be
+    /// published: it draws from ``ownPhotos(of:)`` and nothing wider.
     @MainActor
     static func shareablePhotos(of hike: Hike) -> [HikePhoto] {
-        // `partitioned(by:)` answers (does not satisfy, satisfies), and each
-        // half keeps the hike's order.
+        // Each half keeps the hike's order.
         let (unanchored, anchored) = ownPhotos(of: hike).partitioned(by: \.isAnchored)
         return anchored + unanchored
     }
 
     /// A hike's photographs minus the ones that came with somebody else's
-    /// listing, in the hike's own order.
+    /// listing: the one gate both forms go through.
     ///
-    /// The single gate both paths above go through, so *what may be published*
-    /// is decided in one place rather than agreed on by two.
-    ///
-    /// It matters most on the path that looks least like publishing. A hike
-    /// saved from the community carries a copy of its author's pictures — see
-    /// ``CommunityImport`` — and is precisely the hike the contribution form
-    /// then offers to add photographs to, aimed at the trail those pictures
-    /// came from. Drawing them there would put somebody else's work in a strip
-    /// that is pre-selected and one tap from being sent back under a different
-    /// credit. On the hike-share path it can never fire, because an imported
-    /// hike is refused a listing of its own — which is a reason to keep the
-    /// gate here rather than to put it on the caller that needs it: the two
-    /// forms must not be able to disagree about this.
+    /// A hike saved from the community carries its author's pictures and is the
+    /// hike the contribution form offers to add photographs to. Without this
+    /// they would be selected there, a tap from being sent back under another
+    /// name.
     @MainActor
     static func ownPhotos(of hike: Hike) -> [HikePhoto] {
-        // `recordsPlaceOnly` is a second thing this gate refuses, and it is
-        // refused here for the same reason: there is no picture behind such a
-        // row at all — it is a `<wpt>` read out of an imported `.gpx` — so
-        // offering it would put a tile in the form that can never upload
-        // anything. The encode drops it downstream regardless; what this
-        // prevents is the hiker selecting it and being told nothing went.
+        // A row that records only a place, from a GPX waypoint, has no picture
+        // behind it to send.
         hike.orderedPhotos.filter { $0.isOwn && !$0.recordsPlaceOnly }
     }
 
-    /// Re-encodes the photographs and assembles the draft, entirely off the
-    /// main actor.
+    /// Re-encodes the photographs and assembles the draft. `@concurrent`, or as
+    /// many as ``maximumPhotos`` encodes run on the main actor.
     ///
-    /// `@concurrent` rather than a bare `nonisolated async`: with
-    /// `SWIFT_APPROACHABLE_CONCURRENCY` the latter runs on its caller's
-    /// executor, and the caller here is the main actor — which would put as
-    /// many as ``maximumPhotos`` JPEG encodes on the thread drawing the
-    /// progress view that is reporting them.
-    ///
-    /// The ids come back beside the draft because every field on a draft is
-    /// published, so it names no photograph; see ``StagedPhotos``.
+    /// The ids come back beside the draft, because every field on a draft is
+    /// published.
     @concurrent
     private static func prepare(
         _ details: SharedHikeDetails,
@@ -398,9 +247,7 @@ nonisolated enum CommunityPublisher {
         store: HikePhotoStore
     ) async -> (draft: CommunitySubmissionDraft, photoIDs: [UUID]) {
         let places = TrailPlaceOrder.ordered(details.places, along: details.route).map { CommunityPlace($0.place) }
-        // A photograph says which place it is of only when that place is in
-        // this share — a link to one removed on another device would name
-        // nothing at the other end.
+        // A photograph names its place only when that place is in this share.
         let staged = CommunityStaging.stagePhotos(
             photos,
             into: directory,

@@ -2,44 +2,27 @@
 //  CommunityReviewDatabase.swift
 //  OpenHikes
 //
-//  What a reviewer's look at the queue, and the decisions made from it, ask the public database for — as a seam a suite can script.
+//  What the reviewer's queue, publishing, declining and every paged browse
+//  query ask the public database for, as a seam a suite can script.
 //
-//  What the queue gets right or wrong is spread over several requests rather
-//  than held in any one of them: a page of notices, the submissions behind
-//  them, which of those are already published, and the next page when one was
-//  spent on notices that are not work. The case that made this seam is a
-//  publication whose notice could not be cleared — the publication saved, the
-//  delete after it refused — followed by the next look at the queue. A stub
-//  standing in for the whole transport can answer that look any way it is
-//  told to, which proves nothing about the transport. Under it, the real
-//  queue read and the real publications run, the real records and queries are
-//  built, and a script refuses exactly the request a suite wants refused,
-//  without a container, an account or a network, and without a record ever
-//  reaching the public database, which no suite may touch.
+//  What the queue gets right is spread over several requests, so a stub of the
+//  whole transport would prove nothing. Under this one the real records and
+//  queries are built, and a script refuses exactly the request a suite wants
+//  refused.
 //
-//  Narrow for the reason ``CommunityRecordWriting`` is narrow: the five calls
-//  the reviewer's path makes, spelled as CloudKit spells them, and nothing a
-//  suite would have to guess at. The queue read, publishing and declining go
-//  through it, and so does every paged browse query, the contributed
-//  photographs' included (`CloudKitCommunityTransport+Paging.swift`).
-//  The two takedowns have a seam of their own, the `deleting:` closure their
-//  static forms take. Opening a submission and editing its photographs still
-//  reach the database directly, so no suite may call those.
-//
-//  The cursor is the one thing that is not CloudKit's own type, because a
-//  `CKQueryOperation.Cursor` has no initializer a suite could call. In the app
-//  it is CloudKit's.
+//  **A suite may call only what goes through it.** The two takedowns take a
+//  `deleting:` closure instead. Opening a submission and editing its
+//  photographs reach the database directly.
 //
 
 import CloudKit
 import Foundation
 
 /// The reads, the save and the delete behind the reviewer's queue.
-///
-/// `@concurrent` on every requirement for the reason every requirement on
-/// ``CommunityTransporting`` is.
+/// `@concurrent`, as every requirement of ``CommunityTransporting`` is.
 nonisolated protocol CommunityReviewDatabase: Sendable {
-    /// Where the next page of a query starts.
+    /// Where the next page of a query starts. Not CloudKit's own type, because
+    /// a `CKQueryOperation.Cursor` has no initializer a suite could call.
     associatedtype Cursor: Sendable
 
     /// One page of a query, and where the next one starts, when there is one.
@@ -64,15 +47,14 @@ nonisolated protocol CommunityReviewDatabase: Sendable {
     func deleteRecord(withID id: CKRecord.ID) async throws -> CKRecord.ID
 }
 
-/// The public database of the app's container, which is the only one the
-/// shipping app reviews against.
+/// The public database of the app's container.
 nonisolated struct CloudKitReviewDatabase: CommunityReviewDatabase {
     typealias Cursor = CKQueryOperation.Cursor
 
     let containerIdentifier: String
 
-    /// Built on every call and not held, for the reason
-    /// `CloudKitCommunityTransport.swift`'s header gives.
+    /// Built on every call and not held (`CloudKitCommunityTransport.swift`'s
+    /// header).
     private var database: CKDatabase {
         CKContainer(identifier: containerIdentifier).publicCloudDatabase
     }

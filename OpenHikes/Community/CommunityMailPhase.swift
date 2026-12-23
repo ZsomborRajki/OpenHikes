@@ -2,35 +2,28 @@
 //  CommunityMailPhase.swift
 //  OpenHikes
 //
-//  The trip a mailed request makes from form to handoff, for both sheets that
-//  mail the reviewer: ``CommunityReportSheet`` and
-//  ``CommunityWithdrawalSheet``.
+//  The trip a mailed request makes from form to handoff, for
+//  ``CommunityReportSheet`` and ``CommunityWithdrawalSheet``.
 //
 
 import SwiftUI
 
-/// Where a mailed request is on the trip from form to handoff.
+/// Where a mailed request is on the trip from form to handoff. Both outcomes
+/// lead back to ``editing``.
 ///
-/// Not a one-way trip: both outcomes lead back to ``editing``, since neither
-/// is evidence that the request got anywhere.
-///
-/// There is no *sent*: what the app can observe is whether something opened
-/// the `mailto:`, and that is `handedOff` — see ``CommunityReportSheet``'s
-/// header for why the Boolean behind it does not support the stronger claim.
+/// There is no *sent*, because the app only learns whether something opened the
+/// `mailto:` (see ``CommunityReportSheet``'s header).
 enum CommunityMailPhase: Equatable {
     /// Filling the form in.
     case editing
-    /// Something opened the `mailto:`. Whether it composed anything is not
-    /// knowable from here.
+    /// Something opened the `mailto:`. Whether it composed anything cannot be
+    /// known from here.
     case handedOff
     /// Nothing opened the `mailto:` at all.
     case noMailApp
 
-    /// Opens the composed mail, and hands `move` the phase that follows.
-    ///
-    /// A `mailto:` that cannot even be *formed* takes the same outcome as one
-    /// nothing opened: both leave the hiker holding a message with nowhere to
-    /// put it, and the screen offers the same copyable text either way.
+    /// Opens the composed mail, and hands `move` the phase that follows. A
+    /// `mailto:` that cannot be *formed* counts as one nothing opened.
     static func send(
         _ mailURL: URL?,
         through openURL: OpenURLAction,

@@ -2,42 +2,22 @@
 //  CommunityStaging.swift
 //  OpenHikes
 //
-//  Where Community's two halves put the files they are still working on, and
-//  what removes the ones nobody came back for.
+//  Where Community puts the files it is still working on, and what removes the
+//  ones nobody came back for.
 //
-//  Both halves already owned their own directory and deleted it on the way
-//  out: a preview downloads a stranger's route and photographs into one and
-//  removes it when its route leaves the sheet's stack, a share stages
-//  re-encoded copies into one and removes it in a `defer`. Both of those are
-//  code that has to get to *run*, and the ordinary end of a long share is the
-//  system killing the app while it is in the background. A kill reaches
-//  neither. Since both names are unique per attempt — see
-//  ``previewDirectory(of:in:)`` and ``shareDirectory(of:)``, and
-//  ``CommunityPreviewSession/visit`` for why they have to be — nothing reuses
-//  the path either, so every orphan is a new one and no later visit will ever
-//  tidy it away.
-//
-//  ``GPXExport/stagingDirectory`` answers exactly this for a directory of
-//  exactly this shape, and this is that answer: one parent inside `tmp` so a
-//  sweep can tell the app's staging apart from whatever else the system leaves
-//  there, and a purge on the next piece of work that needs the parent anyway.
-//  A downloaded shared hike is an exported GPX with somebody else's
-//  photographs in it, and `tmp` should not end up holding every one of them.
+//  A preview and a share each delete their own directory on the way out. An app
+//  killed in the background, the ordinary end of a long share, does not get to,
+//  and every name is unique, so nothing would reuse the path either. So all of
+//  them are in one parent, and the next piece of work sweeps it.
 //
 
 import Foundation
 import OpenHikesData
 
-/// The temporary directories Community writes into, and the sweep that clears
-/// up the ones their owners never did.
+/// The temporary directories Community writes into, and their sweep.
 nonisolated enum CommunityStaging {
-    /// The one parent both halves stage under.
-    ///
-    /// Named for the feature rather than for either half, because what makes
-    /// the sweep possible is that a single directory holds everything it is
-    /// allowed to delete — and nothing it is not. Removing entries directly
-    /// out of `tmp` by matching their names would put this code one typo away
-    /// from deleting somebody else's files.
+    /// The one parent everything is staged under, so that the sweep never has
+    /// to pick its entries out of `tmp` by name.
     static var directory: URL {
         FileManager.default.temporaryDirectory
             .appending(path: "Community", directoryHint: .isDirectory)
@@ -45,13 +25,10 @@ nonisolated enum CommunityStaging {
 
     /// The directory one visit to one listing downloads into.
     ///
-    /// Both halves of the name earn their place. The listing is there to be
-    /// read by a person looking at a temporary directory and asking what left
-    /// it behind; the session is what makes the name unique, and it is the
-    /// half that matters, because ``CommunityHikeView/discardDownloads(at:after:)``
-    /// removes whatever is at this path once the work it was handed has
-    /// finished. Two visits sharing a name is the first visit's discard taking
-    /// the second visit's photographs — see ``CommunityHikeView``'s header.
+    /// The session makes it unique, because
+    /// ``CommunityHikeView/discardDownloads(at:after:)`` removes whatever is at
+    /// this path: with one name for two visits, the first one's discard would
+    /// take the second one's photographs.
     static func previewDirectory(of listing: CommunityListing, in session: UUID) -> URL {
         directory.appending(
             path: "CommunityHike-\(listing.id)-\(session.uuidString)",
@@ -59,16 +36,11 @@ nonisolated enum CommunityStaging {
         )
     }
 
-    /// The directory one attempt to share one hike stages into.
+    /// The directory one attempt to share one hike stages into. One per
+    /// *attempt*, because a share killed in mid-upload leaves its directory
+    /// behind, and the next one must not stage among its files.
     ///
-    /// One per *attempt*, not per hike, so that no attempt writes into a
-    /// directory another one uploads from or discards. A share killed
-    /// mid-upload leaves its directory behind until the sweep, and the next
-    /// share of the same hike must not stage among its files.
-    ///
-    /// - Parameter attempt: Unique to this share. Defaulted rather than
-    ///   demanded because there is exactly one right value and a caller
-    ///   passing its own is a suite proving the name is stable.
+    /// - Parameter attempt: Unique to this share. A suite passes its own.
     static func shareDirectory(of hikeID: UUID, attempt: UUID = UUID()) -> URL {
         directory.appending(
             path: "CommunityShare-\(hikeID.uuidString)-\(attempt.uuidString)",
@@ -77,16 +49,8 @@ nonisolated enum CommunityStaging {
     }
 
     /// The directory one attempt to contribute one hike's photographs stages
-    /// into.
-    ///
-    /// Its own name rather than ``shareDirectory(of:attempt:)`` with a second
-    /// kind of caller, and the reason is the one names have to earn here:
-    /// these directories outlive their owners on a kill, and the only person
-    /// who ever reads one is somebody looking at `tmp` asking what left it
-    /// behind. A contribution and a share are two different uploads of two
-    /// different things.
-    ///
-    /// Unique per *attempt* for the reason a share's is.
+    /// into, unique for a share's reason. Its own name, for whoever looks at
+    /// `tmp` and asks what left it behind.
     static func contributionDirectory(of hikeID: UUID, attempt: UUID = UUID()) -> URL {
         directory.appending(
             path: "CommunityPhotos-\(hikeID.uuidString)-\(attempt.uuidString)",
@@ -97,52 +61,32 @@ nonisolated enum CommunityStaging {
     /// How long an entry is left alone before a later preview or share removes
     /// it.
     ///
-    /// Six times ``GPXExport``'s hour, and the asymmetry is the argument. What
-    /// a lifetime that is too long costs is space in a directory the system
-    /// reclaims on its own. What one that is too short costs is the
-    /// photographs of the hike somebody is looking at *right now*: a sweep
-    /// runs when the next preview opens, a preview can be opened while an
-    /// earlier one is still downloading behind it, and an entry is judged by
-    /// when it was last written rather than by whether anything still holds
-    /// it. So this has to outlast a download over the worst connection a
-    /// hiker will wait through — which is a longer wait than the seconds a
-    /// share sheet spends copying a file out.
+    /// An entry is judged by when it was last written and not by whether
+    /// anything holds it, and a sweep runs while an earlier preview may still
+    /// be downloading. So this has to outlast a download over the worst
+    /// connection a hiker will wait through. Too long costs only space.
     private static let lifetime: TimeInterval = 6 * 3600
 
-    /// Removes everything staged before `cutoff`.
-    ///
-    /// The name Community's callers know the sweep by, and this feature's own
-    /// rule about *when* — see ``lifetime``, which is six times the one an
-    /// export gets and says why. The pass itself is
-    /// ``StagedFiles/purge(in:before:)``, which ``GPXExport`` shares.
+    /// Removes everything staged before `cutoff`
+    /// (``StagedFiles/purge(in:before:)``).
     static func purgeAbandoned(in parent: URL, before cutoff: Date) {
         StagedFiles.purge(in: parent, before: cutoff)
     }
 
     /// The photographs one upload carries, re-encoded into `directory`.
     ///
-    /// Both halves of publishing stage a set of pictures exactly this way — a
-    /// hike's own share and a contribution onto somebody else's trail — and
-    /// the invariant they keep is the reason it is one function rather than
-    /// two that look alike.
-    ///
     /// **The three arrays describe each other, index for index.** A photograph
-    /// that will not encode — or whose file is on the device it was added on —
-    /// is *dropped* rather than failing the upload: one unreadable file should
-    /// cost its own picture and not the walk. So the pin and the id are
-    /// appended only alongside a file that really exists, and never beside the
-    /// row that was asked for. See ``CommunityHikeDetail/isConsistent``, which
-    /// is what checks the pair at the other end, and
-    /// ``HikePhoto/sentToCommunityAt``, which is what the ids get stamped on —
-    /// a picture that would not encode did not go, and must not be recorded as
-    /// though it had.
+    /// that will not encode, or whose file is on another device, is *dropped*
+    /// and does not fail the upload. So its pin and its id are appended only
+    /// beside a file that exists: a picture that did not go must not be stamped
+    /// as sent (``HikePhoto/sentToCommunityAt``).
     ///
     /// The file names are positional, so a caller must not reorder afterwards.
     ///
     /// - Parameter places: The ids of the places going with this upload. A
-    ///   photograph filed under one of them says so in its pin; any other
-    ///   ``HikePhoto/placeID`` is left behind. Empty for a contribution to
-    ///   somebody else's trail, whose places are not the contributor's.
+    ///   photograph filed under one of them says so in its pin, and any other
+    ///   ``HikePhoto/placeID`` is left behind. Empty for a contribution, whose
+    ///   trail has places of its own.
     /// - Returns: The pins, the files and the ids, in upload order.
     static func stagePhotos(
         _ photos: [HikePhoto],
@@ -177,25 +121,15 @@ nonisolated enum CommunityStaging {
         return staged
     }
 
-    /// Removes everything an attempt staged, whatever happened.
-    ///
-    /// Fire-and-forget and off the main actor — ``StagedFiles/remove(_:)``,
-    /// which the Commons photographs' directories go through too: what is
-    /// left behind on a kill is wasted space in a temporary directory the
-    /// system reclaims on its own — and which ``sweep()`` below collects
-    /// anyway — which is the cheapest failure either publisher has.
+    /// Removes everything an attempt staged, whatever happened. Off the main
+    /// actor and not waited for; what a kill leaves is ``sweep()``'s.
     static func discard(_ directory: URL) {
         StagedFiles.remove(directory)
     }
 
-    /// The ordinary call: sweep the staging parent on the way into work that
-    /// is about to stage something of its own.
-    ///
-    /// Detached and fire-and-forget, in the shape the photo and tile deletions
-    /// already use. Housekeeping must not sit in front of the fetch a hiker is
-    /// waiting on, and it must not touch the thread drawing the screen — the
-    /// directory listing is I/O and the number of entries is however many
-    /// previews and shares a kill has left behind.
+    /// Sweeps the staging parent on the way into work that is about to stage
+    /// something. Detached, because it must not hold up the fetch a hiker is
+    /// waiting for.
     static func sweep() {
         Task.detached(priority: .utility) {
             purgeAbandoned(in: directory, before: .now - lifetime)
@@ -203,15 +137,8 @@ nonisolated enum CommunityStaging {
     }
 }
 
-/// What one pass of ``CommunityStaging/stagePhotos(_:into:store:places:)`` wrote.
-///
-/// Three arrays that describe each other index for index — a pin, a file and
-/// the row it came from — and never the photographs that were asked for. See
-/// that method for why the distinction is the whole point.
-///
-/// Not a draft and deliberately not near one: ``CommunitySubmissionDraft`` and
-/// ``CommunityPhotoDraft`` are the payloads, and every field on one is a field
-/// ``CommunityShareDisclosure`` has to account for.
+/// What one pass of ``CommunityStaging/stagePhotos(_:into:store:places:)``
+/// wrote: a pin, a file and the row it came from, index for index.
 nonisolated struct StagedPhotos: Sendable {
     var pins: [CommunityPhotoPin] = []
     var fileURLs: [URL] = []

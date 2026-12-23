@@ -2,35 +2,20 @@
 //  SeededCommunityShowcase.swift
 //  OpenHikes
 //
-//  The nearby list the App Store frame of the Community tab is made of,
-//  behind `--ui-test-community=showcase`.
+//  The nearby list the App Store frame of the Community tab is made of, behind
+//  `--ui-test-community=showcase`. The other scenarios are shaped for the
+//  suites that assert on them, and look like test data on a real map.
 //
-//  The seeded scenarios are shaped for the suites that assert on them: lines
-//  generated in straight steps, and waymarked routes drawn as a square and a
-//  zigzag, so a test can predict every length and every row. On a map full of
-//  real paths that reads as exactly what it is — test data — and a store
-//  listing is the one place it must not. So the frame gets a scenario of its
-//  own rather than a reshaped fixture under the suites' feet.
+//  Everything here follows a line mapped on the ground around the Königssee,
+//  bundled as GPX in `SimulatedLocations/` with the ODbL notice and left out of
+//  a Release build:
 //
-//  Everything here follows a line mapped on the ground, around the Königssee
-//  where the rest of the set is staged:
-//
-//  - **Two published walks**, by the seeded transport's two invented hikers.
-//    *Kührointalm and Back* is the opening five kilometres of the hero
-//    frame's own fixture, up to the alm and down the same way; *Malerwinkel
-//    Loop* is OpenStreetMap relation 2428487, the lakeside circuit at the
-//    landing. The people are made up and say so nowhere, as in every
-//    scenario; the paths are not.
-//  - **Two waymarked routes**, which *are* OpenStreetMap's — relations 193469
-//    and 222506, under their own ids and with the tags the map carries, which
-//    is what lets a row draw the red-white-red blaze and the two ends a
-//    signpost names. The other seeded routes have ids no relation has, so a
-//    run cannot be confused with a fetched one; these are fetched ones,
-//    frozen, so the id is the right one to keep.
-//
-//  The lines are bundled as GPX beside the other fixtures in
-//  `SimulatedLocations/`, each carrying the ODbL notice, and like them are
-//  left out of a Release build.
+//  - **Two published walks** by the seeded transport's two invented hikers.
+//    *Kührointalm and Back* is the opening of the hero frame's own fixture, up
+//    to the alm and back. *Malerwinkel Loop* is OpenStreetMap relation 2428487.
+//  - **Two waymarked routes**, relations 193469 and 222506, with their own ids
+//    and tags, which is what a row draws the blaze and the signposted ends
+//    from. The other seeded routes have ids no relation has.
 //
 
 import CoreLocation
@@ -43,8 +28,7 @@ nonisolated extension SeededCommunityTransport {
     static let showcaseKuehrointTitle = "Kührointalm and Back"
     static let showcaseMalerwinkelTitle = "Malerwinkel Loop"
 
-    /// How far up the hero fixture *Kührointalm and Back* turns round: the
-    /// alm, at the top of the climb from the landing.
+    /// How far up the hero fixture *Kührointalm and Back* turns round: the alm.
     private static let kuehrointTurnMeters = 5000.0
 
     /// The listings `scenario` answers with.
@@ -106,10 +90,8 @@ nonisolated extension SeededCommunityTransport {
         )
     }
 
-    /// `route` as far as `meters`, then back the way it came — the walk a
-    /// hiker who turns round at the top publishes. The way down keeps the way
-    /// up's heights and spends as long as it took, which is generous to the
-    /// descent and makes no difference to anything this frame shows.
+    /// `route` as far as `meters`, then back the way it came, with the way up's
+    /// heights and as long as it took.
     private static func outAndBack(_ route: [RouteCoordinate], turningAt meters: Double) -> [RouteCoordinate] {
         let outward = route.prefix(walking: meters)
         guard let turn = outward.last?.timestamp else { return outward }
@@ -129,13 +111,12 @@ nonisolated extension SeededCommunityTransport {
 }
 
 nonisolated extension SeededCuratedTrailSource {
-    /// AV Weg 493, Königssee – Gotzenalm – Landtal, and AV Weg 444,
-    /// Hammerstiel – Stubenalm – Watzmannhaus: the relations' own ids.
+    /// AV Weg 493, Königssee – Gotzenalm – Landtal, and AV Weg 444, Hammerstiel
+    /// – Stubenalm – Watzmannhaus.
     static let gotzenalmRelationID: Int64 = 193_469
     static let watzmannhausRelationID: Int64 = 222_506
 
-    /// Two of the waymarked routes OpenStreetMap has around the Königssee,
-    /// under their own relation ids and with their own tags.
+    /// Two of the waymarked routes OpenStreetMap has around the Königssee.
     static let showcaseTrails: [CuratedTrail] = [
         showcaseTrail(
             relationID: gotzenalmRelationID,

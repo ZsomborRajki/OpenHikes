@@ -2,44 +2,15 @@
 //  CommunityReviewDecisions.swift
 //  OpenHikes
 //
-//  The machinery both review screens run on: what has arrived, what the
-//  reviewer has struck off, and the load, publish and decline that move
-//  between those states.
+//  What both review screens run on: what has arrived, what the reviewer has
+//  struck off, and the load, publish and decline between those states.
 //
-//  ``CommunityReviewView`` and ``CommunityPhotoReviewView`` are deliberately
-//  different screens — one is built around a hike and the other around a set
-//  of photographs, and each file's header argues for its own shape. What they
-//  are not different about is any of this: the same four pieces of state, the
-//  same two retained tasks for the same reason, the same staging directory per
-//  visit, the same silence on cancellation, the same "leave everything as it
-//  was" on failure. That was written twice, and the second copy's comments
-//  say so in a dozen places.
+//  **Every method takes its operation at the call.** A closure kept from when
+//  the screen was built would publish the title as it was then and lose a
+//  reviewer's correction.
 //
-//  ## Why the operations are passed per call rather than held
-//
-//  This type holds no transport, no queue and no browser, and takes no
-//  closures at construction. Every method that needs one takes it at the call
-//  site instead. The reason is the hike screen's editable title: a closure
-//  captured when the screen was built would publish the title as it was then,
-//  and a reviewer's correction would silently not be written. Building the
-//  closure inside a method on the view — which SwiftUI recreates with current
-//  state on every pass — cannot go stale, whatever it reads.
-//
-//  ## Why an @Observable class rather than @State on each screen
-//
-//  Because there is one of it per review and both screens' bodies read all of
-//  it. The render-isolation rule this repository enforces is about *high
-//  frequency* state, which this is not: it changes when a download lands, when
-//  a tile is tapped, and when a decision is made. A body that redraws on those
-//  is a body that is doing its job.
-//
-//  ## Held by the sheet rather than by the screen
-//
-//  A turn of the phone builds a review screen again in the other host, and
-//  while the screen held one of these as `@State`, the screen built there
-//  started the review over (#1353). So ``SheetPresentation`` keeps it for as
-//  long as the queue row's route is on the stack, and ends it when the route
-//  leaves — see ``begin(loading:thenShowing:)`` and ``end()``.
+//  ``SheetPresentation`` holds one for as long as the queue row's route is on
+//  the stack (see `CommunityHikeReviewSession.swift`).
 //
 
 import CoreLocation
@@ -47,75 +18,46 @@ import Foundation
 import OpenHikesShared
 import SwiftUI
 
-/// What a review screen needs from the thing it is deciding about.
-///
-/// Conformed to by ``CommunityHikeDetail`` and ``CommunityPhotoContribution``,
-/// which are otherwise unalike: one carries a route and a description, the
-/// other a credit and a target trail. The photographs are the overlap, and
-/// they are the overlap because they are what the strip and the map both draw.
+/// What a review screen needs from the thing it is deciding about: its
+/// photographs, which ``CommunityHikeDetail`` and
+/// ``CommunityPhotoContribution`` both have.
 nonisolated protocol CommunityReviewSubject: Sendable {
     /// Where each downloaded photograph was taken, in ``photoFileURLs`` order.
     var photoPins: [CommunityPhotoPin] { get }
     /// The downloaded copies, owned by the screen that asked for them.
     var photoFileURLs: [URL] { get }
-    /// How many the record actually carries — see ``hasEveryPhoto``.
+    /// How many the record carries (``hasEveryPhoto``).
     var photosOnRecord: Int { get }
     /// Who these photographs belong to, or `nil` when they are the hike
-    /// author's own and the listing already says so. See
-    /// ``CommunityGalleryPhoto/contribution``.
+    /// author's own.
     var galleryAttribution: CommunityPhotoAttribution? { get }
 }
 
-/// The pairing itself, which both subjects had written out.
-///
-/// **A pin is a claim about *which* photograph was taken *where*, and pairing
-/// by index is the entirety of what backs that claim.** Everything below turns
-/// on that one sentence, which is why it is now said once: the two arrays are
-/// checked against each other before any of it, and a subject that cannot
-/// support the claim draws no pins rather than pins that might each be about
-/// the picture next door.
-///
-/// `nonisolated` on the extension rather than on the members, which is the
-/// spelling the repository instructions require under
-/// `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` — both conformers are
-/// `nonisolated` structs, and an unannotated extension here compiles locally
-/// and fails on CI.
+/// **A pin says which photograph was taken where, and the index is all that
+/// backs it.** So the two arrays are checked against each other first, and a
+/// subject whose arrays disagree draws no pins.
 nonisolated extension CommunityReviewSubject {
-    /// Whether the pins still describe the pictures.
+    /// Whether the pins still describe the pictures. Asked of each set alone,
+    /// so that one with wrong pins does not cost the others theirs.
     ///
-    /// Asked separately per subject because each is a record of its own: one
-    /// set whose pins are wrong must not cost the others their places.
-    ///
-    /// ``CloudKitCommunityTransport`` builds both arrays from the same
-    /// downloaded files, so nothing it hands back can fail this. That is a
-    /// reason to keep the check rather than to drop it: the guarantee lives in
-    /// one conformance, the consequence of losing it is undetectable and
-    /// permanent, and the check costs a comparison on a path that already
-    /// walks every photograph.
+    /// The transport builds both arrays from the same files. The check stays
+    /// because nothing later could notice a photograph at another's place.
     var isConsistent: Bool {
         photoPins.count == photoFileURLs.count
     }
 
-    /// Whether every photograph on the record reached this device.
-    ///
-    /// What a rewrite may only be called behind: it is built out of the copies
-    /// on this device, so doing it while one is missing would delete that one
-    /// too, permanently, without the reviewer having decided anything about
-    /// it.
+    /// Whether every photograph on the record reached this device. A rewrite is
+    /// built from the copies here, so without this it would delete a missing
+    /// one for good, undecided.
     var hasEveryPhoto: Bool {
         isConsistent && photoFileURLs.count == photosOnRecord
     }
 
-    /// The photographs at `indexes`, each with the pin that describes it, in
-    /// the order they arrived in.
+    /// The photographs at `indexes`, each with its pin, in the order they
+    /// arrived in, because they are written back as two fields that pair by
+    /// position.
     ///
-    /// The order is load-bearing rather than tidy: what comes back is written
-    /// straight onto the submission as its two photo fields, and those pair by
-    /// position. Sorting by index is what keeps the first picture first after
-    /// the third has been taken out.
-    ///
-    /// Empty when the two arrays disagree — a sharper refusal than
-    /// ``previewPhotos(startingAt:)``'s, since this answer is uploaded.
+    /// Empty when the two arrays disagree, since this answer is uploaded.
     func keptPhotos(at indexes: Set<Int>) -> [CommunityKeptPhoto] {
         guard isConsistent else { return [] }
         return indexes.sorted().compactMap { index in
@@ -126,14 +68,9 @@ nonisolated extension CommunityReviewSubject {
 
     /// The photographs that know where they were taken, ready for the map.
     ///
-    /// Unanchored ones are left out rather than pinned somewhere plausible,
-    /// which is the rule ``PhotoMapPin`` already follows for the hiker's own
-    /// pictures: a photograph with no coordinate is still part of the hike and
-    /// still in the strip, it just has nowhere to stand.
-    ///
-    /// - Parameter offset: Where this set starts in the merged gallery, so a
-    ///   pin and a gallery page agree about which picture they are both about.
-    ///   See ``CommunityHikeDetail/galleryPhotos``.
+    /// - Parameter offset: Where this set starts in the merged gallery, so that
+    ///   a pin and a gallery page agree
+    ///   (``CommunityHikeDetail/galleryPhotos``).
     func previewPhotos(startingAt offset: Int) -> [CommunityPreviewPhoto] {
         guard isConsistent else { return [] }
         return zip(photoPins, photoFileURLs).enumerated().compactMap { index, pair in
@@ -149,12 +86,7 @@ nonisolated extension CommunityReviewSubject {
     }
 
     /// Every downloaded photograph of this set, in the order the strip draws
-    /// them.
-    ///
-    /// Drops nothing, unlike ``previewPhotos(startingAt:)``, because the
-    /// gallery is the strip made large: a picture missing from here would make
-    /// the fourth tile open the fifth photograph. What an inconsistent set
-    /// loses is the *places* rather than the pictures.
+    /// them. A set whose arrays disagree loses the places and not the pictures.
     func galleryPhotos(startingAt offset: Int) -> [CommunityGalleryPhoto] {
         let pinned = isConsistent
         return photoFileURLs.enumerated().map { index, url in
@@ -179,31 +111,20 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
 
     private(set) var phase: Phase = .loading
     /// Which photographs the reviewer has struck off, by their index in the
-    /// downloaded set.
-    ///
-    /// Indexes rather than files, because the index is what pairs a
-    /// photograph with its pin and with its asset, and it is the one thing
-    /// that survives the set changing. Nothing has happened to any of them
-    /// until Publish: a removal is reversible for exactly as long as the
-    /// decision is.
+    /// downloaded set, which pairs a photograph with its pin and its asset.
+    /// Nothing has happened to any of them until Publish.
     private(set) var removedPhotos: Set<Int> = []
     private(set) var isDeciding = false
     var isConfirmingDecline = false
     var decisionFailure: CommunityFailure?
 
-    /// Where the downloads for this visit go.
-    ///
-    /// Per visit, told apart from any other visit to the same submission — the
-    /// rule ``CommunityHikeView`` follows, and for its reason: two visits must
-    /// not share a directory that either can delete.
+    /// Where the downloads for this visit go. One a visit, because each visit
+    /// deletes its own.
     let staging: URL
 
     private var loadTask: Task<Void, Never>?
-    /// The publish or decline in flight, held for the reason ``loadTask`` is,
-    /// and for one more: a publish that takes photographs off the submission
-    /// uploads the kept ones **from the staging directory**, so a reviewer who
-    /// swipes back mid-decision would have the files pulled out from under the
-    /// upload.
+    /// The publish or decline in flight, kept so that ``end()`` can wait for
+    /// it: a publish uploads the kept photographs from ``staging``.
     private var decisionTask: Task<Void, Never>?
     /// Whether the route has left the path. Nothing starts after it has.
     @ObservationIgnored private(set) var hasEnded = false
@@ -224,32 +145,21 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
         return nil
     }
 
-    /// How many photographs would go. Counted from what arrived, because a
-    /// queue entry cannot say how many there are.
+    /// How many photographs would go, counted from what arrived.
     var keptPhotoCount: Int { (subject?.photoFileURLs.count ?? 0) - removedPhotos.count }
 
-    /// Everything but the screen's own extra condition: loaded, not already
-    /// deciding. Each screen ands its own on — a title that is not empty, or a
-    /// set that is not entirely struck off.
+    /// Loaded and not already deciding. Each screen adds its own condition.
     var canDecide: Bool { hasLoaded && !isDeciding }
 
     // MARK: - Arriving and leaving
 
-    /// Downloads the subject, then tells the map what is now on screen —
-    /// unless the download has started already.
+    /// Downloads the subject, then tells the map what is on screen, unless the
+    /// download has started already.
     ///
-    /// Asked by every screen that comes up for this review, and only the
-    /// first one's question is a request. ``SheetPresentation`` keeps one of
-    /// these per queue row on the stack, so a screen built by a turn of the
-    /// phone finds the download the screen before it started, finished or
-    /// still out — see ``CommunityHikeReviewSession``. One that finds it
-    /// finished puts what arrived back on the map, which is what the load
-    /// would have done for it. A load that failed stays failed until *Try
-    /// Again* says otherwise — see ``retry(loading:thenShowing:)``.
-    ///
-    /// Retained rather than run by the screen's `.task`, so that a turn,
-    /// which takes the screen away mid-download, does not cancel it, and so
-    /// the end of the review can cancel it and the staging sweep wait for it.
+    /// Every screen that comes up for this review asks, one built by a turn of
+    /// the phone included, and one that finds the download finished puts what
+    /// arrived back on the map. A load that failed stays failed until
+    /// ``retry(loading:thenShowing:)``.
     func begin(
         loading download: @escaping @Sendable (URL) async throws -> Subject,
         thenShowing show: @escaping (Subject) -> Void
@@ -259,13 +169,9 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
         loadTask = Task { await load(download, then: show) }
     }
 
-    /// The route has left the path: cancels the load and deletes the
-    /// downloads behind whatever is still using them.
-    ///
-    /// Called by ``SheetPresentation`` rather than by the screen going,
-    /// because a turn of the phone takes the screen away and leaves the
-    /// review — and a publish that takes photographs off the submission is
-    /// still uploading the kept ones from ``staging``.
+    /// The route has left the path: cancels the load, and deletes the downloads
+    /// once nothing is using them. ``SheetPresentation`` calls it, because the
+    /// screen also goes when the phone is turned.
     func end() {
         guard !hasEnded else { return }
         hasEnded = true
@@ -285,8 +191,7 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
             phase = .loaded(arrived)
             show(arrived)
         } catch is CancellationError {
-            // The review has ended. Nothing to report a failure on, and nobody
-            // waiting — the silence ``CommunityHikeView/load()`` keeps.
+            // The review has ended, so there is nobody to tell.
             return
         } catch {
             phase = .failed(CommunityFailure(error))
@@ -305,8 +210,8 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
 
     // MARK: - Deciding
 
-    /// Strikes a photograph off, or puts it back, and tells the map either way
-    /// so the pins and the strip never describe different sets.
+    /// Strikes a photograph off, or puts it back, and tells the map, so that
+    /// the pins and the strip describe the same set.
     func toggleRemoval(of index: Int, thenShowing show: (Subject) -> Void) {
         if removedPhotos.contains(index) {
             removedPhotos.remove(index)
@@ -317,33 +222,27 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
         show(subject)
     }
 
-    /// The photographs that are still going, of the ones `subject` carries,
-    /// for the pins on the map behind the sheet.
-    ///
-    /// Numbered from zero, as ``removedPhotos`` and the strip are.
+    /// The photographs of `subject` that are still going, for the pins on the
+    /// map. Numbered from zero, as ``removedPhotos`` is.
     func keptPreviewPhotos(of subject: Subject) -> [CommunityPreviewPhoto] {
         subject.previewPhotos(startingAt: 0).filter { !removedPhotos.contains($0.index) }
     }
 
     /// Runs a decision, and reports it.
     ///
-    /// A throw is a decision that did not land: it says so and leaves
-    /// everything as it was, with every removal still struck off, because
-    /// trying again is the whole of the recovery and is safe to — the kept set
-    /// is the same set, the files behind it are the same files, and a decision
-    /// whose answer was lost is found rather than made twice (see
-    /// ``CommunityTransporting/publish(_:)``).
+    /// A throw leaves everything as it was, and trying again is safe: a
+    /// decision whose answer was lost is found and not made twice
+    /// (``CommunityTransporting/publish(_:)``).
     ///
-    /// The reviewer may have gone Back while it was out, and opened something
-    /// else. The queue is told either way; the screens are left only while
-    /// this review is one of them.
+    /// The reviewer may have gone back while it was out. The queue is told
+    /// either way, and the screens are left only while this review is one of
+    /// them.
     ///
     /// - Parameters:
     ///   - leave: Pops the review's screen.
     ///   - remainsPushed: Whether the review's route is on the stack, asked as
-    ///     the decision lands. Not ``hasEnded``: a review opened again while
-    ///     the decision was out is another one of these, and its screen is
-    ///     about a row that has just been dealt with.
+    ///     the decision lands. Not ``hasEnded``: a review opened again in the
+    ///     meantime is another one of these, about the same row.
     ///   - forget: Takes the row out of the queue.
     func decide(
         leaving leave: @escaping () -> Void,
@@ -358,10 +257,8 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
             } catch {
                 isDeciding = false
                 decisionFailure = CommunityFailure(error)
-                // Both decisions and both outcomes pass through here, which is
-                // why the haptic is here rather than on the two buttons: a
-                // reviewer taps Publish and waits on a network round trip, and
-                // what is worth feeling is which way it went.
+                // Here, where both decisions pass, because the haptic is for
+                // the answer and not for the tap.
                 HapticMoment.outcomeFailed.play()
                 return
             }
@@ -372,19 +269,12 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
         }
     }
 
-    /// What the record will serve after this publish, having first rewritten
-    /// its photographs if the reviewer took any out.
+    /// How many photographs the published record may claim, having first
+    /// rewritten the submission if the reviewer took any out
+    /// (``CommunityPublishedPhotos``).
     ///
-    /// Both halves of what happens to the photographs, decided together:
-    /// which of them the record keeps, and what the published record may then
-    /// claim. An incomplete download answers *keep the record as it is* — the
-    /// rewrite is built from the copies on this device and would delete the
-    /// missing one too — and the count follows that rather than the strip on
-    /// screen. See ``CommunityPublishedPhotos``.
-    ///
-    /// The rewrite happens before the published record exists, never after:
-    /// until one does, nothing can reach this submission but the reviewer
-    /// holding its record name.
+    /// The rewrite comes before the published record exists, never after: until
+    /// then only a reviewer can reach the submission.
     func publishedPhotoCount(
         of subject: Subject,
         rewritingWith keepOnly: ([CommunityKeptPhoto], URL) async throws -> Void
