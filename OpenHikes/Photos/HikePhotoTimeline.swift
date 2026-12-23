@@ -2,45 +2,21 @@
 //  HikePhotoTimeline.swift
 //  OpenHikes
 //
-//  Where the hiker was at a given moment.
+//  Where the hiker was at a given moment, for a photograph taken with the
+//  system camera while OpenHikes was closed: the route stamps each position
+//  with the second it was measured, and the photograph carries the second it
+//  was taken.
 //
-//  Every other way this app pins a photo to the trail asks the *app* where it
-//  is: the elevation graph's selection, or the recording's last accepted fix.
-//  Neither exists for a picture taken with the system camera while OpenHikes
-//  was closed, which is what most people's hike photos actually are. What does
-//  exist is the route itself — a list of positions each stamped with the
-//  second it was measured — and a photograph carries the second it was taken.
-//  Put the two together and the walk becomes a lookup table from time to
-//  place.
+//  It refuses to answer where the walk cannot say:
 //
-//  Two rules keep that lookup honest, and both are about refusing to answer.
-//
-//  A photograph taken before the walk started or after it ended is only placed
-//  if it falls within ``graceInterval`` of an end, and then only at that end —
-//  the trailhead photo taken while the recording was still being started is
-//  real, the one from the drive home is not. And a stretch the walk produced
-//  no fix across is a stretch we do not know the route of: inside a gap longer
-//  than ``graceInterval`` either side, the answer is `nil` rather than a
-//  plausible-looking point halfway along a line nobody walked.
-//
-//  A pause is the same refusal made deliberately. The hiker told the
-//  recording to stop watching, so the leg between the fix before a pause and
-//  the fix that resumed it was never part of the walk at all — however short
-//  it was. Nothing is interpolated across one: either side of it is an end of
-//  a segment, held to the same grace as the ends of the walk, and the middle
-//  of a long one is `nil`.
-//
-//  A stop is the one pause the walk can still answer for (#1470). The grace
-//  is there because a paused leg can be a drive, and a picture from the
-//  middle of one was taken somewhere the walk never went. A pause whose two
-//  ends are one place went nowhere: the hiker stopped at a hut or a summit,
-//  which is where most of a hike's pictures are taken, and one taken during
-//  the stop was taken at it however long the stop lasted. So within
-//  ``stopSpanMeters`` the nearer end holds with no limit of time.
-//
-//  ``secondsFromFix`` carries what is left of the doubt out to the caller, so
-//  a picture placed by interpolation can say how far it was interpolated
-//  rather than presenting itself as a measurement.
+//  - Before the start, after the end, and inside a gap with no fixes, a photo
+//    is placed only within ``graceInterval`` of a fix. Past that a point on the
+//    line drawn across a gap is one nobody walked.
+//  - Nothing is interpolated across a pause, however short. Each side is the
+//    end of a segment, held to the same grace.
+//  - A pause whose two ends are one place is a stop, at a hut or a summit,
+//    where most of a hike's pictures are taken. Within ``stopSpanMeters`` the
+//    nearer end holds with no limit of time.
 //
 
 import Algorithms
@@ -51,37 +27,27 @@ import OpenHikesShared
 
 nonisolated struct HikePhotoTimeline: Sendable {
     /// How far outside a fix a photograph can be taken and still be placed at
-    /// it — at either end of the walk, or either side of a gap or a pause in
-    /// the middle.
-    ///
-    /// Five minutes is roughly a quarter of a kilometre at walking pace, which
-    /// is the largest error worth offering at all: past that the pin stops
-    /// describing where the picture was taken and starts describing where the
-    /// route happens to run.
+    /// it. Five minutes is about a quarter of a kilometer at walking pace, the
+    /// largest error worth offering: past it the pin says where the route runs
+    /// and not where the picture was taken.
     static let graceInterval: TimeInterval = 300
 
     /// How far apart the two ends of a pause may be and still be one place.
-    ///
     /// Wider than the area Auto-Pause calls a stop
     /// (``AutoPausePolicy/stopRadiusMeters``), so that the first fix of the
-    /// walk away from one is still inside it, and so that a pause by hand at
-    /// a hut, resumed on its other side, is a stop too. Well short of what
-    /// anything carries a hiker in a pause worth photographing.
+    /// walk away is still inside it, and so that a pause by hand at a hut,
+    /// resumed on its other side, is a stop too.
     static let stopSpanMeters = 100.0
 
-    /// One timestamped position from the walk.
-    ///
-    /// Latitude and longitude rather than a `CLLocationCoordinate2D`, so the
-    /// value is `Equatable` and a test can say what it expects — the same
-    /// reason ``RecordingPoint`` stores them apart.
+    /// One timestamped position from the walk. Latitude and longitude rather
+    /// than a `CLLocationCoordinate2D`, which is not `Equatable`.
     struct Fix: Equatable, Sendable {
         let timestamp: Date
         let latitude: Double
         let longitude: Double
         /// Which continuous recording segment supplied this fix. Assigned in
-        /// route order before filtering, sorting or collapsing duplicates: a
-        /// resume can be dropped or moved, but fixes from different segments
-        /// still must not be joined.
+        /// route order before filtering or sorting: a resume can be dropped or
+        /// moved, and fixes from different segments still must not be joined.
         let segment: Int
 
         var coordinate: CLLocationCoordinate2D {
@@ -94,7 +60,7 @@ nonisolated struct HikePhotoTimeline: Sendable {
         let latitude: Double
         let longitude: Double
         /// Seconds between the moment asked about and the nearest fix used to
-        /// answer. Zero when a fix landed on it exactly.
+        /// answer, so a match can say how far it was interpolated.
         let secondsFromFix: TimeInterval
 
         var coordinate: CLLocationCoordinate2D {
@@ -102,8 +68,7 @@ nonisolated struct HikePhotoTimeline: Sendable {
         }
     }
 
-    /// Ascending by timestamp, one entry per distinct second the walk
-    /// measured.
+    /// Ascending by timestamp, one entry per distinct timestamp.
     let fixes: [Fix]
 
     /// The first and last moment the walk itself accounts for.
@@ -111,28 +76,23 @@ nonisolated struct HikePhotoTimeline: Sendable {
     var end: Date { fixes[fixes.count - 1].timestamp }
 
     /// Every moment a photograph of this walk could carry, the grace at both
-    /// ends included. This is the range the photo library is queried with, so
-    /// the fetch itself is already narrowed to the walk rather than filtered
-    /// down afterwards.
+    /// ends included. The photo library is queried with this range.
     var searchWindow: ClosedRange<Date> {
         let earliest = start.addingTimeInterval(-Self.graceInterval)
         let latest = end.addingTimeInterval(Self.graceInterval)
         return earliest...latest
     }
 
-    /// `nil` for a route with no timestamps at all, which is the honest answer
-    /// for a GPX exported without them and the reason the button this backs is
-    /// hidden rather than disabled on such a hike.
+    /// `nil` for a route with no timestamps at all.
     ///
-    /// Sorted rather than assumed sorted: a recorded route is chronological by
-    /// construction, but an imported one is whatever the file said, and a
-    /// single out-of-order point would break every binary search below.
+    /// Sorted rather than assumed sorted: an imported route is whatever the
+    /// file said, and one point out of order would break every binary search
+    /// below.
     init?(route: [RouteCoordinate]) {
         var stamped: [Fix] = []
         stamped.reserveCapacity(route.count)
-        // Number segments before dropping untimestamped points: a pause on
-        // one still separates the timestamped fixes either side of it. Each
-        // of the route's pieces is a segment, a lone fix included.
+        // Numbered before dropping untimestamped points: a pause on one still
+        // separates the fixes either side of it.
         for (segment, piece) in route.trailRuns.pieces.enumerated() {
             for point in route[piece] {
                 guard let timestamp = point.timestamp else { continue }
@@ -147,17 +107,10 @@ nonisolated struct HikePhotoTimeline: Sendable {
             }
         }
         guard !stamped.isEmpty else { return nil }
-        // Sorted by timestamp, and only the first of any duplicate kept: two
-        // fixes sharing a second would make the interpolation below divide by
-        // zero, and a GPX writer that rounds to whole seconds produces them
-        // routinely. A duplicate can discard a resume, but the next surviving
-        // fix still carries its segment and keeps the pause intact.
-        //
-        // `chunked(by:)` rather than `uniqued(on:)` because the sort above has
-        // already put equal timestamps next to each other, so taking the first
-        // of each run needs no memory of the runs before it. `uniqued` would
-        // hash every timestamp into a `Set` to rediscover that, on a route
-        // that can carry tens of thousands of them.
+        // Only the first of any duplicate is kept: two fixes sharing a second
+        // would make the interpolation divide by zero, and a GPX writer that
+        // rounds to whole seconds produces them routinely. The next surviving
+        // fix still carries its segment, which keeps a pause intact.
         fixes = stamped
             .sorted(by: { $0.timestamp < $1.timestamp })
             .lazy
@@ -179,13 +132,12 @@ nonisolated struct HikePhotoTimeline: Sendable {
         let gap = later.timestamp.timeIntervalSince(earlier.timestamp)
         let sinceEarlier = date.timeIntervalSince(earlier.timestamp)
         let untilLater = later.timestamp.timeIntervalSince(date)
-        // A paused leg is not a stretch of the walk at all, so there is no
-        // line to interpolate along — only the segment that ended before it
-        // and the one that resumed after it, each placed at its own end.
+        // A paused leg is not a stretch of the walk, so there is no line to
+        // interpolate along.
         if earlier.segment != later.segment {
             let nearer = sinceEarlier <= untilLater ? earlier : later
-            // Unless the pause went nowhere: then it was a stop, and the
-            // picture was taken at it, however long ago the stop began.
+            // Unless the pause went nowhere: then the picture was taken at the
+            // stop, however long it lasted.
             let span = RouteGeometry.distanceMeters(from: earlier.coordinate, to: later.coordinate)
             guard span > Self.stopSpanMeters else {
                 return Position(
@@ -197,10 +149,8 @@ nonisolated struct HikePhotoTimeline: Sendable {
             return endPosition(nearer, offsetTo: date)
         }
         let secondsFromFix = min(sinceEarlier, untilLater)
-        // A gap the walk produced no fix across is a stretch whose route is
-        // unknown, however straight the line drawn over it looks. Placing a
-        // photo at the nearer end of it is only defensible while that end is
-        // close enough to be where the hiker still was.
+        // The route across a gap is unknown, however straight the line drawn
+        // over it looks.
         guard secondsFromFix <= Self.graceInterval else { return nil }
         let coordinate = RouteGeometry.interpolate(
             from: earlier.coordinate,
@@ -214,9 +164,8 @@ nonisolated struct HikePhotoTimeline: Sendable {
         )
     }
 
-    /// A photograph outside a recorded segment — before the walk, after it, or
-    /// inside a pause — placed at the end nearest to it, but only while that
-    /// end is within the grace.
+    /// A photograph outside a recorded segment, placed at the end nearest to
+    /// it, but only while that end is within the grace.
     private func endPosition(_ fix: Fix, offsetTo date: Date) -> Position? {
         let offset = abs(date.timeIntervalSince(fix.timestamp))
         guard offset <= Self.graceInterval else { return nil }
@@ -227,16 +176,9 @@ nonisolated struct HikePhotoTimeline: Sendable {
         )
     }
 
-    /// The index `i` with `fixes[i].timestamp <= date < fixes[i + 1].timestamp`.
-    ///
-    /// Only ever called for a `date` strictly inside the span, which is what
-    /// makes the result safe to index a pair with: `start < date` gives the
-    /// partition point at least one element to leave behind, and `date < end`
-    /// keeps it off the end, so `- 1` lands on a fix that has a successor. A
-    /// route is tens of thousands of points and a library scan asks this once
-    /// per candidate photo, so it is a binary search rather than a walk — the
-    /// same `partitioningIndex` ``RouteProfile`` already indexes its sorted
-    /// arrays with, rather than one more written by hand.
+    /// The index `i` with `fixes[i].timestamp <= date < fixes[i +
+    /// 1].timestamp`. Only called for a `date` strictly inside the span, which
+    /// is what makes `i` and `i + 1` safe to index.
     private func pairIndex(containing date: Date) -> Int {
         fixes.partitioningIndex { $0.timestamp > date } - 1
     }
@@ -244,13 +186,12 @@ nonisolated struct HikePhotoTimeline: Sendable {
 
 extension Hike {
     /// Whether it is worth offering to look through the photo library for
-    /// pictures of this walk: `route` is stamped, or a finished walk goes
-    /// along it.
+    /// pictures of this walk: `route` is stamped, or a finished walk goes along
+    /// it.
     ///
-    /// `route` is the line the hike has now, as its screen read it off the
-    /// main actor (``ShownLine``). An untimed one is walked end to end for a
-    /// timestamp and, with walks, hashed for its revision, so a body asks
-    /// through ``PhotoMatchAvailability``.
+    /// `route` is the hike's line as its screen read it (``ShownLine``). Every
+    /// point of it can be read, and hashed, so a body asks through
+    /// ``PhotoMatchAvailability``.
     func canMatchLibraryPhotos(along route: [RouteCoordinate]) -> Bool {
         route.contains { $0.timestamp != nil } || hasWalkPhotoTimeline(along: route)
     }
@@ -262,13 +203,8 @@ extension Hike {
     }
 
     /// The photo this hike already holds for a library asset, if it holds one.
-    ///
-    /// The scan's filter above answers the same question in bulk, before
-    /// anything is offered. This one answers it for a single asset at the
-    /// moment it is about to be written, which is where the picker's own
-    /// duplicates have to be caught: that surface has no list to filter — it
-    /// hands over whatever the user tapped, including a photograph they
-    /// already imported on a previous pick.
+    /// Asked for a single asset as it is about to be written, because the
+    /// picker has no list of offers to filter.
     func importedPhoto(forAsset localIdentifier: String) -> HikePhoto? {
         photos.first { $0.assetLocalIdentifier == localIdentifier }
     }

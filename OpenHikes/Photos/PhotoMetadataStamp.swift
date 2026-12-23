@@ -4,40 +4,20 @@
 //
 //  Writing what the app knows about a photograph into the photograph.
 //
-//  Two paths need this. The first is the opt-in copy that leaves the app —
-//  see ``PhotoLibraryWriter``. A photo taken in OpenHikes is encoded from a
-//  `UIImage`, which is pixels and nothing else: no EXIF, no `DateTimeOriginal`,
-//  no GPS. Filed into the photo library as-is it lands in Recents under the
-//  moment it was *saved* and appears nowhere in Places, even though the app
-//  knew both the moment the shutter fired and the point on the trail the
-//  hiker was standing on.
+//  Two copies leaving the app need this:
 //
-//  Both halves of the fix are applied, and they are not redundant.
-//  ``PHAssetChangeRequest/creationDate`` and `.location` are what the Photos
-//  app indexes, so they are what makes the picture appear in the right day and
-//  the right place — but they describe the *asset*, and an asset is a record
-//  in somebody's library. Export that photo, AirDrop it, sync it to a
-//  computer, and what travels is the file; a file whose bytes carry no
-//  metadata arrives stripped all over again. So the bytes get it too.
+//  - A capture filed into the photo library (``PhotoLibraryWriter``). It is
+//    encoded from a `UIImage`, which carries no EXIF. The asset's own date and
+//    location are what Photos indexes, but an export or an AirDrop carries the
+//    file alone, so the bytes get both too.
+//  - A Wikimedia Commons photograph, whose license asks for its credit wherever
+//    the picture goes — see ``credited(_:with:)``.
 //
-//  The second is a copy of somebody else's photograph leaving the app: a
-//  Wikimedia Commons picture kept on a hike, shared on its own or packed
-//  into an archive. Its credit — author, licence, source page — was kept on
-//  the photo's row rather than in its bytes, and a file that goes somewhere
-//  without it is a file whose licence has not been honoured. So the copy that
-//  leaves is rewritten with it; see ``credited(_:with:)``.
-//
-//  What this deliberately does not do is re-encode. The obvious way to write
-//  metadata — hand `CGImageDestinationAddImageFromSource` a merged properties
-//  dictionary — reads as a copy and is not one: measured on a 24-pixel JPEG it
-//  rewrote the scan from 252 bytes to 211 and moved decoded pixels by up to 6
-//  levels, which is a second generation of lossy compression applied to every
-//  photograph a hiker chose to keep. `CGImageDestinationCopyImageSource` is
-//  the API that genuinely copies, and it takes its metadata as a
-//  `CGImageMetadata` rather than as image properties. That is the whole reason
-//  this file is built out of `CGImageMetadataSetValueMatchingImageProperty`
-//  instead of dictionaries: the dictionary form is easier to read and cannot
-//  be used losslessly.
+//  It copies and never re-encodes. `CGImageDestinationAddImageFromSource` with
+//  a properties dictionary looks like a copy and compresses again: on a small
+//  JPEG it moved decoded pixels by up to 6 levels.
+//  `CGImageDestinationCopyImageSource` copies the scan, and takes its metadata
+//  only as a `CGImageMetadata`, which is why this file is written in those.
 //
 
 import CoreGraphics
@@ -47,24 +27,20 @@ import ImageIO
 import OpenHikesData
 import os
 
-/// Adds capture time and place to encoded image bytes, without touching the
-/// pixels.
 nonisolated enum PhotoMetadataStamp {
     private static let logger = Logger(
         subsystem: "OpenHikes",
         category: "PhotoMetadata"
     )
 
-    /// `data` with EXIF capture times, and a GPS block when there is a place
-    /// to record, or `nil` when the bytes are not an image ImageIO can rewrite.
+    /// `data` with EXIF capture times, and a GPS block when there is a place to
+    /// record, or `nil` when ImageIO cannot rewrite the bytes.
     ///
     /// - Parameters:
-    ///   - coordinate: `nil` for a photograph the app has no position for —
-    ///     location refused, or a hike with no route point to stand on. The
-    ///     date is still written; an invented coordinate would be worse than
-    ///     an absent one, since a wrong pin on a map reads as a fact.
-    ///   - timeZone: The zone the capture time is written in, and whose
-    ///     offset is written beside it.
+    ///   - coordinate: `nil` for a photograph the app has no position for. The
+    ///     date is still written.
+    ///   - timeZone: The zone the capture time is written in, and whose offset is
+    ///     written beside it.
     static func stamped(
         _ data: Data,
         capturedAt: Date,
@@ -76,26 +52,19 @@ nonisolated enum PhotoMetadataStamp {
         }
     }
 
-    /// `data` carrying the credit a Commons copy is owed, or `nil` when the
-    /// bytes are not an image ImageIO can rewrite or the credit could not be
-    /// written into them — a copy that would leave without it.
+    /// `data` carrying the credit a Commons copy is owed, or `nil` for a copy
+    /// that would leave without it.
     ///
-    /// Written as the copyright notice — TIFF `Copyright`, which is
-    /// `dc:rights` in XMP — because that is the one field every container the
-    /// store holds keeps and every viewer shows: measured, JPEG, PNG and HEIC
-    /// all read it back, where a PNG drops IPTC entirely. The notice carries
-    /// all three things the licence asks for, so that field alone is enough.
-    /// The author goes into `dc:creator` as well, the place a reader looks
-    /// for who took a picture, and the source page and licence into their own
-    /// IPTC and XMP Rights fields for software that reads those.
+    /// Written as the copyright notice, TIFF `Copyright` and `dc:rights` in
+    /// XMP, because every container the store holds keeps it: JPEG, PNG and
+    /// HEIC all read it back, where a PNG drops IPTC. The notice carries all
+    /// the license asks for. The author, the source page and the license go
+    /// into fields of their own too.
     ///
-    /// Overwrites whatever the photograph already said in those fields. The
-    /// Commons file page is the authority on its licence, and a camera's
-    /// *all rights reserved* left in the copyright notice would contradict it.
-    /// That is also why the notice is read back before the copy counts as
-    /// credited: a PNG that already carries one keeps it whatever is written,
-    /// and such a copy comes back `nil` like any other that would leave
-    /// uncredited. A Commons copy is always a JPEG, which takes it.
+    /// It overwrites what the photograph said there: a camera's *all rights
+    /// reserved* would contradict the license on the Commons page. The notice
+    /// is read back before the copy counts as credited, because a PNG that
+    /// already has one keeps it whatever is written.
     static func credited(_ data: Data, with credit: CommonsPhotoCredit) -> Data? {
         let notice = credit.notice
         var complete = true
@@ -104,9 +73,6 @@ nonisolated enum PhotoMetadataStamp {
         let rewritten = copy(data, mergingMetadata: false) { source in
             let metadata = mutableMetadata(of: source)
             complete = credit.author.map { setCreator($0, in: metadata) } ?? true
-            // An existing dc:rights is an alternate-text array. Assigning a
-            // string to the whole property corrupts that array and can crash
-            // ImageIO's HEIC writer; update its default-language entry instead.
             complete = complete && CGImageMetadataSetValueWithPath(
                 metadata,
                 nil,
@@ -129,8 +95,6 @@ nonisolated enum PhotoMetadataStamp {
             }
             return metadata
         }
-        // A successful metadata setter and copy do not prove the container
-        // kept the notice: PNG can silently retain its old copyright instead.
         guard complete, let rewritten, copyright(of: rewritten) == notice else {
             logger.error("Could not write a Commons credit into an image.")
             return nil
@@ -138,8 +102,7 @@ nonisolated enum PhotoMetadataStamp {
         return rewritten
     }
 
-    /// The copyright notice a reader of `data` sees — TIFF `Copyright`, as
-    /// ImageIO reconciles it from whichever block the container keeps it in.
+    /// The copyright notice a reader of `data` sees.
     private static func copyright(of data: Data) -> String? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -148,9 +111,9 @@ nonisolated enum PhotoMetadataStamp {
         return tiff[kCGImagePropertyTIFFCopyright] as? String
     }
 
-    /// `data` copied with `metadata(source)` merged into it — or in place of
-    /// its own, when `mergingMetadata` is `false` — without touching the
-    /// pixels. See this file's header for why it is this API.
+    /// `data` copied with `metadata(source)` merged into it, or in place of its
+    /// own when `mergingMetadata` is `false`, without touching the pixels. See
+    /// this file's header for why it is this API.
     private static func copy(
         _ data: Data,
         mergingMetadata: Bool = true,
@@ -180,8 +143,8 @@ nonisolated enum PhotoMetadataStamp {
             source,
             [
                 kCGImageDestinationMetadata: metadata(source),
-                // Capture stamps merge; credits replace a full copy of the
-                // metadata so an old copyright cannot win the merge.
+                // Merged for a capture. A credit replaces a full copy of the
+                // metadata, so an old copyright cannot win the merge.
                 kCGImageDestinationMergeMetadata: mergingMetadata,
             ] as CFDictionary,
             &failure
@@ -198,14 +161,9 @@ nonisolated enum PhotoMetadataStamp {
 
     // MARK: - The metadata
 
-    /// The source's own metadata with the app's two facts written into it.
-    ///
-    /// Every value but the GPS clock goes through
-    /// `CGImageMetadataSetValueMatchingImageProperty`, which takes the
-    /// familiar `kCGImageProperty…` constants and puts them in the XMP
-    /// namespace ImageIO reconciles back into EXIF and GPS on read. Setting
-    /// the XMP paths by hand would mean hard-coding that mapping here and
-    /// getting to maintain it.
+    /// The source's own metadata with the capture's time and place written into
+    /// it, through the `kCGImageProperty…` constants, which ImageIO maps to the
+    /// XMP paths it reads back as EXIF and GPS.
     private static func metadata(
         mergedInto source: CGImageSource,
         capturedAt: Date,
@@ -214,9 +172,9 @@ nonisolated enum PhotoMetadataStamp {
     ) -> CGMutableImageMetadata {
         let metadata = mutableMetadata(of: source)
 
-        // An EXIF timestamp is a local wall clock that cannot name its zone,
-        // so each has its UTC offset in a tag of its own. Both come from one
-        // zone, or a reader elsewhere is told the wrong moment.
+        // An EXIF timestamp is a local wall clock that cannot name its zone, so
+        // each has its UTC offset in a tag of its own. Both come from one zone,
+        // or a reader elsewhere is told the wrong moment.
         let local = timestamp(of: capturedAt, in: timeZone)
         let offset = utcOffset(of: timeZone, at: capturedAt) as CFString
         set(kCGImagePropertyExifDateTimeOriginal, to: local, in: metadata)
@@ -227,8 +185,8 @@ nonisolated enum PhotoMetadataStamp {
         guard let coordinate, CLLocationCoordinate2DIsValid(coordinate) else {
             return metadata
         }
-        // Unsigned magnitudes with a hemisphere reference beside them, which
-        // is the only form EXIF has for a coordinate.
+        // Unsigned magnitudes with a hemisphere reference beside them, the only
+        // form EXIF has.
         set(
             kCGImagePropertyGPSDictionary,
             kCGImagePropertyGPSLatitude,
@@ -253,9 +211,9 @@ nonisolated enum PhotoMetadataStamp {
             (coordinate.longitude < 0 ? "W" : "E") as CFString,
             in: metadata
         )
-        // The GPS block's own clock is UTC by specification, unlike the EXIF
-        // one above. One tag holds its date and time together: set apart
-        // through the image-property constants, the second replaces the first.
+        // The GPS block's own clock is UTC by specification. One tag holds its
+        // date and time together: set apart through the image-property
+        // constants, the second replaces the first.
         if !CGImageMetadataSetValueWithPath(
             metadata,
             nil,
@@ -280,9 +238,8 @@ nonisolated enum PhotoMetadataStamp {
         )
     }
 
-    /// A failure here is worth a line rather than an abandoned save: the
-    /// picture is what the user asked for, and a photograph that reaches their
-    /// library with one field missing is better than one that never arrives.
+    /// A failure is logged and the save goes on: a photograph with one field
+    /// missing is better than one that never arrives.
     private static func set(
         _ dictionary: CFString,
         _ property: CFString,
@@ -292,8 +249,7 @@ nonisolated enum PhotoMetadataStamp {
         _ = setting(dictionary, property, value, in: metadata)
     }
 
-    /// ``set(_:_:_:in:)`` for a caller that has to know: a credit missing one
-    /// of its fields is not a credit, where a date missing is only a date.
+    /// ``set(_:_:_:in:)`` for a credit, which is not one with a field missing.
     private static func setting(
         _ dictionary: CFString,
         _ property: CFString,
@@ -321,12 +277,9 @@ nonisolated enum PhotoMetadataStamp {
             ?? CGImageMetadataCreateMutable()
     }
 
-    /// `dc:creator`, which XMP keeps as an ordered list of names.
-    ///
-    /// Set as a tag rather than through TIFF `Artist`: measured, the image
-    /// property form writes a plain string where XMP wants the list, and no
-    /// container reads it back. The list form is what ImageIO reconciles into
-    /// the IPTC byline on read.
+    /// `dc:creator`, which XMP keeps as an ordered list of names. Set as a tag,
+    /// because TIFF `Artist` writes a plain string that no container reads
+    /// back.
     private static func setCreator(_ author: String, in metadata: CGMutableImageMetadata) -> Bool {
         guard let name = CGImageMetadataTagCreate(
             kCGImageMetadataNamespaceDublinCore,
@@ -350,20 +303,8 @@ nonisolated enum PhotoMetadataStamp {
     }
 
     /// `yyyy:MM:dd` and `HH:mm:ss` in `timeZone`, the two halves of an EXIF
-    /// timestamp.
-    ///
-    /// A comment here used to say this was built from components because
-    /// `DateFormatter` is not `Sendable` and so could not be a `static let`.
-    /// The SDK says otherwise — `NSDateFormatter.h` declares
-    /// `NS_SWIFT_SENDABLE` — so the reason was stale, and the replacement is
-    /// not a formatter anyway: `Date.VerbatimFormatStyle` is the value-type
-    /// form Foundation offers for exactly this, a fixed non-localized format.
-    ///
-    /// Verbatim rather than `Date.FormatStyle`, and POSIX rather than the
-    /// hiker's locale, because this string is read by other software: a
-    /// localized rendering would write Arabic-Indic digits into
-    /// `DateTimeOriginal` on an Arabic device, which no reader of EXIF
-    /// expects.
+    /// timestamp. Verbatim and POSIX, because other software reads it: a
+    /// localized rendering would write Arabic-Indic digits on an Arabic device.
     private static func timestamp(of date: Date, in timeZone: TimeZone) -> (date: String, time: String) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -387,7 +328,7 @@ nonisolated enum PhotoMetadataStamp {
     }
 
     /// `±HH:MM`, the one spelling EXIF has for an offset. Formatted with no
-    /// locale, so the digits are ASCII whatever the device's language.
+    /// locale, so the digits are ASCII.
     private static func utcOffset(of timeZone: TimeZone, at date: Date) -> String {
         let minutes = timeZone.secondsFromGMT(for: date) / 60
         let (hours, remainder) = abs(minutes).quotientAndRemainder(dividingBy: 60)

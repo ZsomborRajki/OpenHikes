@@ -2,38 +2,20 @@
 //  PickedPhotoPlacement.swift
 //  OpenHikes
 //
-//  Where on the trail a photograph handed over by the system picker belongs.
+//  Where on the trail a photograph handed over by the system picker belongs, in
+//  three tiers:
 //
-//  The picker used to pin everything it was given to the elevation graph's
-//  selection, on the argument that importing is a "these belong to this walk"
-//  gesture with no per-photo position to be had. There is one, and it is the
-//  one "Find Photos of This Hike" already uses: the picture carries the second
-//  it was taken and, usually, the place, and the walk carries a position for
-//  nearly every second it lasted. So a picked photo is put through the same
-//  ``HikePhotoSearchPlan`` a library scan is, and lands where a scan would
-//  have put it.
+//  - By its clock, through the ``HikePhotoSearchPlan`` a library scan uses, so
+//    it lands where a scan would have put it.
+//  - By the camera's own position, snapped onto the route, whenever it was
+//    taken. Looser than the scan, whose time window keeps it from offering
+//    every picture ever taken near the trail: this one the hiker picked by
+//    hand.
+//  - At the elevation graph's selection, for a picture with no usable position,
+//    or one away from the trail.
 //
-//  Where the clock cannot speak — a picture with no capture time in it, one
-//  taken on another day, a trail that has never been walked with this app —
-//  the camera's own position still can. A photograph the hiker picked by hand
-//  whose GPS is on this route is a photograph of this trail, whenever it was
-//  taken, and it is snapped onto the route where the camera was. This is the
-//  one place the picker is deliberately looser than the scan: the scan's time
-//  window is what stops it offering every picture ever taken near the trail,
-//  and a hand-picked photo needs no such protection.
-//
-//  The graph selection is the fallback for what is left: a picture with no
-//  usable position — location off for the camera, a screenshot, the picker's
-//  *Location* option turned off — or one the camera put somewhere the trail
-//  never goes. Those are the cases where the hiker's own pointing is the best
-//  evidence there is.
-//
-//  What the photo says about itself is read out of its bytes rather than its
-//  library record. The picker runs out of process and costs no photo-library
-//  permission, and asking `PHAsset` for a creation date and a location would
-//  bring the prompt back for a gesture that has never needed one. The EXIF
-//  block is the same two facts, and it travels with the data the picker
-//  already handed over.
+//  Its time and position are read from its bytes, because asking `PHAsset`
+//  would bring up a permission prompt the picker does not need.
 //
 
 import CoreLocation
@@ -46,7 +28,7 @@ import SwiftData
 nonisolated struct PickedPhotoMetadata: Equatable, Sendable {
     /// When the shutter fired, or `nil` when the file says nothing readable.
     let capturedAt: Date?
-    /// Where the camera was, or `nil` — location off for the camera, a
+    /// Where the camera was, or `nil`: location off for the camera, a
     /// screenshot, or the picker's own *Location* option turned off.
     let latitude: Double?
     let longitude: Double?
@@ -65,16 +47,13 @@ nonisolated struct PickedPhotoMetadata: Equatable, Sendable {
         longitude = coordinate?.longitude
     }
 
-    /// Reads the capture time and the GPS block out of image bytes.
-    ///
-    /// Only the properties are parsed — no pixel is decoded — but it is still
-    /// a walk through a file that can be tens of megabytes, so it stays off
-    /// the main thread like every other ImageIO read in this app.
+    /// Reads the capture time and the GPS block out of image bytes. No pixel is
+    /// decoded, but the file can be tens of megabytes, so it stays off the main
+    /// thread.
     ///
     /// - Parameter timeZone: The zone a capture time is read in when the file
-    ///   does not say. EXIF's `DateTimeOriginal` is wall-clock with no zone;
-    ///   every iPhone since iOS 13 writes `OffsetTimeOriginal` beside it, and
-    ///   that wins whenever it is there.
+    ///   does not say. `DateTimeOriginal` is wall-clock with no zone, and an
+    ///   iPhone writes `OffsetTimeOriginal` beside it, which wins.
     static func read(_ data: Data, timeZone: TimeZone = .current) -> Self {
         assertOffMainThread("Reading a picked photo's metadata must stay off the main thread")
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -96,8 +75,8 @@ nonisolated struct PickedPhotoMetadata: Equatable, Sendable {
         )
     }
 
-    /// Unsigned magnitudes and a hemisphere beside each — the only form EXIF
-    /// has for a coordinate, and the one ``PhotoMetadataStamp`` writes.
+    /// Unsigned magnitudes and a hemisphere beside each, as
+    /// ``PhotoMetadataStamp`` writes them.
     private static func coordinate(in gps: [String: Any]) -> CLLocationCoordinate2D? {
         guard let northing = gps[kCGImagePropertyGPSLatitude as String] as? Double,
               let easting = gps[kCGImagePropertyGPSLongitude as String] as? Double
@@ -112,14 +91,12 @@ nonisolated struct PickedPhotoMetadata: Equatable, Sendable {
     }
 }
 
-/// Where a picked photo is pinned, when it is said to have been taken, and on
-/// what evidence.
+/// Where a picked photo is pinned, when it was taken, and on what evidence.
 nonisolated struct PickedPhotoPlacement: Equatable, Sendable {
     let latitude: Double?
     let longitude: Double?
     let capturedAt: Date
-    /// `nil` for the graph-selection fallback, which is the app's own answer
-    /// and needs no explaining — see ``PhotoMatchEvidence``.
+    /// `nil` for the graph-selection fallback — see ``PhotoMatchEvidence``.
     let evidence: PhotoMatchEvidence?
 
     var coordinate: CLLocationCoordinate2D? {
@@ -137,12 +114,10 @@ nonisolated struct PickedPhotoPlacement: Equatable, Sendable {
     /// The rules in this file's header, applied to one photograph.
     ///
     /// - Parameters:
-    ///   - plan: The hike's search plan, or `nil` when the photo is being
-    ///     filed under a place — a place's own screen is a statement of where
-    ///     the picture belongs, and the place is where it is pinned.
+    ///   - plan: The hike's search plan, or `nil` for a photo filed under a place,
+    ///     which is where it is pinned.
     ///   - fallback: The graph selection at the moment the picker closed.
-    ///   - now: The capture time of a photograph that carries none, which is
-    ///     what the picker path has always dated it by.
+    ///   - now: The capture time of a photograph that carries none.
     static func resolve(
         _ metadata: PickedPhotoMetadata,
         plan: HikePhotoSearchPlan?,
@@ -154,8 +129,7 @@ nonisolated struct PickedPhotoPlacement: Equatable, Sendable {
            let match = plan.matches(
                assets: [
                    PhotoLibraryAsset(
-                       // Identity plays no part in a single-asset match; the
-                       // picker's own identifier travels separately.
+                       // Identity plays no part in a single-asset match.
                        localIdentifier: "picked",
                        createdAt: takenAt,
                        coordinate: metadata.coordinate
@@ -164,22 +138,14 @@ nonisolated struct PickedPhotoPlacement: Equatable, Sendable {
            ).first {
             return Self(coordinate: match.coordinate, capturedAt: dated, evidence: match.evidence)
         }
-        // No clock to place it by, but a position on this trail: projected
-        // onto the line where the camera was. Onto the line, not its nearest
-        // vertex, for the reason a scan's own `.place` is (see
-        // ``RecordedRouteLegs``): this tier is mostly for trails that were
-        // imported or drawn, whose points can be a straight half-kilometre
-        // apart — far enough that a camera standing on the trail between two
-        // of them would be refused as off it.
+        // By position. Projected onto the line, not its nearest vertex: an
+        // imported or drawn trail's points can be half a kilometer apart, and a
+        // camera between two of them would be refused as off the trail.
         //
-        // The pin is the projection's own coordinate, never one read back
-        // from its distance: a piece a recording resumed on without moving
-        // has the distance of the fix before the pause, and that read put the
-        // pin a drive away from the camera (#1334). Nothing is preferred, so
-        // the tie goes as the plain search's does, but within this tier's own
-        // radius rather than the follow's narrower one: a camera 85 m from
-        // one leg is not answered 102 m off by another nearer the start, and
-        // refused (#1971).
+        // The pin is the projection's own coordinate, never one read back from
+        // its distance — see ``PhotoTrailAnchor``. The radius is this tier's
+        // own rather than the follow's narrower one, or a camera 85 m from one
+        // leg is answered by another leg 102 m away, and refused.
         if let plan, let camera = metadata.coordinate {
             let profile = plan.profile ?? RouteProfile(route: plan.route)
             if let nearest = profile.nearestPoint(
@@ -200,19 +166,13 @@ extension HikePhotoImport {
     /// ``PickedPhotoPlacement`` says it belongs.
     ///
     /// - Parameters:
-    ///   - plan: What the selection is placed against: built once by the
-    ///     caller, with its profile and off the main actor — see
-    ///     ``PickedPhotoWork/plan(from:)`` — because both are route-sized
-    ///     work, and `nil` for a photo filed under a place. Asked about here,
-    ///     once this photograph is placed and on disk, and replaced if the hike
-    ///     has moved on from it: the photograph is placed and written again on
-    ///     the new one, and the next photograph starts from it.
-    ///   - fallback: The anchor in force when the picker closed. It stays
-    ///     whatever happens to `plan`: it is where the hiker pointed, not
-    ///     something worked out from the line, and a line edited since leaves
-    ///     every pin already on the hike where it stands too.
-    ///   - work: Replaced only by a suite that watches where the placement
-    ///     runs.
+    ///   - plan: What the selection is placed against, built once by the caller
+    ///     (``PickedPhotoWork/plan(from:)``), or `nil` for a photo filed under a
+    ///     place. Replaced here if the hike has moved on from it, for the next
+    ///     photograph too.
+    ///   - fallback: The anchor in force when the picker closed. It is where the
+    ///     hiker pointed, so an edited line does not change it.
+    ///   - work: Replaced only by a suite that watches where the placement runs.
     @MainActor
     static func addPicked(
         _ data: Data,
@@ -225,18 +185,15 @@ extension HikePhotoImport {
         work: PickedPhotoWork = .standard,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> HikePhoto? {
-        // The look comes last, once the photograph is placed and written, so
-        // a line landing in either is one it finds (#1280). Each further pass
-        // follows a look that found the line had moved, and a line that has
-        // not moved reads as itself, so the passes end once lines stop
-        // landing.
+        // The look comes last, so a line landing while the photograph is placed
+        // or written is one it finds. The passes end once lines stop landing.
         var photo: HikePhoto?
         var moved = false
         repeat {
             let placedOn = plan
-            // The read and the placement in one hop: awaiting the read alone
-            // brought the placement back here, and its positional tier can
-            // project the camera onto the whole route.
+            // The read and the placement in one hop: the placement can project
+            // the camera onto the whole route, and awaiting the read alone
+            // would bring it back here.
             let placement = await work.placement(of: data, plan: placedOn, fallback: fallback)
             moved = false
             photo = await add(
