@@ -19,10 +19,9 @@
 //  is what two UI test files look for, and a `"\(prefix)-fallback-text"` here
 //  would mean the string they search for exists nowhere in the app.
 //
-//  The two other things a mailed request has and both sheets had written out
-//  are here too: ``CommunityMailPhase``, the three states the trip from form
-//  to handoff passes through, and ``CommunityMailRequestToolbar``, which is
-//  Cancel-or-Done on one side and Send on the other.
+//  ``CommunityMailRequestToolbar``, which is Cancel-or-Done on one side and
+//  Send on the other, is here too. The trip from form to handoff, and the
+//  handoff itself, are ``CommunityMailPhase``'s.
 //
 
 import OpenHikesShared
@@ -31,34 +30,8 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Where a mailed request is on the trip from form to handoff.
-///
-/// Not a one-way trip: both outcomes lead back to ``editing``, since neither
-/// is evidence that the request got anywhere.
-///
-/// There is no *sent*: what the app can observe is whether something opened
-/// the `mailto:`, and that is `handedOff` — see ``CommunityReportSheet``'s
-/// header for why the Boolean behind it does not support the stronger claim.
-enum CommunityMailPhase: Equatable {
-    /// Filling the form in.
-    case editing
-    /// Something opened the `mailto:`. Whether it composed anything is not
-    /// knowable from here.
-    case handedOff
-    /// Nothing opened the `mailto:` at all.
-    case noMailApp
-}
-
 /// What became of the handoff. Both answers leave the hiker holding the
 /// message, which is why they share everything below the first section.
-enum CommunityMailOutcome {
-    /// Something took the URL. Deliberately *opened in* rather than *waiting
-    /// in*: see ``CommunityReportSheet``'s header for why the Boolean behind
-    /// this does not support the stronger claim.
-    case handedOff
-    case noMailApp
-}
-
 struct CommunityMailOutcomeSections: View {
     /// Spelled out per screen so every one of them is greppable from the
     /// automation that looks for it.
@@ -70,7 +43,9 @@ struct CommunityMailOutcomeSections: View {
         let editAgain: String
     }
 
-    let outcome: CommunityMailOutcome
+    /// Either outcome. A sheet still ``CommunityMailPhase/editing`` shows its
+    /// form instead of these sections.
+    let phase: CommunityMailPhase
     /// What this sheet calls the thing it is sending, capitalised: "Report",
     /// "Request". Used on two buttons.
     let noun: String
@@ -82,7 +57,8 @@ struct CommunityMailOutcomeSections: View {
     let editAgain: () -> Void
 
     var body: some View {
-        switch outcome {
+        switch phase {
+        case .editing: EmptyView()
         case .handedOff: handedOffSection
         case .noMailApp: noMailAppSection
         }

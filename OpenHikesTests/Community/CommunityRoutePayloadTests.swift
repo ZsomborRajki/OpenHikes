@@ -56,7 +56,7 @@ struct CommunityRoutePayloadTests {
     @Test("an ordinary published route comes back unchanged")
     func anOrdinaryRouteSurvives() throws {
         let published = Fixture.ridgeRoute
-        let read = CommunityRoutePayload.route(from: try encoded(published))
+        let read = CommunityRoutePayload.contents(from: try encoded(published)).route
         #expect(read == published)
     }
 
@@ -94,7 +94,7 @@ struct CommunityRoutePayloadTests {
         let probe = json(
             #"{"route":[{"latitude":999,"longitude":12},{"latitude":47,"longitude":12}]}"#
         )
-        #expect(CommunityRoutePayload.route(from: probe).isEmpty)
+        #expect(CommunityRoutePayload.contents(from: probe).route.isEmpty)
     }
 
     /// The same bad point in the middle of a real walk, which is the case that
@@ -105,7 +105,7 @@ struct CommunityRoutePayloadTests {
         var published = route(4)
         published[2].latitude = 999
 
-        let read = CommunityRoutePayload.route(from: try encoded(published))
+        let read = CommunityRoutePayload.contents(from: try encoded(published)).route
 
         #expect(read.count == 3)
         #expect(!read.contains { $0.latitude == 999 })
@@ -190,7 +190,7 @@ struct CommunityRoutePayloadTests {
         published[30].elevation = -9999
         published[90].elevation = 0
 
-        let read = CommunityRoutePayload.route(from: try encoded(published))
+        let read = CommunityRoutePayload.contents(from: try encoded(published)).route
 
         #expect(read.count == 120)
         #expect(read[30].elevation == nil)
@@ -208,7 +208,7 @@ struct CommunityRoutePayloadTests {
         published[3].elevation = nil
         published[boundaryIndex].boundary = .paused
 
-        let read = CommunityRoutePayload.route(from: try encoded(published))
+        let read = CommunityRoutePayload.contents(from: try encoded(published)).route
 
         #expect(read == published)
         let stats = HikeRouteStatistics(distanceMeters: read.lengthMeters, route: read)
@@ -238,7 +238,7 @@ struct CommunityRoutePayloadTests {
         published[2].timestamp = published[1].timestamp?.addingTimeInterval(60)
         published[3].timestamp = .distantFuture
 
-        let read = CommunityRoutePayload.route(from: try encoded(published))
+        let read = CommunityRoutePayload.contents(from: try encoded(published)).route
 
         var expected = published
         expected[0].timestamp = nil
@@ -277,7 +277,7 @@ struct CommunityRoutePayloadTests {
     func anOversizedPayloadIsRefused() throws {
         let published = try encoded(route(64))
         #expect(published.count > Self.tight.maximumAssetBytes)
-        #expect(CommunityRoutePayload.route(from: published, limits: Self.tight).isEmpty)
+        #expect(CommunityRoutePayload.contents(from: published, limits: Self.tight).route.isEmpty)
     }
 
     /// The same asked of the file system, which is where the check has to
@@ -293,10 +293,10 @@ struct CommunityRoutePayloadTests {
         let file = directory.appendingPathComponent("route.json")
         try encoded(route(64)).write(to: file)
 
-        #expect(CommunityRoutePayload.route(atAssetURL: file, limits: Self.tight).isEmpty)
+        #expect(CommunityRoutePayload.contents(atAssetURL: file, limits: Self.tight).route.isEmpty)
         // The same file, under a budget that allows it: what is being tested
         // above is the size and not the reading.
-        #expect(CommunityRoutePayload.route(atAssetURL: file).count == 64)
+        #expect(CommunityRoutePayload.contents(atAssetURL: file).route.count == 64)
     }
 
     /// A file that is not there at all, which is an ordinary outcome for a
@@ -305,17 +305,17 @@ struct CommunityRoutePayloadTests {
     func anUnreadableAssetIsRefused() {
         let missing = FileManager.default.temporaryDirectory
             .appendingPathComponent("CommunityRouteTest-\(UUID().uuidString).json")
-        #expect(CommunityRoutePayload.route(atAssetURL: missing).isEmpty)
+        #expect(CommunityRoutePayload.contents(atAssetURL: missing).route.isEmpty)
     }
 
     // MARK: - Files that are not routes
 
     @Test("a payload that is not a route document is refused")
     func malformedJSONIsRefused() {
-        #expect(CommunityRoutePayload.route(from: json("")).isEmpty)
-        #expect(CommunityRoutePayload.route(from: json("not json at all")).isEmpty)
-        #expect(CommunityRoutePayload.route(from: json(#"{"route":"a ridge walk"}"#)).isEmpty)
-        #expect(CommunityRoutePayload.route(from: json(#"{"trail":[]}"#)).isEmpty)
+        #expect(CommunityRoutePayload.contents(from: json("")).route.isEmpty)
+        #expect(CommunityRoutePayload.contents(from: json("not json at all")).route.isEmpty)
+        #expect(CommunityRoutePayload.contents(from: json(#"{"route":"a ridge walk"}"#)).route.isEmpty)
+        #expect(CommunityRoutePayload.contents(from: json(#"{"trail":[]}"#)).route.isEmpty)
     }
 
     /// One point is enough for a pin and is not a line — the same call
@@ -323,8 +323,8 @@ struct CommunityRoutePayloadTests {
     /// `CommunityImport` already made after the fact.
     @Test("a route with fewer than two points is refused")
     func aRouteTooShortToDrawIsRefused() throws {
-        #expect(CommunityRoutePayload.route(from: json(#"{"route":[]}"#)).isEmpty)
-        #expect(CommunityRoutePayload.route(from: try encoded(route(1))).isEmpty)
-        #expect(CommunityRoutePayload.route(from: try encoded(route(2))).count == 2)
+        #expect(CommunityRoutePayload.contents(from: json(#"{"route":[]}"#)).route.isEmpty)
+        #expect(CommunityRoutePayload.contents(from: try encoded(route(1))).route.isEmpty)
+        #expect(CommunityRoutePayload.contents(from: try encoded(route(2))).route.count == 2)
     }
 }

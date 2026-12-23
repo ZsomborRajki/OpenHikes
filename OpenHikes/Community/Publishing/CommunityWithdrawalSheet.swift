@@ -57,10 +57,8 @@ struct CommunityWithdrawalSheet: View {
                     subjectSection
                     noteSection
                     whatHappensSection
-                case .handedOff:
-                    outcomeSections(.handedOff)
-                case .noMailApp:
-                    outcomeSections(.noMailApp)
+                case .handedOff, .noMailApp:
+                    outcomeSections
                 }
             }
             .navigationTitle(withdrawal.formTitle)
@@ -71,7 +69,7 @@ struct CommunityWithdrawalSheet: View {
                 CommunityMailRequestToolbar(
                     phase: phase,
                     sendIdentifier: "community-withdrawal-send",
-                    send: send
+                    send: { CommunityMailPhase.send(composed.mailURL, through: openURL) { phase = $0 } }
                 )
             }
         }
@@ -127,9 +125,9 @@ private extension CommunityWithdrawalSheet {
 private extension CommunityWithdrawalSheet {
     /// Shared with ``CommunityReportSheet`` — see
     /// ``CommunityMailOutcomeSections``.
-    func outcomeSections(_ outcome: CommunityMailOutcome) -> some View {
+    var outcomeSections: some View {
         CommunityMailOutcomeSections(
-            outcome: outcome,
+            phase: phase,
             noun: String(localized: "Request"),
             handoffDetail: Text("The request reaches the reviewer only once you send it there."),
             plainText: composed.plainText,
@@ -142,22 +140,5 @@ private extension CommunityWithdrawalSheet {
             ),
             editAgain: { phase = .editing }
         )
-    }
-}
-
-// MARK: - Handing it over
-
-private extension CommunityWithdrawalSheet {
-    /// Opens the composed mail, or says nothing would — the same two outcomes
-    /// ``CommunityReportSheet/send()`` has, including a `mailto:` that could
-    /// not be formed landing in the copyable one.
-    func send() {
-        guard let url = composed.mailURL else {
-            phase = .noMailApp
-            return
-        }
-        openURL(url) { accepted in
-            phase = accepted ? .handedOff : .noMailApp
-        }
     }
 }

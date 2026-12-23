@@ -64,13 +64,6 @@ nonisolated protocol CommunityReviewSubject: Sendable {
     /// author's own and the listing already says so. See
     /// ``CommunityGalleryPhoto/contribution``.
     var galleryAttribution: CommunityPhotoAttribution? { get }
-    /// Where each photograph was taken, for the pins on the map behind the
-    /// sheet.
-    ///
-    /// Still each subject's own, because the two disagree about what a review
-    /// screen is looking at: a contribution numbers its pictures from zero,
-    /// and a hike detail shows the ones the submission carries.
-    var reviewPreviewPhotos: [CommunityPreviewPhoto] { get }
 }
 
 /// The pairing itself, which both subjects had written out.
@@ -185,9 +178,6 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
     }
 
     private(set) var phase: Phase = .loading
-    /// How many photographs arrived. Zero until they do, because that is the
-    /// only moment it can be known — a queue entry cannot say.
-    private(set) var photoCount = 0
     /// Which photographs the reviewer has struck off, by their index in the
     /// downloaded set.
     ///
@@ -234,8 +224,9 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
         return nil
     }
 
-    /// How many photographs would go.
-    var keptPhotoCount: Int { photoCount - removedPhotos.count }
+    /// How many photographs would go. Counted from what arrived, because a
+    /// queue entry cannot say how many there are.
+    var keptPhotoCount: Int { (subject?.photoFileURLs.count ?? 0) - removedPhotos.count }
 
     /// Everything but the screen's own extra condition: loaded, not already
     /// deciding. Each screen ands its own on — a title that is not empty, or a
@@ -292,7 +283,6 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
             let arrived = try await download(staging)
             try Task.checkCancellation()
             phase = .loaded(arrived)
-            photoCount = arrived.photoFileURLs.count
             show(arrived)
         } catch is CancellationError {
             // The review has ended. Nothing to report a failure on, and nobody
@@ -327,9 +317,12 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject> {
         show(subject)
     }
 
-    /// The photographs that are still going, of the ones `subject` carries.
+    /// The photographs that are still going, of the ones `subject` carries,
+    /// for the pins on the map behind the sheet.
+    ///
+    /// Numbered from zero, as ``removedPhotos`` and the strip are.
     func keptPreviewPhotos(of subject: Subject) -> [CommunityPreviewPhoto] {
-        subject.reviewPreviewPhotos.filter { !removedPhotos.contains($0.index) }
+        subject.previewPhotos(startingAt: 0).filter { !removedPhotos.contains($0.index) }
     }
 
     /// Runs a decision, and reports it.

@@ -115,7 +115,9 @@ nonisolated extension CloudKitCommunityTransport {
                 // queue at all, and its failure is thrown — see
                 // ``queuePage(of:after:slots:in:)``. A later one fails after
                 // that is settled, and what the pages before it found is real
-                // work, so it is kept and the next look reads further.
+                // work, so it is kept and the next look reads further. A
+                // cancellation is thrown whichever page it stopped, or the
+                // queue would come back short and look whole.
                 Self.logger.error(
                     """
                     Stopped reading the review queue after \(page - 1) pages: \
@@ -158,8 +160,6 @@ nonisolated extension CloudKitCommunityTransport {
             )
             notices = matches.compactMap { try? $0.1.get() }
             next = following
-        } catch is CancellationError {
-            throw CancellationError()
         } catch {
             // A refusal is reported rather than swallowed, and that is a
             // deliberate change of mind worth the comment. Turning it into an
@@ -224,10 +224,6 @@ nonisolated extension CloudKitCommunityTransport {
                     CommunitySchema.Submission.startLocation,
                 ]
             )
-        } catch where Self.isCancellation(error) {
-            // Kept a cancellation, or a later page's would read as a failed
-            // page, and the queue would come back short and look whole.
-            throw CancellationError()
         } catch {
             throw Self.thrown(from: error, while: "reading queued submissions")
         }
@@ -275,10 +271,6 @@ nonisolated extension CloudKitCommunityTransport {
                     CommunitySchema.PhotoSubmission.location,
                 ]
             )
-        } catch where Self.isCancellation(error) {
-            // Kept a cancellation, or a later page's would read as a failed
-            // page, and the queue would come back short and look whole.
-            throw CancellationError()
         } catch {
             throw Self.thrown(from: error, while: "reading queued photos")
         }

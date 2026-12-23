@@ -118,18 +118,6 @@ nonisolated enum CommunityRoutePayload {
         private static let standardAssetBytes = 64 * 1024 * 1024
     }
 
-    /// The route in the asset at `url`, or an empty array for one this app
-    /// will not draw or save.
-    ///
-    /// The size is asked of the file system before the read, where the file
-    /// system will answer — and checked again against what was actually read,
-    /// because not every URL answers `.fileSizeKey`. A `CKAsset`'s URL points
-    /// into CloudKit's own cache, which is exactly the kind of URL that may
-    /// not.
-    static func route(atAssetURL url: URL, limits: Limits = .standard) -> [RouteCoordinate] {
-        contents(atAssetURL: url, limits: limits).route
-    }
-
     /// The route and the places along it, read out of one asset.
     struct Contents: Equatable, Sendable {
         var route: [RouteCoordinate]
@@ -142,6 +130,10 @@ nonisolated enum CommunityRoutePayload {
     /// ``Contents/empty`` for a route this app will not draw or save — a
     /// refused route carries no places, because there is no trail for them to
     /// be on.
+    ///
+    /// The size is asked of the file system before the read, where the file
+    /// system will answer. A `CKAsset`'s URL points into CloudKit's own cache,
+    /// which may not.
     static func contents(atAssetURL url: URL, limits: Limits = .standard) -> Contents {
         if let reportedSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
            reportedSize > limits.maximumAssetBytes { return .empty }
@@ -205,12 +197,6 @@ nonisolated enum CommunityRoutePayload {
             osm: osm,
             id: place.id
         )
-    }
-
-    /// The route in bytes already in hand, for a suite. The transport reads
-    /// ``contents(atAssetURL:limits:)``, which ends at the same checks.
-    static func route(from data: Data, limits: Limits = .standard) -> [RouteCoordinate] {
-        contents(from: data, limits: limits).route
     }
 
     /// `route` with the points this app cannot use taken out, or an empty

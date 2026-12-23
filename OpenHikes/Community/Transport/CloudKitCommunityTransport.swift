@@ -134,8 +134,8 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         // A submission nobody is told about waits for nobody, so this is
         // awaited and its failure is thrown — and thrown *with the name*, the
         // one thing that makes the rest recoverable. See
-        // ``queueUploadedHike(submissionID:)``.
-        try await queueUploadedHike(submissionID: submissionID)
+        // ``queueUploaded(_:through:)``.
+        try await queueUploaded(submissionID, through: queueForReview)
         return submissionID
     }
 
@@ -269,8 +269,6 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
                 reason: reason,
                 decoding: CommunityListing.init(record:)
             )
-        } catch is CancellationError {
-            throw CancellationError()
         } catch {
             throw Self.thrown(from: error, while: reason)
         }
