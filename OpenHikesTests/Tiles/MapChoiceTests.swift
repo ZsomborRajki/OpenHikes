@@ -80,6 +80,15 @@ struct MapChoiceTests {
         #expect(choice.provider(onDarkPhone: true) == .openHikesDark)
     }
 
+    /// An older build on another device can still choose one.
+    @Test("a map kept once is not what a retired map is drawn as")
+    func retiredMapIsNotTheKeptOne() throws {
+        let defaults = try defaults()
+        MapChoice(picking: .openStreetMap, onDarkPhone: true).store(in: defaults)
+        defaults.set("stadia-outdoors", forKey: SettingsKey.tileProviderID)
+        #expect(MapChoice(in: defaults).provider(onDarkPhone: true) == .openHikesDark)
+    }
+
     @Test("a choice is read back as it was stored, and picking a map that follows clears a kept one")
     func roundTrip() throws {
         let defaults = try defaults()

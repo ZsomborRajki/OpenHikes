@@ -1094,10 +1094,11 @@ is promoted, and stamps the version at build time: the tags, not
     (`VectorTileClient.Drawing.unavailable`)
   - every tile of a map not drawn in Carto's colors
     (`TileProvider.fallsBackToRasterTiles`)
-- **With no request allowed, the map's other colors stand in** for a tile the
-  device has no copy of (`TileCache.otherAppearance(ofKey:after:token:)`),
-  because the map turns dark with the phone wherever the hiker is. In memory
-  alone, as a provisional tile is.
+- **With no request allowed, the map's other colors stand in** for a missing
+  tile (`TileStandIns.swift`), because the map turns dark with the phone
+  wherever the hiker is. Only the draw pass reads one, and it stays filed under
+  its own map's key: under the missing tile's it would reach a *Map Modes* card
+  and outlast the reconnect.
 - **openstreetmap.org stands beside it while the style is new.**
   `TileProvider.openStreetMapRaster` (`osm_raster`), the card after Apple's
   on *Map Modes*, draws the OSMF's raster tiles alone, for comparison. It

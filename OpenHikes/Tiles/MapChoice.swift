@@ -40,7 +40,10 @@ nonisolated struct MapChoice: Equatable, Sendable {
     /// The map this draws.
     func provider(onDarkPhone isPhoneDark: Bool) -> TileProvider {
         let chosen = TileProvider.provider(id: providerID)
-        return chosen.id == keptProviderID ? chosen : chosen.drawn(onDarkPhone: isPhoneDark)
+        // The stored ids, and not `chosen`: a map the app no longer has is
+        // drawn as the default, which nobody kept.
+        if let keptProviderID, keptProviderID == providerID { return chosen }
+        return chosen.drawn(onDarkPhone: isPhoneDark)
     }
 }
 

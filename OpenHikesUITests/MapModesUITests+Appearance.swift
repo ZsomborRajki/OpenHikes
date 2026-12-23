@@ -15,6 +15,7 @@ extension MapModesUITests {
     @MainActor
     func testTheMapTurnsDarkWithThePhoneTheNextTimeTheAppIsOpened() {
         keepAppearance()
+        XCUIDevice.shared.appearance = .light
         let app = launchApp()
         openMapModes(in: app)
         element("provider-row-osm_terrain", in: app).tap()
@@ -69,7 +70,10 @@ extension MapModesUITests {
     @MainActor
     private func reopen(_ app: XCUIApplication, afterTurning appearance: XCUIDevice.Appearance) {
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(waitUntil { app.state != .runningForeground })
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.launch) { app.state != .runningForeground },
+            "the Home button should take the app off the screen"
+        )
         XCUIDevice.shared.appearance = appearance
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: UITestTimeout.launch))

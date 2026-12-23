@@ -121,29 +121,6 @@ nonisolated extension TileCache {
         return .loaded(stale)
     }
 
-    /// The same ground in the map's other colors, for a tile the device has no
-    /// copy of and may not ask for: the hiker saved or browsed the light map,
-    /// and the map turned dark with the phone (``MapChoice``) out of signal.
-    ///
-    /// Published as stale coverage is, so in memory alone, and the tile itself
-    /// is asked for as soon as a request is allowed. `nil` where a stale copy
-    /// of its own exists, which is the better tile.
-    func otherAppearance(
-        ofKey key: String,
-        after stored: StoredTileLookup,
-        token: MutationToken
-    ) -> TileLoadResult? {
-        guard !stored.hasStaleCoverage,
-              let tile = TileCacheKey.named(key),
-              let other = TileProvider.otherAppearance(ofProviderID: tile.providerID)
-        else { return nil }
-        let otherKey = TileCacheKey.namespaced(providerID: other.id, z: tile.z, x: tile.x, y: tile.y)
-        guard let image = freshDiskImage(forKey: otherKey)?.image ?? durableImage(forKey: otherKey),
-              publishStaleCoverage(image, forKey: key, token: token)
-        else { return nil }
-        return .loaded(image)
-    }
-
     private func decodedTile(at file: URL) -> TileImage? {
         do {
             let data = try Data(contentsOf: file)

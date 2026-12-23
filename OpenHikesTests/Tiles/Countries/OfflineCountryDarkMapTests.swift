@@ -11,6 +11,7 @@
 
 import CoreGraphics
 import Foundation
+import MapKit
 @testable import OpenHikes
 import Testing
 import UIKit
@@ -45,6 +46,31 @@ struct OfflineCountryDarkMapTests {
             #expect(StubTileProtocol.requests.isEmpty)
             #expect(stub.cache.isHeldByDownloadedCountry(Self.key(.openHikesDark)))
             #expect(stub.cache.isHeldByDownloadedCountry(Self.key(.openStreetMap)))
+        }
+    }
+
+    /// The dark tile is about to be drawn out of the country, so the light one
+    /// would only flash up ahead of it (`TileStandIns.swift`).
+    @Test("no light tile stands in where the country holds the dark one")
+    func countryNeedsNoStandIn() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let archives = OfflineCountryArchives()
+            let stub = TileSandbox(reachable: false, vectorSource: source, countryArchives: archives)
+            let overlay = TileOverlay(
+                providerID: TileProvider.openHikesDark.id,
+                urlTemplate: nil,
+                cache: stub.cache,
+                autoSaveStore: stub.store
+            )
+            let path = MKTileOverlayPath(
+                x: Self.inside.x, y: Self.inside.y, z: Self.inside.z, contentScaleFactor: 2
+            )
+            try stub.browse(key: Self.key(.openStreetMap))
+            #expect(await overlay.loadStandIn(at: path), "precondition: with no country, it is drawn in light")
+
+            archives.replace(with: [try OfflineCountryFixture.slovenia(in: directory, tile: Self.inside)])
+
+            #expect(await !overlay.loadStandIn(at: path))
         }
     }
 }

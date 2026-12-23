@@ -33,6 +33,7 @@ extension ScreenshotUITests {
             "--ui-test-seed-walks=FullLoop,HalfLoop",
             Self.routeHueArgument,
         ]))
+        showMap(of: .share, in: app)
         openHikeDetail(in: app, titled: Self.routeTitle)
         try importDiscoveredPhotos(in: app)
 
