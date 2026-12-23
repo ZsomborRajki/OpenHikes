@@ -64,6 +64,15 @@ struct SharedStoreTests {
         }
     }
 
+    @Test("an image or a fix queue never written reads as nothing, rather than throwing")
+    func loadingBeforeAnySave() throws {
+        try withSharedStoreSandbox { _ in
+            #expect(SharedStore.basemapImageData(named: "missing.png") == nil)
+            let pending = try SharedStore.loadPendingRecordingFixes()
+            #expect(pending.isEmpty)
+        }
+    }
+
     @Test("bytes that are not JSON at all read as nothing, rather than throwing")
     func loadingGarbageBytes() throws {
         try withSharedStoreSandbox { root in
@@ -118,7 +127,6 @@ struct SharedStoreTests {
                 isDirectory: true
             )
             try #require(!FileManager.default.fileExists(atPath: directory.path))
-            #expect(SharedStore.basemapImageData(named: "a.png") == nil)
 
             #expect(SharedStore.writeBasemapImage(Data("png".utf8), named: "a.png"))
             #expect(SharedStore.basemapImageData(named: "a.png") == Data("png".utf8))
