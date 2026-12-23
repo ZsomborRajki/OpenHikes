@@ -30,18 +30,18 @@ struct RouteTrimFigures: View {
         let picks = session.isSelectingStretch
         return StatStrip {
             if picks {
-                StatFigure(label: "Stretch", value: RouteTrimFormat.length(kept))
+                StatFigure(label: "Stretch", value: HikeFormat.length(kept))
             } else {
                 StatFigure(
                     label: "Distance",
-                    value: RouteTrimFormat.length(max(0, min(kept, hikeDistanceMeters - lost)))
+                    value: HikeFormat.length(max(0, min(kept, hikeDistanceMeters - lost)))
                 )
             }
             if let seconds = keptSeconds {
                 StatFigure(label: "Duration", value: HikeFormat.duration(seconds))
             }
             if !picks {
-                StatFigure(label: "Removed", value: RouteTrimFormat.length(removed))
+                StatFigure(label: "Removed", value: HikeFormat.length(removed))
             }
         }
         .accessibilityIdentifier("route-trim-figures")
@@ -76,7 +76,7 @@ struct RouteTrimOffers: View {
                 PlaceCardList(title: String(localized: "Not on Foot")) {
                     if let leading {
                         offer(
-                            String(localized: "Remove \(RouteTrimFormat.length(leading.carriedMeters)) at the Start"),
+                            String(localized: "Remove \(HikeFormat.length(leading.carriedMeters)) at the Start"),
                             identifier: "route-trim-remove-start"
                         ) {
                             session.takeOff(leading, at: .start)
@@ -84,7 +84,7 @@ struct RouteTrimOffers: View {
                     }
                     if let trailing {
                         offer(
-                            String(localized: "Remove \(RouteTrimFormat.length(trailing.carriedMeters)) at the End"),
+                            String(localized: "Remove \(HikeFormat.length(trailing.carriedMeters)) at the End"),
                             identifier: "route-trim-remove-end"
                         ) {
                             session.takeOff(trailing, at: .end)

@@ -166,7 +166,7 @@ struct RouteTrimRange: View {
         .gesture(drag(handle, metersPerPoint: metersPerPoint))
         .accessibilityElement()
         .accessibilityLabel(label(of: handle))
-        .accessibilityValue(RouteTrimFormat.length(session.position(of: handle)))
+        .accessibilityValue(HikeFormat.length(session.position(of: handle)))
         .accessibilityAdjustableAction { direction in
             let step = session.totalMeters * Self.stepFraction
             switch direction {
@@ -209,13 +209,5 @@ struct RouteTrimRange: View {
         case .start: if startOrigin != origin { startOrigin = origin }
         case .end: if endOrigin != origin { endOrigin = origin }
         }
-    }
-}
-
-/// How *Edit Route* writes a length, as the screens around it do.
-nonisolated enum RouteTrimFormat {
-    static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
     }
 }

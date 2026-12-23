@@ -199,8 +199,7 @@ struct RecordingPlaceSheet: View {
 
     private static func distance(from coordinate: CLLocationCoordinate2D, to place: TrailPlace) -> String {
         let meters = RouteGeometry.distanceMeters(from: coordinate, to: place.clCoordinate)
-        return Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
+        return HikeFormat.length(meters)
     }
 }
 

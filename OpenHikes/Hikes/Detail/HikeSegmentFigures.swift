@@ -22,8 +22,7 @@ nonisolated struct HikeSegmentFigures: Equatable, Sendable {
 
     /// - Parameter locale: a test seam, as it is on ``HikeFormat/speed(_:locale:)``.
     init(_ segment: RouteSegment, locale: Locale = .autoupdatingCurrent) {
-        let length = Measurement(value: segment.distanceMeters, unit: UnitLength.meters)
-        distance = length.formatted(.measurement(width: .abbreviated, usage: .road).locale(locale))
+        distance = HikeFormat.length(segment.distanceMeters, locale: locale)
         let speed = segment.averageSpeedMetersPerSecond.map { metersPerSecond in
             HikeFormat.speed(metersPerSecond, locale: locale)
         }
@@ -35,7 +34,7 @@ nonisolated struct HikeSegmentFigures: Equatable, Sendable {
         }
         climb = segment.elevationGainMeters.map { HikeFormat.elevation($0, locale: locale) }
         spoken = [
-            length.formatted(.measurement(width: .wide, usage: .road).locale(locale)),
+            HikeFormat.spokenLength(segment.distanceMeters, locale: locale),
             segment.seconds.map(HikeFormat.spokenDuration),
             speed,
             segment.elevationGainMeters.map { meters in

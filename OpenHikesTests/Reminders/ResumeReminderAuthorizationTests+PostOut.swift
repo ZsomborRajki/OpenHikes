@@ -8,6 +8,7 @@
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import Testing
 
 extension ResumeReminderAuthorizationTests {
@@ -45,7 +46,7 @@ extension ResumeReminderAuthorizationTests {
         await harness.controller.settle()
         #expect(harness.notifier.postedKinds.count == (taken ? 2 : 1))
         let body = harness.notifier.posted.last?.body ?? ""
-        #expect(body.contains(MovementReminderWording.distance(refusalLeg * 2)), "\(body)")
+        #expect(body.contains(HikeFormat.length(refusalLeg * 2)), "\(body)")
 
         for step in 3...6 {
             await self.step(subject, meters: refusalLeg * Double(step), after: refusalGap * Double(step), in: harness)
@@ -76,7 +77,7 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == (readsAfterwards ? [.resumeWalk] : []))
         if readsAfterwards {
             let body = harness.notifier.posted.first?.body ?? ""
-            #expect(body.contains(MovementReminderWording.distance(1300)), "\(body)")
+            #expect(body.contains(HikeFormat.length(1300)), "\(body)")
         }
     }
 

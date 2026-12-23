@@ -46,9 +46,7 @@ public extension Hike {
 
     /// "5.2 km · Jun 12, 2026" — length and record/import date.
     var subtitle: String {
-        let length = distance.formatted(
-            .measurement(width: .abbreviated, usage: .road)
-        )
+        let length = HikeFormat.length(distanceMeters)
         let day = date.formatted(date: .abbreviated, time: .omitted)
         return "\(length) · \(day)"
     }

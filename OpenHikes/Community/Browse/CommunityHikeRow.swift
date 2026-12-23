@@ -9,6 +9,7 @@
 //
 
 import Foundation
+import OpenHikesData
 import SwiftUI
 
 struct CommunityHikeRow: View {
@@ -38,10 +39,7 @@ struct CommunityHikeRow: View {
         // would be false. See ``CommunityListing/drawnDistanceMeters``.
         var parts: [String] = []
         if let meters = listing.drawnDistanceMeters {
-            parts.append(
-                Measurement(value: meters, unit: UnitLength.meters)
-                    .formatted(.measurement(width: .abbreviated, usage: .road))
-            )
+            parts.append(HikeFormat.length(meters))
         }
         if !listing.authorName.isEmpty {
             parts.append(String(localized: "by \(listing.authorName)"))

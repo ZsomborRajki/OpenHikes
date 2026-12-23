@@ -40,8 +40,7 @@ final class TrailPlaceAnnotation: NSObject, MKAnnotation {
     @objc var subtitle: String? {
         let kind = place.name.isEmpty ? nil : place.symbol?.label
         let distance = anchor.map { measured in
-            Measurement(value: measured.distanceAlongRouteMeters, unit: UnitLength.meters)
-                .formatted(.measurement(width: .abbreviated, usage: .road))
+            HikeFormat.length(measured.distanceAlongRouteMeters)
         }
         let parts = [kind, distance].compacted()
         guard !parts.isEmpty else { return nil }

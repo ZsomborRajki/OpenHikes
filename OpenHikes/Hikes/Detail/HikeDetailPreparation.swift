@@ -101,8 +101,7 @@ nonisolated enum HikeDetailPreparation {
             // The place card's strip, in the recording screen's order.
             distance: Stat(
                 "Distance",
-                Measurement(value: distanceMeters, unit: UnitLength.meters)
-                    .formatted(.measurement(width: .abbreviated, usage: .road))
+                HikeFormat.length(distanceMeters)
             ),
             time: statistics.duration.map { duration in
                 Stat("Duration", HikeFormat.duration(duration))
@@ -135,8 +134,7 @@ nonisolated enum HikeDetailPreparation {
             inferredPath: statistics.inferredMeters.map { meters in
                 Stat(
                     "Inferred Path",
-                    Measurement(value: meters, unit: UnitLength.meters)
-                        .formatted(.measurement(width: .abbreviated, usage: .road))
+                    HikeFormat.length(meters)
                 )
             },
             start: statistics.startDate.map { date in

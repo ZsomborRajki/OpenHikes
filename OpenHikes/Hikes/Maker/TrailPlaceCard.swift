@@ -180,8 +180,7 @@ struct TrailPlaceCard: Equatable {
     /// it is met.
     nonisolated static func subtitle(kind: String?, distance: Double?) -> String? {
         let along = distance.map { meters in
-            let length = Measurement(value: meters, unit: UnitLength.meters)
-                .formatted(.measurement(width: .abbreviated, usage: .road))
+            let length = HikeFormat.length(meters)
             return String(localized: "\(length) along the route")
         }
         let parts = [kind, along].compacted()

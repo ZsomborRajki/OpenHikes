@@ -80,11 +80,9 @@ nonisolated struct HikeTotalsReport: Equatable, Sendable {
 
 nonisolated extension LiveRecordingReport {
     /// One sentence, spoken: `.wide`, because a speech synthesizer has to guess
-    /// at "2.4 km". `usage: .road` keeps the region's own units.
+    /// at "2.4 km".
     var spokenSummary: String {
-        let length = distance.formatted(
-            .measurement(width: .wide, usage: .road)
-        )
+        let length = HikeFormat.spokenLength(distance.converted(to: .meters).value)
         let clock = HikeFormat.spokenDuration(elapsed)
         let lead = isPaused
             ? String(localized: "Your hike is paused at \(length)")
@@ -101,9 +99,7 @@ nonisolated extension LiveRecordingReport {
 
 nonisolated extension FinishedHikeReport {
     var spokenSummary: String {
-        let length = distance.formatted(
-            .measurement(width: .wide, usage: .road)
-        )
+        let length = HikeFormat.spokenLength(distance.converted(to: .meters).value)
         let day = date.formatted(date: .abbreviated, time: .omitted)
         guard let duration else {
             return String(localized: "\(title): \(length) on \(day).")
@@ -128,9 +124,7 @@ nonisolated extension HikeTotalsReport {
     /// length are different answers.
     func spokenSummary(for label: String) -> String {
         guard hikeCount > 0 else { return String(localized: "You haven’t recorded a hike \(label).") }
-        let length = distance.formatted(
-            .measurement(width: .wide, usage: .road)
-        )
+        let length = HikeFormat.spokenLength(distance.converted(to: .meters).value)
         let hikes = String(localized: "\(hikeCount) hikes")
         return String(localized: "\(length) across \(hikes) \(label).")
     }

@@ -25,6 +25,7 @@
 
 import Algorithms
 import Foundation
+import OpenHikesData
 import SwiftUI
 
 /// The dotted stem that joins one stop to the next, down the middle of what it
@@ -361,7 +362,7 @@ struct TrailReturnRow: View {
             rail
             VStack(alignment: .leading, spacing: 2) {
                 Text("Back to Start")
-                Text(Self.length(draft.distanceMeters))
+                Text(HikeFormat.length(draft.distanceMeters))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -401,10 +402,5 @@ struct TrailReturnRow: View {
         }
         .frame(width: TrailStopRowView.railWidth)
         .accessibilityHidden(true)
-    }
-
-    private static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
     }
 }

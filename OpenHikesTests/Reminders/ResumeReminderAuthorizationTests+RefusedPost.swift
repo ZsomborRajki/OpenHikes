@@ -14,6 +14,7 @@
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import Testing
 
 extension ResumeReminderAuthorizationTests {
@@ -98,7 +99,7 @@ extension ResumeReminderAuthorizationTests {
 
         #expect(harness.notifier.postedKinds == [subject.kind])
         let body = harness.notifier.posted.first?.body ?? ""
-        #expect(body.contains(MovementReminderWording.distance(2000)), "\(body)")
+        #expect(body.contains(HikeFormat.length(2000)), "\(body)")
     }
 
     /// The app came to the front while the banner was on its way, and the

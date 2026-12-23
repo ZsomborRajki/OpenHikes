@@ -201,7 +201,7 @@ struct TrailPlaceRowView: View {
                     .accessibilityLabel(Text("\(photoCount) photos"))
             }
             if let anchor = row.anchor {
-                Text(Self.length(anchor.distanceAlongRouteMeters))
+                Text(HikeFormat.length(anchor.distanceAlongRouteMeters))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
@@ -215,11 +215,6 @@ struct TrailPlaceRowView: View {
     /// How far off the line a place stands, or `nil` for a place on the line.
     static func offTrail(_ row: TrailPlaceRow) -> String? {
         guard let meters = row.offRouteMeters, !row.isOnTheLine else { return nil }
-        return String(localized: "\(length(meters)) off trail")
-    }
-
-    private static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
+        return String(localized: "\(HikeFormat.length(meters)) off trail")
     }
 }

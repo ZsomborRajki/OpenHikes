@@ -84,7 +84,7 @@ struct HikePlacesNearbyView: View {
         if !entries.isEmpty {
             VStack(spacing: 0) {
                 ForEach(entries) { nearby in
-                    rows.row(nearby.entry, distance: nearby.meters.map(Self.length))
+                    rows.row(nearby.entry, distance: nearby.meters.map { HikeFormat.length($0) })
                     if nearby.id != entries.last?.id { Divider() }
                 }
             }
@@ -97,11 +97,6 @@ struct HikePlacesNearbyView: View {
         Text("Places from OpenStreetMap in the area on the map. Press and hold the map to add your own.")
         .font(.footnote)
         .foregroundStyle(.secondary)
-    }
-
-    private static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
     }
 
     // MARK: - What the screen does

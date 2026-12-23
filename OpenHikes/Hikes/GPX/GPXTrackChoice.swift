@@ -251,8 +251,7 @@ private struct GPXTrackOptionRow: View {
     }
 
     private var detail: String {
-        let length = Measurement(value: option.distanceMeters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
+        let length = HikeFormat.length(option.distanceMeters)
         guard let date = option.date else { return length }
         return "\(length) · \(date.formatted(date: .abbreviated, time: .omitted))"
     }

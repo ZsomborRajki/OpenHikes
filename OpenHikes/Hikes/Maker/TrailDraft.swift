@@ -666,7 +666,7 @@ extension TrailDraft {
     // MARK: Places
 
     /// Adds what a place search found, leaving out what is within
-    /// ``TrailPointRanking/alreadyMarkedMeters`` of a place already here.
+    /// ``TrailPlace/alreadyMarkedMeters`` of a place already here.
     func addPlaces(_ found: [TrailPlace]) {
         let fresh = TrailPointRanking.excluding(places, from: found)
         guard !fresh.isEmpty else { return }

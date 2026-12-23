@@ -18,8 +18,7 @@ nonisolated enum TotalsFormat {
         guard meters != 0 else {
             return axisDistance(0, in: chartUnit(in: locale), locale: locale)
         }
-        return Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road).locale(locale))
+        return HikeFormat.length(meters, locale: locale)
     }
 
     static func height(_ meters: Double) -> String {

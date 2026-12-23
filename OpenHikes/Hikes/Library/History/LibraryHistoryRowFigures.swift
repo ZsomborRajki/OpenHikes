@@ -20,7 +20,7 @@ nonisolated struct LibraryHistoryRowFigures {
     /// "Sat 12 · 8.2 km · 2h 10m". An activity with no time says none.
     var subtitle: String {
         let day = entry.date.formatted(dateStyle.weekday(.abbreviated).day())
-        let length = distance.formatted(.measurement(width: .abbreviated, usage: .road).locale(locale))
+        let length = HikeFormat.length(entry.distanceMeters, locale: locale)
         var parts = [day, length]
         if entry.seconds > 0 { parts.append(HikeFormat.duration(entry.seconds)) }
         return parts.joined(separator: " · ")
@@ -30,7 +30,7 @@ nonisolated struct LibraryHistoryRowFigures {
     /// hidden from VoiceOver.
     var spokenSubtitle: String {
         let day = entry.date.formatted(dateStyle.weekday(.wide).day().month(.wide).year())
-        let length = distance.formatted(.measurement(width: .wide, usage: .road).locale(locale))
+        let length = HikeFormat.spokenLength(entry.distanceMeters, locale: locale)
         var parts = [day, length]
         if entry.seconds > 0 { parts.append(HikeFormat.spokenDuration(entry.seconds)) }
         if let walk = entry.walk {
@@ -38,10 +38,6 @@ nonisolated struct LibraryHistoryRowFigures {
             parts.append(String(localized: "\(percent) percent hiked", locale: locale))
         }
         return parts.joined(separator: ", ")
-    }
-
-    private var distance: Measurement<UnitLength> {
-        Measurement(value: entry.distanceMeters, unit: .meters)
     }
 
     private var dateStyle: Date.FormatStyle {

@@ -126,7 +126,7 @@ struct TrailDraftLineHeader: View {
         // Read once and handed to both layouts below.
         let climb = elevation.summary
         let waiting = elevation.isMeasuring
-        let length = Self.length(draft.distanceMeters)
+        let length = HikeFormat.length(draft.distanceMeters)
         // Only once there is a line: a lone point takes no time to walk.
         let time = draft.canBeSaved ? draft.travelTime(climb: climb) : nil
         VStack(alignment: .leading, spacing: 2) {
@@ -197,11 +197,6 @@ struct TrailDraftLineHeader: View {
         HikeFormat.spokenElevation(meters)
     }
 
-    private static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
-    }
-
     /// The same figures as a sentence. It also says that a number is on its
     /// way, because the spinner is only a shape.
     static func spoken(
@@ -210,8 +205,7 @@ struct TrailDraftLineHeader: View {
         measuring: Bool = false,
         travelTime: TimeInterval? = nil
     ) -> String {
-        let length = Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .wide, usage: .road))
+        let length = HikeFormat.spokenLength(meters)
         let parts = [
             length,
             travelTime.map(HikeFormat.spokenTravelTime),

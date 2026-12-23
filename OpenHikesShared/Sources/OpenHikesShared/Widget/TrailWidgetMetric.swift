@@ -15,13 +15,16 @@ import Synchronization
 /// ways, and `ElevationFormatTests` holds the app to it.
 public enum WidgetFormat {
     /// Trail-length style, rounded as a road sign rounds: "4.2 km", "2.6 mi".
+    ///
+    /// `width` is `.wide` for a sentence read aloud.
     public static func length(
         meters: Double,
-        locale: Locale = .current
+        locale: Locale = .current,
+        width: Measurement<UnitLength>.FormatStyle.UnitWidth = .abbreviated
     ) -> String {
         Measurement(value: meters, unit: UnitLength.meters)
             .formatted(
-                .measurement(width: .abbreviated, usage: .road)
+                .measurement(width: width, usage: .road)
                     .locale(locale)
             )
     }
@@ -163,7 +166,7 @@ public enum WidgetFormat {
     }
 
     /// Whether this region measures a road distance in miles, as
-    /// ``length(meters:locale:)`` does by `usage: .road`, for a formatter that has
+    /// ``length(meters:locale:width:)`` does by `usage: .road`, for a formatter that has
     /// no usage to pass.
     ///
     /// Not `measurementSystem`, which disagrees in eighteen of the 1,062

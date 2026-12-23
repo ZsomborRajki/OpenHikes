@@ -40,8 +40,7 @@ struct RecordingStatsSection: View {
     }
 
     private var distance: String {
-        Measurement(value: stats.distanceMeters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
+        HikeFormat.length(stats.distanceMeters)
     }
 
     private var elevationGain: String {
@@ -69,8 +68,7 @@ struct RecordingStatsSection: View {
         guard horizontalAccuracy <= RecordingFixPolicy.maximumHorizontalAccuracy else {
             return String(localized: "Weak signal")
         }
-        let radius = Measurement(value: horizontalAccuracy, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
+        let radius = HikeFormat.length(horizontalAccuracy)
         return "±\(radius)"
     }
 }
