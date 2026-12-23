@@ -15,7 +15,8 @@ import Testing
 /// clock the hiker's phone happened to be holding.
 @Suite("Recorded walk")
 struct RecordedWalkTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
+    private let start = FixtureFix.start
+    private let point = FixtureFix(elevation: 600, climbs: true)
 
     // MARK: Fixtures
 
@@ -94,22 +95,6 @@ struct RecordedWalkTests {
             point(47.632, 12.86, at: 3660, flags: .resumed),
             point(47.633, 12.86, at: 3720),
         ]
-    }
-
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval,
-        flags: RecordingPointFlags = []
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: 8,
-            elevation: 600 + offset / 60,
-            flags: flags
-        )
     }
 
     // MARK: The row

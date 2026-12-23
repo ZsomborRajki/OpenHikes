@@ -12,7 +12,6 @@
 //  sure where the hiker is.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -20,21 +19,7 @@ import Testing
 
 @Suite("Recording trail context")
 struct RecordingTrailContextTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval,
-        accuracy: Double = 8
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: accuracy
-        )
-    }
+    private let point = FixtureFix()
 
     /// One straight named way carrying whichever tags a test is about.
     private func graph(
@@ -43,29 +28,16 @@ struct RecordingTrailContextTests {
         surface: String? = nil,
         tracktype: String? = nil
     ) -> TrailGraph {
-        let from = TrailGraphNode(
-            id: 1,
-            coordinate: CLLocationCoordinate2D(latitude: 47.6300, longitude: 12.8600)
-        )
-        let to = TrailGraphNode(
-            id: 2,
-            coordinate: CLLocationCoordinate2D(latitude: 47.6306, longitude: 12.8600)
-        )
-        return TrailGraph(
-            nodes: [from, to],
-            edges: [
-                TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: 10, segmentIndex: 0),
-                    fromNodeID: from.id,
-                    toNodeID: to.id,
-                    lengthMeters: RouteGeometry.distanceMeters(
-                        from: from.coordinate,
-                        to: to.coordinate
-                    ),
+        TrailGraph(
+            points: [1: (47.6300, 12.8600), 2: (47.6306, 12.8600)],
+            ways: [
+                FixtureWay(
+                    id: 10,
+                    through: [1, 2],
                     name: name,
-                    sacScale: sacScale,
                     surface: surface,
-                    tracktype: tracktype
+                    tracktype: tracktype,
+                    sacScale: sacScale
                 ),
             ]
         )

@@ -26,30 +26,12 @@ struct TrailCategoryRunTests {
     /// Two ways meeting end to end: the southern half a plain hiking path,
     /// the northern half alpine.
     private static func splitGraph() -> TrailGraph {
-        let nodes = [
-            TrailGraphNode(id: 1, coordinate: CLLocationCoordinate2D(latitude: south, longitude: baseLongitude)),
-            TrailGraphNode(id: 2, coordinate: CLLocationCoordinate2D(latitude: junction, longitude: baseLongitude)),
-            TrailGraphNode(id: 3, coordinate: CLLocationCoordinate2D(latitude: north, longitude: baseLongitude)),
-        ]
-        let edges = [
-            edge(way: 10, from: nodes[0], to: nodes[1], sacScale: "hiking"),
-            edge(way: 11, from: nodes[1], to: nodes[2], sacScale: "alpine_hiking"),
-        ]
-        return TrailGraph(nodes: nodes, edges: edges)
-    }
-
-    private static func edge(
-        way: Int64,
-        from: TrailGraphNode,
-        to: TrailGraphNode,
-        sacScale: String
-    ) -> TrailGraphEdge {
-        TrailGraphEdge(
-            id: TrailGraphEdgeID(wayID: way, segmentIndex: 0),
-            fromNodeID: from.id,
-            toNodeID: to.id,
-            lengthMeters: RouteGeometry.distanceMeters(from: from.coordinate, to: to.coordinate),
-            sacScale: sacScale
+        TrailGraph(
+            points: [1: (south, baseLongitude), 2: (junction, baseLongitude), 3: (north, baseLongitude)],
+            ways: [
+                FixtureWay(id: 10, through: [1, 2], sacScale: "hiking"),
+                FixtureWay(id: 11, through: [2, 3], sacScale: "alpine_hiking"),
+            ]
         )
     }
 

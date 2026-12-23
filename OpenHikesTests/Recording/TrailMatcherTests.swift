@@ -12,22 +12,7 @@ import Testing
 
 @Suite("Trail matcher")
 struct TrailMatcherTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval,
-        accuracy: Double = 8
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: accuracy,
-            elevation: 600 + offset / 60
-        )
-    }
+    private let point = FixtureFix(elevation: 600, climbs: true)
 
     /// The same points with the provenance marking stripped, for the
     /// assertions that are about geometry.
@@ -45,90 +30,28 @@ struct TrailMatcherTests {
         }
     }
 
-    private func graph(
-        nodes: [(Int64, Double, Double)],
-        ways: [(Int64, [Int64], String?)]
-    ) -> TrailGraph {
-        let graphNodes = nodes.map { node in
-            TrailGraphNode(
-                id: node.0,
-                coordinate: CLLocationCoordinate2D(
-                    latitude: node.1,
-                    longitude: node.2
-                )
-            )
-        }
-        let byID = Dictionary(
-            uniqueKeysWithValues: graphNodes.map { ($0.id, $0) }
-        )
-        var edges: [TrailGraphEdge] = []
-        for way in ways {
-            for index in 0..<(way.1.count - 1) {
-                guard let from = byID[way.1[index]],
-                      let to = byID[way.1[index + 1]] else { continue }
-                edges.append(
-                    TrailGraphEdge(
-                        id: TrailGraphEdgeID(
-                            wayID: way.0,
-                            segmentIndex: index
-                        ),
-                        fromNodeID: from.id,
-                        toNodeID: to.id,
-                        lengthMeters: RouteGeometry.distanceMeters(
-                            from: from.coordinate,
-                            to: to.coordinate
-                        ),
-                        name: way.2,
-                        hikingRouteName: nil,
-                        sacScale: nil,
-                        trailVisibility: nil,
-                        access: nil,
-                        surface: nil
-                    )
-                )
-            }
-        }
-        return TrailGraph(nodes: graphNodes, edges: edges)
-    }
-
+    /// ``TrailGraph/fork``, and the length of the way through it by the north.
     private func forkedGraph() -> (
         graph: TrailGraph,
         northDistance: Double
     ) {
-        let nodes: [(Int64, Double, Double)] = [
-            (1, 47.6300, 12.8600), // start
-            (2, 47.6302, 12.8600), // west junction
-            (3, 47.6340, 12.8600),
-            (4, 47.6340, 12.8640),
-            (5, 47.6302, 12.8640), // east junction
-            (6, 47.6300, 12.8640), // finish
-            (7, 47.6260, 12.8600),
-            (8, 47.6260, 12.8640),
-        ]
-        let ways: [(Int64, [Int64], String?)] = [
-            (10, [1, 2], "Fork Trail"),
-            (11, [2, 3, 4, 5], "North Fork"),
-            (12, [2, 7, 8, 5], "South Fork"),
-            (13, [5, 6], "Fork Trail"),
-        ]
-        let graph = graph(nodes: nodes, ways: ways)
         let northIDs: Set<Int64> = [10, 11, 13]
-        let distance = graph.edges
+        let distance = TrailGraph.fork.edges
             .filter { northIDs.contains($0.id.wayID) }
             .reduce(0) { $0 + $1.lengthMeters }
-        return (graph, distance)
+        return (.fork, distance)
     }
 }
 
 extension TrailMatcherTests {
     @Test("dense noisy fixes snap onto named trail geometry")
     func denseTraceSnaps() {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6306, 12.8600),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6306, 12.8600),
             ],
-            ways: [(10, [1, 2], "Ridge Path")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Ridge Path")]
         )
         let points = [
             point(47.6300, 12.86010, at: 0),
@@ -207,16 +130,16 @@ extension TrailMatcherTests {
 
     @Test("parallel sparse candidates remain ambiguous")
     func parallelSparseTrailsAbstain() {
-        let graph = graph(
-            nodes: [
-                (1, 47.6299, 12.8500),
-                (2, 47.6299, 12.8700),
-                (3, 47.6301, 12.8500),
-                (4, 47.6301, 12.8700),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6299, 12.8500),
+                2: (47.6299, 12.8700),
+                3: (47.6301, 12.8500),
+                4: (47.6301, 12.8700),
             ],
             ways: [
-                (10, [1, 2], "South Trail"),
-                (20, [3, 4], "North Trail"),
+                FixtureWay(id: 10, through: [1, 2], name: "South Trail"),
+                FixtureWay(id: 20, through: [3, 4], name: "North Trail"),
             ]
         )
         let points = [
@@ -233,16 +156,16 @@ extension TrailMatcherTests {
 
     @Test("disconnected sparse candidates do not invent a reviewable ambiguity")
     func disconnectedSparseCandidatesAreNotAmbiguous() {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6310, 12.8600),
-                (3, 47.6500, 12.9000),
-                (4, 47.6510, 12.9000),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6310, 12.8600),
+                3: (47.6500, 12.9000),
+                4: (47.6510, 12.9000),
             ],
             ways: [
-                (10, [1, 2], "West Trail"),
-                (20, [3, 4], "East Trail"),
+                FixtureWay(id: 10, through: [1, 2], name: "West Trail"),
+                FixtureWay(id: 20, through: [3, 4], name: "East Trail"),
             ]
         )
         let points = [
@@ -258,12 +181,12 @@ extension TrailMatcherTests {
 
     @Test("pedometer evidence can select a same-edge turnaround")
     func sameEdgeTurnaroundUsesDistanceEvidence() {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6310, 12.8600),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6310, 12.8600),
             ],
-            ways: [(10, [1, 2], "Out and Back Trail")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Out and Back Trail")]
         )
         let points = [
             point(47.6303, 12.8600, at: 0, accuracy: 5),
@@ -294,12 +217,12 @@ extension TrailMatcherTests {
 
     @Test("projection and matching take the short path across the antimeridian")
     func antimeridianTrace() {
-        let graph = graph(
-            nodes: [
-                (1, -17.7000, 179.95),
-                (2, -17.7100, -179.95),
+        let graph = TrailGraph(
+            points: [
+                1: (-17.7000, 179.95),
+                2: (-17.7100, -179.95),
             ],
-            ways: [(10, [1, 2], "Date Line Trail")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Date Line Trail")]
         )
         let points = [
             point(-17.6999, 179.95, at: 0, accuracy: 20),
@@ -338,12 +261,12 @@ extension TrailMatcherTests {
 
     @Test("a trail bridged across a gap is drawn but marked as inferred")
     func bridgedGapIsMarkedInferred() {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6300, 12.8640),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6300, 12.8640),
             ],
-            ways: [(10, [1, 2], "Ridge Path")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Ridge Path")]
         )
         let points = [
             point(47.6300, 12.8600, at: 0, accuracy: 5),
@@ -386,12 +309,12 @@ extension TrailMatcherTests {
     func unevidencedGapBeyondTheCapAbstains() {
         // A trail that does connect the two fixes, but only over roughly
         // 11 km — past what a shortest path can claim without evidence.
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.7300, 12.8600),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.7300, 12.8600),
             ],
-            ways: [(10, [1, 2], "Long Valley Trail")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Long Valley Trail")]
         )
         let points = [
             point(47.6300, 12.8600, at: 0, accuracy: 5),
@@ -426,12 +349,12 @@ extension TrailMatcherTests {
         // Accuracy 100 gives a 300 m search radius, so the fix and the trail
         // sit in different cells: the query has to widen with the radius
         // rather than trusting the cell the fix landed in.
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6320, 12.8600),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6320, 12.8600),
             ],
-            ways: [(10, [1, 2], "Wide Trail")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Wide Trail")]
         )
         let points = [
             point(47.6302, 12.8620, at: 0, accuracy: 100),
@@ -450,12 +373,12 @@ extension TrailMatcherTests {
         // One kilometre between OSM nodes puts this edge past the half-length
         // the grid will bucket, so it can only be found on the always-scanned
         // path.
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6390, 12.8600),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6390, 12.8600),
             ],
-            ways: [(10, [1, 2], "Long Straight")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Long Straight")]
         )
         let points = [
             point(47.6320, 12.86012, at: 0),
@@ -474,16 +397,16 @@ extension TrailMatcherTests {
         // Grid cells are laid out around the first edge's start. A walk twenty
         // kilometres away exercises the shared frame at the range where its
         // scale error would show up.
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6320, 12.8600),
-                (3, 47.6300, 13.1265),
-                (4, 47.6320, 13.1265),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6320, 12.8600),
+                3: (47.6300, 13.1265),
+                4: (47.6320, 13.1265),
             ],
             ways: [
-                (10, [1, 2], "Near Trail"),
-                (11, [3, 4], "Far Trail"),
+                FixtureWay(id: 10, through: [1, 2], name: "Near Trail"),
+                FixtureWay(id: 11, through: [3, 4], name: "Far Trail"),
             ]
         )
         let points = [
@@ -503,14 +426,16 @@ extension TrailMatcherTests {
         // The shortlist keeps only the closest few candidates, so an edge
         // offered twice would evict a genuine one. Eleven parallel trails
         // around the hiker is more than that shortlist holds.
-        var nodes: [(Int64, Double, Double)] = []
-        var ways: [(Int64, [Int64], String?)] = []
+        var nodes: [TrailGraphNode] = []
+        var ways: [FixtureWay] = []
         for offset in -5...5 {
             let longitude = 12.8600 + Double(offset) * 0.0004
             let first = Int64(offset + 5) * 2 + 1
-            nodes.append((first, 47.6300, longitude))
-            nodes.append((first + 1, 47.6320, longitude))
-            ways.append((Int64(offset + 5) + 10, [first, first + 1], "Trail \(offset)"))
+            nodes += TrailGraphNode.numbered(
+                [47.6300, 47.6320].map { CLLocationCoordinate2D(latitude: $0, longitude: longitude) },
+                from: first
+            )
+            ways.append(FixtureWay(id: Int64(offset + 5) + 10, through: [first, first + 1], name: "Trail \(offset)"))
         }
         let points = [
             point(47.6302, 12.86005, at: 0, accuracy: 30),
@@ -520,7 +445,7 @@ extension TrailMatcherTests {
 
         let result = TrailMatcher.match(
             points: points,
-            graph: graph(nodes: nodes, ways: ways)
+            graph: TrailGraph(nodes: nodes, ways: ways)
         )
 
         #expect(result.matchedTrailName == "Trail 0")

@@ -26,28 +26,14 @@ struct TrailMatcherGraphProjectionTests {
     private static let north = CLLocationCoordinate2D(latitude: 47.6320, longitude: 12.8620)
 
     private func index() -> TrailMatcherGraphIndex {
-        let nodes = [
-            TrailGraphNode(id: 1, coordinate: Self.west),
-            TrailGraphNode(id: 2, coordinate: Self.corner),
-            TrailGraphNode(id: 3, coordinate: Self.north),
-        ]
-        let edges = [
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 10, segmentIndex: 0),
-                fromNodeID: 1,
-                toNodeID: 2,
-                lengthMeters: RouteGeometry.distanceMeters(from: Self.west, to: Self.corner),
-                highway: "path"
-            ),
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 11, segmentIndex: 0),
-                fromNodeID: 2,
-                toNodeID: 3,
-                lengthMeters: RouteGeometry.distanceMeters(from: Self.corner, to: Self.north),
-                highway: "residential"
-            ),
-        ]
-        return TrailMatcherGraphIndex(graph: TrailGraph(nodes: nodes, edges: edges), network: .walking)
+        let graph = TrailGraph(
+            nodes: TrailGraphNode.numbered([Self.west, Self.corner, Self.north]),
+            ways: [
+                FixtureWay(id: 10, through: [1, 2], highway: "path"),
+                FixtureWay(id: 11, through: [2, 3], highway: "residential"),
+            ]
+        )
+        return TrailMatcherGraphIndex(graph: graph, network: .walking)
     }
 
     private func projections(

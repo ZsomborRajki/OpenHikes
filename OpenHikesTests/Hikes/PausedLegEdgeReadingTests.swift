@@ -182,25 +182,13 @@ struct PausedLegEdgeReadingTests {
     }
 
     /// Gravel from 0 to 1 and from 9 to 10, nothing between.
-    private static let gravel: TrailGraph = {
-        let nodes = [(1, 0.0), (2, 1.0), (3, 9.0), (4, 10.0)].map { id, offset in
-            TrailGraphNode(id: Int64(id), coordinate: at(offset))
-        }
-        let edges = [(10, 0), (11, 2)].map { wayID, first in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: Int64(wayID), segmentIndex: 0),
-                fromNodeID: nodes[first].id,
-                toNodeID: nodes[first + 1].id,
-                lengthMeters: RouteGeometry.distanceMeters(
-                    from: nodes[first].coordinate,
-                    to: nodes[first + 1].coordinate
-                ),
-                surface: "gravel",
-                tracktype: nil
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
-    }()
+    private static let gravel = TrailGraph(
+        nodes: TrailGraphNode.numbered([at(0), at(1), at(9), at(10)]),
+        ways: [
+            FixtureWay(id: 10, through: [1, 2], surface: "gravel"),
+            FixtureWay(id: 11, through: [3, 4], surface: "gravel"),
+        ]
+    )
 
     // MARK: - A photograph's timeline
 

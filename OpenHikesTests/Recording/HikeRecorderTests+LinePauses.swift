@@ -220,27 +220,11 @@ extension HikeRecorderTests {
     }
 
     private func longPathGraph() -> TrailGraph {
-        let nodes = (0...30).map { index in
-            TrailGraphNode(
-                id: Int64(301 + index),
-                coordinate: CLLocationCoordinate2D(latitude: 47.629 + Double(index) * 0.001, longitude: 12.8599)
-            )
-        }
-        let edges = zip(nodes, nodes.dropFirst()).map { from, to in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 301, segmentIndex: Int(from.id - 301)),
-                fromNodeID: from.id,
-                toNodeID: to.id,
-                lengthMeters: RouteGeometry.distanceMeters(from: from.coordinate, to: to.coordinate),
-                name: "Long Path",
-                hikingRouteName: nil,
-                sacScale: nil,
-                trailVisibility: nil,
-                access: nil,
-                surface: nil
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
+        let nodes = TrailGraphNode.numbered(
+            (0...30).map { CLLocationCoordinate2D(latitude: 47.629 + Double($0) * 0.001, longitude: 12.8599) },
+            from: 301
+        )
+        return TrailGraph(nodes: nodes, ways: [FixtureWay(id: 301, through: nodes.map(\.id), name: "Long Path")])
     }
 }
 

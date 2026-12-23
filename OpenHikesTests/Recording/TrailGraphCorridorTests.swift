@@ -16,20 +16,7 @@ import Testing
 
 @Suite("Trail graph corridor")
 struct TrailGraphCorridorTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: 8
-        )
-    }
+    private let point = FixtureFix()
 
     @Test("a densely recorded route contributes no corridor at all")
     func denseRouteHasNoCorridor() {

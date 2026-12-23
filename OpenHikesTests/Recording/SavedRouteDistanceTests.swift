@@ -18,69 +18,9 @@ import Testing
 /// ever been shown, and nothing named either figure as the authoritative one.
 @Suite("Saved route distance")
 struct SavedRouteDistanceTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
     // MARK: Fixtures
 
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: 8,
-            elevation: 600 + offset / 60
-        )
-    }
-
-    private func graph(
-        nodes: [(Int64, Double, Double)],
-        ways: [(Int64, [Int64], String?)]
-    ) -> TrailGraph {
-        let graphNodes = nodes.map { node in
-            TrailGraphNode(
-                id: node.0,
-                coordinate: CLLocationCoordinate2D(
-                    latitude: node.1,
-                    longitude: node.2
-                )
-            )
-        }
-        let byID = Dictionary(
-            uniqueKeysWithValues: graphNodes.map { ($0.id, $0) }
-        )
-        var edges: [TrailGraphEdge] = []
-        for way in ways {
-            for index in 0..<(way.1.count - 1) {
-                guard let from = byID[way.1[index]],
-                      let to = byID[way.1[index + 1]] else { continue }
-                edges.append(
-                    TrailGraphEdge(
-                        id: TrailGraphEdgeID(
-                            wayID: way.0,
-                            segmentIndex: index
-                        ),
-                        fromNodeID: from.id,
-                        toNodeID: to.id,
-                        lengthMeters: RouteGeometry.distanceMeters(
-                            from: from.coordinate,
-                            to: to.coordinate
-                        ),
-                        name: way.2,
-                        hikingRouteName: nil,
-                        sacScale: nil,
-                        trailVisibility: nil,
-                        access: nil,
-                        surface: nil
-                    )
-                )
-            }
-        }
-        return TrailGraph(nodes: graphNodes, edges: edges)
-    }
+    private let point = FixtureFix(elevation: 600, climbs: true)
 
     /// A walk up one straight trail with a stationary window in the middle:
     /// the hiker stands for a minute and a half and lets GPS wander, then
@@ -90,12 +30,12 @@ struct SavedRouteDistanceTests {
         graph: TrailGraph,
         points: [RecordingPoint]
     ) {
-        let trail = graph(
-            nodes: [
-                (1, 47.6300, 12.8600),
-                (2, 47.6340, 12.8600),
+        let trail = TrailGraph(
+            points: [
+                1: (47.6300, 12.8600),
+                2: (47.6340, 12.8600),
             ],
-            ways: [(10, [1, 2], "Ridge Path")]
+            ways: [FixtureWay(id: 10, through: [1, 2], name: "Ridge Path")]
         )
         let meter = 1 / 111_320.0
         var points: [RecordingPoint] = []
@@ -143,12 +83,12 @@ struct SavedRouteDistanceTests {
         // across it is interpolated through the nodes rather than left as the
         // pair of fixes it spans, which is what puts unflagged points in
         // between two the recorder flagged.
-        let nodes = (0..<50).map { index in
-            (Int64(index + 1), 47.6300 + Double(index) * 5 * meter, 12.8600)
-        }
-        let trail = graph(
+        let nodes = TrailGraphNode.numbered((0..<50).map { index in
+            CLLocationCoordinate2D(latitude: 47.6300 + Double(index) * 5 * meter, longitude: 12.8600)
+        })
+        let trail = TrailGraph(
             nodes: nodes,
-            ways: [(10, nodes.map(\.0), "Ridge Path")]
+            ways: [FixtureWay(id: 10, through: nodes.map(\.id), name: "Ridge Path")]
         )
         var points: [RecordingPoint] = []
         var latitude = 47.6300
@@ -159,14 +99,7 @@ struct SavedRouteDistanceTests {
             offset += 15
         }
         for _ in 0..<12 {
-            points.append(RecordingPoint(
-                latitude: latitude,
-                longitude: 12.86010,
-                timestamp: start.addingTimeInterval(offset),
-                horizontalAccuracy: 8,
-                elevation: 600 + offset / 60,
-                flags: [.motionStationary]
-            ))
+            points.append(point(latitude, 12.86010, at: offset, flags: .motionStationary))
             latitude += 6 * meter
             offset += 10
         }

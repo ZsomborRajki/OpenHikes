@@ -53,28 +53,8 @@ struct TrailLegRouterTests {
 
     /// The straight line of segments above, as a graph.
     private static func pathGraph() -> TrailGraph {
-        let nodes = Path.latitudes.enumerated().map { index, latitude in
-            TrailGraphNode(
-                id: Int64(index + 1),
-                coordinate: CLLocationCoordinate2D(
-                    latitude: latitude,
-                    longitude: Path.longitude
-                )
-            )
-        }
-        let edges = (0..<(nodes.count - 1)).map { index in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 10, segmentIndex: index),
-                fromNodeID: nodes[index].id,
-                toNodeID: nodes[index + 1].id,
-                lengthMeters: RouteGeometry.distanceMeters(
-                    from: nodes[index].coordinate,
-                    to: nodes[index + 1].coordinate
-                ),
-                name: "Ridge Path"
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
+        let nodes = TrailGraphNode.numbered(Path.latitudes.indices.map(onPath))
+        return TrailGraph(nodes: nodes, ways: [FixtureWay(id: 10, through: nodes.map(\.id), name: "Ridge Path")])
     }
 
     private static func ends(

@@ -26,21 +26,16 @@ extension HikeDetailLineTests {
     /// that the ridge measures as surveyed throughout and the ridge moved
     /// half a degree north as surveyed nowhere.
     static let ridgePath: TrailGraph = {
-        let nodes = Fixture.ridgeRoute.enumerated().map { index, point in
-            TrailGraphNode(id: Int64(index + 1), coordinate: point.clCoordinate)
-        }
-        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { index, leg in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 1, segmentIndex: index),
-                fromNodeID: leg.0.id,
-                toNodeID: leg.1.id,
-                lengthMeters: RouteGeometry.distanceMeters(from: leg.0.coordinate, to: leg.1.coordinate),
-                sacScale: "hiking",
+        let nodes = TrailGraphNode.numbered(Fixture.ridgeRoute.map(\.clCoordinate))
+        return TrailGraph(nodes: nodes, ways: [
+            FixtureWay(
+                id: 1,
+                through: nodes.map(\.id),
+                highway: "path",
                 surface: "gravel",
-                highway: "path"
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
+                sacScale: "hiking"
+            ),
+        ])
     }()
 
     /// What the screen measures of `route` along ``ridgePath``.

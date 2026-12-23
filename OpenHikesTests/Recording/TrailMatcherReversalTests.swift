@@ -39,56 +39,21 @@ import Testing
 
 @Suite("Trail matcher reversals")
 struct TrailMatcherReversalTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
-
     /// Metres of longitude in degrees at latitude 47.63, by the haversine
     /// radius ``RouteGeometry`` uses: one degree there is 74 934 m.
     private static func east(_ meters: Double) -> Double { meters / 74_934 }
     /// Metres of latitude in degrees: one degree is 111 195 m.
     private static func north(_ meters: Double) -> Double { meters / 111_195 }
 
-    private func point(
-        _ latitude: Double,
-        _ longitude: Double,
-        at offset: TimeInterval,
-        accuracy: Double = 5
-    ) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(offset),
-            horizontalAccuracy: accuracy,
-            elevation: 600
-        )
-    }
+    private let point = FixtureFix(accuracy: 5, elevation: 600)
 
     /// One straight way east along latitude 47.63 through `longitudes`, a node
     /// at each, numbered from 1.
     private func straightWay(through longitudes: [Double]) -> TrailGraph {
-        let nodes = longitudes.enumerated().map { offset, longitude in
-            TrailGraphNode(
-                id: Int64(offset + 1),
-                coordinate: CLLocationCoordinate2D(latitude: 47.63, longitude: longitude)
-            )
-        }
-        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { segment, pair in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: 10, segmentIndex: segment),
-                fromNodeID: pair.0.id,
-                toNodeID: pair.1.id,
-                lengthMeters: RouteGeometry.distanceMeters(
-                    from: pair.0.coordinate,
-                    to: pair.1.coordinate
-                ),
-                name: "Lake Path",
-                hikingRouteName: nil,
-                sacScale: nil,
-                trailVisibility: nil,
-                access: nil,
-                surface: nil
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
+        let nodes = TrailGraphNode.numbered(
+            longitudes.map { CLLocationCoordinate2D(latitude: 47.63, longitude: $0) }
+        )
+        return TrailGraph(nodes: nodes, ways: [FixtureWay(id: 10, through: nodes.map(\.id), name: "Lake Path")])
     }
 
     /// Two edges of 149.87 m, the second ending in node 3 with nothing beyond.

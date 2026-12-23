@@ -19,7 +19,6 @@
 //  arithmetic slack cannot flip an answer.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -37,59 +36,22 @@ struct TrailMatcherTransitionTests {
     /// indistinguishable from it without a distance measurement.
     private static let shallowMeters = 159.85
 
-    private func graph(
-        nodes: [(Int64, Double, Double)],
-        ways: [(Int64, [Int64], String)]
-    ) -> TrailGraph {
-        let graphNodes = nodes.map { node in
-            TrailGraphNode(
-                id: node.0,
-                coordinate: CLLocationCoordinate2D(latitude: node.1, longitude: node.2)
-            )
-        }
-        let byID = Dictionary(uniqueKeysWithValues: graphNodes.map { ($0.id, $0) })
-        var edges: [TrailGraphEdge] = []
-        for way in ways {
-            for index in 0..<(way.1.count - 1) {
-                guard let from = byID[way.1[index]], let to = byID[way.1[index + 1]] else {
-                    continue
-                }
-                edges.append(TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: way.0, segmentIndex: index),
-                    fromNodeID: from.id,
-                    toNodeID: to.id,
-                    lengthMeters: RouteGeometry.distanceMeters(
-                        from: from.coordinate,
-                        to: to.coordinate
-                    ),
-                    name: way.2,
-                    hikingRouteName: nil,
-                    sacScale: nil,
-                    trailVisibility: nil,
-                    access: nil,
-                    surface: nil
-                ))
-            }
-        }
-        return TrailGraph(nodes: graphNodes, edges: edges)
-    }
-
     /// Stem 1→2, two arms 2→4, tail 4→5. The hiker is at junction 2 and then
     /// at junction 4; only the arm between them is in question.
     private func lensGraph() -> TrailGraph {
-        graph(
-            nodes: [
-                (1, 47.6300, 12.8580),
-                (2, 47.6300, 12.8600),
-                (3, 47.6309, 12.8610),
-                (4, 47.6300, 12.8620),
-                (5, 47.6300, 12.8640),
+        TrailGraph(
+            points: [
+                1: (47.6300, 12.8580),
+                2: (47.6300, 12.8600),
+                3: (47.6309, 12.8610),
+                4: (47.6300, 12.8620),
+                5: (47.6300, 12.8640),
             ],
             ways: [
-                (10, [1, 2], "Stem"),
-                (11, [2, 4], "Direct"),
-                (12, [2, 3, 4], "Detour"),
-                (13, [4, 5], "Tail"),
+                FixtureWay(id: 10, through: [1, 2], name: "Stem"),
+                FixtureWay(id: 11, through: [2, 4], name: "Direct"),
+                FixtureWay(id: 12, through: [2, 3, 4], name: "Detour"),
+                FixtureWay(id: 13, through: [4, 5], name: "Tail"),
             ]
         )
     }
@@ -97,19 +59,19 @@ struct TrailMatcherTransitionTests {
     /// The same lens with the second arm bowed only slightly, so the two arms
     /// are within the 15 % the matcher treats as indistinguishable.
     private func shallowLensGraph() -> TrailGraph {
-        graph(
-            nodes: [
-                (1, 47.6300, 12.8580),
-                (2, 47.6300, 12.8600),
-                (3, 47.63025, 12.8610),
-                (4, 47.6300, 12.8620),
-                (5, 47.6300, 12.8640),
+        TrailGraph(
+            points: [
+                1: (47.6300, 12.8580),
+                2: (47.6300, 12.8600),
+                3: (47.63025, 12.8610),
+                4: (47.6300, 12.8620),
+                5: (47.6300, 12.8640),
             ],
             ways: [
-                (10, [1, 2], "Stem"),
-                (11, [2, 4], "Direct"),
-                (12, [2, 3, 4], "Shallow"),
-                (13, [4, 5], "Tail"),
+                FixtureWay(id: 10, through: [1, 2], name: "Stem"),
+                FixtureWay(id: 11, through: [2, 4], name: "Direct"),
+                FixtureWay(id: 12, through: [2, 3, 4], name: "Shallow"),
+                FixtureWay(id: 13, through: [4, 5], name: "Tail"),
             ]
         )
     }

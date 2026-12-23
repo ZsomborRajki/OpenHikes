@@ -145,28 +145,18 @@ struct TrailLegRouterDownloadTests {
         static let end = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8140)
     }
 
-    private static let longWay = way(10, through: [
-        (1, Ground.start), (2, Ground.north), (3, Ground.fork), (4, Ground.corner), (5, Ground.end),
-    ])
-    private static let shortCut = way(20, through: [(3, Ground.fork), (5, Ground.end)])
+    private static let longWay = TrailGraph(
+        nodes: TrailGraphNode.numbered([Ground.start, Ground.north, Ground.fork, Ground.corner, Ground.end]),
+        ways: [FixtureWay(id: 10, through: [1, 2, 3, 4, 5], highway: "path")]
+    )
+    private static let shortCut = TrailGraph(
+        nodes: [TrailGraphNode(id: 3, coordinate: Ground.fork), TrailGraphNode(id: 5, coordinate: Ground.end)],
+        ways: [FixtureWay(id: 20, through: [3, 5], highway: "path")]
+    )
     /// The eastern region with both: the long way crosses into it too.
     private static let eastern = longWay.merging(shortCut)
     /// When an area came down, for a case that reads no clock.
     private static let arrival = Date(timeIntervalSinceReferenceDate: 0)
-
-    private static func way(_ id: Int64, through points: [(Int64, CLLocationCoordinate2D)]) -> TrailGraph {
-        let nodes = points.map { TrailGraphNode(id: $0.0, coordinate: $0.1) }
-        let edges = zip(nodes, nodes.dropFirst()).enumerated().map { offset, pair in
-            TrailGraphEdge(
-                id: TrailGraphEdgeID(wayID: id, segmentIndex: offset),
-                fromNodeID: pair.0.id,
-                toNodeID: pair.1.id,
-                lengthMeters: RouteGeometry.distanceMeters(from: pair.0.coordinate, to: pair.1.coordinate),
-                highway: "path"
-            )
-        }
-        return TrailGraph(nodes: nodes, edges: edges)
-    }
 
     private static func ends(_ start: CLLocationCoordinate2D, _ end: CLLocationCoordinate2D) -> TrailLegEnds {
         TrailLegEnds(from: TrailWaypoint(coordinate: start), to: TrailWaypoint(coordinate: end))

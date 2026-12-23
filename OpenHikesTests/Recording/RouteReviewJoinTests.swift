@@ -11,7 +11,6 @@
 //  each write the fix once (#1969).
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -19,58 +18,19 @@ import Testing
 
 @Suite("Where a matched stretch meets one saved as its fixes")
 struct RouteReviewJoinTests {
-    private static let start = Date(timeIntervalSince1970: 1_750_000_000)
-
-    private static func fix(_ latitude: Double, _ longitude: Double, at seconds: TimeInterval) -> RecordingPoint {
-        RecordingPoint(
-            latitude: latitude,
-            longitude: longitude,
-            timestamp: start.addingTimeInterval(seconds),
-            horizontalAccuracy: 5,
-            elevation: 600
-        )
-    }
-
-    /// Named ways through `nodes`, each a trail.
-    private static func graph(
-        nodes: [(id: Int64, latitude: Double, longitude: Double)],
-        ways: [(id: Int64, nodes: [Int64], name: String)]
-    ) -> TrailGraph {
-        let graphNodes = nodes.map { node in
-            TrailGraphNode(
-                id: node.id,
-                coordinate: CLLocationCoordinate2D(latitude: node.latitude, longitude: node.longitude)
-            )
-        }
-        let byID = Dictionary(uniqueKeysWithValues: graphNodes.map { ($0.id, $0) })
-        var edges: [TrailGraphEdge] = []
-        for way in ways {
-            for (index, pair) in zip(way.nodes, way.nodes.dropFirst()).enumerated() {
-                guard let from = byID[pair.0], let to = byID[pair.1] else { continue }
-                edges.append(TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: way.id, segmentIndex: index),
-                    fromNodeID: from.id,
-                    toNodeID: to.id,
-                    lengthMeters: RouteGeometry.distanceMeters(from: from.coordinate, to: to.coordinate),
-                    name: way.name,
-                    hikingRouteName: nil,
-                    sacScale: nil,
-                    trailVisibility: nil,
-                    access: nil,
-                    surface: nil
-                ))
-            }
-        }
-        return TrailGraph(nodes: graphNodes, edges: edges)
-    }
+    private static let start = FixtureFix.start
+    private static let fix = FixtureFix(accuracy: 5, elevation: 600)
 
     /// Two trails a kilometre apart that no way joins, walked one after the
     /// other with a quarter of an hour of nothing between: confident on the
     /// trail either side, and a gap nothing could bridge in the middle.
     private static func unbridgedGap() -> (points: [RecordingPoint], graph: TrailGraph) {
-        let graph = graph(
-            nodes: [(1, 47.6300, 12.8600), (2, 47.6306, 12.8600), (3, 47.6400, 12.8600), (4, 47.6406, 12.8600)],
-            ways: [(10, [1, 2], "Ridge Path"), (11, [3, 4], "Valley Path")]
+        let graph = TrailGraph(
+            points: [1: (47.6300, 12.8600), 2: (47.6306, 12.8600), 3: (47.6400, 12.8600), 4: (47.6406, 12.8600)],
+            ways: [
+                FixtureWay(id: 10, through: [1, 2], name: "Ridge Path"),
+                FixtureWay(id: 11, through: [3, 4], name: "Valley Path"),
+            ]
         )
         // About 7.5 m east of the trail, where the matcher moves it from.
         let walked = 12.86010
@@ -90,16 +50,16 @@ struct RouteReviewJoinTests {
     /// the split: confident on the trail either side, and the split one the
     /// matcher cannot decide.
     private static func ambiguousSplit() -> (points: [RecordingPoint], graph: TrailGraph) {
-        let graph = graph(
-            nodes: [
-                (1, 47.6300, 12.8560), (2, 47.6300, 12.8600), (3, 47.6310, 12.8620),
-                (4, 47.6290, 12.8620), (5, 47.6300, 12.8640), (6, 47.6300, 12.8680),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, 12.8560), 2: (47.6300, 12.8600), 3: (47.6310, 12.8620),
+                4: (47.6290, 12.8620), 5: (47.6300, 12.8640), 6: (47.6300, 12.8680),
             ],
             ways: [
-                (10, [1, 2], "Approach"),
-                (11, [2, 3, 5], "North Fork"),
-                (12, [2, 4, 5], "South Fork"),
-                (13, [5, 6], "Approach"),
+                FixtureWay(id: 10, through: [1, 2], name: "Approach"),
+                FixtureWay(id: 11, through: [2, 3, 5], name: "North Fork"),
+                FixtureWay(id: 12, through: [2, 4, 5], name: "South Fork"),
+                FixtureWay(id: 13, through: [5, 6], name: "Approach"),
             ]
         )
         // About 7.5 m south of the trail, where the matcher moves it from.

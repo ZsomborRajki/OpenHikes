@@ -7,7 +7,6 @@
 //  two share.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -19,50 +18,6 @@ nonisolated private let metersPerDegreeLatitude = 111_195.0
 
 nonisolated private func longitude(_ base: Double, eastMeters: Double) -> Double {
     base + eastMeters / metersPerDegreeLongitude
-}
-
-nonisolated private struct WayFixture {
-    let id: Int64
-    let nodeIDs: [Int64]
-    var surface: String?
-    var tracktype: String?
-}
-
-nonisolated private func makeGraph(
-    nodes: [(id: Int64, latitude: Double, longitude: Double)],
-    ways: [WayFixture]
-) -> TrailGraph {
-    let graphNodes = nodes.map { node in
-        TrailGraphNode(
-            id: node.id,
-            coordinate: CLLocationCoordinate2D(
-                latitude: node.latitude,
-                longitude: node.longitude
-            )
-        )
-    }
-    let byID = Dictionary(uniqueKeysWithValues: graphNodes.map { ($0.id, $0) })
-    var edges: [TrailGraphEdge] = []
-    for way in ways {
-        for index in 0..<(way.nodeIDs.count - 1) {
-            guard let from = byID[way.nodeIDs[index]],
-                  let to = byID[way.nodeIDs[index + 1]] else { continue }
-            edges.append(
-                TrailGraphEdge(
-                    id: TrailGraphEdgeID(wayID: way.id, segmentIndex: index),
-                    fromNodeID: from.id,
-                    toNodeID: to.id,
-                    lengthMeters: RouteGeometry.distanceMeters(
-                        from: from.coordinate,
-                        to: to.coordinate
-                    ),
-                    surface: way.surface,
-                    tracktype: way.tracktype
-                )
-            )
-        }
-    }
-    return TrailGraph(nodes: graphNodes, edges: edges)
 }
 
 nonisolated private func route(
@@ -80,15 +35,15 @@ struct TrailSurfaceAnalyzerTests {
     /// Two ways meeting end to end, the southern half gravel and the northern
     /// half asphalt.
     private func splitGraph() -> TrailGraph {
-        makeGraph(
-            nodes: [
-                (1, 47.6300, Self.baseLongitude),
-                (2, 47.6310, Self.baseLongitude),
-                (3, 47.6320, Self.baseLongitude),
+        TrailGraph(
+            points: [
+                1: (47.6300, Self.baseLongitude),
+                2: (47.6310, Self.baseLongitude),
+                3: (47.6320, Self.baseLongitude),
             ],
             ways: [
-                WayFixture(id: 10, nodeIDs: [1, 2], surface: "gravel"),
-                WayFixture(id: 11, nodeIDs: [2, 3], surface: "asphalt"),
+                FixtureWay(id: 10, through: [1, 2], surface: "gravel"),
+                FixtureWay(id: 11, through: [2, 3], surface: "asphalt"),
             ]
         )
     }
@@ -146,13 +101,13 @@ struct TrailSurfaceAnalyzerTests {
 
     @Test("an untagged way still reports what its tracktype implies")
     func usesTracktypeForAnUntaggedWay() async throws {
-        let graph = makeGraph(
-            nodes: [
-                (1, 47.6300, Self.baseLongitude),
-                (2, 47.6320, Self.baseLongitude),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, Self.baseLongitude),
+                2: (47.6320, Self.baseLongitude),
             ],
             ways: [
-                WayFixture(id: 10, nodeIDs: [1, 2], surface: nil, tracktype: "grade2"),
+                FixtureWay(id: 10, through: [1, 2], tracktype: "grade2"),
             ]
         )
         let walked = route([
@@ -170,12 +125,12 @@ struct TrailSurfaceAnalyzerTests {
 
     @Test("a mapped way with no surface tagging reports as unknown")
     func reportsUntaggedWayAsUnknown() async throws {
-        let graph = makeGraph(
-            nodes: [
-                (1, 47.6300, Self.baseLongitude),
-                (2, 47.6320, Self.baseLongitude),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, Self.baseLongitude),
+                2: (47.6320, Self.baseLongitude),
             ],
-            ways: [WayFixture(id: 10, nodeIDs: [1, 2])]
+            ways: [FixtureWay(id: 10, through: [1, 2])]
         )
         let walked = route([
             (47.6302, Self.baseLongitude),
@@ -200,16 +155,16 @@ struct TrailSurfaceAnalyzerTests {
         // across a five-metre gap and back.
         let roadLongitude = longitude(Self.baseLongitude, eastMeters: 12)
         let driftLongitude = longitude(Self.baseLongitude, eastMeters: 7)
-        let graph = makeGraph(
-            nodes: [
-                (1, 47.6300, Self.baseLongitude),
-                (2, 47.6325, Self.baseLongitude),
-                (3, 47.6300, roadLongitude),
-                (4, 47.6325, roadLongitude),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, Self.baseLongitude),
+                2: (47.6325, Self.baseLongitude),
+                3: (47.6300, roadLongitude),
+                4: (47.6325, roadLongitude),
             ],
             ways: [
-                WayFixture(id: 10, nodeIDs: [1, 2], surface: "gravel"),
-                WayFixture(id: 11, nodeIDs: [3, 4], surface: "asphalt"),
+                FixtureWay(id: 10, through: [1, 2], surface: "gravel"),
+                FixtureWay(id: 11, through: [3, 4], surface: "asphalt"),
             ]
         )
         let walked = route([
@@ -233,11 +188,11 @@ struct TrailSurfaceAnalyzerTests {
     /// trail (see `RouteBoundary`), and the total is the hike's own distance.
     @Test("a paused transfer is no part of the breakdown")
     func pausedTransferIsNotMeasured() async throws {
-        let graph = makeGraph(
-            nodes: [(1, 47.000, 12), (2, 47.001, 12), (3, 47.011, 12), (4, 47.012, 12)],
+        let graph = TrailGraph(
+            points: [1: (47.000, 12), 2: (47.001, 12), 3: (47.011, 12), 4: (47.012, 12)],
             ways: [
-                WayFixture(id: 10, nodeIDs: [1, 2], surface: "gravel"),
-                WayFixture(id: 11, nodeIDs: [3, 4], surface: "gravel"),
+                FixtureWay(id: 10, through: [1, 2], surface: "gravel"),
+                FixtureWay(id: 11, through: [3, 4], surface: "gravel"),
             ]
         )
         let walked = [
@@ -283,12 +238,12 @@ struct TrailSurfaceAnalyzerTests {
         // would report all or none of it; sampling reports the fifth that is.
         let endLatitude = 47.6300 + 1000 / metersPerDegreeLatitude
         let mappedEnd = 47.6300 + 200 / metersPerDegreeLatitude
-        let graph = makeGraph(
-            nodes: [
-                (1, 47.6300, Self.baseLongitude),
-                (2, mappedEnd, Self.baseLongitude),
+        let graph = TrailGraph(
+            points: [
+                1: (47.6300, Self.baseLongitude),
+                2: (mappedEnd, Self.baseLongitude),
             ],
-            ways: [WayFixture(id: 10, nodeIDs: [1, 2], surface: "asphalt")]
+            ways: [FixtureWay(id: 10, through: [1, 2], surface: "asphalt")]
         )
         let walked = route([
             (47.6300, Self.baseLongitude),
