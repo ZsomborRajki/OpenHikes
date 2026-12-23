@@ -117,14 +117,14 @@ struct TrailDraftTests {
     @Test("replacing a draft remeasures its length")
     func replacingRemeasures() {
         let draft = TrailDraft()
-        draft.replace(
-            with: [
+        draft.replace(with: .drawing(
+            waypoints: [
                 TrailWaypoint(coordinate: Self.coordinate(Line.south)),
                 TrailWaypoint(coordinate: Self.coordinate(Line.north)),
             ],
             places: [],
             snapsToPaths: true
-        )
+        ))
         #expect(draft.waypoints.count == 2)
         #expect(draft.distanceMeters > 0)
     }

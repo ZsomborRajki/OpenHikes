@@ -19,23 +19,49 @@ import SwiftData
 /// What was left half-drawn. The resolved leg shapes are left out, because the
 /// router answers them again. The chosen ways are kept, because it cannot
 /// (``TrailLegChoice``).
+///
+/// **No field has a default.** One left out has to fail to compile, or that
+/// part of the drawing is lost at the next launch with nothing said.
 nonisolated struct StoredTrailDraft: Equatable, Sendable {
     var waypoints: [TrailWaypoint]
     /// What was marked along it.
-    var places: [TrailPlace] = []
+    var places: [TrailPlace]
     var snapsToPaths: Bool
-    var travelMode: TrailTravelMode = .hiking
-    var startIsOpen = false
+    var travelMode: TrailTravelMode
+    var startIsOpen: Bool
     /// See ``TrailDraft/chosenLegs``.
-    var chosenLegs: [TrailLegChoice] = []
+    var chosenLegs: [TrailLegChoice]
     /// See ``TrailDraft/returnsToStart``.
-    var returnsToStart = false
+    var returnsToStart: Bool
 
     /// Either on its own is a drawing worth coming back to.
     var isEmpty: Bool { waypoints.isEmpty && places.isEmpty }
 
-    /// No drawing to come back to, with the toggle's own default.
-    static let nothing = Self(waypoints: [], places: [], snapsToPaths: true)
+    /// No drawing to come back to, with everything as a new draft starts.
+    static let nothing = Self(
+        waypoints: [],
+        places: [],
+        snapsToPaths: true,
+        travelMode: .hiking,
+        startIsOpen: false,
+        chosenLegs: [],
+        returnsToStart: false
+    )
+}
+
+extension TrailDraft {
+    /// What is written down of this drawing.
+    var stored: StoredTrailDraft {
+        StoredTrailDraft(
+            waypoints: waypoints,
+            places: places,
+            snapsToPaths: snapsToPaths,
+            travelMode: travelMode,
+            startIsOpen: startIsOpen,
+            chosenLegs: chosenLegs,
+            returnsToStart: returnsToStart
+        )
+    }
 }
 
 @MainActor
@@ -85,43 +111,21 @@ struct TrailDraftStore {
     /// **A read that failed is not an empty store**, and this then writes
     /// nothing: inserting would leave a *second* row, and ``load()`` would
     /// answer with either. Losing one write is the cheaper failure.
-    func save(
-        waypoints: [TrailWaypoint],
-        places: [TrailPlace],
-        snapsToPaths: Bool,
-        travelMode: TrailTravelMode = .hiking,
-        startIsOpen: Bool = false,
-        chosenLegs: [TrailLegChoice] = [],
-        returnsToStart: Bool = false
-    ) {
-        let points = waypoints.map(\.routeCoordinate)
-        // Always written with the points, so that the two columns cannot come
-        // apart.
-        let names = waypoints.map(\.name)
+    func save(_ draft: StoredTrailDraft) {
         do {
-            if let record = try existingRecord() {
-                record.waypoints = points
-                record.waypointNames = names
-                record.places = places
-                record.snapsToPaths = snapsToPaths
-                record.travelMode = travelMode
-                record.startIsOpen = startIsOpen
-                record.chosenLegs = chosenLegs
-                record.returnsToStart = returnsToStart
-            } else {
-                context.insert(
-                    TrailDraftRecord(
-                        waypoints: points,
-                        waypointNames: names,
-                        places: places,
-                        snapsToPaths: snapsToPaths,
-                        travelMode: travelMode,
-                        startIsOpen: startIsOpen,
-                        chosenLegs: chosenLegs,
-                        returnsToStart: returnsToStart
-                    )
-                )
-            }
+            let existing = try existingRecord()
+            let record = existing ?? TrailDraftRecord()
+            record.waypoints = draft.waypoints.map(\.routeCoordinate)
+            // Always written with the points, so that the two columns cannot
+            // come apart.
+            record.waypointNames = draft.waypoints.map(\.name)
+            record.places = draft.places
+            record.snapsToPaths = draft.snapsToPaths
+            record.travelMode = draft.travelMode
+            record.startIsOpen = draft.startIsOpen
+            record.chosenLegs = draft.chosenLegs
+            record.returnsToStart = draft.returnsToStart
+            if existing == nil { context.insert(record) }
         } catch {
             log("save", error)
             return

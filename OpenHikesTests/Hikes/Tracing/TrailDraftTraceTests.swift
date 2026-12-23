@@ -121,7 +121,7 @@ struct TrailDraftTraceTests {
         // A restore, and the router's own answer for the first leg: some
         // other way round, with the drawn one nowhere in it.
         let restored = TrailDraft()
-        restored.replace(with: draft.waypoints, places: [], snapsToPaths: true, chosenLegs: chosen)
+        restored.replace(with: .drawing(waypoints: draft.waypoints, places: [], snapsToPaths: true, chosenLegs: chosen))
         let ends = try #require(restored.legs.first?.ends)
         restored.beginRouting([ends])
         let detour = [ends.start, RouteCoordinate(Ground.onRidge(47.7025, eastMeters: 400)), ends.end]

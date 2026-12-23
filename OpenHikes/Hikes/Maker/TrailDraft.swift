@@ -234,26 +234,18 @@ final class TrailDraft {
     /// Replaces the whole draft: a restore from disk. The resolved shapes are
     /// not stored, because the router answers them again from its own cache.
     /// The chosen ways are, because it cannot (`TrailLegChoice.swift`).
-    func replace(
-        with waypoints: [TrailWaypoint],
-        places: [TrailPlace],
-        snapsToPaths: Bool,
-        travelMode: TrailTravelMode = .hiking,
-        startIsOpen: Bool = false,
-        chosenLegs: [TrailLegChoice] = [],
-        returnsToStart: Bool = false
-    ) {
+    func replace(with stored: StoredTrailDraft) {
         cancelDrag()
-        self.waypoints = waypoints
-        self.places = places
-        self.travelMode = travelMode
-        self.startIsOpen = waypoints.count == 1 && startIsOpen
-        self.returnsToStart = returnsToStart
+        waypoints = stored.waypoints
+        places = stored.places
+        travelMode = stored.travelMode
+        startIsOpen = stored.waypoints.count == 1 && stored.startIsOpen
+        returnsToStart = stored.returnsToStart
         memo = TrailLegMemo()
-        choices = Dictionary(chosenLegs.map { ($0.ends, $0) }) { _, latest in latest }
+        choices = Dictionary(stored.chosenLegs.map { ($0.ends, $0) }) { _, latest in latest }
         heldLines = []
         legs = []
-        setSnapsToPaths(snapsToPaths)
+        setSnapsToPaths(stored.snapsToPaths)
         rebuildLegs()
     }
 

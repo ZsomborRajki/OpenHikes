@@ -170,11 +170,16 @@ struct TrailDraftLoopTests {
         let points = [Line.south, Line.middle, Line.north].map { TrailWaypoint(coordinate: Self.coordinate($0)) }
         let draft = TrailDraft()
 
-        draft.replace(with: points, places: [], snapsToPaths: false, returnsToStart: true)
+        draft.replace(with: .drawing(waypoints: points, places: [], snapsToPaths: false, returnsToStart: true))
         #expect(draft.returnsToStart)
         #expect(draft.legs.count == 3)
 
-        draft.replace(with: Array(points.prefix(2)), places: [], snapsToPaths: false, returnsToStart: true)
+        draft.replace(with: .drawing(
+            waypoints: Array(points.prefix(2)),
+            places: [],
+            snapsToPaths: false,
+            returnsToStart: true
+        ))
         #expect(!draft.returnsToStart)
     }
 

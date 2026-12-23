@@ -154,12 +154,8 @@ struct SelectedLineLocalStoreTests {
         let main = stage.container.mainContext
         let moved = SelectedLineStoreWatchTests.Edit.moved.route
         stage.watch.stopFollowing()
-        let drawing = TrailDraftRecord(
-            waypoints: moved,
-            waypointNames: [],
-            places: [],
-            snapsToPaths: true
-        )
+        let drawing = TrailDraftRecord()
+        drawing.waypoints = moved
         main.insert(drawing)
         try main.save()
         drawing.travelMode = .cycling

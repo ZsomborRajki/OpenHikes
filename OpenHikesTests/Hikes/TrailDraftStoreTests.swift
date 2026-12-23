@@ -54,11 +54,11 @@ struct TrailDraftStoreTests {
     func roundTrip() throws {
         let context = try context()
         let store = TrailDraftStore(context: context)
-        store.save(
+        store.save(.drawing(
             waypoints: Self.waypoints([Line.south, Line.north]),
             places: [],
             snapsToPaths: true
-        )
+        ))
 
         let restored = TrailDraftStore(context: context).load()
 
@@ -72,11 +72,11 @@ struct TrailDraftStoreTests {
     @Test("path-following comes back the way it was left")
     func snappingSurvives() throws {
         let context = try context()
-        TrailDraftStore(context: context).save(
+        TrailDraftStore(context: context).save(.drawing(
             waypoints: Self.waypoints([Line.south, Line.north]),
             places: [],
             snapsToPaths: false
-        )
+        ))
 
         #expect(!TrailDraftStore(context: context).load().snapsToPaths)
     }
@@ -86,12 +86,12 @@ struct TrailDraftStoreTests {
     @Test("a lone destination comes back as one")
     func aLoneDestinationSurvives() throws {
         let context = try context()
-        TrailDraftStore(context: context).save(
+        TrailDraftStore(context: context).save(.drawing(
             waypoints: Self.waypoints([Line.north]),
             places: [],
             snapsToPaths: true,
             startIsOpen: true
-        )
+        ))
 
         #expect(TrailDraftStore(context: context).load().startIsOpen)
     }
@@ -112,11 +112,11 @@ struct TrailDraftStoreTests {
                 facts: [TrailPlaceFact(kind: .drinkingWater, value: "yes")]
             )
         )
-        TrailDraftStore(context: context).save(
+        TrailDraftStore(context: context).save(.drawing(
             waypoints: Self.waypoints([Line.south]),
             places: [spring],
             snapsToPaths: true
-        )
+        ))
 
         #expect(TrailDraftStore(context: context).load().places.first?.osm == spring.osm)
     }
@@ -135,7 +135,11 @@ struct TrailDraftStoreTests {
     func orderSurvives() throws {
         let context = try context()
         let latitudes = [Line.north, Line.south, Line.north, Line.south]
-        TrailDraftStore(context: context).save(waypoints: Self.waypoints(latitudes), places: [], snapsToPaths: true)
+        TrailDraftStore(context: context).save(.drawing(
+            waypoints: Self.waypoints(latitudes),
+            places: [],
+            snapsToPaths: true
+        ))
 
         let restored = TrailDraftStore(context: context).load()
 
@@ -153,11 +157,11 @@ struct TrailDraftStoreTests {
         waypoints[0].name = "Lurdy Ház"
         waypoints[1].name = "Gellért-hegy"
 
-        TrailDraftStore(context: context).save(
+        TrailDraftStore(context: context).save(.drawing(
             waypoints: waypoints,
             places: [],
             snapsToPaths: true
-        )
+        ))
 
         let restored = TrailDraftStore(context: context).load()
 
@@ -171,12 +175,9 @@ struct TrailDraftStoreTests {
     @Test("a draft written before names existed comes back unnamed")
     func namelessRowsStillResume() throws {
         let context = try context()
-        let record = TrailDraftRecord(
-            waypoints: Self.waypoints([Line.south, Line.north]).map(\.routeCoordinate),
-            waypointNames: [],
-            places: [],
-            snapsToPaths: true
-        )
+        let record = TrailDraftRecord()
+        record.waypoints = Self.waypoints([Line.south, Line.north]).map(\.routeCoordinate)
+        record.waypointNames = []
         context.insert(record)
         try context.save()
 
@@ -192,12 +193,9 @@ struct TrailDraftStoreTests {
     @Test("names that do not pair with the points are dropped, not guessed at")
     func mismatchedNamesAreDropped() throws {
         let context = try context()
-        let record = TrailDraftRecord(
-            waypoints: Self.waypoints([Line.south, Line.north]).map(\.routeCoordinate),
-            waypointNames: ["Lurdy Ház"],
-            places: [],
-            snapsToPaths: true
-        )
+        let record = TrailDraftRecord()
+        record.waypoints = Self.waypoints([Line.south, Line.north]).map(\.routeCoordinate)
+        record.waypointNames = ["Lurdy Ház"]
         context.insert(record)
         try context.save()
 
@@ -212,12 +210,12 @@ struct TrailDraftStoreTests {
         let context = try context()
         let store = TrailDraftStore(context: context)
 
-        store.save(
+        store.save(.drawing(
             waypoints: Self.waypoints([Line.south, Line.north]),
             places: [],
             snapsToPaths: true
-        )
-        store.save(waypoints: Self.waypoints([Line.north]), places: [], snapsToPaths: true)
+        ))
+        store.save(.drawing(waypoints: Self.waypoints([Line.north]), places: [], snapsToPaths: true))
 
         #expect(try context.fetch(FetchDescriptor<TrailDraftRecord>()).count == 1)
         #expect(store.load().waypoints.map(\.latitude) == [Line.north])
@@ -227,11 +225,11 @@ struct TrailDraftStoreTests {
     func clearingDeletesTheRow() throws {
         let context = try context()
         let store = TrailDraftStore(context: context)
-        store.save(
+        store.save(.drawing(
             waypoints: Self.waypoints([Line.south, Line.north]),
             places: [],
             snapsToPaths: true
-        )
+        ))
 
         store.clear()
 
@@ -253,7 +251,7 @@ struct TrailDraftStoreTests {
     func pointlessDraftReadsAsNothing() throws {
         let context = try context()
         let store = TrailDraftStore(context: context)
-        store.save(waypoints: [], places: [], snapsToPaths: true)
+        store.save(.drawing(waypoints: [], places: [], snapsToPaths: true))
 
         #expect(store.load().isEmpty)
     }
@@ -275,11 +273,11 @@ extension TrailDraftStoreTests {
             note: "Locked in winter"
         )
 
-        store.save(
+        store.save(.drawing(
             waypoints: Self.waypoints([Line.south, Line.north]),
             places: [place],
             snapsToPaths: true
-        )
+        ))
         let restored = TrailDraftStore(context: context).load()
 
         #expect(restored.places.count == 1)
@@ -297,11 +295,11 @@ extension TrailDraftStoreTests {
         let context = try context()
         let store = TrailDraftStore(context: context)
 
-        store.save(
+        store.save(.drawing(
             waypoints: [],
             places: [TrailPlace(latitude: Line.south, longitude: Line.longitude)],
             snapsToPaths: true
-        )
+        ))
 
         #expect(!TrailDraftStore(context: context).load().isEmpty)
     }
@@ -313,15 +311,19 @@ extension TrailDraftStoreTests {
     func aLoopSurvivesALaunch() throws {
         let context = try context()
         let store = TrailDraftStore(context: context)
-        store.save(
+        store.save(.drawing(
             waypoints: Self.waypoints([Line.south, 47.6320, Line.north]),
             places: [],
             snapsToPaths: true,
             returnsToStart: true
-        )
+        ))
         #expect(store.load().returnsToStart)
 
-        store.save(waypoints: Self.waypoints([Line.south, 47.6320, Line.north]), places: [], snapsToPaths: true)
+        store.save(.drawing(
+            waypoints: Self.waypoints([Line.south, 47.6320, Line.north]),
+            places: [],
+            snapsToPaths: true
+        ))
         #expect(!store.load().returnsToStart, "the same row, rewritten open")
     }
 }
