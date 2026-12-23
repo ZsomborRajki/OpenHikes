@@ -37,7 +37,7 @@ extension ShownHistoryTests {
         _ = Fixture.hike(in: stage.main, title: "Second")
         try stage.main.save()
         stage.start()
-        await settleDelegateHop(until: "the new list shows both hikes") { stage.shown.value?.count == 2 }
+        await settleDelegateHop(until: "the new list shows both hikes") { stage.entries.count == 2 }
         return (outgoing, listings)
     }
 
@@ -55,7 +55,7 @@ extension ShownHistoryTests {
 
         held.open()
         await settleDelegateHop(until: "the outgoing list has dealt with its read") { listings.calls > listed }
-        #expect(stage.shown.value?.count == 2, "the library as it was is not put back")
+        #expect(stage.entries.count == 2, "the library as it was is not put back")
         #expect(!stage.shown.couldNotRead)
     }
 
@@ -73,7 +73,7 @@ extension ShownHistoryTests {
 
         held.open()
         await settleDelegateHop(until: "the outgoing list has dealt with its read") { listings.calls > listed }
-        #expect(stage.shown.value?.count == 2)
+        #expect(stage.entries.count == 2)
         #expect(!stage.shown.couldNotRead, "the failure was the outgoing list's, and nothing shows it")
     }
 
@@ -86,12 +86,12 @@ extension ShownHistoryTests {
         try stage.main.save()
         stage.start()
         defer { stage.stop() }
-        await settleDelegateHop(until: "the first list shows the hike") { stage.shown.value?.count == 1 }
+        await settleDelegateHop(until: "the first list shows the hike") { stage.entries.count == 1 }
 
         let later = stage.follow(reading: LibraryHistory.read)
         _ = Fixture.hike(in: stage.main, title: "Second")
         try stage.main.save()
-        await settleDelegateHop(until: "the later list shows both") { stage.shown.value?.count == 2 }
+        await settleDelegateHop(until: "the later list shows both") { stage.entries.count == 2 }
         await stage.settle()
         let read = stage.shown.reads
 
@@ -101,6 +101,6 @@ extension ShownHistoryTests {
 
         _ = Fixture.hike(in: stage.main, title: "Third")
         try stage.main.save()
-        await settleDelegateHop(until: "the first list shows what it reads again") { stage.shown.value?.count == 3 }
+        await settleDelegateHop(until: "the first list shows what it reads again") { stage.entries.count == 3 }
     }
 }

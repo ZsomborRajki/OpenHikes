@@ -190,7 +190,7 @@ struct LibraryTotalsRouteEditTests {
 
         let history = LibraryHistory(hikes: read.hikes, walks: read.walks, asOf: Self.walkedAt, calendar: .current)
         let entry = try #require(history.months.first?.entries.first)
-        #expect(history.count == 1)
+        #expect(history.months.map(\.entries.count) == [1])
         #expect(entry.hikeID == hike.id)
         #expect(entry.walk == nil, "the row opens the hike")
         #expect(entry.date == walk.startedAt)

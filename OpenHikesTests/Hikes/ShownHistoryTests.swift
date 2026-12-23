@@ -34,7 +34,7 @@ struct ShownHistoryTests {
 
         let hike = Fixture.hike(in: stage.main, title: "First")
         try stage.main.save()
-        await settleDelegateHop(until: "the first hike is listed") { stage.shown.value?.count == 1 }
+        await settleDelegateHop(until: "the first hike is listed") { stage.entries.count == 1 }
         #expect(stage.entries.first?.hikeID == hike.id)
         #expect(stage.entries.first?.walk == nil)
     }
@@ -46,7 +46,7 @@ struct ShownHistoryTests {
         try stage.main.save()
         stage.start()
         defer { stage.stop() }
-        await settleDelegateHop(until: "the trail's own clock is listed") { stage.shown.value?.count == 1 }
+        await settleDelegateHop(until: "the trail's own clock is listed") { stage.entries.count == 1 }
 
         let walk = HikeWalk(
             hikeID: trail.id,
@@ -61,7 +61,7 @@ struct ShownHistoryTests {
         walk.hike = trail
         stage.main.insert(walk)
         try stage.main.save()
-        await settleDelegateHop(until: "the walk is listed") { stage.shown.value?.count == 2 }
+        await settleDelegateHop(until: "the walk is listed") { stage.entries.count == 2 }
         let listed = try #require(stage.entries.first { $0.walk != nil })
         #expect(listed.walk?.id == walk.id)
         #expect(listed.walk?.coveredFraction == 0.5)
@@ -81,7 +81,7 @@ struct ShownHistoryTests {
         try stage.main.save()
         stage.start()
         defer { stage.stop() }
-        await settleDelegateHop(until: "the library is read") { stage.shown.value?.count == 1 }
+        await settleDelegateHop(until: "the library is read") { stage.entries.count == 1 }
         await stage.settle()
         let read = stage.shown.reads
 
@@ -96,7 +96,7 @@ struct ShownHistoryTests {
         draft.replaceRoute(with: Fixture.ridgeRoute)
         draft.isRecording = false
         try stage.main.save()
-        await settleDelegateHop(until: "the finished recording is listed") { stage.shown.value?.count == 2 }
+        await settleDelegateHop(until: "the finished recording is listed") { stage.entries.count == 2 }
         #expect(stage.shown.reads == read + 1)
     }
 
@@ -116,7 +116,7 @@ struct ShownHistoryTests {
         failures.recover()
         _ = Fixture.hike(in: stage.main, title: "Draft", route: []) { $0.isRecording = true }
         try stage.main.save()
-        await settleDelegateHop(until: "the owed read lands") { stage.shown.value?.count == 1 }
+        await settleDelegateHop(until: "the owed read lands") { stage.entries.count == 1 }
         #expect(!stage.shown.couldNotRead)
     }
 
@@ -126,10 +126,10 @@ struct ShownHistoryTests {
         _ = Fixture.hike(in: stage.main, title: "Listed")
         try stage.main.save()
         stage.start()
-        await settleDelegateHop(until: "the library is read") { stage.shown.value?.count == 1 }
+        await settleDelegateHop(until: "the library is read") { stage.entries.count == 1 }
         stage.stop()
         await stage.finished()
-        #expect(stage.shown.value?.count == 1, "the list comes back as it was, and is then read again")
+        #expect(stage.entries.count == 1, "the list comes back as it was, and is then read again")
     }
 }
 

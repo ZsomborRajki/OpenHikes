@@ -58,7 +58,8 @@ struct LibraryTotalsSameGroundTests {
     private static let walk = followed(0, 240, lying: alps)
 
     private static func walkOuting(with other: LibraryHikeFacts, walking: LibraryWalkFacts? = nil) -> LibraryOuting? {
-        LibraryTotals.outings(hikes: [trail, other], walks: [walking ?? walk]).first(where: \.isWalk)
+        LibraryTotals.outings(hikes: [trail, other], walks: [walking ?? walk], asOf: .distantFuture)
+            .first(where: \.isWalk)
     }
 
     // MARK: Counting
@@ -128,7 +129,8 @@ struct LibraryTotalsSameGroundTests {
             return Self.followed(start, start + Int.random(in: 1...600, using: &generator), lying: ground)
         }
 
-        let shares = LibraryTotals.outings(hikes: hikes, walks: walks).filter(\.isWalk).map(\.movingSeconds)
+        let outings = LibraryTotals.outings(hikes: hikes, walks: walks, asOf: .distantFuture)
+        let shares = outings.filter(\.isWalk).map(\.movingSeconds)
 
         let scanned = walks.map { Self.scannedSeconds(of: $0, against: hikes) }.filter { $0 > 0 }
         #expect(shares == scanned, "seed \(seed)")
@@ -194,7 +196,7 @@ struct LibraryTotalsSameGroundTests {
     /// the trail.
     private static func walkOuting(beside track: [RouteCoordinate]) async throws -> LibraryOuting? {
         let read = try await LibraryTotalsSweep.read(from: library(beside: track))
-        return LibraryTotals.outings(hikes: read.hikes, walks: read.walks).first(where: \.isWalk)
+        return LibraryTotals.outings(hikes: read.hikes, walks: read.walks, asOf: .distantFuture).first(where: \.isWalk)
     }
 
     /// A line due north from `latitude`, a hundred metres east of the trail,

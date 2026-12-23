@@ -110,8 +110,8 @@ struct LibraryHistoryTests {
         ]
         let history = Self.history(hikes: hikes, walks: walks)
         let totals = LibraryTotals(hikes: hikes, walks: walks, asOf: Self.endOf2026, calendar: Self.calendar)
-        #expect(history.count == 4)
-        #expect(history.count == totals.allTime.outings)
+        #expect(Self.entries(of: history).count == 4)
+        #expect(Self.entries(of: history).count == totals.allTime.outings)
     }
 
     @Test("a month is a section, newest first, and a month nothing was walked in has none")
@@ -157,8 +157,8 @@ struct LibraryHistoryTests {
         let history = Self.history(hikes: [trail], walks: [held, early])
         let totals = LibraryTotals(hikes: [trail], walks: [held, early], asOf: Self.endOf2026, calendar: Self.calendar)
 
-        #expect(history.count == 2)
-        #expect(history.count == totals.allTime.outings)
+        #expect(Self.entries(of: history).count == 2)
+        #expect(Self.entries(of: history).count == totals.allTime.outings)
         let entries = Self.entries(of: history)
         let first = try #require(entries.first)
         #expect(first.walk?.id == early.walkID)

@@ -53,10 +53,6 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
         let entries: [Entry]
 
         var id: Date { interval.start }
-
-        /// A day well inside the month, so that no zone's offset names it
-        /// for the month on either side.
-        var middle: Date { interval.start.addingTimeInterval(interval.duration / 2) }
     }
 
     /// Newest first. A month nothing was walked in is not listed.
@@ -65,8 +61,6 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
     let calendar: Calendar
 
     var isEmpty: Bool { months.isEmpty }
-
-    var count: Int { months.reduce(0) { $0 + $1.entries.count } }
 
     /// The activities made by `date`, by month in `calendar`.
     init(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts], asOf date: Date, calendar: Calendar) {
@@ -114,8 +108,7 @@ nonisolated struct LibraryHistory: Equatable, Sendable {
     /// One spelling for every header, because Foundation's styles name some
     /// calendars' years differently from one another.
     func name(of month: Month, locale: Locale) -> String {
-        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-        return month.middle.formatted(style.month(.wide).year())
+        month.interval.middle.formatted(calendar.dateStyle(in: locale).month(.wide).year())
     }
 }
 
