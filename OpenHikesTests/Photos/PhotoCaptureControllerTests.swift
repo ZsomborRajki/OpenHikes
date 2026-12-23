@@ -2,9 +2,7 @@
 //  PhotoCaptureControllerTests.swift
 //  OpenHikesTests
 //
-//  "Photo capture controller", split out of HikePhotoTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
+//  What the pill's controller does when two screens overlap.
 //
 
 import CoreLocation

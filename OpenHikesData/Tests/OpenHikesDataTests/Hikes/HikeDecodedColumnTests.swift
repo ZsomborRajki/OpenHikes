@@ -51,8 +51,7 @@ struct HikeDecodedColumnTests {
     /// then its columns are resolved, and then it is deleted and saved.
     @Test("a hike saved with changes of its own still answers its decoded columns once deleted")
     func resolvedColumnsSurviveTheDeletion() throws {
-        let container = try Self.container()
-        let context = ModelContext(container)
+        let context = try Fixture.modelContext()
         let hike = Hike(
             title: "Ridge",
             distanceMeters: 1200,
@@ -74,13 +73,5 @@ struct HikeDecodedColumnTests {
         #expect(hike.photos.count == 1)
         #expect(hike.surfaceMetersByCategory == ["paved": 400, "gravel": 800])
         #expect(hike.difficultyMetersByGrade == ["T1": 1200])
-    }
-
-    private static func container() throws -> ModelContainer {
-        let schema = Schema(OpenHikesSchema.models)
-        return try ModelContainer(
-            for: schema,
-            configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        )
     }
 }

@@ -1,13 +1,11 @@
 //
 //  RouteLinePatternTests.swift
-//  OpenHikesTests
+//  OpenHikesDataTests
 //
-//  "Route line pattern", split out of RouteAppearanceTests.swift so that a
-//  file declares one @Suite. That file's header still holds the context the
-//  two share.
+//  How a hike's line is drawn: the pattern it stores, and the dashes and
+//  chevrons that pattern hands to whatever draws it.
 //
 
-@testable import OpenHikes
 import OpenHikesData
 import SwiftUI
 import Testing
