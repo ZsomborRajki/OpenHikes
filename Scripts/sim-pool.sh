@@ -355,16 +355,22 @@ release_pool_lock() {
 
 # Ends the replacements that a stopped `acquire` left. Their clones' names do not
 # end in a number, so nothing else here sees them. Only under the pool lock.
+# Returns 1 when one is left that it could not clear.
 end_stopped_replacements() {
-    local clones udid name number
-    clones="$(unfinished_replacements)"
+    local clones udid name number status=0
+    clones="$(unfinished_replacements)" || return 1
     while IFS=$'\t' read -r udid name; do
         number="${name#"$pool_prefix "}"
         [[ "$name" == "$pool_prefix $number" && "$number" =~ ^[0-9]+$ ]] || continue
-        [[ "$(device_standing "$udid")" == free ]] || continue
-        end_stopped_replacement "$udid" "$name" \
-            || echo "simctl could not clear $udid, the clone a stopped replacement of $name left." >&2
+        # Asked as nobody: a claim never lapses for its own owner, and no
+        # `acquire` could give that owner the clone back.
+        [[ "$(owner="" device_standing "$udid")" == free ]] || continue
+        if ! end_stopped_replacement "$udid" "$name"; then
+            echo "simctl could not clear $udid, the clone a stopped replacement of $name left." >&2
+            status=1
+        fi
     done <<< "$clones"
+    return "$status"
 }
 
 # MARK: Commands
@@ -419,7 +425,7 @@ acquire() {
     local template="" template_failed=false clone clone_status
     while :; do
         take_pool_lock
-        end_stopped_replacements
+        end_stopped_replacements >&2 || true
         devices="$(pool_devices)"
         chosen=""; chosen_state=""; chosen_name=""; changed_hands=false
 
@@ -485,8 +491,9 @@ acquire() {
                 clone="$(clone_simulator_template "$template" "$chosen_name" --no-wait)" || clone_status=$?
             else
                 echo "Replacing $chosen_name with a clean clone of the template for its new owner." >&2
-                clone="$(replace_simulator_with_clone "$chosen" "$template" "$chosen_name" --no-wait)" \
+                replace_simulator_with_clone "$chosen" "$template" "$chosen_name" --no-wait >&2 \
                     || clone_status=$?
+                clone="$replacement_udid"
             fi
             if (( clone_status != 0 )); then
                 # 2 is somebody who started refreshing the template a moment
@@ -632,8 +639,8 @@ adopt() {
 
 prune() {
     take_pool_lock
-    end_stopped_replacements
-    local devices kept=0 udid state number
+    local devices kept=0 udid state number status=0
+    end_stopped_replacements || status=1
     devices="$(pool_devices)"
     while IFS=$'\t' read -r udid state number; do
         [[ -n "$udid" ]] || continue
@@ -650,6 +657,7 @@ prune() {
         echo "Deleted $pool_prefix $number ($udid)." >&2
     done <<< "$devices"
     release_pool_lock
+    return "$status"
 }
 
 "$command_name"

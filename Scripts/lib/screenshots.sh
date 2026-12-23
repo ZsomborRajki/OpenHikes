@@ -198,16 +198,15 @@ run_with_deadline() {
 # by UDID is erased in place instead, and so is any device when no template can
 # be settled; with no device at all, one is created.
 reset_screenshot_device() {
-    local runtime template clone=""
+    local runtime template clone="" status=0
     runtime="$(newest_simulator_runtime iOS "$device_type")"
     if [[ "$device_pinned" == false && -n "$runtime" ]] \
         && template="$(simulator_template "$device_type" "$runtime")"; then
         if [[ -n "$udid" ]]; then
-            if ! clone="$(replace_simulator_with_clone "$udid" "$template" "$device_name")"; then
-                clone=""
-                # It may have failed after deleting the device.
-                udid="$(resolve_simulator_udid "$udid" 2>/dev/null)" || udid=""
-            fi
+            replace_simulator_with_clone "$udid" "$template" "$device_name" || status=$?
+            clone="$replacement_udid"
+            # 3 is a failure that came after the old device was deleted.
+            (( status != 3 )) || udid=""
         else
             clone="$(clone_simulator_template "$template" "$device_name")" || clone=""
         fi
