@@ -172,7 +172,7 @@ extension ResumeReminderAuthorizationTests {
         await returnFromSettings(in: harness, allowed: true)
 
         let body = harness.notifier.posted.first?.body ?? ""
-        #expect(body.contains(MovementReminderWording.distance(2000)), "\(body)")
+        #expect(body.contains(HikeFormat.length(2000)), "\(body)")
     }
 
     /// The recording's banner gives a time as well as a distance, and that is
@@ -208,7 +208,7 @@ extension ResumeReminderAuthorizationTests {
 
         #expect(harness.notifier.postedKinds == [subject.kind])
         let body = harness.notifier.posted.first?.body ?? ""
-        #expect(body.contains(MovementReminderWording.distance(2000)), "\(body)")
+        #expect(body.contains(HikeFormat.length(2000)), "\(body)")
     }
 
     /// The hiker went for the toilets after all. A reading that no longer

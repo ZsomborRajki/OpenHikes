@@ -41,9 +41,4 @@ extension WalkSummaryView {
             )
         )
     }
-
-    nonisolated static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
-    }
 }

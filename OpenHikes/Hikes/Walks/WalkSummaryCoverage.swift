@@ -110,7 +110,7 @@ private struct WalkCompletionLine: View {
     @ViewBuilder
     private func remainder(_ left: Double?, wraps: Bool) -> some View {
         if let left {
-            Text("\(WalkSummaryView.length(left)) of the trail not hiked")
+            Text("\(HikeFormat.length(left)) of the trail not hiked")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(wraps ? nil : 1)
@@ -121,7 +121,7 @@ private struct WalkCompletionLine: View {
 
     private func spoken(_ left: Double?) -> Text {
         if let left {
-            Text("\(percent) percent complete, \(WalkSummaryView.length(left)) remaining")
+            Text("\(percent) percent complete, \(HikeFormat.length(left)) remaining")
         } else {
             Text("\(percent) percent complete")
         }

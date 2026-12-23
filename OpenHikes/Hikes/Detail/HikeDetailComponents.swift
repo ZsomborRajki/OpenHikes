@@ -93,12 +93,13 @@ struct TrailProgressView: View {
         let caption = walked == nil ? percentage : String(localized: "\(percentage) hiked")
         // At this walk's own pace.
         let timeLeft = walking?.secondsLeft()
-        let left = timeLeft.map { String(localized: "\(Self.length(remaining)) · \(HikeFormat.travelTime($0)) left") }
-            ?? String(localized: "\(Self.length(remaining)) left")
+        let length = HikeFormat.length(remaining)
+        let left = timeLeft.map { String(localized: "\(length) · \(HikeFormat.travelTime($0)) left") }
+            ?? String(localized: "\(length) left")
 
         VStack(alignment: .leading, spacing: walked == nil ? 6 : 10) {
             if walked != nil {
-                WalkFigures(remaining: Self.length(remaining), timeLeft: timeLeft)
+                WalkFigures(remaining: length, timeLeft: timeLeft)
             } else {
                 HStack(spacing: 6) {
                     Label(
@@ -151,13 +152,13 @@ struct TrailProgressView: View {
         timeLeft: TimeInterval?,
         remaining: Double
     ) -> String {
-        let remainingClause = String(localized: "\(length(remaining)) remaining")
+        let remainingClause = String(localized: "\(HikeFormat.length(remaining)) remaining")
         guard let covered else { return String(localized: "\(percent) percent, \(remainingClause)") }
         // "remaining" stays last: the walk suite reads the distance off the
         // last field.
         var clauses = [
             String(localized: "\(percent) percent hiked"),
-            String(localized: "\(length(covered)) covered"),
+            String(localized: "\(HikeFormat.length(covered)) covered"),
         ]
         if let timeLeft {
             clauses.append(String(localized: "about \(HikeFormat.spokenTravelTime(timeLeft)) to go"))
@@ -173,11 +174,6 @@ struct TrailProgressView: View {
 
     private func symbol(live: Bool) -> String {
         live ? "location.fill" : "point.topleft.down.to.point.bottomright.curvepath"
-    }
-
-    private static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
     }
 }
 

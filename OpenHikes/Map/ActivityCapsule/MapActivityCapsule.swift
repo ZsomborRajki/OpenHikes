@@ -183,8 +183,7 @@ final class MapActivityCapsule {
     var statusFigures: String {
         switch activity {
         case .recording, nil:
-            let distance = Measurement(value: recorder.stats.distanceMeters, unit: UnitLength.meters)
-                .formatted(.measurement(width: .wide, usage: .road))
+            let distance = HikeFormat.spokenLength(recorder.stats.distanceMeters)
             guard recorder.sessionStartedAt != nil else { return distance }
             return "\(HikeFormat.duration(recorder.elapsedSeconds())), \(distance)"
         case .walk:

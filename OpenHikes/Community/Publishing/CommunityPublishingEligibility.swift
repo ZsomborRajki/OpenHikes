@@ -145,10 +145,8 @@ nonisolated extension CommunityPublishingEligibility.Reason {
             go on the trail that’s already listed.
             """)
         case .tooShort(let meters):
-            // `usage: .road`, as every other distance in the app, so that it is
-            // in the unit of the figure it is compared with.
-            let floor = Self.road(CommunityPublishingEligibility.minimumDistanceMeters, locale)
-            let walked = Self.road(meters, locale)
+            let floor = HikeFormat.length(CommunityPublishingEligibility.minimumDistanceMeters, locale: locale)
+            let walked = HikeFormat.length(meters, locale: locale)
             return String(localized: """
             Community hikes start at \(floor); this one is \(walked). It stays in your own list.
             """)
@@ -162,13 +160,6 @@ nonisolated extension CommunityPublishingEligibility.Reason {
             // still be waiting for review.
             return String(localized: "\(title) already covers the same ground, so this hike stays in your own list.")
         }
-    }
-
-    private static func road(_ meters: Double, _ locale: Locale) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(
-                .measurement(width: .abbreviated, usage: .road).locale(locale)
-            )
     }
 
     /// Read out after the glyph on the hike's own screen. About the route

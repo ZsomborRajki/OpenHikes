@@ -61,7 +61,7 @@ nonisolated public enum HikeFormat {
 
     /// A height in whole metres, or whole feet where that is the local unit,
     /// never promoted to kilometres. A dash for a figure that is not a number,
-    /// as every figure here gets. For a distance use `usage: .road`, not this.
+    /// as every figure here gets. For a distance use ``length(_:locale:)``.
     ///
     /// The unit follows `locale`, a parameter here and below so that a suite
     /// can name the region it asks about.
@@ -80,6 +80,25 @@ nonisolated public enum HikeFormat {
     ) -> String {
         guard meters.isFinite else { return "—" }
         return WidgetFormat.elevation(meters: meters, locale: locale, width: .wide)
+    }
+
+    /// How far something is, rounded as a road sign rounds: "850 m", "4.2 km",
+    /// "2.6 mi".
+    public static func length(
+        _ meters: Double,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        guard meters.isFinite else { return "—" }
+        return WidgetFormat.length(meters: meters, locale: locale)
+    }
+
+    /// The same distance in words, for a sentence that is read aloud.
+    public static func spokenLength(
+        _ meters: Double,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        guard meters.isFinite else { return "—" }
+        return WidgetFormat.length(meters: meters, locale: locale, width: .wide)
     }
 
     /// One decimal, in the unit the reader's region measures speed in.

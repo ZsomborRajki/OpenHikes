@@ -95,10 +95,7 @@ private struct ElevationReadoutPosition: View {
             let elevation = Text(ElevationChartReadout.elevation(sample.elevation))
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(.primary)
-            let distance = Text(
-                Measurement(value: sample.distanceMeters, unit: UnitLength.meters)
-                    .formatted(.measurement(width: .abbreviated, usage: .road))
-            )
+            let distance = Text(HikeFormat.length(sample.distanceMeters))
             Text("\(elevation) at \(distance)")
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)

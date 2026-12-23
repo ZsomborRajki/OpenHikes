@@ -13,6 +13,7 @@
 //  never read in ``RecordingView``'s body.
 
 import Foundation
+import OpenHikesData
 import SwiftUI
 
 /// The bar's three items.
@@ -73,10 +74,7 @@ struct RecordingClockAndDistance: View {
                 ActivityClock(elapsed: recorder.elapsedSeconds(), isRunning: true)
                 Text(verbatim: "·").accessibilityHidden(true)
             }
-            Text(
-                Measurement(value: recorder.stats.distanceMeters, unit: UnitLength.meters)
-                    .formatted(.measurement(width: .abbreviated, usage: .road))
-            )
+            Text(HikeFormat.length(recorder.stats.distanceMeters))
         }
     }
 }

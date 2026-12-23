@@ -50,7 +50,7 @@ struct RecordingRecoveryNotice: View {
                     .font(.headline)
                 Text(
                     """
-                        \(distance(summary.distanceMeters)) · \(summary.pointCount.formatted()) points · \
+                        \(HikeFormat.length(summary.distanceMeters)) · \(summary.pointCount.formatted()) points · \
                         \(HikeFormat.duration(max(0, summary.lastUpdatedAt.timeIntervalSince(summary.startedAt))))
                         """
                 )
@@ -67,11 +67,6 @@ struct RecordingRecoveryNotice: View {
                 in: .rect(cornerRadius: noticeRadius)
             )
         }
-    }
-
-    private func distance(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
     }
 }
 

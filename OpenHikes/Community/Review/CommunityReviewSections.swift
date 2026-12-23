@@ -39,10 +39,7 @@ struct CommunityReviewSubmissionSection: View {
             LabeledContent("Distance") {
                 // Formatted as ``CommunityHikeRow`` does, so that the reviewer
                 // approves the figure the row will show.
-                Text(
-                    Measurement(value: pending.distanceMeters, unit: UnitLength.meters)
-                        .formatted(.measurement(width: .abbreviated, usage: .road))
-                )
+                Text(HikeFormat.length(pending.distanceMeters))
             }
         } header: {
             Text("Submission")

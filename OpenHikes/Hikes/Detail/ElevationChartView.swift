@@ -182,10 +182,7 @@ struct ElevationChartSpokenPosition: ViewModifier {
 
     private static func position(of sample: ElevationSample, in profile: RouteProfile) -> String {
         let elevation = HikeFormat.spokenElevation(sample.elevation)
-        let distance = Measurement(
-            value: sample.distanceMeters,
-            unit: UnitLength.meters
-        ).formatted(.measurement(width: .wide, usage: .road))
+        let distance = HikeFormat.spokenLength(sample.distanceMeters)
         guard let fraction = profile.fractionComplete(atDistance: sample.distanceMeters) else {
             return String(localized: "\(elevation) at \(distance)")
         }
@@ -280,8 +277,7 @@ struct ElevationChartPlot: View, Equatable {
                 AxisGridLine()
                 AxisValueLabel {
                     if let meters = value.as(Double.self) {
-                        Text(Measurement(value: meters, unit: UnitLength.meters)
-                            .formatted(.measurement(width: .abbreviated, usage: .road)))
+                        Text(HikeFormat.length(meters))
                     }
                 }
             }

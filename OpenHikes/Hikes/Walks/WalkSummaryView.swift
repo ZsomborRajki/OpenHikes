@@ -188,8 +188,8 @@ struct WalkSummaryView: View {
         StatList(title: String(localized: "Details")) {
             StatRow(label: "Started", value: HikeFormat.timestamp(walk.startedAt))
             StatRow(label: "Ended", value: HikeFormat.timestamp(walk.endedAt))
-            StatRow(label: "Furthest Point", value: Self.length(walk.furthestDistanceMeters))
-            StatRow(label: "Trail Distance", value: Self.length(walk.routeDistanceMeters))
+            StatRow(label: "Furthest Point", value: HikeFormat.length(walk.furthestDistanceMeters))
+            StatRow(label: "Trail Distance", value: HikeFormat.length(walk.routeDistanceMeters))
             if let trailAscentMeters {
                 StatRow(
                     label: "Trail Ascent",

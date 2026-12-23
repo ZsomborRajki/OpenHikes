@@ -132,13 +132,6 @@ nonisolated struct MovementReminder: Equatable, Sendable {
 /// The words. The app's own say what it noticed before what to do about it, and
 /// claim nothing it has not measured.
 nonisolated enum MovementReminderWording {
-    /// In the reader's own units, at road precision.
-    static func distance(_ meters: Double) -> String {
-        guard meters.isFinite else { return "—" }
-        return Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
-    }
-
     static func resumeRecording(movedMeters: Double, pausedFor: TimeInterval) -> MovementReminder {
         MovementReminder(
             kind: .resumeRecording,
@@ -146,7 +139,7 @@ nonisolated enum MovementReminderWording {
             body: String(
                 localized: """
                     Your recording has been paused for \(HikeFormat.duration(pausedFor)) and you’ve moved \
-                    \(distance(movedMeters)) since. Resume to put the rest of the hike on the track.
+                    \(HikeFormat.length(movedMeters)) since. Resume to put the rest of the hike on the track.
                     """
             )
         )
@@ -161,7 +154,7 @@ nonisolated enum MovementReminderWording {
             title: String(localized: "Still on the trail?"),
             body: String(
                 localized: """
-                    \(subject) is paused, but you’ve covered \(distance(movedMeters)) of it since. Resume \
+                    \(subject) is paused, but you’ve covered \(HikeFormat.length(movedMeters)) of it since. Resume \
                     to keep your progress.
                     """
             )
@@ -174,7 +167,7 @@ nonisolated enum MovementReminderWording {
         return MovementReminder(
             kind: .leftTheTrail,
             title: String(localized: "Off the trail"),
-            body: String(localized: "You’re about \(distance(offRouteMeters)) from \(subject).")
+            body: String(localized: "You’re about \(HikeFormat.length(offRouteMeters)) from \(subject).")
         )
     }
 

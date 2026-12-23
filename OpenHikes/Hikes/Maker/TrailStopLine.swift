@@ -44,7 +44,7 @@ nonisolated enum TrailStopLine {
         let parts = [
             hiddenRole(of: waypoint, as: role, includingStops: saysStopNumber),
             detailHeight(of: waypoint, as: role).map(elevation),
-            meters > 0 ? length(meters) : nil,
+            meters > 0 ? HikeFormat.length(meters) : nil,
         ].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -61,7 +61,7 @@ nonisolated enum TrailStopLine {
         [
             hiddenRole(of: waypoint, as: role, includingStops: true),
             detailHeight(of: waypoint, as: role).map { HikeFormat.spokenElevation($0) },
-            meters > 0 ? length(meters) : nil,
+            meters > 0 ? HikeFormat.length(meters) : nil,
         ]
         .compactMap(\.self)
         .joined(separator: ", ")
@@ -92,10 +92,5 @@ nonisolated enum TrailStopLine {
 
     private static func elevation(_ meters: Double) -> String {
         HikeFormat.elevation(meters)
-    }
-
-    private static func length(_ meters: Double) -> String {
-        Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .abbreviated, usage: .road))
     }
 }

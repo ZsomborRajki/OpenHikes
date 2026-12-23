@@ -10,6 +10,7 @@
 //
 
 import MapKit
+import OpenHikesData
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -44,8 +45,7 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
         // A curated route whose line was refused has no length. See
         // ``CommunityListing/drawnDistanceMeters``.
         let distance = listing.drawnDistanceMeters.map { meters in
-            Measurement(value: meters, unit: UnitLength.meters)
-                .formatted(.measurement(width: .abbreviated, usage: .road))
+            HikeFormat.length(meters)
         }
         if let shape = listing.curatedFacts?.shape {
             guard let distance else { return shape.displayName }

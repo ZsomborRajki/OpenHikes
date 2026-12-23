@@ -50,8 +50,7 @@ enum TrailPlaceReach: Hashable, Identifiable {
         case .onTrail:
             String(localized: "On Trail")
         case .nearby, .around:
-            Measurement(value: meters, unit: UnitLength.meters)
-                .formatted(.measurement(width: .abbreviated, usage: .road))
+            HikeFormat.length(meters)
         }
     }
 }

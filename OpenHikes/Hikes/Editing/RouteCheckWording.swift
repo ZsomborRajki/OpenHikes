@@ -58,7 +58,7 @@ nonisolated enum RouteCheckWording {
     /// What tells the answer apart from the others: what it follows, and
     /// how long the stretch is under it.
     static func subtitle(for choice: RouteCheck.Choice, in check: RouteCheck, meters: Double) -> String {
-        let distance = RouteTrimFormat.length(meters)
+        let distance = HikeFormat.length(meters)
         switch choice {
         case .matched:
             return String(localized: "Snapped to the trail · \(distance)")
@@ -91,7 +91,7 @@ nonisolated enum RouteCheckWording {
             lines.append(String(localized: "\(count) sections to check"))
         }
         if let ends = edit.uncheckedNotOnFoot {
-            lines.append(String(localized: "\(RouteTrimFormat.length(ends.totalMeters)) not on foot"))
+            lines.append(String(localized: "\(HikeFormat.length(ends.totalMeters)) not on foot"))
         }
         return lines
     }

@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import OpenHikesData
 import SwiftUI
 
 /// What drawing a breakdown needs from its category, on top of what measuring
@@ -164,12 +165,7 @@ struct TrailBreakdownLegendRow<Category: TrailCategoryPresentation>: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(share.fraction.formatted(TrailBreakdownMetrics.percentStyle))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                Text(
-                    Measurement(value: share.meters, unit: UnitLength.meters)
-                        .formatted(
-                            .measurement(width: .abbreviated, usage: .road)
-                        )
-                )
+                Text(HikeFormat.length(share.meters))
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
             }
