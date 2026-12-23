@@ -8,7 +8,7 @@
 
 import MapKit
 
-/// One of MapKit's own maps, drawn in place of raster tiles
+/// One of MapKit's own maps, drawn in place of the app's tiles
 /// (``TileProvider/systemStyle``).
 nonisolated enum SystemMapStyle: String, Hashable, Sendable {
     /// Apple's satellite imagery with its labels, the *Apple Satellite* entry.
@@ -34,17 +34,17 @@ extension SystemMapStyle {
         }
     }
 
-    /// The least tilt, in degrees, that puts terrain under raster tiles. Not
-    /// zero, so a camera a rounding error off flat does not count as tilted.
+    /// The least tilt, in degrees, that puts terrain under the tiles. Not zero,
+    /// so a camera a rounding error off flat does not count as tilted.
     static let terrainPitch: CLLocationDegrees = 1
 
-    /// Whether raster tiles seen at `pitch` are drawn on terrain. See
+    /// Whether tiles seen at `pitch` are drawn on terrain. See
     /// `MapCoordinator+TerrainUnderTiles.swift` for why only when tilted.
     static func tilesDrawOnTerrain(atPitch pitch: CLLocationDegrees) -> Bool {
         pitch >= terrainPitch
     }
 
-    /// The configuration under a raster tile overlay, which hides it: what this
+    /// The configuration under the tile overlay, which hides it: what this
     /// decides is the ground the tiles are drawn on. The satellite map lends
     /// terrain where the standard one does not: realistic draws the Watzmann
     /// exactly as flat as `.flat` does.
