@@ -424,14 +424,14 @@ nonisolated extension VectorTilePainter {
     /// Of two the same, what grows or lies on the ground is drawn over what the
     /// ground is used for, as a wood is over the park it lies in. After that
     /// the tile's order stands, which has the extras' areas last: an orchard
-    /// over the farmland the basemap files it as.
+    /// over the farmland the basemap files it as. An element tagged both ways
+    /// is in the tile twice and counts as the use: Carto fills a park that is
+    /// itself a wood as the park.
     private func largestFirst(_ areas: [FilledArea]) -> [FilledArea] {
-        let natural = Set(areas.filter(\.isNatural).compactMap(\.feature.id))
+        let used = Set(areas.lazy.filter { !$0.isNatural }.compactMap(\.element))
         return areas.enumerated()
             .map { index, area in
-                // An area tagged as a park and as a wood is in both archives,
-                // and Carto fills it as the park.
-                let isOver = area.isNatural || area.basemapID.map(natural.contains) ?? false
+                let isOver = area.isNatural && area.element.map(used.contains) != true
                 return (filled: area, order: (-area.geometry.area(of: area.feature), isOver ? 1 : 0, index))
             }
             .sorted { $0.order < $1.order }
@@ -451,8 +451,8 @@ nonisolated private struct FilledArea {
         feature.string("kind").map(VectorTileStyle.naturalGround.contains) ?? false
     }
 
-    /// The basemap's id for the element, for one of the extras' areas.
-    var basemapID: UInt64? {
-        feature.isFromExtras ? feature.id.flatMap(VectorTileAreaDetails.basemapID(ofExtras:)) : nil
+    /// The basemap's id for the element, whichever archive the area is from.
+    var element: UInt64? {
+        feature.isFromExtras ? feature.id.flatMap(VectorTileAreaDetails.basemapID(ofExtras:)) : feature.id
     }
 }

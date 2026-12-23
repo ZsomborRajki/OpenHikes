@@ -444,19 +444,25 @@ extension VectorTileRasterizerTests {
         #expect(try pixel(image, x: middle, y: middle, is: "#C8FACC"))
     }
 
-    /// The basemap and the extras each file such an element, under an id of
-    /// their own for it.
-    @Test("an element that is a park and a wood is filled as the park, a wood in another park as the wood", arguments: [
-        (park: UInt64(16_710_183), fill: "#C8FACC"), (park: 119_923_383, fill: "#ADD19E"),
-    ])
-    func parkThatIsAWood(park: UInt64, fill: String) throws {
-        let image = try draw(
-            [land, area("wood", in: "landuse", whole, id: 52_776_559_804_266)],
-            at: VectorTileAddress(z: 12, x: 2200, y: 1425),
-            extras: [area("park", in: "parks", whole, id: park)]
-        )
+    /// The extras file a park and a heath, and the basemap a wood, each under
+    /// its archive's own id for the one relation.
+    @Test("a park that is itself tagged as a wood or a heath is filled as the park, and scrub in it as scrub")
+    func parkThatIsAWood() throws {
+        let address = VectorTileAddress(z: 12, x: 2200, y: 1425)
+        let relation: (basemap: UInt64, extras: UInt64) = (52_776_559_804_266, 16_710_183)
+        let wood = area("wood", in: "landuse", whole, id: relation.basemap)
+        let heath = area("heath", in: "landuse", whole, id: relation.extras)
+        let park = area("park", in: "parks", whole, id: relation.extras)
+        let scrub = area("scrub", in: "landuse", whole, id: relation.basemap + 1)
+        let both = VectorTileFixture.Layer(name: "landuse", features: scrub.features + wood.features)
 
-        #expect(try pixel(image, x: middle, y: middle, is: fill))
+        let wooded = try draw([land, wood], at: address, extras: [park])
+        let heathy = try draw([land], at: address, extras: [heath, park])
+        let scrubby = try draw([land, both], at: address, extras: [park])
+
+        #expect(try pixel(wooded, x: middle, y: middle, is: "#C8FACC"))
+        #expect(try pixel(heathy, x: middle, y: middle, is: "#C8FACC"))
+        #expect(try pixel(scrubby, x: middle, y: middle, is: "#C8D7AB"))
     }
 
     @Test("the extras' area is drawn over the basemap's of the same ground")
