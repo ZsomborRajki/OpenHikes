@@ -33,14 +33,117 @@ extension RecordingUITests {
         XCTAssertFalse(element("map-modes-title", in: app).exists, "Map Modes should have closed")
     }
 
+    /// The choice of a file's tracks is presented by the map sheet itself, and
+    /// stays up whatever is pushed under it.
+    @MainActor
+    func testTheHomeScreenQuickActionClosesTheMapSheetsOwnQuestion() {
+        let app = launchedForQuickAction(arguments: ["--ui-test-expanded-sheet", "--ui-test-import-gpx=ThumseeTwoDays"])
+        let importTracks = element("gpx-track-choice-import", in: app)
+        XCTAssertTrue(importTracks.waitForExistence(timeout: UITestTimeout.navigation))
+
+        returnByQuickAction(to: app)
+
+        assertRecording(in: app)
+        XCTAssertFalse(importTracks.exists, "the choice of tracks should have closed")
+    }
+
+    /// The document picker tells nobody that it was closed for the hiker, and
+    /// *Import GPX* then opens nothing for the rest of the launch.
+    @MainActor
+    func testTheHomeScreenQuickActionLeavesTheFileImporterWorking() {
+        let app = launchedForQuickAction(arguments: ["--ui-test-expanded-sheet"])
+        let importer = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
+        tapWhenReady(element("import-gpx-button", in: app))
+        XCTAssertTrue(importer.waitForExistence(timeout: UITestTimeout.navigation))
+
+        returnByQuickAction(to: app)
+
+        assertRecording(in: app)
+        XCTAssertFalse(importer.exists, "the importer should have closed")
+        popScreen(in: app)
+        tapWhenReady(element("import-gpx-button", in: app))
+        XCTAssertTrue(importer.waitForExistence(timeout: UITestTimeout.navigation), "and should open again")
+    }
+
+    /// The system share sheet over a hike's screen, which UIKit presents and
+    /// which outlives the screen it was opened from.
+    @MainActor
+    func testTheHomeScreenQuickActionClosesAHikesShareSheet() {
+        let app = launchedForQuickAction(arguments: [
+            "--ui-test-expanded-sheet",
+            "--ui-test-import-gpx=\(UITestFixture.gpxName)",
+            "--ui-test-hike-link=seeded",
+        ])
+        openHikeDetail(in: app)
+        tapWhenReady(app.buttons["hike-share-menu"])
+        tapWhenReady(app.buttons["hike-share-link"])
+        let shareSheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: UITestTimeout.navigation))
+
+        returnByQuickAction(to: app)
+
+        assertRecording(in: app)
+        XCTAssertFalse(shareSheet.exists, "the share sheet should have closed")
+    }
+
+    /// The hiker likeliest to press it has just left the trail, and the walk is
+    /// already asking whether to record instead. A second question would wait
+    /// behind that one and come up once it was answered.
+    @MainActor
+    func testTheHomeScreenQuickActionAsksNothingBesideTheOffTrailQuestion() {
+        let app = launchedForQuickAction(arguments: Self.leftTrail, at: UITestFixture.offTrailCoordinate)
+        let offTrail = app.alerts["Off the trail"]
+        XCTAssertTrue(offTrail.waitForExistence(timeout: UITestTimeout.navigation))
+
+        returnByQuickAction(to: app)
+
+        XCTAssertTrue(offTrail.waitForExistence(timeout: UITestTimeout.navigation), "the walk's question should stand")
+        offTrail.buttons["Keep Following"].tap()
+        XCTAssertTrue(waitUntil { !offTrail.exists })
+        XCTAssertFalse(
+            app.alerts.firstMatch.waitForExistence(timeout: UITestTimeout.brief),
+            "and nothing should have waited behind it"
+        )
+        XCTAssertTrue(element("activity-capsule-pause", in: app).exists, "the walk should still be under way")
+    }
+
+    /// *End* on the map's capsule asks over the place card, so closing the
+    /// card would take the question with it.
+    @MainActor
+    func testTheHomeScreenQuickActionLeavesTheEndQuestionOverAPlaceCard() {
+        let app = launchedForQuickAction(
+            arguments: Self.leftTrail + ["--ui-test-trail-points=seeded"],
+            at: UITestFixture.offTrailCoordinate
+        )
+        tapWhenReady(app.alerts["Off the trail"].buttons["Keep Following"])
+        openHikeDetail(in: app)
+        scrollToTap(element("hike-place-search", in: app), in: app)
+        XCTAssertTrue(element("places-around-nearby", in: app).waitForExistence(timeout: UITestTimeout.navigation))
+        scrollToTap(
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", PlaceFixture.foundPlace)).firstMatch,
+            in: app
+        )
+        XCTAssertTrue(element("places-around-card-title", in: app).waitForExistence(timeout: UITestTimeout.navigation))
+        tapWhenReady(element("activity-capsule-stop", in: app))
+        let question = app.alerts["End this hike?"]
+        XCTAssertTrue(question.waitForExistence(timeout: UITestTimeout.navigation))
+
+        returnByQuickAction(to: app)
+
+        XCTAssertFalse(
+            app.alerts["Record a Hike"].waitForExistence(timeout: UITestTimeout.brief),
+            "nothing should be asked beside it"
+        )
+        XCTAssertTrue(question.exists, "the question should stand")
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(waitUntil { app.alerts.count == 0 }, "and nothing should have waited behind it")
+    }
+
     /// A hiker walks or records, never both, and the record button's menu is
     /// not there to ask from the Home Screen.
     @MainActor
     func testTheHomeScreenQuickActionAsksBeforeEndingAWalk() {
-        let app = launchedForQuickAction(
-            arguments: ["--ui-test-import-gpx=\(UITestFixture.gpxName)", "--ui-test-seed-walks=LeftTrail"],
-            at: UITestFixture.offTrailCoordinate
-        )
+        let app = launchedForQuickAction(arguments: Self.leftTrail, at: UITestFixture.offTrailCoordinate)
         // The seeded walk is under way once its own question is answered.
         let offTrail = app.alerts["Off the trail"]
         XCTAssertTrue(offTrail.waitForExistence(timeout: UITestTimeout.navigation))
@@ -63,6 +166,9 @@ extension RecordingUITests {
         question.buttons["End Hike and Record"].tap()
         assertRecording(in: app)
     }
+
+    /// A walk whose hiker has left its trail.
+    private static let leftTrail = ["--ui-test-import-gpx=\(UITestFixture.gpxName)", "--ui-test-seed-walks=LeftTrail"]
 
     /// Location is allowed for as long as the app is used: *Allow Once*
     /// lapses in the background, and the prompt that follows covers whatever

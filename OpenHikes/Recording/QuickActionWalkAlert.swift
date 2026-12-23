@@ -18,9 +18,14 @@ extension View {
     func quickActionWalkAlert(
         _ modals: MapControlModals,
         from presenter: MapControlModals.Presenter,
-        entry: RecordingEntry
+        model: OpenHikesModel
     ) -> some View {
-        modifier(QuickActionWalkAlert(modals: modals, presenter: presenter, entry: entry))
+        modifier(QuickActionWalkAlert(
+            modals: modals,
+            presenter: presenter,
+            session: model.walkSession,
+            entry: model.recordingEntry
+        ))
     }
 }
 
@@ -29,11 +34,17 @@ extension View {
 private struct QuickActionWalkAlert: ViewModifier {
     let modals: MapControlModals
     let presenter: MapControlModals.Presenter
+    let session: TrailWalkSession
     @Bindable var entry: RecordingEntry
 
     func body(content: Content) -> some View {
         content
             .photoGalleryGivesWay(while: entry.walkAskedAbout != nil)
+            // A fix can raise the walk's own question while this one is up,
+            // and it would wait behind it to ask much the same.
+            .onChange(of: session.offTrailQuestion != nil) { _, isAsked in
+                if isAsked { entry.walkAskedAbout = nil }
+            }
             .alert(
                 "Record a Hike",
                 isPresented: modals.binding($entry.walkAskedAbout.isPresent(), for: presenter),

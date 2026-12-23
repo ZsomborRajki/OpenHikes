@@ -51,7 +51,6 @@ private struct MapModesSheetModifier: ViewModifier {
                 onClose: modals.mapModes.dismiss,
                 onOpenOfflineMaps: modals.mapModes.dismissOpeningOfflineMaps
             )
-            .closesToClearTheMap()
         }
     }
 }

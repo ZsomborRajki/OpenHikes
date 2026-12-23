@@ -151,7 +151,6 @@ struct MapSheet: View {
                 proSubscription: appModel.proSubscription,
                 appIcons: appModel.appIcons
             )
-            .closesToClearTheMap()
         }
         // The words still in the field are asked again, because the map may have
         // moved since and routes are found around the map. Over the same map it
