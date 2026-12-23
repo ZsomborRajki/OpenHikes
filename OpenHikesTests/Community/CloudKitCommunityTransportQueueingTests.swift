@@ -198,19 +198,70 @@ struct CloudKitCommunityTransportQueueingTests {
         #expect(writer.saved.map(\.recordType) == [CommunitySchema.photoSubmissionType])
     }
 
-    @Test("a signed-out upload saves nothing")
-    func signedOutSavesNothing() async throws {
-        let scratch = try UploadFolder()
-        let draft = routeDraft(in: scratch)
-        let writer = ScriptedRecordWriter(accountStatus: .noAccount)
+    // MARK: Nothing is saved
+
+    enum Upload: CaseIterable {
+        case photos, route
+    }
+
+    /// What `upload` fails with, having saved nothing.
+    private func refusal(
+        of upload: Upload,
+        in scratch: UploadFolder,
+        account: Result<CKAccountStatus, CKError> = .success(.available)
+    ) async throws -> CommunityFailure? {
+        let writer = ScriptedRecordWriter(account: account)
         let transport = CloudKitCommunityTransport(writer: writer)
+        let route = routeDraft(in: scratch)
+        let photos = try photoDraft(in: scratch)
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await transport.submit(draft)
+            switch upload {
+            case .photos: try await transport.submitPhotos(photos)
+            case .route: try await transport.submit(route)
+            }
         }
-
-        #expect(failure == .notSignedIn)
         #expect(writer.saved.isEmpty)
+        return failure
+    }
+
+    @Test(
+        "only a hiker with no account, or a restricted one, is told to sign in",
+        arguments: Upload.allCases,
+        [
+            (CKAccountStatus.noAccount, "Sharing a hike needs an Apple Account."),
+            (.restricted, "Sharing a hike needs an Apple Account."),
+            (.temporarilyUnavailable, "Something went wrong."),
+            (.couldNotDetermine, "Something went wrong."),
+        ]
+    )
+    func unusableAccount(upload: Upload, answer: (status: CKAccountStatus, words: String)) async throws {
+        let failure = try await refusal(of: upload, in: UploadFolder(), account: .success(answer.status))
+
+        #expect(failure?.localizedDescription == answer.words)
+    }
+
+    @Test("an account that cannot be asked for reads as any other request does", arguments: Upload.allCases)
+    func accountOutOfReach(upload: Upload) async throws {
+        let failure = try await refusal(
+            of: upload,
+            in: UploadFolder(),
+            account: .failure(CKError(.networkUnavailable))
+        )
+
+        #expect(failure == .unreachable)
+    }
+
+    @Test("an upload whose files cannot be written says so in the app's own words", arguments: Upload.allCases)
+    func unwritableStaging(upload: Upload) async throws {
+        let scratch = try UploadFolder()
+        // A file where the directory goes.
+        try FileManager.default.removeItem(at: scratch.staging)
+        try Data().write(to: scratch.staging)
+
+        let failure = try await refusal(of: upload, in: scratch)
+
+        #expect(failure?.localizedDescription == "Something went wrong.")
     }
 
     // MARK: Finishing what was started

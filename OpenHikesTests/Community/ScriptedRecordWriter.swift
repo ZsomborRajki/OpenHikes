@@ -57,7 +57,7 @@ nonisolated final class ScriptedRecordWriter: CommunityRecordWriting {
     nonisolated private struct State {
         var saved: [Saved] = []
         var script: [CKError?]
-        var status: CKAccountStatus
+        var account: Result<CKAccountStatus, CKError>
     }
 
     private let state: Mutex<State>
@@ -66,9 +66,9 @@ nonisolated final class ScriptedRecordWriter: CommunityRecordWriting {
     ///   - script: One entry per save, in order: the error to refuse that save
     ///     with, or `nil` to accept it. Past the end of it every save is
     ///     accepted, so a suite scripts only the saves it wants to go wrong.
-    ///   - accountStatus: What the account check answers.
-    init(script: [CKError?] = [], accountStatus: CKAccountStatus = .available) {
-        state = Mutex(State(script: script, status: accountStatus))
+    ///   - account: What the account check answers, or fails with.
+    init(script: [CKError?] = [], account: Result<CKAccountStatus, CKError> = .success(.available)) {
+        state = Mutex(State(script: script, account: account))
     }
 
     /// Every save that was asked for, in order — the refused ones included,
@@ -80,8 +80,8 @@ nonisolated final class ScriptedRecordWriter: CommunityRecordWriting {
     }
 
     @concurrent
-    func accountStatus() async -> CKAccountStatus {
-        state.withLock { $0.status }
+    func accountStatus() async throws -> CKAccountStatus {
+        try state.withLock { $0.account }.get()
     }
 
     @concurrent
