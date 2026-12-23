@@ -24,7 +24,7 @@ import CoreGraphics
 nonisolated enum VectorTilePatterns {
     struct Pattern: Equatable, Sendable {
         let asset: String
-        let opacity: CGFloat
+        var opacity: CGFloat
 
         /// - Parameter name: the picture's file in Carto, less its type.
         init(_ name: String, opacity: CGFloat = 1) {
@@ -34,7 +34,11 @@ nonisolated enum VectorTilePatterns {
 
         /// The same picture at full strength, for drawing into a layer that is
         /// itself faded.
-        var solid: Self { Self(String(asset.dropFirst(VectorTilePatterns.assetPrefix.count))) }
+        var solid: Self {
+            var copy = self
+            copy.opacity = 1
+            return copy
+        }
     }
 
     static let assetPrefix = "carto-pattern-"

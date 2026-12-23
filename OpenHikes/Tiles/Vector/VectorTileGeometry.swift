@@ -7,6 +7,7 @@
 //
 
 import CoreGraphics
+import RealModule
 
 /// A layer's grid placed on the picture: pixel = grid × scale − offset.
 nonisolated struct VectorTileGeometry {
@@ -125,5 +126,14 @@ nonisolated struct VectorTileGeometry {
 
     private static func zigZag(_ value: UInt32) -> Int {
         Int(PackedVarint.zigZag(UInt64(value)))
+    }
+}
+
+nonisolated extension CGPoint {
+    /// Whether `other` stands no more than `distance` from this point on each
+    /// axis.
+    func isNear(_ other: CGPoint, within distance: CGFloat) -> Bool {
+        x.isApproximatelyEqual(to: other.x, absoluteTolerance: distance)
+            && y.isApproximatelyEqual(to: other.y, absoluteTolerance: distance)
     }
 }

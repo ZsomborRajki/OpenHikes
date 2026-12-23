@@ -185,7 +185,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         let overlay = tileOverlay
         let overlayRect = overlay.boundingMapRect
-        let zoom = Self.zoomLevel(for: zoomScale, tileWidth: overlay.tileSize.width)
+        let zoom = SlippyTileMath.zoom(forScale: Double(zoomScale), tileWidth: Double(overlay.tileSize.width))
         // A tile's side at the level drawn, so the columns and rows walked
         // below are on the grid each path names.
         let tileMapSize = SlippyTileMath.mapRect(z: zoom, x: 0, y: 0).width
@@ -330,9 +330,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
             guard pending[key] == nil else {
                 // A stalled fetch can be drawn over more than once. Listing a
                 // rect once keeps this no longer than the screen.
-                if pending[key]?.contains(where: { MKMapRectEqualToRect($0, tileRect) }) == false {
-                    pending[key]?.append(tileRect)
-                }
+                pending[key]?.appendUnlessListed(tileRect)
                 return false
             }
             pending[key] = [tileRect]
@@ -471,14 +469,6 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
             context.restoreGState()
         }
     }
-
-    static let maximumZoomLevel = SlippyTileMath.maximumZoom
-
-    /// The tile zoom level drawn at `zoomScale`. `static` and not `private` so
-    /// a test can hold it: a wrong answer here is invisible.
-    static func zoomLevel(for zoomScale: MKZoomScale, tileWidth: CGFloat) -> Int {
-        SlippyTileMath.zoom(forScale: Double(zoomScale), tileWidth: Double(tileWidth))
-    }
 }
 
 // MARK: What is drawn where a tile is missing
@@ -541,9 +531,7 @@ nonisolated extension CachingTileOverlayRenderer {
         let isOnline = cache.isOnline
         return refreshes.withLock { state in
             if var showing = state.underWay[key] {
-                for rect in rects where !showing.contains(where: { MKMapRectEqualToRect($0, rect) }) {
-                    showing.append(rect)
-                }
+                for rect in rects { showing.appendUnlessListed(rect) }
                 state.underWay[key] = showing
                 return false
             }
@@ -658,6 +646,13 @@ nonisolated extension CachingTileOverlayRenderer {
     }
 }
 #endif
+
+nonisolated extension [MKMapRect] {
+    mutating func appendUnlessListed(_ rect: MKMapRect) {
+        guard !contains(where: { MKMapRectEqualToRect($0, rect) }) else { return }
+        append(rect)
+    }
+}
 
 /// The sub-rectangle of a `depth`-levels-up ancestor that corresponds to `path`.
 nonisolated func cropRect(depth: Int, path: MKTileOverlayPath, imageSize: CGSize) -> CGRect {

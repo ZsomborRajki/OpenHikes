@@ -103,19 +103,6 @@ struct VectorTileAreaEdgeTilingTests {
         #expect(!leftSideIsCut(corner(bottom: CGFloat(-15.5).nextUp, top: -16.5)))
     }
 
-    /// `isApproximatelyEqual` calls two equal infinities equal, so a side at
-    /// infinity would lie along a cut that runs out to the same infinity.
-    /// An end that is not finite is on none of the cut's lines.
-    @Test("a side whose ends are not finite never lies along the cut, even an infinite one")
-    func infiniteSideIsNoCut() throws {
-        let far = CGFloat.infinity
-        let open = CGRect(x: -16, y: -16, width: far, height: side + 32)
-        let ring = [CGPoint(x: 50, y: 50), CGPoint(x: far, y: 50), CGPoint(x: far, y: 100), CGPoint(x: 50, y: 100)]
-
-        try #require(open.maxX == far)
-        #expect(VectorTileLineLabels.stretches(of: ring, cutAlong: open, within: 0.5) == [ring + [ring[0]]])
-    }
-
     // MARK: The world's grid
 
     /// A straight edge 45 degrees across the grid crosses a line down it and

@@ -2,7 +2,7 @@
 //  TileZoomLevelTests.swift
 //  OpenHikesTests
 //
-//  `zoomLevel(for:tileWidth:)` picks which level of the tile pyramid gets
+//  `zoom(forScale:tileWidth:)` picks which level of the tile pyramid gets
 //  drawn for a given `MKZoomScale`. It is the input to every other decision
 //  the renderer makes — which path is fetched, which ancestor an overzoomed
 //  tile crops out of, how many tiles a pan costs — and it fails silently:
@@ -33,7 +33,7 @@ struct TileZoomLevelTests {
 
     /// `MKTileOverlay`'s default tile size, which `TileOverlay` never
     /// overrides — so this is the only width the app itself ever passes.
-    nonisolated static let standardTileWidth: CGFloat = 256
+    nonisolated static let standardTileWidth: Double = 256
 
     /// The world is 2^28 map points across and a tile is 2^8 of them wide, so
     /// a scale of 1 draws z20 and each halving of the scale takes one level
@@ -89,8 +89,8 @@ struct TileZoomLevelTests {
 
     @Test("each zoom scale draws its documented level", arguments: Self.table + Self.offGridTable)
     func level(for zoomCase: ZoomCase) {
-        let level = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(zoomCase.scale),
+        let level = SlippyTileMath.zoom(
+            forScale: zoomCase.scale,
             tileWidth: Self.standardTileWidth
         )
         #expect(level == zoomCase.level)
@@ -104,8 +104,8 @@ struct TileZoomLevelTests {
     /// tiles one level deeper.
     @Test("doubling the tile width takes exactly one level off", arguments: Self.unclampedTable)
     func tileWidth(_ zoomCase: ZoomCase) {
-        let wide = CachingTileOverlayRenderer.zoomLevel(for: MKZoomScale(zoomCase.scale), tileWidth: 512)
-        let narrow = CachingTileOverlayRenderer.zoomLevel(for: MKZoomScale(zoomCase.scale), tileWidth: 128)
+        let wide = SlippyTileMath.zoom(forScale: zoomCase.scale, tileWidth: 512)
+        let narrow = SlippyTileMath.zoom(forScale: zoomCase.scale, tileWidth: 128)
         #expect(wide == zoomCase.level - 1)
         #expect(narrow == zoomCase.level + 1)
     }
@@ -118,12 +118,12 @@ struct TileZoomLevelTests {
         var previous = 0
         for step in 0...800 {
             let scale = pow(2.0, -22.0 + Double(step) * 0.05)
-            let level = CachingTileOverlayRenderer.zoomLevel(
-                for: MKZoomScale(scale),
+            let level = SlippyTileMath.zoom(
+                forScale: scale,
                 tileWidth: Self.standardTileWidth
             )
             #expect(level >= previous, "z\(level) at scale \(scale) is shallower than z\(previous)")
-            #expect(level <= CachingTileOverlayRenderer.maximumZoomLevel)
+            #expect(level <= SlippyTileMath.maximumZoom)
             previous = level
         }
         #expect(previous > 0)
@@ -133,8 +133,8 @@ struct TileZoomLevelTests {
     /// exactly one more level — the invariant the whole pyramid rests on.
     @Test("doubling the scale adds exactly one level", arguments: Self.unclampedTable)
     func doubling(_ zoomCase: ZoomCase) {
-        let doubled = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(zoomCase.scale * 2),
+        let doubled = SlippyTileMath.zoom(
+            forScale: zoomCase.scale * 2,
             tileWidth: Self.standardTileWidth
         )
         #expect(doubled == zoomCase.level + 1)
@@ -149,12 +149,12 @@ struct TileZoomLevelTests {
     func hikingRoutesAgree(_ level: Int) {
         let halfLevel = pow(2.0, Double(level) - 0.5 - SlippyTileMath.zoomOfUnitScale)
         for scale in [halfLevel * (1 - 1e-9), halfLevel, halfLevel * (1 + 1e-9)] {
-            let tiles = CachingTileOverlayRenderer.zoomLevel(for: MKZoomScale(scale), tileWidth: 256)
+            let tiles = SlippyTileMath.zoom(forScale: scale, tileWidth: 256)
             #expect(HikingRoutesDrawing.zoom(for: MKZoomScale(scale)) == tiles, "scale \(scale)")
         }
         let upperHalf = pow(2.0, Double(level) + 0.5 - SlippyTileMath.zoomOfUnitScale)
         for scale in [upperHalf * (1 - 1e-9), upperHalf * (1 + 1e-9)] {
-            let tiles = CachingTileOverlayRenderer.zoomLevel(for: MKZoomScale(scale), tileWidth: 256)
+            let tiles = SlippyTileMath.zoom(forScale: scale, tileWidth: 256)
             #expect(HikingRoutesDrawing.zoom(for: MKZoomScale(scale)) == tiles, "scale \(scale)")
         }
     }
@@ -163,8 +163,8 @@ struct TileZoomLevelTests {
     /// answer to give.
     @Test("scales below the whole world clamp to z0", arguments: [1e-9, 1e-12, 1e-30, Double.leastNormalMagnitude])
     func clampsLow(_ scale: Double) {
-        let level = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(scale),
+        let level = SlippyTileMath.zoom(
+            forScale: scale,
             tileWidth: Self.standardTileWidth
         )
         #expect(level == 0)
@@ -176,11 +176,11 @@ struct TileZoomLevelTests {
     /// `SlippyTileMath.wrap(_:to:)`.
     @Test("absurd scales clamp instead of overflowing the tile count")
     func clampsHigh() {
-        let level = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(pow(2.0, 60)),
+        let level = SlippyTileMath.zoom(
+            forScale: pow(2.0, 60),
             tileWidth: Self.standardTileWidth
         )
-        #expect(level == CachingTileOverlayRenderer.maximumZoomLevel)
+        #expect(level == SlippyTileMath.maximumZoom)
         #expect(1 << level > 0)
     }
 
@@ -189,8 +189,8 @@ struct TileZoomLevelTests {
     @Test("the clamp is deeper than any provider and still a valid shift")
     func clampCoversEveryProvider() {
         let deepest = TileProvider.all.map(\.maximumZ).max() ?? 0
-        #expect(CachingTileOverlayRenderer.maximumZoomLevel > deepest)
-        #expect(1 << CachingTileOverlayRenderer.maximumZoomLevel > 0)
+        #expect(SlippyTileMath.maximumZoom > deepest)
+        #expect(1 << SlippyTileMath.maximumZoom > 0)
     }
 
     /// Rounding is half-*up*, so a level owns `[2^(k-0.5), 2^(k+0.5))`: the
@@ -208,16 +208,16 @@ struct TileZoomLevelTests {
         ]
     )
     func boundary(_ testCase: (boundary: Double, shallow: Int, deep: Int)) {
-        let below = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(testCase.boundary * (1 - 1e-9)),
+        let below = SlippyTileMath.zoom(
+            forScale: testCase.boundary * (1 - 1e-9),
             tileWidth: Self.standardTileWidth
         )
-        let at = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(testCase.boundary),
+        let at = SlippyTileMath.zoom(
+            forScale: testCase.boundary,
             tileWidth: Self.standardTileWidth
         )
-        let above = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(testCase.boundary * (1 + 1e-9)),
+        let above = SlippyTileMath.zoom(
+            forScale: testCase.boundary * (1 + 1e-9),
             tileWidth: Self.standardTileWidth
         )
         #expect(below == testCase.shallow)
@@ -232,23 +232,23 @@ struct TileZoomLevelTests {
     @Test(
         "a degenerate input answers instead of trapping",
         arguments: [
-            (scale: 0.0, width: CGFloat(256), level: 0),
-            (scale: -1.0, width: CGFloat(256), level: 0),
-            (scale: -Double.infinity, width: CGFloat(256), level: 0),
-            (scale: Double.nan, width: CGFloat(256), level: 0),
-            (scale: 1.0, width: CGFloat.nan, level: 0),
-            (scale: 1.0, width: CGFloat(-256), level: 0),
-            (scale: Double.infinity, width: CGFloat(256), level: CachingTileOverlayRenderer.maximumZoomLevel),
-            (scale: 1.0, width: CGFloat(0), level: CachingTileOverlayRenderer.maximumZoomLevel),
+            (scale: 0.0, width: 256.0, level: 0),
+            (scale: -1.0, width: 256.0, level: 0),
+            (scale: -Double.infinity, width: 256.0, level: 0),
+            (scale: Double.nan, width: 256.0, level: 0),
+            (scale: 1.0, width: Double.nan, level: 0),
+            (scale: 1.0, width: -256.0, level: 0),
+            (scale: Double.infinity, width: 256.0, level: SlippyTileMath.maximumZoom),
+            (scale: 1.0, width: 0.0, level: SlippyTileMath.maximumZoom),
         ]
     )
-    func degenerate(_ testCase: (scale: Double, width: CGFloat, level: Int)) {
-        let level = CachingTileOverlayRenderer.zoomLevel(
-            for: MKZoomScale(testCase.scale),
+    func degenerate(_ testCase: (scale: Double, width: Double, level: Int)) {
+        let level = SlippyTileMath.zoom(
+            forScale: testCase.scale,
             tileWidth: testCase.width
         )
         #expect(level == testCase.level)
-        #expect((0...CachingTileOverlayRenderer.maximumZoomLevel).contains(level))
+        #expect((0...SlippyTileMath.maximumZoom).contains(level))
     }
 
     /// What the level is *for*: a level deeper than the provider serves is

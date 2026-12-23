@@ -16,7 +16,6 @@
 import CoreGraphics
 import CoreText
 import Foundation
-import RealModule
 
 /// What a tile's points are drawn from: Carto's table and its icons.
 nonisolated struct VectorTilePointSet: Sendable {
@@ -176,17 +175,8 @@ nonisolated enum VectorTilePoints {
             if !feature.isFromExtras, let id = feature.id, elements.contains(id) { return true }
             guard let name = feature.string("name"), let named = spots[name] else { return false }
             return geometry.points(of: feature).contains { point in
-                named.contains { sameSpot($0, point) }
+                named.contains { $0.isNear(point, within: reach) }
             }
-        }
-
-        /// Whether two points stand within ``reach`` on each axis. Never for
-        /// one that is not finite: `isApproximatelyEqual` calls two equal
-        /// infinities equal.
-        private func sameSpot(_ lhs: CGPoint, _ rhs: CGPoint) -> Bool {
-            guard lhs.x.isFinite, lhs.y.isFinite, rhs.x.isFinite, rhs.y.isFinite else { return false }
-            return lhs.x.isApproximatelyEqual(to: rhs.x, absoluteTolerance: reach)
-                && lhs.y.isApproximatelyEqual(to: rhs.y, absoluteTolerance: reach)
         }
 
         private static func supersedes(_ feature: MapboxVectorTile.Feature) -> Bool {

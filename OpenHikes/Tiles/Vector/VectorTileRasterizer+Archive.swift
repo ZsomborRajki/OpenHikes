@@ -82,7 +82,7 @@ nonisolated extension VectorTileRasterizer {
                 extrasUnreadable = true
             }
         }
-        let png = png(
+        let image = image(
             of: tile,
             from: dataTile,
             drawing: target,
@@ -91,7 +91,11 @@ nonisolated extension VectorTileRasterizer {
             palette: TileProvider.vectorPalette(forProviderID: providerID),
             relief: relief(of: heights, providerID: providerID)
         )
-        return ArchiveDrawing(png: png, basemapUnreadable: false, extrasUnreadable: extrasUnreadable)
+        return ArchiveDrawing(
+            png: image.flatMap { png($0) },
+            basemapUnreadable: false,
+            extrasUnreadable: extrasUnreadable
+        )
     }
 
     /// `heights` as the provider `providerID` names draws its relief, or `nil`

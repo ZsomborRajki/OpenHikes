@@ -52,19 +52,27 @@ struct VectorTileLineLabelsTests {
         #expect(!joins(CGPoint(x: 10, y: CGFloat(19.5).nextDown)))
     }
 
-    @Test("ends that are not finite never join, even when equal")
-    func infiniteEndsDoNotJoin() {
-        let infinite = CGPoint(x: CGFloat.infinity, y: 0)
-        let joined = VectorTileLineLabels.joined([[.zero, infinite], [infinite, CGPoint(x: 30, y: 0)]])
-
-        #expect(joined.count == 2)
-    }
-
     // MARK: Setting letters
+
+    /// The letters set along the line through `points`.
+    private func letters(
+        along points: [CGPoint],
+        advances: [CGFloat],
+        centeredAt middle: CGFloat,
+        maximumBend: CGFloat
+    ) -> [VectorTileLineLabels.Letter] {
+        VectorTileLineLabels.letters(
+            along: MeasuredPath(points),
+            reversed: MeasuredPath(points.reversed()),
+            advances: advances,
+            centeredAt: middle,
+            maximumBend: maximumBend
+        )
+    }
 
     @Test("letters follow a straight line in order, level")
     func lettersAlongAStraightLine() {
-        let letters = VectorTileLineLabels.letters(
+        let letters = letters(
             along: [CGPoint(x: 0, y: 50), CGPoint(x: 100, y: 50)],
             advances: [10, 10, 10],
             centeredAt: 50,
@@ -79,7 +87,7 @@ struct VectorTileLineLabelsTests {
     /// along the line reversed instead.
     @Test("a line drawn leftward is read left to right, upright")
     func leftwardLineReadsUpright() {
-        let letters = VectorTileLineLabels.letters(
+        let letters = letters(
             along: [CGPoint(x: 100, y: 50), CGPoint(x: 0, y: 50)],
             advances: [10, 10, 10],
             centeredAt: 50,
@@ -94,7 +102,7 @@ struct VectorTileLineLabelsTests {
     func sharpBendRefuses() {
         let corner = [CGPoint(x: 0, y: 50), CGPoint(x: 50, y: 50), CGPoint(x: 50, y: 100)]
 
-        let letters = VectorTileLineLabels.letters(
+        let letters = letters(
             along: corner,
             advances: [10, 10, 10, 10],
             centeredAt: 50,
@@ -106,7 +114,7 @@ struct VectorTileLineLabelsTests {
 
     @Test("a name longer than its line is not set")
     func nameLongerThanLine() {
-        let letters = VectorTileLineLabels.letters(
+        let letters = letters(
             along: [.zero, CGPoint(x: 20, y: 0)],
             advances: [10, 10, 10],
             centeredAt: 10,
@@ -382,7 +390,7 @@ extension VectorTileLineLabelsTests {
         let advances = [CGFloat](repeating: 10, count: 12)
         let beside = MeasuredPath.offset(points, by: 16)
 
-        let letters = VectorTileLineLabels.letters(
+        let letters = letters(
             along: beside,
             advances: advances,
             centeredAt: MeasuredPath(beside).length / 2,

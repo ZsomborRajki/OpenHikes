@@ -82,14 +82,8 @@ nonisolated extension VectorTilePainter {
             let band = isCased || z >= VectorTileStyle.pathBandZ ? path.look.bandWidth : 0
             strokeCover(path.outline, width: max(path.look.width, band, isCased ? path.look.bridgeCasingWidth : 0))
         }
-        for (feature, geometry) in features(in: VectorTileRasterizer.constructionLayer, type: .line) {
-            guard let line = VectorTileStyle.construction(
-                kind: feature.string("kind"),
-                z: z,
-                service: feature.string("service")
-            )
-            else { continue }
-            strokeCover(geometry.path(of: feature), width: line.width.value(at: z))
+        for road in styledConstruction() {
+            strokeCover(road.outline, width: road.line.width.value(at: z))
         }
     }
 
@@ -139,15 +133,21 @@ nonisolated extension VectorTilePainter {
     }
 
     private func paintConstruction() {
-        for (feature, geometry) in features(in: VectorTileRasterizer.constructionLayer, type: .line) {
-            guard let line = VectorTileStyle.construction(
+        for road in styledConstruction() {
+            // The line is the surface of the road it is to be.
+            strokeWithCenter(road.outline, road.line, cap: .butt, as: .surface)
+        }
+    }
+
+    /// The roads being built that are drawn at this zoom.
+    private func styledConstruction() -> [(outline: CGPath, line: VectorTileStyle.Line)] {
+        features(in: VectorTileRasterizer.constructionLayer, type: .line).compactMap { feature, geometry in
+            VectorTileStyle.construction(
                 kind: feature.string("kind"),
                 z: z,
                 service: feature.string("service")
             )
-            else { continue }
-            // The line is the surface of the road it is to be.
-            strokeWithCenter(geometry.path(of: feature), line, cap: .butt, as: .surface)
+            .map { (outline: geometry.path(of: feature), line: $0) }
         }
     }
 

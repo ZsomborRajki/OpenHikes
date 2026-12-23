@@ -165,7 +165,7 @@ struct VectorTileContourFiguresTests {
 
         let layout = Self.layout([far, near])
 
-        #expect(layout.placed == [near])
+        #expect(layout.placed == near)
         let box = try Self.box(of: layout)
         #expect(box.midX.isApproximatelyEqual(to: mark.x, absoluteTolerance: 1))
         #expect(box.midY.isApproximatelyEqual(to: mark.y + 12, absoluteTolerance: 1))
@@ -179,8 +179,8 @@ struct VectorTileContourFiguresTests {
         let within = try Self.line("800", below: 10 + lead - 4, isIndex: true)
         let beyond = try Self.line("800", below: 10 + lead + 4, isIndex: true)
 
-        #expect(Self.layout([plain, within]).placed == [within])
-        #expect(Self.layout([plain, beyond]).placed == [plain])
+        #expect(Self.layout([plain, within]).placed == within)
+        #expect(Self.layout([plain, beyond]).placed == plain)
     }
 
     /// Two tiles that meet at a corner each see the end of a line that
@@ -191,8 +191,8 @@ struct VectorTileContourFiguresTests {
         let within = try Self.line("800", below: limit - 4, isIndex: true)
         let beyond = try Self.line("800", below: limit + 4, isIndex: true)
 
-        #expect(Self.layout([within]).placed == [within])
-        #expect(Self.layout([beyond]).placed.isEmpty)
+        #expect(Self.layout([within]).placed == within)
+        #expect(Self.layout([beyond]).placed == nil)
         #expect(Figures.farthest == VectorTileRasterizer.styleTileSize / 2)
     }
 
@@ -201,8 +201,8 @@ struct VectorTileContourFiguresTests {
         let beside = VectorTileAddress(z: Self.tile.z, x: Self.tile.x + 1, y: Self.tile.y)
         let lines = [try Self.line("780", below: 12)]
 
-        #expect(Self.layout(lines, on: beside).placed.isEmpty)
-        #expect(Self.layout([]).placed.isEmpty, "nor a tile with no lines")
+        #expect(Self.layout(lines, on: beside).placed == nil)
+        #expect(Self.layout([]).placed == nil, "nor a tile with no lines")
     }
 
     @Test("a figure stands whole inside its tile, or not at all")
@@ -220,7 +220,7 @@ struct VectorTileContourFiguresTests {
         let layout = Self.layout([try Self.line("780", below: 12)])
 
         #expect(layout.frames.allSatisfy { inner.contains($0) })
-        #expect(Self.layout([stub]).placed.isEmpty)
+        #expect(Self.layout([stub]).placed == nil)
     }
 
     // MARK: What it gives way to
@@ -237,15 +237,15 @@ struct VectorTileContourFiguresTests {
         let moved = Self.layout([near, far], taken: [alongTheLine])
         let crowded = Self.layout([near, far], taken: [Self.frame])
 
-        #expect(slid.placed == [near])
+        #expect(slid.placed == near)
         let box = try Self.box(of: slid)
         #expect(!box.insetBy(dx: -2 * Self.unit, dy: -2 * Self.unit).intersects(name))
         #expect(
             box.midX.isApproximatelyEqual(to: mark.x, absoluteTolerance: Figures.reach * Self.unit + 1),
             "no further than it may slide"
         )
-        #expect(moved.placed == [far])
-        #expect(crowded.placed.isEmpty)
+        #expect(moved.placed == far)
+        #expect(crowded.placed == nil)
     }
 
     @Test("a figure takes the room it stands in, so nothing placed after it stands over it")
@@ -279,7 +279,7 @@ struct VectorTileContourFiguresTests {
 
         let layout = Self.layout([turning])
 
-        #expect(layout.placed == [turning])
+        #expect(layout.placed == turning)
         let box = try Self.box(of: layout)
         let isAlongTheTop = box.maxX <= corner.x + 1
         let isDownTheSide = box.minY >= corner.y - 1
@@ -314,9 +314,9 @@ struct VectorTileContourFiguresTests {
         let cover = Self.cover(except: place.insetBy(dx: -2 * Self.unit - 1, dy: -2 * Self.unit - 1))
 
         #expect(place.midX.isApproximatelyEqual(to: mark.x, absoluteTolerance: 1), "where the line passes the mark")
-        #expect(Self.layout([begunElsewhere]) { cover }.placed == [begunElsewhere])
+        #expect(Self.layout([begunElsewhere]) { cover }.placed == begunElsewhere)
         let across = Self.layout([begunAtTheMark]) { cover }
-        #expect(across.placed == [begunAtTheMark])
+        #expect(across.placed == begunAtTheMark)
         let box = try Self.box(of: across)
         #expect(box.midX.isApproximatelyEqual(to: place.midX, absoluteTolerance: 0.01))
         #expect(box.midY.isApproximatelyEqual(to: place.midY, absoluteTolerance: 0.01))
@@ -355,9 +355,9 @@ struct VectorTileContourFiguresTests {
         let far = try Self.line("790", below: -60)
         let road = Self.cover(rows: Int(mark.y + 8)..<Int(mark.y + 16))
 
-        #expect(Self.layout([near, far]) { road }.placed == [far])
-        #expect(Self.layout([near, far]) { Self.cover(rows: 0..<0) }.placed == [near])
-        #expect(Self.layout([near, far]) { nil }.placed.isEmpty, "nor anywhere, where the cover could not be made")
+        #expect(Self.layout([near, far]) { road }.placed == far)
+        #expect(Self.layout([near, far]) { Self.cover(rows: 0..<0) }.placed == near)
+        #expect(Self.layout([near, far]) { nil }.placed == nil, "nor anywhere, where the cover could not be made")
     }
 
     /// The cover is a second drawing of the tile's water, buildings and
@@ -373,7 +373,7 @@ struct VectorTileContourFiguresTests {
             return Self.cover(rows: 0..<VectorTileRasterizer.pixelSize)
         }
 
-        #expect(Self.layout(lines, cover: everywhere).placed.isEmpty)
+        #expect(Self.layout(lines, cover: everywhere).placed == nil)
         #expect(asked == 1, "though every spot of both lines was tried")
         asked = 0
         _ = Self.layout(lines, on: beside, cover: everywhere)
