@@ -46,8 +46,8 @@ final class MovementReminderActions: NSObject {
 
     /// Becomes the notification centre's delegate.
     ///
-    /// Here rather than at the call site so that the one file importing
-    /// `UserNotifications` for this feature is this one, and returning `self`
+    /// Here rather than at the call site so that `UserNotifications` is
+    /// imported in this folder alone, and returning `self`
     /// so the caller cannot register without also keeping the object: the
     /// centre's delegate is a weak reference, and a handler nobody retains is
     /// a Resume button that silently does nothing.
@@ -66,11 +66,8 @@ final class MovementReminderActions: NSObject {
         guard action == kind.action else { return }
         switch kind {
         // Unreachable: the guard above refuses every action for a kind whose
-        // own is `nil`, which is what the off-trail and severe-weather
-        // banners' categories register. Spelled positively rather than
-        // defaulted so that a later kind gaining a verb fails the build here
-        // instead of silently doing nothing — which is what it did when
-        // `.severeWeather` was added.
+        // own is `nil`. Spelled positively rather than defaulted so that a
+        // new kind fails the build here instead of silently doing nothing.
         case .afterDark, .leftTheTrail, .longAutoPause, .severeWeather: break
         case .pauseRecording: await pauseRecording()
         case .resumeRecording: await resumeRecording()

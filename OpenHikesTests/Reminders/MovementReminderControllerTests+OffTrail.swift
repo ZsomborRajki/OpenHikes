@@ -2,10 +2,10 @@
 //  MovementReminderControllerTests+OffTrail.swift
 //  OpenHikesTests
 //
-//  The fourth reminder, and the one that is not about a pause.
+//  The reminder that the hiker has left the trail.
 //
-//  The other three are bookkeeping — the app and the hiker disagree about
-//  whether a walk is happening, and a button settles it. This one tells a
+//  Not bookkeeping, where the app and the hiker disagree about whether a walk
+//  is happening and a button settles it. This one tells a
 //  hiker walking a route that they are no longer on it, which is worth the
 //  most at the moment the phone is in a pocket and nobody is looking at a
 //  Lock Screen status word.
@@ -170,8 +170,8 @@ extension MovementReminderControllerTests {
         #expect(!harness.notifier.postedKinds.contains(.leftTheTrail))
     }
 
-    /// It rides `movementRemindersEnabled` with the other three. A hiker who
-    /// turned reminders off gets none of them.
+    /// It rides ``SettingsSwitch/movementReminders`` with the rest of what
+    /// this controller sends. A hiker who turned reminders off gets none.
     @Test("the hiker's switch governs it with the rest")
     func respectsTheSwitch() async {
         let harness = MovementReminderHarness.harness()
@@ -206,9 +206,7 @@ extension MovementReminderControllerTests {
 
     // MARK: The banner itself
 
-    /// The other three end in an instruction, because each has a button that
-    /// carries it out. This one would be telling a hiker in fog what to do
-    /// about terrain the app cannot see.
+    /// ``MovementReminderKind/action`` says why.
     @Test("the off-trail banner offers no button")
     func offersNoButton() {
         #expect(MovementReminderKind.leftTheTrail.action == nil)

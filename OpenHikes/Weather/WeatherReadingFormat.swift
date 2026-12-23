@@ -72,7 +72,7 @@ nonisolated enum WeatherReadingFormat {
     /// renderings cost before there was one.
     ///
     /// Kept as a member here because every call site in the app reads
-    /// `WeatherReadingFormat` for its other four, and sending one of the five
+    /// `WeatherReadingFormat` for the other readings, and sending this one
     /// somewhere else to be spelled would be the split that made them drift in
     /// the first place.
     static func temperature(

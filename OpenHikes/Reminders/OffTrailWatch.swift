@@ -93,7 +93,7 @@ nonisolated struct OffTrailWatch: Equatable {
         hasReported = false
     }
 
-    /// Whether a departure is currently being reported about, for the caller
+    /// Whether a departure is under way, reported or not yet, for the caller
     /// that has to decide whether a standing banner is still true.
     var isOffTrail: Bool { departedAt != nil }
 }

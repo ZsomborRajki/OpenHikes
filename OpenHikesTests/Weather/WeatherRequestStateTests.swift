@@ -129,7 +129,7 @@ struct WeatherRequestStateTests {
         )
         #expect(allowed, "a minute after the last reading, having moved, is worth a request")
 
-        // …and the same moment is *not* enough for the other two reasons.
+        // …and the same moment is *not* enough for an expiry or a focus.
         let byExpiry = state.shouldRequest(
             key: "me", reason: .expiry, at: start.addingTimeInterval(60), policy: policy
         )

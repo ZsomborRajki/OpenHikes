@@ -346,9 +346,8 @@ private struct WeatherReading: View {
         if case .active(let alerts) = snapshot.alerts {
             WeatherAlertsCard(alerts: WeatherAlertSummary.worstFirst(alerts))
         }
-        // No card for an empty strip: a reading restored from a blob written
-        // before the hours existed, a provider with no hourly data for the
-        // point, and a reading whose hours have all gone by now all arrive
+        // No card for an empty strip: a provider with no hourly data for the
+        // point and a reading whose hours have all gone by now both arrive
         // here as `[]`.
         if !hours.isEmpty {
             WeatherHourlyCard(hours: hours, now: now, clock: clock)

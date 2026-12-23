@@ -87,8 +87,8 @@ final class BackgroundTrackingSelectionTests {
         #expect(monitor.isMonitoring)
     }
 
-    /// The selection is one of three conditions, not a replacement for the
-    /// other two.
+    /// The selection is one condition among several, not a replacement for
+    /// the others.
     @Test("selecting a trail with tracking off arms nothing")
     func selectingWithTrackingOffArmsNothing() {
         let tracker = makeTracker()

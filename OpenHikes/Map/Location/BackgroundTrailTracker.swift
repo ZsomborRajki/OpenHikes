@@ -63,9 +63,9 @@ import Synchronization
 /// authorization is exposed as two questions rather than as a
 /// `CLAuthorizationStatus`: neither `.authorizedAlways` nor the
 /// significant-change API exists on every Apple platform the sources still
-/// guard for. The `#if os(iOS)` guards therefore live in the adapter below,
-/// and the tracker itself has one code path — which is also the one the tests
-/// drive.
+/// guard for. The `#if os(iOS)` guards therefore live in the adapter,
+/// `SignificantLocationMonitor+CoreLocation.swift`, and the tracker itself has
+/// one code path — which is also the one the tests drive.
 protocol SignificantLocationMonitor: AnyObject {
     /// Whether Always authorization is granted right now.
     var isAlwaysAuthorized: Bool { get }
@@ -822,7 +822,7 @@ extension BackgroundTrailTracker {
         // A walk under way outranks the region question outright. The hiker is
         // on the trail by definition, and this is the feed that keeps their
         // coverage honest while the app is not on screen — see
-        // ``handleBackgroundFix(_:)``. It is also the answer for a walk
+        // ``handleBackgroundFix(_:from:)``. It is also the answer for a walk
         // pinned to a hike the registered condition is not for, which
         // ``walkDidStart(hikeID:)`` can do.
         if walkedHikeID != nil { return true }
@@ -1149,10 +1149,10 @@ extension BackgroundTrailTracker {
         return .awaitingPrompt
     }
 
-    /// Brings monitoring in line with the one condition under which it is
-    /// worth having armed.
+    /// Brings monitoring in line with the conditions under which it is worth
+    /// having armed.
     ///
-    /// Three conditions, not two: the selection belongs here as much as the
+    /// The selection and ``isNearTrackedTrail`` belong here as much as the
     /// toggle and the authorization do. Armed without a hike, every
     /// significant change — one every few hundred metres of driving — wakes
     /// or relaunches the app only for `handleBackgroundFix` to return at its

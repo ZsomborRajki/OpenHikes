@@ -14,7 +14,7 @@
 //  `false` return the Objective-C header describes — and an ObjC exception is
 //  not catchable from Swift, so a second open terminates the process. Hence
 //  ``SystemTrailRegionMonitor/shared``: the one-per-name rule is a
-//  one-per-process rule here, and this app builds a tracker in four places.
+//  one-per-process rule here, and more than one place builds a tracker.
 //
 //  Being an actor is not on its own enough, and an earlier version of this
 //  file took it to be: an actor is not held across the `await` that opens the
@@ -35,7 +35,7 @@ import os
 /// a hosted test bundle and the app itself all build
 /// ``BackgroundTrailTracker``, so "there will only ever be one tracker" is not
 /// a guarantee this code can make — and it is the kind of assumption that
-/// holds until the day someone adds a fifth call site.
+/// holds until the day someone adds a call site.
 ///
 /// Dormant when the launch is not using live location, on the same argument
 /// ``DormantLocationSource`` makes: a hosted test run must not register real

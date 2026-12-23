@@ -97,9 +97,8 @@ struct WeatherDailyForecastTests {
         )
     }
 
-    /// The default is what keeps every existing caller — a preview, the badge
-    /// suites, a restored blob with no week — honest rather than inventing a
-    /// forecast to fill a field.
+    /// The default is what keeps a caller with no week — a preview, the badge
+    /// suites — honest rather than inventing a forecast to fill a field.
     @Test("a reading without a week has an empty one, not a fabricated one")
     func aReadingWithoutDaysHasNoWeek() {
         let reading = WeatherSnapshot(

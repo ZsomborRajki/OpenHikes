@@ -114,7 +114,7 @@ extension BackgroundTrailTracker {
         /// precedence rule, and the argument for gating it here, are in
         /// ``TrailWidgetReload``.
         ///
-        /// On the writer rather than at the three call sites because the
+        /// On the writer rather than at the call sites because the
         /// decision costs an App Group read, and every other read this feed
         /// makes is already behind this actor for exactly that reason. It
         /// deliberately takes no revision: a redraw asked for by a superseded

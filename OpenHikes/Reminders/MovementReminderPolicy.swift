@@ -30,8 +30,7 @@
 //  it. A missed reminder costs a hiker a kilometre of track. A spurious one
 //  costs them a banner they did not need, in the middle of a hike, having
 //  already told the app they were stopping — which is the worse failure, and
-//  the reason the thresholds are on the conservative side of the issue's own
-//  "a kilometre or a fast pace".
+//  the reason the thresholds are on the conservative side.
 //
 
 import Foundation
@@ -39,26 +38,26 @@ import OpenHikesData
 
 /// The thresholds every reminder in this folder is decided by.
 ///
-/// One enum rather than constants on the two watches below, because the pair
-/// of them describe one policy and the settings screen, the tests and the
+/// One enum rather than constants on the watches that read them, because
+/// together they describe one policy and the settings screen, the tests and the
 /// wording all have to be talking about the same numbers.
 nonisolated enum MovementReminderPolicy {
     /// How far from the pause anchor is no longer a pause.
     ///
-    /// Chosen against the two cases the issue names. A trip from a restaurant
+    /// Chosen to tell a wander from a departure. A trip from a restaurant
     /// to the toilets is tens of metres and a large car park is barely more;
     /// a hiker who has genuinely set off again clears this inside ten
-    /// minutes at hiking pace. Well above any plausible fix error too — the
-    /// coarse watch below is a hundred-metre configuration, and significant
-    /// location changes are coarser still.
+    /// minutes at hiking pace. Well above any plausible fix error too —
+    /// ``RecordingEnergyProfile/pausedWatch`` is a hundred-metre
+    /// configuration, and significant location changes are coarser still.
     static let awayMeters = 500.0
 
     /// The pace rule's distance, and the window it has to arrive in.
     ///
     /// 250 m inside two minutes is a shade over 2 m/s — a bicycle, a jog, or
     /// a bus, and comfortably above a stroll around a car park. It exists to
-    /// shorten the *time* to a reminder for exactly the case the issue raises,
-    /// not to lower the bar: the hiker still has to have covered real ground.
+    /// shorten the *time* to a reminder for a hiker who is plainly leaving,
+    /// not to lower the bar: they still have to have covered real ground.
     static let paceMeters = 250.0
     static let paceWindow: TimeInterval = 120
 
@@ -330,7 +329,7 @@ nonisolated struct PausedMovement: Equatable, Sendable {
     }
 }
 
-/// A *running* recording's stillness, which is the mirror of the watch above.
+/// A *running* recording's stillness, which is the mirror of ``MovementWatch``.
 ///
 /// Fed the accumulator's own answer rather than a second opinion about
 /// displacement: ``RecordingDistanceAccumulator/isStationary`` is already what

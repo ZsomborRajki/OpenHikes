@@ -4,8 +4,8 @@
 //
 //  Who owns the weather badge.
 //
-//  Four call sites can point it somewhere — the recorder, hike selection,
-//  search and the map's location button — and the rule between them is not
+//  Several call sites can point it somewhere — `WeatherSubject.swift` lists
+//  them — and the rule between them is not
 //  obvious enough to be left to the call sites: an active recording owns the
 //  subject outright, so a search made mid-hike moves the map and leaves the
 //  badge alone. That rule is the whole reason ``WeatherFocus`` is a type

@@ -59,16 +59,16 @@ nonisolated enum WeatherHourlyPolicy {
     /// Twelve hours.
     ///
     /// The argument for the strip is about the next six — the rain before the
-    /// ridge, the UV peak, the wind on the exposed section — and twelve is
-    /// that with enough either side to be worth scrolling. It also bounds the
-    /// stored blob: `.hourly` answers with days of data, and all of it would
-    /// otherwise be written to `UserDefaults` on every successful fetch.
+    /// ridge — and twelve is that with enough either side to be worth
+    /// scrolling. It also bounds the stored blob: `.hourly` answers with days
+    /// of data, and all of it would otherwise be written to `UserDefaults` on
+    /// every successful fetch.
     static let horizon = 12
 
     /// One hour, in seconds. Here rather than as a `TimeInterval` extension
     /// because `SWIFT_DEFAULT_ACTOR_ISOLATION` is `MainActor` in this module,
-    /// and the mapping that needs it is `nonisolated` for the reason
-    /// ``WeatherSnapshot`` gives.
+    /// and ``WeatherHourSummary/upcoming(in:asOf:)``, which needs it, is
+    /// `nonisolated`.
     static let hourSeconds: TimeInterval = 3600
 }
 

@@ -84,7 +84,7 @@ final class SignificantLocationRegistration {
 
     /// - Parameter monitor: what the start and stop calls reach. `nil`
     ///   composes a real `CLLocationManager`, matching
-    ///   ``BackgroundTrailTracker/init(container:monitor:regionMonitor:defaults:liveActivityController:clock:widgetReload:)``:
+    ///   ``BackgroundTrailTracker/init(container:monitor:regionMonitor:defaults:liveActivityController:clock:widgetReload:lines:)``:
     ///   a launch that must not have a location stack passes
     ///   ``DormantLocationSource`` instead, and one that may passes nothing.
     init(monitor: (any SignificantLocationMonitor)? = nil) {

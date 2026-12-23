@@ -14,8 +14,8 @@
 //  So the tests are written against the *set* rather than case by case
 //  wherever they can be. A new ``MovementReminderKind`` compiles against an
 //  exhaustive switch without anybody choosing which side of the line it
-//  belongs on, and "every kind that breaks through a Focus is one of these
-//  two" is the assertion that notices.
+//  belongs on, and "every kind that breaks through a Focus is one of these"
+//  is the assertion that notices.
 //
 
 import Foundation
@@ -25,8 +25,8 @@ import UserNotifications
 
 @Suite("Movement reminder urgency")
 struct MovementReminderUrgencyTests {
-    /// The two that are not bookkeeping: an agency's warning about the ground
-    /// the hiker is standing on, and a fork taken wrong.
+    /// The ones that are not bookkeeping: an agency's warning about the ground
+    /// the hiker is standing on, a fork taken wrong, and the light running out.
     private static let warnings: Set<MovementReminderKind> = [.severeWeather, .leftTheTrail, .afterDark]
 
     @Test("a warning about the weather or the route breaks through a Focus")
@@ -40,8 +40,9 @@ struct MovementReminderUrgencyTests {
         )
     }
 
-    /// The other half of the same line, stated positively: the three
-    /// bookkeeping reminders stay where a Focus can hold them.
+    /// The other half of the same line, stated positively: the bookkeeping
+    /// reminders stay where a Focus can hold them. `LongAutoPauseReminderTests`
+    /// holds the one missing here.
     @Test("bookkeeping waits for the Focus to end", arguments: [
         MovementReminderKind.pauseRecording,
         MovementReminderKind.resumeRecording,

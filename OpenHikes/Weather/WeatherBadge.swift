@@ -2,15 +2,15 @@
 //  WeatherBadge.swift
 //  OpenHikes
 //
-//  The forecast over the map: what place it is for, a symbol, a temperature,
-//  and a way into where the number came from.
+//  The forecast over the map: a symbol, a temperature, and a way into where
+//  the number came from.
 //
 //  In the Weather domain rather than in `OpenHikesView.swift` for the reason
 //  every other domain folder exists — the badge draws a ``WeatherBadgeState``,
 //  formats it through ``WeatherReadingFormat`` and dims on
 //  ``WeatherSnapshot/isStale(asOf:policy:)``, none of which is navigation.
 //
-//  Three things worth knowing before changing it.
+//  Worth knowing before changing it:
 //
 //  It draws a *state*, not an optional reading, and the only state that draws
 //  nothing is ``WeatherBadgeState/idle`` — nobody has focused a subject yet.
@@ -88,8 +88,7 @@ struct WeatherBadge: View {
 
     /// The text style that decides the capsule's height. The symbol and the
     /// temperature are both Dynamic Type and the symbol is the taller of the
-    /// two, so this is the one to scale against; the place name shares the row
-    /// rather than adding one.
+    /// two, so this is the one to scale against.
     private static let heightDrivingTextStyle: Font.TextStyle = .title3
 
     let state: WeatherBadgeState

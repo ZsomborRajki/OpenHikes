@@ -7,10 +7,9 @@
 //
 //  A separate mechanism from the hikes on purpose. The key-value store is
 //  Apple's answer for exactly this shape of data — a kilobyte of small,
-//  last-writer-wins settings — and it needs no schema at all. Putting two
-//  settings into the mirrored SwiftData store would have meant giving them a
-//  model, a record type and a permanent CloudKit column apiece to earn
-//  nothing.
+//  last-writer-wins settings — and it needs no schema at all. Putting them
+//  into the mirrored SwiftData store would mean giving them a model, a record
+//  type and a permanent CloudKit column apiece to earn nothing.
 //
 //  The list is short and it is an allowlist, because the interesting decision
 //  here is what *doesn't* travel:

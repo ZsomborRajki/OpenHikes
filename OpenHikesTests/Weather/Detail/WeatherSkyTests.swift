@@ -108,8 +108,8 @@ struct WeatherSkyTests {
         #expect(Self.sky("cloud.fill", asOf: sunset).isDaylight == false)
     }
 
-    /// A polar summer has no sunset, and a reading restored from an old blob
-    /// has no daylight at all. Neither is a reason to draw a night.
+    /// A polar summer has no sunset, and a reading with no day in progress has
+    /// no daylight at all. Neither is a reason to draw a night.
     @Test("with no sunrise or sunset to ask, it is day")
     func missingDaylightIsDay() {
         let polar = WeatherDaylight(sunrise: nil, sunset: nil, civilDusk: nil)

@@ -2,7 +2,7 @@
 //  MovementReminderPolicyTests.swift
 //  OpenHikesTests
 //
-//  The two cases from the issue, written as tests: a hiker who steps out of a
+//  The two cases the policy tells apart, written as tests: a hiker who steps out of a
 //  restaurant to find the toilets is not hiking, and a hiker who covers half
 //  a kilometre — or a quarter of one at cycling pace — is.
 //
@@ -24,8 +24,8 @@ import Testing
 struct MovementReminderPolicyTests {
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    /// The case the issue names outright, and the one the whole design is bent
-    /// around: a stop that includes some walking is still a stop.
+    /// The case the whole design is bent around: a stop that includes some
+    /// walking is still a stop.
     @Test("a short walk around the same place is not a resumed hike")
     func toiletTripIsNotAHike() {
         var watch = MovementWatch()
