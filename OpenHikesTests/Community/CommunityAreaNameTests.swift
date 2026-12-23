@@ -144,6 +144,66 @@ struct CommunityAreaNameTests {
         #expect(names.asked.count == 1, "coming back re-geocodes nothing")
     }
 
+    @Test("leaving the tab before the name lands does not lose it", arguments: [false, true])
+    func leavingBeforeTheNameLandsKeepsIt(returnsFirst: Bool) async {
+        let gate = AsyncGate()
+        let names = StubAreaNames(answer: "Esztergom")
+        names.beforeNameReturns = { await gate.wait() }
+        let browser = CommunityBrowser(
+            transport: StubCommunityTransport(),
+            blockList: .scratch(),
+            areaNames: names
+        )
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settle(browser, naming: names)
+        #expect(browser.areaName == nil, "precondition: the rows landed before their name")
+
+        browser.stopBrowsing()
+        if returnsFirst { browser.startBrowsing() }
+        await gate.open()
+        await settleDelegateHop(until: "the name to land") { browser.areaName != nil }
+        browser.startBrowsing()
+
+        #expect(browser.areaName == "Esztergom")
+        #expect(names.asked.count == 1, "the return asks for nothing")
+    }
+
+    /// The refill asks for no name, so the heading has only the one it wears.
+    ///
+    /// - Parameter searchingElsewhere: Whether the hiker left with a search of
+    ///   another area out, whose name was the last asked for.
+    @Test("a refill after a block keeps the heading over a tab switch", arguments: [false, true])
+    func aRefillKeepsTheName(searchingElsewhere: Bool) async {
+        let transport = StubCommunityTransport()
+        let names = StubAreaNames(answer: "Area A")
+        let blocks = CommunityBlockList.scratch()
+        transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
+        let browser = CommunityBrowser(transport: transport, blockList: blocks, areaNames: names)
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settle(browser, naming: names)
+
+        if searchingElsewhere {
+            names.answer = "Area B"
+            browser.regionDidSettle(communityRegion(latitude: 48.03))
+            browser.searchVisibleArea()
+        }
+        browser.stopBrowsing()
+        await settle(browser, naming: names, times: searchingElsewhere ? 2 : 1)
+        browser.startBrowsing()
+        #expect(browser.nearbyListings.map(\.id) == ["theirs"], "precondition: area A's rows are kept")
+        #expect(browser.areaName == "Area A")
+
+        transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
+        blocks.block(.stub(authorID: "author-1"))
+        browser.refreshAfterBlock()
+        await settle(browser)
+
+        #expect(browser.nearbyListings.map(\.id) == ["somebody-else"])
+        #expect(browser.areaName == "Area A")
+    }
+
     /// A launch that must not reach CloudKit must not reach MapKit's geocoder
     /// either — see ``OpenHikesModel/makeCommunityBrowser(transport:blocks:maker:)``.
     @Test("a browser with no namer heads its list with nothing")

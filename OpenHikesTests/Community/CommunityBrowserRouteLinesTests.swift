@@ -113,6 +113,35 @@ struct CommunityBrowserRouteLinesTests {
         #expect(browser.state == .loaded, "the nearby answer succeeded")
     }
 
+    /// The rows are kept over the tab, so a return asks nothing: lines given
+    /// up on the way out would stay away until the next search.
+    @Test("leaving the tab before the lines land does not lose them", arguments: [false, true])
+    func leavingBeforeTheLinesLandKeepsThem(returnsFirst: Bool) async {
+        let transport = StubCommunityTransport()
+        let gate = AsyncGate()
+        transport.listingsResult = .success([.stub(id: "ridge")])
+        transport.outlinesResult = .success(["ridge": Self.outline()])
+        transport.beforeOutlinesReturn = { await gate.wait() }
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settleDelegateHop(until: "the lines to be asked for, behind their rows") {
+            !transport.recording.outlineRequests.isEmpty
+        }
+
+        browser.stopBrowsing()
+        if returnsFirst { browser.startBrowsing() }
+        await gate.open()
+        await settleRequests(of: browser)
+        #expect(browser.routeLines.isEmpty == !returnsFirst, "nothing is drawn while the tab is away")
+        browser.startBrowsing()
+
+        #expect(browser.routeLines.map(\.id) == ["ridge"])
+        #expect(browser.rowSketch(of: "ridge") != nil)
+        #expect(transport.recording.nearbyRequests.count == 1)
+        #expect(transport.recording.outlineRequests == [["ridge"]], "the return asks for nothing")
+    }
+
     // MARK: - Losing them
 
     /// Hiding the section takes the lines with the pins. A trail left drawn

@@ -80,6 +80,10 @@ final class CommunityBrowser {
     /// in them, because they arrive in a request of their own that can fail
     /// alone.
     private var nearbyOutlines: [String: CommunityOutline] = [:]
+    /// Routes that landed while the tab was away, for ``startBrowsing()`` to
+    /// draw. Not observed, because a search result's row reads
+    /// ``nearbyOutlines`` with the tab away too.
+    @ObservationIgnored private var awayRoutes: [String: [RouteCoordinate]] = [:]
 
     /// The hike whose preview is open, once its route has loaded. `nil` until
     /// then, and the map goes on showing its faded outline.
@@ -295,6 +299,10 @@ final class CommunityBrowser {
     func startBrowsing() {
         guard !isBrowsing else { return }
         isBrowsing = true
+        if !awayRoutes.isEmpty {
+            keepOutlines(of: awayRoutes)
+            awayRoutes = [:]
+        }
         if resultsArea != nil {
             // Not `nearbyResults.isEmpty`: an area with no hikes in it is an
             // answer too.
@@ -313,25 +321,21 @@ final class CommunityBrowser {
     /// Puts the community list away: what leaving the tab runs.
     ///
     /// The rows, their outlines and the area they answer stay, so that coming
-    /// back costs no request. ``nearbyListings`` is empty in the meantime,
-    /// which takes the pins and lines off the map. The open preview's line and
-    /// the typed search do not belong to the tab and are left alone.
+    /// back costs no request. So the requests still out for the rows' lines and
+    /// their area's name run on: nothing would ask for either again.
+    /// ``nearbyListings`` is empty in the meantime, which takes the pins and
+    /// lines off the map. The open preview's line and the typed search do not
+    /// belong to the tab and are left alone.
     func stopBrowsing() {
         isBrowsing = false
         nearbyTask?.cancel()
-        nameTask?.cancel()
-        outlineTasks.forEach { $0.cancel() }
         nearbyTask = nil
-        nameTask = nil
-        outlineTasks = []
         // Half an answer is not one to come back to: without its area, the next
         // ``startBrowsing()`` asks again.
         if awaitingOtherHalf {
             awaitingOtherHalf = false
             resultsArea = nil
         }
-        pendingArea = nil
-        pendingName = nil
         wantsFirstRegion = false
         isTooFarOut = false
         // Kept for the rows that are held. An outage still running says so
@@ -448,12 +452,13 @@ final class CommunityBrowser {
         outlineTasks.append(Task { [weak self] in
             defer { self?.requestsInFlight -= 1 }
             do {
-                let outlines = try await transport.outlines(for: unasked)
+                let routes = try await transport.outlines(for: unasked)
                 guard !Task.isCancelled, let self else { return }
-                // Only for rows still held: a newer answer can land between the
-                // request and its reply.
-                let wanted = Set(nearbyResults.map(\.id))
-                nearbyOutlines.merge(CommunityOutline.made(of: outlines, among: wanted)) { _, new in new }
+                if isBrowsing {
+                    keepOutlines(of: routes)
+                } else {
+                    awayRoutes.merge(routes) { _, new in new }
+                }
             } catch let error where RequestCancellation.covers(error) {
                 return
             } catch {
@@ -469,6 +474,13 @@ final class CommunityBrowser {
                 )
             }
         })
+    }
+
+    /// Keeps the lines of the rows still held: a newer answer or a takedown can
+    /// land between the request and its reply.
+    private func keepOutlines(of routes: [String: [RouteCoordinate]]) {
+        let wanted = Set(nearbyResults.map(\.id))
+        nearbyOutlines.merge(CommunityOutline.made(of: routes, among: wanted)) { _, new in new }
     }
 
     /// Asks what the area being searched is called, superseding any earlier
@@ -582,11 +594,21 @@ extension CommunityBrowser {
             return
         }
         nearbyResults = rows
-        resultsArea = area
+        setResultsArea(area)
         awaitingOtherHalf = true
         requestOutlines(for: rows)
-        areaName = area == pendingArea ? pendingName : nil
         state = .refreshing
+    }
+
+    /// Makes `area` the one the rows are about, under its name if that has
+    /// arrived and otherwise none: the geocode publishes it when it lands.
+    ///
+    /// The area the rows were already about keeps its name, because a refill
+    /// after a block asks for none, and ``pendingArea`` can be another by then.
+    private func setResultsArea(_ area: CommunitySearchArea?) {
+        guard resultsArea != area else { return }
+        resultsArea = area
+        areaName = area == pendingArea ? pendingName : nil
     }
 
     /// Publishes an answer: the rows, the area they are about and its name, in
@@ -605,14 +627,11 @@ extension CommunityBrowser {
             let extending = awaitingOtherHalf && resultsArea == area
             awaitingOtherHalf = false
             nearbyResults = results
-            resultsArea = area
+            setResultsArea(area)
             requestOutlines(for: results, keepingHeld: extending)
             // A published-only refill says nothing about OpenStreetMap, and
             // must not take down a caption that still holds.
             if scope == .withCuratedTrails { curatedNotice = answer.curated.notice }
-            // The name if it has arrived, and otherwise none rather than the
-            // last area's: the geocode publishes it when it lands.
-            areaName = area == pendingArea ? pendingName : nil
             state = .loaded
         case .title:
             // The words may have been edited since this was asked.
