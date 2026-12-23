@@ -425,7 +425,7 @@ extension HikeIntentCoordinator {
     /// The most recent of the outings *Totals* counts: a clocked hike, or
     /// one walk along a saved trail (#942).
     ///
-    /// Not the newest `Hike` row, for the reasons ``totals(from:to:)`` is
+    /// Not the newest `Hike` row, for the reasons ``totalsForToday()`` is
     /// not a fetch of the day's rows: a trail drawn or saved today has not
     /// been walked, and a walk today along a trail saved last year is dated
     /// by the trail. The newest row read a plan's saved length back as "your
@@ -457,37 +457,18 @@ extension HikeIntentCoordinator {
         return Self.report(for: latest.outing, along: latest.trail)
     }
 
-    /// What was walked on the calendar day containing `date`.
-    func totals(forDayContaining date: Date) async throws(HikeIntentFailure) -> HikeTotalsReport {
-        let day = calendar.startOfDay(for: date)
-        guard let next = calendar.date(byAdding: .day, value: 1, to: day) else {
-            // Only reachable for a date the calendar cannot step from, which
-            // is not a state the hiker can be told anything useful about —
-            // and not a store failure, so not `.storage`, whose own sentence
-            // would claim their hikes could not be read.
-            throw .unknownDay
-        }
-        return try await totals(from: day, to: next)
-    }
-
-    /// The outings *Totals* counts, placed by their own dates, between
-    /// `start` and `end` (#751), and begun by now: today asked in the
-    /// morning leaves out an outing stamped for this evening (#1703).
+    /// The outings *Totals* counts, begun today by the hiker's own calendar
+    /// and by the injected clock's now: asked in the morning, one stamped for
+    /// this evening is left out.
     ///
-    /// Not a fetch of the `Hike`s dated in the interval: a trail drawn or
-    /// saved today has not been walked, and a walk today along a trail saved
-    /// last year is dated by the trail. ``LibraryTotals/outings(hikes:walks:)``
-    /// is the one place that decides what a walk is — clocked hikes, walks
-    /// by what they covered, an afternoon recorded and followed at once
-    /// counted once — so Siri and the Totals screen give the same answer.
-    ///
-    /// The sweep reads the whole library, off the main actor, rather than
-    /// the interval's rows: a walk in the interval can overlap a recording
-    /// whose `date` is outside it, and the overlap is what keeps it from
+    /// Not a fetch of the day's `Hike`s: a trail drawn or saved today has not
+    /// been walked, and a walk today along a trail saved last year is dated by
+    /// the trail. Nor a read of the day's rows alone: a walk today can overlap
+    /// a recording begun yesterday, and the overlap is what keeps it from
     /// counting twice.
-    func totals(from start: Date, to end: Date) async throws(HikeIntentFailure) -> HikeTotalsReport {
-        let library = try await readLibrary()
-        let outings = library.outings.filter { $0.date >= start && $0.date < end }
+    func totalsForToday() async throws(HikeIntentFailure) -> HikeTotalsReport {
+        let today = clock()
+        let outings = try await readLibrary().outings.filter { calendar.isDate($0.date, inSameDayAs: today) }
         return HikeTotalsReport(
             hikeCount: outings.count,
             distance: Measurement(
@@ -495,11 +476,6 @@ extension HikeIntentCoordinator {
                 unit: .meters
             )
         )
-    }
-
-    /// Today, by the hiker's own calendar and the injected clock.
-    func totalsForToday() async throws(HikeIntentFailure) -> HikeTotalsReport {
-        try await totals(forDayContaining: clock())
     }
 
     /// The whole library as ``LibraryTotalsSweep`` reads and counts it, off
@@ -511,11 +487,16 @@ extension HikeIntentCoordinator {
         do {
             return try await LibraryTotalsSweep.outings(from: container, asOf: clock(), using: libraryReads)
         } catch {
-            // As in `fetch(_:)`: logged, not carried, because the failure is
-            // read out loud.
-            Self.logger.error("Reading hikes for an intent failed: \(error.localizedDescription, privacy: .public)")
-            throw .storage
+            throw Self.storageFailure(error)
         }
+    }
+
+    /// What a failed read of the store is refused with. `error` is logged
+    /// rather than carried: its message is written for a developer, and
+    /// everything a `HikeIntentFailure` holds is read out loud.
+    private static func storageFailure(_ error: any Error) -> HikeIntentFailure {
+        logger.error("Reading hikes for an intent failed: \(error.localizedDescription, privacy: .public)")
+        return .storage
     }
 
     /// A context per query rather than one held for the coordinator's life:
@@ -528,11 +509,7 @@ extension HikeIntentCoordinator {
         do {
             return try ModelContext(container).fetch(descriptor)
         } catch {
-            // Logged rather than carried into the failure: SwiftData's message
-            // is written for a developer, and everything a `HikeIntentFailure`
-            // holds is read out loud.
-            Self.logger.error("Reading hikes for an intent failed: \(error.localizedDescription, privacy: .public)")
-            throw .storage
+            throw Self.storageFailure(error)
         }
     }
 
@@ -553,10 +530,7 @@ extension HikeIntentCoordinator {
         do {
             return try await Self.readFinishedHikes(from: container, using: libraryReads)
         } catch {
-            // As in `fetch(_:)`: logged, not carried, because the failure is
-            // read out loud.
-            Self.logger.error("Reading hikes for an intent failed: \(error.localizedDescription, privacy: .public)")
-            throw .storage
+            throw Self.storageFailure(error)
         }
     }
 
