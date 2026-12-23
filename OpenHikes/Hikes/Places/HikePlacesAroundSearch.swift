@@ -124,8 +124,6 @@ final class HikePlacesAroundSearch: SheetSession {
     @ObservationIgnored private var asking: (reach: Double, symbols: Set<TrailPlaceSymbol>)?
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Whether the line has to be asked about again to show what is chosen: a
     /// wider reach than was asked for, or a kind the last request left out. A
     /// request still out counts as asked, because a turn of the phone builds

@@ -51,8 +51,6 @@ final class TrailPlaceFilter {
         photosShown = !(defaults?.bool(forKey: SettingsKey.trailPhotosHidden) ?? false)
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// The symbols a search asks for. Empty when every switch is off.
     var shown: Set<TrailPlaceSymbol> {
         Set(TrailPointQuery.searchableSymbols).subtracting(hidden)

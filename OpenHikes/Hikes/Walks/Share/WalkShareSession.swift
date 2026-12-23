@@ -13,9 +13,6 @@ import OpenHikesData
 
 @Observable
 final class WalkShareSession: SheetSession {
-    /// Non-isolated for the reason ``LocationManager``'s deinit gives.
-    nonisolated deinit { /* intentionally empty */ }
-
     var isPresented = false
     private(set) var walk: HikeWalk?
     /// `nil` until the walk's drawings have been made.

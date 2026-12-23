@@ -39,9 +39,6 @@ nonisolated enum RouteColoring: String, CaseIterable, Sendable {
 
 @Observable
 final class RouteShading {
-    /// Nonisolated for the reason ``LocationManager``'s is.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// One colored stretch of the line, built off the main actor.
     nonisolated struct Stretch: Sendable {
         let shade: RouteShade

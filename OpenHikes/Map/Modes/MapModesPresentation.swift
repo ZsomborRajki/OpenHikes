@@ -21,10 +21,6 @@ import SwiftUI
 /// would have declared a `@State` flag is the one drawing the map.
 @Observable
 final class MapModesPresentation {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     private(set) var isPresented = false
 
     /// The flag, for ``MapControlModals/binding(_:for:)`` to drive the sheet

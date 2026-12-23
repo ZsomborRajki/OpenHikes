@@ -51,8 +51,6 @@ final class TrailPlacesAround {
         self.finder = finder
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Whether this launch can search at all. `false` under tests, and with
     /// every kind switched off.
     var canSearch: Bool { finder.isAvailable && !finder.filter.shown.isEmpty }

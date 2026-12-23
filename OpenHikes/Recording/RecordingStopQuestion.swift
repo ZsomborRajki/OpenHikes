@@ -21,10 +21,6 @@ import os
 @MainActor
 @Observable
 final class RecordingStopQuestion {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     private let recorder: HikeRecorder
     private let endings: EventFeed<ActivityEnding>
     /// Asked for the App Store's rating prompt after a save from the name

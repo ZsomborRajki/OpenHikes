@@ -31,10 +31,6 @@ import SwiftData
 
 @Observable
 final class ShownLine {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``RouteStyle``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// The screen's own reader and the watch that follows the hike for it,
     /// while the selection follows another.
     private struct OwnLines {

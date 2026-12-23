@@ -93,11 +93,6 @@ extension CLLocationManager: ForegroundLocationSource {
 
 @Observable
 final class LocationManager: NSObject {
-    /// Nonisolated, because letting go of the last reference off the main
-    /// actor, as Swift Testing's pool can, would otherwise trap in
-    /// `MainActor.assumeIsolated`.
-    nonisolated deinit { /* intentionally empty */ }
-
     private(set) var coordinate: CLLocationCoordinate2D?
 
     /// Whether there has been a fix this launch. Written once, so a SwiftUI

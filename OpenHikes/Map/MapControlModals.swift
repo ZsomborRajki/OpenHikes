@@ -58,10 +58,6 @@ final class MapControlModals {
         case card
     }
 
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// *Map Modes*, from the pill's upper half.
     let mapModes = MapModesPresentation()
     /// Why the map cannot show where the hiker is, from the pill's lower half

@@ -26,9 +26,6 @@ final class MapActivityCapsule {
         case walk(hikeID: UUID)
     }
 
-    /// Nonisolated for the reason ``LocationManager``'s is.
-    nonisolated deinit { /* intentionally empty */ }
-
     let recorder: HikeRecorder
     let walk: TrailWalkSession
     let recordingStop: RecordingStopQuestion

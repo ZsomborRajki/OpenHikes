@@ -25,10 +25,6 @@ import OpenHikesData
 
 @Observable
 final class CommunityPreviewSession: SheetSession {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// What the screen is doing. One value, so that it cannot be a failure with
     /// a detail behind it.
     enum Phase {

@@ -14,10 +14,6 @@ import Observation
 
 @Observable
 final class OfflineCountriesListState: SheetSession {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// What is typed in the search field.
     var query = ""
     /// The order the hiker picked, or `nil` for the one the list opens in

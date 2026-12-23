@@ -28,10 +28,6 @@ import Foundation
 import OpenHikesData
 
 final class OrderedHikePhotos {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// The photographs the order was made from, as the hike holds them.
     private var source: [HikePhoto] = []
     private var ordered: [HikePhoto] = []

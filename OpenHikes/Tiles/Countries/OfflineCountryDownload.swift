@@ -52,8 +52,6 @@ final class OfflineCountryDownload {
         self.phase = phase
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     var byteCount: Int64 { files.reduce(0) { $0 + $1.byteCount } }
 
     /// What has yet to come down, which is the room it still needs.

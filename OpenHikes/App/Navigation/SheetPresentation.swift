@@ -34,9 +34,6 @@ enum SheetLayout {
 
 @Observable
 final class SheetPresentation {
-    /// Nonisolated for the reason ``LocationManager``'s is.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Height of the compact detent, where only the search field shows.
     static let compactDetentHeight: CGFloat = 80
     static let compactDetent: PresentationDetent = .height(compactDetentHeight)

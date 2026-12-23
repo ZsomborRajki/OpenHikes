@@ -66,8 +66,6 @@ final class NearbyPlaceFinder {
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Asks what is around `coordinate`.
     @discardableResult func start(
         around coordinate: CLLocationCoordinate2D,

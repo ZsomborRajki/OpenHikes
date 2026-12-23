@@ -121,9 +121,6 @@ nonisolated struct WalkSummaryStretchKey: Equatable, Sendable {
 /// screen and a photograph place the same pin, so the summary remembers the
 /// one it asked for and takes only that away.
 final class WalkSummaryPin {
-    /// Non-isolated for the reason ``RouteHighlight``'s is.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// The pin this summary asked for last, as ``RouteHighlight`` names it.
     private var placedAt: Int?
 

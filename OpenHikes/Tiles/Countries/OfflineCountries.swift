@@ -178,8 +178,6 @@ final class OfflineCountries {
         downloader?.onEvent = { [weak self] event in self?.handle(event) }
     }
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Whether this launch can list and download areas at all: it has a
     /// server, and the device's own lists are not ones it cannot read.
     var isAvailable: Bool { server != nil && holdings != .unreadable }

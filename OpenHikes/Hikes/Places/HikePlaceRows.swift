@@ -62,10 +62,6 @@ final class HikePlaceRows {
         self.measure = measure
     }
 
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// `hike`'s places in the order they are met along its route.
     ///
     /// For a recording's screens, whose draft has no line until Stop. Anywhere

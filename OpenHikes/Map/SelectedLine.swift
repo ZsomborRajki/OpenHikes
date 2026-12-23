@@ -29,8 +29,6 @@ import Synchronization
 
 @Observable
 final class SelectedLine {
-    nonisolated deinit { /* intentionally empty */ }
-
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "SelectedLine")
 
     /// What a read takes from one save of the row. Both together, because a

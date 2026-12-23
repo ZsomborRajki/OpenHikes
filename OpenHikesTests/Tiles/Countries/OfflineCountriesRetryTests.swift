@@ -35,8 +35,6 @@ struct OfflineCountriesRetryTests {
     @MainActor
     private final class Room {
         var bytes: Int64 = 1 << 40
-
-        nonisolated deinit { /* intentionally empty */ }
     }
 
     private struct Setup {

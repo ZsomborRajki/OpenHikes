@@ -27,9 +27,6 @@ import RealModule
 
 @Observable
 final class RouteTrimSession: SheetSession {
-    /// See ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// The least a trim may leave.
     static let minimumKeptMeters = 50.0
     /// How near its end of the line a cut counts as standing on it.
@@ -677,9 +674,6 @@ extension RouteTrimSession {
 /// map observes it and no view re-renders for a handle that moved.
 @Observable
 final class RouteTrimPreview {
-    /// See ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     private(set) var session: RouteTrimSession?
 
     /// For ``RouteTrimSession/show(on:)`` alone.

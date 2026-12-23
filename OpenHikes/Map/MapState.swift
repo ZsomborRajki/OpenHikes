@@ -14,8 +14,6 @@ import OpenHikesData
 /// directly and moves a single annotation.
 @Observable
 final class RouteHighlight {
-    nonisolated deinit { /* intentionally empty */ }
-
     private(set) var coordinate: CLLocationCoordinate2D?
     /// Counts the times the pin was asked for, a repeat position included: who
     /// asked last owns the pin, wherever it stands.
@@ -53,8 +51,6 @@ final class RouteHighlight {
 /// alone.
 @Observable
 final class WalkHighlight {
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Bumped on every change, and what the coordinator observes: ``segments`` is
     /// not `Equatable`, so Observation would not filter it.
     private(set) var revision = 0
@@ -100,8 +96,6 @@ nonisolated extension WalkHighlight {
 /// observes it directly and places its row of controls by it.
 @Observable
 final class SheetMetrics {
-    nonisolated deinit { /* intentionally empty */ }
-
     var topY: CGFloat = 0
 
     /// Where the sheet comes to rest at its middle detent, or `nil` until it has
@@ -169,8 +163,6 @@ final class SheetMetrics {
 /// is a token: bumping it asks again.
 @Observable
 final class MapController {
-    nonisolated deinit { /* intentionally empty */ }
-
     private(set) var fitRouteRequest: Int = 0
     private(set) var showRegionRequest: Int = 0
     private(set) var followUserRequest: Int = 0

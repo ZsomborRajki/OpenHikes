@@ -16,9 +16,6 @@ final class TaskChain {
     /// has finished holds neither its work nor the task before it.
     private var tail: Task<Void, Never>?
 
-    /// See ``LocationManager``'s deinit.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Answers the piece's own task, for a caller that hands it on.
     @discardableResult func append(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         let previous = tail

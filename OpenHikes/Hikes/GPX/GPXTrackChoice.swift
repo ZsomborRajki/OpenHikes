@@ -66,9 +66,6 @@ final class GPXTrackChoice {
     /// know a concurrent ask has reached the queue.
     var waitingCount: Int { waiting.count }
 
-    /// See ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Puts the tracks up and waits for the hiker: the indices to import, or
     /// empty for none.
     func ask(fileName: String, tracks: [GPXImport.Track], unplacedWaypoints: Int) async -> [Int] {

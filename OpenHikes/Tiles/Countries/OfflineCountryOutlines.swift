@@ -27,8 +27,6 @@ final class OfflineCountryOutlines {
     @ObservationIgnored private var nextToken = 0
     @ObservationIgnored private var onSelect: ((String) -> Void)?
 
-    nonisolated deinit { /* intentionally empty */ }
-
     /// Takes the map for the screen. The newest screen to attach holds it.
     @discardableResult func attach(onSelect: @escaping (String) -> Void) -> Int {
         nextToken += 1

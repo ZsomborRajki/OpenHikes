@@ -31,10 +31,6 @@ import SwiftUI
 @MainActor
 @Observable
 final class WalkEndQuestion {
-    /// Non-isolated so releasing the last reference never requires proving
-    /// we're on the main actor — see ``LocationManager``'s deinit for why.
-    nonisolated deinit { /* intentionally empty */ }
-
     private let session: TrailWalkSession
     private let endings: EventFeed<ActivityEnding>
     /// Asked for the App Store's rating prompt after an End that finished
