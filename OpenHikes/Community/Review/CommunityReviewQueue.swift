@@ -196,93 +196,50 @@ final class CommunityReviewQueue {
         let generation = loadGeneration
         // Nothing to cancel: the guard above has returned while a request
         // runs, and ``stopBrowsing()`` clears `loadTask` whenever it ends one
-        // early. The task inherits this type's main actor, so it settles each
-        // outcome by a direct call.
+        // early.
         loadTask = Task { [weak self] in
-            let result: CommunityReviewBatch
+            let answer: Result<CommunityReviewBatch, any Error>
             do {
-                result = try await transport.reviewQueue()
-            } catch CommunityFailure.notPermitted {
-                // The ordinary answer for almost every launch, and not an
-                // error in any sense a hiker would recognise: they asked for
-                // nothing and are owed nothing. Recorded rather than reported.
-                self?.answeredRefused(generation: generation)
-                return
-            } catch CommunityFailure.notSignedIn {
-                // No account the server could place in the role, which the
-                // next selection would only be told again: settled as a
-                // refusal is, so a signed-out hiker's launch spends one
-                // request. ``isReviewer`` is left alone, since this is no
-                // word from the server about the role.
-                self?.answeredSignedOut(generation: generation)
-                return
+                answer = .success(try await transport.reviewQueue())
             } catch {
-                // A real failure — no network, a busy service — and still
-                // deliberately quiet. See *Why a failed load says nothing*.
-                // ``isReviewer`` is left alone rather than set false: a
-                // reviewer in a valley is still a reviewer, and dropping the
-                // answer would take the takedown action away for the rest of
-                // the launch.
-                Self.logger.error(
-                    """
-                    Could not read the review queue: \
-                    \(error.localizedDescription, privacy: .public)
-                    """
-                )
-                self?.answeredNothing(generation: generation)
-                return
+                answer = .failure(error)
             }
-            guard !Task.isCancelled else {
-                self?.answeredCancelled(generation: generation)
-                return
-            }
-            self?.answered(result, generation: generation)
+            self?.settle(answer, generation: generation)
         }
     }
 
-    /// A read that succeeded: the account is in the role, however few rows
-    /// came back with it.
-    private func answered(_ result: CommunityReviewBatch, generation: Int) {
+    /// Records what a read came back with, unless it was abandoned.
+    ///
+    /// The generation is the only check a cancelled read needs, because
+    /// ``stopBrowsing()`` moves it on whenever it cancels one in flight.
+    /// Anything new that cancels ``loadTask`` has to do the same.
+    private func settle(_ answer: Result<CommunityReviewBatch, any Error>, generation: Int) {
         guard generation == loadGeneration else { return }
-        isReviewer = true
-        pending = result.hikes
-        pendingPhotos = result.photographs
+        isLoading = false
         retryNotBefore = nil
-        isLoading = false
-    }
-
-    /// A read the server refused: the account is not in the role, which is
-    /// the launch's answer.
-    private func answeredRefused(generation: Int) {
-        guard generation == loadGeneration else { return }
-        isReviewer = false
-        retryNotBefore = nil
-        isLoading = false
-    }
-
-    /// A read whose task was cancelled: whatever it brought back does not
-    /// count.
-    private func answeredCancelled(generation: Int) {
-        guard generation == loadGeneration else { return }
-        isLoading = false
-    }
-
-    /// A read that failed for want of a connection or a busy service: the
-    /// launch has not had its answer, so a later selection of the tab asks
-    /// again, no sooner than ``retryDelay`` from now.
-    private func answeredNothing(generation: Int) {
-        guard generation == loadGeneration else { return }
-        hasAsked = false
-        retryNotBefore = now().addingTimeInterval(Self.retryDelay)
-        isLoading = false
-    }
-
-    /// A read refused for want of an account: the launch's answer, as a
-    /// refusal is, though not one about the role.
-    private func answeredSignedOut(generation: Int) {
-        guard generation == loadGeneration else { return }
-        retryNotBefore = nil
-        isLoading = false
+        switch answer {
+        case .success(let batch):
+            // In the role, however few rows came back.
+            isReviewer = true
+            pending = batch.hikes
+            pendingPhotos = batch.photographs
+        case .failure(CommunityFailure.notPermitted):
+            // The ordinary answer for almost every launch, so not logged.
+            isReviewer = false
+        case .failure(CommunityFailure.notSignedIn):
+            // The launch's answer too, but no word from the server about the
+            // role, so ``isReviewer`` stays.
+            break
+        case .failure(let failure):
+            // Quiet: see *Why a failed load says nothing*. ``isReviewer``
+            // stays, or a reviewer in a valley would lose the takedown action
+            // for the rest of the launch.
+            Self.logger.error(
+                "Could not read the review queue: \(failure.localizedDescription, privacy: .public)"
+            )
+            hasAsked = false
+            retryNotBefore = now().addingTimeInterval(Self.retryDelay)
+        }
     }
 
     /// The tab was left. Abandons a request still in flight; keeps the rows.

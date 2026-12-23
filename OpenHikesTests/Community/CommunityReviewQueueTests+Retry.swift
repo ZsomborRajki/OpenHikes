@@ -105,6 +105,44 @@ extension CommunityReviewQueueTests {
         #expect(queue.pending.isEmpty)
     }
 
+    /// The server's latest word about the role stands, so an account taken
+    /// out of it stops being offered a takedown.
+    @Test("a refusal takes the reviewer answer back")
+    func aRefusalRevokesReviewer() async {
+        let transport = StubCommunityTransport()
+        transport.pendingResult = .success(.hikes([.stub()]))
+        let queue = CommunityReviewQueue(transport: transport)
+        queue.startBrowsing()
+        await settle(queue)
+        #expect(queue.isReviewer)
+
+        transport.pendingResult = .failure(.notPermitted)
+        queue.refresh()
+        await settle(queue)
+
+        #expect(transport.recording.queueRequests == 2)
+        #expect(!queue.isReviewer)
+    }
+
+    /// A device with no account was told nothing about the role, unlike one
+    /// that was refused.
+    @Test("a signed-out answer does not revoke the reviewer answer")
+    func aSignedOutAnswerDoesNotRevokeReviewer() async {
+        let transport = StubCommunityTransport()
+        transport.pendingResult = .success(.hikes([.stub()]))
+        let queue = CommunityReviewQueue(transport: transport)
+        queue.startBrowsing()
+        await settle(queue)
+        #expect(queue.isReviewer)
+
+        transport.pendingResult = .failure(.notSignedIn)
+        queue.refresh()
+        await settle(queue)
+
+        #expect(transport.recording.queueRequests == 2)
+        #expect(queue.isReviewer)
+    }
+
     /// Leaving the tab cancels the read, and a cancelled read usually comes
     /// back as a failure. Taken for one, it held the hiker who came straight
     /// back behind the wait, for a read nobody was waiting for.
