@@ -71,17 +71,27 @@ enumerable, but a name rather than a permission. What would be new is a way to
 
 - Data reaching somewhere it should not — the mirrored (private) CloudKit
   database, the `group.tappium.com.OpenHikes` App Group store the widget reads,
-  the photo library, a tile provider's servers, or the paired Apple Watch,
-  which is sent the titles and figures of the hiker's hikes, the geometry of
-  one trail, and — while the watch app is open — the live figures of a
-  recording the phone is making, and should be sent nothing else.
+  the photo library, a tile provider's servers, or the paired Apple Watch.
+  Nothing should reach the watch but what iOS itself shows there, such as the
+  Live Activity and notifications, and what the app sends it through
+  `WatchLink`:
+  - the name, date, distance and duration of the hiker's newest hikes and of
+    those sent to the watch, and the *Auto-Pause* and junction warning switches
+  - the trail the hiker opens on the watch, and each one sent there from a
+    hike's screen: its name and colour, its line with heights and pauses, its
+    length and climb, and, with junction warnings on, its junctions
+  - while the watch app is reachable, what the phone's recorder is doing: its
+    state, time and distance, and the name of the trail it is on
+  - the answer to a button pressed on the watch, and a receipt for each walk
+    the watch recorded
 - Anything exploitable through untrusted input: an imported GPX file, an
   `openhikes://` deep link, a response from a tile or Overpass endpoint, a
   payload crossing the watch link (`WatchLink` is the only decoder on either
   side), the contents of a community record — which is text and assets
-  another user uploaded — or a square of OpenStreetMap's data, from the
-  database or the tile server (`TrailCellFile`, `RouteSquareFile`,
-  `PlaceSquareFile` and `TrailGraphSquareFile` are their only decoders).
+  another user uploaded — or a square of OpenStreetMap's data or of
+  Copernicus' heights, from the tile server or a downloaded area
+  (`TrailCellFile`, `RouteSquareFile`, `PlaceSquareFile`,
+  `TrailGraphSquareFile` and `ElevationSquareFile` are their only decoders).
 - A committed credential, even if the commit is old. The app needs no key of
   its own; the private half of the server-to-server key
   `Scripts/trail-cells.sh` uploads with is kept outside the repository.
