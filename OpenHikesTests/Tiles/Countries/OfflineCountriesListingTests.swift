@@ -43,6 +43,32 @@ struct OfflineCountriesListingTests {
         OfflineCountryDirectory(listed: countries.listed, near: near, letter: OfflineCountryLetter.ofTheAppLanguage())
     }
 
+    /// What a row's tap frames on the map: a region by its own code, the
+    /// build the server offers over the one on the device, and an area the
+    /// server no longer offers as it came down.
+    @Test("an area looked up by its code is the one the list holds under it")
+    func lookedUpByCode() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let older = OfflineCountryFixture.country(bytes: Data("older".utf8), build: "20261001")
+            let withdrawn = OfflineCountryFixture.northernCountry(bytes: Data("AT".utf8))
+            let store = OfflineCountryStore(directory: directory)
+            try store.prepare()
+            try store.write(installed: [
+                OfflineCountryStore.Record(country: older, installedAt: .now),
+                OfflineCountryStore.Record(country: withdrawn, installedAt: .now),
+            ])
+            let harness = await OfflineCountryHarness.make(in: directory, offering: [colorado, slovenia, california])
+            let listed = harness.countries.listed
+            #expect(Set(listed.map(\.id)) == ["AT", "SI", "US-CA", "US-CO"])
+
+            for area in listed {
+                #expect(harness.countries.listedCountry(area.id) == area)
+            }
+            #expect(harness.countries.listedCountry("SI") == slovenia)
+            #expect(harness.countries.listedCountry("US") == nil, "a split country is no area of its own")
+        }
+    }
+
     @Test("a split country is one line under its letter, with all its regions under it by name")
     func groups() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
